@@ -6,8 +6,11 @@ use App\Enums\Network\AddressOrigin;
 use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\AddressImportVerdict;
+use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\DeploymentType;
 use App\Enums\Server\ImportBlockReason;
 use App\Enums\Server\ServerFlagReason;
+use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Server\GuestImportRefusedException;
 use App\Exceptions\Service\Server\GuestImportStaleException;
 use App\Jobs\Node\ReconcileFirewallPoliciesJob;
@@ -27,6 +30,7 @@ use App\Models\User;
 use App\Services\Nodes\NodeChangePause;
 use App\Services\Servers\GuestImportService;
 use App\Services\Servers\ServerNetworkService;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -267,6 +271,82 @@ it('says which server lost the guest, and imports it', function () {
     expect($imported->vmid)->toBe(101)->and($lost->fresh()->flag_reason)->toBe(ServerFlagReason::GUEST_MISSING);
 });
 
+/** A server on another node that lost guest 101, whose UUID is the fixture's. */
+function serverThatLostGuest(object $test): Server
+{
+    $lost = Server::factory()->create([
+        'node_id' => Node::factory()->create()->id, 'storage_id' => $test->storage->id, 'vmid' => 160, 'smbios_uuid' => FIXTURE_GUEST_UUID,
+    ]);
+    $lost->raiseFlag(ServerFlagReason::GUEST_MISSING, []);
+
+    return $lost;
+}
+
+it('takes over the addresses of the server that lost the guest, also while changes to nodes are paused', function () {
+    Bus::fake([FinishGuestImportJob::class, SyncPortForwardsJob::class, ReconcileFirewallPoliciesJob::class]);
+    $lost = serverThatLostGuest($this);
+    // The wider block has the address too, but that server has it in the other one.
+    AddressBlock::factory()->for($this->pool, 'addressBlockGroup')->create([
+        'name' => 'Wider', 'base_ip' => '1.1.0.0', 'gateway' => '1.1.0.1', 'prefix_length_from' => 16, 'prefix_length_to' => 32,
+    ]);
+    [$primary, $second] = collect(['1.1.1.2', '1.1.1.3'])->map(fn (string $ip) => Address::factory()->for($this->block)->create([
+        'ip' => $ip, 'prefix_length' => 24, 'server_id' => $lost->id, 'state' => AddressState::Assigned,
+    ]))->all();
+    $elsewhere = Address::factory()->create(['server_id' => $lost->id, 'state' => AddressState::Assigned]);
+    $lost->update(['primary_ipv4_address_id' => $primary->id]);
+    fakeImportReads([importGuest(101, 'pve1')]);
+    app(NodeChangePause::class)->begin();
+    $this->actingAs(admin());
+    $path = "/api/admin/servers/import/guests/{$this->node->id}/101";
+
+    $addresses = $this->getJson($path)->assertOk()->json('data.addresses');
+    expect(array_column($addresses, 'verdict', 'ip'))->toBe(['1.1.1.2' => 'claim', '1.1.1.3' => 'claim'])
+        ->and(array_column($addresses, 'holder')[0]['id'])->toBe($lost->id);
+
+    $this->postJson($path, ($this->input)([
+        'addresses' => array_map(fn (array $address) => ['ip' => $address['ip'], 'decision' => 'claim'], $addresses),
+    ]))->assertSuccessful();
+
+    $imported = Server::firstWhere('vmid', 101);
+    expect($imported->addresses()->orderBy('ip')->pluck('id')->all())->toBe([$primary->id, $second->id])
+        ->and($imported->primary_ipv4_address_id)->toBe($primary->id)
+        ->and($lost->fresh())->primary_ipv4_address_id->toBe($elsewhere->id)
+        ->and($lost->addresses()->sole()->id)->toBe($elsewhere->id);
+    Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+
+    $this->deleteJson("/api/admin/servers/{$lost->uuid}", ['no_purge' => true])->assertNoContent();
+    app(NodeChangePause::class)->end();
+    Http::swap(new Factory);
+    finishImportOf($imported->fresh(), ['enable' => 1], true);
+
+    expect($primary->fresh())->server_id->toBe($imported->id)->state->toBe(AddressState::Assigned)
+        ->and($elsewhere->fresh()->state)->toBe(AddressState::Available);
+    // Cloud-init keeps the address, and the VM's IP filter lets both through.
+    Http::assertSent(fn ($request) => str_starts_with((string) ($request['ipconfig0'] ?? ''), 'ip=1.1.1.2/24'));
+    foreach ([$primary, $second] as $address) {
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/firewall/ipset/') && str_starts_with((string) ($request['cidr'] ?? ''), $address->ip));
+    }
+});
+
+it('takes over the address kept for a move that ended after the backup of the panel', function () {
+    $lost = serverThatLostGuest($this);
+    $lost->update(['lifecycle' => ServerLifecycle::MIGRATING]);
+    $address = Address::factory()->for($this->block)->create([
+        'ip' => '1.1.1.2', 'state' => AddressState::Reserved, 'state_reason' => AddressStateReason::Migration,
+        'migration_deployment_id' => $lost->deployments()->create([
+            'type' => DeploymentType::MIGRATE, 'status' => DeploymentStatus::RUNNING, 'should_start_on_completion' => true, 'requested_at' => now(),
+        ])->id,
+    ]);
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    $imported = $this->action->execute($this->node, 101, ($this->input)())['server'];
+
+    expect($address->fresh())->server_id->toBe($imported->id)
+        ->state->toBe(AddressState::Assigned)
+        ->state_reason->toBeNull()
+        ->migration_deployment_id->toBeNull();
+});
+
 it('will not import a guest whose addresses Convoy cannot see', function (string $ipconfig) {
     fakeImportReads([importGuest(101, 'pve1')], ['ipconfig0' => $ipconfig]);
 
@@ -378,6 +458,12 @@ it('refuses a decision that does not fit the address', function (callable $setup
         $other = Server::factory()->create(['node_id' => $test->node->id, 'storage_id' => $test->storage->id, 'vmid' => 200]);
         Address::factory()->for($test->block)->create(['ip' => '1.1.1.2', 'server_id' => $other->id, 'state' => AddressState::Assigned]);
     }, [['ip' => '1.1.1.2', 'decision' => 'claim']]],
+    'an address that another server holds in the block picked for it' => [function ($test) {
+        $wider = AddressBlock::factory()->for($test->pool, 'addressBlockGroup')->create([
+            'id' => 9001, 'name' => 'Wider', 'base_ip' => '1.1.0.0', 'gateway' => '1.1.0.1', 'prefix_length_from' => 16, 'prefix_length_to' => 32,
+        ]);
+        Address::factory()->for($wider)->create(['ip' => '1.1.1.2', 'server_id' => Server::factory()->create()->id, 'state' => AddressState::Assigned]);
+    }, [['ip' => '1.1.1.2', 'decision' => 'claim', 'address_block_id' => 9001]]],
     'an ambiguous claim naming a block that is not a candidate' => [function ($test) {
         AddressBlock::factory()->for($test->pool, 'addressBlockGroup')->create([
             'name' => 'Wider', 'base_ip' => '1.1.0.0', 'gateway' => '1.1.0.1', 'prefix_length_from' => 16, 'prefix_length_to' => 32,

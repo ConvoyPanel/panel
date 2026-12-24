@@ -22,6 +22,7 @@ use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\GuestImportService;
 use App\Services\Servers\LeftoverGuestService;
 use App\Services\Servers\ServerCreationService;
+use App\Services\Servers\ServerNetworkService;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
@@ -44,6 +45,9 @@ use function now;
  * The server takes over the guest's SMBIOS UUID, which is what Convoy tells its
  * guest from another one at the same VMID by (see GuestIdentityService). A copy
  * of another server's VM gets one of its own when the import is finished.
+ *
+ * When that other server lost the guest, its addresses are handed over here too,
+ * so that they are never free in between.
  */
 class ImportGuestAction
 {
@@ -51,6 +55,7 @@ class ImportGuestAction
         private GuestImportService $import,
         private ServerCreationService $creation,
         private LeftoverGuestService $leftovers,
+        private ServerNetworkService $network,
         private ConnectionInterface $connection,
     ) {}
 
@@ -148,10 +153,15 @@ class ImportGuestAction
                 ]);
             }
 
+            $previous = $preview->previousServer === null ? null : Server::find($preview->previousServer->id);
             $held = collect($preview->addresses)
                 ->filter(fn (ImportAddressData $address) => isset($claims[$address->ip]))
-                ->map(fn (ImportAddressData $address) => $this->claim($server, $address, $claims[$address->ip]))
+                ->map(fn (ImportAddressData $address) => $this->claim($server, $address, $claims[$address->ip], $previous))
                 ->values();
+
+            if ($previous !== null) {
+                $this->network->keepPrimaryAddressesHeld($previous);
+            }
 
             $server->forceFill([
                 'primary_ipv4_address_id' => $held->first(fn (Address $address) => $address->version === AddressVersion::IPv4)?->id,
@@ -302,12 +312,24 @@ class ImportGuestAction
         }
     }
 
-    private function claim(Server $server, ImportAddressData $address, AddressBlock $block): Address
+    /**
+     * @throws ValidationException when it isn't free, nor the server's that lost the guest
+     */
+    private function claim(Server $server, ImportAddressData $address, AddressBlock $block, ?Server $previous): Address
     {
         $row = Address::query()
             ->where('address_block_id', $block->id)
             ->where('ip', $address->ip)
+            ->lockForUpdate()
             ->first();
+
+        // In the block that the admin picked, or taken since the preview.
+        if ($row !== null && $row->state !== AddressState::Available
+            && ($previous === null || $this->import->addressesOf($previous)->whereKey($row->id)->doesntExist())) {
+            throw ValidationException::withMessages([
+                'addresses' => __(":ip can't be claimed as it stands. Fix it or remove it.", ['ip' => $address->ip]),
+            ]);
+        }
 
         if ($row === null) {
             $row = new Address;
@@ -326,6 +348,7 @@ class ImportGuestAction
             'server_id' => $server->id,
             'state' => AddressState::Assigned,
             'state_reason' => null,
+            'migration_deployment_id' => null,
             'observed_at' => now(),
         ])->save();
 

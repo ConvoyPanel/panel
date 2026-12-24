@@ -13,7 +13,7 @@ namespace App\Enums\Server;
  */
 enum AddressImportVerdict: string
 {
-    /** A free row in exactly one block on the guest's bridge. */
+    /** A free row in exactly one block on the guest's bridge, or one of the server that lost the guest. */
     case Claim = 'claim';
 
     /** In exactly one block on the guest's bridge, with no row yet. One is written. */

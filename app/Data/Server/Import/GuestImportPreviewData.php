@@ -47,7 +47,7 @@ class GuestImportPreviewData extends Data
         public readonly array $pools,
         /** @var array<int, ImportDiskData> boot disk first */
         public readonly array $disks,
-        /** @var array<int, ImportAddressData> from `ipconfig0` */
+        /** @var array<int, ImportAddressData> from `ipconfig0`, then the others of the previous server */
         public readonly array $addresses,
         /**
          * NICs past `net0` (`net1`, ...). Convoy models one NIC, so these are

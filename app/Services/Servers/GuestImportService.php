@@ -34,6 +34,7 @@ use App\Services\Nodes\LostGuestService;
 use App\Services\Nodes\NodeChangePause;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -174,7 +175,7 @@ class GuestImportService
                 ->values()
                 ->all(),
             disks: $disks,
-            addresses: $this->reconcile($interface, $ipconfig0),
+            addresses: $this->reconcile($interface, $ipconfig0, $previous),
             extraInterfaces: $config->networkDevices
                 ->filter(fn (NetworkDeviceData $device) => $device->id !== 0)
                 ->sortBy('id')
@@ -212,6 +213,19 @@ class GuestImportService
             ->get()
             ->filter(fn (AddressBlock $block) => $block->version === $version && $block->containsAddress($ip))
             ->values();
+    }
+
+    /**
+     * The addresses of a server that lost its guest, which an import of the guest takes over. With
+     * the ones kept for a move, which a panel restored in the middle of it doesn't know has ended.
+     *
+     * @return Builder<Address>
+     */
+    public function addressesOf(Server $server): Builder
+    {
+        return Address::query()->where(fn (Builder $address) => $address
+            ->where('server_id', $server->id)
+            ->orWhereIn('migration_deployment_id', $server->deployments()->select('id')));
     }
 
     /**
@@ -269,11 +283,12 @@ class GuestImportService
     }
 
     /**
-     * Every address in `ipconfig0`, judged against the guest's bridge.
+     * Every address in `ipconfig0`, judged against the guest's bridge, and the others that the
+     * server that lost the guest has there.
      *
      * @return array<int, ImportAddressData>
      */
-    private function reconcile(?NetworkInterface $interface, ?IpConfigData $ipconfig): array
+    private function reconcile(?NetworkInterface $interface, ?IpConfigData $ipconfig, ?Server $previous): array
     {
         if ($ipconfig === null) {
             return [];
@@ -294,13 +309,26 @@ class GuestImportService
 
             $default = $this->versionOf($ip) === AddressVersion::IPv6 ? 128 : 32;
 
-            $candidates[] = $this->verdictFor($interface, $ip, (int) ($prefix ?? $default), $gateway);
+            $candidates[] = $this->verdictFor($interface, $ip, (int) ($prefix ?? $default), $gateway, $previous);
         }
 
-        return $candidates;
+        if ($previous === null) {
+            return $candidates;
+        }
+
+        // `ipconfig0` has the primary ones. A primary one that isn't there was replaced since.
+        $others = $this->addressesOf($previous)
+            ->whereNotIn('id', array_filter([$previous->primary_ipv4_address_id, $previous->primary_ipv6_address_id]))
+            ->whereNotIn('id', array_filter(array_column($candidates, 'addressId')))
+            ->orderBy('ip')
+            ->get()
+            ->map(fn (Address $row) => $this->verdictFor($interface, $row->ip, $row->prefix_length, null, $previous))
+            ->filter(fn (ImportAddressData $address) => $address->verdict === AddressImportVerdict::Claim);
+
+        return [...$candidates, ...$others];
     }
 
-    private function verdictFor(?NetworkInterface $interface, string $ip, int $prefixLength, ?string $gateway): ImportAddressData
+    private function verdictFor(?NetworkInterface $interface, string $ip, int $prefixLength, ?string $gateway, ?Server $previous): ImportAddressData
     {
         $make = fn (
             AddressImportVerdict $verdict,
@@ -325,6 +353,14 @@ class GuestImportService
         );
 
         $covering = $this->blocksContaining($interface, $ip);
+        $held = $previous === null ? null : $this->addressesOf($previous)
+            ->where('ip', $ip)
+            ->whereIn('address_block_id', $covering->pluck('id'))
+            ->first();
+
+        if ($held !== null) {
+            return $make(AddressImportVerdict::Claim, $covering->firstWhere('id', $held->address_block_id), $held);
+        }
 
         if ($covering->count() > 1) {
             return $make(

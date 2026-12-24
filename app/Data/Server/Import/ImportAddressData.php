@@ -6,7 +6,10 @@ use App\Enums\Network\AddressVersion;
 use App\Enums\Server\AddressImportVerdict;
 use Spatie\LaravelData\Data;
 
-/** One address from the guest's `ipconfig0`, and what importing it would take. */
+/**
+ * One address from the guest's `ipconfig0`, or another one of the server that lost the guest, and
+ * what importing it would take.
+ */
 class ImportAddressData extends Data
 {
     public function __construct(
@@ -23,7 +26,7 @@ class ImportAddressData extends Data
         public readonly ?ImportRefData $pool,
         /** The existing address row, to unreserve or release. */
         public readonly ?int $addressId,
-        /** For `conflict`: the server holding it. */
+        /** The server holding it. For `claim`, the one that lost the guest: the import takes it over. */
         public readonly ?ImportRefData $holder,
         /**
          * For `ambiguous`: the blocks on the guest's bridge that contain it.
