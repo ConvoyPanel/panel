@@ -23,11 +23,7 @@ class ServiceOutage extends RuntimeException implements Responsable
 {
     private function __construct(public readonly string $service, Throwable $cause)
     {
-        parent::__construct(
-            ($service === 'postgres' ? 'The panel can\'t reach its database: ' : 'The panel can\'t use Redis: ')
-                .str($cause->getMessage())->before(' (Connection: ')->squish(),
-            previous: $cause,
-        );
+        parent::__construct((string) str($cause->getMessage())->before(' (Connection: ')->squish(), previous: $cause);
     }
 
     /** The outage behind an exception, or null when it's about something else. */
@@ -70,7 +66,10 @@ class ServiceOutage extends RuntimeException implements Responsable
     /** One line: the health check asks every few seconds for as long as it lasts. */
     public function report(): void
     {
-        Log::error($this->getMessage());
+        Log::error(
+            ($this->service === 'postgres' ? 'The panel can\'t reach its database: ' : 'The panel can\'t use Redis: ')
+                .$this->getMessage(),
+        );
     }
 
     /** @param Request $request */
