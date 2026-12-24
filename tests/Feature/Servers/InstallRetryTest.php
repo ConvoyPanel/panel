@@ -129,14 +129,29 @@ it('offers no group without anything to install', function () {
     expect($names)->toBe([$image->group->name]);
 });
 
+/** Whether the queued jobs stop and delete a VM. */
+function deletesVm(): bool
+{
+    return collect(Queue::pushedJobs())->flatten(1)->pluck('job')
+        ->flatMap(fn (object $job) => [$job, ...array_map(unserialize(...), $job->chained ?? [])])
+        ->contains(fn (object $job) => $job instanceof StopVmJob || $job instanceof DeleteVmJob);
+}
+
 it('deletes a server that never had a VM without asking for one', function () {
     Http::fake();
 
     $this->actingAs(admin())->deleteJson("/api/admin/servers/{$this->server->uuid}")->assertSuccessful();
 
-    $jobs = collect(Queue::pushedJobs())->flatten(1)->pluck('job')
-        ->flatMap(fn (object $job) => [$job, ...array_map(unserialize(...), $job->chained ?? [])]);
-    expect($jobs->contains(fn (object $job) => $job instanceof StopVmJob || $job instanceof DeleteVmJob))->toBeFalse();
+    expect(deletesVm())->toBeFalse();
+});
+
+it('looks for a VM when an install from 5.x failed, which has no deployment', function () {
+    Http::fake();
+    $this->server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
+
+    $this->actingAs(admin())->deleteJson("/api/admin/servers/{$this->server->uuid}")->assertSuccessful();
+
+    expect(deletesVm())->toBeTrue();
 });
 
 it('saves the hostname of a server that has no VM, and does not migrate it', function () {
