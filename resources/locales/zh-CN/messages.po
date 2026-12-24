@@ -11638,6 +11638,8 @@ msgstr "暂停 {name}"
 
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+#: resources/scripts/features/servers/components/live-state.ts
+#: resources/scripts/features/servers/components/PowerStateBadge.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Paused"
 msgstr "已暂停"
@@ -12825,6 +12827,9 @@ msgstr "仅限一个设备，例如 net0。"
 
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/images/uploads/DiskUploadField.tsx
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+#: resources/scripts/features/servers/components/client/Overview/PhoneActions.tsx
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
 msgid "Resume"
 msgstr "继续"
 
@@ -12834,9 +12839,18 @@ msgstr "继续"
 msgid "Resume {name}"
 msgstr "恢复执行 {name}"
 
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+#: resources/scripts/features/servers/components/live-state.ts
+msgid "Resuming"
+msgstr "继续运行中"
+
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Resuming server…"
 msgstr "正在继续运行服务器…"
+
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+msgid "Resuming…"
+msgstr "正在继续运行…"
 
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
 msgid "Retire"
@@ -13541,6 +13555,10 @@ msgstr "已提交强制停止操作"
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Server queued to restart"
 msgstr "已提交重启操作"
+
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+msgid "Server queued to resume"
+msgstr "已提交继续运行操作"
 
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Server queued to shut down"

@@ -11638,6 +11638,8 @@ msgstr "Pausar {name}"
 
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+#: resources/scripts/features/servers/components/live-state.ts
+#: resources/scripts/features/servers/components/PowerStateBadge.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Paused"
 msgstr "En pausa"
@@ -12825,6 +12827,9 @@ msgstr "Limita la regla a un dispositivo, p. ej. net0."
 
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/images/uploads/DiskUploadField.tsx
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+#: resources/scripts/features/servers/components/client/Overview/PhoneActions.tsx
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
 msgid "Resume"
 msgstr "Reanudar"
 
@@ -12834,9 +12839,18 @@ msgstr "Reanudar"
 msgid "Resume {name}"
 msgstr "Reanudar {name}"
 
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+#: resources/scripts/features/servers/components/live-state.ts
+msgid "Resuming"
+msgstr "Reanudando"
+
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Resuming server…"
 msgstr "Reanudando el servidor…"
+
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+msgid "Resuming…"
+msgstr "Reanudando…"
 
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
 msgid "Retire"
@@ -13541,6 +13555,10 @@ msgstr "Apagado forzado del servidor en cola"
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Server queued to restart"
 msgstr "Reinicio del servidor en cola"
+
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+msgid "Server queued to resume"
+msgstr "Reanudación del servidor en cola"
 
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Server queued to shut down"
