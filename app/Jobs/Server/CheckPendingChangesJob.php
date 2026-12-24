@@ -39,7 +39,7 @@ class CheckPendingChangesJob implements ShouldQueue
     public function middleware(): array
     {
         return [
-            // Asking a Windows guest runs a command in it.
+            // Asking a guest can run a command in it.
             new SkipWhileNodeChangesPaused,
             new LeaveReplacedGuest,
             new SkipIfNodeIsDown($this->server->node),
