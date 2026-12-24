@@ -303,8 +303,11 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   Presets are converted by the update.
 - **Breaking: the API refuses requests with mistakes instead of ignoring them.**
   - A `sort` or `filter` a list doesn't have is a 422 with the code `unknown_parameter`, and names the ones it has. Many
-    lists ignored `sort` before.
-  - With an API token, a field or query parameter the endpoint doesn't take is a 422 with the same code.
+    lists ignored `sort` before, and those without pages ignored both and returned everything.
+  - `filter[node]` of the firewall and backup policies is a 422 when no node has that ID. It was a 404, or the whole
+    list for something that isn't an ID.
+  - With an API token, a field the endpoint doesn't take is a 422 with the same code, and so is any other parameter of
+    a list with pages.
   - A filter without a value is a 422. It used to return the whole list.
   - A `page` or `per_page` that isn't a number is a 422.
   - A disk size that isn't a whole number of GiB is a 422, which also catches one sent in GiB instead of bytes.
@@ -412,6 +415,9 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
 
 ### Fixed
 
+- **Looking up an external ID with a comma in it returned another customer's server or account.**
+  `filter[external_id]=a,b` was read as a list, so it found the record of `b`. External IDs, email addresses and names
+  are taken as they're sent now. To look up several, repeat `filter[external_id][]=`.
 - **The backup order of a node's storages wasn't used.** It was saved, but backups went to whichever storage came first
   in the database. A storage that's off in Proxmox, can't be reached, or has no room for a backup like the server's last
   one is skipped.
