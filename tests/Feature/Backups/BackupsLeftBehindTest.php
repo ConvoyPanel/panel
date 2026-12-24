@@ -5,6 +5,7 @@ use App\Models\Backup;
 use App\Models\Cluster;
 use App\Models\Node;
 use App\Models\Storage;
+use App\Models\User;
 use App\Services\Servers\ServerMigrationService;
 use Illuminate\Support\Facades\Http;
 
@@ -32,23 +33,30 @@ function backupOnWest(array $storage, bool $isOnEast = false): Backup
     ]);
 }
 
-it('says on which node a backup stayed when its server moved', function () {
+it('says that a backup stayed behind when its server moved, and on which node to staff', function () {
     $local = backupOnWest(['is_pve_shared' => false]);
     $clusterLocal = backupOnWest(['is_pve_shared' => false], isOnEast: true);
     $shared = backupOnWest(['is_pve_shared' => true], isOnEast: true);
     $here = Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id, 'node_id' => $this->east->id]);
 
-    $left = collect($this->actingAs($this->server->user)
+    $list = fn (User $user) => collect($this->actingAs($user)
         ->getJson("/api/client/v1/servers/{$this->server->uuid}/backups")
         ->assertOk()
-        ->json('data'))->pluck('left_on_node', 'uuid');
+        ->json('data'));
 
-    expect($left->all())->toEqual([
+    expect($list(admin())->pluck('left_on_node', 'uuid')->all())->toEqual([
         $local->uuid => 'us-west',
         $clusterLocal->uuid => 'us-west',
         $shared->uuid => null,
         $here->uuid => null,
-    ]);
+    ])
+        ->and($list($this->server->user)->pluck('is_left_behind', 'uuid')->all())->toEqual([
+            $local->uuid => true,
+            $clusterLocal->uuid => true,
+            $shared->uuid => false,
+            $here->uuid => false,
+        ])
+        ->and($list($this->server->user)->pluck('left_on_node')->filter()->all())->toBe([]);
 });
 
 it('knows a share or a backup server that both nodes use', function (string $type, ?string $target, bool $isReadable) {

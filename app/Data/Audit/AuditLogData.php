@@ -83,6 +83,7 @@ class AuditLogData extends Data
             token: $canSeeOrigin ? AuditTokenData::fromLog($model) : null,
             subject: AuditSubjectData::fromModel($model),
             properties: $model->properties
+                ->except($viewerIsAdmin ? [] : $model->event->staffProperties())
                 // Why a server was suspended is between the provider and its owner, an unpaid
                 // invoice for one, and not for the people the owner shares it with.
                 ->when(

@@ -160,6 +160,6 @@ class ISOResidencyService
         return $node->isoStorage() ?? throw RefusedException::conflict(
             'no_iso_storage',
             __('No storage on :node accepts ISOs.', ['node' => $node->name]),
-        );
+        )->forCustomers(__("The server's node has no storage for ISOs."));
     }
 }

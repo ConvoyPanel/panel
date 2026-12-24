@@ -4,6 +4,7 @@ namespace App\Rules;
 
 use App\Models\ImageDefinition;
 use App\Models\Node;
+use App\Support\Viewer;
 use Closure;
 use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -41,14 +42,25 @@ class ProvisionersCanRunOn implements DataAwareRule, ValidationRule
             return;
         }
 
+        // Named first: without any storage, ImageIsAvailable already says what to add.
+        $hasNoSnippetStorage = $node->snippetStorage() === null && $node->storages()->exists();
+
+        // Only staff can change either, and only they are told about the node.
+        if (! Viewer::isStaff()) {
+            if (! $node->canWriteSnippets() || $hasNoSnippetStorage) {
+                $fail(__("The server's node can't install this image right now."));
+            }
+
+            return;
+        }
+
         if (! $node->canWriteSnippets()) {
             $fail(__('This image runs provisioner scripts, and Anchor on :node cannot write them. Update Anchor on the node.', ['node' => $node->name]));
 
             return;
         }
 
-        // Named first: without any storage, ImageIsAvailable already says what to add.
-        if ($node->snippetStorage() === null && $node->storages()->exists()) {
+        if ($hasNoSnippetStorage) {
             $fail(__("This image runs provisioner scripts, and no storage on :node holds snippets. Add `Snippets` to a storage's content types in Proxmox.", ['node' => $node->name]));
         }
     }

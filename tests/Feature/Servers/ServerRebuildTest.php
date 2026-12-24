@@ -12,6 +12,7 @@ use App\Jobs\Server\ReplaceImageJob;
 use App\Jobs\Server\StopVmJob;
 use App\Jobs\Server\UpdateSshKeysJob;
 use App\Models\AuditLog;
+use App\Models\Provisioner;
 use App\Models\User;
 use App\Services\Servers\VmSyncService;
 use Illuminate\Http\Client\Factory;
@@ -178,6 +179,27 @@ it('clears away what a failed install left', function () {
     rebuild($this->user, $this->server->uuid);
 
     expect($this->server->deployments()->latest('id')->first()->steps()->pluck('name'))->toContain('delete-vm');
+});
+
+it('says what a node lacks for an image only to staff', function () {
+    $image = installableImage();
+    $this->server->node->storages()->update(['pve_content' => 'images']);
+    $refusal = fn (User $user) => $this->actingAs($user)->withSession(confirmedSession())
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall", [
+            'image_uuid' => $image->uuid, 'account_password' => 'Correct-Horse-9!', 'should_start_on_completion' => true,
+        ])
+        ->assertUnprocessable()
+        ->json('errors.image_uuid');
+
+    expect($refusal($this->user))->toBe(["The server's node can't install this image right now."])
+        ->and($refusal(admin())[0])->toStartWith("No storage on {$this->server->node->name} accepts disk images.");
+
+    $this->server->node->storages()->update(['pve_content' => 'images,import,snippets']);
+    $image->provisioners()->attach(Provisioner::create(['name' => 'Panel', 'script' => 'runcmd: []', 'fields' => []]), ['position' => 0]);
+    $this->server->node->update(['agent_capabilities' => []]);
+
+    expect($refusal($this->user))->toBe(["The server's node can't install this image right now."])
+        ->and($refusal(admin())[0])->toContain($this->server->node->name);
 });
 
 it('refuses a second install while the first one runs', function () {

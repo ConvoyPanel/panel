@@ -128,19 +128,27 @@ const BackupStatus = ({
         )
     }
 
-    if (backup.leftOnNode !== null) {
+    if (backup.isLeftBehind) {
         const node = backup.leftOnNode
 
         return (
             <StatusDot
                 tone='neutral'
                 className='text-muted-foreground min-w-0'
-                title={t`It stayed on ${node} when the server moved, so it can't be restored. It can be deleted.`}
+                title={
+                    node === null
+                        ? t`It stayed on another node when the server moved, so it can't be restored. It can be deleted.`
+                        : t`It stayed on ${node} when the server moved, so it can't be restored. It can be deleted.`
+                }
             >
                 <span className='truncate'>
-                    <Trans>
-                        On <bdi>{node}</bdi>
-                    </Trans>
+                    {node === null ? (
+                        <Trans>On another node</Trans>
+                    ) : (
+                        <Trans>
+                            On <bdi>{node}</bdi>
+                        </Trans>
+                    )}
                 </span>
             </StatusDot>
         )

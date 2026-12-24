@@ -6,6 +6,7 @@ use App\Enums\Server\Backup\BackupErrorCode;
 use App\Enums\Server\Backup\BackupTrigger;
 use App\Models\Backup;
 use App\Models\User;
+use App\Support\Viewer;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\MapInputName;
@@ -36,7 +37,10 @@ class BackupEloquentData extends Data
         public ?int $progress,
         // Its archive was deleted outside Convoy, so it can't be restored.
         public bool $isMissing,
-        // The node it stayed on when the server moved. It can't be restored from there, only deleted.
+        // It stayed on another node when the server moved. It can't be restored from there, only
+        // deleted.
+        public bool $isLeftBehind,
+        // That node, for staff.
         public ?string $leftOnNode,
         // Convoy doesn't know the VM in it as the server's, so only an administrator can restore it.
         public bool $isUnrecognized,
@@ -48,6 +52,8 @@ class BackupEloquentData extends Data
 
     public static function fromModel(Backup $backup): self
     {
+        $leftOnNode = $backup->leftOnNode();
+
         return new self(
             id: $backup->id,
             uuid: $backup->uuid,
@@ -74,7 +80,8 @@ class BackupEloquentData extends Data
             // The last percent it was at is no use once it has ended.
             progress: $backup->completed_at === null ? $backup->progress : null,
             isMissing: $backup->missing_since !== null,
-            leftOnNode: $backup->leftOnNode()?->display_name,
+            isLeftBehind: $leftOnNode !== null,
+            leftOnNode: Viewer::isStaff() ? $leftOnNode?->display_name : null,
             isUnrecognized: $backup->isOfUnknownGuest(),
             hasNewerDisks: $backup->isOlderThanADisk(),
             completedAt: $backup->completed_at
