@@ -9,6 +9,8 @@ use App\Enums\Server\ServerPermission;
 use App\Jobs\Server\CompleteDeploymentJob;
 use App\Jobs\Server\DeleteVmJob;
 use App\Jobs\Server\StopVmJob;
+use App\Jobs\Server\SyncServerProxmoxTagsJob;
+use App\Jobs\Server\SyncServerRateLimitJob;
 use App\Models\Deployment;
 use App\Models\ImageGroup;
 use App\Models\Server;
@@ -76,13 +78,20 @@ it('shows the settings only to people who may install', function () {
         ->and($fields(subuser($this->server, [ServerPermission::SETTINGS_REINSTALL])))->toBe(['license_key' => 'AAAA-BBBB']);
 });
 
-it('forgets the settings once the install succeeds', function () {
+it('forgets the settings and applies the speed limit once the install succeeds', function () {
     $deployment = installOf($this->server, ['context' => new InstallSettingsData(null, [], ['license_key' => 'AAAA'])->toContext()]);
 
     app()->call([new CompleteDeploymentJob($deployment), 'handle']);
 
     expect($deployment->fresh()->context)->toBeNull()
         ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
+    Queue::assertPushed(SyncServerRateLimitJob::class, 1);
+});
+
+it('leaves the tags of a server without a VM for its build', function () {
+    app()->call([new SyncServerProxmoxTagsJob($this->server->id), 'handle']);
+
+    Http::assertNothingSent();
 });
 
 it('knows whether the server runs when its install ends', function (bool $starts, PowerState $state) {

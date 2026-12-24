@@ -528,3 +528,11 @@ it('rejects something that is not an ssh key', function () {
         ]))
         ->assertJsonValidationErrorFor('ssh_keys.0');
 });
+
+it('refuses a hostname Proxmox would refuse', function (string $hostname) {
+    $this->withToken($this->token)
+        ->postJson('/api/application/servers', provisioningPayload(['node_id' => nodeWithParts()->id, 'hostname' => $hostname]))
+        ->assertJsonValidationErrors('hostname');
+
+    expect(Server::query()->count())->toBe(0);
+})->with(['web_1', '-web', 'web 1']);
