@@ -165,6 +165,11 @@ export const applyPresetSettings = (
     // The node goes first: the storage, bridge and disk pickers all list
     // against it, so setting it last would leave them briefly querying the
     // node that was selected before.
+    if (settings.nodeId != null) {
+        // The last node's network means nothing on this one.
+        setValue('networkInterfaceId', '')
+        setValue('vlanTag', '')
+    }
     set('nodeId', settings.nodeId?.toString())
     set('storageId', settings.storageId?.toString())
     // Tags leave the node to the panel, which picks among the nodes carrying

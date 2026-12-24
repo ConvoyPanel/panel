@@ -208,6 +208,13 @@ it('counts only what can be given out as free', function () {
         ->assertJsonPath('data.networks.*.freeIpv6Count', [0, 0, null])
         ->assertJsonPath('data.networks.*.hasEnough', [false, true, false]);
 
+    // One chosen by hand is checked for the server, and the others stay listed to change to.
+    $this->getJson("/api/application/servers/placement?node_id={$this->node->id}&addresses_ipv4_count=1&network_interface_id={$this->bridge->id}&vlan_tag=")
+        ->assertOk()
+        ->assertJsonPath('data.network', null)
+        ->assertJsonPath('data.problem', 'no_addresses')
+        ->assertJsonCount(3, 'data.networks');
+
     // IPv6 only comes from the other one.
     $this->getJson('/api/application/servers/placement?node_tags[]=FRA&addresses_ipv6_count=1')
         ->assertOk()

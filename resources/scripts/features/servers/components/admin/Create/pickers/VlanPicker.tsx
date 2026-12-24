@@ -31,6 +31,10 @@ interface Props {
      * own, so its form shows what it's on.
      */
     keepTag?: number | null
+    /** How many addresses each network has free, for a server that needs some. */
+    free?: (vlanTag: number | null) => string | null
+    /** Called when a choice is made here, the bridge's own network included. */
+    onPick?: () => void
 }
 
 /**
@@ -38,7 +42,7 @@ interface Props {
  * this is a picker over the registry rather than a free-text tag box. The
  * matching server-side rule is `VlanIsDeclaredOnInterface`.
  */
-const VlanPicker = ({ networkInterface, keepTag }: Props) => {
+const VlanPicker = ({ networkInterface, keepTag, free, onPick }: Props) => {
     const { t } = useLingui()
     const { control } = useFormContext()
 
@@ -98,9 +102,10 @@ const VlanPicker = ({ networkInterface, keepTag }: Props) => {
                     </FormLabel>
                     <Select
                         items={items}
-                        onValueChange={value =>
+                        onValueChange={value => {
+                            onPick?.()
                             field.onChange(value === INHERIT ? '' : value)
-                        }
+                        }}
                         value={
                             disabled
                                 ? null
@@ -124,16 +129,24 @@ const VlanPicker = ({ networkInterface, keepTag }: Props) => {
                                         }
                                     >
                                         <span>{item.label}</span>
-                                        {item.value !== INHERIT && (
-                                            <span
-                                                className={
-                                                    'text-hint text-muted-foreground'
-                                                }
-                                            >
-                                                {names.get(item.value) ??
-                                                    t`Unnamed`}
-                                            </span>
-                                        )}
+                                        <span
+                                            className={
+                                                'text-hint text-muted-foreground tabular-nums'
+                                            }
+                                        >
+                                            {[
+                                                item.value !== INHERIT &&
+                                                    (names.get(item.value) ??
+                                                        t`Unnamed`),
+                                                free?.(
+                                                    item.value === INHERIT
+                                                        ? null
+                                                        : Number(item.value)
+                                                ),
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </span>
                                     </span>
                                 </SelectItem>
                             ))}

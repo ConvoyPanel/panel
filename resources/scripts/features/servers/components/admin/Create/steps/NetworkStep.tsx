@@ -1,7 +1,10 @@
 import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
 import AddressChecklist from '@/features/servers/addresses/components/AddressChecklist.tsx'
 import { countVersions } from '@/features/servers/networking/address-labels.ts'
+import { placementQuery } from '@/features/servers/placement/api.ts'
+import { networkFree } from '@/features/servers/placement/network-label.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 
@@ -21,6 +24,9 @@ import {
 
 import NetworkInterfacePicker from '../pickers/NetworkInterfacePicker'
 import VlanPicker from '../pickers/VlanPicker'
+
+const toCount = (value: unknown) =>
+    Math.min(100, Math.max(0, Math.trunc(Number(value) || 0)))
 
 /** Step 3: the bridge, its VLAN, and the addresses that come with it. */
 const NetworkStep = () => {
@@ -91,6 +97,51 @@ const NetworkStep = () => {
             ? countVersions(addresses ?? [])
             : { ipv4: Number(ipv4Count), ipv6: Number(ipv6Count) }
 
+    const { data: options } = useQuery({
+        ...placementQuery({
+            nodeId: Number(nodeId),
+            // Listed even if the bridge is kept out of placement.
+            network: networkInterfaceId
+                ? {
+                      networkInterfaceId: Number(networkInterfaceId),
+                      vlanTag: vlanTag ? Number(vlanTag) : null,
+                  }
+                : null,
+            ipv4Count: addressMode === 'manual' ? 0 : toCount(ipv4Count),
+            ipv6Count: addressMode === 'manual' ? 0 : toCount(ipv6Count),
+        }),
+        enabled: !!nodeId,
+    })
+    const free = (interfaceId: number, tag: number | null) => {
+        const network = options?.networks.find(
+            item =>
+                item.networkInterfaceId === interfaceId && item.vlanTag === tag
+        )
+
+        return network
+            ? networkFree(network, {
+                  ipv4Count: counts.ipv4,
+                  ipv6Count: counts.ipv6,
+              })
+            : null
+    }
+
+    /*
+     * A bridge whose only free addresses are on one VLAN starts on that one,
+     * as the panel would place it. Not over a choice made here.
+     */
+    const hasPickedVlan = useRef(!!vlanTag)
+    const onBridge = (options?.networks ?? []).filter(
+        item => String(item.networkInterfaceId) === networkInterfaceId
+    )
+    const enough = onBridge.filter(({ hasEnough }) => hasEnough)
+    const onlyVlan = enough.length === 1 ? enough[0]!.vlanTag : null
+    useEffect(() => {
+        if (hasPickedVlan.current || vlanTag || onlyVlan === null) return
+
+        setValue('vlanTag', String(onlyVlan))
+    }, [onlyVlan, vlanTag, setValue])
+
     return (
         <Card>
             <CardHeader>
@@ -106,8 +157,18 @@ const NetworkStep = () => {
                 >
                     <NetworkInterfacePicker
                         nodeId={nodeId ? Number(nodeId) : null}
+                        free={id => free(id, null)}
                     />
-                    <VlanPicker networkInterface={selectedInterface} />
+                    <VlanPicker
+                        networkInterface={selectedInterface}
+                        free={
+                            selectedInterface &&
+                            (tag => free(selectedInterface.id, tag))
+                        }
+                        onPick={() => {
+                            hasPickedVlan.current = true
+                        }}
+                    />
                 </div>
                 <FormField
                     name={'addressMode'}

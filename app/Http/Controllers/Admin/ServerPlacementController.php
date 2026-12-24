@@ -25,6 +25,7 @@ class ServerPlacementController
             ipv4Count: $number('addresses_ipv4_count') ?? 0,
             ipv6Count: $number('addresses_ipv6_count') ?? 0,
             vlanTag: $number('vlan_tag'),
+            keepsToBridge: $number('network_interface_id') !== null && $request->exists('vlan_tag'),
         );
     }
 }

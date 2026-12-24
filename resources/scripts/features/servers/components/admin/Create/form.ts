@@ -140,50 +140,6 @@ export const describeBuild = ({
 export const nodeMemoryCeiling = (node: Node) =>
     node.memory * (1 + node.memoryOverallocate / 100)
 
-/** vCPUs a node can hand out in all, or null when it sets no limit. */
-const nodeCpuCeiling = (node: Node) =>
-    node.cpuOverallocate === null
-        ? null
-        : Math.floor(node.cpuCount * (1 + node.cpuOverallocate / 100))
-
-/**
- * The node the panel would pick for a build, by ServerPlacementResolver's
- * rules: taking servers, reachable, enough threads for the vCPU and room under
- * its vCPU limit, room for the memory on top of what is already allocated,
- * emptiest first.
- */
-export const pickNode = (
-    nodes: Node[],
-    cpu: number,
-    memoryBytes: number,
-    tags: string[] = []
-): Node | null =>
-    nodes
-        .filter(
-            node => node.isAcceptingServers && node.status !== 'unreachable'
-        )
-        .filter(node => tags.every(tag => node.tags.includes(tag)))
-        .map(node => {
-            const ceiling = nodeMemoryCeiling(node)
-
-            return { node, ceiling, free: ceiling - node.memoryAllocated }
-        })
-        .filter(({ node, free }) => {
-            const cpuCeiling = nodeCpuCeiling(node)
-
-            return (
-                cpu <= node.cpuCount &&
-                (cpuCeiling === null ||
-                    node.cpuAllocated + cpu <= cpuCeiling) &&
-                memoryBytes <= free
-            )
-        })
-        .sort(
-            (a, b) =>
-                (b.ceiling > 0 ? b.free / b.ceiling : 0) -
-                (a.ceiling > 0 ? a.free / a.ceiling : 0)
-        )[0]?.node ?? null
-
 /**
  * Why an image can't be built with this size, or null when it can. Only the
  * disk is a floor, the same one the panel holds a build to (ImageFitsStorage).

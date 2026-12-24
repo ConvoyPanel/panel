@@ -174,6 +174,62 @@ test('a node’s tags make way for its name', async ({ page }) => {
     expect(right.x + right.width).toBeLessThanOrEqual(390)
 })
 
+test('a node with addresses on several VLANs asks for one', async ({
+    page,
+}) => {
+    const network = (vlanTag: number | null, freeIpv4Count: number) => ({
+        networkInterfaceId: 1,
+        networkInterfaceName: 'vmbr0',
+        vlanTag,
+        effectiveVlanTag: vlanTag,
+        vlanName: vlanTag === 10 ? 'customers' : null,
+        freeIpv4Count,
+        freeIpv6Count: 0,
+        hasEnough: freeIpv4Count > 0,
+    })
+
+    const nodes = await page.request.get('/api/admin/nodes')
+    const placement = {
+        nodeId: (await nodes.json()).items[0].id,
+        storageId: null,
+        network: null,
+        networks: [network(null, 0), network(10, 198), network(20, 12)],
+        problem: 'network_not_chosen',
+        message: null,
+    }
+    await page.route(
+        url => url.pathname === '/api/admin/servers/placement',
+        route => route.fulfill({ json: { data: placement } })
+    )
+
+    await page.goto('/admin/servers')
+    await page.getByRole('button', { name: 'New server' }).click()
+
+    const dialog = page.getByRole('dialog', { name: 'New server' })
+    const picker = dialog.getByRole('button', { name: /Choose a network/ })
+    await expect(picker).toBeVisible()
+    await dialog.getByRole('button', { name: 'Create server' }).click()
+    await expect(
+        dialog.getByRole('alert').filter({ hasText: 'Choose a network' })
+    ).toBeVisible()
+
+    await picker.click()
+    // Nothing is free on the bridge itself.
+    await expect(
+        page.getByRole('option').filter({ hasText: 'vmbr0' })
+    ).toHaveAttribute('aria-disabled', 'true')
+
+    const asked = page.waitForRequest(request =>
+        request.url().includes('vlan_tag=10')
+    )
+    await page.getByRole('option').filter({ hasText: 'VLAN 10' }).click()
+    await asked
+    await expect(dialog.getByText('VLAN 10 · 198 free')).toBeVisible()
+    await expect(
+        dialog.getByRole('alert').filter({ hasText: 'Choose a network' })
+    ).toBeHidden()
+})
+
 /** Fills in the first step; the node's one storage picks itself. */
 const fillOwnerStep = async (page: Page) => {
     await owner(page).click()

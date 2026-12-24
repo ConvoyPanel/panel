@@ -11,7 +11,7 @@ import { Trans } from '@lingui/react/macro'
 import { IconArrowRight } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useForm, useWatch } from 'react-hook-form'
+import { type FieldErrors, useForm, useWatch } from 'react-hook-form'
 
 import { queryClient } from '@/lib/query-client.ts'
 
@@ -29,7 +29,6 @@ import {
 import { toast } from '@/components/ui/Toast'
 
 import AccountPassword from './AccountPassword'
-import CreateError from './CreateError'
 import PlacementCard from './PlacementCard'
 import ProvisionerFields from './ProvisionerFields'
 import {
@@ -44,48 +43,32 @@ import {
 import ImagePicker from './pickers/ImagePicker'
 import UserPicker from './pickers/UserPicker'
 import useHostnameFromName from './use-hostname-from-name'
+import usePlacement from './use-placement'
 import useStartFollowsDeferral from './use-start-follows-deferral'
 
 /**
  * Where a rejected request's errors show in the quick dialog, which only has
  * the owner, name, preset, image, password and placement on screen. Anything
- * about capacity, the storage or the bridge is about where the server lands.
+ * about capacity, the storage or the network is about where the server lands.
  */
-const quickField = (
-    key: string,
-    message: string,
-    values: ServerFormInput
-): [string, string] => {
-    if (key === 'name' || key === 'hostname') return ['name', message]
-    if (key === 'user_id') return ['userId', message]
-    if (key === 'image_uuid') return ['imageUuid', message]
-    if (key === 'account_password') return ['accountPassword', message]
+const quickField = (key: string): string => {
+    if (key === 'name' || key === 'hostname') return 'name'
+    if (key === 'user_id') return 'userId'
+    if (key === 'image_uuid') return 'imageUuid'
+    if (key === 'account_password') return 'accountPassword'
     if (key.startsWith('provisioner_fields.')) {
-        return [
-            `provisionerFields.${key.slice('provisioner_fields.'.length)}`,
-            message,
-        ]
+        return `provisionerFields.${key.slice('provisioner_fields.'.length)}`
     }
     if (
         key.startsWith('limits.bandwidth') ||
         key.startsWith('limits.speed_limit') ||
         key.startsWith('limits.backups')
     ) {
-        return ['presetUuid', message]
+        return 'presetUuid'
     }
-    // Storage and bridge are left for the panel to pick; an error on one that
-    // wasn't sent means it found neither with room on this node.
-    if (
-        (key === 'storage_id' && !values.storageId) ||
-        (key === 'limits.network_interface_id' && !values.networkInterfaceId)
-    ) {
-        return [
-            'nodeId',
-            t`No storage or bridge on this node has room for this server.`,
-        ]
-    }
+    if (key === 'limits.vlan_tag') return 'vlanTag'
 
-    return ['nodeId', message]
+    return 'nodeId'
 }
 
 /**
@@ -130,8 +113,22 @@ const QuickForm = ({ onDone }: Props) => {
     })
 
     useHostnameFromName(form)
+    const { asksForNetwork } = usePlacement(form.control)
+
+    /** Between several networks the panel can't choose. */
+    const flagNetwork = () => {
+        if (asksForNetwork) {
+            form.setError('vlanTag', {
+                type: 'manual',
+                message: t`Choose a network`,
+            })
+        }
+
+        return asksForNetwork
+    }
 
     const submit = async (data: ServerFormValues) => {
+        if (flagNetwork()) return
         if (!checkImageFits(form.getValues(), form.setError)) return
 
         try {
@@ -145,9 +142,12 @@ const QuickForm = ({ onDone }: Props) => {
             const errors = Object.entries(serverErrors(e))
 
             if (errors.length === 0) {
-                form.setError('root', {
+                form.setError('root.server', {
                     type: 'server',
-                    message: getApiErrorMessage(e, ''),
+                    message: getApiErrorMessage(
+                        e,
+                        t`Couldn't create the server`
+                    ),
                 })
                 console.error(e)
 
@@ -156,17 +156,13 @@ const QuickForm = ({ onDone }: Props) => {
 
             const shown = new Set<string>()
             for (const [key, messages] of errors) {
-                const [field, message] = quickField(
-                    key,
-                    messages[0] ?? '',
-                    form.getValues()
-                )
+                const field = quickField(key)
                 if (shown.has(field)) continue
 
                 shown.add(field)
                 form.setError(field as keyof ServerFormInput, {
                     type: 'server',
-                    message,
+                    message: messages[0] ?? '',
                 })
             }
         }
@@ -174,15 +170,16 @@ const QuickForm = ({ onDone }: Props) => {
 
     // The hostname is made from the name here, so a name with nothing a
     // hostname can hold is where that error belongs.
-    const invalid = () => {
-        const { errors } = form.formState
-
-        if (errors.hostname && !errors.name) {
+    const invalid = (errors: FieldErrors<ServerFormInput>) => {
+        flagNetwork()
+        if (!errors.hostname) return
+        if (!errors.name) {
             form.setError('name', {
                 type: 'manual',
                 message: t`Must contain a letter or digit`,
             })
         }
+        form.clearErrors('hostname')
     }
 
     const moreOptions = () => {
@@ -216,11 +213,6 @@ const QuickForm = ({ onDone }: Props) => {
                     <PresetPicker />
                     <OperatingSystemFields />
                     <PlacementCard />
-                    {form.formState.errors.root && (
-                        <CreateError
-                            reason={form.formState.errors.root.message}
-                        />
-                    )}
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter
                     secondary={

@@ -102,11 +102,13 @@ class ServerPlacementResolver
         $storage = $this->storageFor($node, $storageId, $disk);
         $networks = $this->networks->on($node, $ipv4Count, $ipv6Count, $networkInterfaceId);
 
-        $asked = $networks->filter(fn (ServerNetworkData $network) => match (true) {
-            $vlanTag !== null => $network->effectiveVlanTag === $vlanTag,
-            $keepsToBridge => $network->vlanTag === null,
-            default => true,
-        });
+        $asked = $networks
+            ->filter(fn (ServerNetworkData $network) => $networkInterfaceId === null || $network->networkInterfaceId === $networkInterfaceId)
+            ->filter(fn (ServerNetworkData $network) => match (true) {
+                $vlanTag !== null => $network->effectiveVlanTag === $vlanTag,
+                $keepsToBridge => $network->vlanTag === null,
+                default => true,
+            });
         $enough = $asked->filter(fn (ServerNetworkData $network) => $network->hasEnough);
         $network = $enough->first(fn (ServerNetworkData $network) => $network->vlanTag === null || $vlanTag !== null)
             ?? ($enough->count() === 1 ? $enough->first() : null);

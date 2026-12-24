@@ -7,6 +7,7 @@ use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Vlan;
 use App\Services\Addresses\AddressAvailabilityService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /** The networks a new server can go on: a node's bridges and the VLANs declared on them. */
@@ -16,7 +17,8 @@ class ServerNetworkChoices
 
     /**
      * In the order placement takes them: the bridges' own networks by age, then the VLANs. A bridge
-     * the operator keeps out of placement is only listed when it's the one asked for.
+     * the operator keeps out of placement is only listed when it's the one asked for, beside the
+     * others.
      *
      * @return Collection<int, ServerNetworkData>
      */
@@ -25,11 +27,8 @@ class ServerNetworkChoices
         $interfaces = $node->networkInterfaces()
             ->with(['vlans', 'addressBlockGroups.addressBlocks'])
             ->where('is_missing', false)
-            ->when(
-                $networkInterfaceId !== null,
-                fn ($query) => $query->whereKey($networkInterfaceId),
-                fn ($query) => $query->where('is_placement_target', true),
-            )
+            ->where(fn (Builder $query) => $query->where('is_placement_target', true)
+                ->when($networkInterfaceId !== null, fn (Builder $query) => $query->orWhere('id', $networkInterfaceId)))
             ->orderBy('id')
             ->get();
 

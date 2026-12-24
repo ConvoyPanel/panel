@@ -20,9 +20,14 @@ import {
 
 interface NetworkInterfacePickerProps {
     nodeId: number | null
+    /** How many addresses a bridge's own network has free. */
+    free?: (networkInterfaceId: number) => string | null
 }
 
-const NetworkInterfacePicker = ({ nodeId }: NetworkInterfacePickerProps) => {
+const NetworkInterfacePicker = ({
+    nodeId,
+    free,
+}: NetworkInterfacePickerProps) => {
     const { t } = useLingui()
     const { control, setValue } = useFormContext()
     const value = useWatch({ name: 'networkInterfaceId' })
@@ -80,14 +85,24 @@ const NetworkInterfacePicker = ({ nodeId }: NetworkInterfacePickerProps) => {
                                 >
                                     <span className='flex w-full items-center justify-between gap-2'>
                                         <span>{item.name}</span>
-                                        <span className='text-hint text-muted-foreground'>
-                                            {item.isMissing
-                                                ? t`Gone from Proxmox`
-                                                : item.vlanTag
-                                                  ? `VLAN ${item.vlanTag}`
-                                                  : item.isVlanAware
-                                                    ? t`Untagged`
-                                                    : t`No VLAN`}
+                                        <span className='text-hint text-muted-foreground tabular-nums'>
+                                            {[
+                                                item.isMissing
+                                                    ? t`Gone from Proxmox`
+                                                    : item.vlanTag
+                                                      ? `VLAN ${item.vlanTag}`
+                                                      : item.isVlanAware
+                                                        ? t`Untagged`
+                                                        : t`No VLAN`,
+                                                // A trunk's VLANs have their
+                                                // own counts, in the next
+                                                // field.
+                                                !item.isMissing &&
+                                                    item.vlans.length === 0 &&
+                                                    free?.(item.id),
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
                                         </span>
                                     </span>
                                 </SelectItem>
