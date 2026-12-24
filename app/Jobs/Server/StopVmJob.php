@@ -212,7 +212,7 @@ class StopVmJob implements ShouldQueue
         // An attempt at such a step looks for a deletion before it asks the node for anything, so
         // only one from before the deletion counts, however often the step was tried until then.
         if ($this->step->deployment->type !== DeploymentType::DELETE
-            || $this->step->deployment->requested_at->lte(now()->subSeconds(self::INSTALL_STEP_SECONDS))) {
+            || now()->subSeconds(self::INSTALL_STEP_SECONDS)->isAfter($this->step->deployment->requested_at)) {
             return false;
         }
 
