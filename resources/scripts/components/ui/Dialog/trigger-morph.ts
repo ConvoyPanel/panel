@@ -469,6 +469,34 @@ export const useTriggerMorph = ({
         setPhase('closing')
     }, [open, phase, frames, framesFor, finish, trigger])
 
+    // The page hears the answer a moment after the card does, and only then
+    // is a button that said "Restarting" back to "Restart", and narrower.
+    useEffect(() => {
+        if (phase !== 'closing' || frames?.fade) return
+
+        const observer = new MutationObserver(() => {
+            if (!trigger.isConnected) return
+
+            labelRef.current?.replaceChildren(copyLabel(trigger))
+            setFrames(
+                current =>
+                    current && {
+                        ...current,
+                        start: framesFor(current.end.height, false).start,
+                    }
+            )
+        })
+
+        observer.observe(trigger, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+            attributeFilter: ['class'],
+        })
+
+        return () => observer.disconnect()
+    }, [phase, frames?.fade, framesFor, trigger])
+
     useEffect(() => {
         if (phase !== 'closing') return
 
