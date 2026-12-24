@@ -14,11 +14,12 @@ import {
 } from '@/features/servers/detail/api.ts'
 import { rawDataToServerResources } from '@/features/servers/transforms'
 import type { Address } from '@/types/address.ts'
-import type {
-    PaginatedServers,
-    Server,
-    ServerResources,
-    ServerTimepointData,
+import {
+    type PaginatedServers,
+    type Server,
+    ServerLifecycle,
+    type ServerResources,
+    type ServerTimepointData,
 } from '@/types/server'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
@@ -344,6 +345,22 @@ export const getServer = async (id: number) =>
         (await apiFetch<DataResponse<unknown>>(showRoute(String(id)))).data
     )
 
+/** The stages a server leaves by itself, usually within minutes. */
+const passing: ServerLifecycle[] = [
+    ServerLifecycle.Installing,
+    ServerLifecycle.RestoringBackup,
+    ServerLifecycle.Migrating,
+    ServerLifecycle.Deleting,
+]
+
+/** How often a list of servers is read again: closely while one is changing. */
+export const listRefetchInterval = (
+    servers: Pick<PaginatedServers, 'items'> | undefined
+) =>
+    servers?.items.some(({ lifecycle }) => passing.includes(lifecycle))
+        ? 5_000
+        : 30_000
+
 export const serverQueries = {
     all: () => ['admin', 'servers'] as const,
     lists: () => [...serverQueries.all(), 'list'] as const,
@@ -352,6 +369,7 @@ export const serverQueries = {
             queryKey: [...serverQueries.lists(), params] as const,
             queryFn: () => getServers(params),
             placeholderData: keepPreviousData,
+            refetchInterval: ({ state }) => listRefetchInterval(state.data),
         }),
     details: () => [...serverQueries.all(), 'detail'] as const,
     detail: (id: number | null | undefined) =>

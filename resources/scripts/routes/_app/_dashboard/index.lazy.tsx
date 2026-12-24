@@ -19,13 +19,15 @@ import { Heading } from '@/components/ui/Typography'
 
 type Server = App.Data.Server.ServerData
 
+/** Whole sizes stay whole; a 1.5 GiB plan must not read 2 GiB. */
 const formatBytes = (value: number) => {
     const { value: size, unit } = byteSize(value, {
         units: 'iec',
-        precision: 0,
+        precision: 1,
     })
 
-    return `${size} ${unit}`
+    // Written the browser's way already: "2.0" here is "2,0" in German.
+    return `${size.replace(/\D0$/, '')} ${unit}`
 }
 
 /** "2 vCPU · 2 GiB · 20 GiB": what the server was given, in one line. */
