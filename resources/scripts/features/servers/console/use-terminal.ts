@@ -6,6 +6,8 @@ import { type RefObject, useCallback, useEffect, useState } from 'react'
 const SERIAL_SIZE = { cols: 80, rows: 24 }
 const FILL_FONT_SIZE = 14
 const MIN_FONT_SIZE = 5
+/** A phone on its side with the keyboard open shows a few lines at this size. */
+const MIN_TOUCH_FONT_SIZE = 8
 const MAX_FONT_SIZE = 28
 
 /**
@@ -19,7 +21,9 @@ const MAX_FONT_SIZE = 28
  */
 const useTerminal = (
     target: RefObject<HTMLDivElement | null>,
-    isUsed: boolean
+    isUsed: boolean,
+    /** Its keys come from a field of our own, so it never has the focus. */
+    isTouch: boolean
 ) => {
     const [terminal, setTerminal] = useState<Terminal | null>(null)
     const [isFilled, setIsFilled] = useState(false)
@@ -33,18 +37,24 @@ const useTerminal = (
             cursorBlink: true,
             // Without this the cursor is drawn only while focused, so a
             // terminal you have not clicked yet looks switched off.
-            cursorInactiveStyle: 'outline',
+            cursorInactiveStyle: isTouch ? 'block' : 'outline',
             convertEol: true,
             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
             theme: { background: '#09090b' },
         })
         next.open(element)
-        scaleLetters(next, element)
+        if (isTouch && next.textarea) next.textarea.disabled = true
+        const scale = () => {
+            scaleLetters(next, element, isTouch ? MIN_TOUCH_FONT_SIZE : 0)
+            followCursor(next, element)
+        }
+        scale()
+        next.onCursorMove(() => followCursor(next, element))
         // Typing should work the moment the console opens; having to click a
         // black rectangle first reads as a dead page.
         next.focus()
 
-        const resize = new ResizeObserver(() => scaleLetters(next, element))
+        const resize = new ResizeObserver(scale)
         resize.observe(element)
         setTerminal(next)
 
@@ -54,19 +64,23 @@ const useTerminal = (
             setTerminal(null)
             setIsFilled(false)
         }
-    }, [target, isUsed])
+    }, [target, isUsed, isTouch])
 
     const resizeTo = useCallback(
         (size: { cols: number; rows: number }, filled: boolean) => {
             if (!terminal || !target.current) return null
 
             terminal.resize(size.cols, size.rows)
-            scaleLetters(terminal, target.current)
+            scaleLetters(
+                terminal,
+                target.current,
+                isTouch ? MIN_TOUCH_FONT_SIZE : 0
+            )
             setIsFilled(filled)
 
             return size
         },
-        [terminal, target]
+        [terminal, target, isTouch]
     )
 
     /** The size it has now, for the guest's `stty`. */
@@ -113,16 +127,24 @@ const cellSize = (terminal: Terminal, element: HTMLElement) => {
     }
 }
 
-/** The largest letters at which the whole terminal fits its container. */
-const scaleLetters = (terminal: Terminal, element: HTMLElement) => {
+/**
+ * The largest letters at which the whole terminal fits its container. With
+ * `minimum`, letters that would be smaller only fit its width.
+ */
+const scaleLetters = (
+    terminal: Terminal,
+    element: HTMLElement,
+    minimum: number
+) => {
     const cell = cellSize(terminal, element)
     if (!cell) return
 
+    const fitsHeight = element.clientHeight / (terminal.rows * cell.height)
     let size = Math.floor(
         Math.min(
             MAX_FONT_SIZE,
             element.clientWidth / (terminal.cols * cell.width),
-            element.clientHeight / (terminal.rows * cell.height)
+            Math.max(minimum, fitsHeight)
         )
     )
     const apply = () => {
@@ -137,11 +159,24 @@ const scaleLetters = (terminal: Terminal, element: HTMLElement) => {
         screen &&
         size > MIN_FONT_SIZE &&
         (screen.clientWidth > element.clientWidth ||
-            screen.clientHeight > element.clientHeight)
+            (size > minimum && screen.clientHeight > element.clientHeight))
     ) {
         size -= 1
         apply()
     }
+}
+
+/** Shows the line with the cursor when the terminal is higher than its container. */
+const followCursor = (terminal: Terminal, element: HTMLElement) => {
+    const screen = element.querySelector<HTMLElement>('.xterm-screen')
+    if (!screen) return
+
+    const lineHeight = screen.clientHeight / terminal.rows
+    const line = (terminal.buffer.active.cursorY + 1) * lineHeight
+    element.scrollTop =
+        screen.clientHeight > element.clientHeight
+            ? line - element.clientHeight
+            : 0
 }
 
 export default useTerminal
