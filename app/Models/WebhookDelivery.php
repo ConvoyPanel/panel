@@ -23,6 +23,8 @@ use Illuminate\Support\Str;
  * @property ?string $response_body
  * @property ?string $error
  * @property ?CarbonImmutable $delivered_at
+ * @property ?CarbonImmutable $next_attempt_at
+ * @property int $round
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property Webhook $webhook
@@ -44,7 +46,11 @@ class WebhookDelivery extends Model
         'response_body',
         'error',
         'delivered_at',
+        'next_attempt_at',
+        'round',
     ];
+
+    protected $attributes = ['round' => 0];
 
     protected function casts(): array
     {
@@ -54,6 +60,8 @@ class WebhookDelivery extends Model
             'attempts' => 'integer',
             'response_status' => 'integer',
             'delivered_at' => 'immutable_datetime',
+            'next_attempt_at' => 'immutable_datetime',
+            'round' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

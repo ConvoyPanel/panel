@@ -2,6 +2,7 @@ import { useWebhooks } from '@/features/webhooks/api.ts'
 import DeliveryStatusBadge from '@/features/webhooks/components/DeliveryStatusBadge.tsx'
 import WebhookFormDialog from '@/features/webhooks/components/WebhookFormDialog.tsx'
 import WebhookSecretDialog from '@/features/webhooks/components/WebhookSecret.tsx'
+import WebhookState from '@/features/webhooks/components/WebhookState.tsx'
 import useWebhookActions from '@/features/webhooks/hooks/use-webhook-actions.ts'
 import { type Webhook, summarizeEvents } from '@/features/webhooks/types.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
@@ -20,7 +21,6 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
-import { StatusDot } from '@/components/ui/Status'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { Heading } from '@/components/ui/Typography'
 
@@ -37,7 +37,7 @@ const LatestDelivery = ({ webhook }: { webhook: Webhook }) => {
 
     return (
         <span className={'flex items-center gap-2 whitespace-nowrap'}>
-            <DeliveryStatusBadge status={delivery.status} />
+            <DeliveryStatusBadge delivery={delivery} />
             <span className={'text-muted-foreground'}>
                 {formatDistanceToNow(new Date(delivery.createdAt), {
                     addSuffix: true,
@@ -58,13 +58,6 @@ const WebhookLink = ({ webhook }: { webhook: Webhook }) => (
     >
         {webhook.url}
     </Link>
-)
-
-/** On or off is the webhook's own state: a dot, like a server's power. */
-const WebhookState = ({ webhook }: { webhook: Webhook }) => (
-    <StatusDot tone={webhook.isEnabled ? 'success' : 'neutral'}>
-        {webhook.isEnabled ? <Trans>Enabled</Trans> : <Trans>Disabled</Trans>}
-    </StatusDot>
 )
 
 const WebhooksIndex = () => {

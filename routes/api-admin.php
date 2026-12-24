@@ -770,6 +770,7 @@ Route::prefix('/webhooks')->group(function () {
         Route::delete('/', [Admin\WebhookController::class, 'destroy']);
         Route::post('/test', [Admin\WebhookController::class, 'test']);
         Route::get('/deliveries', [Admin\WebhookDeliveryController::class, 'index']);
+        Route::get('/deliveries/{delivery}', [Admin\WebhookDeliveryController::class, 'show']);
         Route::post('/deliveries/{delivery}/redeliver', [Admin\WebhookDeliveryController::class, 'redeliver']);
     });
 });

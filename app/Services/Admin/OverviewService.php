@@ -26,6 +26,7 @@ use App\Models\Relay;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
+use App\Models\Webhook;
 use App\Services\Metrics\VictoriaMetrics;
 use App\Services\Nodes\NodeResourceSnapshotCache;
 use Carbon\CarbonImmutable;
@@ -37,7 +38,7 @@ class OverviewService
 {
     // Versioned with the shape of OverviewData, so a panel just upgraded doesn't read a cached
     // copy that lacks a property.
-    private const CACHE_KEY = 'admin:overview:2';
+    private const CACHE_KEY = 'admin:overview:3';
 
     private const CACHE_SECONDS = 15;
 
@@ -99,6 +100,7 @@ class OverviewService
             addresses: $this->addresses(),
             backups: $this->backups(),
             isos: $this->isos(),
+            failingWebhooks: Webhook::query()->failing()->count(),
             nodes: NodeSummaryData::collect(
                 $nodes->map(fn (Node $node) => $this->node($node, $allocations))->values(),
                 DataCollection::class,

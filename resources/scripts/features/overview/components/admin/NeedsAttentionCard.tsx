@@ -20,6 +20,7 @@ import {
     IconServer2,
     IconShieldOff,
     IconUserPlus,
+    IconWebhook,
     IconX,
 } from '@tabler/icons-react'
 import { Link, type LinkProps } from '@tanstack/react-router'
@@ -326,6 +327,20 @@ const deriveAttention = (
             }),
             detail: t`Backups that didn't complete.`,
             action: { label: t`View`, link: { to: '/admin/policies/backups' } },
+        })
+    }
+
+    if (data.failingWebhooks > 0) {
+        items.push({
+            id: 'failing-webhooks',
+            tone: 'danger',
+            icon: IconWebhook,
+            title: plural(data.failingWebhooks, {
+                one: '# webhook failing',
+                other: '# webhooks failing',
+            }),
+            detail: t`Every delivery has failed lately.`,
+            action: { label: t`Review`, link: { to: '/admin/webhooks' } },
         })
     }
 

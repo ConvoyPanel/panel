@@ -14,6 +14,8 @@ class WebhookDeliveryData extends Data
         public string $event,
         public WebhookDeliveryStatus $status,
         public int $attempts,
+        /** When it's tried again. Null when it's waiting to be sent, and once it succeeded or failed. */
+        public ?CarbonImmutable $nextAttemptAt,
         public ?int $responseStatus,
         public ?string $responseBody,
         public ?string $error,
@@ -30,6 +32,7 @@ class WebhookDeliveryData extends Data
             event: $delivery->event,
             status: $delivery->status,
             attempts: $delivery->attempts,
+            nextAttemptAt: $delivery->next_attempt_at,
             responseStatus: $delivery->response_status,
             responseBody: $delivery->response_body,
             error: $delivery->error,

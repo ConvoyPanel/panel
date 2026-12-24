@@ -77,6 +77,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
     })
 
     const allEvents = form.watch('allEvents')
+    const isPlainHttp = /^http:\/\//i.test(form.watch('url').trim())
 
     const { mutateAsync: save } = useMutation({
         mutationFn: (data: WebhookInput) =>
@@ -182,6 +183,10 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                         autoComplete={'off'}
                                         placeholder={
                                             'https://example.com/webhooks/convoy'
+                                        }
+                                        description={
+                                            isPlainHttp &&
+                                            t`Without https, anyone on the way can read the deliveries, which include staff IP addresses.`
                                         }
                                     />
                                     <InputForm

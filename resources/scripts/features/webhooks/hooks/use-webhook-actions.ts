@@ -84,9 +84,8 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
         const name = isolate(webhookName(webhook))
         const confirmed = await confirm({
             title: t`Rotate the secret for ${name}?`,
-            description: t`The current secret stops working immediately. Deliveries are signed with the new one from then on.`,
+            description: t`Deliveries are signed with both the current and the new secret for 24 hours, then only with the new one.`,
             confirmText: t`Rotate secret`,
-            confirmButton: { variant: 'destructive' },
         })
 
         if (confirmed) rotate(webhook)

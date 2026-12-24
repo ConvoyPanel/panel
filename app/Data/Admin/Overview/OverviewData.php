@@ -19,6 +19,8 @@ class OverviewData extends Data
         public AddressUsageData $addresses,
         public BackupSummaryData $backups,
         public ISOSummaryData $isos,
+        /** Enabled webhooks whose receiver has stopped accepting deliveries. */
+        public int $failingWebhooks,
         /** @var DataCollection<int, NodeSummaryData> $nodes */
         public DataCollection $nodes,
         /** @var DataCollection<int, RelaySummaryData> $relays */

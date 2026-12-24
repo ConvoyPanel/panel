@@ -223,19 +223,26 @@ secret. The headers are:
 | --- | --- |
 | `Convoy-Event` | The event name. |
 | `Convoy-Delivery` | The delivery ID, the same as `id` in the body. |
-| `Convoy-Signature` | `t=<unix time>,v1=<signature>` |
+| `Convoy-Signature` | `t=<unix time>,v1=<signature>`, with a second `v1` for 24 hours after the secret is rotated |
 
 The signature is the hex HMAC-SHA256 of `<t>.<raw request body>`, keyed with the secret. To check a delivery,
-compute it over the body exactly as you received it, compare the two with a constant-time comparison, and reject
+compute it over the body exactly as you received it, compare it with each `v1` in constant time, and reject
 deliveries whose `t` is more than a few minutes away from your clock.
 
 ```php
-[$t, $v1] = sscanf($_SERVER['HTTP_CONVOY_SIGNATURE'], 't=%d,v1=%s');
+$header = $_SERVER['HTTP_CONVOY_SIGNATURE'] ?? '';
 $body = file_get_contents('php://input');
 
-$valid = hash_equals(hash_hmac('sha256', $t.'.'.$body, $secret), $v1)
-    && abs(time() - $t) < 300;
+$t = preg_match('/^t=(\d+)/', $header, $match) ? (int) $match[1] : 0;
+preg_match_all('/v1=([0-9a-f]{64})/', $header, $signatures);
+$expected = hash_hmac('sha256', $t.'.'.$body, $secret);
+
+$valid = abs(time() - $t) < 300
+    && array_filter($signatures[1], fn ($signature) => hash_equals($expected, $signature)) !== [];
 ```
+
+To rotate a secret without missing a delivery, rotate it and give the new one to your endpoint within 24 hours. Until
+then every delivery is signed with both.
 
 ### Where a webhook can point
 
@@ -244,13 +251,25 @@ webhook, and again at every delivery, unless the panel's operator lists it in
 [`OUTBOUND_ALLOWED_HOSTS`](configuration.md#private-destinations-for-webhooks-and-iso-links). Redirects aren't followed:
 use the final URL.
 
+Use https. Over plain http anyone between the panel and your endpoint can read the deliveries, and audit events include
+the IP address and browser of whoever made the change. A password in the URL (`https://user:password@example.com/`) is
+sent as basic authentication and is never shown again.
+
 ### Retries
 
 A delivery counts as successful when your endpoint answers with a 2xx within 10 seconds. Otherwise the panel tries
-again 10 seconds, 1 minute, 5 minutes, 30 minutes and 2 hours later, then marks the delivery failed. Each delivery
-shows how many attempts it took and the last response. To send one again, use
-`POST /api/application/webhooks/{webhook}/deliveries/{delivery}/redeliver`. To check that your endpoint works, send a
-`webhook.ping` with `POST /api/application/webhooks/{webhook}/test`. Deliveries are kept for 30 days.
+again 10 seconds, 1 minute, 5 minutes, 30 minutes and 2 hours later, then marks the delivery failed. If your endpoint
+answers with a `Retry-After` header, the panel waits at least that long, up to a day. Each delivery shows how many
+attempts it took, the last response and, in `nextAttemptAt`, when it's tried again. To send one again at once, use
+`POST /api/application/webhooks/{webhook}/deliveries/{delivery}/redeliver`. Disabling a webhook also stops the retries
+that are waiting.
+
+The panel sends at most two deliveries to a webhook at the same time, and doesn't keep them in order: sort by
+`occurredAt` if the order matters. After three failed attempts in a row, the webhook's `failingSince` is set and the
+dashboard says so. The panel never disables a webhook itself.
+
+To check that your endpoint works, send a `webhook.ping` with `POST /api/application/webhooks/{webhook}/test`.
+Deliveries are kept for 30 days.
 
 ## Errors
 

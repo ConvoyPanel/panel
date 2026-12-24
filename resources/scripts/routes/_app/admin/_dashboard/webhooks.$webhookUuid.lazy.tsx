@@ -9,12 +9,14 @@ import DeliveryDialog from '@/features/webhooks/components/DeliveryDialog.tsx'
 import DeliveryStatusBadge from '@/features/webhooks/components/DeliveryStatusBadge.tsx'
 import WebhookFormDialog from '@/features/webhooks/components/WebhookFormDialog.tsx'
 import WebhookSecretDialog from '@/features/webhooks/components/WebhookSecret.tsx'
+import WebhookState from '@/features/webhooks/components/WebhookState.tsx'
 import useWebhookActions from '@/features/webhooks/hooks/use-webhook-actions.ts'
 import {
     type WebhookDelivery,
     type WebhookDeliveryStatus,
     deliveryStatusLabels,
     entryMatches,
+    isRetrying,
     summarizeEvents,
     webhookName,
 } from '@/features/webhooks/types.ts'
@@ -52,7 +54,6 @@ import {
     SelectValue,
 } from '@/components/ui/Select'
 import Skeleton from '@/components/ui/Skeleton.tsx'
-import { StatusDot } from '@/components/ui/Status'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 import {
@@ -213,7 +214,9 @@ const WebhookDetail = () => {
                 <Trans>View</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem
-                disabled={delivery.status === 'pending'}
+                disabled={
+                    delivery.status === 'pending' && !isRetrying(delivery)
+                }
                 onClick={() => redeliver(delivery)}
             >
                 <Trans>Redeliver</Trans>
@@ -236,9 +239,7 @@ const WebhookDetail = () => {
             accessorKey: 'status',
             size: 126,
             meta: { skeletonWidth: '5rem' },
-            cell: ({ row }) => (
-                <DeliveryStatusBadge status={row.original.status} />
-            ),
+            cell: ({ row }) => <DeliveryStatusBadge delivery={row.original} />,
         },
         {
             enableSorting: true,
@@ -312,9 +313,7 @@ const WebhookDetail = () => {
                         'text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
                     }
                 >
-                    <StatusDot tone={webhook.isEnabled ? 'success' : 'neutral'}>
-                        {webhook.isEnabled ? t`Enabled` : t`Disabled`}
-                    </StatusDot>
+                    <WebhookState webhook={webhook} />
                     {webhook.description && (
                         <>
                             <Dot />
@@ -460,9 +459,7 @@ const WebhookDetail = () => {
                                         'text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'
                                     }
                                 >
-                                    <DeliveryStatusBadge
-                                        status={delivery.status}
-                                    />
+                                    <DeliveryStatusBadge delivery={delivery} />
                                     {delivery.responseStatus !== null && (
                                         <span className={'tabular-nums'}>
                                             {delivery.responseStatus}

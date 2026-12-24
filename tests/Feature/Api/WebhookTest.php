@@ -17,6 +17,7 @@ use App\Services\Api\CreateApplicationTokenService;
 use App\Services\Webhooks\WebhookSigner;
 use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -35,6 +36,33 @@ function webhook(array $events = ['*'], array $attributes = []): Webhook
 function deliverNow(WebhookDelivery $delivery): void
 {
     app()->call([new DeliverWebhookJob($delivery), 'handle']);
+}
+
+function delivery(Webhook $webhook): WebhookDelivery
+{
+    return $webhook->deliveries()->create([
+        'event' => WebhookEvents::PING,
+        'payload' => ['id' => 'x'],
+        'status' => WebhookDeliveryStatus::PENDING,
+    ]);
+}
+
+/** Runs a queued job, and returns the one it queued in turn, if any. */
+function runQueued(DeliverWebhookJob $job): ?DeliverWebhookJob
+{
+    $before = Queue::pushed(DeliverWebhookJob::class)->count();
+    // As the worker does, with the models read again.
+    app()->call([unserialize(serialize($job)), 'handle']);
+
+    return Queue::pushed(DeliverWebhookJob::class)->skip($before)->first();
+}
+
+function deliver(WebhookDelivery $delivery, int $attempt = 1): ?DeliverWebhookJob
+{
+    $job = new DeliverWebhookJob($delivery);
+    $job->attempt = $attempt;
+
+    return runQueued($job);
 }
 
 describe('subscriptions', function () {
@@ -195,6 +223,152 @@ describe('delivery', function () {
         Http::assertSentCount(1);
         expect(WebhookDelivery::query()->sole()->error)->toContain('a redirect');
     });
+
+    it('has its own queue', function () {
+        webhook();
+        Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
+
+        Queue::assertPushedOn('webhooks', DeliverWebhookJob::class);
+        expect(config('horizon.defaults.supervisor-webhooks.queue'))->toBe(['webhooks'])
+            ->and(config('horizon.environments.production'))->toHaveKey('supervisor-webhooks');
+    });
+
+    it('tries six times, later each time, and says when the next one is', function () {
+        $this->freezeSecond();
+        Http::fake(['hooks.example.test/*' => Http::response('nope', 500)]);
+        $delivery = delivery(webhook());
+
+        foreach ([10, 60, 300, 1800, 7200] as $try => $wait) {
+            expect(deliver($delivery, $try + 1)?->delay)->toBe($wait)
+                ->and($delivery->refresh())
+                ->status->toBe(WebhookDeliveryStatus::PENDING)
+                ->attempts->toBe($try + 1)
+                ->and((int) now()->diffInSeconds($delivery->next_attempt_at))->toBe($wait);
+        }
+
+        expect(deliver($delivery, 6))->toBeNull()
+            ->and($delivery->refresh())
+            ->status->toBe(WebhookDeliveryStatus::FAILED)
+            ->next_attempt_at->toBeNull();
+    });
+
+    it('waits as long as the receiver asks', function (Closure $retryAfter, int $wait) {
+        $this->freezeSecond();
+        Http::fake(['hooks.example.test/*' => Http::response('', 429, ['Retry-After' => $retryAfter()])]);
+
+        expect(deliver(delivery(webhook()))?->delay)->toBe($wait);
+    })->with([
+        'seconds' => [fn () => '90', 90],
+        'a date' => [fn () => now()->addMinutes(5)->toRfc7231String(), 300],
+        'less than the schedule' => [fn () => '1', 10],
+        'at most a day' => [fn () => '999999', 86400],
+        'nonsense' => [fn () => 'soon', 10],
+    ]);
+
+    it('stops when the webhook is turned off, unless it was sent by hand', function () {
+        Http::fake(['hooks.example.test/*' => Http::response('ok')]);
+        $hook = webhook(['*'], ['is_enabled' => false]);
+        $delivery = delivery($hook);
+
+        deliver($delivery);
+
+        Http::assertNothingSent();
+        expect($delivery->refresh())
+            ->status->toBe(WebhookDeliveryStatus::FAILED)
+            ->error->toBe('The webhook was disabled.');
+
+        $this->actingAs(admin())
+            ->postJson("/api/admin/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}/redeliver")
+            ->assertCreated();
+        runQueued(Queue::pushed(DeliverWebhookJob::class)->last());
+
+        expect($delivery->refresh()->status)->toBe(WebhookDeliveryStatus::SUCCEEDED);
+    });
+
+    it('drops the retries left when a delivery is sent again', function () {
+        Http::fake(['hooks.example.test/*' => Http::response('nope', 500)]);
+        $hook = webhook();
+        $retry = deliver($delivery = delivery($hook));
+
+        $this->actingAs(admin())
+            ->postJson("/api/admin/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}/redeliver")
+            ->assertCreated()
+            ->assertJsonPath('data.nextAttemptAt', null);
+
+        runQueued($retry);
+        Http::assertSentCount(1);
+
+        // The six tries start over.
+        expect(runQueued(Queue::pushed(DeliverWebhookJob::class)->last())?->attempt)->toBe(2);
+    });
+
+    it('sends at most two deliveries of one webhook at a time', function () {
+        Http::fake(['hooks.example.test/*' => Http::response('ok')]);
+        $busy = webhook();
+        $other = webhook();
+        $locks = [Cache::lock("webhooks:{$busy->id}:sending:1", 30), Cache::lock("webhooks:{$busy->id}:sending:2", 30)];
+        foreach ($locks as $lock) {
+            $lock->get();
+        }
+
+        $waiting = deliver(delivery($busy));
+        deliver(delivery($other));
+
+        Http::assertSentCount(1);
+        // Waiting for its turn isn't an attempt.
+        expect($waiting)->attempt->toBe(1)->delay->toBe(3);
+
+        $locks[0]->release();
+        expect(runQueued($waiting))->toBeNull();
+        Http::assertSentCount(2);
+    });
+
+    it('counts a webhook as failing after three failed attempts in a row', function () {
+        $answer = 500;
+        Http::fake(['hooks.example.test/*' => function () use (&$answer) {
+            return Http::response('', $answer);
+        }]);
+        $hook = webhook();
+        $url = "/api/admin/webhooks/{$hook->uuid}";
+        $this->actingAs(admin());
+
+        deliver(delivery($hook));
+        deliver(delivery($hook));
+        $this->getJson($url)->assertJsonPath('data.failingSince', null);
+
+        deliver(delivery($hook));
+        expect($this->getJson($url)->json('data.failingSince'))->not->toBeNull()
+            ->and($this->getJson('/api/admin/overview')->json('data.failingWebhooks'))->toBe(1);
+
+        $answer = 200;
+        deliver(delivery($hook));
+        $this->getJson($url)->assertJsonPath('data.failingSince', null);
+    });
+
+    it('signs with the old secret as well for a day after a rotation', function () {
+        Http::fake(['hooks.example.test/*' => Http::response('ok')]);
+        $hook = webhook();
+        $old = $hook->secret;
+        $new = $this->actingAs(admin())
+            ->putJson("/api/admin/webhooks/{$hook->uuid}", ['rotate_secret' => true])
+            ->json('data.secret');
+
+        $signatures = function () use ($hook) {
+            deliver(delivery($hook));
+            $request = Http::recorded()->last()[0];
+            preg_match('/^t=(\d+),(.+)$/', $request->header('Convoy-Signature')[0], $parts);
+
+            return [(int) $parts[1], $request->body(), explode(',', $parts[2])];
+        };
+        $signer = app(WebhookSigner::class);
+
+        [$time, $body, $sent] = $signatures();
+        expect($sent)->toBe(['v1='.$signer->sign($new, $time, $body), 'v1='.$signer->sign($old, $time, $body)]);
+
+        $this->travel(25)->hours();
+        [$time, $body, $sent] = $signatures();
+        expect($sent)->toBe(['v1='.$signer->sign($new, $time, $body)]);
+    });
 });
 
 describe('the admin api', function () {
@@ -270,6 +444,44 @@ describe('the admin api', function () {
 
         expect($response->json('data.secret'))->not->toBe($old)
             ->and($hook->fresh()->secret)->toBe($response->json('data.secret'));
+    });
+
+    it('hides a password in the URL, and keeps it when the URL is sent back', function () {
+        $hook = webhook(['*'], ['url' => 'https://convoy:hunter2@hooks.example.test/in']);
+        $shown = 'https://convoy:********@hooks.example.test/in';
+
+        $this->withToken($this->token)
+            ->getJson("/api/application/webhooks/{$hook->uuid}")
+            ->assertJsonPath('data.url', $shown);
+
+        $this->withToken($this->token)
+            ->putJson("/api/application/webhooks/{$hook->uuid}", ['url' => $shown, 'description' => 'Billing'])
+            ->assertOk();
+        expect($hook->fresh()->url)->toBe('https://convoy:hunter2@hooks.example.test/in');
+
+        $this->withToken($this->token)->deleteJson("/api/application/webhooks/{$hook->uuid}")->assertNoContent();
+        expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_WEBHOOK_DELETED)->sole()->properties['url'])->toBe($shown);
+    });
+
+    it('starts counting failures over for a new URL', function () {
+        $hook = webhook(['*'], ['failed_attempts' => 9, 'failing_since' => now()]);
+
+        $this->withToken($this->token)
+            ->putJson("/api/application/webhooks/{$hook->uuid}", ['url' => 'https://hooks.example.test/new'])
+            ->assertOk()
+            ->assertJsonPath('data.failingSince', null);
+        expect($hook->fresh()->failed_attempts)->toBe(0);
+    });
+
+    it('shows one delivery', function () {
+        $hook = webhook();
+        $delivery = delivery($hook);
+
+        $this->withToken($this->token)
+            ->getJson("/api/application/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}")
+            ->assertOk()
+            ->assertJsonPath('data.uuid', $delivery->uuid)
+            ->assertJsonPath('data.nextAttemptAt', null);
     });
 
     it('records only the fields an update changed, and never the secret', function () {

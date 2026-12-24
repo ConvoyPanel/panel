@@ -134,7 +134,7 @@ export const updateWebhook = async (
         })
     ).data
 
-/** Issues a new signing secret and returns the webhook with it. The old one stops working at once. */
+/** Issues a new signing secret and returns the webhook with it. Deliveries are signed with the old one too for a day. */
 export const rotateWebhookSecret = async (uuid: string): Promise<Webhook> =>
     (
         await apiFetch<DataResponse<Webhook>>(updateRoute(uuid), {
