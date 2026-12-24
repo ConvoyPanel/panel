@@ -15,9 +15,17 @@ enum PowerState: string
 {
     case STOPPED = 'stopped';
     case RUNNING = 'running';
+    /** Its VM is there and does nothing: by `suspend`, or by Proxmox when a disk's storage is full. */
+    case PAUSED = 'paused';
 
     /* Synthetic states (not part of Proxmox but used in Convoy) */
     case STOPPING = 'stopping';
     case STARTING = 'starting';
     case SHUTTING_DOWN = 'shutting_down';
+
+    /** Whether it has been started. Proxmox's list of guests calls a paused one running. */
+    public function isOn(): bool
+    {
+        return $this === self::RUNNING || $this === self::PAUSED;
+    }
 }

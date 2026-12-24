@@ -17,8 +17,8 @@ interface Options {
 }
 
 /**
- * Sends a power action once it's confirmed; starting a server needs no
- * confirmation. Resolves `true` when it was sent.
+ * Sends a power action once it's confirmed; starting or resuming a
+ * server needs no confirmation. Resolves `true` when it was sent.
  */
 const usePowerActions = ({ name, state, send }: Options) => {
     const confirm = useConfirmationStore(store => store.confirm)
@@ -29,7 +29,7 @@ const usePowerActions = ({ name, state, send }: Options) => {
     })
 
     return async (action: PowerAction): Promise<boolean> => {
-        if (action !== 'start') {
+        if (action !== 'start' && action !== 'resume') {
             return confirm({
                 ...powerConfirmation(action, name),
                 // The confirmation can stay open for longer than the restart

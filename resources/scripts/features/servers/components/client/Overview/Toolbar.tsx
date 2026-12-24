@@ -47,6 +47,7 @@ import { PageToolbar } from '@/components/ui/PageToolbar'
 
 const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
     start: 'power.start',
+    resume: 'power.start',
     restart: 'power.restart',
     shutdown: 'power.stop',
     kill: 'power.kill',
@@ -93,7 +94,7 @@ const Toolbar = () => {
         !!server?.isGuestUnrecognized || !!server?.isGuestMissing
     const powerState =
         isUnknown || isUnavailable ? undefined : state?.powerState
-    const isOff = powerState === 'stopped'
+    const isOff = powerState === 'stopped' || powerState === 'paused'
     const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
     const isKeptOff = !!server && mustStayOff(server)
     const isRestartNeeded =

@@ -2,6 +2,7 @@ import { devices, expect, test } from '@playwright/test'
 
 import {
     customerServer,
+    finishedAction,
     mockState,
     patchServer,
 } from './support/customer-server'
@@ -50,6 +51,41 @@ test('a stopped server starts without a question, and says so', async ({
     await expect(starting).toBeVisible()
     isUp = true
     await expect(page.getByText('Running', { exact: true })).toBeVisible()
+})
+
+test('a paused server says so and is resumed', async ({ page }) => {
+    let command: string | undefined
+    await mockState(page, () =>
+        command
+            ? { lastPowerAction: finishedAction('resume') }
+            : { powerState: 'paused' }
+    )
+    await page.route('**/api/client/v1/servers/*/power', route => {
+        command = route.request().postDataJSON().command
+
+        return route.fulfill({ status: 204 })
+    })
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}`)
+    const main = page.getByRole('main')
+    await expect(main.getByText('Paused', { exact: true })).toBeVisible()
+    // Proxmox refuses both for a paused server.
+    await expect(main.getByRole('button', { name: 'Restart' })).toHaveCount(0)
+    await expect(main.getByRole('button', { name: 'Shut down' })).toHaveCount(0)
+
+    await main.getByRole('button', { name: 'More actions' }).click()
+    await expect(
+        page.getByRole('menuitem', { name: 'Force off' })
+    ).toBeEnabled()
+    await page.keyboard.press('Escape')
+
+    await main.getByRole('button', { name: 'Resume', exact: true }).click()
+    await expect.poll(() => command).toBe('resume')
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(main.getByText('Running', { exact: true })).toBeVisible()
+    await expect(main.getByRole('button', { name: 'Restart' })).toBeVisible()
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('a question beside its button can be answered with no', async ({

@@ -30,6 +30,11 @@ const actions: Record<
         pending: msg`Starting…`,
         toastText: msg`Server queued to start`,
     },
+    resume: {
+        label: msg`Resume`,
+        pending: msg`Resuming…`,
+        toastText: msg`Server queued to resume`,
+    },
     restart: {
         label: msg`Restart`,
         pending: msg`Restarting…`,
@@ -62,22 +67,30 @@ const ServerPowerActions = ({ server }: Props) => {
 
     const isRunning = state?.powerState === 'running'
     const isStopped = state?.powerState === 'stopped'
+    const isPaused = state?.powerState === 'paused'
     const pending = state?.pendingPowerAction ?? null
     const pendingAction = pending && actions[pending.command as PowerAction]
     // Undefined (still loading), a transitional state, or a power action already
     // in flight disables everything.
     const enabled: Record<PowerAction, boolean> = {
         start: isStopped && !pending,
+        resume: isPaused && !pending,
         restart: isRunning && !pending,
         shutdown: isRunning && !pending,
         // A shutdown can take minutes, and is the one thing this can cut short.
-        kill: isRunning && (!pending || isWaitingCommand(pending.command)),
+        kill:
+            (isRunning || isPaused) &&
+            (!pending || isWaitingCommand(pending.command)),
     }
 
+    const offered = (Object.keys(actions) as PowerAction[]).filter(
+        action => action !== (isPaused ? 'start' : 'resume')
+    )
+
     const handlePowerAction = async (action: PowerAction) => {
-        // Starting needs no confirmation. The rest ask the same one the
+        // Starting and resuming need no confirmation. The rest ask the same one the
         // server's own overview does.
-        if (action === 'start') {
+        if (action === 'start' || action === 'resume') {
             try {
                 await mutateAsync(action)
             } catch (e) {
@@ -114,7 +127,7 @@ const ServerPowerActions = ({ server }: Props) => {
                         : t`Power action in progress…`}
                 </DropdownMenuItem>
             )}
-            {(Object.keys(actions) as PowerAction[]).map(action => (
+            {offered.map(action => (
                 <DropdownMenuItem
                     key={action}
                     variant={action === 'kill' ? 'destructive' : 'default'}

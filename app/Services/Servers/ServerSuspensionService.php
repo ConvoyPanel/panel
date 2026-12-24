@@ -190,7 +190,7 @@ class ServerSuspensionService
         // What comparing a restored backup leads to: the server was unsuspended after the backup
         // was made, so it runs already. One that has to be started waits until the pause ends.
         if ($this->pause->isActive()
-            && $this->serverClient->setServer($server)->getState()->powerState === PowerState::RUNNING) {
+            && $this->serverClient->setServer($server)->getState()->powerState->isOn()) {
             return;
         }
 

@@ -32,15 +32,25 @@ class ServerStateData extends Data
          */
         #[Hidden]
         public bool $isHeldPaused = false,
+        /** A backup or another task on the node has it. */
+        #[Hidden]
+        public bool $isLocked = false,
     ) {}
 
     public static function fromRaw(array $raw): self
     {
-        $isHeldPaused = ($raw['qmpstatus'] ?? null) === 'prelaunch';
+        $qemuStatus = $raw['qmpstatus'] ?? null;
+        $isHeldPaused = $qemuStatus === 'prelaunch';
 
         return new self(...[
-            'powerState' => $isHeldPaused ? PowerState::STOPPED : PowerState::from($raw['status']),
+            'powerState' => match (true) {
+                $isHeldPaused => PowerState::STOPPED,
+                // Proxmox pauses a guest whose disk it can't write to, and one can put itself to sleep.
+                in_array($qemuStatus, ['paused', 'io-error', 'suspended'], true) => PowerState::PAUSED,
+                default => PowerState::from($raw['status']),
+            },
             'isHeldPaused' => $isHeldPaused,
+            'isLocked' => isset($raw['lock']),
             'uptime' => $raw['uptime'],
             'cpuUsed' => $raw['cpu'],
             'memoryTotal' => $raw['maxmem'],

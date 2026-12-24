@@ -23,6 +23,7 @@ use App\Models\Server;
 use App\Services\Nodes\NodeQuorumService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
 use Illuminate\Http\Client\ConnectionException;
 use Throwable;
@@ -43,6 +44,7 @@ class SendServerPowerCommand
         private ProxmoxTaskWatcher $tasks,
         private GuestIdentityService $identity,
         private NodeQuorumService $quorum,
+        private ProxmoxServerClient $serverClient,
     ) {}
 
     /**
@@ -50,6 +52,13 @@ class SendServerPowerCommand
      * then doesn't start it, so that has to be known before anything is sent.
      */
     private const QUORUM_COMMANDS = [PowerCommand::START, PowerCommand::RESTART];
+
+    /**
+     * The commands Proxmox also runs while a backup has the guest locked. A guest paused then is
+     * still paused after the backup. Proxmox also takes `start` for a guest that was off, and that
+     * one is let through: the guest runs on when the backup ends.
+     */
+    private const COMMANDS_PAST_BACKUP_LOCK = [PowerCommand::SUSPEND, PowerCommand::RESUME];
 
     /**
      * Seconds to watch the task for a refusal. Proxmox accepts a command for a locked guest and
@@ -74,7 +83,8 @@ class SendServerPowerCommand
      * @throws GuestIdentityException if the VM isn't the server's
      * @throws NetworkPendingException if the guest would start with the network of the node it left
      * @throws NoQuorumException if Proxmox couldn't start the guest
-     * @throws PowerActionRefusedException if Proxmox's task fails right away
+     * @throws PowerActionRefusedException if Proxmox's task fails right away, or a backup has the guest
+     * @throws RefusedException if it's paused, so its operating system can't be asked to shut down
      * @throws ServerSuspendedException
      * @throws ServerUnavailableException while something else is done to the server
      * @throws RequestException
@@ -100,6 +110,10 @@ class SendServerPowerCommand
         try {
             $this->identity->assertNotReplaced($server);
 
+            if (in_array($command, self::COMMANDS_PAST_BACKUP_LOCK, true)) {
+                $this->assertNotLocked($server);
+            }
+
             if ($isStartedAfter || in_array($command, self::QUORUM_COMMANDS, true)) {
                 $this->quorum->assertPresent($server->node);
             }
@@ -114,7 +128,9 @@ class SendServerPowerCommand
             // immediately rather than waiting out the TTL.
             $replaced !== null ? $this->lock->restore($server, $replaced) : $this->lock->release($server);
 
-            throw $e;
+            throw $e instanceof RequestException && str_contains($e->getMessage(), 'VM is paused')
+                ? RefusedException::conflict('server_paused', __('The server is paused. Resume it, or force it off.'))
+                : $e;
         }
 
         if ($isStartedAfter) {
@@ -231,6 +247,19 @@ class SendServerPowerCommand
             ServerLifecycle::DELETING,
             ServerLifecycle::DELETION_FAILED => [],
         };
+    }
+
+    /**
+     * @throws PowerActionRefusedException
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function assertNotLocked(Server $server): void
+    {
+        // The backup's row is there before Proxmox has locked the guest.
+        if ($server->backups()->running()->exists() || $this->serverClient->setServer($server)->getState()->isLocked) {
+            throw new PowerActionRefusedException('VM is locked');
+        }
     }
 
     /**
