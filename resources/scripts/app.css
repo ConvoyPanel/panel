@@ -7,6 +7,12 @@
 @config '../../tailwind.config.cjs';
 
 /*
+ * A phone on its side: as wide as a small window but a third of its height, so
+ * the width breakpoints alone would give it the desktop's sidebar.
+ */
+@custom-variant short (@media (max-height: 500px) and (pointer: coarse));
+
+/*
  * Design tokens (storage/uiverify/redesign/handoff.md, section 3).
  *
  * The palette is the handoff's, verbatim: neutrals, status colours, the four
