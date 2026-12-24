@@ -2,11 +2,20 @@
 
 namespace App\Providers;
 
+use App\Listeners\ReleaseOrphanedJobs;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Horizon\HorizonApplicationServiceProvider;
 
 class HorizonServiceProvider extends HorizonApplicationServiceProvider
 {
+    public function register(): void
+    {
+        parent::register();
+
+        // It remembers when this Horizon started, and that it has done its work.
+        $this->app->singleton(ReleaseOrphanedJobs::class);
+    }
+
     /**
      * Bootstrap any application services.
      */
