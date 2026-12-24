@@ -125,7 +125,7 @@ export interface DataTableProps<TData> extends Omit<
 
     /**
      * Opt-in row selection. When true, a checkbox column is prepended and rows
-     * become selectable. Selection does not persist across pages.
+     * become selectable. The selection holds across pages.
      * @default false
      */
     enableRowSelection?: boolean
@@ -133,9 +133,17 @@ export interface DataTableProps<TData> extends Omit<
     /**
      * Render prop for bulk actions. Receives the currently-selected rows and is
      * rendered in a bulk action bar above the table while rows are selected.
-     * Requires `enableRowSelection`.
+     * Requires `enableRowSelection`. Rows picked on another page are as they
+     * were when picked, so an action that changes them calls `clear` when it's
+     * done.
      */
-    bulkActions?: (rows: TData[]) => ReactNode
+    bulkActions?: (rows: TData[], clear: () => void) => ReactNode
+
+    /**
+     * Reads every row the search and filters match, whatever its page. With it
+     * the selection bar offers to select them all.
+     */
+    loadAllRows?: () => Promise<TData[]>
 
     /**
      * Dim the table body during background refetches (e.g. page transitions with

@@ -30,10 +30,11 @@ interface UseDataTableOptions {
      */
     urlFilters?: string[]
     /**
-     * The search param the sort is kept in. A page with two tables gives one of
-     * them its own, or sorting either would sort both. @default 'sort'
+     * Goes before the search params the search, page and sort are kept in:
+     * `nodes` makes them `nodesPage`, `nodesSort`. A page with two tables gives
+     * one of them its own, or paging either would page both.
      */
-    sortKey?: string
+    urlPrefix?: string
 }
 
 /**
@@ -64,23 +65,32 @@ export const initialTableParams = ({
  *    hook (page, perPage, `filter[*]` search + per-column filters, sort).
  *  - `tableProps` — the controllable state bundle to spread into `<DataTable>`.
  *
- * Changing search / perPage / sort / filters resets to page 1 and clears the
- * (page-scoped) row selection.
+ * Changing search / perPage / sort / filters resets to page 1. The selection
+ * holds until the search or a filter changes which rows there are.
  */
 const useDataTable = ({
     defaultPerPage = 20,
     searchKey = '*',
     urlFilters = [],
-    sortKey = 'sort',
+    urlPrefix = '',
 }: UseDataTableOptions = {}) => {
-    const [query, setQuery] = useQueryState('query', { defaultValue: '' })
+    const urlKey = (name: string) =>
+        urlPrefix
+            ? `${urlPrefix}${name[0].toUpperCase()}${name.slice(1)}`
+            : name
+    const [query, setQuery] = useQueryState(urlKey('query'), {
+        defaultValue: '',
+    })
     const [debouncedQuery] = useDebouncedValue(query, 300)
-    const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1))
+    const [page, setPage] = useQueryState(
+        urlKey('page'),
+        parseAsInteger.withDefault(1)
+    )
     const [perPage, setPerPage] = useQueryState(
-        'perPage',
+        urlKey('perPage'),
         parseAsInteger.withDefault(defaultPerPage)
     )
-    const { sort, sorting, setSorting } = useUrlSort(sortKey)
+    const { sort, sorting, setSorting } = useUrlSort(urlKey('sort'))
 
     // Keyed on the joined ids so a caller passing an array literal does not
     // rebuild the parsers every render.
@@ -135,8 +145,8 @@ const useDataTable = ({
         {}
     )
 
-    // Reset to the first page (and drop the page-scoped selection) whenever the
-    // result set changes shape.
+    // Back to the first page whenever the result set changes shape, and no
+    // selection of rows that a new search or filter leaves out.
     // Filters compare by value: the URL-backed ones come back as a new object
     // whenever the URL changes, including on a page change.
     const filterKey = JSON.stringify(columnFilters)
@@ -150,6 +160,8 @@ const useDataTable = ({
             p.filterKey !== filterKey
         ) {
             void setPage(1)
+        }
+        if (p.debouncedQuery !== debouncedQuery || p.filterKey !== filterKey) {
             setRowSelection({})
         }
         prev.current = { debouncedQuery, perPage, sort, filterKey }

@@ -4,6 +4,7 @@ import {
     serverStateQueries,
 } from '@/features/servers/state/api'
 import { Server } from '@/types/server.ts'
+import { settleInTurn } from '@/utils/batches.ts'
 import { isolate } from '@/utils/bidi.ts'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
 import type { MessageDescriptor } from '@lingui/core'
@@ -263,15 +264,11 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
 
     const run = async (action: PowerAction) => {
         setPending(true)
-        const states = await Promise.all(
-            servers.map(server =>
-                queryClient
-                    .fetchQuery({
-                        ...serverStateQueries.detail(server.uuid),
-                        staleTime: 0,
-                    })
-                    .catch(() => undefined)
-            )
+        const states = await settleInTurn(servers, server =>
+            queryClient.fetchQuery({
+                ...serverStateQueries.detail(server.uuid),
+                staleTime: 0,
+            })
         )
         setPending(false)
 
@@ -283,7 +280,11 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
         }
 
         servers.forEach((server, i) => {
-            const reason = skipReason(action, states[i])
+            const state = states[i]
+            const reason = skipReason(
+                action,
+                state.status === 'fulfilled' ? state.value : undefined
+            )
 
             if (reason) skipped[reason].push(server)
             else targets.push(server)
@@ -330,12 +331,10 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
         if (!confirmed || targets.length === 0) return
 
         setPending(true)
-        const results = await Promise.allSettled(
-            targets.map(server =>
-                apiFetch(sendPowerCommandRoute(server.uuid), {
-                    body: { command: action },
-                })
-            )
+        const results = await settleInTurn(targets, server =>
+            apiFetch(sendPowerCommandRoute(server.uuid), {
+                body: { command: action },
+            })
         )
         setPending(false)
 
@@ -359,8 +358,8 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
                 title: queuedTitle(action, targets),
                 type: 'success',
             })
+            onDone?.()
         }
-        onDone?.()
     }
 
     return (

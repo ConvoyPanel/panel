@@ -1,6 +1,10 @@
 import { useUser } from '@/features/auth/api.ts'
 import { overviewQueries } from '@/features/overview/api.ts'
-import { useServerTags, useServers } from '@/features/servers/admin/api.ts'
+import {
+    getAllServers,
+    useServerTags,
+    useServers,
+} from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
@@ -239,7 +243,9 @@ const columns = (
         meta: {
             skeletonWidth: '4rem',
         },
-        cell: ({ row }) => <TagList tags={row.original.tags} />,
+        cell: ({ row }) => (
+            <TagList tags={row.original.tags} to='/admin/servers' />
+        ),
     },
     {
         header: () => <Trans>Power</Trans>,
@@ -270,7 +276,7 @@ const columns = (
 
 const ServersIndex = () => {
     const { queryParams, tableProps } = useDataTable({
-        urlFilters: ['status'],
+        urlFilters: ['status', 'tags'],
     })
     const { data, isPlaceholderData, isError, refetch } =
         useServers(queryParams)
@@ -353,10 +359,14 @@ const ServersIndex = () => {
                 isPlaceholderData={isPlaceholderData}
                 isError={isError}
                 onRetry={refetch}
-                bulkActions={servers => (
+                loadAllRows={() => getAllServers(queryParams)}
+                bulkActions={(servers, clear) => (
                     <div className='flex items-center gap-1.5'>
-                        <ServerBulkPowerActions servers={servers} />
-                        <ServerBulkTags servers={servers} />
+                        <ServerBulkPowerActions
+                            servers={servers}
+                            onDone={clear}
+                        />
+                        <ServerBulkTags servers={servers} onDone={clear} />
                     </div>
                 )}
                 rightActions={
@@ -394,7 +404,10 @@ const ServersIndex = () => {
                                         state={server.powerState}
                                     />
                                     <ServerStatus server={server} />
-                                    <TagList tags={server.tags} />
+                                    <TagList
+                                        tags={server.tags}
+                                        to='/admin/servers'
+                                    />
                                 </span>
                             </div>
                             <Actions>{renderActions(server)}</Actions>
