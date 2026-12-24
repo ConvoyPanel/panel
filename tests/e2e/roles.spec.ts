@@ -67,7 +67,7 @@ test.describe('as the superadmin', () => {
         await page.goto('/admin/users')
         await page
             .getByRole('row', { name: new RegExp(users.user) })
-            .getByRole('button', { name: 'Open menu' })
+            .getByRole('button', { name: /^Actions for/ })
             .click()
         await page.getByRole('menuitem', { name: 'Edit' }).click()
 
@@ -117,7 +117,7 @@ test.describe('as the superadmin', () => {
         await page.goto('/admin/roles')
         await page
             .getByRole('row', { name: new RegExp(ROLE_NAME) })
-            .getByRole('button', { name: 'Open menu' })
+            .getByRole('button', { name: /^Actions for/ })
             .click()
         await page.getByRole('menuitem', { name: 'Edit' }).click()
 

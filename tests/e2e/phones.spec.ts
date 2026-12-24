@@ -1,0 +1,150 @@
+import { Page, devices, expect, test } from '@playwright/test'
+
+import { api, findUser } from './support/api'
+import {
+    LIMITS_SERVER,
+    ROLE_PREFIX,
+    storageState,
+    users,
+} from './support/users'
+
+// The engine stays the project's own; the rest is a phone.
+const { defaultBrowserType: _, ...phone } = devices['iPhone 13']
+
+test.use({ ...phone, storageState: storageState('superadmin') })
+
+const limitsServer = async (page: Page): Promise<{ id: number }> => {
+    const response = await api(page).get(
+        `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
+    )
+    const { items } = await response.json()
+
+    return (Array.isArray(items) ? items : items.data)[0]
+}
+
+test('Back closes a sheet and stays on the page', async ({ page }) => {
+    await page.goto('/admin/roles')
+    await page.goto('/admin/users')
+    await page.getByRole('button', { name: 'Add user' }).tap()
+    const sheet = page.getByRole('dialog', { name: 'Add user' })
+    await expect(sheet).toBeVisible()
+
+    await page.goBack()
+    await expect(sheet).toBeHidden()
+    await expect(page).toHaveURL(/\/admin\/users/)
+
+    // Closed by hand, a sheet leaves no extra step behind.
+    await page.getByRole('button', { name: 'Add user' }).tap()
+    await expect(sheet).toBeVisible()
+    await sheet.getByRole('button', { name: 'Cancel' }).tap()
+    await expect(sheet).toBeHidden()
+    await expect
+        .poll(() => page.evaluate(() => history.state?.__overlayDepth ?? 0))
+        .toBe(0)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/admin\/roles/)
+})
+
+test('a tap anywhere on a row opens the record', async ({ page }) => {
+    await page.goto('/admin/servers')
+    const row = page.getByRole('listitem').filter({ hasText: LIMITS_SERVER })
+    const box = (await row.boundingBox())!
+
+    // Beside the name, clear of the checkbox and the ⋯ button.
+    await page.touchscreen.tap(box.x + box.width * 0.7, box.y + box.height / 2)
+    await expect(page).toHaveURL(/\/admin\/servers\/\d+/)
+})
+
+test('a table that folds keeps the ⋯ button on the screen', async ({
+    page,
+}) => {
+    await page.goto('/admin/roles')
+    const name = `${ROLE_PREFIX}On a phone with a long name`
+    const created = await api(page).post('/api/admin/admin-roles', {
+        name,
+        permissions: ['servers.read', 'nodes.read', 'users.read'],
+    })
+    expect(created.ok(), await created.text()).toBe(true)
+    await page.reload()
+
+    const actions = page.getByRole('button', { name: `Actions for ${name}` })
+    await expect(actions).toBeVisible()
+    const { x, width } = (await actions.boundingBox())!
+    expect(x + width).toBeLessThanOrEqual(page.viewportSize()!.width)
+    await actions.tap()
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible()
+})
+
+test('Delete and Suspend are in a menu on a user’s page', async ({ page }) => {
+    await page.goto('/admin/users')
+    const user = await findUser(page, users.user)
+    await page.goto(`/admin/users/${user.id}`)
+
+    await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'More actions' }).tap()
+    await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Suspend' })).toBeVisible()
+})
+
+test('a tap shows a tooltip', async ({ page }) => {
+    await page.goto('/admin/audit-log')
+    await page.locator('time').first().tap()
+
+    await expect(page.getByRole('tooltip')).toContainText(/\d{4}/)
+})
+
+test('nothing runs off a small phone’s screen', async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto('/admin/users')
+    const user = await findUser(page, users.user)
+    const server = await limitsServer(page)
+
+    for (const path of [
+        '/',
+        '/account',
+        '/admin',
+        '/admin/servers',
+        `/admin/servers/${server.id}`,
+        `/admin/servers/${server.id}/settings`,
+        '/admin/nodes',
+        '/admin/ipam',
+        '/admin/users',
+        `/admin/users/${user.id}`,
+        '/admin/roles',
+        '/admin/relays',
+        '/admin/audit-log',
+        '/admin/settings/mail',
+    ]) {
+        await page.goto(path)
+        await expect(page.locator('h1').first()).toBeAttached()
+        await page.waitForLoadState('networkidle')
+
+        // The panel clips what runs past its edge, so the page's own width
+        // says nothing. What a horizontal scroller holds is meant to.
+        const cut = await page.evaluate(() =>
+            Array.from(
+                document.querySelectorAll<HTMLElement>('main button, main a')
+            )
+                .filter(element => {
+                    const { right, width } = element.getBoundingClientRect()
+                    if (width === 0 || right <= window.innerWidth) return false
+
+                    for (
+                        let box = element.parentElement;
+                        box;
+                        box = box.parentElement
+                    ) {
+                        const { overflowX } = getComputedStyle(box)
+                        if (overflowX === 'auto' || overflowX === 'scroll') {
+                            return false
+                        }
+                    }
+
+                    return true
+                })
+                .map(element => element.textContent || element.ariaLabel)
+        )
+        expect(cut, `${path} cuts off`).toEqual([])
+    }
+})
