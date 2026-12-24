@@ -183,12 +183,29 @@ it('takes the guest for the server\'s once an admin says it is', function () {
 });
 
 it('does not take another server\'s guest', function () {
-    Server::factory()->create(['smbios_uuid' => FOREIGN_UUID]);
+    Server::factory()->create(['smbios_uuid' => FOREIGN_UUID, 'node_id' => $this->server->node_id, 'vmid' => $this->server->vmid]);
     fakeGuestConfig(['smbios1' => 'uuid='.FOREIGN_UUID]);
 
     expect(fn () => identities()->accept($this->server))->toThrow(GuestIdentityException::class);
     expect($this->server->fresh()->smbios_uuid)->toBe(OWN_UUID);
 });
+
+it('gives a copy that has the first server\'s UUID its own once an admin says it is the server\'s', function (?string $recorded) {
+    // An imported copy whose new UUID was lost when it was moved, or never written.
+    Server::factory()->create(['smbios_uuid' => FOREIGN_UUID]);
+    $this->server->forceFill(['smbios_uuid' => $recorded])->save();
+    $this->server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, ['vmid' => $this->server->vmid, 'node' => $this->server->node->name]);
+    fakeGuestConfig(['name' => 'copy', 'smbios1' => 'uuid='.FOREIGN_UUID.',serial=abc']);
+
+    identities()->accept($this->server);
+
+    $server = $this->server->fresh();
+    expect($server)->flagged_at->toBeNull()
+        ->smbios_uuid->not->toBe(FOREIGN_UUID)
+        ->hasHadGuest(FOREIGN_UUID)->toBeTrue()
+        ->and($recorded ?? $server->smbios_uuid)->toBe($server->smbios_uuid);
+    Http::assertSent(fn (Request $request) => $request->method() === 'PUT' && $request['smbios1'] === "uuid={$server->smbios_uuid},serial=abc");
+})->with(['with one recorded' => OWN_UUID, 'without' => null]);
 
 it('passes on that the node did not answer', function () {
     Http::fake(['*' => fn () => throw new ConnectionException('timed out')]);

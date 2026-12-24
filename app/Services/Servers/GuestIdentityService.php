@@ -262,11 +262,14 @@ class GuestIdentityService
         $config = $this->config($server, $node) ?? throw new GuestIdentityException(VmidOwner::NO_GUEST, $server->vmid);
         $uuid = self::uuidIn($config);
 
-        if ($uuid !== null && Server::query()->whereKeyNot($server->id)->where('smbios_uuid', $uuid)->exists()) {
-            throw new GuestIdentityException(VmidOwner::ANOTHER_GUEST, $server->vmid);
-        }
+        if ($this->isTaken($server, $uuid)) {
+            if ($this->isAnotherServers($server, $node ?? $server->node, $server->vmid)) {
+                throw new GuestIdentityException(VmidOwner::ANOTHER_GUEST, $server->vmid);
+            }
 
-        if ($uuid === null) {
+            // A copy that got the first server's UUID back, for example with a migration.
+            $this->separate($server, $node);
+        } elseif ($uuid === null) {
             // Nothing to recognize it by the next time, so it gets the server's.
             $this->configClient->setServer($server)->setNode($node ?? $server->node)
                 ->unchecked(UncheckedGuest::GETS_ITS_UUID)
@@ -288,18 +291,20 @@ class GuestIdentityService
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function separate(Server $server): void
+    public function separate(Server $server, ?Node $node = null): void
     {
-        $config = $this->config($server);
+        $config = $this->config($server, $node);
         $copied = self::uuidIn($config ?? []);
 
-        if ($copied === null || Server::query()->whereKeyNot($server->id)->where('smbios_uuid', $copied)->doesntExist()) {
+        if (! $this->isTaken($server, $copied)) {
             return;
         }
 
-        $own = Str::lower(Str::uuid()->toString());
+        $own = $server->smbios_uuid === null || $server->smbios_uuid === $copied
+            ? Str::lower(Str::uuid()->toString())
+            : $server->smbios_uuid;
 
-        $this->configClient->setServer($server)
+        $this->configClient->setServer($server)->setNode($node ?? $server->node)
             ->unchecked(UncheckedGuest::GETS_ITS_UUID)
             ->update(['smbios1' => preg_replace('/(^|,)uuid=[^,]*/', '${1}uuid='.$own, (string) $config['smbios1'])], $config['digest'] ?? null);
 
@@ -311,6 +316,12 @@ class GuestIdentityService
         if ($server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH) {
             $server->clearFlag();
         }
+    }
+
+    /** Whether another server has that UUID. */
+    private function isTaken(Server $server, ?string $uuid): bool
+    {
+        return $uuid !== null && Server::query()->whereKeyNot($server->id)->where('smbios_uuid', $uuid)->exists();
     }
 
     /**
