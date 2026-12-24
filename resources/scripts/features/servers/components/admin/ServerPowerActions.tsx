@@ -73,8 +73,12 @@ const ServerPowerActions = ({ server }: Props) => {
 
     const handlePowerAction = async (action: PowerAction) => {
         // The same confirmation the server's own overview asks.
-        const confirmed = await confirm(powerConfirmation(action, server.name))
-        if (!confirmed) return
+        if (
+            action !== 'start' &&
+            !(await confirm(powerConfirmation(action, server.name)))
+        ) {
+            return
+        }
 
         try {
             await mutateAsync(action)

@@ -69,7 +69,12 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     })
 
     const onAction = async (action: PowerAction) => {
-        if (!(await confirm(powerConfirmation(action, server.name)))) return
+        if (
+            action !== 'start' &&
+            !(await confirm(powerConfirmation(action, server.name)))
+        ) {
+            return
+        }
 
         try {
             await power.mutateAsync(action)

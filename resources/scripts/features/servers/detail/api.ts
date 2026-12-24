@@ -1,3 +1,4 @@
+import { settlePowerAction } from '@/features/servers/power-state.ts'
 import { serverKey } from '@/features/servers/server-key.ts'
 import { rawDataToServerResources } from '@/features/servers/transforms'
 import type { Deployment, DeploymentStep } from '@/features/servers/types'
@@ -16,6 +17,7 @@ import {
     isConflictError,
     isNotFoundError,
 } from '@/utils/http.ts'
+import { hostname } from '@/utils/validation.ts'
 import AddressController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/AddressController'
 import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ResourceController'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ServerController'
@@ -50,6 +52,7 @@ export interface ReinstallServerRequest {
     /** Null for the newest build, which is what nearly everyone wants. */
     imageVersionUuid?: string | null
     accountPassword?: string
+    sshKeys?: string[]
     shouldStartOnCompletion?: boolean
     /** By field key, for the image's provisioners. */
     provisionerFields?: Record<string, string | undefined>
@@ -70,21 +73,36 @@ export const reinstallServerSchema = z
         imageUuid: z.string().min(1, { error: () => t`Select a version` }),
         /** A build uuid, or NEWEST_BUILD (see BuildField). */
         imageVersionUuid: z.string(),
-        accountPassword: z
-            .string()
-            .min(8, { error: () => t`Password must be at least 8 characters` })
-            .max(191, {
-                error: () => t`Password must be at most 191 characters`,
-            }),
-        accountPasswordConfirmation: z
-            .string()
-            .min(1, { error: () => t`Confirm the password` }),
+        accountPassword: z.string().max(191, {
+            error: () => t`Password must be at most 191 characters`,
+        }),
+        accountPasswordConfirmation: z.string(),
+        /** Public keys for a first install. With one, the password can be left out. */
+        sshKeys: z.array(z.string()),
         shouldStartOnCompletion: z.boolean(),
         provisionerFields: z.record(z.string(), z.string().optional()),
     })
-    .refine(data => data.accountPassword === data.accountPasswordConfirmation, {
-        error: () => t`Passwords don't match`,
-        path: ['accountPasswordConfirmation'],
+    .superRefine((data, context) => {
+        const { accountPassword, accountPasswordConfirmation, sshKeys } = data
+        const isLeftOut = accountPassword === '' && sshKeys.length > 0
+
+        if (accountPassword.length < 8 && !isLeftOut) {
+            context.addIssue({
+                code: 'custom',
+                path: ['accountPassword'],
+                message: t`Password must be at least 8 characters`,
+            })
+        }
+
+        if (accountPassword !== accountPasswordConfirmation) {
+            context.addIssue({
+                code: 'custom',
+                path: ['accountPasswordConfirmation'],
+                message: accountPasswordConfirmation
+                    ? t`Passwords don't match`
+                    : t`Confirm the password`,
+            })
+        }
     })
 
 export type ReinstallServerInput = z.infer<typeof reinstallServerSchema>
@@ -105,7 +123,7 @@ export const getState = async (uuid: string): Promise<ServerStateData> => {
         ServerController.getState(uuid)
     )
 
-    return rawDataToServerStateData(data)
+    return settlePowerAction(rawDataToServerStateData(data))
 }
 
 export const getServerResources = async (
@@ -380,10 +398,17 @@ export const reinstallServer = async (
         body: {
             image_uuid: data.imageUuid,
             image_version_uuid: data.imageVersionUuid ?? null,
-            account_password: data.accountPassword,
+            account_password: data.accountPassword || null,
+            // Left out, the server keeps the keys it has.
+            ssh_keys: data.sshKeys,
             should_start_on_completion: data.shouldStartOnCompletion,
             provisioner_fields: data.provisionerFields,
         },
+    })
+
+    // The progress screen would open on the run before this one.
+    queryClient.removeQueries({
+        queryKey: serverQueries.deployment(uuid).queryKey,
     })
 }
 
@@ -393,11 +418,13 @@ export const renameServerSchema = z.object({
         .trim()
         .min(1, { error: () => t`Required` })
         .max(40, { error: () => t`Must be at most 40 characters` }),
-    hostname: z
-        .string()
-        .trim()
-        .min(1, { error: () => t`Required` })
-        .max(191, { error: () => t`Must be at most 191 characters` }),
+    hostname: hostname(
+        z
+            .string()
+            .trim()
+            .min(1, { error: () => t`Required` })
+            .max(191, { error: () => t`Must be at most 191 characters` })
+    ),
 })
 
 export const renameServer = async (

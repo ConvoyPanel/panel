@@ -51,7 +51,7 @@ const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
 
 /**
  * The overview's actions, on the row under the heading: Open console (the
- * page's one primary), Restart and Shut down (Start once it has stopped), and
+ * page's one primary, until the server is off and Start is), Restart and Shut down, and
  * a ⋯ menu with Rename, the other ways into the console and Kill. On a phone Restart
  * and Shut down are in the ⋯ menu too, so the row fits. Anything the account
  * may not do on this server is left out rather than disabled.
@@ -76,7 +76,12 @@ const Toolbar = () => {
     const onAction = async (action: PowerAction) => {
         if (!server) return
 
-        if (!(await confirm(powerConfirmation(action, server.name)))) return
+        if (
+            action !== 'start' &&
+            !(await confirm(powerConfirmation(action, server.name)))
+        ) {
+            return
+        }
 
         setSending(action)
         try {
@@ -93,6 +98,7 @@ const Toolbar = () => {
     }
 
     const powerState = isUnknown ? undefined : state?.powerState
+    const isOff = powerState === 'stopped'
     const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
     const canConsole = can('console.session') && !!server
     const canKill = allowed('kill')
@@ -101,24 +107,32 @@ const Toolbar = () => {
     // Wider than a phone the menu holds only Rename, the console links and
     // Kill.
     const desktopMenu = canRename || canConsole || canKill
+    const powerButtons = (
+        <PowerButtons
+            powerState={powerState}
+            busy={busy}
+            allowed={allowed}
+            onAction={onAction}
+        />
+    )
 
     return (
         <>
             <PageToolbar
                 actions={
                     <>
+                        {isOff && powerButtons}
                         {can('console.session') && (
-                            <Button disabled={!server} onClick={launcher.open}>
+                            <Button
+                                variant={isOff ? 'outline' : undefined}
+                                disabled={!server}
+                                onClick={launcher.open}
+                            >
                                 <IconTerminal2 />
                                 <Trans>Open console</Trans>
                             </Button>
                         )}
-                        <PowerButtons
-                            powerState={powerState}
-                            busy={busy}
-                            allowed={allowed}
-                            onAction={onAction}
-                        />
+                        {!isOff && powerButtons}
                         {(desktopMenu || phonePower) && (
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
