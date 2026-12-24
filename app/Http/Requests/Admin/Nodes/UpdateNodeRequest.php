@@ -6,6 +6,7 @@ use App\Http\Requests\BaseApiRequest;
 use App\Models\Node;
 use App\Rules\Fqdn;
 use App\Rules\NoBidiControls;
+use App\Support\NodeAddress;
 use App\Support\NodeTags;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Validator;
@@ -36,6 +37,10 @@ class UpdateNodeRequest extends BaseApiRequest
     {
         if ($this->has('tags')) {
             $this->merge(['tags' => NodeTags::normalize($this->input('tags'))]);
+        }
+
+        if ($this->has('fqdn')) {
+            $this->merge(['fqdn' => NodeAddress::normalize($this->input('fqdn'))]);
         }
     }
 

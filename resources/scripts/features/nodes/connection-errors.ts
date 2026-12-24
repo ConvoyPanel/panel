@@ -51,7 +51,7 @@ const CONNECTION_ERROR_COPY: Record<
     },
     [ConnectionErrorType.DnsError]: {
         title: msg`That address doesn't resolve`,
-        description: msg`Convoy could not look up the node’s address, so it never reached the node. Check it for typos, and make sure the name resolves from wherever Convoy runs. An internal-only name will not resolve from outside your network.`,
+        description: msg`Convoy could not look up the node’s address, so it never reached the node. Check it for typos, and make sure the name resolves from wherever Convoy runs. An internal-only name will not resolve from outside your network. If the name worked before and the panel’s machine has just restarted, run convoy restart there.`,
     },
     [ConnectionErrorType.TokenInvalid]: {
         title: msg`Proxmox rejected Anchor’s API token`,

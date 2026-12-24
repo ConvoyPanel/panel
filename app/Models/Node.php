@@ -10,12 +10,14 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Models\Concerns\AnchorInstallation;
+use App\Services\Nodes\NodeAddressMemory;
 use App\Services\Nodes\NodeCertificateTrust;
 use App\Services\Nodes\NodeReachability;
 use App\Services\Proxmox\ProxmoxClient;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use App\Support\NodeTags;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -74,6 +76,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property array<string, mixed>|null $agent_reported_facts
  * @property string|null $agent_config_revision
  * @property array{revision: string, message: string}|null $agent_config_error
+ * @property int $agent_settings_resent How often the settings were sent again after a hand edit on the node.
  * @property string|null $pve_version
  * @property string|null $pve_update_version The newer Proxmox VE its repositories offer.
  * @property string|null $pve_kernel_update_version The newer kernel they offer.
@@ -108,6 +111,7 @@ class Node extends Model
         'tags' => '[]',
         // The column defaults, so a node made in this request reads them before a refresh.
         'is_accepting_servers' => true,
+        'agent_settings_resent' => 0,
     ];
 
     public static array $validationRules = [
@@ -178,6 +182,7 @@ class Node extends Model
             'last_seen_at' => 'datetime',
             'status_checked_at' => 'datetime',
             'consecutive_failures' => 'integer',
+            'agent_settings_resent' => 'integer',
             'pve_updates_count' => 'integer',
             'pending_tls_ca_at' => 'datetime',
         ];
@@ -392,6 +397,7 @@ class Node extends Model
         return Http::withOptions($this->anchorHttpOptions())
             ->connectTimeout(config('convoy.guzzle.connect_timeout'))
             ->withMiddleware(app(NodeReachability::class)->middleware($this))
+            ->withMiddleware(app(NodeAddressMemory::class)->middleware($this))
             ->withMiddleware(app(NodeCertificateTrust::class)->middleware($this));
     }
 
@@ -446,6 +452,22 @@ class Node extends Model
     public function anchorConfigError(): ?array
     {
         return $this->agent_config_error;
+    }
+
+    protected function anchorSettingsResent(): int
+    {
+        return $this->agent_settings_resent;
+    }
+
+    /**
+     * Whether the agent says it applied the settings it has, and isn't serving
+     * HTTPS as they ask. Its config file was edited by hand after that.
+     */
+    public function anchorSettingsDrifted(): bool
+    {
+        return isset($this->anchorDeliveredSettings()['tls'])
+            && $this->anchorSettingsApplied() === true
+            && ! $this->anchorCan(AnchorProtocol::TLS_CAPABILITY);
     }
 
     /** `fqdn` as it goes in a URL: an IPv6 literal needs its brackets. */
@@ -603,6 +625,20 @@ class Node extends Model
         return $this->cpu_overallocate === null
             ? null
             : (int) floor($this->cpu_count * (1 + $this->cpu_overallocate / 100));
+    }
+
+    /**
+     * What a list of nodes shows of each. The sums are taken here because the
+     * accessors below load every server of every node to add them up.
+     *
+     * @param  Builder<Node>  $query
+     */
+    public function scopeForList(Builder $query): void
+    {
+        $query->with('cluster')
+            ->withCount('servers')
+            ->withSum('servers as servers_sum_memory', 'memory')
+            ->withSum('servers as servers_sum_cpu', 'cpu');
     }
 
     /**

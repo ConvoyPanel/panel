@@ -11,6 +11,7 @@ use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\ClusterCaService;
 use App\Services\Anchor\PanelIdentity;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 class HeartbeatController
@@ -55,6 +56,14 @@ class HeartbeatController
         if ($installation instanceof Node
             && ($installation->status_checked_at === null || $installation->status === NodeStatus::UNREACHABLE)) {
             PollNodeStatusJob::dispatch($installation->id);
+        }
+
+        // Anchor leaves settings alone whose revision it knows, so they get a new one. It restarts to
+        // apply them, and one that can't isn't asked again right away.
+        if ($installation instanceof Node
+            && $installation->anchorSettingsDrifted()
+            && Cache::add("node:{$installation->id}:settings-resent", true, now()->addHour())) {
+            $installation->increment('agent_settings_resent');
         }
 
         // An agent that doesn't report a fingerprint is taken to have the CA

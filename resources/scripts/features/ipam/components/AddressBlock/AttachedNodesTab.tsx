@@ -97,7 +97,7 @@ const AttachedNodesTab = () => {
         {
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title='FQDN' />
+                <DataTableColumnHeader column={column} title={t`Address`} />
             ),
             id: 'fqdn',
             accessorFn: row => row.node?.fqdn,

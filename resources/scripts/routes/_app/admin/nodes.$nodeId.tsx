@@ -19,7 +19,7 @@ import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 
 const NodeLayout = () => {
     const { nodeId } = Route.useParams()
-    const { data: node } = useNode(Number(nodeId))
+    const { data: node } = useNode(Number(nodeId), { live: true })
     useTitle(node?.displayName)
 
     const nav: SidebarNav = {

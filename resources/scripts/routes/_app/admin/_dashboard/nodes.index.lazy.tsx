@@ -218,7 +218,7 @@ const NodesIndex = () => {
         {
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader column={column} title='FQDN' />
+                <DataTableColumnHeader column={column} title={t`Address`} />
             ),
             accessorKey: 'fqdn',
             meta: {

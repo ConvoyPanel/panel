@@ -14,6 +14,8 @@ import {
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
 
+type Subject = Pick<Node, 'status'> & { statusCode: string | null }
+
 /**
  * A node's reachability, as of the last time `nodes:poll` checked: live
  * state, so the same dot as a server's power state. Unreachable colors its
@@ -39,7 +41,7 @@ const LABEL: Record<Node['status'], MessageDescriptor> = {
  * which on a healthy install means the scheduler or the queue worker has
  * stopped. Saying so beats implying the node is at fault.
  */
-const reasonFor = (node: Node): string => {
+const reasonFor = (node: Subject): string => {
     if (node.status === 'online') {
         return t`Convoy reached this node’s API on its last check.`
     }
@@ -52,7 +54,7 @@ const reasonFor = (node: Node): string => {
         .title
 }
 
-const NodeStatusIndicator = ({ node }: { node: Node }) => {
+const NodeStatusIndicator = ({ node }: { node: Subject }) => {
     const { i18n } = useLingui()
 
     // Provider lives here rather than at the app root, matching StorageUsageCard:

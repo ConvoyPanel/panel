@@ -7,6 +7,7 @@ use App\Exceptions\Proxmox\NodeDownException;
 use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Node;
+use App\Models\User;
 use App\Services\Nodes\NodeConnectionTestService;
 use App\Services\Nodes\NodeReachability;
 use App\Services\Nodes\NodeStatusPollService;
@@ -245,4 +246,46 @@ it('drops scheduled work for a node that is down, and ends it quietly when it go
     $this->travel(Node::STATUS_TTL_MINUTES + 1)->minutes();
     $middleware->handle(new stdClass, $job);
     expect($ran)->toBe(3);
+});
+
+it('asks a node that is down when an admin says so, and notices that it is back', function () {
+    $this->node->update(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now(), 'status_message' => REFUSED]);
+    $this->reachability->markDown($this->node, ConnectionErrorCode::CONNECTION_REFUSED, REFUSED);
+    $status = fn (string $query = '') => $this->actingAs(User::factory()->create(['is_root_admin' => true]))
+        ->getJson("/api/admin/nodes/{$this->node->id}/status{$query}");
+
+    // The page itself lives off what is known.
+    $status()->assertServiceUnavailable()->assertJsonPath('code', 'connection_refused');
+    Http::assertNothingSent();
+
+    $status('?check=1')->assertServiceUnavailable();
+    Http::assertSentCount(1);
+    Queue::assertNotPushed(PollNodeStatusJob::class);
+
+    $this->outcome = ['data' => [
+        'current-kernel' => ['version' => '#1', 'release' => '6.14.8-2-pve', 'sysname' => 'Linux', 'machine' => 'x86_64'],
+        'cpuinfo' => ['cpus' => 32, 'sockets' => 1, 'cores' => 16, 'model' => 'AMD EPYC', 'flags' => 'fpu'],
+        'cpu' => 0.1,
+        'loadavg' => ['0.50', '0.75', '1.00'],
+        'memory' => ['used' => 1, 'free' => 1, 'available' => 1, 'total' => 2],
+        'swap' => ['used' => 0, 'free' => 1, 'total' => 1],
+        'rootfs' => ['used' => 1, 'free' => 1, 'avail' => 1, 'total' => 2],
+        'boot-info' => ['mode' => 'efi', 'secureboot' => true],
+        'pveversion' => 'pve-manager/9.2.2',
+        'uptime' => 60,
+    ]];
+    $status('?check=1')->assertOk();
+    Queue::assertPushed(PollNodeStatusJob::class);
+});
+
+it('describes the connections of a node that is down without waiting for it', function () {
+    ($this->call)();
+    ($this->call)();
+    $this->reachability->failFast();
+
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]))
+        ->getJson("/api/admin/nodes/{$this->node->id}/connectivity")
+        ->assertOk()
+        ->assertJsonPath('data.rows.1.state', 'failed');
+    Http::assertSentCount(2);
 });

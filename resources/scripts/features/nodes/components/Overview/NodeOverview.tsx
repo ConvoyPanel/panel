@@ -1,5 +1,6 @@
 import PanelLinkNotices from '@/features/anchors/components/PanelLinkNotices.tsx'
 import {
+    useCheckNode,
     useNode,
     useNodeStatus,
     useUnflagCluster,
@@ -9,6 +10,7 @@ import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator
 import ClusterCaNotice from '@/features/nodes/components/Overview/ClusterCaNotice.tsx'
 import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityCard.tsx'
 import FirewallNotice from '@/features/nodes/components/Overview/FirewallNotice.tsx'
+import TechnicalDetails from '@/features/nodes/components/TechnicalDetails.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
@@ -18,7 +20,8 @@ import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useNavigate } from '@tanstack/react-router'
 import byteSize from 'byte-size'
-import { ReactNode, useState } from 'react'
+import { formatDistanceToNowStrict } from 'date-fns'
+import { ReactNode } from 'react'
 
 import { mapConnectionErrorType } from '@/lib/transformers/node.ts'
 
@@ -291,6 +294,11 @@ const SystemRows = ({
             <>
                 <SystemRow label={t`Proxmox name`}>{node.name}</SystemRow>
                 <SystemRow label={t`Cluster`}>{cluster}</SystemRow>
+                {node.pveVersion && (
+                    <SystemRow label={'Proxmox VE'}>
+                        {node.pveVersion}
+                    </SystemRow>
+                )}
                 <SystemRow label={t`Node TLS verification`}>{tls}</SystemRow>
             </>
         )
@@ -404,42 +412,46 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
     /*
      * The poller already knows this node does not answer, and it wrote that to
      * the row within the last minute. Asking PVE anyway does not discover
-     * anything new -- it just occupies a worker for the whole connect timeout,
-     * on mount and again every 30s, on precisely the nodes that take longest to
-     * fail. So the live call is suppressed while the stored status says
-     * `unreachable`, and the cards render the cause the poller already
-     * classified.
-     *
-     * Only `unreachable` suppresses it. `unknown` means nobody has asked yet,
-     * and one call for one node is a reasonable way to find out.
+     * anything new, so the live call waits until the stored status, which this
+     * page keeps up to date, says that the node is back. "Check now" asks in
+     * between.
      */
-    const [checkRequested, setCheckRequested] = useState(false)
     const isKnownUnreachable = node?.status === 'unreachable'
-    const shouldCheck = !isKnownUnreachable || checkRequested
-
     const {
         data: status,
         isError: isStatusError,
         error: statusError,
-        isFetching: isStatusFetching,
-        refetch: refetchStatus,
-    } = useNodeStatus(nodeId, shouldCheck)
-    const liveStatus = isStatusError ? undefined : status
+    } = useNodeStatus(nodeId, node !== undefined && !isKnownUnreachable)
+    const checkNode = useCheckNode(nodeId)
+    const isFailing = isKnownUnreachable || isStatusError
+    const liveStatus = isFailing ? undefined : status
 
     /*
-     * One cause, from whichever source actually knows it. Suppressed: the
-     * `status_code` the poller stored. Attempted and failed: the code the
-     * endpoint classified via `NodeUnreachableException`. Both run through the
-     * connection test's copy, so an untrusted certificate reads the same
-     * sentence here as it did when the node was added.
+     * One cause, from whichever source actually knows it: the `status_code`
+     * the poller stored, or the code the endpoint classified via
+     * `NodeUnreachableException`. Both run through the connection test's copy,
+     * so an untrusted certificate reads the same sentence here as it did when
+     * the node was added.
      */
-    const failure = !shouldCheck
-        ? connectionErrorCopy(mapConnectionErrorType(node?.statusCode ?? ''))
+    const failureCode = isKnownUnreachable
+        ? (node?.statusCode ?? null)
         : isStatusError
-          ? connectionErrorCopy(
-                mapConnectionErrorType(getApiErrorCode(statusError) ?? '')
-            )
+          ? getApiErrorCode(statusError)
           : null
+    const failure = isFailing
+        ? connectionErrorCopy(mapConnectionErrorType(failureCode ?? ''))
+        : null
+
+    const check = () =>
+        checkNode.mutate(undefined, {
+            onError: error =>
+                toast.add({
+                    title: connectionErrorCopy(
+                        mapConnectionErrorType(getApiErrorCode(error) ?? '')
+                    ).title,
+                    type: 'error',
+                }),
+        })
 
     return (
         <>
@@ -448,15 +460,26 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                     <Heading className={'break-words'}>
                         <bdi>{node.displayName}</bdi>
                     </Heading>
-                    {/* Reachability is the stored status, through the same
-                        indicator the Nodes table uses, not whether this
-                        page's own request happened to succeed. */}
+                    {/* The stored status, through the same indicator the
+                        Nodes table uses. It takes a second failed check to
+                        change, and until then this page's own request knows
+                        better. */}
                     <div
                         className={
                             'text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
                         }
                     >
-                        <NodeStatusIndicator node={node} />
+                        <NodeStatusIndicator
+                            node={
+                                failureCode && !isKnownUnreachable
+                                    ? {
+                                          ...node,
+                                          status: 'unreachable',
+                                          statusCode: failureCode,
+                                      }
+                                    : node
+                            }
+                        />
                         <span
                             aria-hidden
                             className={'bg-placeholder size-[3px] rounded-full'}
@@ -499,6 +522,21 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
 
             {node && <FirewallNotice node={node} />}
 
+            {node?.addressInUse && (
+                <Alert variant={'warning'}>
+                    <AlertTitle>
+                        <Trans>The panel can’t look up {node.fqdn}</Trans>
+                    </AlertTitle>
+                    <AlertDescription>
+                        <Trans>
+                            It uses the last address that worked,{' '}
+                            {node.addressInUse}. If the panel’s machine has just
+                            restarted, run <code>convoy restart</code> there.
+                        </Trans>
+                    </AlertDescription>
+                </Alert>
+            )}
+
             {node && (
                 <PanelLinkNotices
                     kind={'node'}
@@ -528,30 +566,42 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                             <CardContent variant={'field'}>
                                 <Alert variant={'destructive'}>
                                     <AlertTitle>{failure.title}</AlertTitle>
-                                    <AlertDescription>
-                                        {failure.description}
+                                    <AlertDescription
+                                        className={'flex flex-col gap-2'}
+                                    >
+                                        <span>{failure.description}</span>
+                                        <span>
+                                            {node?.lastSeenAt ? (
+                                                <Trans>
+                                                    Last seen{' '}
+                                                    {formatDistanceToNowStrict(
+                                                        node.lastSeenAt,
+                                                        { addSuffix: true }
+                                                    )}
+                                                    . Convoy checks again every
+                                                    minute.
+                                                </Trans>
+                                            ) : (
+                                                <Trans>
+                                                    Convoy checks again every
+                                                    minute.
+                                                </Trans>
+                                            )}
+                                        </span>
+                                        {node?.statusMessage && (
+                                            <TechnicalDetails>
+                                                {node.statusMessage}
+                                            </TechnicalDetails>
+                                        )}
                                     </AlertDescription>
                                     <AlertAction>
                                         <Button
                                             variant={'outline'}
                                             size={'sm'}
-                                            loading={isStatusFetching}
-                                            onClick={() =>
-                                                shouldCheck
-                                                    ? refetchStatus()
-                                                    : setCheckRequested(true)
-                                            }
+                                            loading={checkNode.isPending}
+                                            onClick={check}
                                         >
-                                            {/* Suppressed, this is the only
-                                                thing that asks the node, so it
-                                                says what it does. "Retry"
-                                                would imply something had been
-                                                tried here and failed. */}
-                                            {shouldCheck ? (
-                                                <Trans>Retry</Trans>
-                                            ) : (
-                                                <Trans>Check anyway</Trans>
-                                            )}
+                                            <Trans>Check now</Trans>
                                         </Button>
                                     </AlertAction>
                                 </Alert>
