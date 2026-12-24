@@ -19,8 +19,10 @@ const showRoute =
     NodeConnectivityController.show['/api/admin/nodes/{node}/connectivity']
 const updateRoute =
     NodeConnectivityController.update['/api/admin/nodes/{node}/connectivity']
-
-const retryRoute = NodeConnectivityController.retry
+const retryRoute =
+    NodeConnectivityController.retry[
+        '/api/admin/nodes/{node}/connectivity/retry'
+    ]
 
 export const connectivityQueries = {
     all: () => ['admin', 'nodes', 'connectivity'] as const,
