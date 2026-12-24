@@ -24,10 +24,9 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
-import { Heading } from '@/components/ui/Typography'
 
 export const useServerPresetsModalStore = createModalStore<
     ServerPreset,
@@ -163,27 +162,19 @@ const ServerPresetsIndex = () => {
 
     const overlays = <DeletePresetModal mutate={mutate} />
 
-    // None at all: the empty state is the page (Empty board).
-    if (data && data.length === 0) {
-        return (
-            <>
-                <SimpleEmptyState
-                    page
-                    illustration={'template'}
-                    title={t`No presets`}
-                    description={t`Create a preset, or save one from the New server form.`}
-                    action={<NewPresetButton />}
-                />
-                {overlays}
-            </>
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>Server presets</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Server presets</Trans>}
+            count={data?.length}
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'template',
+                title: t`No presets`,
+                description: t`Create a preset, or save one from the New server form.`,
+                action: <NewPresetButton />,
+            }}
+            dialogs={overlays}
+        >
             <DataTable
                 searchable
                 searchPlaceholder={t`Search presets`}
@@ -230,8 +221,7 @@ const ServerPresetsIndex = () => {
                     )
                 }}
             />
-            {overlays}
-        </>
+        </ListPage>
     )
 }
 

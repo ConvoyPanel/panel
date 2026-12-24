@@ -17,9 +17,8 @@ import { Badge } from '@/components/ui/Badge'
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import LongText from '@/components/ui/Table/LongText.tsx'
-import { Heading } from '@/components/ui/Typography'
 
 type Server = App.Data.Server.ServerData
 
@@ -144,7 +143,7 @@ const Dashboard = () => {
     const { t } = useLingui()
     const { data: user } = useUser()
     const isAdmin = (user?.adminPermissions?.length ?? 0) > 0
-    const { queryParams, tableProps } = useDataTable()
+    const { queryParams, tableProps, isUnfiltered } = useDataTable()
     const search = queryParams.filters?.['*']
     const { data, isPlaceholderData, isError, refetch } = useQuery(
         serverQueries.list({
@@ -158,46 +157,38 @@ const Dashboard = () => {
         })
     )
 
-    // No servers at all: the empty state is the page, with no title over it
-    // (Empty board). A client cannot create one, but can get ready for it. An
-    // admin can go and create one.
-    if (data && data.pagination.total === 0 && !tableProps.query) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'server'}
-                title={t`No servers`}
-                description={
-                    isAdmin
-                        ? undefined
-                        : t`Your provider creates your servers. An SSH key you add now can be used when you install one.`
-                }
-                action={
-                    isAdmin ? (
-                        <Link
-                            to='/admin'
-                            className={buttonVariants({ variant: 'outline' })}
-                        >
-                            <Trans>Open admin console</Trans>
-                        </Link>
-                    ) : (
-                        <Link
-                            to='/account/security'
-                            className={buttonVariants({ variant: 'outline' })}
-                        >
-                            <Trans>Add an SSH key</Trans>
-                        </Link>
-                    )
-                }
-            />
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>Servers</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Servers</Trans>}
+            count={
+                isUnfiltered && !isPlaceholderData
+                    ? data?.pagination.total
+                    : undefined
+            }
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'server',
+                title: t`No servers`,
+                description: isAdmin
+                    ? undefined
+                    : t`Your provider creates your servers. An SSH key you add now can be used when you install one.`,
+                action: isAdmin ? (
+                    <Link
+                        to='/admin'
+                        className={buttonVariants({ variant: 'outline' })}
+                    >
+                        <Trans>Open admin console</Trans>
+                    </Link>
+                ) : (
+                    <Link
+                        to='/account/security'
+                        className={buttonVariants({ variant: 'outline' })}
+                    >
+                        <Trans>Add an SSH key</Trans>
+                    </Link>
+                ),
+            }}
+        >
             <DataTable
                 paginated
                 searchable
@@ -234,7 +225,7 @@ const Dashboard = () => {
                 }}
                 {...tableProps}
             />
-        </>
+        </ListPage>
     )
 }
 

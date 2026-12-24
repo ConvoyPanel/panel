@@ -20,7 +20,6 @@ const OAuthConnectionsCard = ({ userId }: Props) => {
     const { t } = useLingui()
     const {
         data: connections,
-        isLoading,
         isError,
         refetch,
     } = useUserOAuthConnections(userId)
@@ -49,7 +48,6 @@ const OAuthConnectionsCard = ({ userId }: Props) => {
         <CredentialCard
             title={t`Linked logins`}
             icon={IconPlugConnected}
-            isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
             emptyTitle={t`No linked logins`}

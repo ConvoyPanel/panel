@@ -1,4 +1,5 @@
 import { useControllableState } from '@/hooks/use-controllable-state.ts'
+import useListMemory, { useRowMemory } from '@/hooks/use-list-memory.ts'
 import useRowTransition from '@/hooks/use-row-transition.ts'
 import { cn } from '@/utils'
 import { type SortValue, sortRows } from '@/utils/sort-rows.ts'
@@ -11,8 +12,10 @@ import {
     CardContent,
     CardFooter,
     CardHeader,
+    CardRow,
     CardTitle,
 } from '@/components/ui/Card'
+import Skeleton from '@/components/ui/Skeleton.tsx'
 import {
     Table,
     TableBody,
@@ -96,7 +99,8 @@ export interface CardTableColumn<T> {
 }
 
 interface Props<T> {
-    rows: T[]
+    /** Undefined while they load: gray rows stand in for them. */
+    rows: T[] | undefined
     columns: CardTableColumn<T>[]
     rowKey: (row: T) => Key
     /** Names the table for screen readers. Required: a table is not a layout. */
@@ -236,7 +240,9 @@ const CardTable = <T,>({
     const sort = sorting?.[0]
     const sortBy = columns.find(column => column.key === sort?.id)?.sortBy
     const sortedRows =
-        sort && sortBy ? sortRows(givenRows, sortBy, sort.desc) : givenRows
+        sort && sortBy && givenRows
+            ? sortRows(givenRows, sortBy, sort.desc)
+            : givenRows
 
     const declaredFill = columns.findIndex(column => column.fill)
     const fill =
@@ -255,7 +261,7 @@ const CardTable = <T,>({
 
     const footerStrip = footer && <CardFooter>{footer}</CardFooter>
 
-    const { tableRef, capped } = useCappedRows(stretch, givenRows.length)
+    const { tableRef, capped } = useCappedRows(stretch, givenRows?.length ?? 0)
     const phoneRef = useRef<HTMLDivElement>(null)
     const isPhone = useMediaQuery('(max-width: 639px)', false, {
         getInitialValueInEffect: false,
@@ -269,7 +275,22 @@ const CardTable = <T,>({
         filter
     )
 
-    if (rows.length === 0 && empty) {
+    const remembered = useListMemory(
+        filter ? undefined : givenRows?.length,
+        caption
+    )
+    const placeholders = Math.min(remembered || 3, 20)
+    const { widths: columnWidths, phoneRow } = useRowMemory(
+        isStacked ? phoneRef : tableRef,
+        columns.length + (fill < 0 ? 1 : 0),
+        !!rows?.length,
+        caption
+    )
+    // One that was empty last time holds the place of its empty state, unseen,
+    // rather than show rows that won't come.
+    const isLikelyEmpty = !rows && remembered === 0
+
+    if (empty && (isLikelyEmpty || rows?.length === 0)) {
         return (
             <>
                 {title !== undefined && (
@@ -277,7 +298,12 @@ const CardTable = <T,>({
                         <CardTitle>{title}</CardTitle>
                     </CardHeader>
                 )}
-                <CardContent>{empty}</CardContent>
+                <CardContent
+                    className={cn(isLikelyEmpty && '*:invisible')}
+                    inert={isLikelyEmpty}
+                >
+                    {empty}
+                </CardContent>
                 {footerStrip}
             </>
         )
@@ -304,13 +330,23 @@ const CardTable = <T,>({
                             title: column.header,
                         }))}
                 />
-                <PhoneRows
-                    ref={phoneRef}
-                    rows={rows}
-                    columns={columns}
-                    rowKey={rowKey}
-                    caption={caption}
-                />
+                {rows ? (
+                    <PhoneRows
+                        ref={phoneRef}
+                        rows={rows}
+                        columns={columns}
+                        rowKey={rowKey}
+                        caption={caption}
+                    />
+                ) : (
+                    <CardContent variant={'rows'}>
+                        {Array.from({ length: placeholders }, (_, index) => (
+                            <CardRow key={index} style={{ height: phoneRow }}>
+                                <Skeleton className={'my-2 h-10 w-full'} />
+                            </CardRow>
+                        ))}
+                    </CardContent>
+                )}
                 {footerStrip}
             </>
         )
@@ -346,6 +382,11 @@ const CardTable = <T,>({
                                 <TableHead
                                     key={column.key}
                                     aria-sort={ariaSort(sortedBy(column.key))}
+                                    style={
+                                        rows
+                                            ? undefined
+                                            : { width: columnWidths?.[index] }
+                                    }
                                     className={clsx(
                                         width(index),
                                         column.align === 'right' &&
@@ -398,7 +439,36 @@ const CardTable = <T,>({
                     </TableHeader>
                 )}
                 <TableBody>
-                    {rows.map(row => (
+                    {!rows &&
+                        Array.from({ length: placeholders }, (_, index) => (
+                            <TableRow key={index}>
+                                {columns.map((column, columnIndex) => (
+                                    <TableCell
+                                        key={column.key}
+                                        className={cn(
+                                            width(columnIndex),
+                                            column.className
+                                        )}
+                                        style={{
+                                            width: columnWidths?.[columnIndex],
+                                        }}
+                                    >
+                                        <Skeleton
+                                            className={cn(
+                                                'h-5',
+                                                columnIndex === 0
+                                                    ? 'w-32'
+                                                    : column.header
+                                                      ? 'w-20'
+                                                      : 'ml-auto w-5'
+                                            )}
+                                        />
+                                    </TableCell>
+                                ))}
+                                {fill < 0 && <td className={'w-full'} />}
+                            </TableRow>
+                        ))}
+                    {rows?.map(row => (
                         <RowNameProvider key={rowKey(row)} value={rowName(row)}>
                             <TableRow>
                                 {columns.map((column, index) => (

@@ -1,4 +1,5 @@
 import { useControllableState } from '@/hooks/use-controllable-state.ts'
+import useListMemory, { useRowMemory } from '@/hooks/use-list-memory.ts'
 import useRowTransition from '@/hooks/use-row-transition.ts'
 import { DataTableProps } from '@/types/data-table.ts'
 import { cn } from '@/utils'
@@ -102,7 +103,8 @@ const DataTable = <TData,>({
     columns,
     initialState,
     filterFields,
-    skeletonRows = 10,
+    skeletonRows = 5,
+    listName = 'table',
     perPageOptions,
     showPerPageOptions,
     toolbar,
@@ -145,12 +147,6 @@ const DataTable = <TData,>({
         : Array.isArray(incomingData)
           ? incomingData
           : incomingData.items
-    const { data, isPlaceholderData } = useRowTransition(
-        incoming,
-        incomingRows?.map(rowId) ?? null,
-        rowsRef
-    )
-
     const [query, setQuery] = useControllableState({
         prop: _query,
         defaultProp: '',
@@ -351,6 +347,25 @@ const DataTable = <TData,>({
         }
     )
     const selectedCount = selectedRows.length
+    // Gray rows while it loads: as many as came the last time, in columns as
+    // wide as they were.
+    const visibleColumns = table.getVisibleLeafColumns()
+    const remembered = useListMemory(
+        isAnswered && !query && !columnFilters?.length
+            ? Array.isArray(incomingData)
+                ? incomingData.length
+                : incomingData.pagination.total
+            : undefined,
+        listName
+    )
+    const placeholders = Math.min(remembered || skeletonRows, perPage!)
+    const { widths: columnWidths, phoneRow } = useRowMemory(
+        rowsRef,
+        visibleColumns.length,
+        resolvedData.length > 0,
+        listName
+    )
+
     const showBulkBar =
         enableRowSelection && !!bulkActions && selectedRows.length > 0
 
@@ -412,6 +427,16 @@ const DataTable = <TData,>({
      */
     if (hasNoRows && !isFiltered && emptyState) {
         return <>{emptyState}</>
+    }
+
+    // Likely empty again, so it holds that place, unseen, rather than show a
+    // table that won't come.
+    if (!data && remembered === 0 && !isFiltered && emptyState) {
+        return (
+            <div inert className={'invisible'}>
+                {emptyState}
+            </div>
+        )
     }
 
     const noRowsContent =
@@ -607,28 +632,34 @@ const DataTable = <TData,>({
                                     </TableRow>
                                 )
                             ) : (
-                                Array.from({ length: skeletonRows }).map(
+                                Array.from({ length: placeholders }).map(
                                     (_, i) => (
                                         <TableRow key={i}>
-                                            {table
-                                                .getAllColumns()
-                                                .filter(column =>
-                                                    column.getIsVisible()
-                                                )
-                                                .map(col => (
+                                            {visibleColumns.map(
+                                                (col, index) => (
                                                     <TableCell
                                                         key={col.id}
                                                         style={{
-                                                            width:
-                                                                col.columnDef
-                                                                    .meta
-                                                                    ?.skeletonWidth ??
-                                                                'auto',
+                                                            width: columnWidths?.[
+                                                                index
+                                                            ],
                                                         }}
                                                     >
-                                                        <Skeleton className='h-5 w-full' />
+                                                        <Skeleton
+                                                            className='h-5'
+                                                            style={{
+                                                                width: columnWidths
+                                                                    ? '100%'
+                                                                    : (col
+                                                                          .columnDef
+                                                                          .meta
+                                                                          ?.skeletonWidth ??
+                                                                      '100%'),
+                                                            }}
+                                                        />
                                                     </TableCell>
-                                                ))}
+                                                )
+                                            )}
                                         </TableRow>
                                     )
                                 )
@@ -673,9 +704,13 @@ const DataTable = <TData,>({
                                     </Item>
                                 )
                             ) : (
-                                Array.from({ length: skeletonRows }).map(
+                                Array.from({ length: placeholders }).map(
                                     (_, i) => (
-                                        <Item key={i} size={'sm'}>
+                                        <Item
+                                            key={i}
+                                            size={'sm'}
+                                            style={{ height: phoneRow }}
+                                        >
                                             <Skeleton className='h-10 w-full' />
                                         </Item>
                                     )
@@ -684,12 +719,18 @@ const DataTable = <TData,>({
                         </CardContent>
                     ))}
                 {paginated && (
-                    <DataTablePagination
-                        table={table}
-                        total={total}
-                        perPageOptions={perPageOptions}
-                        showPerPageOptions={showPerPageOptions}
-                    />
+                    // While it loads, only the place of what it had last time.
+                    <div
+                        inert={!data}
+                        className={cn('empty:hidden', !data && 'invisible')}
+                    >
+                        <DataTablePagination
+                            table={table}
+                            total={data ? total : (remembered ?? 0)}
+                            perPageOptions={perPageOptions}
+                            showPerPageOptions={showPerPageOptions}
+                        />
+                    </div>
                 )}
             </Card>
         </div>

@@ -2,6 +2,7 @@ import { formatVlanTags } from '@/features/nodes/components/Network/bridges.ts'
 import useNetworkInterfacesModalStore from '@/features/nodes/hooks/use-network-interfaces-modal-store.ts'
 import useVlansModalStore from '@/features/nodes/hooks/use-vlans-modal-store.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
+import useListMemory from '@/hooks/use-list-memory.ts'
 import {
     NetworkInterface,
     NodeBridge,
@@ -19,6 +20,7 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
+import Skeleton from '@/components/ui/Skeleton.tsx'
 import {
     Table,
     TableBody,
@@ -334,58 +336,86 @@ const NetworkInterfaceTable = ({
     interfaces,
     bridges,
 }: {
-    interfaces: NetworkInterface[]
+    /** Undefined while they load. */
+    interfaces: NetworkInterface[] | undefined
     /** The node's own bridges; undefined until (or unless) it answers. */
     bridges?: NodeBridge[]
-}) => (
-    <Card>
-        <Table variant={'tray'}>
-            <caption className={'sr-only'}>
-                <Trans>Network interfaces on this node</Trans>
-            </caption>
-            <TableHeader>
-                <TableRow>
-                    <TableHead className={nameColumn}>
-                        <Trans>Name</Trans>
-                    </TableHead>
-                    <TableHead className={rangesColumn}>
-                        <Trans>IP ranges</Trans>
-                    </TableHead>
-                    <TableHead className={'w-px text-right'}>
-                        <Trans>Servers</Trans>
-                    </TableHead>
-                    <TableHead className={'w-px'}>
-                        <span className={'sr-only'}>
-                            <Trans>Actions</Trans>
-                        </span>
-                    </TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {interfaces.map(networkInterface => (
-                    <Fragment key={networkInterface.id}>
-                        <InterfaceRow
-                            networkInterface={networkInterface}
-                            isMissing={
-                                bridges !== undefined &&
-                                !bridges.some(
-                                    bridge =>
-                                        bridge.name === networkInterface.name
-                                )
-                            }
-                        />
-                        {networkInterface.vlans.map(vlan => (
-                            <VlanRow
-                                key={vlan.tag}
-                                vlan={vlan}
-                                networkInterface={networkInterface}
-                            />
+}) => {
+    const placeholders = Math.min(useListMemory() || 1, 20)
+
+    return (
+        <Card>
+            <Table variant={'tray'}>
+                <caption className={'sr-only'}>
+                    <Trans>Network interfaces on this node</Trans>
+                </caption>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead className={nameColumn}>
+                            <Trans>Name</Trans>
+                        </TableHead>
+                        <TableHead className={rangesColumn}>
+                            <Trans>IP ranges</Trans>
+                        </TableHead>
+                        <TableHead className={'w-px text-right'}>
+                            <Trans>Servers</Trans>
+                        </TableHead>
+                        <TableHead className={'w-px'}>
+                            <span className={'sr-only'}>
+                                <Trans>Actions</Trans>
+                            </span>
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {!interfaces &&
+                        Array.from({ length: placeholders }, (_, index) => (
+                            <TableRow key={index}>
+                                {[
+                                    'w-32',
+                                    'w-48',
+                                    'ml-auto w-8',
+                                    'ml-auto w-5',
+                                ].map((width, column) => (
+                                    <TableCell
+                                        key={column}
+                                        className={cn(
+                                            column === 1 && rangesColumn
+                                        )}
+                                    >
+                                        <Skeleton
+                                            className={cn('h-5', width)}
+                                        />
+                                    </TableCell>
+                                ))}
+                            </TableRow>
                         ))}
-                    </Fragment>
-                ))}
-            </TableBody>
-        </Table>
-    </Card>
-)
+                    {interfaces?.map(networkInterface => (
+                        <Fragment key={networkInterface.id}>
+                            <InterfaceRow
+                                networkInterface={networkInterface}
+                                isMissing={
+                                    bridges !== undefined &&
+                                    !bridges.some(
+                                        bridge =>
+                                            bridge.name ===
+                                            networkInterface.name
+                                    )
+                                }
+                            />
+                            {networkInterface.vlans.map(vlan => (
+                                <VlanRow
+                                    key={vlan.tag}
+                                    vlan={vlan}
+                                    networkInterface={networkInterface}
+                                />
+                            ))}
+                        </Fragment>
+                    ))}
+                </TableBody>
+            </Table>
+        </Card>
+    )
+}
 
 export default NetworkInterfaceTable

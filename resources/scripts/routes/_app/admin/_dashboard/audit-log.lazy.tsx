@@ -24,7 +24,7 @@ import {
     useQueryStates,
 } from 'nuqs'
 
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import {
     Select,
@@ -33,7 +33,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/Select'
-import { Heading } from '@/components/ui/Typography'
 
 /**
  * Prefix filters over the dotted event key. The backend matches `event LIKE '<area>%'`, so one
@@ -106,107 +105,106 @@ const AdminAuditLog = () => {
         void setPage(1)
     }
 
-    // Nothing recorded at all: the empty state is the page (Empty board).
-    if (data && data.pagination.total === 0 && isUnfiltered) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'log'}
-                title={t`No activity`}
-            />
-        )
-    }
-
     // One column of events, narrower than the content area (Audit board).
     return (
         <div className={'mx-auto flex w-full max-w-[880px] flex-col gap-5'}>
-            <Heading>
-                <Trans>Audit log</Trans>
-            </Heading>
-            <PageToolbar>
-                <Select
-                    value={area}
-                    onValueChange={value => {
-                        setArea(value)
-                        // Otherwise a narrower filter can land the reader on a page that no
-                        // longer exists, showing an empty list over a non-empty result.
-                        setPage(1)
-                    }}
-                >
-                    <SelectTrigger
-                        className={'w-[220px]'}
-                        aria-label={t`Filter activity`}
+            <ListPage
+                title={<Trans>Audit log</Trans>}
+                count={isUnfiltered ? data?.pagination.total : undefined}
+                isLoading={!data && !isError}
+                empty={{ illustration: 'log', title: t`No activity` }}
+            >
+                <PageToolbar>
+                    <Select
+                        value={area}
+                        onValueChange={value => {
+                            setArea(value)
+                            // Otherwise a narrower filter can land the reader on a page that no
+                            // longer exists, showing an empty list over a non-empty result.
+                            setPage(1)
+                        }}
                     >
-                        {/* Base UI renders the raw value unless given a formatter, which would
+                        <SelectTrigger
+                            className={'w-[220px]'}
+                            aria-label={t`Filter activity`}
+                        >
+                            {/* Base UI renders the raw value unless given a formatter, which would
                             show "admin.node" where the reader expects "Admin: nodes". */}
-                        <SelectValue>
-                            {(value: string) =>
-                                i18n._(
-                                    (
-                                        AREAS.find(
-                                            option => option.value === value
-                                        ) ?? AREAS[0]
-                                    ).label
-                                )
+                            <SelectValue>
+                                {(value: string) =>
+                                    i18n._(
+                                        (
+                                            AREAS.find(
+                                                option => option.value === value
+                                            ) ?? AREAS[0]
+                                        ).label
+                                    )
+                                }
+                            </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                            {AREAS.map(option => (
+                                <SelectItem
+                                    key={option.value}
+                                    value={option.value}
+                                >
+                                    {i18n._(option.label)}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    {canReadUsers && (
+                        <RecordFilter
+                            title={t`User`}
+                            searchPlaceholder={t`Search users`}
+                            queryKey='users'
+                            fetcher={(search, perPage) =>
+                                getUsers({ perPage, filters: { '*': search } })
                             }
-                        </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                        {AREAS.map(option => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {i18n._(option.label)}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                {canReadUsers && (
-                    <RecordFilter
-                        title={t`User`}
-                        searchPlaceholder={t`Search users`}
-                        queryKey='users'
-                        fetcher={(search, perPage) =>
-                            getUsers({ perPage, filters: { '*': search } })
-                        }
-                        detail={record => record.email}
-                        value={user}
-                        selected={userRecord?.name}
-                        onChange={id => filterBy({ user: id })}
+                            detail={record => record.email}
+                            value={user}
+                            selected={userRecord?.name}
+                            onChange={id => filterBy({ user: id })}
+                        />
+                    )}
+                    {canReadServers && (
+                        <RecordFilter
+                            title={t`Server`}
+                            searchPlaceholder={t`Search servers`}
+                            queryKey='servers'
+                            fetcher={(search, perPage) =>
+                                getServers({
+                                    perPage,
+                                    filters: { '*': search },
+                                })
+                            }
+                            detail={record =>
+                                record.match
+                                    ? matchLabel(record.match)
+                                    : record.hostname
+                            }
+                            value={server}
+                            selected={serverRecord?.name}
+                            onChange={id => filterBy({ server: id })}
+                        />
+                    )}
+                    <DateRangeFilter
+                        since={since}
+                        until={until}
+                        onChange={filterBy}
                     />
-                )}
-                {canReadServers && (
-                    <RecordFilter
-                        title={t`Server`}
-                        searchPlaceholder={t`Search servers`}
-                        queryKey='servers'
-                        fetcher={(search, perPage) =>
-                            getServers({ perPage, filters: { '*': search } })
-                        }
-                        detail={record =>
-                            record.match
-                                ? matchLabel(record.match)
-                                : record.hostname
-                        }
-                        value={server}
-                        selected={serverRecord?.name}
-                        onChange={id => filterBy({ server: id })}
-                    />
-                )}
-                <DateRangeFilter
-                    since={since}
-                    until={until}
-                    onChange={filterBy}
+                </PageToolbar>
+                <AuditFeed
+                    data={data}
+                    isLoading={isLoading}
+                    isError={isError}
+                    onRetry={refetch}
+                    page={page}
+                    onPageChange={setPage}
+                    showSubject
+                    emptyTitle={t`No matching activity`}
                 />
-            </PageToolbar>
-            <AuditFeed
-                data={data}
-                isLoading={isLoading}
-                isError={isError}
-                onRetry={refetch}
-                page={page}
-                onPageChange={setPage}
-                showSubject
-                emptyTitle={t`No matching activity`}
-            />
+            </ListPage>
         </div>
     )
 }

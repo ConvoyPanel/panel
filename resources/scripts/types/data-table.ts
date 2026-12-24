@@ -51,7 +51,10 @@ export interface DataTableProps<TData> extends Omit<
      */
     filterFields?: DataTableFilterField<TData>[]
 
+    /** Gray rows while it loads the first time. Later ones have as many as came. */
     skeletonRows?: number
+    /** Tells the tables of one page apart, to remember each one's shape. */
+    listName?: string
     toolbar?: boolean
     searchable?: boolean
     /** The search box's placeholder, naming what it searches: "Search servers". @default 'Search' */

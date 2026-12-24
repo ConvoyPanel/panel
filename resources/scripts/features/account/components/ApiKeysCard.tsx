@@ -27,7 +27,6 @@ import {
     CardAction,
     CardContent,
     CardHeader,
-    CardRow,
     CardTitle,
 } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
@@ -37,7 +36,6 @@ import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -133,7 +131,7 @@ const ApiKeysCard = () => {
     if (keyToRevoke) revoking.current = keyToRevoke
     const revokingName = isolate(revoking.current?.name ?? t`token`)
 
-    const { data: keys, isLoading, isError, refetch } = useApiKeys()
+    const { data: keys, isError, refetch } = useApiKeys()
 
     const { mutateAsync: revoke } = useMutation({
         mutationFn: (apiKey: ApiKey) => deleteApiKey(apiKey.id),
@@ -168,12 +166,6 @@ const ApiKeysCard = () => {
                 {isError && !keys ? (
                     <CardContent>
                         <CollectionErrorState onRetry={refetch} />
-                    </CardContent>
-                ) : isLoading || !keys ? (
-                    <CardContent variant={'rows'}>
-                        <CardRow className={'min-h-12'}>
-                            <Skeleton className={'h-5 w-full'} />
-                        </CardRow>
                     </CardContent>
                 ) : (
                     <CardTable

@@ -27,9 +27,8 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
-import { Heading } from '@/components/ui/Typography'
 
 /** The pool's first networks, and how many more there are. */
 const PoolRanges = ({ ranges }: { ranges: string[] }) => (
@@ -44,7 +43,7 @@ const PoolRanges = ({ ranges }: { ranges: string[] }) => (
 
 const IpamIndex = () => {
     const { t } = useLingui()
-    const { queryParams, tableProps } = useDataTable()
+    const { queryParams, tableProps, isUnfiltered } = useDataTable()
     const { data, isPlaceholderData, isError, refetch } =
         useAddressBlockGroups(queryParams)
     const mutate = useQueryMutator<PaginatedAddressBlockGroups>(
@@ -135,31 +134,28 @@ const IpamIndex = () => {
         ),
     ]
 
-    const isUnfiltered =
-        !tableProps.query && tableProps.columnFilters.length === 0
-
-    // No pools at all: the empty state is the page (Empty board).
-    if (data && data.pagination.total === 0 && isUnfiltered) {
-        return (
-            <>
-                <SimpleEmptyState
-                    page
-                    illustration={'network'}
-                    title={t`No pools`}
-                    description={t`A pool holds the addresses your servers get. Add one, then its blocks.`}
-                    action={<CreateBlockGroupModal mutate={mutate} />}
-                />
-                <EditBlockGroupModal mutate={mutate} />
-                <DeleteBlockGroupModal mutate={mutate} />
-            </>
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>IPAM</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>IPAM</Trans>}
+            count={
+                isUnfiltered && !isPlaceholderData
+                    ? data?.pagination.total
+                    : undefined
+            }
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'network',
+                title: t`No pools`,
+                description: t`A pool holds the addresses your servers get. Add one, then its blocks.`,
+                action: <CreateBlockGroupModal mutate={mutate} />,
+            }}
+            dialogs={
+                <>
+                    <EditBlockGroupModal mutate={mutate} />
+                    <DeleteBlockGroupModal mutate={mutate} />
+                </>
+            }
+        >
             <IpamSummaryCards />
             <DataTable
                 paginated
@@ -208,9 +204,7 @@ const IpamIndex = () => {
                 rightActions={<CreateBlockGroupModal mutate={mutate} />}
                 {...tableProps}
             />
-            <EditBlockGroupModal mutate={mutate} />
-            <DeleteBlockGroupModal mutate={mutate} />
-        </>
+        </ListPage>
     )
 }
 

@@ -35,7 +35,7 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
@@ -45,7 +45,6 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
-import { Heading } from '@/components/ui/Typography'
 
 const NodeTags = ({ tags }: { tags: string[] }) =>
     tags.length === 0 ? null : (
@@ -141,7 +140,7 @@ const NodeName = ({ node, className }: { node: Node; className?: string }) => (
 const NodesIndex = () => {
     const { t } = useLingui()
     const { copy } = useClipboard()
-    const { queryParams, tableProps } = useDataTable({
+    const { queryParams, tableProps, isUnfiltered } = useDataTable({
         urlFilters: ['updates', 'tags'],
     })
     const { data, isPlaceholderData, isError, refetch } = useNodes(queryParams)
@@ -298,9 +297,6 @@ const NodesIndex = () => {
         actionsColumn<Node>(({ row }) => renderActions(row.original)),
     ]
 
-    const isUnfiltered =
-        !tableProps.query && tableProps.columnFilters.length === 0
-
     const addNode = (
         <Link className={buttonVariants()} to='/admin/nodes/create'>
             <IconPlus className={'size-4'} />
@@ -308,24 +304,33 @@ const NodesIndex = () => {
         </Link>
     )
 
-    // No nodes at all: the empty state is the page (Empty board).
-    if (data && data.pagination.total === 0 && isUnfiltered) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'node'}
-                title={t`No nodes`}
-                description={t`Add a Proxmox host to run servers on.`}
-                action={addNode}
-            />
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>Nodes</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Nodes</Trans>}
+            count={
+                isUnfiltered && !isPlaceholderData
+                    ? data?.pagination.total
+                    : undefined
+            }
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'node',
+                title: t`No nodes`,
+                description: t`Add a Proxmox host to run servers on.`,
+                action: addNode,
+            }}
+            dialogs={
+                <>
+                    {' '}
+                    <NodeUpdatesDialog
+                        node={updating}
+                        open={isUpdateOpen}
+                        onClose={() => setIsUpdateOpen(false)}
+                    />
+                    {deleteDialog}
+                </>
+            }
+        >
             <DataTable
                 paginated
                 searchable
@@ -408,13 +413,7 @@ const NodesIndex = () => {
                     memory: isMedium,
                 }}
             />
-            <NodeUpdatesDialog
-                node={updating}
-                open={isUpdateOpen}
-                onClose={() => setIsUpdateOpen(false)}
-            />
-            {deleteDialog}
-        </>
+        </ListPage>
     )
 }
 

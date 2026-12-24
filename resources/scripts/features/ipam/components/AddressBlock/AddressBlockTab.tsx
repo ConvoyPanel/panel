@@ -180,6 +180,7 @@ const AddressBlockTab = () => {
     return (
         <TabsContent value={'blocks'}>
             <DataTable
+                listName='blocks'
                 data={data}
                 columns={columns}
                 paginated

@@ -54,8 +54,9 @@ interface Props extends ComponentProps<'div'> {
     action?: ReactNode
     /**
      * The whole page is this empty state (Empty board): it fills the content
-     * area and centers in it. Leave the `Heading` and the toolbar out when
-     * you pass it: the page's name comes with it, as an `h1` that shows on a
+     * area and centers in it. For a list with no records use `ListPage`, which
+     * keeps the title. Leave the `Heading` and the toolbar out when you pass
+     * it: the page's name comes with it, as an `h1` that shows on a
      * phone, where there are no breadcrumbs, and is for screen readers above.
      */
     page?: boolean

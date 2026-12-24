@@ -33,11 +33,10 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
-import { Heading } from '@/components/ui/Typography'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 const formatLastUsed = (value: string | null) =>
@@ -258,24 +257,19 @@ const TokensIndex = () => {
         </>
     )
 
-    // No tokens at all: the empty state is the page (Empty board).
-    if (data && data.pagination.total === 0) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'key'}
-                title={t`No API tokens`}
-                description={t`Create a token to use the application API.`}
-                action={createButton}
-            />
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>API tokens</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>API tokens</Trans>}
+            count={data?.pagination.total}
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'key',
+                title: t`No API tokens`,
+                description: t`Create a token to use the application API.`,
+                action: createButton,
+            }}
+            dialogs={dialog}
+        >
             <DataTable
                 data={data}
                 columns={columns}
@@ -343,8 +337,7 @@ const TokensIndex = () => {
                 rightActions={createButton}
                 {...tableProps}
             />
-            {dialog}
-        </>
+        </ListPage>
     )
 }
 

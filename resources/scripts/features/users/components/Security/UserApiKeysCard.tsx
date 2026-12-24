@@ -28,7 +28,7 @@ const scopeLabel = apiKeyScopeLabel
 /** The keys this account issued itself. Panel-wide tokens are under API tokens. */
 const UserApiKeysCard = ({ userId }: Props) => {
     const { t } = useLingui()
-    const { data: keys, isLoading, isError, refetch } = useUserApiKeys(userId)
+    const { data: keys, isError, refetch } = useUserApiKeys(userId)
 
     const canManage = useCanManageUser(userId)
 
@@ -51,7 +51,6 @@ const UserApiKeysCard = ({ userId }: Props) => {
             title={t`API keys`}
             labels={[t`Name`, t`Access`, t`Last used`, t`Expires`]}
             icon={IconKey}
-            isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
             emptyTitle={t`No API keys`}

@@ -21,14 +21,14 @@ type OverviewData = App.Data.Admin.Overview.OverviewData
  * one height: the shorter one's rows split the difference.
  */
 const pair = 'grid grid-cols-1 gap-5 @4xl:items-stretch'
+const attentionPair = `${pair} @4xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]`
+const nodesPair = `${pair} @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]`
 
 const Dashboard = ({ data }: { data: OverviewData }) => (
     <>
         <MetricTiles data={data} />
 
-        <div
-            className={`${pair} @4xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]`}
-        >
+        <div className={attentionPair}>
             <NeedsAttentionCard
                 data={data}
                 isFresh={data.summary.servers === 0}
@@ -36,9 +36,7 @@ const Dashboard = ({ data }: { data: OverviewData }) => (
             <FleetCapacityCard data={data} />
         </div>
 
-        <div
-            className={`${pair} @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]`}
-        >
+        <div className={nodesPair}>
             <LifecycleCard servers={data.servers} />
             <NodesCard nodes={data.nodes} />
         </div>
@@ -66,7 +64,14 @@ const OverviewContainer = () => {
             {isPending || (isFirstTry && !isError) ? (
                 <>
                     <Skeleton className={'rounded-tray h-[90px]'} />
-                    <Skeleton className={'rounded-tray h-60'} />
+                    <div className={attentionPair}>
+                        <Skeleton className={'rounded-tray h-52'} />
+                        <Skeleton className={'rounded-tray h-52'} />
+                    </div>
+                    <div className={nodesPair}>
+                        <Skeleton className={'rounded-tray h-[364px]'} />
+                        <Skeleton className={'rounded-tray h-[364px]'} />
+                    </div>
                 </>
             ) : isError ? (
                 <CollectionErrorState

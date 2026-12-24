@@ -26,14 +26,14 @@ import { useEffect, useRef } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Card, CardContent } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
-import { Heading } from '@/components/ui/Typography'
 
 /**
  * The Backups tab: the title, the quota meters beside Create backup, the
  * schedules, and the backups (Backups board). A server that can't take a
- * backup at all gets the empty state as the whole page instead (Empty board).
+ * backup at all gets only the title and the empty state.
  */
 const BackupView = () => {
     const { t } = useLingui()
@@ -89,36 +89,31 @@ const BackupView = () => {
 
     // An empty list means different things, and why a server can't take a
     // backup is what the empty page has to say. A disabled button would
-    // imply a door that isn't there, so neither page has one.
-    if (data && data.pagination.total === 0) {
-        if (quota?.isUnavailable) {
-            return (
-                <SimpleEmptyState
-                    page
-                    illustration={'backup'}
-                    title={t`Backups aren’t enabled`}
-                    description={t`Your administrator can add backup slots to this server.`}
-                />
-            )
-        }
-
-        if (quota?.hasNoStorage) {
-            return (
-                <SimpleEmptyState
-                    page
-                    illustration={'backup'}
-                    title={t`Backups are unavailable`}
-                    description={t`This server’s node has no backup storage. Your administrator can add one.`}
-                />
-            )
-        }
-    }
+    // imply a door that isn't there, so neither page has one. One that can
+    // has its schedules to show, so it is not an empty page.
+    const hasNone = !!data && data.pagination.total === 0
+    const reason =
+        !hasNone || !quota
+            ? null
+            : quota.isUnavailable
+              ? {
+                    title: t`Backups aren’t enabled`,
+                    description: t`Your administrator can add backup slots to this server.`,
+                }
+              : quota.hasNoStorage
+                ? {
+                      title: t`Backups are unavailable`,
+                      description: t`This server’s node has no backup storage. Your administrator can add one.`,
+                  }
+                : null
 
     return (
-        <>
-            <Heading>
-                <Trans>Backups</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Backups</Trans>}
+            count={data && (reason ? 0 : data.pagination.total || 1)}
+            isLoading={!data && !isError}
+            empty={{ illustration: 'backup', title: '', ...reason }}
+        >
             <PageToolbar
                 actions={
                     isLoading
@@ -172,7 +167,7 @@ const BackupView = () => {
                     }
                 />
             )}
-        </>
+        </ListPage>
     )
 }
 

@@ -24,12 +24,7 @@ interface Props {
 /** The browsers signed in to the account, each of which can be signed out. */
 const SessionsCard = ({ userId }: Props) => {
     const { t } = useLingui()
-    const {
-        data: sessions,
-        isLoading,
-        isError,
-        refetch,
-    } = useUserSessions(userId)
+    const { data: sessions, isError, refetch } = useUserSessions(userId)
     const confirm = useConfirmationStore(state => state.confirm)
     const queryKey = userCredentialQueries.sessions(userId).queryKey
     const mutate = useQueryMutator<Session[]>(queryKey)
@@ -70,7 +65,6 @@ const SessionsCard = ({ userId }: Props) => {
         <CredentialCard
             title={t`Sessions`}
             icon={IconDeviceDesktop}
-            isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
             emptyTitle={t`No sessions`}

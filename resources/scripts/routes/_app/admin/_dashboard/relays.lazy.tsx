@@ -19,19 +19,18 @@ import { queryClient } from '@/lib/query-client.ts'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Badge } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import { CollectionErrorState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import PageToolbar from '@/components/ui/PageToolbar'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
-import { Heading } from '@/components/ui/Typography'
 
 const lastSeen = (relay: Relay) =>
     relay.lastSeenAt
@@ -41,7 +40,7 @@ const lastSeen = (relay: Relay) =>
         : t`Never`
 
 const Relays = () => {
-    const { data, isLoading } = useRelays({ perPage: 100 })
+    const { data, isError, refetch } = useRelays({ perPage: 100 })
     const { sorting, setSorting } = useUrlSort()
     const [target, setTarget] = useState<RelayDialogTarget | null>(null)
     const confirm = useConfirmationStore(state => state.confirm)
@@ -196,56 +195,53 @@ const Relays = () => {
         </Button>
     )
 
-    const relays = data?.items ?? []
+    const relays = data?.items
 
     return (
-        <>
-            {/* No relays at all: the empty state is the page (Empty board). */}
-            {!isLoading && relays.length === 0 ? (
-                <SimpleEmptyState
-                    page
-                    illustration={'link'}
-                    title={t`No relays`}
-                    description={t`Add a relay for nodes that browsers can’t reach.`}
-                    action={addButton}
+        <ListPage
+            title={<Trans>Relays</Trans>}
+            count={relays?.length}
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'link',
+                title: t`No relays`,
+                description: t`Add a relay for nodes that browsers can’t reach.`,
+                action: addButton,
+            }}
+            dialogs={<RelayDialog target={target} setTarget={setTarget} />}
+        >
+            <PageToolbar actions={addButton} />
+            {relays?.map(relay => (
+                <PanelLinkNotices
+                    key={relay.id}
+                    kind={'relay'}
+                    name={relay.name}
+                    tlsMode={relay.panelTlsMode}
+                    keyStatus={relay.panelKeyStatus}
+                    pinCommand={relay.panelKeyCommand}
+                    bundled={relay.bundled}
                 />
+            ))}
+            {isError && !relays ? (
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
+                </Card>
             ) : (
-                <>
-                    <Heading>
-                        <Trans>Relays</Trans>
-                    </Heading>
-                    <PageToolbar actions={addButton} />
-                    {relays.map(relay => (
-                        <PanelLinkNotices
-                            key={relay.id}
-                            kind={'relay'}
-                            name={relay.name}
-                            tlsMode={relay.panelTlsMode}
-                            keyStatus={relay.panelKeyStatus}
-                            pinCommand={relay.panelKeyCommand}
-                            bundled={relay.bundled}
-                        />
-                    ))}
-                    {isLoading ? (
-                        <Skeleton className={'rounded-tray h-40'} />
-                    ) : (
-                        <Card>
-                            <CardTable
-                                stackOnPhone
-                                caption={t`Relays`}
-                                rows={relays}
-                                rowKey={relay => String(relay.id)}
-                                columns={columns}
-                                sorting={sorting}
-                                setSorting={setSorting}
-                            />
-                        </Card>
-                    )}
-                </>
+                <Card>
+                    <CardTable
+                        stackOnPhone
+                        caption={t`Relays`}
+                        rows={relays}
+                        rowKey={relay => String(relay.id)}
+                        columns={columns}
+                        sorting={sorting}
+                        setSorting={setSorting}
+                    />
+                </Card>
             )}
-
-            <RelayDialog target={target} setTarget={setTarget} />
-        </>
+        </ListPage>
     )
 }
 

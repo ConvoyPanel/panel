@@ -24,10 +24,9 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
-import { Heading } from '@/components/ui/Typography'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 /**
@@ -88,7 +87,7 @@ const UsersIndex = () => {
     const { data: currentUser } = useCurrentUser()
     const [editing, setEditing] = useState<AdminUser | 'new' | null>(null)
 
-    const { queryParams, tableProps } = useDataTable()
+    const { queryParams, tableProps, isUnfiltered } = useDataTable()
     const { data, isPlaceholderData, isError, refetch } = useUsers(queryParams)
 
     // The list is sorted and paged server-side and a delete changes the counts
@@ -216,9 +215,6 @@ const UsersIndex = () => {
         </Button>
     )
 
-    const isUnfiltered =
-        !tableProps.query && tableProps.columnFilters.length === 0
-
     const dialog = (
         <UserFormDialog
             user={editing}
@@ -228,27 +224,23 @@ const UsersIndex = () => {
         />
     )
 
-    // No users at all: the empty state is the page (Empty board).
-    if (data && data.pagination.total === 0 && isUnfiltered) {
-        return (
-            <>
-                <SimpleEmptyState
-                    page
-                    illustration={'people'}
-                    title={t`No users`}
-                    description={t`Add a user to give them access to the panel.`}
-                    action={addButton}
-                />
-                {dialog}
-            </>
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>Users</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Users</Trans>}
+            count={
+                isUnfiltered && !isPlaceholderData
+                    ? data?.pagination.total
+                    : undefined
+            }
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'people',
+                title: t`No users`,
+                description: t`Add a user to give them access to the panel.`,
+                action: addButton,
+            }}
+            dialogs={dialog}
+        >
             <DataTable
                 paginated
                 searchable
@@ -305,8 +297,7 @@ const UsersIndex = () => {
                     type: false,
                 }}
             />
-            {dialog}
-        </>
+        </ListPage>
     )
 }
 

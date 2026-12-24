@@ -1,5 +1,6 @@
 import type { AuditEntry, PaginatedAuditEntries } from '@/features/audit/api.ts'
 import AuditEntryRow from '@/features/audit/components/AuditEntryRow.tsx'
+import useListMemory from '@/hooks/use-list-memory.ts'
 import { cn } from '@/utils'
 import { useLingui } from '@lingui/react/macro'
 
@@ -10,6 +11,9 @@ import {
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
 import Skeleton from '@/components/ui/Skeleton.tsx'
+
+/** What the API puts on a page. */
+const PER_PAGE = 50
 
 interface Props {
     data: PaginatedAuditEntries | undefined
@@ -40,6 +44,7 @@ const AuditFeed = ({
     emptyDescription,
 }: Props) => {
     const { t } = useLingui()
+    const remembered = useListMemory()
 
     // `isError && !data` rather than `isError`: a background refetch that fails should not throw
     // away a page the reader is already looking at.
@@ -54,22 +59,32 @@ const AuditFeed = ({
     }
 
     if (isLoading && !data) {
+        const placeholders = Math.min(remembered || 5, PER_PAGE)
+
         return (
             <Card>
                 <CardContent variant={'rows'}>
-                    {Array.from({ length: 5 }).map((_, index) => (
+                    {Array.from({ length: placeholders }).map((_, index) => (
                         <CardRow key={index} className={'min-h-14'}>
                             <Skeleton className={'h-8 w-full'} />
                         </CardRow>
                     ))}
                 </CardContent>
+                <div inert className={'invisible empty:hidden'}>
+                    <PaginationFooter
+                        page={page}
+                        perPage={PER_PAGE}
+                        total={remembered ?? 0}
+                        onPageChange={onPageChange}
+                    />
+                </div>
             </Card>
         )
     }
 
-    // A feed with nothing in it at all is the page's empty state, which the
-    // route renders in place of its title. This one is for a filter or a
-    // page that matched nothing, so it stays in the tray under the toolbar.
+    // A feed with nothing in it at all is the page's empty state (ListPage).
+    // This one is for a filter or a page that matched nothing, so it stays in
+    // the tray under the toolbar.
     if (!data || data.items.length === 0) {
         return (
             <Card>

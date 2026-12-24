@@ -26,7 +26,6 @@ import {
     CardContent,
     CardFooter,
     CardHeader,
-    CardRow,
     CardTitle,
 } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
@@ -42,7 +41,6 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/Sheet'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -80,7 +78,7 @@ const SessionListCard = () => {
     const { i18n } = useLingui()
     const mutate = useQueryMutator<Session[]>(sessionQueries.all())
 
-    const { data: sessions, isLoading, isError, refetch } = useSessions()
+    const { data: sessions, isError, refetch } = useSessions()
     const [showAll, setShowAll] = useState(false)
     const [sessionToRevoke, setSessionToRevoke] = useState<Session | null>(null)
     // How many other sessions the open confirmation is about; null when it's
@@ -214,18 +212,12 @@ const SessionListCard = () => {
                     <CardContent>
                         <CollectionErrorState onRetry={refetch} />
                     </CardContent>
-                ) : isLoading || !ordered ? (
-                    <CardContent variant={'rows'}>
-                        <CardRow className={'min-h-12'}>
-                            <Skeleton className={'h-5 w-full'} />
-                        </CardRow>
-                    </CardContent>
                 ) : (
                     <>
                         <CardTable
                             className={'@container'}
                             caption={t`Sessions`}
-                            rows={ordered.slice(0, MAX_VISIBLE)}
+                            rows={ordered?.slice(0, MAX_VISIBLE)}
                             rowKey={session => session.id}
                             columns={columns}
                             empty={
@@ -236,7 +228,7 @@ const SessionListCard = () => {
                                 />
                             }
                         />
-                        {ordered.length > MAX_VISIBLE && (
+                        {ordered && ordered.length > MAX_VISIBLE && (
                             <CardFooter>
                                 <span>
                                     <Trans>

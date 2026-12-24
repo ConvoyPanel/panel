@@ -18,12 +18,7 @@ interface Props {
 
 const PasskeysCard = ({ userId }: Props) => {
     const { t } = useLingui()
-    const {
-        data: passkeys,
-        isLoading,
-        isError,
-        refetch,
-    } = useUserPasskeys(userId)
+    const { data: passkeys, isError, refetch } = useUserPasskeys(userId)
 
     const canManage = useCanManageUser(userId)
 
@@ -45,7 +40,6 @@ const PasskeysCard = ({ userId }: Props) => {
         <CredentialCard
             title={t`Passkeys`}
             icon={IconFingerprint}
-            isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
             emptyTitle={t`No passkeys`}
