@@ -193,7 +193,7 @@ class ServerPlacementService
 
             try {
                 $owner = $this->identity->identify($server);
-            } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException) {
+            } catch (ConvoyRequestException|ConnectionException) {
                 continue;
             }
 
