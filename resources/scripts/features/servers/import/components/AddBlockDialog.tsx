@@ -146,7 +146,13 @@ const AddBlockForm = ({
                                     value: pool.id,
                                     label: pool.name,
                                 }))}
-                                value={poolId}
+                                // Until the pools are in, there is no name for
+                                // it and the field would show its id.
+                                value={
+                                    options.some(pool => pool.id === poolId)
+                                        ? poolId
+                                        : null
+                                }
                                 onValueChange={value => {
                                     setPoolId(value as number)
                                     setPoolError(null)
