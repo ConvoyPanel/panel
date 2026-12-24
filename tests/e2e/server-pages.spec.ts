@@ -339,8 +339,8 @@ test('an install has one progress, and an older one is not taken for it', async 
                     steps: isRunning
                         ? [
                               step(1, 'fetch-image', 'completed'),
-                              step(2, 'import-vm', 'running', 50),
-                              step(3, 'configure-vm', 'pending'),
+                              step(2, 'import', 'running', 50),
+                              step(3, 'configure', 'pending'),
                               step(4, 'start-vm', 'pending'),
                           ]
                         : [step(1, 'start-vm', 'completed')],
