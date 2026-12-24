@@ -523,6 +523,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   again when that's over. One that was opened during a restart gave up, and waits for the server now.
 - **The installer finishes what it started.** Running it again after an interruption goes on with the same settings. It
   prints the administrator's password before it waits for the certificate, and says when the registry can't be reached.
+  Ctrl-C while it installs Docker left a broken Docker. It now finishes that and stops then. With `--dir`, the commands
+  it prints name the directory.
 - **The API reference described many answers wrong.** Lists of objects, maps and 201 answers now match, and lists name
   their filters and sorts. API requests without an `Accept` header got a redirect for a validation error, and get JSON
   now.
