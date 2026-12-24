@@ -6,6 +6,7 @@ use App\Enums\Server\FailureCause;
 use App\Exceptions\Http\Node\UnreachableNodeResponse;
 use App\Exceptions\Http\Server\GuestMissingException;
 use App\Models\Server;
+use App\Services\Servers\Power\ServerPowerLockService;
 use GuzzleHttp\Psr7\Message;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\JsonResponse;
@@ -66,7 +67,9 @@ class RequestException extends \Exception
             $cause === FailureCause::GuestLocked => [
                 JsonResponse::HTTP_CONFLICT,
                 'server_locked',
-                __('The server is busy with another task on its node, such as a backup. Try again when it finishes.'),
+                $server instanceof Server && app(ServerPowerLockService::class)->isWaiting($server)
+                    ? __('The server is still shutting down. Try again when it has.')
+                    : __('The server is busy with another task on its node, such as a backup. Try again when it finishes.'),
             ],
             $cause === FailureCause::GuestMissing => [
                 JsonResponse::HTTP_CONFLICT,

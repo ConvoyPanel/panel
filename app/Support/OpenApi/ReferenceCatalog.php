@@ -31,7 +31,7 @@ final class ReferenceCatalog
         'GET /servers/{server}/deployment' => ['Get a server\'s latest installation', 'An installation, rebuild or restore with its steps. While the server\'s lifecycle is `install_failed`, the last one that failed. Answers 204 when there is none.'],
         'POST /servers/{server}/retry-installation' => ['Choose an image again after a failed installation', 'Puts the server back to `deferred_os_selection`, so an image can be installed with a rebuild.'],
         'GET /servers/{server}/state' => ['Get a server\'s power state and live usage', 'Read from the node, so it fails with 502 or 503 when the node can\'t be reached.'],
-        'POST /servers/{server}/power' => ['Send a power command', 'Answers before the command is done. `GET /servers/{server}/state` shows the result.'],
+        'POST /servers/{server}/power' => ['Send a power command', 'Answers before the command is done. `GET /servers/{server}/state` shows the result. While a `shutdown` or `restart` waits for the operating system, only `kill` and `reset` are accepted.'],
         'POST /servers/{server}/create-console-session' => ['Open a console session', 'Returns the address and the token a browser connects to the console with.'],
         'GET /servers/{server}/statistics' => ['Get a server\'s usage over time'],
         'GET /servers/{server}/resources' => ['Get a server\'s backup and address usage'],
@@ -304,7 +304,7 @@ final class ReferenceCatalog
         'CreateSignInLinkRequest.redirect' => 'The page of the panel to open, such as `/servers/<uuid>`.',
 
         'SendPowerCommandRequest' => '',
-        'SendPowerCommandRequest.command' => '`shutdown` and `restart` ask the operating system. `kill` and `reset` cut the power.',
+        'SendPowerCommandRequest.command' => '`shutdown` and `restart` ask the operating system and give it five minutes. `kill` and `reset` cut the power, and `reset` starts the server again.',
         'WebhookRequest.url' => 'Has to lead to a public address.',
         'WebhookRequest.events' => 'Event names, or patterns such as `server.*`. `*` is every event.',
         'WebhookDeliveryData.payload' => 'The body that was sent.',

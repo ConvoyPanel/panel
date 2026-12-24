@@ -18,6 +18,7 @@ use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\GuestIdentityService;
+use App\Services\Servers\Power\ServerPowerLockService;
 use App\Traits\HandlesProxmoxErrors;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
@@ -88,12 +89,15 @@ class StopVmJob implements ShouldQueue
         ProxmoxActivityClient $activity,
         GuestIdentityService $identity,
         NodeQuorumService $quorum,
+        ServerPowerLockService $powerLock,
     ): void {
         $server = $this->step->deployment->server;
 
         try {
-            $this->step->kickOnce(function () use ($power, $identity, $quorum, $server) {
+            $this->step->kickOnce(function () use ($power, $identity, $quorum, $powerLock, $server) {
                 if ($this->graceful) {
+                    $powerLock->endWait($server);
+
                     return $power->setServer($server)->shutDownOrKill(self::SHUTDOWN_TIMEOUT);
                 }
 
@@ -104,6 +108,9 @@ class StopVmJob implements ShouldQueue
                 if ($this->step->deployment->type === DeploymentType::REINSTALL) {
                     $quorum->assertPresent($server->node);
                 }
+
+                // A shutdown its owner asked for would hold the guest's lock for minutes.
+                $powerLock->endWait($server);
 
                 return $power->setServer($server)->send(PowerCommand::KILL);
             });
