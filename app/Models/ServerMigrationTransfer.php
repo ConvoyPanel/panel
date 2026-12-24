@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?int $size
  * @property int $export_attempts
  * @property int $install_attempts
+ * @property ?CarbonImmutable $export_lost_at when Anchor last said it doesn't know the export
  * @property bool $was_running
  * @property bool $holds_onboot
  * @property ?CarbonImmutable $verified_at
@@ -62,6 +63,7 @@ class ServerMigrationTransfer extends Model
         'export_attempts' => 'sometimes|integer|min:0',
         'was_running' => 'sometimes|boolean',
         'holds_onboot' => 'sometimes|boolean',
+        'export_lost_at' => 'nullable|date',
         'verified_at' => 'nullable|date',
         'source_destroy_requested_at' => 'nullable|date',
         'source_destroyed_at' => 'nullable|date',
@@ -76,6 +78,7 @@ class ServerMigrationTransfer extends Model
             'size' => 'integer',
             'export_attempts' => 'integer',
             'install_attempts' => 'integer',
+            'export_lost_at' => 'datetime',
             'was_running' => 'boolean',
             'holds_onboot' => 'boolean',
             'verified_at' => 'datetime',

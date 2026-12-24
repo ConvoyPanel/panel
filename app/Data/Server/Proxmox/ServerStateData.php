@@ -5,6 +5,7 @@ namespace App\Data\Server\Proxmox;
 use App\Data\Server\Power\PendingPowerActionData;
 use App\Data\Server\Power\PowerActionResultData;
 use App\Enums\Server\PowerState;
+use Spatie\LaravelData\Attributes\Hidden;
 use Spatie\LaravelData\Data;
 
 class ServerStateData extends Data
@@ -25,12 +26,21 @@ class ServerStateData extends Data
         public ?int $diskWrite = null,
         public ?int $netIn = null,
         public ?int $netOut = null,
+        /**
+         * Its process exists but runs nothing, as while a backup of a stopped guest is made.
+         * Proxmox calls that running.
+         */
+        #[Hidden]
+        public bool $isHeldPaused = false,
     ) {}
 
     public static function fromRaw(array $raw): self
     {
+        $isHeldPaused = ($raw['qmpstatus'] ?? null) === 'prelaunch';
+
         return new self(...[
-            'powerState' => PowerState::from($raw['status']),
+            'powerState' => $isHeldPaused ? PowerState::STOPPED : PowerState::from($raw['status']),
+            'isHeldPaused' => $isHeldPaused,
             'uptime' => $raw['uptime'],
             'cpuUsed' => $raw['cpu'],
             'memoryTotal' => $raw['maxmem'],

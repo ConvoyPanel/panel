@@ -8,8 +8,10 @@ use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
+use App\Models\Node;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
+use App\Services\Servers\CutOffExportService;
 use App\Services\Servers\MediaEjectService;
 use App\Services\Servers\MigrationOnbootService;
 use App\Traits\Jobs\FailsWithStep;
@@ -44,6 +46,9 @@ class ExportGuestJob implements ShouldQueue
 {
     use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels;
 
+    /** How long the guest may stay locked by an export that was cut off. */
+    private const CLEARING_MINUTES = 10;
+
     /** A multi-gigabyte `vzdump` of a slow local disk is measured in hours. */
     public function retryUntil(): Carbon
     {
@@ -64,10 +69,25 @@ class ExportGuestJob implements ShouldQueue
     /**
      * @throws AnchorRequestException
      */
-    public function handle(AnchorMigrationClient $anchor, MigrationOnbootService $onboot, MediaEjectService $media): void
-    {
+    public function handle(
+        AnchorMigrationClient $anchor,
+        MigrationOnbootService $onboot,
+        MediaEjectService $media,
+        CutOffExportService $cutOff,
+    ): void {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
         $source = $transfer->sourceNode;
+
+        // Anchor refuses to export a guest that the last export left locked and paused.
+        if ($this->step->task_upid === null && $transfer->export_lost_at !== null && ! $cutOff->isCleared($transfer)) {
+            if ($transfer->export_lost_at->lte(now()->subMinutes(self::CLEARING_MINUTES))) {
+                throw $this->wasCutOff($source);
+            }
+
+            $this->release(now()->addSeconds(10));
+
+            return;
+        }
 
         // The job id is the step's durable handle, exactly as a PVE UPID is
         // for the cluster transport: on every run after the first it is
@@ -104,13 +124,15 @@ class ExportGuestJob implements ShouldQueue
             $job = $anchor->exportStatus($source, $jobId);
         } catch (AnchorRequestException $exception) {
             // Anchor keeps its jobs in memory, so one that restarted has lost
-            // this export. The guest is untouched and can be dumped again.
+            // this export. The guest's disks are untouched and can be dumped again.
             if ($exception->status !== 404) {
                 throw $exception;
             }
 
+            $transfer->forceFill(['export_lost_at' => now()])->save();
+
             if ($transfer->export_attempts >= ServerMigrationTransfer::MAX_EXPORT_ATTEMPTS) {
-                throw new RuntimeException(sprintf('Anchor on %s was restarted while it exported the guest.', $source->name));
+                throw $this->wasCutOff($source);
             }
 
             $this->step->update(['task_upid' => null]);
@@ -155,6 +177,11 @@ class ExportGuestJob implements ShouldQueue
         ])->save();
 
         $this->step->markCompleted();
+    }
+
+    private function wasCutOff(Node $source): RuntimeException
+    {
+        return new RuntimeException(sprintf('Anchor on %s was restarted while it exported the guest.', $source->name));
     }
 
     /**

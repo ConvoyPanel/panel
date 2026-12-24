@@ -117,12 +117,12 @@ class AnchorMigrationRollbackService
     }
 
     /**
-     * Put the guest back the way it was found: running if it was, and starting
-     * with its node if it did.
+     * Put the guest back the way it was found: running if it was, starting
+     * with its node if it did, and without what a cut-off export left on it.
      */
     private function restartSource(ServerMigrationTransfer $transfer): void
     {
-        if (! $transfer->was_running && ! $transfer->holds_onboot) {
+        if (! $transfer->was_running && ! $transfer->holds_onboot && ! CutOffExportService::mayHaveLeftSomething($transfer)) {
             return;
         }
 

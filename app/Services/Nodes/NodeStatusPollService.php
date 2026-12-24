@@ -8,11 +8,15 @@ use App\Data\Cluster\ServerResourceData;
 use App\Data\Cluster\StorageResourceData;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
+use App\Enums\Server\PowerState;
+use App\Enums\Server\ProxmoxLock;
 use App\Events\Node\NodeCameBack;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
 use App\Models\Node;
+use App\Models\Server;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\SuspensionEnforcer;
 use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use Illuminate\Http\Client\ConnectionException;
@@ -62,6 +66,7 @@ class NodeStatusPollService
         private UnmanagedGuestService $unmanagedGuests,
         private NodeCertificateTrust $certificates,
         private NodeComparisonService $comparison,
+        private ProxmoxServerClient $servers,
     ) {}
 
     public function handle(Node $node): NodeStatus
@@ -163,13 +168,47 @@ class NodeStatusPollService
      */
     private function mapGuestStates(Node $node, Collection $guests): array
     {
-        return $guests
-            // On a real cluster this endpoint answers for every member, not
-            // just the host we asked. Without this filter another node's guests
-            // would be recorded against this one -- and vmids are only unique
-            // per cluster, so the collision is silent.
-            ->filter(fn (ServerResourceData $guest) => $guest->nodeName === $node->name)
+        // On a real cluster this endpoint answers for every member, not
+        // just the host we asked. Without this filter another node's guests
+        // would be recorded against this one -- and vmids are only unique
+        // per cluster, so the collision is silent.
+        $guests = $guests->filter(fn (ServerResourceData $guest) => $guest->nodeName === $node->name);
+
+        return $this->pausedForBackup($node, $guests) + $guests
             ->mapWithKeys(fn (ServerResourceData $guest) => [$guest->vmid => $guest->status])
+            ->all();
+    }
+
+    /**
+     * A backup of a stopped guest starts it paused, and this endpoint calls that
+     * running. A guest that a backup has locked and that wasn't known to run is
+     * asked for itself. Backups run one after another, so that is one at most.
+     *
+     * @param  Collection<int, ServerResourceData>  $guests
+     * @return array<int, string>
+     */
+    private function pausedForBackup(Node $node, Collection $guests): array
+    {
+        $vmids = $guests
+            ->filter(fn (ServerResourceData $guest) => $guest->lockStatus === ProxmoxLock::BACKUP
+                && $guest->status === PowerState::RUNNING->value)
+            ->pluck('vmid');
+
+        if ($vmids->isEmpty()) {
+            return [];
+        }
+
+        return $node->servers()
+            ->whereIn('vmid', $vmids)
+            ->get()
+            ->reject(fn (Server $server) => $this->guestStates->stateFor($server) === PowerState::RUNNING)
+            ->mapWithKeys(function (Server $server) {
+                try {
+                    return [$server->vmid => $this->servers->setServer($server)->getState()->powerState->value];
+                } catch (ConvoyRequestException|ConnectionException) {
+                    return [];
+                }
+            })
             ->all();
     }
 

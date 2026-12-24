@@ -9,6 +9,7 @@ use App\Models\Deployment;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\CutOffExportService;
 use App\Services\Servers\MigrationOnbootService;
 use App\Support\Jobs\TransientFailure;
 use Illuminate\Bus\Queueable;
@@ -20,8 +21,8 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
 
 /**
- * Starts a guest again after the migration that stopped it failed, and lets it
- * start with its node again.
+ * Puts a guest back the way it was after a migration failed: free of an export
+ * that was cut off, running if it was, and starting with its node if it did.
  *
  * Retried for a day, because what failed the migration is often the node not
  * answering, and that takes the restart down with it.
@@ -50,18 +51,16 @@ class RestartSourceGuestJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ProxmoxServerClient $client, ProxmoxPowerClient $power, MigrationOnbootService $onboot): void
-    {
+    public function handle(
+        ProxmoxServerClient $client,
+        ProxmoxPowerClient $power,
+        MigrationOnbootService $onboot,
+        CutOffExportService $cutOff,
+    ): void {
         $deployment = Deployment::find($this->deploymentId);
         $server = $deployment?->server;
 
-        // The guest is somebody else's to change once anything has happened to
-        // the server since: it moved or was built again.
-        if (
-            $server === null
-            || $server->node_id !== $this->sourceNodeId
-            || $server->deployments()->where('id', '>', $deployment->id)->exists()
-        ) {
+        if ($server === null || $server->node_id !== $this->sourceNodeId) {
             return;
         }
 
@@ -70,6 +69,18 @@ class RestartSourceGuestJob implements ShouldQueue
         $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $deployment->id);
 
         try {
+            // Also when the server is being rebuilt by now: the lock would fail that.
+            if ($transfer !== null && CutOffExportService::mayHaveLeftSomething($transfer) && ! $cutOff->isCleared($transfer)) {
+                $this->release(now()->addSeconds(10));
+
+                return;
+            }
+
+            // Whether it runs is somebody else's to say once the server was built again.
+            if ($server->deployments()->where('id', '>', $deployment->id)->exists()) {
+                return;
+            }
+
             if ($transfer !== null) {
                 $onboot->giveBack($transfer);
             }
