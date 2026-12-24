@@ -10,7 +10,7 @@ import useClipboard from '@/hooks/use-clipboard.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconRefresh } from '@tabler/icons-react'
+import { IconCheck, IconCopy, IconRefresh } from '@tabler/icons-react'
 import { formatDistanceToNow } from 'date-fns'
 
 import { Button } from '@/components/ui/Button'
@@ -129,9 +129,7 @@ const HostKeysCard = ({ uuid }: Props) => {
     const { data: server } = useServer(uuid)
     const { data: portForwards, isLoading: isLoadingForwards } =
         usePortForwards(uuid, !!server?.permissions.includes('firewall.read'))
-    const { copy } = useClipboard({
-        successMessage: t`Copied known_hosts lines`,
-    })
+    const { copy, copied } = useClipboard()
 
     const hosts = knownHostsAddresses(
         addresses?.map(address => address.ip) ?? [],
@@ -243,6 +241,7 @@ const HostKeysCard = ({ uuid }: Props) => {
                         disabled={hosts.length === 0 || isLoadingForwards}
                         onClick={() => copy(knownHostsLines(hosts, data.keys))}
                     >
+                        {copied ? <IconCheck /> : <IconCopy />}
                         <Trans>Copy known_hosts lines</Trans>
                     </Button>
                 </div>
