@@ -17,6 +17,7 @@ it('does not rewrite NICs that are already in the desired state', function () {
             'net1' => 'virtio=66:87:C3:0D:86:14,bridge=vmbr1',
         ]), 200),
         '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*/status/current' => Http::response(['data' => serverStateFixture()], 200),
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
@@ -44,6 +45,7 @@ it('writes the selected interface default VLAN tag to NICs', function () {
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr0,firewall=1',
         ]), 200),
         '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*/status/current' => Http::response(['data' => serverStateFixture()], 200),
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
@@ -72,6 +74,7 @@ it('uses a server VLAN override before the interface default', function () {
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=1,tag=42',
         ]), 200),
         '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*/status/current' => Http::response(['data' => serverStateFixture()], 200),
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
@@ -103,6 +106,7 @@ it('clears a NIC VLAN tag when the selected interface has no desired tag', funct
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=1,tag=42',
         ]), 200),
         '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*/status/current' => Http::response(['data' => serverStateFixture()], 200),
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
@@ -135,6 +139,7 @@ it('leaves the NIC tag of a tagged server on a bridge that stopped being VLAN-aw
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=0,tag=205',
         ]), 200),
         '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*/status/current' => Http::response(['data' => serverStateFixture()], 200),
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
@@ -160,6 +165,7 @@ it('clears a NIC tag on a bridge that is not VLAN-aware when the server has none
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=1,tag=42',
         ]), 200),
         '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*/status/current' => Http::response(['data' => serverStateFixture()], 200),
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
@@ -185,6 +191,7 @@ it('preserves existing NIC VLAN tags when no network interface is selected or in
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=0,tag=42',
         ]), 200),
         '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*/status/current' => Http::response(['data' => serverStateFixture()], 200),
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 
@@ -209,6 +216,7 @@ it('leaves a NIC alone when its MAC differs from the address block\'s only in ca
             'net0' => 'virtio=bc:24:11:87:bf:59,bridge=vmbr0,firewall=1',
         ]), 200),
         '*/firewall/ipset*' => Http::response(['data' => []], 200),
+        '*/status/current' => Http::response(['data' => serverStateFixture()], 200),
         '*' => Http::response(['data' => 'ok'], 200),
     ]);
 

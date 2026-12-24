@@ -469,6 +469,7 @@ function finishImportOf(Server $server, array $options, bool $isNicFiltered): vo
         '*/firewall/options' => fn ($request) => $request->method() === 'GET'
             ? Http::response(['data' => ['digest' => 'abc', ...$options]])
             : Http::response(['data' => null]),
+        '*/status/current' => Http::response(['data' => serverStateFixture()]),
         '*' => Http::response(['data' => []]),
     ]);
 

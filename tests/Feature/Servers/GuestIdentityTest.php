@@ -157,12 +157,17 @@ it('waits for a guest that is still being created', function () {
 });
 
 it('takes the UUID a backup brought back for the server\'s, until its settings are written', function (array $state) {
-    $this->server->forceFill($state)->save();
+    // The restore made sure that the backup is of the server's VM, and kept its UUID.
+    $this->server->forceFill([...$state, 'former_smbios_uuids' => [FOREIGN_UUID]])->save();
     fakeGuestConfig(['name' => 'old', 'smbios1' => 'uuid='.FOREIGN_UUID]);
 
     identities()->assertOwn($this->server);
 
     expect($this->server->fresh()->smbios_uuid)->toBe(OWN_UUID);
+
+    // Any other VM isn't the server's then either.
+    $this->server->forceFill(['former_smbios_uuids' => null])->save();
+    expect(fn () => identities()->assertOwn($this->server))->toThrow(GuestIdentityException::class);
 })->with([
     'while restoring' => [['lifecycle' => ServerLifecycle::RESTORING_BACKUP]],
     'after a restore without them' => [['flagged_at' => now(), 'flag_reason' => ServerFlagReason::RESTORE_INCOMPLETE]],
