@@ -4,6 +4,7 @@ namespace App\Data\Server;
 
 use App\Data\Node\NodeData;
 use App\Data\Transformers\JsonObjectTransformer;
+use App\Enums\Admin\AdminPermission;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
@@ -188,7 +189,7 @@ class ServerData extends Data
         $isGuestMissing = $server->flag_reason === ServerFlagReason::GUEST_MISSING;
         $isGuestUnrecognized = $server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH;
 
-        return new self(
+        $data = new self(
             id: $server->id,
             uuid: $server->uuid,
             uuidShort: $server->uuid_short,
@@ -260,6 +261,9 @@ class ServerData extends Data
                 ),
             ),
         );
+
+        // Enough to say which server something belongs to.
+        return Viewer::isStaffWithout(AdminPermission::SERVERS_READ) ? $data->only('id', 'uuid', 'name') : $data;
     }
 
     /** Whether the caller is an application token, which acts as the panel itself. */

@@ -242,7 +242,7 @@ it('gives a role that may not see servers only the names of those a pool can ser
     $this->getJson("{$url}?filter[*]=web")->assertOk()->assertJsonCount(1, 'data');
     $this->getJson("{$url}?filter[user_id]={$owner->id}")->assertForbidden()->assertJsonPath('code', 'permission_missing');
 
-    $this->actingAs(operator([AdminPermission::ADDRESS_BLOCK_GROUPS_MANAGE, AdminPermission::SERVERS_READ]))
+    $this->actingAs(operator([AdminPermission::ADDRESS_BLOCK_GROUPS_MANAGE, AdminPermission::SERVERS_READ, AdminPermission::USERS_READ]))
         ->getJson("{$url}?filter[*]=customer@example.com")
         ->assertJsonPath('data.0.user_id', $owner->id);
 });

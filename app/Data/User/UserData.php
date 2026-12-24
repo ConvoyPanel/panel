@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Auth\StaffSession;
 use App\Services\Users\EmailChangeService;
+use App\Support\Viewer;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -96,7 +97,7 @@ class UserData extends Data
 
     public static function fromModel(User $user): self
     {
-        return new self(
+        $data = new self(
             id: $user->id,
             name: $user->name,
             email: $user->email,
@@ -117,6 +118,9 @@ class UserData extends Data
                 ? CarbonImmutable::parse($user->suspended_at)
                 : null,
         );
+
+        // Enough to say who made a key or a token.
+        return Viewer::isStaffWithout(AdminPermission::USERS_READ) ? $data->only('id', 'name', 'avatarUrl') : $data;
     }
 
     /**

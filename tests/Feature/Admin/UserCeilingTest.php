@@ -470,12 +470,13 @@ describe('an API token', function () {
         $token = ceilingToken(everyScopedAbility());
 
         foreach (writesOn($root, 'api/application/v1') as [$method, $uri]) {
+            // Fields sent to a write that takes none are refused before anything else.
             $this->withToken($token)
-                ->json($method, $uri, [
+                ->json($method, $uri, in_array($method, ['PUT', 'PATCH'], true) ? [
                     'name' => $root->name,
                     'email' => 'taken-over@example.test',
                     'password' => 'meandering copper thistle vault',
-                ])
+                ] : [])
                 ->assertForbidden()
                 ->assertJsonPath('message', 'Only a token with full access can manage this account.');
         }

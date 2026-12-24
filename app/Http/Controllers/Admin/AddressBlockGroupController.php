@@ -369,12 +369,6 @@ class AddressBlockGroupController
             ->paginate(PerPage::from($request))
             ->appends($request->query());
 
-        $page = PaginationMeta::paginate($servers, ServerData::class);
-
-        if (! $canSeeServers) {
-            $page['data']->only('id', 'uuid', 'name');
-        }
-
-        return $page;
+        return PaginationMeta::paginate($servers, ServerData::class);
     }
 }

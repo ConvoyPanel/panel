@@ -213,6 +213,9 @@ final class ReferenceCatalog
      * @var array<string, string>
      */
     public const FIELDS = [
+        'IpamAddressData.server' => 'The server that has it. Without `servers:read`, only its `id`, `uuid` and `name`.',
+        'AnchorEnrollmentKeyData.created_by' => 'Null once that account is deleted. Without `users:read`, only its `id`, `name` and `avatar_url`.',
+        'ServerOwnerData.email' => 'Left out without `users:read`.',
         'ServerData.external_id' => 'The ID your own system uses for this server. Only administrators and application tokens see it.',
         'ServerData.uuid_short' => 'The first 8 characters of `uuid`, which the server\'s address in the panel uses.',
         'ServerData.lifecycle' => '`ready` when the server can be used. `installing`, `restoring_backup`, `migrating` and `deleting` are work in progress.',

@@ -5,10 +5,12 @@ namespace App\Models\Filters;
 use App\Data\PaginationMeta;
 use App\Data\Server\ServerData;
 use App\Data\Server\ServerMatchData;
+use App\Enums\Admin\AdminPermission;
 use App\Enums\Server\ServerSearchField;
 use App\Models\Address;
 use App\Models\Server;
 use App\Support\Database\ColumnValue;
+use App\Support\Viewer;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -19,7 +21,7 @@ use Spatie\QueryBuilder\Filters\Filter;
 
 /**
  * Searches servers by name, hostname, UUID and IP address, and for staff by VMID and by the
- * owner's name or email. `paginate()` says which of them a row was found by.
+ * owner's name or, for a role that reads accounts, email. `paginate()` says which of them a row was found by.
  */
 class FiltersServerWildcard implements Filter
 {
@@ -55,7 +57,7 @@ class FiltersServerWildcard implements Filter
 
             $query->orWhereHas('user', fn (Builder $users) => $users
                 ->whereLike('name', "%{$value}%")
-                ->orWhereLike('email', "%{$value}%"));
+                ->when(! Viewer::isStaffWithout(AdminPermission::USERS_READ), fn (Builder $users) => $users->orWhereLike('email', "%{$value}%")));
         });
     }
 
