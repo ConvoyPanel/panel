@@ -2,6 +2,8 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCommand, IconSearch } from '@tabler/icons-react'
 import { Suspense, lazy, useEffect, useState } from 'react'
 
+import { whenIdle } from '@/lib/when-idle.ts'
+
 import type { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 
 const NavSearchDialog = lazy(() => import('./NavSearchDialog.tsx'))
@@ -32,6 +34,9 @@ const NavSearch = ({ nav }: Props) => {
         setActivated(true)
         setOpen(true)
     }
+
+    // Mounted before it is first asked for, so it opens at once and animates.
+    useEffect(() => whenIdle(() => setActivated(true)), [])
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
@@ -68,7 +73,7 @@ const NavSearch = ({ nav }: Props) => {
                 aria-label={t`Search`}
                 aria-keyshortcuts='Meta+K Control+K'
                 onClick={openSearch}
-                className='bg-background text-faint shadow-card focus-visible:shadow-focus hidden h-8 w-44 items-center gap-2 rounded-[7px] px-2.5 text-left outline-none md:flex lg:w-[220px]'
+                className='bg-background hover:bg-hover text-faint shadow-card focus-visible:shadow-focus hidden h-8 w-44 items-center gap-2 rounded-[7px] px-2.5 text-left transition-colors outline-none md:flex lg:w-[220px]'
             >
                 <IconSearch
                     aria-hidden
