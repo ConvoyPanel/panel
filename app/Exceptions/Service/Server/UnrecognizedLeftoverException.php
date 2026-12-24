@@ -10,6 +10,9 @@ class UnrecognizedLeftoverException extends RuntimeException
 {
     public function __construct(Node $node, int $vmid)
     {
-        parent::__construct("VMID {$vmid} on {$node->name} has a VM that Convoy can't tell apart from someone else's.");
+        parent::__construct(__("VMID :vmid on :node has a VM that Convoy can't tell apart from someone else's.", [
+            'vmid' => $vmid,
+            'node' => $node->name,
+        ]));
     }
 }
