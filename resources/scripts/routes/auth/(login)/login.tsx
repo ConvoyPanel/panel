@@ -13,7 +13,8 @@ export const searchSchema = z.object({
     // Set when a sign-in link no longer works (SsoController), so the page can say why.
     link_error: z.string().optional(),
     // Set when a page found its sign-in had ended and sent the person here.
-    ended: z.boolean().optional().catch(undefined),
+    // The address holds it as text.
+    ended: z.union([z.boolean(), z.stringbool()]).optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/auth/(login)/login')({
