@@ -417,3 +417,64 @@ test('a panel without images says so where the first one is chosen', async ({
     ).toBeVisible()
     await expect(page.getByText('Version', { exact: true })).toHaveCount(0)
 })
+
+test('a first install takes the SSH keys that are ticked', async ({ page }) => {
+    const key = (id: number, name: string) => ({
+        id,
+        name,
+        publicKey: `ssh-ed25519 AAAAkey${id} ${name}`,
+        createdAt: '2026-12-20T10:00:00Z',
+    })
+    let sent: Record<string, unknown> | undefined
+    await patchServer(page, () => ({ lifecycle: 'deferred_os_selection' }))
+    await page.route('**/api/client/account/ssh-keys', route =>
+        route.fulfill({
+            json: { data: [key(1, 'laptop'), key(2, 'desktop')] },
+        })
+    )
+    await page.route('**/settings/image-groups', route =>
+        route.fulfill({
+            json: {
+                data: [
+                    {
+                        uuid: 'group-1',
+                        name: 'Debian',
+                        definitions: [
+                            {
+                                uuid: 'image-1',
+                                name: 'Debian 13 (Trixie)',
+                                ostype: 'l26',
+                                effectiveHardware: {},
+                                provisionerFields: [],
+                            },
+                        ],
+                    },
+                ],
+            },
+        })
+    )
+    await page.route('**/settings/reinstall', route => {
+        sent = route.request().postDataJSON()
+
+        return route.fulfill({ status: 204 })
+    })
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}`)
+    await page.getByText('Debian', { exact: true }).click()
+    await page.getByText('Debian 13 (Trixie)').click()
+
+    const desktop = page.getByRole('checkbox', { name: 'desktop' })
+    await expect(page.getByRole('checkbox', { name: 'laptop' })).toBeChecked()
+    await expect(desktop).toBeChecked()
+    await desktop.click()
+    await expect(desktop).not.toBeChecked()
+    // No password: a key is enough.
+    await page.getByRole('button', { name: 'Install operating system' }).click()
+
+    await expect
+        .poll(() => sent?.ssh_keys)
+        .toEqual(['ssh-ed25519 AAAAkey1 laptop'])
+    // The page reads the server again, which the test's end would cut off.
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
