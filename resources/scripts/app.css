@@ -639,9 +639,10 @@ html[data-vt]:not([data-vt='theme'])::view-transition {
 
 /*
  * What stays above the pictures, or they would cover it: toasts, the line of a
- * page that is opening, and a phone's top bar, which rows scroll under.
+ * page that is opening, and a phone's top bar, which rows scroll under. Each
+ * toast has its own: the box they are in has no height, so it has no picture.
  */
-html[data-vt]:not([data-vt='theme']) [data-slot='toast-viewport'],
+html[data-vt]:not([data-vt='theme']) [data-slot='toast'],
 html[data-vt]:not([data-vt='theme']) [data-page-line],
 html:is([data-vt='rows'], [data-vt='rows-fade']) header[data-vt-bar] {
     view-transition-name: match-element;

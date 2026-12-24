@@ -326,6 +326,53 @@ test.describe('with motion', () => {
             .toEqual([{ kind: 'rows', popups: 0 }])
     })
 
+    test('a toast stays on screen while rows move', async ({ page }) => {
+        // Stops the transition halfway, until `resume` is called.
+        await page.addInitScript(() => {
+            const start = document.startViewTransition.bind(document)
+
+            document.startViewTransition = update => {
+                const transition = start(update)
+                void transition.ready.then(() => {
+                    const animations = document
+                        .getAnimations()
+                        .filter(({ effect }) =>
+                            (
+                                effect as KeyframeEffect
+                            ).pseudoElement?.startsWith('::view-transition')
+                        )
+                    animations.forEach(animation => animation.pause())
+                    Object.assign(window, {
+                        resume: () =>
+                            animations.forEach(animation => animation.play()),
+                    })
+                })
+
+                return transition
+            }
+        })
+        await page.goto('/admin/roles')
+        await page.getByRole('button', { name: 'Add role' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Add role' })
+        await dialog.getByLabel('Name').fill(`E2E Toast ${Date.now()}`)
+        await dialog.getByRole('checkbox').first().check()
+        await dialog.getByRole('button', { name: 'Add role' }).click()
+
+        await page.waitForFunction(() => 'resume' in window)
+        const toast = page.locator('[data-slot=toast]')
+        await page.waitForTimeout(700)
+        const clip = (await toast.boundingBox())!
+        const during = await page.screenshot({ clip })
+        await page.evaluate(() =>
+            (window as unknown as { resume: () => void }).resume()
+        )
+        await expect(page.locator('html')).not.toHaveAttribute('data-vt')
+        const after = await page.screenshot({ clip })
+
+        // Without its text, the picture is a fraction of the size.
+        expect(during.length).toBeGreaterThan(after.length * 0.7)
+    })
+
     test('a page opened from the menu on a phone just appears', async ({
         page,
     }) => {
