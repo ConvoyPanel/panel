@@ -30,7 +30,7 @@ class WebhookDeliveryController
                 SortsByExpression::named('attempts', 'webhook_deliveries.attempts'),
                 SortsByExpression::named('created_at', 'webhook_deliveries.created_at'),
             ])
-            ->paginate(PerPage::from($request, 25))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($deliveries, WebhookDeliveryData::class);

@@ -23,7 +23,6 @@ use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
-use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeFinder;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -52,8 +51,8 @@ class ListParameters extends OperationExtension
             if ($call instanceof StaticCall && $this->isCall($call, PerPage::class, 'from')) {
                 $parameters[] = $this->parameter('page', 'The page to return, from 1.', (new IntegerType)->setMin(1));
                 $parameters[] = $this->parameter('per_page', 'How many entries a page has.', (new IntegerType)->setMin(1)
-                    ->setMax($this->number($call, 2) ?? PerPage::MAX)
-                    ->default($this->number($call, 1) ?? PerPage::DEFAULT));
+                    ->setMax(PerPage::MAX)
+                    ->default(PerPage::DEFAULT));
             }
 
             if ($call instanceof MethodCall && $this->nameOf($call) === 'allowedSorts') {
@@ -160,13 +159,6 @@ class ListParameters extends OperationExtension
             && $node->class instanceof Name
             && $node->class->toString() === $class
             && $this->nameOf($node) === $method;
-    }
-
-    private function number(StaticCall $call, int $argument): ?int
-    {
-        $value = $call->args[$argument]->value ?? null;
-
-        return $value instanceof Int_ ? $value->value : null;
     }
 
     private function nameOf(MethodCall|StaticCall $call): ?string

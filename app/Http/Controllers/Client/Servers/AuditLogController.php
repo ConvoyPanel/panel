@@ -41,7 +41,7 @@ class AuditLogController
         }
 
         $logs = $query
-            ->paginate(PerPage::from($request, 25))
+            ->paginate(PerPage::from($request))
             ->appends($request->query());
 
         return PaginationMeta::paginate($logs, AuditLogData::class);

@@ -46,7 +46,7 @@ export const backupQueries = {
             queryFn: async (): Promise<PaginatedBackups> => {
                 const res = await apiFetch<RawBackupsResponse>(
                     BackupController.index(serverUuid),
-                    { params: withQueryBuilderParams(params) }
+                    { params: withQueryBuilderParams({ perPage: 20, ...params }) }
                 )
 
                 return {

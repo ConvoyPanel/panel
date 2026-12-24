@@ -18,14 +18,14 @@ class PerPage
      *
      * @throws ValidationException when it isn't a number
      */
-    public static function from(Request $request, int $default = self::DEFAULT, int $max = self::MAX): int
+    public static function from(Request $request): int
     {
         // `page` is read by the paginator, which takes anything else as the first page: a script
         // with a mistake in it would read that one for ever.
         Validator::make($request->query(), ['page' => 'nullable|integer', 'per_page' => 'nullable|integer'])->validate();
 
         return $request->filled('per_page')
-            ? min(max($request->integer('per_page'), 1), $max)
-            : $default;
+            ? min(max($request->integer('per_page'), 1), self::MAX)
+            : self::DEFAULT;
     }
 }

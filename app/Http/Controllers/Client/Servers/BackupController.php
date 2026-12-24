@@ -49,7 +49,7 @@ class BackupController
                 ),
                 SortsByExpression::named('created_at', 'backups.created_at'),
             ])
-            ->paginate(PerPage::from($request, 20, 50));
+            ->paginate(PerPage::from($request));
 
         $server->loadMissing('disks');
 

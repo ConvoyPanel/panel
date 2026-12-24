@@ -78,7 +78,10 @@ export const serverAuditQueries = {
                     await apiFetch<
                         PaginatedResponse<App.Data.Audit.AuditLogData>
                     >(ClientAuditLogController(serverUuid), {
-                        params: withQueryBuilderParams(params),
+                        params: withQueryBuilderParams({
+                            perPage: 25,
+                            ...params,
+                        }),
                     })
                 ),
             // Keeps the previous page on screen while the next one loads, so
