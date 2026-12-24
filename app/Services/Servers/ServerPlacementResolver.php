@@ -122,7 +122,8 @@ class ServerPlacementResolver
     }
 
     /**
-     * A KVM storage on the node with room for the disk, the one with the most room first.
+     * A KVM storage on the node with room for the disk, the one with the most room first. One
+     * that backups also go to, often a network share, only when there is no other.
      *
      * A storage the node did not report on (offline, or not yet polled) is kept as a last
      * resort rather than dropped, the same way the capacity rule fails open for it.
@@ -141,9 +142,10 @@ class ServerPlacementResolver
             ->filter(fn (Storage $storage) => $this->capacity->rejects($node, $storage, $disk) === null)
             ->map(fn (Storage $storage) => [
                 'id' => $storage->id,
+                'holds_backups' => $storage->stores(StorageContentType::BACKUPS),
                 'free' => $this->liveStorage->freeForConvoy($node, $storage),
             ])
-            ->sortByDesc(fn (array $storage) => $storage['free'] ?? -1);
+            ->sortBy([['holds_backups', 'asc'], ['free', 'desc']]);
 
         return $storages->first()['id'] ?? null;
     }
