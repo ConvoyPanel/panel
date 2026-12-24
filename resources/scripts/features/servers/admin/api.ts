@@ -583,6 +583,27 @@ const suspendRoute =
 const unsuspendRoute =
     ServerController.unsuspend['/api/admin/servers/{server}/settings/unsuspend']
 
+let listRefreshes: ReturnType<typeof setTimeout>[] = []
+
+/**
+ * Reads the lists again once a server that was just told to start or stop has
+ * had the time to: the panel looks three seconds after it asked, and again
+ * while the guest is still on its way.
+ */
+export const refreshListsOncePowered = () => {
+    // Several servers in a row need it once, after the last.
+    listRefreshes.forEach(clearTimeout)
+    listRefreshes = [6_000, 15_000].map(delay =>
+        setTimeout(
+            () =>
+                void queryClient.invalidateQueries({
+                    queryKey: serverQueries.lists(),
+                }),
+            delay
+        )
+    )
+}
+
 /**
  * Force-stops the guest and shuts the owner out. The live power state's key
  * sits under `serverQueries.all()`, so it is refetched too.
@@ -607,6 +628,7 @@ export const useSuspendServer = () =>
             void queryClient.invalidateQueries({
                 queryKey: serverQueries.all(),
             })
+            refreshListsOncePowered()
         },
     })
 
@@ -618,6 +640,7 @@ export const useUnsuspendServer = () =>
             void queryClient.invalidateQueries({
                 queryKey: serverQueries.all(),
             })
+            refreshListsOncePowered()
         },
     })
 

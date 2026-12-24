@@ -52,6 +52,15 @@ class GuestStateCache
      */
     public const TTL_MINUTES = Node::STATUS_TTL_MINUTES;
 
+    /**
+     * How old the poll's answer can be. Proxmox renews what `/cluster/resources`
+     * says about a guest every ten seconds or so, later on a busy node, where a
+     * single guest's status is read as it is asked for. Counted as new, the poll
+     * would call a guest that was started seconds before it stopped, until the
+     * next one.
+     */
+    private const MAP_LAG_MS = 20_000;
+
     public static function key(Node $node): string
     {
         return self::keyForNodeId($node->id);
@@ -68,14 +77,14 @@ class GuestStateCache
     }
 
     /**
-     * Record a whole node's guest map, as of now.
+     * Record a whole node's guest map, as of when Proxmox last looked itself.
      *
      * @param  array<int, string>  $states  vmid => PVE status string
      */
     public function put(Node $node, array $states): void
     {
         Cache::put(self::key($node), [
-            'observed_at' => $this->nowMs(),
+            'observed_at' => $this->nowMs() - self::MAP_LAG_MS,
             'states' => $states,
         ], now()->addMinutes(self::TTL_MINUTES));
     }

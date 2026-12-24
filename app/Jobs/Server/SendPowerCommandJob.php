@@ -60,7 +60,8 @@ class SendPowerCommandJob implements ShouldQueue
         }
 
         try {
-            $client->setServer($server)->send($this->power);
+            // The state is read once the command is done, not when it was only accepted.
+            ReadGuestStateJob::afterCommand($server, $client->setServer($server)->send($this->power));
         } catch (RequestException $e) {
             // A VM that is already gone is a success for our purposes; any other
             // provider error must propagate so the step is not marked complete.

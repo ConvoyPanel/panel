@@ -3,6 +3,7 @@
 namespace App\Jobs\Server;
 
 use App\Enums\Activity\TaskStatus;
+use App\Enums\Server\PowerState;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
@@ -23,14 +24,12 @@ class ReadGuestStateJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable;
 
     /** Until about when the next poll says it anyway. */
-    public int $tries = 5;
+    public int $tries = 6;
 
     public int $timeout = 60;
 
     /** What most starts and stops take. */
     public const DELAY_SECONDS = 3;
-
-    private const POLL_SECONDS = 10;
 
     /** @param  ?string  $upid  the task that starts or stops the guest, which is waited for */
     public function __construct(public int $serverId, public ?string $upid = null) {}
@@ -50,18 +49,29 @@ class ReadGuestStateJob implements ShouldQueue
         }
 
         try {
-            if ($this->upid !== null
-                && $this->attempts() < $this->tries
-                && $activity->setNode($server->node)->getStatus($this->upid)->status === TaskStatus::RUNNING) {
-                $this->release(self::POLL_SECONDS);
+            $task = $this->upid === null ? null : $activity->setNode($server->node)->getStatus($this->upid);
+
+            if ($task?->status === TaskStatus::RUNNING && $this->attempts() < $this->tries) {
+                $this->lookAgain();
 
                 return;
             }
 
             // Reading it is what records it.
-            $client->setServer($server)->getState();
+            $state = $client->setServer($server)->getState();
+
+            // Proxmox ends a start a second or two before it says that the guest runs.
+            if ($task?->type === 'qmstart' && $state->powerState === PowerState::STOPPED && $this->attempts() < $this->tries) {
+                $this->lookAgain();
+            }
         } catch (RequestException|ConnectionException|HttpExceptionInterface) {
             // The next poll says it.
         }
+    }
+
+    /** Soon at first: most starts take a few seconds, and few take half a minute. */
+    private function lookAgain(): void
+    {
+        $this->release($this->attempts() * self::DELAY_SECONDS);
     }
 }

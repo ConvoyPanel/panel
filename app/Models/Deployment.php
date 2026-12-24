@@ -146,7 +146,7 @@ class Deployment extends Model
         // The last step started the guest, or an install or a restore left it off. Without this a
         // list says "Unknown", or what the old guest was, until the node is polled again.
         $state = match (true) {
-            $this->should_start_on_completion && ! $this->server->isSuspended() => PowerState::RUNNING,
+            $this->should_start_on_completion && ! $this->server->isSuspended() && ! $this->isStillToStart() => PowerState::RUNNING,
             in_array($this->type, [DeploymentType::INSTALL, DeploymentType::REINSTALL, DeploymentType::RESTORE], true) => PowerState::STOPPED,
             default => null,
         };
@@ -155,10 +155,18 @@ class Deployment extends Model
             app(GuestStateCache::class)->observe($this->server, $state);
         }
 
-        // After a move nothing of the kind is known, and a restored guest may not have started.
-        if (in_array($this->type, [DeploymentType::MIGRATE, DeploymentType::RESTORE], true)) {
+        // After a move nothing of the kind is known, and a restored guest may not have started. One
+        // that is starting is read when it has (see SendPowerCommandJob): now it would still be off.
+        if ($this->type === DeploymentType::MIGRATE
+            || ($this->type === DeploymentType::RESTORE && $state !== PowerState::RUNNING)) {
             ReadGuestStateJob::afterCommand($this->server, null);
         }
+    }
+
+    /** Whether Proxmox never took the start. A restore is complete all the same. */
+    private function isStillToStart(): bool
+    {
+        return $this->steps()->where('name', 'start-vm')->where('status', '!=', DeploymentStatus::COMPLETED)->exists();
     }
 
     /** Failed. Without a lifecycle, the server gets the one that follows from how far it got. */

@@ -1,3 +1,4 @@
+import { refreshListsOncePowered } from '@/features/servers/admin/api.ts'
 import { settlePowerAction } from '@/features/servers/power-state.ts'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
 import {
@@ -43,9 +44,12 @@ export const useSendPowerCommand = (uuid: string) => {
     return useMutation({
         mutationFn: (command: PowerAction | 'reset') =>
             apiFetch(sendPowerCommandRoute(uuid), { body: { command } }),
-        onSuccess: () =>
-            queryClient.invalidateQueries({
+        onSuccess: () => {
+            refreshListsOncePowered()
+
+            return queryClient.invalidateQueries({
                 queryKey: serverStateQueries.all(uuid),
-            }),
+            })
+        },
     })
 }
