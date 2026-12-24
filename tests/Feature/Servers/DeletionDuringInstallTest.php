@@ -121,8 +121,8 @@ it('gives up on a VM that is still being created after half an hour', function (
 });
 
 it('waits for a step of the install that is still running', function () {
-    // The create was sent and hasn't been answered.
-    $this->import->update(['task_upid' => null]);
+    // The create was sent and hasn't been answered. It has been tried for a while.
+    $this->import->update(['task_upid' => null, 'started_at' => now()->subMinutes(10)]);
     $this->config = null;
     $step = ($this->deletion)();
 
