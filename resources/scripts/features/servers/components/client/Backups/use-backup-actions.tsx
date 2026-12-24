@@ -142,19 +142,14 @@ const useBackupActions = () => {
                 : stopped || canShutDown
                   ? {
                         title: t`Restore ${serverName} from ${backupName}?`,
-                        description: (
-                            <>
-                                {t`Everything saved since ${createdAt} is lost, and the password and SSH keys go back to what they were then.`}
-                                {backup.hasNewerDisks && (
-                                    <> {t`Disks added since then are kept.`}</>
-                                )}
-                                {shutDown && (
-                                    <span className={'mt-2 block'}>
-                                        {t`${serverName} shuts down and starts again afterwards.`}
-                                    </span>
-                                )}
-                            </>
-                        ),
+                        description: [
+                            backup.hasNewerDisks
+                                ? t`Everything saved since ${createdAt} is lost, except on disks added later.`
+                                : t`Everything saved since ${createdAt} is lost.`,
+                            shutDown
+                                ? t`${serverName} shuts down, and starts again with the password and SSH keys from then.`
+                                : t`The password and SSH keys go back to what they were then.`,
+                        ].join(' '),
                         confirmText: shutDown
                             ? t`Shut down and restore`
                             : t`Restore`,
