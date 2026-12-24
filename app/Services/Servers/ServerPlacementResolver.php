@@ -60,9 +60,11 @@ class ServerPlacementResolver
         ?int $vlanTag = null,
         bool $keepsToBridge = false,
     ): ServerPlacementData {
+        /** @var Collection<int, string> $full  why the others can't take the CPU and memory */
+        $full = collect();
         $candidates = $nodeId !== null
             ? Node::query()->whereKey($nodeId)->get()
-            : $this->nodesWithRoom($tags, $cpu, $memory);
+            : $this->nodesWithRoom($tags, $cpu, $memory, $full);
 
         /** @var Collection<int, ServerPlacementData> $refused */
         $refused = collect();
@@ -86,7 +88,7 @@ class ServerPlacementResolver
 
         return $nodeId !== null && $refused->isNotEmpty()
             ? $refused->sole()
-            : $this->nowhere($refused, $tags ?? []);
+            : $this->nowhere($refused, $full, $tags ?? []);
     }
 
     private function placeOn(
@@ -161,11 +163,12 @@ class ServerPlacementResolver
 
     /**
      * @param  Collection<int, ServerPlacementData>  $refused  The nodes with the vCPUs and memory, emptiest first.
+     * @param  Collection<int, string>  $full  What each of the others lacks.
      * @param  list<string>  $tags
      */
-    private function nowhere(Collection $refused, array $tags): ServerPlacementData
+    private function nowhere(Collection $refused, Collection $full, array $tags): ServerPlacementData
     {
-        $why = $refused->take(self::NODES_NAMED)->map(fn (ServerPlacementData $placement) => $placement->message);
+        $why = $refused->map(fn (ServerPlacementData $placement) => $placement->message)->concat($full)->take(self::NODES_NAMED);
 
         return new ServerPlacementData(
             nodeId: null,
@@ -174,7 +177,11 @@ class ServerPlacementResolver
             networks: ServerNetworkData::collect([], DataCollection::class),
             problem: $refused->first()?->problem,
             message: collect([
-                $tags === [] ? __('No node has room for this server.') : __('No node with these tags has room for this server.'),
+                match (true) {
+                    $tags === [] => __('No node has room for this server.'),
+                    $why->isEmpty() => __('No node has these tags.'),
+                    default => __('No node with these tags has room for this server.'),
+                },
                 ...$why,
             ])->join(' '),
         );
@@ -187,17 +194,16 @@ class ServerPlacementResolver
      * hand-picked path's per-request check: a scheduler that only asked "is this server smaller
      * than the node" would keep filling the first node forever.
      *
+     * @param  Collection<int, string>  $full  is given what each of the others lacks
      * @return Collection<int, Node>
      */
-    private function nodesWithRoom(?array $tags, int $cpu, int $memory): Collection
+    private function nodesWithRoom(?array $tags, int $cpu, int $memory, Collection $full): Collection
     {
         if ($tags === null) {
             return collect();
         }
 
-        // A node switched off for new servers is being drained, and placement is how most
-        // servers arrive.
-        $query = Node::query()->where('is_accepting_servers', true);
+        $query = Node::query();
 
         foreach ($tags as $tag) {
             $query->whereJsonContains('tags', $tag);
@@ -207,7 +213,6 @@ class ServerPlacementResolver
             ->withSum('servers as allocated_memory', 'memory')
             ->withSum('servers as allocated_cpu', 'cpu')
             ->get()
-            ->reject(fn (Node $node) => $node->currentStatus() === NodeStatus::UNREACHABLE)
             ->map(function (Node $node) {
                 $ceiling = $node->memoryCeiling();
 
@@ -217,12 +222,35 @@ class ServerPlacementResolver
                     'free' => $ceiling - (int) $node->getAttribute('allocated_memory'),
                 ];
             })
-            ->filter(fn (array $candidate) => $cpu <= $candidate['node']->cpu_count
-                && $memory <= $candidate['free']
-                && $this->hasCpuRoom($candidate['node'], $cpu))
             ->sortByDesc(fn (array $candidate) => $candidate['ceiling'] > 0 ? $candidate['free'] / $candidate['ceiling'] : 0)
+            ->filter(function (array $candidate) use ($cpu, $memory, $full) {
+                $lacks = $this->lacks($candidate['node'], $cpu, hasMemory: $memory <= $candidate['free']);
+
+                if ($lacks !== null) {
+                    $full->push($lacks);
+                }
+
+                return $lacks === null;
+            })
             ->pluck('node')
             ->values();
+    }
+
+    /** What keeps a node from being picked at all, or null. */
+    private function lacks(Node $node, int $cpu, bool $hasMemory): ?string
+    {
+        $replace = ['node' => $node->display_name];
+
+        return match (true) {
+            // It's being drained, and placement is how most servers arrive.
+            ! $node->is_accepting_servers => __(':node takes no new servers.', $replace),
+            $node->currentStatus() === NodeStatus::UNREACHABLE => __(':node is unreachable.', $replace),
+            $cpu > $node->cpu_count, ! $this->hasCpuRoom($node, $cpu) => $hasMemory
+                ? __(':node doesn\'t have enough free vCPUs.', $replace)
+                : __(':node doesn\'t have enough free vCPUs or memory.', $replace),
+            ! $hasMemory => __(':node doesn\'t have enough free memory.', $replace),
+            default => null,
+        };
     }
 
     /** Whether the node's vCPU overallocation, if it has one, leaves room for `$cpu` more. */

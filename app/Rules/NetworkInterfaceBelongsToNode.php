@@ -12,9 +12,8 @@ class NetworkInterfaceBelongsToNode implements ValidationRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        // No node yet: the field that chooses it reports that itself.
         if (is_null($this->nodeId)) {
-            $fail(__('A node must be selected.'));
-
             return;
         }
 

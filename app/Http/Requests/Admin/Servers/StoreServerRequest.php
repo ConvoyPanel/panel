@@ -42,6 +42,7 @@ use App\Support\NodeTags;
 use App\Support\Provisioners\ProvisionerFieldRules;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\RequiredIf;
 use Illuminate\Validation\Validator;
 
 class StoreServerRequest extends BaseApiRequest
@@ -76,9 +77,9 @@ class StoreServerRequest extends BaseApiRequest
                 'array',
                 'max:'.NodeTags::MAX_COUNT,
             ],
-            'node_id' => [...$this->unlessPlaced($rules['node_id']), new NodeAcceptsServers],
+            'node_id' => [...$this->optional($rules['node_id']), $this->requiredUnlessTagged(), new NodeAcceptsServers],
             'storage_id' => [
-                ...$this->unlessPlaced($rules['storage_id']),
+                ...$this->optional($rules['storage_id']),
                 new StorageAllows(StorageContentType::KVM),
                 new StorageBelongsToNode($this->input('node_id')),
             ],
@@ -116,7 +117,7 @@ class StoreServerRequest extends BaseApiRequest
 
             // IP addresses
             'limits.network_interface_id' => [
-                Rule::requiredIf(fn () => $this->placement === null),
+                'nullable',
                 'integer',
                 'exists:network_interfaces,id',
                 new NetworkInterfaceBelongsToNode($this->input('node_id')),
@@ -261,18 +262,21 @@ class StoreServerRequest extends BaseApiRequest
     }
 
     /**
-     * A rule that is required unless the panel looked for a placement: what it found is filled in
-     * by prepareForValidation(), and what it didn't is reported by after().
+     * The rule of a part of the placement, which can be left out. What the panel found for it is
+     * filled in by prepareForValidation(), and what it didn't is reported by after(). It doesn't
+     * look without a node, tags or a disk size, and those have errors of their own then.
      *
      * @param  list<mixed>  $rule
      * @return list<mixed>
      */
-    private function unlessPlaced(array $rule): array
+    private function optional(array $rule): array
     {
-        return array_map(
-            fn ($part) => $part === 'required' ? Rule::requiredIf(fn () => $this->placement === null) : $part,
-            $rule,
-        );
+        return ['nullable', ...array_diff($rule, ['required'])];
+    }
+
+    private function requiredUnlessTagged(): RequiredIf
+    {
+        return Rule::requiredIf(fn () => ! $this->has('node_tags'));
     }
 
     protected function prepareForValidation(): void

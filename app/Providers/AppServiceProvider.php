@@ -24,6 +24,7 @@ use App\Support\Api\TokenRequest;
 use App\Support\Api\UnknownFields;
 use App\Support\Locales;
 use App\Support\PseudoTranslator;
+use App\Support\Validation\Validator;
 use Illuminate\Auth\Events\CurrentDeviceLogout;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -38,6 +39,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Translation\Translator;
+use Illuminate\Validation\Factory as ValidatorFactory;
 use Laravel\Sanctum\Sanctum;
 use Laravel\Socialite\Contracts\Factory as Socialite;
 use Spatie\LaravelData\Resolvers\TransformedDataResolver;
@@ -101,6 +103,11 @@ class AppServiceProvider extends ServiceProvider
                 app(ConsoleCloser::class)->forSession($session->getId());
             }
         });
+
+        // Once something validates: earlier, it would hold a translator from before bootLocale().
+        $this->callAfterResolving('validator', fn (ValidatorFactory $factory) => $factory->resolver(
+            fn (mixed ...$arguments) => new Validator(...$arguments),
+        ));
 
         $this->bootLocale();
         $this->bootRoute();

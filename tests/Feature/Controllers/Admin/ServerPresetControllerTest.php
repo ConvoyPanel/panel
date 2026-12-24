@@ -243,6 +243,22 @@ it('refuses a preset that names both a node and node tags', function () {
     ])->assertStatus(422)->assertJsonValidationErrors('settings.node_tags');
 });
 
+it('says that the network of one node does not go with node tags', function () {
+    $interface = NetworkInterface::factory()->create();
+
+    $errors = $this->actingAs($this->admin)
+        ->postJson('/api/admin/server-presets', [
+            'name' => 'Tagged',
+            'settings' => ['node_tags' => ['fra'], 'limits' => ['network_interface_id' => $interface->id]],
+        ])
+        ->assertUnprocessable()
+        ->json('errors');
+
+    expect($errors)->toBe([
+        'settings.node_tags' => ['A storage, network interface or extra disk belongs to one node. Name that node instead of node tags.'],
+    ]);
+});
+
 it('returns the image a preset saved', function () {
     $preset = ServerPreset::factory()->create([
         'settings' => ['image_uuid' => 'image-uuid', 'image_group_uuid' => 'group-uuid'],

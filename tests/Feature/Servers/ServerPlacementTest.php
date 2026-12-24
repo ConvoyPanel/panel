@@ -183,6 +183,18 @@ it('says what is missing on each node', function () {
         'node_tags' => 'No node with these tags has room for this server. No storage on us-central has room for the disk. No network on us-west has enough free addresses.',
     ]);
 
+    // The nodes that aren't looked at any further for their CPU and memory are named too.
+    $this->node->update(['is_accepting_servers' => false]);
+    Node::query()->where('display_name', 'us-central')->update(['cpu_count' => 0]);
+    Node::factory()->create(['display_name' => 'us-east', 'tags' => ['fra'], 'memory' => 16 * 1024 ** 2]);
+
+    $message = placeServer()->assertUnprocessable()->json('errors.node_tags.0');
+    expect($message)
+        ->toStartWith('No node with these tags has room for this server. ')
+        ->toContain('us-west takes no new servers.', "us-central doesn't have enough free vCPUs.", "us-east doesn't have enough free memory.");
+
+    $this->node->update(['is_accepting_servers' => true]);
+
     placeServer(['node_id' => $this->node->id])->assertJsonValidationErrors([
         'limits.network_interface_id' => 'No network on us-west has enough free addresses.',
     ]);
@@ -235,5 +247,5 @@ it('answers with the problem instead of failing', function () {
         ->assertOk()
         ->assertJsonPath('data.node_id', null)
         ->assertJsonPath('data.problem', null)
-        ->assertJsonPath('data.message', 'No node with these tags has room for this server.');
+        ->assertJsonPath('data.message', 'No node has these tags.');
 });

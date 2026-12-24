@@ -10,6 +10,7 @@ use App\Models\ServerPreset;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Api\CreateApplicationTokenService;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -253,13 +254,35 @@ describe('placement', function () {
             ->assertJsonPath('data.node_id', $node->id);
     });
 
+    it('reports a missing group once, and only what the request has to have', function () {
+        $errors = fn (array $body) => array_keys($this->withToken($this->token)
+            ->postJson('/api/application/v1/servers', $body)
+            ->assertUnprocessable()
+            ->json('errors'));
+        $payload = provisioningPayload(['node_tags' => []]);
+
+        expect($errors([...$payload, 'limits' => null]))->toBe(['limits'])
+            ->and($errors(Arr::except($payload, 'limits')))->toBe(['limits'])
+            ->and($errors([...$payload, 'limits' => ['cpu' => 1]]))->toBe(['limits.memory', 'limits.disk', 'limits.bandwidth', 'limits.backups'])
+            // Storage and network are the panel's to pick, a node isn't without tags.
+            ->and($errors([...Arr::except($payload, 'node_tags'), 'limits' => ['cpu' => 1]]))->toContain('node_id')->not->toContain('storage_id', 'limits.network_interface_id');
+    });
+
+    it('names a nested field as the request does', function () {
+        $payload = provisioningPayload(['node_tags' => []]);
+        Arr::set($payload, 'limits.speed_limit', 'fast');
+
+        $this->withToken($this->token)->postJson('/api/application/v1/servers', $payload)
+            ->assertJsonValidationErrors(['limits.speed_limit' => 'The limits.speed_limit must be an integer.']);
+    });
+
     it('says so when no node with the tags has room', function () {
         nodeWithParts(['tags' => ['fra'], 'cpu_count' => 1]);
         nodeWithParts(['tags' => ['ams']]);
 
         $this->withToken($this->token)
             ->postJson('/api/application/v1/servers', provisioningPayload(['node_tags' => ['fra']]))
-            ->assertJsonValidationErrors(['node_tags' => 'No node with these tags has room for this server.'])
+            ->assertJsonValidationErrors(['node_tags' => "doesn't have enough free vCPUs."])
             ->assertJsonMissingValidationErrors(['node_id', 'storage_id', 'limits.network_interface_id']);
     });
 
