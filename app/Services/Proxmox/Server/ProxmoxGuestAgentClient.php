@@ -49,6 +49,22 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
     }
 
     /**
+     * @throws GuestAgentUnavailableException
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getHostname(): ?string
+    {
+        return $this->withGuestAgentHandler(function () {
+            $response = $this->getHttpClientWithParams()
+                ->get('/api2/json/nodes/{node}/qemu/{server}/agent/get-host-name')
+                ->json();
+
+            return $this->getData($response)['result']['host-name'] ?? null;
+        });
+    }
+
+    /**
      * @return Collection<int, GuestAgentNetworkInterfaceData>
      *
      * @throws GuestAgentUnavailableException

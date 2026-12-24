@@ -13,6 +13,8 @@ use Illuminate\Support\Sleep;
 
 const NEW_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1vFWsSen5FX4a/2p1vDsxDM6/D+YXymHqaMSsRdHcT me@laptop';
 
+const FILE_READ_REFUSED = 'Agent error: Command guest-file-open has been disabled';
+
 beforeEach(function () {
     Sleep::fake();
     [$this->user, $this->node, $this->server] = createServerModel();
@@ -196,6 +198,64 @@ it('sees a restart from inside the guest', function () {
     ($this->running)(['*/agent/file-read*' => Http::response(['data' => ['content' => "42.10 80.02\n"]])]);
     app()->call([new CheckPendingChangesJob($this->server->fresh()), 'handle']);
     expect(($this->waiting)())->toBe(['memory']);
+});
+
+it('sees one in a guest whose agent reads no files but runs commands', function () {
+    $this->server->update(['pending_changes' => [
+        ['change' => 'password', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => null],
+    ]]);
+    $answers = fn (string $uptime) => [
+        '*/agent/file-read*' => Http::response(['data' => null, 'message' => FILE_READ_REFUSED], 500),
+        '*/agent/exec' => Http::response(['data' => ['pid' => 7]]),
+        '*/agent/exec-status*' => Http::response(['data' => ['exited' => 1, 'exitcode' => 0, 'out-data' => $uptime]]),
+    ];
+
+    ($this->running)($answers("700.31 2000.02\n"));
+    app()->call([new CheckPendingChangesJob($this->server->fresh()), 'handle']);
+    expect(($this->waiting)())->toBe(['password']);
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/agent/exec')
+        && $request['command'] === ['cat', '/proc/uptime']);
+
+    Http::swap(new Factory);
+    ($this->running)($answers("42.10 80.02\n"));
+    app()->call([new CheckPendingChangesJob($this->server->fresh()), 'handle']);
+    expect(($this->waiting)())->toBe([]);
+});
+
+it('takes a new hostname from a guest whose agent only says its name', function (string $from, string $hostname, string $guest, bool $isApplied) {
+    $this->server->update(['hostname' => $hostname, 'pending_changes' => [
+        ['change' => 'hostname', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => $from],
+        ['change' => 'password', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => null],
+    ]]);
+    ($this->running)([
+        '*/agent/file-read*' => Http::response(['data' => null, 'message' => FILE_READ_REFUSED], 500),
+        '*/agent/exec' => Http::response(['data' => null, 'message' => 'Agent error: Command guest-exec has been disabled'], 500),
+        '*/agent/get-host-name' => Http::response(['data' => ['result' => ['host-name' => $guest]]]),
+    ]);
+
+    app()->call([new CheckPendingChangesJob($this->server->fresh()), 'handle']);
+
+    // Nobody can tell whether it has the password.
+    expect(($this->waiting)())->toBe($isApplied ? ['password'] : ['hostname', 'password']);
+})->with([
+    'the new one' => ['old', 'new', 'new', true],
+    'the new one with its domain' => ['old', 'new', 'new.example.com', true],
+    'the new one without its domain' => ['old.example.com', 'new.example.com', 'new', true],
+    'the old one' => ['old', 'new', 'old', false],
+    'one that is the same without its domain' => ['web.example.com', 'web.example.net', 'web', false],
+    'one of which only the domain is new' => ['web.example.com', 'web.example.net', 'web.example.net', true],
+]);
+
+it('leaves a guest alone whose agent doesn\'t run', function () {
+    $this->server->update(['pending_changes' => [
+        ['change' => 'password', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => null],
+    ]]);
+    ($this->running)();
+
+    app()->call([new CheckPendingChangesJob($this->server->fresh()), 'handle']);
+
+    expect(($this->waiting)())->toBe(['password']);
+    Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/agent/exec'));
 });
 
 it('keeps the hardware a VM still waits for after it moved to another node', function () {

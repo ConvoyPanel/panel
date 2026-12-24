@@ -7,8 +7,16 @@ export type ServerMedia = App.Data.Server.LibraryISOData
 export type MountedMedia = App.Data.Server.MountedMediaData
 export type MediaMountState = App.Enums.Server.MediaMountState
 
-/** How often to look whether the node is done downloading an ISO. */
-const COPYING_REFETCH = 3_000
+/**
+ * How often to look whether the node is done downloading an ISO, or the server
+ * has been restarted and has it now.
+ */
+const WAITING_REFETCH = 3_000
+
+const waitingRefetch = (media: { state: MediaMountState | null }[] = []) =>
+    media.some(({ state }) => state === 'copying' || state === 'at_restart')
+        ? WAITING_REFETCH
+        : false
 
 export const getMedia = async (uuid: string): Promise<ServerMedia[]> =>
     (
@@ -72,11 +80,12 @@ export const mediaQueries = {
 export const useMedia = (uuid: string) =>
     useQuery({
         ...mediaQueries.list(uuid),
-        refetchInterval: ({ state }) =>
-            state.data?.some(iso => iso.state === 'copying')
-                ? COPYING_REFETCH
-                : false,
+        refetchInterval: ({ state }) => waitingRefetch(state.data),
     })
 
 export const useMountedMedia = (uuid: string, { enabled = true } = {}) =>
-    useQuery({ ...mediaQueries.mounted(uuid), enabled })
+    useQuery({
+        ...mediaQueries.mounted(uuid),
+        enabled,
+        refetchInterval: ({ state }) => waitingRefetch(state.data),
+    })

@@ -1,4 +1,8 @@
-import { refreshServerState } from '@/features/servers/detail/api.ts'
+import {
+    readServerState,
+    refreshServerState,
+} from '@/features/servers/detail/api.ts'
+import { hasJustStarted, isStarting } from '@/features/servers/power-state.ts'
 import { t } from '@lingui/core/macro'
 import RFB from '@novnc/novnc'
 import type { Terminal } from '@xterm/xterm'
@@ -60,6 +64,16 @@ const dropPicture = (target: HTMLElement) =>
     target.querySelector('[data-picture=last]')?.remove()
 
 /**
+ * Whether a console that didn't open was only opened too early. It asks,
+ * because the last reading can be from before the restart.
+ */
+const isEarly = (serverUuid: string) =>
+    readServerState(serverUuid).then(
+        state => isStarting(state) || hasJustStarted(state),
+        () => false
+    )
+
+/**
  * Opens a console and keeps it open: it comes back by itself after a restart
  * and after the connection drops, and waits while the server is off.
  */
@@ -109,8 +123,16 @@ const useConnection = ({
         let startedAt = 0
         const cleanups: (() => void)[] = []
 
-        const fail = (failure: Failure, isFinal = false) => {
+        const fail = async (failure: Failure, isFinal = false) => {
             if (isDisposed) return
+
+            if (!isFinal && !isExpected.current) {
+                setPhase({ name: 'connecting' })
+                const isWorthWaiting = await isEarly(serverUuid)
+                if (isDisposed) return
+
+                isExpected.current = isWorthWaiting
+            }
 
             setPhase(
                 isExpected.current && !isFinal
@@ -173,7 +195,7 @@ const useConnection = ({
 
                 // The agent ends every session with a close frame carrying its
                 // own diagnostic. Without one nothing on the node was asked.
-                fail(
+                await fail(
                     openedAt || closure?.reason
                         ? neverStarted(type, closure)
                         : await neverOpened(session.url, closure)
@@ -263,7 +285,7 @@ const useConnection = ({
             const isFinal = isVerdict(error)
             // The state says the same, and when it's over.
             if (isFinal) void refreshServerState(serverUuid)
-            fail(refusedByPanel(error), isFinal)
+            void fail(refusedByPanel(error), isFinal)
         })
 
         return () => {

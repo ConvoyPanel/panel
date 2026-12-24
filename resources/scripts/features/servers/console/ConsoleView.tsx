@@ -499,6 +499,9 @@ const Notice = ({
 }) => {
     const { data: server } = useServer(serverUuid)
     const name = server ? isolate(server.name) : t`The server`
+    // Said until the console is there, a moment after the server runs.
+    const [hasWaited, setHasWaited] = useState(false)
+    if (readiness === 'starting' && !hasWaited) setHasWaited(true)
     // Reaches the node, so it is only asked once the display console has
     // failed: a working one has already proven the answer.
     const { data: display } = useDisplayConsole(
@@ -543,7 +546,10 @@ const Notice = ({
             }
         }
         if (readiness === 'starting') {
-            return { title: t`${name} is starting`, isBusy: true }
+            return {
+                title: t`Waiting for the server to start`,
+                isBusy: true,
+            }
         }
         if (readiness === 'off') {
             return {
@@ -589,8 +595,12 @@ const Notice = ({
             return { title: closedTitle, text: refused?.message }
         }
         if (!failure || readiness === 'checking') {
+            const busyTitle = isBesideOutput ? t`Reconnecting…` : ''
+
             return {
-                title: isBesideOutput ? t`Reconnecting…` : '',
+                title: hasWaited
+                    ? t`Waiting for the server to start`
+                    : busyTitle,
                 isBusy: true,
             }
         }

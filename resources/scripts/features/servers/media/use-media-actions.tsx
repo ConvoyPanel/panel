@@ -1,7 +1,7 @@
 import { consoleLink } from '@/features/servers/components/client/Overview/ConsolePicker.tsx'
 import {
+    readServerState,
     refreshServer,
-    serverQueries,
     useServer,
 } from '@/features/servers/detail/api.ts'
 import {
@@ -15,9 +15,9 @@ import { storageQueries } from '@/features/servers/storage/api.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
@@ -80,6 +80,53 @@ const useMediaActions = (uuid: string) => {
     const can = (permission: App.Enums.Server.ServerPermission) =>
         server?.permissions.includes(permission) ?? false
 
+    const showRestart = async () => {
+        if (can('console.session')) {
+            // Not the one used last: boot menus and installers are drawn on
+            // the display.
+            await navigate(consoleLink(uuid, 'novnc'))
+        } else {
+            toast.add({
+                title: t`ISO mounted`,
+                description: t`The server is starting from it.`,
+                type: 'success',
+            })
+        }
+    }
+
+    /** The ISO this page waits for. The server restarts from it once its node has it. */
+    const [awaited, setAwaited] = useState<string | null>(null)
+    // The library asks for it, this only looks.
+    const { data: awaitedMount } = useQuery({
+        ...mediaQueries.list(uuid),
+        enabled: false,
+        select: media => {
+            const iso = media.find(({ uuid }) => uuid === awaited)
+            if (iso?.isRestartPending) return 'pending'
+
+            return iso?.mounted ? 'done' : 'given-up'
+        },
+    })
+    const onCopied = useEffectEvent(async () => {
+        setAwaited(null)
+        await showRestart()
+    })
+    useEffect(() => {
+        if (!awaited || !awaitedMount || awaitedMount === 'pending') return
+        if (awaitedMount === 'given-up') return setAwaited(null)
+
+        let isHere = true
+        void readServerState(uuid)
+            .catch(() => undefined)
+            .then(() => {
+                if (isHere) void onCopied()
+            })
+
+        return () => {
+            isHere = false
+        }
+    }, [uuid, awaited, awaitedMount])
+
     const refresh = () =>
         Promise.all([
             queryClient.invalidateQueries({ queryKey: mediaQueries.all(uuid) }),
@@ -97,6 +144,11 @@ const useMediaActions = (uuid: string) => {
                 outcome.state = await mountMedia(uuid, iso.uuid, {
                     restart: outcome.restart,
                 })
+                if (outcome.restart && outcome.state !== 'copying') {
+                    // The console waits for the server then, rather than try
+                    // the one that stops.
+                    await readServerState(uuid).catch(() => undefined)
+                }
             } catch (e) {
                 // It can be mounted and only the restart refused.
                 void refresh()
@@ -108,9 +160,7 @@ const useMediaActions = (uuid: string) => {
         if (can('power.restart') && can('power.start')) {
             // Also ends a power action the panel still waits for, which would
             // refuse the restart.
-            const state = await queryClient
-                .fetchQuery({ ...serverQueries.state(uuid), staleTime: 0 })
-                .catch(() => undefined)
+            const state = await readServerState(uuid).catch(() => undefined)
             const isOff = state?.powerState === 'stopped'
 
             const confirmed = await confirm({
@@ -141,10 +191,15 @@ const useMediaActions = (uuid: string) => {
             await send()
         }
 
-        void refresh()
+        const refreshed = refresh()
 
         // The row says that it's being copied, and what happens after that.
-        if (outcome.state === 'copying') return
+        if (outcome.state === 'copying') {
+            await refreshed
+            if (outcome.restart) setAwaited(iso.uuid)
+
+            return
+        }
 
         if (!outcome.restart) {
             toast.add({
@@ -159,21 +214,7 @@ const useMediaActions = (uuid: string) => {
             return
         }
 
-        void queryClient.invalidateQueries({
-            queryKey: serverQueries.state(uuid).queryKey,
-        })
-
-        if (can('console.session')) {
-            // Not the one used last: boot menus and installers are drawn on
-            // the display.
-            await navigate(consoleLink(uuid, 'novnc'))
-        } else {
-            toast.add({
-                title: t`ISO mounted`,
-                description: t`The server is starting from it.`,
-                type: 'success',
-            })
-        }
+        await showRestart()
     }
 
     const mountMutation = useMutation({
@@ -209,6 +250,8 @@ const useMediaActions = (uuid: string) => {
         /** What is being ejected right now. */
         ejecting: eject.isPending ? eject.variables : null,
         canEject: can('settings.media'),
+        /** The ISO whose restart opens the console if this page is still open. */
+        opensConsoleFor: can('console.session') ? awaited : null,
     }
 }
 

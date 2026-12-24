@@ -21,6 +21,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Keeps the list of what was changed on a running server and waits for a restart.
@@ -160,6 +161,8 @@ class PendingRestartService
 
         if ($uptime !== null) {
             $this->bootedAt($server, CarbonImmutable::now()->subSeconds($uptime));
+        } elseif ($this->hasNewHostname($server)) {
+            $this->applied($server, PendingChange::HOSTNAME);
         }
     }
 
@@ -193,6 +196,25 @@ class PendingRestartService
     {
         return collect($server->pending_changes)
             ->contains(fn (array $entry) => PendingChange::from($entry['change'])->isAppliedByGuest());
+    }
+
+    /**
+     * Whether the guest already calls itself what it was renamed to. It may say the name with its
+     * domain or without, so one of which only the domain changed has to match as a whole.
+     */
+    private function hasNewHostname(Server $server): bool
+    {
+        $entry = collect($server->pending_changes)->firstWhere('change', PendingChange::HOSTNAME->value);
+        $name = $entry === null ? null : $this->guestUptime->hostname($server);
+
+        if ($name === null) {
+            return false;
+        }
+
+        $host = fn (?string $name) => Str::lower(Str::before((string) $name, '.'));
+
+        return Str::lower($name) === Str::lower($server->hostname)
+            || ($host($name) === $host($server->hostname) && $host($name) !== $host($entry['from']));
     }
 
     private function isRunning(Server $server): bool

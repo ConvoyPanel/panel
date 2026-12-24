@@ -312,6 +312,17 @@ export const refreshServerState = (uuid: string) =>
         queryKey: serverQueries.state(uuid).queryKey,
     })
 
+/**
+ * The state as it is now. An answer that was asked for before a restart can
+ * still be on its way, and says that the server runs.
+ */
+export const readServerState = async (uuid: string) => {
+    const query = serverQueries.state(uuid)
+    await queryClient.cancelQueries({ queryKey: query.queryKey })
+
+    return queryClient.fetchQuery({ ...query, staleTime: 0 })
+}
+
 /** Loads the server before its page renders, so a 404 can become the not-found page. */
 export const preloadServer = (uuid: string) =>
     queryClient.ensureQueryData(serverQueries.detail(uuid))

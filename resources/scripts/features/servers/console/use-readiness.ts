@@ -1,4 +1,5 @@
 import { useServerState } from '@/features/servers/detail/api.ts'
+import { isStarting } from '@/features/servers/power-state.ts'
 
 /**
  * Whether there is a guest to open a console on. `checking` until the first
@@ -7,13 +8,12 @@ import { useServerState } from '@/features/servers/detail/api.ts'
 export type Readiness =
     | 'checking'
     | 'running'
+    /** Also while it still shuts down for a restart. */
     | 'starting'
     | 'off'
     | 'node-unreachable'
     /** The panel has no console for it: suspended, being worked on or gone. */
     | 'refused'
-
-const starts = ['start', 'restart', 'reset', 'resume']
 
 const useReadiness = (
     serverUuid: string
@@ -24,11 +24,9 @@ const useReadiness = (
         if (refusal) return 'refused'
         if (isUnknown) return 'node-unreachable'
         if (!state) return 'checking'
-        if (state.powerState === 'running') return 'running'
+        if (isStarting(state)) return 'starting'
 
-        const pending = state.pendingPowerAction?.command
-
-        return pending && starts.includes(pending) ? 'starting' : 'off'
+        return state.powerState === 'running' ? 'running' : 'off'
     }
 
     return { readiness: readiness(), refusal }
