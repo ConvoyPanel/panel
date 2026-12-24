@@ -16,6 +16,9 @@ import {
 } from 'nuqs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+/** How long after the last key a list searches. */
+export const SEARCH_DELAY_MS = 150
+
 interface UseDataTableOptions {
     /** Rows per page before the user changes it. @default 20 */
     defaultPerPage?: number
@@ -74,7 +77,7 @@ const useDataTable = ({
     sortKey = 'sort',
 }: UseDataTableOptions = {}) => {
     const [query, setQuery] = useQueryState('query', { defaultValue: '' })
-    const [debouncedQuery] = useDebouncedValue(query, 300)
+    const [debouncedQuery] = useDebouncedValue(query, SEARCH_DELAY_MS)
     const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1))
     const [perPage, setPerPage] = useQueryState(
         'perPage',
@@ -184,6 +187,7 @@ const useDataTable = ({
     const tableProps = {
         query,
         setQuery,
+        isSearchPending: query !== debouncedQuery,
         page,
         setPage,
         perPage,
