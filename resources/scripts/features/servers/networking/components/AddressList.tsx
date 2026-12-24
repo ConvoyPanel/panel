@@ -176,6 +176,7 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
             stackOnPhone
             caption={t`IP addresses allocated to this server`}
             rows={visible}
+            filter={filter === 'all' ? undefined : filter}
             rowKey={address => address.id}
             columns={columns}
             maxHeight={'max-h-72'}

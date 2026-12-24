@@ -143,6 +143,11 @@ interface Props<T> {
      */
     sorting?: SortingState
     setSorting?: (sorting: SortingState) => void
+    /**
+     * What the page filters the rows by, if anything, so they don't move as if
+     * sorted.
+     */
+    filter?: string
     className?: string
 }
 
@@ -220,6 +225,7 @@ const CardTable = <T,>({
     stackOnPhone = false,
     sorting: _sorting,
     setSorting: _setSorting,
+    filter,
     className,
 }: Props<T>) => {
     const [sorting, setSorting] = useControllableState<SortingState>({
@@ -256,12 +262,11 @@ const CardTable = <T,>({
     })
     const isStacked = stackOnPhone && isPhone
 
-    // Rows are only seen to move in a table that can be sorted.
-    const isSortable = columns.some(column => column.sortBy || column.sortable)
     const rows = useRowTransition(
         sortedRows,
-        isSortable ? sortedRows.map(row => String(rowKey(row))) : null,
-        isStacked ? phoneRef : tableRef
+        sortedRows?.map(row => String(rowKey(row))) ?? null,
+        isStacked ? phoneRef : tableRef,
+        filter
     )
 
     if (rows.length === 0 && empty) {

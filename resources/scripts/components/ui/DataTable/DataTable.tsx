@@ -127,7 +127,7 @@ const DataTable = <TData,>({
     enableRowSelection = false,
     bulkActions,
     loadAllRows,
-    isPlaceholderData: incomingIsPlaceholderData,
+    isPlaceholderData = false,
     isError = false,
     onRetry,
     errorState,
@@ -139,16 +139,7 @@ const DataTable = <TData,>({
     notice,
     ...props
 }: DataTableProps<TData>) => {
-    // The rows that are on screen. They trail the props by one render when a
-    // new result would move them, so the move can be animated.
     const rowsRef = useRef<HTMLDivElement>(null)
-    const incoming = useMemo(
-        () => ({
-            data: incomingData,
-            isPlaceholderData: incomingIsPlaceholderData,
-        }),
-        [incomingData, incomingIsPlaceholderData]
-    )
     const incomingRows = !incomingData
         ? null
         : Array.isArray(incomingData)
@@ -165,13 +156,6 @@ const DataTable = <TData,>({
         defaultProp: '',
         onChange: _setQuery,
     })
-
-    // The search the rows on screen answer. Rows kept from before are no sign
-    // of a search by themselves: sorting and paging keep them too.
-    const [answeredQuery, setAnsweredQuery] = useState(query)
-    const isAnswered =
-        !!incomingData && !incomingIsPlaceholderData && !isSearchPending
-    if (isAnswered && answeredQuery !== query) setAnsweredQuery(query)
 
     const [page, setPage] = useControllableState({
         prop: _page,
@@ -217,6 +201,22 @@ const DataTable = <TData,>({
                 | ((state: ColumnFiltersState) => void)
                 | undefined,
         })
+
+    // The search and filters the rows on screen answer. Rows kept from before
+    // are no sign of a search by themselves: sorting and paging keep them too.
+    const filter = JSON.stringify([query, columnFilters])
+    const [answered, setAnswered] = useState({ query, filter })
+    const isAnswered = !!incomingData && !isPlaceholderData && !isSearchPending
+    if (isAnswered && answered.filter !== filter) setAnswered({ query, filter })
+
+    // The rows on screen, which trail the props by one render when they change,
+    // so the change can be animated.
+    const data = useRowTransition(
+        incomingData,
+        incomingRows?.map(rowId) ?? null,
+        rowsRef,
+        isAnswered ? filter : answered.filter
+    )
 
     // The rows behind the selection, since the table only knows this page's.
     const [picked, setPicked] = useState<Record<string, TData>>({})
@@ -267,7 +267,7 @@ const DataTable = <TData,>({
     // A link or a reload can ask for a page the list no longer has.
     const isPastEnd =
         !!incomingData &&
-        !incomingIsPlaceholderData &&
+        !isPlaceholderData &&
         !Array.isArray(incomingData) &&
         incomingData.pagination.totalPages > 0 &&
         page! > incomingData.pagination.totalPages
@@ -432,7 +432,7 @@ const DataTable = <TData,>({
                     filterFields={filterFields}
                     searchable={searchable}
                     searchPlaceholder={searchPlaceholder}
-                    isSearching={!isAnswered && answeredQuery !== query}
+                    isSearching={!isAnswered && answered.query !== query}
                     rightActions={rightActions}
                     mobileAction={mobileAction}
                     table={table}
@@ -547,12 +547,7 @@ const DataTable = <TData,>({
                                 </TableRow>
                             ))}
                         </TableHeader>
-                        <TableBody
-                            className={cn(
-                                isPlaceholderData &&
-                                    'opacity-60 transition-opacity'
-                            )}
-                        >
+                        <TableBody>
                             {data ? (
                                 rows.length ? (
                                     rows.map(row => (
@@ -656,10 +651,7 @@ const DataTable = <TData,>({
                             className={cn(
                                 '@md:hidden',
                                 pressedRow,
-                                '[&>[data-slot=item]]:rounded-none [&>[data-slot=item]]:bg-transparent',
-                                isPlaceholderData &&
-                                    data &&
-                                    'opacity-60 transition-opacity'
+                                '[&>[data-slot=item]]:rounded-none [&>[data-slot=item]]:bg-transparent'
                             )}
                         >
                             {data ? (
