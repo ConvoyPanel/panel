@@ -10,6 +10,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\MigrationTransport;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Exceptions\Service\Server\ServerFlaggedException;
 use App\Facades\Audit;
@@ -20,7 +21,6 @@ use App\Services\Servers\ServerMigrationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Moving a server to another node.
@@ -101,7 +101,7 @@ class ServerMigrationController
     public function dismissFailure(Server $server): Response
     {
         if ($server->lifecycle !== ServerLifecycle::MIGRATION_FAILED) {
-            throw new ConflictHttpException(__('This server has no failed migration to dismiss.'));
+            throw RefusedException::conflict('no_failed_migration', __('This server has no failed migration to dismiss.'));
         }
 
         $server->update(['lifecycle' => ServerLifecycle::READY]);
@@ -122,7 +122,8 @@ class ServerMigrationController
     private function refuseWhileBusy(Server $server): void
     {
         if ($server->lifecycle->isBusy()) {
-            throw new ConflictHttpException(
+            throw RefusedException::conflict(
+                'server_busy',
                 __('This server is busy. Wait for the operation in progress to finish before migrating it.'),
             );
         }
@@ -133,7 +134,7 @@ class ServerMigrationController
         }
 
         if ($server->disks()->whereNotNull('moving_to_storage_id')->exists()) {
-            throw new ConflictHttpException(__('A disk on this server is being moved. Wait for it to finish before migrating.'));
+            throw RefusedException::conflict('disk_being_moved', __('A disk on this server is being moved. Wait for it to finish before migrating.'));
         }
     }
 }

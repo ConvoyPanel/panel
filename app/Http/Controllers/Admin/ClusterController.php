@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Controllers\Controller;
 use App\Jobs\Node\EnableClusterFirewallJob;
 use App\Models\Cluster;
 use App\Services\Nodes\ClusterIdentityService;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class ClusterController extends Controller
 {
@@ -42,11 +42,11 @@ class ClusterController extends Controller
     public function enableFirewall(Cluster $cluster)
     {
         if ($cluster->firewall_enforced === true) {
-            throw new ConflictHttpException(__('The firewall is already on.'));
+            throw RefusedException::conflict('firewall_already_on', __('The firewall is already on.'));
         }
 
         if ($cluster->firewall_enabling_at !== null && $cluster->firewall_enabling_at->gt(now()->subMinutes(10))) {
-            throw new ConflictHttpException(__('The firewall is already being turned on.'));
+            throw RefusedException::conflict('firewall_being_turned_on', __('The firewall is already being turned on.'));
         }
 
         $cluster->forceFill(['firewall_enabling_at' => now(), 'firewall_error' => null])->save();

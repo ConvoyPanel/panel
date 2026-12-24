@@ -7,6 +7,7 @@ use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Node\ISOLibrary\InvalidISOLinkException;
 use App\Facades\Audit;
@@ -25,7 +26,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\QueryBuilder;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * The ISO library, which belongs to the panel rather than to a node.
@@ -123,7 +123,7 @@ class ISOController
             ->take(self::NODES_TO_ASK);
 
         if ($nodes->isEmpty()) {
-            throw new ConflictHttpException(__('No node has ISO storage, so Convoy cannot inspect that link.'));
+            throw RefusedException::conflict('no_iso_storage', __('No node has ISO storage, so Convoy cannot inspect that link.'));
         }
 
         $refusal = null;

@@ -8,6 +8,7 @@ use App\Data\User\UserData;
 use App\Data\User\UserInviteData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\User\UserType;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Users\StoreUserRequest;
 use App\Http\Requests\Admin\Users\UpdateUserRequest;
@@ -30,7 +31,6 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class UserController
 {
@@ -198,7 +198,8 @@ class UserController
         // Changing your own role is a one-way door: the screen you would fix it from is the one
         // you just narrowed. Another admin can still do it, which is the point.
         if ($user->is($request->user()) && $roleId !== $user->admin_role_id) {
-            throw new BadRequestHttpException(
+            throw RefusedException::badRequest(
+                'own_account',
                 __('You cannot change the role on the account you are signed in as.'),
             );
         }
@@ -206,14 +207,15 @@ class UserController
         // A guest exists only to hold shares. The database refuses the combination too; this is
         // what turns that into a message rather than a 500.
         if ($type === UserType::GUEST && $roleId !== null) {
-            throw new BadRequestHttpException(__('A guest account cannot hold an admin role.'));
+            throw RefusedException::badRequest('guest_cannot_be_admin', __('A guest account cannot hold an admin role.'));
         }
 
         if ($type === UserType::GUEST && $user->type !== UserType::GUEST) {
             $user->loadCount('servers');
 
             if ($user->servers_count > 0) {
-                throw new BadRequestHttpException(
+                throw RefusedException::badRequest(
+                    'user_owns_servers',
                     __('This account owns servers, so it cannot be turned into a guest.'),
                 );
             }
@@ -303,7 +305,8 @@ class UserController
     public function destroy(Request $request, User $user)
     {
         if ($user->is($request->user())) {
-            throw new BadRequestHttpException(
+            throw RefusedException::badRequest(
+                'own_account',
                 __('You cannot delete the account you are signed in as.'),
             );
         }
@@ -311,7 +314,8 @@ class UserController
         $user->loadCount('servers');
 
         if ($user->servers_count > 0) {
-            throw new BadRequestHttpException(
+            throw RefusedException::badRequest(
+                'user_owns_servers',
                 __('The user cannot be deleted with servers still associated.'),
             );
         }
@@ -334,7 +338,7 @@ class UserController
     public function suspend(Request $request, User $user)
     {
         if ($user->is($request->user())) {
-            throw new BadRequestHttpException(__('You cannot suspend the account you are signed in as.'));
+            throw RefusedException::badRequest('own_account', __('You cannot suspend the account you are signed in as.'));
         }
 
         $failed = $this->suspension->suspend($user);
@@ -382,11 +386,11 @@ class UserController
         // to land in. Minting one would put an operator inside an account that exists only because
         // somebody else shared a server.
         if ($user->isGuest()) {
-            throw new BadRequestHttpException(__('A guest account cannot be signed in to.'));
+            throw RefusedException::badRequest('user_is_guest', __('A guest account cannot be signed in to.'));
         }
 
         if ($user->isSuspended()) {
-            throw new BadRequestHttpException(__('A suspended account cannot be signed in to.'));
+            throw RefusedException::badRequest('account_suspended', __('A suspended account cannot be signed in to.'));
         }
 
         // A single-use, expiring Laravel signed URL — the integration redirects the browser

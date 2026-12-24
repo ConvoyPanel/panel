@@ -2,13 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Exceptions\Http\RefusedException;
 use App\Models\SystemActor;
 use App\Models\User;
 use App\Support\Admin\AdminPermissions;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Enforces an admin role's permissions against the request, the mirror of
@@ -38,14 +38,14 @@ class EnforceAdminPermissions
         if ($required === null) {
             // Nothing in the catalog covers this path. Only an unrestricted role passes.
             if (! $actor?->is_root_admin) {
-                throw new AccessDeniedHttpException(__('This area is restricted to full administrators.'));
+                throw RefusedException::forbidden('full_admin_required', __('This area is restricted to full administrators.'));
             }
 
             return $next($request);
         }
 
         if (! $actor?->hasAdminPermission($required)) {
-            throw new AccessDeniedHttpException(__('Your role is missing the required permission: :required.', ['required' => $required->value]));
+            throw RefusedException::forbidden('permission_missing', __('Your role is missing the required permission: :required.', ['required' => $required->value]));
         }
 
         return $next($request);

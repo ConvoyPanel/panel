@@ -4,14 +4,13 @@ namespace App\Services\Nodes;
 
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Deleting a node from Convoy. Nothing here contacts the node.
@@ -34,7 +33,8 @@ class NodeDeletionService
             $count = $node->servers()->count();
 
             if ($count > 0 && ! $force) {
-                throw new AccessDeniedHttpException(
+                throw RefusedException::forbidden(
+                    'node_has_servers',
                     __('This node cannot be deleted with servers still associated.'),
                 );
             }
@@ -49,7 +49,8 @@ class NodeDeletionService
                 ->exists();
 
             if ($migrating) {
-                throw new ConflictHttpException(
+                throw RefusedException::conflict(
+                    'node_migration_running',
                     __('A server is migrating to or from this node. Wait for the migration to finish or fail first.'),
                 );
             }

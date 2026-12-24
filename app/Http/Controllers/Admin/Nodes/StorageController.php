@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Nodes;
 use App\Data\Node\Storage\StorageData;
 use App\Data\Storage\StorageEloquentData;
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Node\StorageInUseException;
 use App\Facades\Audit;
@@ -70,11 +71,12 @@ class StorageController extends Controller
         // somewhere it would have to be migrated out of.
         $cluster = $node->cluster ?? $this->clusterIdentity->resolve($node);
 
-        abort_if(
-            $cluster === null,
-            422,
-            __('Convoy could not reach this node to determine which cluster it is in. Check connectivity and try again.'),
-        );
+        if ($cluster === null) {
+            throw RefusedException::unprocessable(
+                'cluster_unknown',
+                __('Convoy could not reach this node to determine which cluster it is in. Check connectivity and try again.'),
+            );
+        }
 
         $storage = $this->connection->transaction(function () use ($request, $node, $reported, $cluster) {
             // Attach-or-create: registering `ceph-vm` through a second node is

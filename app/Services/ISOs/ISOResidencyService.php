@@ -5,6 +5,7 @@ namespace App\Services\ISOs;
 use App\Data\Helpers\ChecksumData;
 use App\Enums\Helpers\ChecksumAlgorithm;
 use App\Enums\Node\Storage\StorageContentType;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ISO;
 use App\Models\Node;
@@ -14,7 +15,6 @@ use App\Services\Proxmox\Node\ProxmoxStorageClient;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Storage as Filesystem;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Gets an ISO onto the node that is about to mount it.
@@ -143,7 +143,8 @@ class ISOResidencyService
     private function urlFor(ISO $iso): string
     {
         if (! $iso->isHosted()) {
-            return $iso->url ?? throw new ConflictHttpException(
+            return $iso->url ?? throw RefusedException::conflict(
+                'iso_source_missing',
                 __('This ISO has neither a URL nor an uploaded file.'),
             );
         }
@@ -156,7 +157,8 @@ class ISOResidencyService
 
     private function storageFor(Node $node): Storage
     {
-        return $node->isoStorage() ?? throw new ConflictHttpException(
+        return $node->isoStorage() ?? throw RefusedException::conflict(
+            'no_iso_storage',
             __('No storage on :node accepts ISOs.', ['node' => $node->name]),
         );
     }

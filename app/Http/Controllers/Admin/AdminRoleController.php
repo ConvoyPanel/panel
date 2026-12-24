@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Data\Admin\AdminRoleData;
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\AdminRoleFormRequest;
 use App\Http\Requests\Admin\DeleteAdminRoleRequest;
 use App\Models\AdminRole;
 use Spatie\LaravelData\DataCollection;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * The roles an operator account can be given.
@@ -84,7 +84,7 @@ class AdminRoleController
     public function destroy(DeleteAdminRoleRequest $request, AdminRole $adminRole)
     {
         if ($adminRole->is_system) {
-            throw new BadRequestHttpException(__('A built-in role cannot be deleted.'));
+            throw RefusedException::badRequest('role_built_in', __('A built-in role cannot be deleted.'));
         }
 
         $adminRole->loadCount('users');
@@ -92,7 +92,8 @@ class AdminRoleController
         // Deleting a role in use would silently strip admin access from everyone holding it. The
         // operator reassigns them first, deliberately.
         if ($adminRole->users_count > 0) {
-            throw new BadRequestHttpException(
+            throw RefusedException::badRequest(
+                'role_in_use',
                 __('This role cannot be deleted while accounts are assigned to it.'),
             );
         }
