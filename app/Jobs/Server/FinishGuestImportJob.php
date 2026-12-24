@@ -6,6 +6,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Services\Servers\ServerFirewallService;
 use App\Services\Servers\ServerNetworkService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -22,6 +23,10 @@ use Illuminate\Queue\SerializesModels;
  * which drops any the admin chose to remove, and the firewall's IP filter
  * holds exactly those addresses. Cloud-init applies `ipconfig0` at the guest's
  * next boot.
+ *
+ * That sync turns the guest's firewall on, and without a policy Proxmox drops
+ * everything inbound. So a guest that nothing filtered gets the policies of a
+ * server Convoy created, and one that was filtered keeps its own.
  */
 class FinishGuestImportJob implements ShouldQueue
 {
@@ -48,8 +53,11 @@ class FinishGuestImportJob implements ShouldQueue
     /**
      * @throws RequestException
      */
-    public function handle(ProxmoxConfigClient $config, ServerNetworkService $network): void
-    {
+    public function handle(
+        ProxmoxConfigClient $config,
+        ServerNetworkService $network,
+        ServerFirewallService $firewall,
+    ): void {
         if ($this->removeInterfaces !== []) {
             $raw = $config->setServer($this->server)->getRawConfig();
 
@@ -61,6 +69,10 @@ class FinishGuestImportJob implements ShouldQueue
             if ($keys->isNotEmpty()) {
                 $config->setServer($this->server)->update(['delete' => $keys->join(',')]);
             }
+        }
+
+        if (! $firewall->isFiltering($this->server, $config->setServer($this->server)->getConfig())) {
+            $firewall->seedDefaultPolicies($this->server);
         }
 
         $network->syncSettings($this->server);

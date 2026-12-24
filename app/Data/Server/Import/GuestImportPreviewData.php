@@ -50,6 +50,11 @@ class GuestImportPreviewData extends Data
          * @var array<int, string>
          */
         public readonly array $extraInterfaces,
+        /**
+         * The guest has firewall rules, or a policy that drops traffic, that
+         * aren't in effect because its firewall is off. Importing turns it on.
+         */
+        public readonly bool $hasDormantFirewallRules,
         public readonly ?ImportBlockReason $blockReason,
         /** @var array<string, mixed>|null */
         public readonly ?array $blockProperties,

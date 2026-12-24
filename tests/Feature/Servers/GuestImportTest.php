@@ -414,6 +414,63 @@ it('removes the extra NICs on the guest, then syncs its network', function () {
         && $request['delete'] === 'net1,ipconfig1');
 });
 
+/** The finish job against a guest whose firewall has these options and whose net0 has or lacks `firewall=1`. */
+function finishImportOf(Server $server, array $options, bool $isNicFiltered): void
+{
+    Http::fake([
+        '*/config' => Http::response(serverConfigFixture([
+            'net0' => 'virtio=52:54:00:91:3A:0B,bridge=vmbr1'.($isNicFiltered ? ',firewall=1' : ''),
+        ])),
+        '*/firewall/options' => fn ($request) => $request->method() === 'GET'
+            ? Http::response(['data' => ['digest' => 'abc', ...$options]])
+            : Http::response(['data' => null]),
+        '*' => Http::response(['data' => []]),
+    ]);
+
+    app()->call([new FinishGuestImportJob($server), 'handle']);
+}
+
+it('keeps traffic flowing to a guest whose firewall the import turns on', function (array $options, bool $isNicFiltered, array $policies) {
+    $server = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 101]);
+
+    finishImportOf($server, $options, $isNicFiltered);
+
+    $writes = Http::recorded(fn ($request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/firewall/options'))
+        ->map(fn (array $pair) => $pair[0]->data())
+        ->values();
+
+    $on = ['enable' => true, 'ipfilter' => true];
+
+    // The policies go first: between the two writes the guest would be cut off.
+    expect($writes->all())->toEqual($policies === [] ? [$on] : [$policies, $on]);
+})->with([
+    'firewall off' => [[], false, ['policy_in' => 'ACCEPT', 'policy_out' => 'ACCEPT']],
+    'firewall on, but not on its NIC' => [['enable' => 1], false, ['policy_in' => 'ACCEPT', 'policy_out' => 'ACCEPT']],
+    'firewall off, with a policy chosen' => [['enable' => 0, 'policy_in' => 'DROP'], true, ['policy_out' => 'ACCEPT']],
+    'firewall on, without a policy' => [['enable' => 1], true, []],
+    'firewall on, dropping' => [['enable' => 1, 'policy_in' => 'DROP'], true, []],
+]);
+
+it('says when the import puts old firewall rules into effect', function (array $options, array $rules, bool $isNicFiltered, bool $hasDormant) {
+    Http::fake([
+        '*/config' => Http::response(serverConfigFixture([
+            'net0' => 'virtio=52:54:00:91:3A:0B,bridge=vmbr1'.($isNicFiltered ? ',firewall=1' : ''),
+        ])),
+        '*/firewall/options' => Http::response(['data' => $options]),
+        '*/firewall/rules' => Http::response(['data' => $rules]),
+        '*' => Http::response(['data' => []]),
+    ]);
+
+    expect($this->service->preview($this->node, 101)->hasDormantFirewallRules)->toBe($hasDormant);
+})->with([
+    'nothing set' => [[], [], false, false],
+    'a rule, firewall off' => [[], [['pos' => 0, 'type' => 'in', 'action' => 'DROP', 'enable' => 1]], true, true],
+    'a rule, no firewall on the NIC' => [['enable' => 1], [['pos' => 0, 'type' => 'in', 'action' => 'DROP', 'enable' => 1]], false, true],
+    'a rule that is off' => [[], [['pos' => 0, 'type' => 'in', 'action' => 'DROP', 'enable' => 0]], true, false],
+    'a dropping policy, firewall off' => [['policy_in' => 'DROP'], [], true, true],
+    'rules that are in effect' => [['enable' => 1, 'policy_in' => 'DROP'], [['pos' => 0, 'type' => 'in', 'action' => 'ACCEPT', 'enable' => 1]], true, false],
+]);
+
 it('renames the adopted audit event, in the log and in webhook subscriptions', function () {
     $log = AuditLog::query()->forceCreate([
         'event' => 'admin.server.created',

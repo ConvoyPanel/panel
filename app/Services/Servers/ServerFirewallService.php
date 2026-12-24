@@ -2,6 +2,8 @@
 
 namespace App\Services\Servers;
 
+use App\Data\Server\Proxmox\Config\NetworkDeviceData;
+use App\Data\Server\Proxmox\Config\ServerConfigData;
 use App\Data\Server\Proxmox\Firewall\FirewallLogEntryData;
 use App\Data\Server\Proxmox\Firewall\FirewallMacroData;
 use App\Data\Server\Proxmox\Firewall\FirewallOptionsData;
@@ -76,6 +78,46 @@ class ServerFirewallService
         if ($payload !== []) {
             $this->firewallClient->updateOptions($payload);
         }
+    }
+
+    /**
+     * Whether Proxmox filters the guest's traffic: its firewall is on, and so is the one on
+     * `net0`. Whether the cluster's is on doesn't count, because that can change any time.
+     *
+     * @throws RequestException
+     */
+    public function isFiltering(Server $server, ServerConfigData $config): bool
+    {
+        $options = $this->firewallClient->setServer($server)->getConfiguredOptions();
+        $net0 = $config->networkDevices->firstWhere('id', 0);
+
+        return (int) ($options['enable'] ?? 0) === 1
+            && $net0 instanceof NetworkDeviceData
+            && $net0->isFirewallEnabled === true;
+    }
+
+    /**
+     * Whether turning the guest's firewall on puts something into effect that somebody left in it:
+     * a rule, or a policy that drops traffic.
+     *
+     * @throws RequestException
+     */
+    public function hasDormantRules(Server $server, ServerConfigData $config): bool
+    {
+        if ($this->isFiltering($server, $config)) {
+            return false;
+        }
+
+        $options = $this->firewallClient->getConfiguredOptions();
+
+        foreach (['policy_in', 'policy_out'] as $key) {
+            if (filled($options[$key] ?? null) && $options[$key] !== FirewallPolicy::Accept->value) {
+                return true;
+            }
+        }
+
+        return collect($this->firewallClient->getRawRules())
+            ->contains(fn (array $rule) => (int) ($rule['enable'] ?? 0) === 1);
     }
 
     /**

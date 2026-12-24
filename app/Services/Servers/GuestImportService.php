@@ -53,6 +53,7 @@ class GuestImportService
         private ProxmoxResourceClient $resources,
         private ProxmoxConfigClient $config,
         private BridgeSyncService $bridges,
+        private ServerFirewallService $firewall,
     ) {}
 
     /**
@@ -117,7 +118,8 @@ class GuestImportService
      */
     public function preview(Node $node, int $vmid): GuestImportPreviewData
     {
-        $config = $this->config->setNode($node)->setServer($this->stub($node, $vmid))->getConfig();
+        $stub = $this->stub($node, $vmid);
+        $config = $this->config->setServer($stub)->getConfig();
 
         $net0 = $config->networkDevices->firstWhere('id', 0);
         $net0 = $net0 instanceof NetworkDeviceData ? $net0 : null;
@@ -165,6 +167,7 @@ class GuestImportService
                 ->map(fn (NetworkDeviceData $device) => 'net'.$device->id)
                 ->values()
                 ->all(),
+            hasDormantFirewallRules: $this->firewall->hasDormantRules($stub, $config),
             blockReason: $blockReason,
             blockProperties: $blockProperties,
         );

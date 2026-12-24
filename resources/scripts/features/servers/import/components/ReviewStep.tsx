@@ -4,6 +4,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 import { useWatch } from 'react-hook-form'
 
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import {
     Card,
@@ -181,7 +182,29 @@ const ReviewStep = ({
                         <Lines items={removed} />
                     </CardDetail>
                 )}
+                <CardDetail label={t`Firewall`}>
+                    <Trans>
+                        On after the import. The server can use only the
+                        addresses above.
+                    </Trans>
+                </CardDetail>
             </ReviewCard>
+
+            {preview.hasDormantFirewallRules && (
+                <Alert variant={'warning'}>
+                    <AlertTitle>
+                        <Trans>The import turns on old firewall rules</Trans>
+                    </AlertTitle>
+                    <AlertDescription>
+                        <Trans>
+                            This VM has firewall rules or a blocking policy that
+                            aren't in effect, because its firewall is off in
+                            Proxmox. The import turns it on, so they can cut off
+                            traffic. Check them in Proxmox first.
+                        </Trans>
+                    </AlertDescription>
+                </Alert>
+            )}
         </>
     )
 }
