@@ -87,7 +87,6 @@ it('finds the error line past the first hundred lines of a long log', function (
 });
 
 it('follows a backup again once its job is gone, and only then', function () {
-    Queue::fake();
     $this->backup->forceFill(['task_upid' => 'dummy-upid', 'created_at' => now()->subMinutes(10)])->save();
 
     // It still has its job, which holds the lock.
