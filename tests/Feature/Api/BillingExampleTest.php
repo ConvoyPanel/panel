@@ -65,6 +65,7 @@ beforeEach(function () {
         '*/status/current' => Http::response(['data' => ['status' => 'stopped', 'cpu' => 0, 'maxmem' => 1, 'mem' => 0, 'uptime' => 0]]),
         '*/firewall/*' => Http::response(['data' => []]),
         '*/config*' => Http::response(serverConfigFixture(['ciuser' => 'debian'])),
+        '*/pending' => Http::response(['data' => []]),
         '*' => Http::response(['data' => 'dummy-upid']),
     ]);
     Bus::fake();
@@ -115,7 +116,7 @@ it('takes a service from order to cancellation', function () {
         ->and($convoy->access($server['uuid']))->toBe(['addresses' => ['203.0.113.50'], 'username' => 'debian'])
         ->and(iterator_to_array($convoy->usage()))->toBe(['service-42' => ['used' => 512, 'limit' => 20 * 1000 ** 4]]);
 
-    $convoy->suspend($server['uuid']);
+    $convoy->suspend($server['uuid'], 'Invoice 1042 is unpaid.');
     expect($convoy->server('service-42')['suspendedAt'])->not->toBeNull();
     $convoy->unsuspend($server['uuid']);
     expect($convoy->server('service-42')['suspendedAt'])->toBeNull();

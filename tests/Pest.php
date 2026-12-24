@@ -243,11 +243,24 @@ function fakeProxmox(array $overrides = []): void
 {
     Http::fake($overrides + [
         '*/config' => Http::response(serverConfigFixture(), 200),
+        '*/pending' => Http::response(['data' => []], 200),
+        '*/status/current' => Http::response(['data' => serverStateFixture(['status' => 'stopped', 'uptime' => 0])], 200),
         '*/tasks/*/status' => Http::response(taskStatusFixture(), 200),
         '*/cluster/status' => Http::response(['data' => []], 200),
         '*/content?content=backup*' => backupListing(),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
+}
+
+/**
+ * A running guest as `/status/current` reports it.
+ *
+ * @param  array<string, mixed>  $extra
+ * @return array<string, mixed>
+ */
+function serverStateFixture(array $extra = []): array
+{
+    return $extra + ['status' => 'running', 'uptime' => 3600, 'cpu' => 0.1, 'maxmem' => 2147483648, 'mem' => 1073741824];
 }
 
 /**

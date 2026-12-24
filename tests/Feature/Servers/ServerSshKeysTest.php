@@ -57,14 +57,21 @@ it('says when a removed key still works in the guest', function () {
         && ($request->data()['delete'] ?? null) === 'sshkeys');
 });
 
-it('leaves the guest alone when keys are only added', function () {
-    guestWithKeys();
+it('removes nothing from the guest when keys are only added', function () {
+    guestWithKeys([
+        '*/agent/exec' => Http::response(['data' => ['pid' => 42]]),
+        '*/agent/exec-status*' => Http::response(['data' => ['exited' => 1, 'exitcode' => 0]]),
+    ]);
 
     ($this->save)(implode("\n", [LAPTOP_KEY, OLD_KEY, 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDuZOxXIKQkqqdNISzaRgctuD7uub7joKxZW3UF6wD422Kusmac8Tv9IijfdO2Y+NGU0E1gZZNHWciHYroPKoeo4+Qu/Z9zCh01UELBmfA5XHTNKR3netmqt+2DiZouUIcfRJcA/lVnECZWfRQ1Mfd8RvVqD/fBxQJR3evGpvS2GSy/QLz4OzZtAy/xi8odupxDM1eJktl3AFcezpyJnSYypENSaF4egJI9jxfWnU8j0wCWcuTvROksHW5L6sPVPLnjKUB53sgKIcAsNpPpuWJauW7afFtarMxD6st63PBVHzFMN4RrPYyAgPovF77h7nLC8Rf7KIBBM8XemHK/Ykh0ArLBeZ/lU7dJ6Yx5bJJ8MZT+GojSWSkLjJXnPqxqhW3IBl7xJJocXnsaJfkNio0vI6/3omADrfcAGk/RWILe+3YSQ2+a/6h8OiwAwsAY+4H+2WOGX7gOYkypaLNNLxCPRuf5JeMToI+0/DL77WVqb8/F1iMh5gLJy/eItrBs9Y8=']))
         ->assertOk()
-        ->assertJsonPath('data.isRemovedFromGuest', null);
+        ->assertJsonPath('data.isRemovedFromGuest', null)
+        ->assertJsonPath('data.isAddedToGuest', true);
 
-    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/agent/'));
+    $commands = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/agent/exec'));
+    expect($commands)->toHaveCount(1)
+        // Only the new one, as a whole line.
+        ->and($commands->first()[0]['input-data'])->toStartWith('ssh-rsa ')->not->toContain('laptop');
 });
 
 it('goes back to the default nameservers when a server\'s own are cleared', function () {

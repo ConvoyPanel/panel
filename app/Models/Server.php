@@ -57,6 +57,7 @@ use Illuminate\Support\Str;
  * @property int $bandwidth_emailed_level The highest step its owner was emailed about this month.
  * @property ?int $speed_limit
  * @property ?OveragePenaltyData $overage_penalty
+ * @property ?list<array{change: string, changed_at: string, from: mixed}> $pending_changes What waits for a restart. See PendingRestartService.
  * @property ?int $bandwidth_reset_day
  * @property ?int $vlan_tag
  * @property ?list<string> $host_keys The guest's SSH host keys as its agent last reported them, one `<algorithm> <base64>` line each.
@@ -148,6 +149,7 @@ class Server extends Model
             'bandwidth_emailed_level' => 'integer',
             'backup_size_limit' => 'integer',
             'speed_limit' => 'integer',
+            'pending_changes' => 'array',
             'overage_penalty' => OveragePenaltyCast::class,
             'bandwidth_reset_day' => 'integer',
             'vlan_tag' => 'integer',

@@ -18,7 +18,10 @@ use Illuminate\Validation\ValidationException;
  */
 class ServerHardwareService
 {
-    public function __construct(private ProxmoxConfigClient $config) {}
+    public function __construct(
+        private ProxmoxConfigClient $config,
+        private PendingRestartService $pendingRestart,
+    ) {}
 
     public function get(Server $server): ServerHardwareData
     {
@@ -80,6 +83,8 @@ class ServerHardwareService
 
             throw $e;
         }
+
+        $this->pendingRestart->hardwareChanged($server);
 
         // Kept on the server too, so a rebuild, which makes the guest again from its image,
         // keeps them.

@@ -110,6 +110,9 @@ enum AuditEvent: string
 
     // Sharing a server. Subject is the Server, so the owner sees these in its activity feed --
     // which is the point: a grant handed out months ago should not be invisible.
+    // Something was changed that only counts after a restart. `changes` lists all that waits for it.
+    case SERVER_RESTART_PENDING = 'server.restart.pending';
+
     case SERVER_SUBUSER_ADDED = 'server.subuser.added';
     case SERVER_SUBUSER_UPDATED = 'server.subuser.updated';
     case SERVER_SUBUSER_REMOVED = 'server.subuser.removed';

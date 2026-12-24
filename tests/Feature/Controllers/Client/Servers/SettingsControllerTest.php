@@ -95,7 +95,7 @@ it('can fetch sshkeys', function () {
 });
 
 it('can change server passwords', function () {
-    fakeProxmox();
+    fakeProxmox(['*/agent/*' => Http::response(['data' => null, 'message' => 'VM 104 is not running'], 500)]);
 
     [$user, $_, $server] = createServerModel();
 
@@ -107,9 +107,9 @@ it('can change server passwords', function () {
         ],
     );
 
-    // A guest without Windows gets it from cloud-init at its next boot.
+    // One that is off gets it from cloud-init at its next boot.
     $response->assertOk()->assertJsonPath('data.isApplied', false);
-    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/agent/'));
+    expect(sentCipassword())->toBeTrue();
 });
 
 it('cannot change server passwords without a confirmed identity', function () {

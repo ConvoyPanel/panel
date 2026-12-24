@@ -15,12 +15,14 @@ use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ConnectAddressService;
 use App\Services\Servers\OveragePenaltyResolver;
+use App\Support\OpenApi\Unwrapped;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\LoadRelation;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
+use Spatie\LaravelData\DataCollection;
 use Spatie\LaravelData\Lazy;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 use Spatie\LaravelData\Optional;
@@ -111,6 +113,14 @@ class ServerData extends Data
         public ?int $vlanTag,
         public CarbonImmutable $createdAt,
         /**
+         * What was changed while the server ran and only counts after a restart. Empty when nothing
+         * waits for one.
+         *
+         * @var DataCollection<int, PendingChangeData>
+         */
+        #[Unwrapped]
+        public DataCollection $pendingChanges,
+        /**
          * Whether the account this payload was built for owns the server, and what it may do on
          * it. A sub-user gets the server's own permission list; the owner gets all of them.
          *
@@ -193,6 +203,7 @@ class ServerData extends Data
             ),
             owner: self::viewerIsStaff() && $server->relationLoaded('user') && $server->user !== null
                 ? ServerOwnerData::fromModel($server->user)
+            pendingChanges: PendingChangeData::forServer($server),
                 : new Optional,
             image: Lazy::whenLoaded(
                 'imageDefinition',

@@ -6,6 +6,7 @@ use App\Data\Server\Eloquent\PrimaryAddressesData;
 use App\Data\Server\Proxmox\Config\IpConfigData;
 use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Data\Server\Proxmox\Config\ServerConfigData;
+use App\Enums\Server\PendingChange;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Address;
 use App\Models\Server;
@@ -24,7 +25,10 @@ use function str_contains;
  */
 class CloudinitService
 {
-    public function __construct(private ProxmoxConfigClient $configClient) {}
+    public function __construct(
+        private ProxmoxConfigClient $configClient,
+        private PendingRestartService $pendingRestart,
+    ) {}
 
     /**
      * Sets the guest's name, and the search domain it goes with.
@@ -39,7 +43,10 @@ class CloudinitService
     {
         $searchDomain = str_contains($hostname, '.') ? Str::after($hostname, '.') : null;
 
-        $this->configClient->setServer($server)->modify(function (ServerConfigData $config) use ($hostname, $searchDomain) {
+        $previous = $hostname;
+
+        $this->configClient->setServer($server)->modify(function (ServerConfigData $config) use ($hostname, $searchDomain, &$previous) {
+            $previous = $config->name;
             // Write only what differs.
             $payload = $config->name === $hostname ? [] : ['name' => $hostname];
             $current = $config->cloudinit->searchDomain;
@@ -56,6 +63,10 @@ class CloudinitService
 
             return $payload;
         });
+
+        if ($previous !== $hostname) {
+            $this->pendingRestart->cloudinitChanged($server, PendingChange::HOSTNAME, $previous, $hostname);
+        }
     }
 
     /**
@@ -91,14 +102,23 @@ class CloudinitService
         return array_values($server->node->nameservers ?? []);
     }
 
+    /** @param  list<string>  $nameservers */
     public function setNameservers(Server $server, array $nameservers): void
     {
+        $previous = $this->getNameservers($server);
+
+        if ($previous === $nameservers) {
+            return;
+        }
+
         $payload = [
             ...(count($nameservers) > 0 ? ['nameserver' => implode(' ', $nameservers)] : []),
             ...(count($nameservers) === 0 ? ['delete' => 'nameserver'] : []),
         ];
 
         $this->configClient->setServer($server)->update($payload);
+
+        $this->pendingRestart->cloudinitChanged($server, PendingChange::NAMESERVERS, $previous, $nameservers);
     }
 
     /**
@@ -128,13 +148,26 @@ class CloudinitService
         // already at the target ipconfig (avoids a redundant Configure task).
         $desired = IpConfigData::fromString($payload);
 
-        $this->configClient->setServer($server)->modify(fn (ServerConfigData $config) => $config->networkDevices
-            ->filter(function (NetworkDeviceData $device) use ($config, $desired) {
+        $previous = null;
+
+        $this->configClient->setServer($server)->modify(function (ServerConfigData $config) use ($desired, $payload, &$previous) {
+            $stale = $config->networkDevices->filter(function (NetworkDeviceData $device) use ($config, $desired) {
                 $current = $config->cloudinit->ipConfigs->get($device->id);
 
                 return $current === null || $current->toArray() !== $desired->toArray();
-            })
-            ->mapWithKeys(fn (NetworkDeviceData $device) => ["ipconfig$device->id" => $payload])
-            ->all());
+            });
+
+            $previous = $stale->isEmpty()
+                ? null
+                : $config->cloudinit->ipConfigs->get($stale->first()->id)?->toArray() ?? [];
+
+            return $stale
+                ->mapWithKeys(fn (NetworkDeviceData $device) => ["ipconfig$device->id" => $payload])
+                ->all();
+        });
+
+        if ($previous !== null) {
+            $this->pendingRestart->cloudinitChanged($server, PendingChange::ADDRESSES, $previous, $desired->toArray());
+        }
     }
 }

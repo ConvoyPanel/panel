@@ -13,6 +13,7 @@ use App\Models\ImageVersion;
 use App\Services\Images\OsProfiles;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Proxmox\ProxmoxClient;
+use App\Services\Servers\PendingRestartService;
 use Illuminate\Http\Client\ConnectionException;
 
 class ProxmoxServerClient extends ProxmoxClient
@@ -38,6 +39,11 @@ class ProxmoxServerClient extends ProxmoxClient
         // and it costs one cache write on a request that just paid for a round
         // trip to Proxmox.
         $this->guestStates->observe($this->getServer(), $state->powerState);
+
+        // For the same reason: a restart is over as soon as somebody sees the VM started again.
+        if ($this->getServer()->pending_changes !== null) {
+            app(PendingRestartService::class)->observe($this->getServer(), $state);
+        }
 
         return $state;
     }

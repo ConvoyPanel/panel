@@ -17,6 +17,7 @@ use App\Console\Commands\Node\CheckClusterFirewallsCommand;
 use App\Console\Commands\Node\CheckNodeVersionsCommand;
 use App\Console\Commands\Node\PollNodeStatusesCommand;
 use App\Console\Commands\Node\SyncPortForwardsCommand;
+use App\Console\Commands\Server\CheckPendingChangesCommand;
 use App\Console\Commands\Server\RecordGuestIdentitiesCommand;
 use App\Console\Commands\Server\ResetUsagesCommand;
 use App\Console\Commands\Server\SweepProvisioningRunsCommand;
@@ -118,6 +119,9 @@ Schedule::command(CatchUpNodesCommand::class)->everyFifteenMinutes()->withoutOve
 
 // Each node's Proxmox VE version and the updates its repositories have, for the nodes list.
 Schedule::command(CheckNodeVersionsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
+
+// Servers with changes that wait for a restart, for one nobody has open while it restarts.
+Schedule::command(CheckPendingChangesCommand::class)->everyFiveMinutes()->withoutOverlapping(5);
 
 // Anchors normally push heartbeats, so this only picks up the ones that have gone
 // quiet -- an Anchor that cannot reach the panel but is reachable *from* it would

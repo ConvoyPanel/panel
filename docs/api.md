@@ -274,13 +274,20 @@ A suspended server keeps its `lifecycle` and has `suspendedAt` set.
 
 - **Plan:** `PATCH /servers/{server}/settings/build` takes `cpu`, `memory`, `disk`, `bandwidth_limit`, `speed_limit`,
   `backup_count_limit` and `backup_size_limit`. Send only what changes. CPU and memory apply when the server next
-  starts, and the disk can only grow.
+  starts, and the disk can only grow. `pendingChanges` of the server lists what still waits for that.
 - **Name, hostname, owner, external ID and tags:** `PATCH /servers/{server}`.
 - **Password:** `PUT /servers/{server}/settings/auth` with `{"type": "password", "password": "..."}`. It needs at least
   8 characters from a US keyboard, with an uppercase letter, a lowercase letter, a number and a symbol. `isApplied` in
-  the answer says whether the server already has it. If not, it applies when the server next starts. That is always so
-  on Linux, while a running Windows server gets it at once if its guest agent answers.
+  the answer says whether the server already has it. A running server gets it at once if its guest agent answers. If
+  not, it applies when the server next starts, and `pendingChanges` has `password` until then.
 - **Rebuild:** `POST /servers/{server}/settings/reinstall` erases the system disk and installs an image.
+
+### Changes that wait for a restart
+
+`pendingChanges` of a server lists what was changed while it ran and only counts after a restart, each with `change` and
+`changedAt`. `change` is `password`, `ssh_keys`, `hostname`, `nameservers`, `addresses`, `memory`, `cpu`, `boot_order` or
+`hardware`. A restart from inside the server counts for the first five. The list is empty again within five minutes of the
+restart, or right after it while somebody has the server open in the panel.
 
 ## Suspending and deleting servers
 

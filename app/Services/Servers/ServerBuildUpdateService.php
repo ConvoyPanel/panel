@@ -38,6 +38,7 @@ class ServerBuildUpdateService
         private ServerNetworkService $networkService,
         private VmSyncService $vmSync,
         private ServerBandwidthNotifier $bandwidth,
+        private PendingRestartService $pendingRestart,
     ) {}
 
     /**
@@ -112,6 +113,7 @@ class ServerBuildUpdateService
 
         try {
             $this->vmSync->handle($server);
+            $this->pendingRestart->hardwareChanged($server);
         } catch (RequestException $e) {
             // An install that hasn't made its guest yet reads the settings when it does.
             if ($server->lifecycle === ServerLifecycle::INSTALLING && $this->isNonexistentVMError($e)) {
