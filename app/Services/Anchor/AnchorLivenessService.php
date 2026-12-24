@@ -4,7 +4,6 @@ namespace App\Services\Anchor;
 
 use App\Models\Node;
 use App\Models\Relay;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -48,7 +47,7 @@ class AnchorLivenessService
         $url = rtrim($public, '/').'/api/v1/info';
 
         try {
-            $response = Http::withOptions($anchor->anchorHttpOptions())
+            $response = $anchor->anchorHttp()
                 ->timeout(self::TIMEOUT_SECONDS)
                 ->get($url);
         } catch (\Throwable $exception) {

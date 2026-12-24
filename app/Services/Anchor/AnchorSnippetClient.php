@@ -11,7 +11,6 @@ use App\Support\Anchor\AnchorSnippetProtocol;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -64,7 +63,7 @@ class AnchorSnippetClient
 
         $url = AnchorMigrationProtocol::url((string) $base, AnchorSnippetProtocol::SNIPPET, ['name' => $action['name']]);
 
-        $request = Http::withOptions($node->anchorHttpOptions())
+        $request = $node->anchorHttp()
             ->timeout(AnchorSnippetProtocol::TIMEOUT_SECONDS)
             ->acceptJson()
             ->withToken($this->token($node, $action));

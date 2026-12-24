@@ -764,14 +764,15 @@ it('keeps the known cluster when only the cluster lookup fails', function () {
 
     $clusterId = $this->node->refresh()->cluster_id;
 
-    // The node itself is demonstrably up -- /cluster/resources just answered --
-    // so a failure on the second call must not erase what we already knew.
+    // pveproxy answered /cluster/resources by itself, and pvedaemon, which every
+    // call that changes a server goes through, didn't answer this one.
     $this->clusterStatus = false;
     $this->service->handle($this->node->refresh());
 
     expect($this->node->refresh()->cluster_id)->toBe($clusterId)
         ->and($this->node->cluster->name)->toBe('prod-cluster')
-        ->and($this->node->status)->toBe(NodeStatus::ONLINE);
+        ->and($this->node->status)->toBe(NodeStatus::UNREACHABLE)
+        ->and($this->node->status_code)->toBe(ConnectionErrorCode::PROXMOX_UNREACHABLE);
 });
 
 it('leaves a node unresolved when the certificate lookup fails', function () {

@@ -15,6 +15,7 @@ use App\Services\Auth\OAuthAuthenticationService;
 use App\Services\Auth\OAuthConfigurator;
 use App\Services\Mail\MailConfigurator;
 use App\Services\Mail\MailLogoComposer;
+use App\Services\Nodes\NodeReachability;
 use App\Services\Servers\ConsoleCloser;
 use App\Support\Locales;
 use App\Support\PseudoTranslator;
@@ -59,6 +60,9 @@ class AppServiceProvider extends ServiceProvider
         // Reads the key files once per request or job, and again after a
         // rotation changes them.
         $this->app->scoped(PanelIdentity::class);
+
+        // Every client of one request or job has to share it.
+        $this->app->scoped(NodeReachability::class);
     }
 
     /**

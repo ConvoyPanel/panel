@@ -58,15 +58,24 @@ class ClusterIdentityService
 
     /**
      * The node's scope as the host reports it right now. Falls back to the
-     * previously known scope when the host cannot be asked -- the caller has
-     * already proven the node up, so a failure here is a failure of this
-     * lookup, not of the node.
+     * previously known scope when the host refuses to say, which is a failure
+     * of this lookup and not of the node.
+     *
+     * @throws ConnectionException when Proxmox doesn't answer. The call goes through pvedaemon,
+     *                             like everything that changes a server, so then nothing works.
      */
     public function resolve(Node $node): ?Cluster
     {
         try {
             $status = $this->clusterStatus->setNode($node)->getStatus();
-        } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException) {
+        } catch (ConvoyRequestException $e) {
+            // pveproxy's own codes for a pvedaemon it got no answer from.
+            if ($e->response->status() >= 595 && $e->response->status() <= 599) {
+                throw new ConnectionException($e->getMessage(), previous: $e);
+            }
+
+            return $node->cluster;
+        } catch (GuzzleRequestException) {
             return $node->cluster;
         }
 
