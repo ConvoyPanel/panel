@@ -2,12 +2,12 @@
 
 namespace App\Jobs\Server;
 
+use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Services\Servers\MigrationQueueService;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Queue\Middleware\WithoutOverlapping;
 
 /**
  * Starts the next server of each queue. Queued when one is added and when a
@@ -30,7 +30,7 @@ class StartQueuedMigrationsJob implements ShouldBeUniqueUntilProcessing, ShouldQ
     {
         return [
             new SkipWhileNodeChangesPaused,
-            (new WithoutOverlapping)->dontRelease()->expireAfter($this->timeout + 30),
+            (new ExpiringWithoutOverlapping('queued-migrations', $this->timeout))->dontRelease(),
         ];
     }
 
