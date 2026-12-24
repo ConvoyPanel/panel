@@ -296,6 +296,9 @@ starts the server if it was running before. Both can be sent again without harm.
 fails and the server stays as it was, so send it again later. To suspend a customer with all their servers, use
 `POST /users/{user}/suspend`.
 
+Both fields of a suspension are optional. `reason` is shown to the owner and to your admins, such as "Invoice 1042 is
+unpaid." With `"send_email": true` the owner also gets an email with it. No email is sent otherwise.
+
 `DELETE /servers/{server}` deletes the virtual machine and its disks in the background. The server's `lifecycle` is
 `deleting` until then, and afterward the server answers 404. If the deletion fails, it's `deletion_failed`. A user can
 only be deleted once they have no servers.
@@ -303,8 +306,12 @@ only be deleted once they have no servers.
 ## Traffic
 
 Each server in `GET /servers` has `bandwidthUsage`, `bandwidthLimit` and `bandwidthResetDay`. The usage is what was used
-since the quota last started over, which happens on that day of the month. Earlier months aren't kept, so read the usage
-before the reset if you bill for it.
+since the quota last started over, which happens on that day of the month, next at `bandwidthResetsAt`. Earlier months
+aren't kept, so read the usage before the reset if you bill for it. `effectiveOveragePenalty` is what happens at the
+limit: `throttle` with a `rate` in bytes a second, or `disconnect`.
+
+Convoy emails the owner when a server has used 80% of its bandwidth and when it has used all of it, once each until the
+quota starts over. If your own system sends these emails, turn them off under **Settings > Bandwidth**.
 
 ## Signing a customer in
 

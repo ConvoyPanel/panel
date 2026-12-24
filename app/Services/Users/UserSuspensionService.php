@@ -32,7 +32,7 @@ class UserSuspensionService
     /**
      * @return list<Server> The servers that couldn't be suspended.
      */
-    public function suspend(User $user): array
+    public function suspend(User $user, ?User $by = null): array
     {
         if (! $user->isSuspended()) {
             $user->forceFill(['suspended_at' => now(), 'remember_token' => Str::random(60)])->save();
@@ -44,7 +44,7 @@ class UserSuspensionService
 
         foreach ($user->servers()->whereNull('suspended_at')->get() as $server) {
             try {
-                $this->servers->toggle($server, SuspensionAction::SUSPEND);
+                $this->servers->toggle($server, SuspensionAction::SUSPEND, by: $by);
                 $server->forceFill(['is_suspended_with_owner' => true])->save();
             } catch (Throwable) {
                 $failed[] = $server;

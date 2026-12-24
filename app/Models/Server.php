@@ -40,6 +40,9 @@ use Illuminate\Support\Str;
  * @property list<string> $proxmox_tags The ones of these Convoy put on the guest in Proxmox.
  * @property bool $proxmox_tags_pending The guest in Proxmox doesn't have the latest tags yet.
  * @property ?CarbonImmutable $suspended_at
+ * @property ?string $suspension_reason Shown to the owner.
+ * @property ?int $suspended_by The admin who suspended it. Null for an integration, or when they are gone.
+ * @property-read ?User $suspendedBy
  * @property ?bool $is_started_on_unsuspend
  * @property bool $is_suspended_with_owner
  * @property ?array<string, string|int> $hardware_overrides Proxmox config an operator set after the build. Suspended because its owner's account was, not on its own.
@@ -54,10 +57,10 @@ use Illuminate\Support\Str;
  * @property int $backup_size_limit
  * @property int $bandwidth_limit
  * @property int $bandwidth_level The step its usage was in when last recorded: 0, 80 or 100. See ServerBandwidthNotifier.
+ * @property ?list<array{change: string, changed_at: string, from: mixed}> $pending_changes What waits for a restart. See PendingRestartService.
  * @property int $bandwidth_emailed_level The highest step its owner was emailed about this month.
  * @property ?int $speed_limit
  * @property ?OveragePenaltyData $overage_penalty
- * @property ?list<array{change: string, changed_at: string, from: mixed}> $pending_changes What waits for a restart. See PendingRestartService.
  * @property ?int $bandwidth_reset_day
  * @property ?int $vlan_tag
  * @property ?list<string> $host_keys The guest's SSH host keys as its agent last reported them, one `<algorithm> <base64>` line each.
@@ -146,10 +149,10 @@ class Server extends Model
             'bandwidth_usage' => 'integer',
             'bandwidth_limit' => 'integer',
             'bandwidth_level' => 'integer',
+            'pending_changes' => 'array',
             'bandwidth_emailed_level' => 'integer',
             'backup_size_limit' => 'integer',
             'speed_limit' => 'integer',
-            'pending_changes' => 'array',
             'overage_penalty' => OveragePenaltyCast::class,
             'bandwidth_reset_day' => 'integer',
             'vlan_tag' => 'integer',
@@ -277,6 +280,14 @@ class Server extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function suspendedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'suspended_by');
     }
 
     /**

@@ -23,7 +23,7 @@ final class ReferenceCatalog
         'PATCH /servers/{server}' => ['Update a server', 'Changes its name, hostname, owner, external ID or tags. Its size is changed with `PATCH /servers/{server}/settings/build`.'],
         'DELETE /servers/{server}' => ['Delete a server', 'Deletes the virtual machine and its disks in the background. With `no_purge`, only the record in Convoy is deleted and the virtual machine stays in Proxmox.'],
         'PATCH /servers/{server}/settings/build' => ['Change a server\'s size and limits', 'Only the fields you send change. CPU and memory apply when the server next starts. The disk can only grow.'],
-        'POST /servers/{server}/settings/suspend' => ['Suspend a server', 'Stops the server and keeps its owner from starting or opening it.'],
+        'POST /servers/{server}/settings/suspend' => ['Suspend a server', 'Stops the server and keeps its owner from starting or opening it. For a server that is suspended already it changes the reason.'],
         'POST /servers/{server}/settings/unsuspend' => ['Unsuspend a server'],
         'POST /servers/{server}/settings/reinstall' => ['Rebuild a server', 'Erases the system disk and installs the image you choose. Follow it like a new server, with `GET /servers/{server}/deployment`.'],
         'POST /servers/{server}/settings/rename' => ['Change a server\'s name and hostname'],
@@ -270,6 +270,8 @@ final class ReferenceCatalog
 
         'UpdateGeneralInfoRequest.external_id' => 'The ID your own system uses for this server. Has to be unique.',
         'UpdateGeneralInfoRequest.tags' => 'Replaces the whole list.',
+        'SuspendServerRequest.reason' => 'Shown to the owner, and in the email.',
+        'SuspendServerRequest.send_email' => 'Whether the owner gets an email about it. No by default.',
         'UpdateBuildRequest.cpu' => 'Cores.',
         'UpdateBuildRequest.memory' => 'Bytes.',
         'UpdateBuildRequest.disk' => 'Bytes, in whole GiB. It can only grow.',

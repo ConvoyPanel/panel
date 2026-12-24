@@ -60,6 +60,8 @@ class ServerData extends Data
          * a server is usable have to check both.
          */
         public ?CarbonImmutable $suspendedAt,
+        /** What the owner was told about why. Null when no reason was given, and for anyone the server is shared with. */
+        public ?string $suspensionReason,
         /**
          * When this server was flagged for a human, why, and the values the
          * frontend words the reason with (see ServerFlagReason). Admin-only:
@@ -110,8 +112,6 @@ class ServerData extends Data
         public ?OveragePenaltyData $overagePenalty,
         /** What happens when its bandwidth is used up: its own setting, or else its node's or the panel's. */
         public OveragePenaltyData $effectiveOveragePenalty,
-        public ?int $vlanTag,
-        public CarbonImmutable $createdAt,
         /**
          * What was changed while the server ran and only counts after a restart. Empty when nothing
          * waits for one.
@@ -120,6 +120,8 @@ class ServerData extends Data
          */
         #[Unwrapped]
         public DataCollection $pendingChanges,
+        public ?int $vlanTag,
+        public CarbonImmutable $createdAt,
         /**
          * Whether the account this payload was built for owns the server, and what it may do on
          * it. A sub-user gets the server's own permission list; the owner gets all of them.
@@ -140,6 +142,11 @@ class ServerData extends Data
          * viewing a server shared with them is never told whose account it is.
          */
         public Optional|ServerOwnerData $owner = new Optional,
+        /**
+         * The name of the admin who suspended it, null for an integration. Staff only, and only
+         * on a single server that is suspended.
+         */
+        public Optional|string|null $suspendedBy = new Optional,
         /**
          * The image it was last installed from, where the caller loaded `imageDefinition.group`.
          * Null when nothing is on record: a server imported as it was, or one older than the
@@ -174,6 +181,9 @@ class ServerData extends Data
             description: $server->description,
             lifecycle: self::lifecycleFor($server),
             suspendedAt: $server->suspended_at,
+            suspensionReason: self::viewerIsStaff() || $viewer?->id === $server->user_id
+                ? $server->suspension_reason
+                : null,
             flaggedAt: self::viewerIsStaff() ? $server->flagged_at : null,
             flagReason: self::viewerIsStaff() ? $server->flag_reason : null,
             flagProperties: self::viewerIsStaff() ? $server->flag_properties : null,
@@ -193,6 +203,7 @@ class ServerData extends Data
             speedLimit: $server->speed_limit,
             overagePenalty: $server->overage_penalty,
             effectiveOveragePenalty: app(OveragePenaltyResolver::class)->for($server),
+            pendingChanges: PendingChangeData::forServer($server),
             vlanTag: $server->vlan_tag,
             createdAt: CarbonImmutable::parse($server->created_at),
             isOwner: $viewer !== null && $viewer->id === $server->user_id,
@@ -203,7 +214,9 @@ class ServerData extends Data
             ),
             owner: self::viewerIsStaff() && $server->relationLoaded('user') && $server->user !== null
                 ? ServerOwnerData::fromModel($server->user)
-            pendingChanges: PendingChangeData::forServer($server),
+                : new Optional,
+            suspendedBy: self::viewerIsStaff() && $server->isSuspended() && $server->relationLoaded('suspendedBy')
+                ? $server->suspendedBy?->name
                 : new Optional,
             image: Lazy::whenLoaded(
                 'imageDefinition',
