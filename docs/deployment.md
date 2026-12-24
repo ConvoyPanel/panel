@@ -215,11 +215,11 @@ left alone.
 `CONVOY_VERSION` in `/opt/convoy/.env` sets which releases `convoy upgrade`
 moves to:
 
-| `CONVOY_VERSION` | `convoy upgrade` moves to |
-| --- | --- |
+| `CONVOY_VERSION`                | `convoy upgrade` moves to                                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------- |
 | `6` (what the installer writes) | the newest 6.x release, never 7.0. Until 6.0.0 is out, the newest 6.x alpha or beta |
-| `6.1` | the newest 6.1.x release |
-| `6.0.1` | nothing: that release only |
+| `6.1`                           | the newest 6.1.x release                                                            |
+| `6.0.1`                         | nothing: that release only                                                          |
 
 A new major is never a routine upgrade. To move to one, read its upgrade notes,
 set `CONVOY_VERSION` to its number and run `convoy upgrade`. The installer takes
@@ -264,14 +264,14 @@ moves to 5.x first, with 5.x's `convoy import-v4`.
 
 ## What is actually running
 
-| Service | What it does |
-| --- | --- |
-| `web` | Serves the panel. FrankenPHP (Caddy + PHP in one process), which also terminates TLS. |
-| `worker` | Horizon. Every Proxmox action is a queued job, so nothing works without this. |
+| Service     | What it does                                                                                                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web`       | Serves the panel. FrankenPHP (Caddy + PHP in one process), which also terminates TLS.                                                                |
+| `worker`    | Horizon. Every Proxmox action is a queued job, so nothing works without this.                                                                        |
 | `scheduler` | `schedule:work`. Runs the entries in `routes/console.php`, including the per-minute node and Anchor liveness polls that drive the status indicators. |
-| `postgres` | Bundled database. |
-| `redis` | Bundled Redis, used for the queue, cache and sessions. |
-| `relay` | The bundled Anchor relay. Browsers open server consoles through it at `https://<panel>/relay`, so consoles work without opening a port on any node. |
+| `postgres`  | Bundled database.                                                                                                                                    |
+| `redis`     | Bundled Redis, used for the queue, cache and sessions.                                                                                               |
+| `relay`     | The bundled Anchor relay. Browsers open server consoles through it at `https://<panel>/relay`, so consoles work without opening a port on any node.  |
 
 The first three are the same image with different commands. All application
 configuration lives in `/opt/convoy/.env` and is read by all three.
@@ -520,7 +520,7 @@ one, back it up with your provider's tooling.
 `convoy backup` writes a gzipped `pg_dump` to `/opt/convoy/backups`, and next
 to it the [panel key](#the-panel-key) as `convoy-<time>.identity.key` (and
 `convoy-<time>.identity.next.key` during a rotation). It is run automatically
-before every upgrade. It is *not* run on a schedule — put it in cron if you
+before every upgrade. It is _not_ run on a schedule — put it in cron if you
 want that:
 
 ```
@@ -563,6 +563,17 @@ convoy up
 
 Clearing Redis drops queued jobs, cached settings and sessions that belong to the
 replaced database, so everyone signs in again.
+
+Then, before anybody creates a server:
+
+1. Import the servers created since the backup, under **Servers > Import**. A
+   node's page says how many of its VMs aren't in Convoy. An imported server
+   comes back without its backups, port forwards and external ID.
+2. Restore or delete the servers whose VM is gone. Within a few minutes the
+   dashboard lists them under **Needs attention**.
+
+Convoy doesn't give a new server an address that a VM outside Convoy has in its
+cloud-init settings. It can't see an address that was only set inside the VM.
 
 #### On a new machine
 
