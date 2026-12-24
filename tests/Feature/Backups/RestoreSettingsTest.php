@@ -11,6 +11,7 @@ use App\Exceptions\Service\Backup\BackupArchiveMissingException;
 use App\Exceptions\Service\Server\ServerStillRunningException;
 use App\Jobs\Server\ApplyRestoredSettingsJob;
 use App\Jobs\Server\CompleteDeploymentJob;
+use App\Jobs\Server\FindRestoreTaskJob;
 use App\Jobs\Server\MonitorBackupRestorationJob;
 use App\Jobs\Server\SendPowerCommandJob;
 use App\Jobs\Server\ShutDownForRestoreJob;
@@ -25,6 +26,7 @@ use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Support\Backups\BackupContents;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
@@ -84,6 +86,15 @@ function requestRestore(array $payload = [])
 {
     return test()->actingAs(test()->user)
         ->postJson('/api/client/servers/'.test()->server->uuid.'/backups/'.test()->backup->uuid.'/restore', $payload);
+}
+
+/** Runs the last job of a kind that was queued, the way a worker would. */
+function runRestoreJob(string $class): object
+{
+    $job = Queue::pushed($class)->last()->withFakeQueueInteractions();
+    app()->call([$job, 'handle']);
+
+    return $job;
 }
 
 /** Asks for the restore and runs the jobs behind it to the end. */
@@ -504,12 +515,7 @@ describe('a running server', function () {
         ))->fake();
         $this->guest->isRunning = true;
 
-        $this->run = function (string $class) {
-            $job = Queue::pushed($class)->last()->withFakeQueueInteractions();
-            app()->call([$job, 'handle']);
-
-            return $job;
-        };
+        $this->run = runRestoreJob(...);
         $this->powerCalls = fn () => array_values(array_filter($this->guest->calls, fn (string $call) => str_contains($call, 'status/')));
         $this->steps = fn () => $this->server->deployments()->sole()->steps()->orderBy('sequence')->get()
             ->map(fn (DeploymentStep $step) => [$step->name, $step->status->value])->all();
@@ -638,6 +644,202 @@ describe('a running server', function () {
 
         requestRestore(['shut_down' => true])->assertForbidden();
         requestRestore()->assertConflict();
+    });
+});
+
+describe('a restore whose request is not answered', function () {
+    beforeEach(function () {
+        secondaryDisk($this->server, 'scsi1', 10, now()->subHour());
+        $this->guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=10G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'cores' => 8],
+        ))->fake();
+        $this->look = fn () => runRestoreJob(FindRestoreTaskJob::class);
+        $this->restoresAsked = fn () => count(array_filter($this->guest->calls, fn (string $call) => str_ends_with($call, '/qemu')));
+    });
+
+    it('is followed when Proxmox started it all the same', function () {
+        $this->guest->startsUnanswered = true;
+
+        requestRestore()->assertNoContent();
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP);
+        Queue::assertNotPushed(MonitorBackupRestorationJob::class);
+
+        ($this->look)()->assertNotReleased();
+        runRestoreJob(MonitorBackupRestorationJob::class);
+        runRestoreJob(ApplyRestoredSettingsJob::class);
+
+        expect($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBeNull()
+            ->and($this->guest->config['cores'])->toBe(2)
+            ->and($this->guest->disks()['scsi1'])->toBe('local-lvm:vm-100-disk-1,size=10G')
+            ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::COMPLETED);
+    });
+
+    it('is given up when Proxmox has not started it after two minutes', function () {
+        // An earlier one isn't mistaken for it.
+        restoreToTheEnd();
+        $this->travel(1)->minutes();
+        $this->guest->startsUnanswered = false;
+
+        requestRestore()->assertNoContent();
+        ($this->look)()->assertReleased(10);
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP);
+
+        $this->travel(2)->minutes();
+        ($this->look)()->assertNotReleased();
+
+        expect($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBeNull()
+            ->and($this->guest->disks()['scsi1'])->toBe('local-lvm:vm-100-disk-1,size=10G')
+            // It was off before.
+            ->and($this->guest->calls)->not->toContain('POST status/start')
+            ->and(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_RESTORE_FAILED)->count())->toBe(1);
+
+        $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+            ->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.steps.data.0.errorReason', "Convoy couldn't reach the server's node. Nothing was restored.");
+    });
+
+    it('keeps the server closed for as long as the node cannot say', function () {
+        $this->guest->startsUnanswered = true;
+        requestRestore()->assertNoContent();
+
+        $this->guest->isAway = true;
+        $this->travel(3)->hours();
+        ($this->look)()->assertReleased(30);
+
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
+            ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::RUNNING);
+
+        $this->guest->isAway = false;
+        ($this->look)()->assertNotReleased();
+        Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job) => $job->upid === 'UPID:node:restore:1');
+    });
+
+    it('is not asked for again when the server was shut down for it', function (bool $starts) {
+        $this->guest->isRunning = true;
+        $this->guest->startsUnanswered = $starts;
+        requestRestore(['shut_down' => true])->assertNoContent();
+
+        runRestoreJob(ShutDownForRestoreJob::class)->assertNotFailed();
+        $job = runRestoreJob(ShutDownForRestoreJob::class)->assertNotFailed();
+        // The worker was killed too often, for example.
+        $job->failed(new RuntimeException('attempted too many times'));
+
+        expect(($this->restoresAsked)())->toBe(1)
+            ->and($this->guest->isRunning)->toBeFalse()
+            ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP);
+
+        $this->travel(2)->minutes();
+        ($this->look)()->assertNotReleased();
+
+        // One that wasn't started leaves the server as it was, so it runs again.
+        expect($this->guest->isRunning)->toBe(! $starts)
+            ->and($this->server->fresh()->lifecycle)->toBe($starts ? ServerLifecycle::RESTORING_BACKUP : ServerLifecycle::READY);
+    })->with(['started' => true, 'not started' => false]);
+});
+
+describe('a restore whose job was lost', function () {
+    beforeEach(function () {
+        $this->guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'cores' => 8],
+        ))->fake();
+        // Redis lost its data, and the locks of the jobs with it.
+        $this->loseJobs = function () {
+            Queue::fake();
+            Cache::flush();
+        };
+        $this->resume = fn () => $this->artisan('maintenance:resume-lost-restores')->assertSuccessful();
+    });
+
+    it('is taken on from every step', function () {
+        $this->guest->isRunning = true;
+        requestRestore(['shut_down' => true])->assertNoContent();
+
+        // Its job is still there, or may be on its way.
+        ($this->resume)();
+        $this->travel(6)->minutes();
+        ($this->resume)();
+        Queue::assertPushedTimes(ShutDownForRestoreJob::class, 1);
+
+        foreach ([ShutDownForRestoreJob::class, MonitorBackupRestorationJob::class, ApplyRestoredSettingsJob::class] as $class) {
+            ($this->loseJobs)();
+            ($this->resume)();
+            runRestoreJob($class);
+        }
+
+        // Only the start is left, which gets a while before it counts as lost.
+        ($this->loseJobs)();
+        ($this->resume)();
+        Queue::assertNothingPushed();
+        $this->travel(16)->minutes();
+        ($this->resume)();
+        runRestoreJob(ApplyRestoredSettingsJob::class);
+        runRestoreJob(SendPowerCommandJob::class);
+        app()->call([new CompleteDeploymentJob($this->server->deployments()->sole()), 'handle']);
+
+        expect($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBeNull()
+            ->and($this->guest->config['cores'])->toBe(2)
+            ->and($this->guest->isRunning)->toBeTrue();
+
+        Queue::fake();
+        ($this->resume)();
+        Queue::assertNothingPushed();
+    });
+
+    it('is followed again by the job that started it', function () {
+        $this->guest->isRunning = true;
+        requestRestore(['shut_down' => true])->assertNoContent();
+        runRestoreJob(ShutDownForRestoreJob::class);
+        $job = Queue::pushed(ShutDownForRestoreJob::class)->last();
+
+        // The worker was killed between the two.
+        ($this->loseJobs)();
+        app()->call([$job, 'handle']);
+
+        Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job) => $job->upid === 'UPID:node:restore:1');
+    });
+
+    it('is seen to its end only once', function () {
+        requestRestore()->assertNoContent();
+        runRestoreJob(MonitorBackupRestorationJob::class);
+        Cache::flush();
+        runRestoreJob(MonitorBackupRestorationJob::class);
+
+        Queue::assertPushedTimes(ApplyRestoredSettingsJob::class, 1);
+    });
+
+    it('leaves a server that cannot be started when it is given up after a day', function (bool $isAnswered) {
+        $this->guest->startsUnanswered = $isAnswered ? null : true;
+        requestRestore()->assertNoContent();
+        $this->travel(2)->days();
+
+        $this->artisan('maintenance:prune-deployments', ['--stuck-age' => 1440, '--retention-period' => 0])->assertSuccessful();
+
+        expect($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBe(ServerFlagReason::RESTORE_INCOMPLETE);
+        $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+            ->assertJsonPath('data.steps.data.0.errorReason', "The node didn't finish in time. The server's disks may have been changed.");
+    })->with(['followed' => true, 'never found' => false]);
+
+    it('leaves a server alone that was never restored', function () {
+        $this->guest->isRunning = true;
+        $this->guest->shutsDown = false;
+        requestRestore(['shut_down' => true])->assertNoContent();
+        $this->travel(2)->days();
+
+        $this->artisan('maintenance:prune-deployments', ['--stuck-age' => 1440, '--retention-period' => 0])->assertSuccessful();
+
+        expect($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBeNull();
     });
 });
 

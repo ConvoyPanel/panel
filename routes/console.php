@@ -11,6 +11,7 @@ use App\Console\Commands\Maintenance\PruneImageUploadsCommand;
 use App\Console\Commands\Maintenance\PruneOrphanedBackupsCommand;
 use App\Console\Commands\Maintenance\PruneUsersCommand;
 use App\Console\Commands\Maintenance\ResumeLostBackupsCommand;
+use App\Console\Commands\Maintenance\ResumeLostRestoresCommand;
 use App\Console\Commands\Maintenance\UndoLostMigrationsCommand;
 use App\Console\Commands\Node\CatchUpNodesCommand;
 use App\Console\Commands\Node\CheckClusterFirewallsCommand;
@@ -84,6 +85,9 @@ Schedule::command(UndoLostMigrationsCommand::class)->everyFiveMinutes()->without
 
 // The same for backups, which go on in Proxmox without their job.
 Schedule::command(ResumeLostBackupsCommand::class)->everyFiveMinutes()->withoutOverlapping(5)->skip($nodeChangesPaused);
+
+// And for restores, whose servers stay closed until somebody sees them through.
+Schedule::command(ResumeLostRestoresCommand::class)->everyFiveMinutes()->withoutOverlapping(5)->skip($nodeChangesPaused);
 
 // Servers that move one after another: one that was busy at its turn, or whose node was away.
 Schedule::job(new StartQueuedMigrationsJob)->everyMinute()

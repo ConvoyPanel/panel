@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Server;
 
+use App\Console\Commands\Maintenance\ResumeLostRestoresCommand;
 use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
 use App\Enums\Audit\AuditEvent;
@@ -23,6 +24,7 @@ use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Servers\SendServerPowerCommand;
 use App\Support\Backups\RestorePlan;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\Attributes\WithoutRelations;
@@ -41,7 +43,7 @@ use Throwable;
  * settings back. After one that failed the server is ready again, so it can be
  * restored again or rebuilt, and its activity has an entry.
  */
-class MonitorBackupRestorationJob implements ShouldQueue
+class MonitorBackupRestorationJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -50,6 +52,9 @@ class MonitorBackupRestorationJob implements ShouldQueue
 
     /** Long enough to put disks back after a restore that failed. */
     public int $timeout = 120;
+
+    /** As long as it may run. {@see ResumeLostRestoresCommand} queues it again once its lock is gone. */
+    public int $uniqueFor = 86400;
 
     /**
      * The backup being restored, for the activity entry when it fails. Not
@@ -72,6 +77,11 @@ class MonitorBackupRestorationJob implements ShouldQueue
         $this->backupId = $backupId;
     }
 
+    public function uniqueId(): string
+    {
+        return "{$this->server->id}:{$this->upid}";
+    }
+
     public function middleware(): array
     {
         return [new ExpiringWithoutOverlapping((string) $this->server->id, $this->timeout)];
@@ -83,6 +93,13 @@ class MonitorBackupRestorationJob implements ShouldQueue
         RestoredGuestService $guest,
         SendServerPowerCommand $power,
     ): void {
+        $step = $this->step();
+
+        // It was seen to its end before, or was given up on.
+        if ($step?->status->isTerminal()) {
+            return;
+        }
+
         $task = $client->setServer($this->server)->getStatus($this->upid);
 
         if ($task->status === TaskStatus::RUNNING) {
@@ -108,8 +125,6 @@ class MonitorBackupRestorationJob implements ShouldQueue
         $failure = $task->exitStatus instanceof TaskExitStatus
             ? null
             : new RuntimeException('Proxmox could not restore the backup: '.$this->reason($client, $task->exitStatus));
-
-        $step = $this->step();
 
         $context = $step?->deployment->context['restore'] ?? null;
         $plan = is_array($context) ? RestorePlan::fromArray($context) : null;
