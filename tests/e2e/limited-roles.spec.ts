@@ -82,6 +82,17 @@ const paths = async (page: Page) => {
     ].map(path => `/admin${path}`)
 }
 
+const consumer = (name: string, detail: string) => ({
+    id: 1,
+    route_key: '00000000-0000-4000-8000-000000000001',
+    node_id: 1,
+    name,
+    size: 2 ** 30,
+    owner: null,
+    detail,
+    deletable: true,
+})
+
 for (const role of ['support', 'billing', 'network'] as const) {
     test(`${role} opens every admin page without a refusal`, async ({
         page,
@@ -153,3 +164,47 @@ for (const role of ['support', 'billing', 'network'] as const) {
         expect(refused).toEqual([])
     })
 }
+
+test('only a role that manages servers can delete what fills a storage', async ({
+    page,
+    browser,
+}) => {
+    const admin = await browser.newPage({
+        storageState: storageState('superadmin'),
+    })
+    const [storage] = await getData<{ id: number }[]>(
+        admin,
+        '/api/admin/storages'
+    )
+    await signIn(page, 'network')
+
+    for (const [tab, actions] of [
+        [admin, 2],
+        [page, 0],
+    ] as const) {
+        await tab.route(
+            `**/api/admin/storages/${storage.id}/consumers`,
+            route =>
+                route.fulfill({
+                    json: {
+                        data: {
+                            servers: [consumer('E2E Web', 'vmid 104')],
+                            backups: [consumer('E2E Nightly', '2 days ago')],
+                            restorable_backups: 1,
+                            restorable_backup_servers: 1,
+                        },
+                    },
+                })
+        )
+        await tab.goto(`/admin/storage/${storage.id}`)
+
+        const main = tab.getByRole('main')
+        await expect(main.getByText('E2E Web')).toBeVisible()
+        await expect(main.getByText('E2E Nightly')).toBeVisible()
+        await expect(
+            main.getByRole('button', { name: /^(Actions for|Open menu)/ })
+        ).toHaveCount(actions)
+    }
+
+    await admin.close()
+})
