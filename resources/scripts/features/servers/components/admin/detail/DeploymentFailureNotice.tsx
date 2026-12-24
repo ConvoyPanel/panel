@@ -1,13 +1,12 @@
-import {
-    serverDeploymentQuery,
-    useApplyRestoredSettings,
-} from '@/features/servers/admin/api.ts'
+import { serverDeploymentQuery } from '@/features/servers/admin/api.ts'
 import { useDismissMigrationFailure } from '@/features/servers/admin/migration.ts'
+import ApplySettingsButton from '@/features/servers/components/admin/detail/ApplySettingsButton.tsx'
 import { stepFailedLabel } from '@/features/servers/components/client/Status/DeploymentStepRow.tsx'
 import StepFailure from '@/features/servers/components/client/Status/StepFailure.tsx'
+import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import { DeploymentStatus, DeploymentType } from '@/features/servers/types'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
-import { getApiErrorMessage, getApiErrorReason } from '@/utils/http.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -45,11 +44,11 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
     )
 
     const dismissal = useDismissMigrationFailure()
-    const settings = useApplyRestoredSettings()
 
     if (deployment?.status !== DeploymentStatus.Failed) return null
 
     const isMigration = deployment.type === DeploymentType.Migrate
+    const isUnfinishedRestore = server.flagReason === 'restore_incomplete'
 
     if (isMigration && server.lifecycle !== ServerLifecycle.MigrationFailed)
         return null
@@ -78,28 +77,18 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
                     </p>
                 )}
                 <StepFailure step={step} />
+                {isUnfinishedRestore && (
+                    <p>
+                        {describeServerFlag(
+                            'restore_incomplete',
+                            server.flagProperties
+                        )}
+                    </p>
+                )}
             </AlertDescription>
-            {server.flagReason === 'restore_incomplete' && (
+            {isUnfinishedRestore && (
                 <AlertAction>
-                    <Button
-                        variant={'outline'}
-                        size={'sm'}
-                        loading={settings.isPending}
-                        onClick={() =>
-                            settings.mutate(server.uuid, {
-                                onError: e =>
-                                    toast.add({
-                                        title: getApiErrorMessage(
-                                            e,
-                                            t`Couldn't apply the settings`
-                                        ),
-                                        type: 'error',
-                                    }),
-                            })
-                        }
-                    >
-                        <Trans>Apply settings again</Trans>
-                    </Button>
+                    <ApplySettingsButton uuid={server.uuid} />
                 </AlertAction>
             )}
             {isMigration && (

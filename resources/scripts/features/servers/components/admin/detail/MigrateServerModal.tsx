@@ -9,6 +9,7 @@ import {
     useMigrationPlan,
     useMigrationPreview,
 } from '@/features/servers/admin/migration.ts'
+import { describeMigrationBlock } from '@/features/servers/flag-copy.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
@@ -50,6 +51,11 @@ import {
 } from '@/components/ui/ResponsiveDialog'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/Tooltip'
 
 interface Props {
     server: Server
@@ -191,6 +197,9 @@ const MigrateServerModal = ({ server }: Props) => {
         server.lifecycle === ServerLifecycle.RestoringBackup ||
         server.lifecycle === ServerLifecycle.Migrating ||
         server.lifecycle === ServerLifecycle.Deleting
+    const blockedReason = server.isNodeUnreachable
+        ? t`The server's node can't be reached, so nothing can be moved off it.`
+        : describeMigrationBlock(server.flagReason)
     const [acknowledged, setAcknowledged] = useState(false)
     const acknowledgeId = useId()
 
@@ -262,6 +271,29 @@ const MigrateServerModal = ({ server }: Props) => {
             throw e
         }
     })
+
+    if (blockedReason && !open) {
+        return (
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    {/* aria-disabled rather than disabled: a disabled button
+                        gets no pointer events, so the reason would never show. */}
+                    <Button
+                        variant={'outline'}
+                        aria-disabled
+                        className={
+                            'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
+                        }
+                        onClick={event => event.preventDefault()}
+                    >
+                        <IconArrowRight className={'size-4'} />
+                        <Trans>Migrate</Trans>
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>{blockedReason}</TooltipContent>
+            </Tooltip>
+        )
+    }
 
     return (
         <ResponsiveDialog

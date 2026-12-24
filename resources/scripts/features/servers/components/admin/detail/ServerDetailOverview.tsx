@@ -2,6 +2,7 @@ import { useServer } from '@/features/servers/admin/api.ts'
 import DeploymentFailureNotice from '@/features/servers/components/admin/detail/DeploymentFailureNotice.tsx'
 import MigrationProgressCard from '@/features/servers/components/admin/detail/MigrationProgressCard.tsx'
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
+import ServerFlagNotice from '@/features/servers/components/admin/detail/ServerFlagNotice.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import SpecificationsCard, {
@@ -10,7 +11,6 @@ import SpecificationsCard, {
 import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
 import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
 import { serverQueries as clientServerQueries } from '@/features/servers/detail/api.ts'
-import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import { isUsable } from '@/features/servers/lifecycle.ts'
 import { serverStateQueries } from '@/features/servers/state/api.ts'
 import { useUser } from '@/features/users/api.ts'
@@ -25,7 +25,6 @@ import { format } from 'date-fns'
 
 import { pollUntilNotFound } from '@/lib/query-client.ts'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import {
     Card,
@@ -49,7 +48,7 @@ type Tone = 'neutral' | 'info' | 'danger'
 const lifecycles: Partial<Record<ServerLifecycle, [MessageDescriptor, Tone]>> =
     {
         [ServerLifecycle.DeferredOsSelection]: [
-            msg`Awaiting OS selection`,
+            msg`Waiting for an OS`,
             'neutral',
         ],
         [ServerLifecycle.Installing]: [msg`Installing`, 'info'],
@@ -174,6 +173,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 />
             )}
 
+            {server && <ServerFlagNotice server={server} />}
             {server && <DeploymentFailureNotice server={server} />}
             {server?.lifecycle === ServerLifecycle.Migrating && (
                 <MigrationProgressCard server={server} />
@@ -195,26 +195,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                     'grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] gap-5'
                 }
             >
-                <SpecificationsCard
-                    rows={server && specifications(server)}
-                    notice={
-                        server?.flagReason && (
-                            <CardContent>
-                                <Alert variant={'warning'}>
-                                    <AlertTitle>
-                                        <Trans>Flagged</Trans>
-                                    </AlertTitle>
-                                    <AlertDescription>
-                                        {describeServerFlag(
-                                            server.flagReason,
-                                            server.flagProperties
-                                        )}
-                                    </AlertDescription>
-                                </Alert>
-                            </CardContent>
-                        )
-                    }
-                />
+                <SpecificationsCard rows={server && specifications(server)} />
                 <Card>
                     <CardHeader>
                         <CardTitle>

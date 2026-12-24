@@ -1,5 +1,6 @@
 import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { preloadServer, useServer } from '@/features/servers/admin/api.ts'
+import NodeUnreachableNotice from '@/features/servers/components/client/Status/NodeUnreachableNotice.tsx'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
 import { msg } from '@lingui/core/macro'
@@ -96,6 +97,9 @@ const ServerLayout = () => {
 
     return (
         <AppLayout routes={nav}>
+            {server?.isNodeUnreachable && (
+                <NodeUnreachableNotice nodeId={server.nodeId} />
+            )}
             <Outlet />
         </AppLayout>
     )
