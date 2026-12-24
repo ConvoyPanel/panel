@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Auth;
 use App\Auth\IdentityConfirmation;
 use App\Auth\PendingOAuthLink;
 use App\Auth\SecondFactorChallenge;
+use App\Enums\Admin\AdminPermission;
 use App\Exceptions\HasErrorCode;
 use App\Exceptions\Http\Auth\OAuthAccountLinkRequiredException;
+use App\Models\Server;
 use App\Models\User;
 use App\Services\Auth\OAuthAuthenticationService;
 use Illuminate\Http\RedirectResponse;
@@ -138,7 +140,15 @@ class OAuthController
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
-        return redirect()->to($intended);
+        return redirect()->to($intended === '/' ? $this->landingPath($user) : $intended);
+    }
+
+    /** The rule of features/auth/landing.ts, for a sign-in that ends here instead of in the SPA. */
+    private function landingPath(User $user): string
+    {
+        return $user->hasAdminPermission(AdminPermission::OVERVIEW_READ) && Server::query()->ownedBy($user)->doesntExist()
+            ? '/admin'
+            : '/';
     }
 
     /**

@@ -1,3 +1,4 @@
+import { useUser } from '@/features/auth/api.ts'
 import { serverQueries } from '@/features/servers/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
@@ -12,6 +13,7 @@ import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
 
 import { Badge } from '@/components/ui/Badge'
+import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
@@ -138,6 +140,7 @@ const columns: ColumnDef<Server>[] = [
 
 const Dashboard = () => {
     const { t } = useLingui()
+    const { data: user } = useUser()
     // The client endpoint filters on the name alone, so that is the column the
     // search box maps to.
     const { queryParams, tableProps } = useDataTable({ searchKey: 'name' })
@@ -152,13 +155,24 @@ const Dashboard = () => {
     )
 
     // No servers at all: the empty state is the page, with no title over it
-    // (Empty board). A client cannot create one, so there is no next action.
+    // (Empty board). A client cannot create one, so only an admin has a next
+    // action.
     if (data && data.pagination.total === 0 && !tableProps.query) {
         return (
             <SimpleEmptyState
                 page
                 illustration={'server'}
                 title={t`No servers`}
+                action={
+                    (user?.adminPermissions?.length ?? 0) > 0 && (
+                        <Link
+                            to='/admin'
+                            className={buttonVariants({ variant: 'outline' })}
+                        >
+                            <Trans>Open admin console</Trans>
+                        </Link>
+                    )
+                }
             />
         )
     }
