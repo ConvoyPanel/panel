@@ -68,10 +68,14 @@ const describeRole = ({ name, isSuperadmin, permissions }: AdminRole) => {
 interface Props {
     /** The account being edited, `'new'` for the create flow, `null` when closed. */
     user: AdminUser | 'new' | null
+    /** What a new account starts with, such as the text a picker was searched for. */
+    initial?: Pick<UserInput, 'name' | 'email'>
     /** The signed-in admin, so the form can refuse to lock them out of their own panel. */
     currentUserId: number | undefined
     close: () => void
     refresh: () => Promise<unknown>
+    /** Called as soon as the account exists, before an invite link is shown. */
+    onCreated?: (user: AdminUser) => void
 }
 
 /**
@@ -79,7 +83,14 @@ interface Props {
  * either way, and only the password differs — a new account has to be given one, an existing
  * account already has one, so a blank box leaves it untouched.
  */
-const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
+const UserFormDialog = ({
+    user,
+    initial,
+    currentUserId,
+    close,
+    refresh,
+    onCreated,
+}: Props) => {
     const { t } = useLingui()
     const current = user === 'new' ? null : user
     const currentName = current?.name
@@ -97,8 +108,8 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
     const form = useForm<UserInput>({
         resolver: zodResolver(current ? updateUserSchema : createUserSchema),
         values: {
-            name: current?.name ?? '',
-            email: current?.email ?? '',
+            name: current?.name ?? initial?.name ?? '',
+            email: current?.email ?? initial?.email ?? '',
             type: current?.type ?? 'standard',
             adminRoleId: current?.adminRole ? String(current.adminRole.id) : '',
             externalId: current?.externalId ?? '',
@@ -162,6 +173,7 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
     const persist = async (data: UserInput) => {
         try {
             const result = await save.mutateAsync(data)
+            if (!current) onCreated?.(result.user)
             await refresh()
 
             // An invited account leaves the dialog open on the link. Closing straight into a
@@ -221,7 +233,12 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form
-                        onSubmit={form.handleSubmit(submit)}
+                        onSubmit={event => {
+                            // Opened from a server's Owner field, this form
+                            // would submit the one it's rendered in as well.
+                            event.stopPropagation()
+                            void form.handleSubmit(submit)(event)
+                        }}
                         className={'contents'}
                     >
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>

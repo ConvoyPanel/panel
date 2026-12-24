@@ -154,6 +154,41 @@ const ImagePicker = () => {
         setActiveUuid(entry.group.uuid)
     }
 
+    const groupsRef = useRef<HTMLDivElement>(null)
+    const imagesRef = useRef<HTMLDivElement>(null)
+
+    /** Enter takes the only match; otherwise it moves into the list, as the arrow does. */
+    const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.nativeEvent.isComposing) return
+        if (event.key !== 'Enter' && event.key !== 'ArrowDown') return
+
+        event.preventDefault()
+
+        const fitting = visible.flatMap(entry =>
+            entry.images
+                .filter(image => !imageNeeds(image, size))
+                .map(image => ({ entry, image }))
+        )
+
+        if (event.key === 'Enter' && search && fitting.length === 1) {
+            pick(fitting[0]!.entry, fitting[0]!.image)
+
+            return
+        }
+
+        // With one group left there is nothing to choose on the left.
+        const pane = visible.length === 1 ? imagesRef : groupsRef
+        const row =
+            pane.current?.querySelector<HTMLButtonElement>(
+                'button[aria-selected=true]:not([aria-disabled=true])'
+            ) ??
+            pane.current?.querySelector<HTMLButtonElement>(
+                'button:not([aria-disabled=true])'
+            )
+
+        row?.focus()
+    }
+
     return (
         <FormField
             name={'imageUuid'}
@@ -218,6 +253,7 @@ const ImagePicker = () => {
                                 ref={searchRef}
                                 value={query}
                                 onChange={event => setQuery(event.target.value)}
+                                onKeyDown={onSearchKeyDown}
                                 placeholder={t`Search images`}
                                 aria-label={t`Search images`}
                             />
@@ -227,6 +263,7 @@ const ImagePicker = () => {
                                 }
                             >
                                 <PopoverBody
+                                    ref={groupsRef}
                                     role={'listbox'}
                                     aria-label={t`Image groups`}
                                     onKeyDown={moveFocus}
@@ -310,6 +347,7 @@ const ImagePicker = () => {
                                     )}
                                 </PopoverBody>
                                 <PopoverBody
+                                    ref={imagesRef}
                                     role={'listbox'}
                                     aria-label={active?.group.name ?? t`Images`}
                                     onKeyDown={event => {
