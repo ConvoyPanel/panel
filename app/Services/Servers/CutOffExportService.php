@@ -5,8 +5,10 @@ namespace App\Services\Servers;
 use App\Data\Cluster\ServerResourceData;
 use App\Data\Server\Proxmox\Activity\TaskData;
 use App\Enums\Activity\TaskStatus;
+use App\Enums\Server\CutOffExport;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\PowerCommand;
+use App\Enums\Server\PowerState;
 use App\Enums\Server\ProxmoxLock;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ServerMigrationTransfer;
@@ -45,13 +47,13 @@ class CutOffExportService
     }
 
     /**
-     * Whether the guest is free of it. If not, this does the next thing about it and wants to be
-     * asked again in a few seconds.
+     * Does the next thing about it, and says how the guest is. Until it's cleared, this wants to
+     * be asked again.
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function isCleared(ServerMigrationTransfer $transfer): bool
+    public function clear(ServerMigrationTransfer $transfer): CutOffExport
     {
         $node = $transfer->sourceNode;
         $status = $this->guests->getGuestStatus($node, $transfer->source_vmid);
@@ -60,9 +62,9 @@ class CutOffExportService
         $isHeldPaused = ($status['qmpstatus'] ?? null) === 'prelaunch';
 
         if (! $isLocked && ! $isHeldPaused) {
-            $this->explain($transfer, null);
+            $this->explain($transfer, isLocked: false);
 
-            return true;
+            return CutOffExport::CLEARED;
         }
 
         if ($transfer->export_lost_at === null) {
@@ -70,19 +72,17 @@ class CutOffExportService
         }
 
         if ($transfer->export_lost_at->gt(now()->subSeconds(self::ANCHOR_SECONDS))) {
-            return false;
+            return CutOffExport::WAITING;
         }
 
         if ($this->isInUse($transfer)) {
-            $this->explain($transfer, $isLocked ? sprintf(
-                $isHeldPaused && $transfer->was_running
-                    ? 'Start the server to resume it, then run `qm unlock %d` on %s.'
-                    : 'Run `qm unlock %d` on %s.',
-                $transfer->source_vmid,
-                $node->name,
-            ) : null);
+            $this->explain($transfer, $isLocked);
 
-            return false;
+            return match (true) {
+                $isLocked && $isHeldPaused => CutOffExport::PAUSED,
+                $isLocked && ($status['status'] ?? null) === PowerState::RUNNING->value => CutOffExport::RUNNING,
+                default => CutOffExport::WAITING,
+            };
         }
 
         // The unlocking isn't a call to the VM, so nothing else checks whose it is.
@@ -91,19 +91,19 @@ class CutOffExportService
         if ($isLocked) {
             $this->guests->clearBackupLocks($node, $transfer->source_vmid);
 
-            return false;
+            return CutOffExport::WAITING;
         }
 
         $this->power->setServer($transfer->server)->send(PowerCommand::KILL);
 
-        return false;
+        return CutOffExport::WAITING;
     }
 
     /**
      * Says at the step that failed the move that the guest is still locked, and what an
-     * administrator can do. Null takes that away again.
+     * administrator can do, or takes that away again.
      */
-    private function explain(ServerMigrationTransfer $transfer, ?string $remedy): void
+    private function explain(ServerMigrationTransfer $transfer, bool $isLocked): void
     {
         $step = $transfer->deployment->steps()->firstWhere('status', DeploymentStatus::FAILED);
 
@@ -111,12 +111,15 @@ class CutOffExportService
             return;
         }
 
-        $locked = sprintf('VM %d is still locked by the export.', $transfer->source_vmid);
-        $reason = trim(Str::before((string) $step->error_message, $locked));
+        $notice = sprintf(
+            "VM %1\$d is still locked by the export, so it can't be shut down, backed up or moved. `qm unlock %1\$d` on %2\$s removes the lock.",
+            $transfer->source_vmid,
+            $transfer->sourceNode->name,
+        );
+        $reason = trim(Str::before((string) $step->error_message, $notice));
 
-        if ($remedy !== null) {
-            $added = "{$locked} {$remedy}";
-            $reason = trim(Str::limit($reason, FailureReason::MAX_LENGTH - mb_strlen($added) - 2, '…')." {$added}");
+        if ($isLocked) {
+            $reason = trim(Str::limit($reason, FailureReason::MAX_LENGTH - mb_strlen($notice) - 2, '…')." {$notice}");
         }
 
         $step->update(['error_message' => $reason === '' ? null : $reason]);

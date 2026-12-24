@@ -2009,6 +2009,11 @@ describe('an export that was cut off', function () {
 
                 return Http::response(['data' => 'UPID:startall']);
             },
+            '*/qemu/150/status/start' => function () use ($guest) {
+                [$guest->status, $guest->qmpstatus] = ['running', 'running'];
+
+                return Http::response(['data' => 'UPID:start']);
+            },
             '*/qemu/150/status/stop' => function () use ($guest) {
                 [$guest->status, $guest->qmpstatus] = ['stopped', 'stopped'];
 
@@ -2072,7 +2077,7 @@ describe('an export that was cut off', function () {
         'another guest has one' => [fn (object $guest) => $guest->others = [151]],
     ])->throws(RuntimeException::class, 'Anchor on pve1 was restarted while it exported the guest.');
 
-    it('says that the server is still locked, and what to do, until it no longer is', function () {
+    it('starts a server again that somebody else\'s lock keeps it from unlocking, and says what to do', function () {
         $this->guest->others = [151];
         $this->step->markFailed(new RuntimeException('Anchor on pve1 was restarted while it exported the guest.'));
         $message = fn () => $this->step->fresh()->error_message;
@@ -2083,17 +2088,35 @@ describe('an export that was cut off', function () {
         $this->travel(61)->seconds();
         ($this->putBack)();
         ($this->putBack)();
-        expect($message())->toBe('Anchor on pve1 was restarted while it exported the guest. VM 150 is still locked by the export. Start the server to resume it, then run `qm unlock 150` on pve1.')
-            ->and(($this->sent)())->toBe([]);
+        expect($message())->toBe("Anchor on pve1 was restarted while it exported the guest. VM 150 is still locked by the export, so it can't be shut down, backed up or moved. `qm unlock 150` on pve1 removes the lock.")
+            ->and(($this->sent)())->toBe(['start']);
 
-        $this->guest->qmpstatus = 'running';
+        // Its owner shuts it down in the guest, and then the lock goes.
+        [$this->guest->status, $this->guest->qmpstatus, $this->guest->lock] = ['stopped', 'stopped', null];
         ($this->putBack)();
-        expect($message())->toBe('Anchor on pve1 was restarted while it exported the guest. VM 150 is still locked by the export. Run `qm unlock 150` on pve1.');
-
-        $this->guest->lock = null;
-        ($this->putBack)();
-        expect($message())->toBe('Anchor on pve1 was restarted while it exported the guest.');
+        expect($message())->toBe('Anchor on pve1 was restarted while it exported the guest.')
+            ->and(($this->sent)())->toBe(['start']);
     });
+
+    it('leaves a server locked that isn\'t its to start', function (Closure $change) {
+        $this->guest->others = [151];
+        $change($this);
+        $this->travel(61)->seconds();
+        ($this->putBack)();
+
+        expect(($this->sent)())->toBe([])
+            ->and($this->guest->lock)->toBe('backup');
+    })->with([
+        'it was off' => [fn (object $test) => $test->transfer->update(['was_running' => false])],
+        'it is off, which the lock keeps it' => [fn (object $test) => $test->guest->status = $test->guest->qmpstatus = 'stopped'],
+        'it is suspended by now' => [fn (object $test) => $test->server->forceFill(['suspended_at' => now()])->save()],
+        'it is being rebuilt by now' => [fn (object $test) => $test->server->deployments()->create([
+            'type' => DeploymentType::REINSTALL,
+            'status' => DeploymentStatus::RUNNING,
+            'should_start_on_completion' => true,
+            'requested_at' => now(),
+        ])],
+    ]);
 
     it('puts the server back the way it was when the move is undone', function (bool $wasRunning, array $sent) {
         $this->transfer->forceFill(['was_running' => $wasRunning, 'export_attempts' => 2, 'export_lost_at' => null])->save();

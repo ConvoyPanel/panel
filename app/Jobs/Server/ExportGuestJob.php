@@ -4,6 +4,7 @@ namespace App\Jobs\Server;
 
 use App\Data\Anchor\AnchorJobData;
 use App\Enums\Anchor\AnchorJobStatus;
+use App\Enums\Server\CutOffExport;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Jobs\Middleware\StopWithMigration;
@@ -79,7 +80,7 @@ class ExportGuestJob implements ShouldQueue
         $source = $transfer->sourceNode;
 
         // Anchor refuses to export a guest that the last export left locked and paused.
-        if ($this->step->task_upid === null && $transfer->export_lost_at !== null && ! $cutOff->isCleared($transfer)) {
+        if ($this->step->task_upid === null && $transfer->export_lost_at !== null && $cutOff->clear($transfer) !== CutOffExport::CLEARED) {
             if ($transfer->export_lost_at->lte(now()->subMinutes(self::CLEARING_MINUTES))) {
                 throw $this->wasCutOff($source);
             }
