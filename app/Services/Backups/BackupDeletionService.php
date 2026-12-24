@@ -6,6 +6,7 @@ use App\Exceptions\Service\Backup\BackupInProgressException;
 use App\Exceptions\Service\Backup\BackupLockedException;
 use App\Jobs\Backup\WaitUntilBackupIsDeletedJob;
 use App\Models\Backup;
+use App\Support\Backups\BackupDeletionProgress;
 use App\Support\Backups\BackupThrottle;
 
 /**
@@ -16,7 +17,8 @@ class BackupDeletionService
 {
     public function __construct(private BackupArchiveService $archives) {}
 
-    public function handle(Backup $backup): void
+    /** @return bool whether it is gone, or false while Proxmox is still deleting the archive */
+    public function handle(Backup $backup): bool
     {
         if ($backup->completed_at === null) {
             throw new BackupInProgressException;
@@ -34,12 +36,15 @@ class BackupDeletionService
         $upid = $location === null ? null : $this->archives->delete($backup, $location);
 
         if ($upid !== null) {
+            BackupDeletionProgress::start($backup);
             WaitUntilBackupIsDeletedJob::dispatch($backup, $upid, $location->node->id);
 
-            return;
+            return false;
         }
 
         BackupThrottle::remember($backup);
         $backup->delete();
+
+        return true;
     }
 }

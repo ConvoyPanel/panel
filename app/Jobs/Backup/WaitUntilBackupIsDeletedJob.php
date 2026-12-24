@@ -8,6 +8,7 @@ use App\Models\Backup;
 use App\Models\Node;
 use App\Services\Backups\BackupArchiveService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
+use App\Support\Backups\BackupDeletionProgress;
 use App\Support\Backups\BackupThrottle;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
@@ -17,6 +18,7 @@ use Illuminate\Queue\Attributes\WithoutRelations;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
+use Throwable;
 
 use function now;
 
@@ -81,6 +83,11 @@ class WaitUntilBackupIsDeletedJob implements ShouldQueue
         }
 
         $this->release(3);
+    }
+
+    public function failed(?Throwable $exception): void
+    {
+        BackupDeletionProgress::fail($this->backup);
     }
 
     /**

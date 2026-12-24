@@ -7,8 +7,10 @@ use App\Exceptions\Service\Backup\BackupStorageFullException;
 use App\Exceptions\Service\Backup\TooManyBackupsException;
 use App\Models\Backup;
 use App\Models\Server;
+use App\Support\Backups\BackupDeletionProgress;
 use App\Support\Backups\ScheduledBackupSource;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Ramsey\Uuid\Uuid;
 use Throwable;
@@ -27,7 +29,11 @@ class ScheduledBackupService
         private BackupDeletionService $deletionService,
     ) {}
 
-    public function run(Server $server, ScheduledBackupSource $source, CarbonImmutable $scheduledFor): ?Backup
+    /**
+     * @return bool whether the run is over. If not, a backup that has to go first is still being
+     *              deleted, and this has to be called again.
+     */
+    public function run(Server $server, ScheduledBackupSource $source, CarbonImmutable $scheduledFor): bool
     {
         $storage = $server->backupStorage();
 
@@ -39,11 +45,21 @@ class ScheduledBackupService
                 'source_id' => $source->id,
             ]);
 
-            return null;
+            return true;
         }
 
-        if (! $this->makeRoom($server, $source)) {
-            return $this->fail(
+        if ($this->isWaitingForDeletion($server)) {
+            return false;
+        }
+
+        $replacing = $this->lastOneToReplace($server, $source);
+
+        if ($replacing === null && ! $this->makeRoom($server, $source)) {
+            if ($this->isWaitingForDeletion($server)) {
+                return false;
+            }
+
+            $this->fail(
                 $server,
                 $source,
                 $scheduledFor,
@@ -53,10 +69,12 @@ class ScheduledBackupService
                     ? __('The server has used its backup storage allowance.')
                     : trans_choice('The server already holds its limit of :count backup.|The server already holds its limit of :count backups.', $server->backup_count_limit),
             );
+
+            return true;
         }
 
         try {
-            return $this->creationService->create(
+            $this->creationService->create(
                 server: $server,
                 name: $source->backupName($scheduledFor),
                 mode: $source->mode,
@@ -64,10 +82,11 @@ class ScheduledBackupService
                 isLocked: false,
                 throttle: false,
                 attributes: $source->attributes($scheduledFor),
+                replacing: $replacing,
             );
         } catch (TooManyBackupsException|BackupStorageFullException $exception) {
             // Another backup started between makeRoom() and here.
-            return $this->fail(
+            $this->fail(
                 $server,
                 $source,
                 $scheduledFor,
@@ -78,7 +97,7 @@ class ScheduledBackupService
         } catch (Throwable $exception) {
             $message = $exception->getMessage() ?: class_basename($exception);
 
-            return $this->fail(
+            $this->fail(
                 $server,
                 $source,
                 $scheduledFor,
@@ -87,6 +106,26 @@ class ScheduledBackupService
                 $message,
             );
         }
+
+        return true;
+    }
+
+    /**
+     * The source's only good backup, when the server is at a limit and has room without it.
+     *
+     * It isn't deleted ahead of the new one, which may fail and leave the server with none. The
+     * server goes one over its limit instead, until {@see BackupRetentionService} deletes the old
+     * one after the new one has succeeded.
+     */
+    private function lastOneToReplace(Server $server, ScheduledBackupSource $source): ?Backup
+    {
+        if ($this->hasRoom($server)) {
+            return null;
+        }
+
+        $own = $this->rotatable($server, $source);
+
+        return $source->keep <= 1 && $own->count() === 1 && $this->hasRoom($server, without: $own) ? $own->first() : null;
     }
 
     /**
@@ -103,13 +142,14 @@ class ScheduledBackupService
             return true;
         }
 
-        $own = $source->backupsOn($server)
-            ->successful()
-            ->where('is_locked', false)
-            ->oldest('completed_at')
-            ->get();
+        $own = $this->rotatable($server, $source);
 
-        if ($own->count() < $source->keep) {
+        if ($own->count() < max($source->keep, 2)) {
+            return false;
+        }
+
+        // Proxmox has just refused to delete it, and would again.
+        if (BackupDeletionProgress::hasFailed($own->first())) {
             return false;
         }
 
@@ -132,11 +172,46 @@ class ScheduledBackupService
         return $this->hasRoom($server);
     }
 
-    private function hasRoom(Server $server): bool
+    /**
+     * Whether there will be room once Proxmox has deleted what it is deleting.
+     *
+     * @phpstan-impure {@see self::makeRoom()} starts such a deletion.
+     */
+    private function isWaitingForDeletion(Server $server): bool
+    {
+        if ($this->hasRoom($server)) {
+            return false;
+        }
+
+        $deleting = $server->backups()->nonFailed()->get()->filter(BackupDeletionProgress::isRunning(...));
+
+        return $deleting->isNotEmpty() && $this->hasRoom($server, without: $deleting);
+    }
+
+    /**
+     * The source's good backups that aren't locked or being deleted, oldest first.
+     *
+     * @return Collection<int, Backup>
+     */
+    private function rotatable(Server $server, ScheduledBackupSource $source): Collection
+    {
+        return $source->backupsOn($server)
+            ->successful()
+            ->where('is_locked', false)
+            ->oldest('completed_at')
+            ->get()
+            ->reject(BackupDeletionProgress::isRunning(...))
+            ->values();
+    }
+
+    /** @param  ?Collection<int, Backup>  $without  backups to leave out of the count */
+    private function hasRoom(Server $server, ?Collection $without = null): bool
     {
         $limit = $server->backup_count_limit;
+        $count = $server->backups()->nonFailed()->count() - ($without?->count() ?? 0);
 
-        return ($limit < 0 || $server->backups()->nonFailed()->count() < $limit) && ! $this->isFull($server);
+        return ($limit < 0 || $count < $limit)
+            && ! $this->isFull($server, freed: (int) $without?->sum(fn (Backup $backup) => $backup->sizeFreedByDeletion()));
     }
 
     private function isFull(Server $server, int $freed = 0): bool
@@ -151,8 +226,8 @@ class ScheduledBackupService
         int $storageId,
         BackupErrorCode $code,
         string $message,
-    ): Backup {
-        return Backup::create([
+    ): void {
+        Backup::create([
             ...$source->attributes($scheduledFor),
             'uuid' => Uuid::uuid4()->toString(),
             'server_id' => $server->id,
