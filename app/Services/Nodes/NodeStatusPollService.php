@@ -6,11 +6,13 @@ use App\Data\Cluster\ClusterResourceSnapshot;
 use App\Data\Cluster\NodeResourceData;
 use App\Data\Cluster\ServerResourceData;
 use App\Data\Cluster\StorageResourceData;
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Events\Node\NodeCameBack;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
+use App\Facades\Audit;
 use App\Models\Node;
 use App\Services\Anchor\AnchorIdentityService;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
@@ -49,6 +51,9 @@ use Throwable;
  */
 class NodeStatusPollService
 {
+    /** Polls in a row that find a node gone before it counts as gone: one can be a slow answer. */
+    private const FAILURES_TO_REPORT = 2;
+
     public function __construct(
         private ProxmoxResourceClient $client,
         private ClusterIdentityService $clusterIdentity,
@@ -207,6 +212,7 @@ class NodeStatusPollService
     private function markOnline(Node $node): NodeStatus
     {
         $wasUnreachable = $node->status === NodeStatus::UNREACHABLE;
+        $wasReported = $wasUnreachable && $node->consecutive_failures >= self::FAILURES_TO_REPORT;
 
         $node->forceFill([
             'status' => NodeStatus::ONLINE,
@@ -223,6 +229,10 @@ class NodeStatusPollService
             Log::info("Node {$node->name} is answering again.");
 
             NodeCameBack::dispatch($node);
+        }
+
+        if ($wasReported) {
+            Audit::record(AuditEvent::ADMIN_NODE_RECOVERED, subject: $node, properties: ['name' => $node->display_name]);
         }
 
         return NodeStatus::ONLINE;
@@ -253,6 +263,14 @@ class NodeStatusPollService
         // Once, not for every poll and every job that finds it gone.
         if (! $wasUnreachable) {
             Log::warning("Node {$node->name} is unreachable: {$message}");
+        }
+
+        if ($node->consecutive_failures === self::FAILURES_TO_REPORT) {
+            Audit::record(AuditEvent::ADMIN_NODE_UNREACHABLE, subject: $node, properties: [
+                'name' => $node->display_name,
+                'code' => $code->value,
+                'message' => $message,
+            ]);
         }
 
         // A connection that was made and never answered isn't counted by the

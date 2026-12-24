@@ -506,6 +506,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         detail: changedFields,
     },
     'admin.node.deleted': { sentence: msg`${actor} deleted a node` },
+    'admin.node.unreachable': {
+        sentence: msg`${actor} couldn't reach a node`,
+    },
+    'admin.node.recovered': { sentence: msg`${actor} reached a node again` },
     'admin.node.interface-created': {
         sentence: msg`${actor} added a network interface`,
     },

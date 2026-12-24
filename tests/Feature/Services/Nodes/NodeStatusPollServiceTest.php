@@ -1,11 +1,13 @@
 <?php
 
 use App\Data\Admin\Overview\NodeResourceSnapshotData;
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
+use App\Models\AuditLog;
 use App\Models\Backup;
 use App\Models\Cluster;
 use App\Models\NetworkInterface;
@@ -277,6 +279,43 @@ it('counts consecutive failures and resets them on recovery', function () {
 
     expect($this->node->refresh()->consecutive_failures)->toBe(0)
         ->and($this->node->status)->toBe(NodeStatus::ONLINE);
+});
+
+it('records once that a node is gone, at the second failed poll, and once that it is back', function () {
+    $reachable = false;
+    Http::fake(['*/api2/json/cluster/resources' => function () use (&$reachable) {
+        if (! $reachable) {
+            throw new ConnectionException('Connection refused');
+        }
+
+        return Http::response(['data' => pollStatusPayload()], 200);
+    }]);
+    $poll = function (bool $answers) use (&$reachable) {
+        $reachable = $answers;
+        $this->service->handle($this->node->refresh());
+    };
+    $recorded = fn () => AuditLog::query()
+        ->whereIn('event', [AuditEvent::ADMIN_NODE_UNREACHABLE, AuditEvent::ADMIN_NODE_RECOVERED])
+        ->orderBy('id')
+        ->get();
+
+    // One slow answer says nothing.
+    $poll(false);
+    $poll(true);
+    expect($recorded())->toBeEmpty();
+
+    foreach ([false, false, false, true, true] as $answers) {
+        $poll($answers);
+    }
+
+    expect($recorded()->pluck('event')->all())->toBe([AuditEvent::ADMIN_NODE_UNREACHABLE, AuditEvent::ADMIN_NODE_RECOVERED])
+        ->and($recorded()[0]->properties->all())->toBe([
+            'name' => $this->node->display_name,
+            'code' => ConnectionErrorCode::CONNECTION_REFUSED->value,
+            'message' => 'Connection refused',
+        ])
+        ->and($recorded()[0]->subject->is($this->node))->toBeTrue()
+        ->and($recorded()[0]->actor_id)->toBeNull();
 });
 
 it('keeps last_seen_at pointing at the last successful contact', function () {
