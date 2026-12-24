@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * @template TModel of Model
  * @method static<TModel> with(mixed ...$relations)
  * @method static<TModel> withCount(mixed ...$relations)
+ * @method static<TModel> select(mixed ...$columns)
+ * @method static<TModel> selectSub(mixed $query, string $as)
  * @method static<TModel> withSum(mixed $relation, string $column)
  * @method static<TModel> orderBy(mixed $column, string $direction = 'asc')
  * @method static<TModel> where(mixed $column, mixed $operator = null, mixed $value = null, string $boolean = 'and')

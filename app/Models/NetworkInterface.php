@@ -30,7 +30,7 @@ use Illuminate\Support\Collection;
  * @property ?int $servers_count
  * @property Collection<int, AddressBlockGroup> $addressBlockGroups
  * @property Collection<int, Server> $servers
- * @property-read ?Pivot $pivot Present when reached through AddressBlockGroup::networkInterfaces().
+ * @property-read (Pivot&object{vlan_tag: ?int})|null $pivot Present when reached through AddressBlockGroup::networkInterfaces().
  */
 class NetworkInterface extends Model
 {

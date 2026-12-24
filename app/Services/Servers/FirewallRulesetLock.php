@@ -3,10 +3,12 @@
 namespace App\Services\Servers;
 
 use App\Exceptions\Http\Server\FirewallBusyException;
+use App\Exceptions\Proxmox\RequestException;
 use App\Models\Node;
 use App\Models\Server;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -31,6 +33,8 @@ class FirewallRulesetLock
      * @return T
      *
      * @throws FirewallBusyException
+     * @throws RequestException
+     * @throws ConnectionException
      */
     public function run(Server $server, Closure $change): mixed
     {
@@ -47,6 +51,8 @@ class FirewallRulesetLock
      * @return T
      *
      * @throws FirewallBusyException
+     * @throws RequestException
+     * @throws ConnectionException
      */
     public function runForGroups(Node $node, Closure $change): mixed
     {
@@ -60,6 +66,8 @@ class FirewallRulesetLock
      * @return T
      *
      * @throws FirewallBusyException
+     * @throws RequestException
+     * @throws ConnectionException
      */
     private function hold(string $key, Closure $change): mixed
     {

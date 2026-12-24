@@ -12,7 +12,6 @@ use App\Data\Server\Proxmox\Network\LockedIpData;
 use App\Enums\Server\Firewall\FirewallLogLevel;
 use App\Enums\Server\Firewall\FirewallPolicy;
 use App\Exceptions\Http\Server\ConfigModifiedException;
-use App\Exceptions\Http\Server\FirewallBusyException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
@@ -181,7 +180,7 @@ class ServerFirewallService
             $this->policies->pin($server);
 
             return true;
-        } catch (RequestException|ConnectionException|FirewallBusyException $e) {
+        } catch (RequestException|ConnectionException $e) {
             Log::warning("Couldn't put the firewall policies back at the top of server {$server->id}", ['error' => $e->getMessage()]);
 
             return false;

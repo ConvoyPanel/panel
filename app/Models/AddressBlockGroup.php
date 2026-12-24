@@ -96,6 +96,8 @@ class AddressBlockGroup extends Model
 
     /**
      * Gets the network interfaces this address block group is allocated to.
+     *
+     * @return BelongsToMany<NetworkInterface, $this>
      */
     public function networkInterfaces(): BelongsToMany
     {

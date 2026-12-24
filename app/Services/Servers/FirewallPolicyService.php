@@ -4,6 +4,7 @@ namespace App\Services\Servers;
 
 use App\Data\Server\Proxmox\Firewall\FirewallRuleData;
 use App\Enums\Node\NodeStatus;
+use App\Exceptions\Http\Server\FirewallBusyException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Models\Cluster;
@@ -41,6 +42,7 @@ class FirewallPolicyService
      * Gives a server's ruleset exactly the `GROUP` rows of the policies that
      * apply to it, at the top and in order, and removes unfinished rules.
      *
+     * @throws FirewallBusyException
      * @throws RequestException
      * @throws ConnectionException
      */
@@ -109,7 +111,7 @@ class FirewallPolicyService
         $first = 0;
         $leading = true;
 
-        foreach (array_values($rules) as $index => $rule) {
+        foreach ($rules as $index => $rule) {
             $leading = $leading && ($rule['type'] ?? null) === 'group';
 
             if ($leading || self::isPolicyRow($rule)) {

@@ -104,9 +104,9 @@ class FirewallPolicyReconciler
         $deleted = AuditLog::query()
             ->where('event', AuditEvent::ADMIN_FIREWALL_POLICY_DELETED)
             ->where('created_at', '>', now()->subDays(self::DELETED_POLICY_DAYS))
-            ->pluck('subject_id')
-            ->diff($policies->keys())
-            ->unique();
+            ->whereNotIn('subject_id', $policies->keys())
+            ->distinct()
+            ->pluck('subject_id');
 
         if ($policies->isEmpty() && $deleted->isEmpty()) {
             return [];
