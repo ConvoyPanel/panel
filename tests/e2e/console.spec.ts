@@ -1,6 +1,11 @@
 import { type Page, expect, test } from '@playwright/test'
 
-import { CONSOLE_URL, mockSessions, serveDisplay } from './support/console'
+import {
+    VncServer,
+    mockSessions,
+    routeDisplay,
+    serveDisplay,
+} from './support/console'
 import {
     customerServer,
     mockState,
@@ -90,13 +95,15 @@ test('a dropped display keeps its picture and comes back', async ({ page }) => {
     await openConsole(page, 'novnc')
     await expect(page.getByRole('button', { name: 'Paste text' })).toBeEnabled()
 
-    await servers[0].drop()
+    const before = sessions.count
+
+    await servers.at(-1)!.drop()
     await expect(page.getByText('Reconnecting…')).toBeVisible()
     await expect(page.locator('[data-picture=last] canvas')).toBeVisible()
 
     await expect(page.getByText('Reconnecting…')).toBeHidden()
     await expect(page.locator('[data-picture=last]')).toHaveCount(0)
-    expect(sessions.count).toBe(2)
+    expect(sessions.count).toBe(before + 1)
 })
 
 test('a console of a server that is off offers to start it and opens by itself', async ({
@@ -106,7 +113,15 @@ test('a console of a server that is off offers to start it and opens by itself',
     let command: string | undefined
     await mockState(page, () => ({ powerState }))
     const sessions = await mockSessions(page, 'novnc')
-    const servers = await serveDisplay(page)
+    let hasShown = false
+    await routeDisplay(page, socket => {
+        if (powerState === 'stopped') {
+            return socket.close({ code: 1011, reason: 'VM is not running' })
+        }
+        hasShown = true
+
+        return new VncServer(socket, 640, 400)
+    })
     await page.route('**/api/client/servers/*/power', route => {
         command = route.request().postDataJSON().command
         powerState = 'running'
@@ -125,7 +140,7 @@ test('a console of a server that is off offers to start it and opens by itself',
 
     expect(command).toBe('start')
     expect(sessions.count).toBeGreaterThan(before)
-    expect(servers.length).toBeGreaterThan(0)
+    expect(hasShown).toBe(true)
 })
 
 test('a console says when the node is away', async ({ page }) => {
@@ -142,7 +157,7 @@ test('a console says when the node is away', async ({ page }) => {
 test('technical words are behind Details', async ({ page }) => {
     await mockState(page, () => ({}))
     await mockSessions(page, 'novnc')
-    await page.routeWebSocket(CONSOLE_URL, socket =>
+    await routeDisplay(page, socket =>
         socket.close({ code: 1011, reason: 'console process failed' })
     )
     await openConsole(page, 'novnc')

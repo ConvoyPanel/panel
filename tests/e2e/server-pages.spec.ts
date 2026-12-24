@@ -257,7 +257,10 @@ test.describe('backups', () => {
     })
 
     test('a new backup has a name already', async ({ page }) => {
-        await patchServer(page, () => ({ backupCountLimit: 5 }))
+        await patchServer(page, () => ({
+            backupCountLimit: 5,
+            hasBackupStorage: true,
+        }))
         await mockState(page, () => ({}))
 
         const server = await customerServer(page)
