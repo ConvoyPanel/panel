@@ -1,6 +1,7 @@
 import {
     StorageOffline,
     StorageType,
+    TimesItsSize,
     formatBytes,
     storageTitle,
 } from '@/features/nodes/components/Storages/StorageCells.tsx'
@@ -15,10 +16,12 @@ import {
 import {
     type StorageSegmentId,
     storageCapacity,
+    usedTone,
 } from '@/features/nodes/storages/capacity.ts'
 import { NodeStorage } from '@/features/nodes/types.ts'
 import { deleteServer } from '@/features/servers/admin/api.ts'
 import DeleteServerDialog from '@/features/servers/components/admin/DeleteServerDialog.tsx'
+import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -115,7 +118,8 @@ const Tile = ({
 
 /**
  * How full the storage is: used against total over the meter, then what is
- * left to allocate and what fills it, each a tile. The breakdown's tiles carry
+ * free on the disk, what of it may still go to servers, and what is allocated
+ * and to what, each a tile. The breakdown's tiles carry
  * their segment's color, so the meter needs no legend of its own.
  */
 const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
@@ -144,6 +148,12 @@ const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
     const used = formatBytes(view.used)
     const total = formatBytes(view.total)
 
+    // A bar of one block turns yellow or red itself. A broken-down one keeps
+    // the colors its tiles go by, so there the figure says it.
+    const tone = view.segments.some(item => item.id === 'used')
+        ? null
+        : usedTone(view.percent)
+
     const segmentColor = (id: StorageSegmentId) =>
         view.segments.find(item => item.id === id)?.color
 
@@ -171,11 +181,15 @@ const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
                   },
               ]
             : []),
-        {
-            id: 'reserved',
-            label: t`Reserved`,
-            value: view.reserved,
-        },
+        ...(view.reserved > 0
+            ? [
+                  {
+                      id: 'reserved' as const,
+                      label: t`Reserved`,
+                      value: view.reserved,
+                  },
+              ]
+            : []),
     ]
 
     return (
@@ -197,7 +211,14 @@ const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
                         </span>
                         <span className={'text-muted-foreground tabular-nums'}>
                             <Trans>
-                                <span className={'text-foreground font-medium'}>
+                                <span
+                                    className={cn(
+                                        'text-foreground font-medium',
+                                        tone === 'warning' &&
+                                            'text-warning-text',
+                                        tone === 'danger' && 'text-danger-text'
+                                    )}
+                                >
                                     {used}
                                 </span>{' '}
                                 of {total}
@@ -209,15 +230,30 @@ const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
                         segments={view.segments}
                     />
                 </div>
+                {/* Each tile draws the lines above and before it, and the grid
+                    cuts off the outer ones. */}
                 <dl
                     className={
-                        'border-hairline grid grid-cols-2 border-t @2xl:auto-cols-fr @2xl:grid-flow-col @2xl:grid-cols-none [&>*]:shadow-[inset_1px_0_0_var(--hairline)] [&>*:first-child]:shadow-none'
+                        'border-hairline grid grid-cols-2 overflow-hidden border-t @2xl:auto-cols-fr @2xl:grid-flow-col @2xl:grid-cols-none [&>*]:shadow-[-1px_-1px_0_var(--hairline)] @max-2xl:[&>*:last-child:nth-child(odd)]:col-span-2'
                     }
                 >
-                    <Tile label={t`Free to allocate`}>
-                        {view.freeForConvoy !== null
-                            ? formatBytes(view.freeForConvoy)
+                    <Tile label={t`Free on disk`}>
+                        {formatBytes(view.free)}
+                    </Tile>
+                    <Tile label={t`Left to allocate`}>
+                        {view.leftToAllocate !== null
+                            ? formatBytes(view.leftToAllocate)
                             : t`Unknown`}
+                    </Tile>
+                    <Tile label={t`Allocated`}>
+                        <span
+                            className={
+                                'flex flex-wrap items-baseline gap-x-1.5'
+                            }
+                        >
+                            {formatBytes(view.allocated)}
+                            <TimesItsSize storage={storage} />
+                        </span>
                     </Tile>
                     {breakdown.map(item => (
                         <Tile

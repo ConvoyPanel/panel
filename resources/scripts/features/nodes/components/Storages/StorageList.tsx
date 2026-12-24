@@ -1,19 +1,18 @@
 import {
+    AllocatedLabel,
+    StorageAllocated,
     StorageFree,
     StorageName,
     StorageType,
     StorageUsage,
+    allocatedBytes,
     byFullness,
-    formatBytes,
     freeBytes,
     storageTitle,
     usedShare,
 } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import useStoragesModalStore from '@/features/nodes/hooks/use-storages-modal-store.ts'
-import {
-    backendLabel,
-    storageCapacity,
-} from '@/features/nodes/storages/capacity.ts'
+import { backendLabel } from '@/features/nodes/storages/capacity.ts'
 import { NodeStorage } from '@/features/nodes/types.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useUrlSort from '@/hooks/use-url-sort.ts'
@@ -30,23 +29,6 @@ import Actions from '@/components/ui/Table/Actions.tsx'
 
 interface Props {
     storages: NodeStorage[]
-}
-
-/**
- * What Convoy has promised on the store: server disks, backups and ISOs at
- * their provisioned sizes. On a thin store it can pass what is written, which
- * is ordinary there and the reason it is a column of its own.
- */
-const Committed = ({ storage }: { storage: NodeStorage }) => {
-    const { committed } = storageCapacity(storage)
-
-    return committed > 0 ? (
-        <span className={'tabular-nums'}>{formatBytes(committed)}</span>
-    ) : (
-        <span className={'text-faint'}>
-            <Trans>None</Trans>
-        </span>
-    )
 }
 
 /** A node's storages, fullest first, unreadable last. */
@@ -103,14 +85,13 @@ const StorageList = ({ storages }: Props) => {
             cell: storage => <StorageFree storage={storage} />,
         },
         {
-            key: 'committed',
-            phone: 'hide',
-            sortBy: storage => storageCapacity(storage).committed,
-            header: t`Committed`,
+            key: 'allocated',
+            sortBy: allocatedBytes,
+            header: <AllocatedLabel />,
             align: 'right',
             className: 'hidden whitespace-nowrap @3xl:table-cell',
             headerClassName: 'hidden @3xl:table-cell',
-            cell: storage => <Committed storage={storage} />,
+            cell: storage => <StorageAllocated storage={storage} />,
         },
         {
             key: 'actions',

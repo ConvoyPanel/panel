@@ -5,7 +5,9 @@ namespace App\Services\Admin;
 use App\Data\Admin\Overview\AddressUsageData;
 use App\Data\Admin\Overview\BackupSummaryData;
 use App\Data\Admin\Overview\FleetSummaryData;
+use App\Data\Admin\Overview\FullStorageData;
 use App\Data\Admin\Overview\ISOSummaryData;
+use App\Data\Admin\Overview\LowAddressPoolData;
 use App\Data\Admin\Overview\MetricTrendData;
 use App\Data\Admin\Overview\NodeSummaryData;
 use App\Data\Admin\Overview\OfflineStorageData;
@@ -16,6 +18,7 @@ use App\Data\Admin\Overview\ResourceAllocationData;
 use App\Data\Admin\Overview\ServerBreakdownData;
 use App\Data\Admin\Overview\ServerReferenceData;
 use App\Data\Admin\Overview\UnappliedPolicyData;
+use App\Data\Ipam\AddressCapacityData;
 use App\Data\Server\Firewall\UnappliedNodeData;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
@@ -48,9 +51,14 @@ class OverviewService
 {
     // Versioned with the shape of OverviewData, so a panel just upgraded doesn't read a cached
     // copy that lacks a property.
-    private const CACHE_KEY = 'admin:overview:6';
+    private const CACHE_KEY = 'admin:overview:7';
 
     private const CACHE_SECONDS = 15;
+
+    /** Where the storage lists turn their bar yellow. */
+    private const FULL_STORAGE_PERCENT = 85;
+
+    private const LOW_POOL_PERCENT = 10;
 
     public function __construct(
         private readonly VictoriaMetrics $metrics,
@@ -69,6 +77,8 @@ class OverviewService
         $data->unappliedPolicies->withoutWrapping();
         $data->unappliedPolicies->each(fn (UnappliedPolicyData $policy) => $policy->nodes->withoutWrapping());
         $data->offlineStorages->withoutWrapping();
+        $data->fullStorages->withoutWrapping();
+        $data->lowAddressPools->withoutWrapping();
 
         return $data;
     }
@@ -131,6 +141,8 @@ class OverviewService
             )->withoutWrapping(),
             unappliedPolicies: $this->unappliedPolicies(),
             offlineStorages: $this->offlineStorages(),
+            fullStorages: $this->fullStorages(),
+            lowAddressPools: $this->lowAddressPools(),
             trends: $this->trends(),
         );
     }
@@ -219,7 +231,7 @@ class OverviewService
     }
 
     /**
-     * Per-node committed memory/disk, in bytes.
+     * Per-node allocated memory/disk, in bytes.
      *
      * @return Collection<int|string, \stdClass> keyed by node_id
      */
@@ -382,6 +394,70 @@ class OverviewService
                 ))->all(),
             DataCollection::class,
         )->withoutWrapping();
+    }
+
+    /** @return DataCollection<int, FullStorageData> */
+    private function fullStorages(): DataCollection
+    {
+        $storages = Storage::query()->with('nodes')->get()->flatMap(fn (Storage $storage) => $storage->is_pve_shared
+            ? [$this->fullStorage($storage)]
+            // The same name on another node is another disk.
+            : $storage->nodes->map(fn (Node $node) => $this->fullStorage($storage, $node)));
+
+        return FullStorageData::collect(
+            $storages->filter()->sortByDesc('percent')->values()->all(),
+            DataCollection::class,
+        )->withoutWrapping();
+    }
+
+    private function fullStorage(Storage $storage, ?Node $node = null): ?FullStorageData
+    {
+        ['total' => $total, 'used' => $used, 'at' => $at] = $storage->recordedCapacity($node);
+
+        if (! $total || ! Storage::isCurrent($at)) {
+            return null;
+        }
+
+        $percent = $this->percentage((int) $used, $total);
+
+        if ($percent < self::FULL_STORAGE_PERCENT) {
+            return null;
+        }
+
+        $sums = Storage::query()->withUsageSums($node)->findOrFail($storage->id);
+
+        return new FullStorageData(
+            id: $storage->id,
+            name: $storage->display_name ?? $storage->name,
+            node: $node?->display_name,
+            used: (int) $used,
+            total: $total,
+            percent: $percent,
+            allocated: $sums->server_usage + $sums->backup_usage,
+        );
+    }
+
+    /** @return DataCollection<int, LowAddressPoolData> */
+    private function lowAddressPools(): DataCollection
+    {
+        $pools = AddressBlockGroup::query()
+            ->withAddressStateCounts(denseOnly: true)
+            ->with('addressBlocks:id,address_block_group_id,base_ip,prefix_length_from,prefix_length_to')
+            ->orderBy('name')
+            ->get()
+            ->map(function (AddressBlockGroup $pool) {
+                $capacity = AddressCapacityData::forGroup($pool);
+                $total = (int) $capacity->totalUnits - $capacity->systemCount;
+                $left = $total - $capacity->assignedCount - $capacity->reservedCount;
+
+                return new LowAddressPoolData(id: $pool->id, name: $pool->name, left: max($left, 0), total: $total);
+            })
+            ->filter(fn (LowAddressPoolData $pool) => $pool->total > 0
+                && $pool->left * 100 < $pool->total * self::LOW_POOL_PERCENT)
+            ->sortBy('left')
+            ->values();
+
+        return LowAddressPoolData::collect($pools, DataCollection::class)->withoutWrapping();
     }
 
     private function addresses(): AddressUsageData

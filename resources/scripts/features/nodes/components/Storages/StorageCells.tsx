@@ -2,13 +2,16 @@ import {
     backendHint,
     backendLabel,
     storageCapacity,
+    usedTone,
 } from '@/features/nodes/storages/capacity.ts'
 import { Storage } from '@/features/nodes/types.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useMediaQuery } from '@mantine/hooks'
 import { IconDatabase } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import byteSize from 'byte-size'
+import { ReactElement } from 'react'
 
 import { formatDayTime } from '@/lib/dates.ts'
 
@@ -151,6 +154,115 @@ export const StorageType = ({ storage }: { storage: Storage }) => {
     )
 }
 
+const USED_FILL = { danger: 'bg-danger', warning: 'bg-warning' }
+
+/** The Used meter's color: yellow when the storage is nearly full, then red. */
+const usedFill = (percent: number) => {
+    const tone = usedTone(percent)
+
+    return tone ? USED_FILL[tone] : 'bg-chart-disk'
+}
+
+/** What "Allocated" counts, one hover away from the word and the figure. */
+const AllocatedHint = ({
+    openOnTap,
+    children,
+}: {
+    openOnTap?: boolean
+    children: ReactElement
+}) => (
+    <TooltipProvider>
+        <Tooltip>
+            <TooltipTrigger asChild openOnTap={openOnTap}>
+                {children}
+            </TooltipTrigger>
+            <TooltipContent
+                side={'bottom'}
+                align={'end'}
+                collisionPadding={8}
+                className={'text-left'}
+            >
+                <Trans>
+                    The disk sizes given to servers, plus backups and ISOs. A
+                    thin storage can hand out more than it holds, because space
+                    is only used once something is written.
+                </Trans>
+            </TooltipContent>
+        </Tooltip>
+    </TooltipProvider>
+)
+
+/** A label that sorts, or names a line on a phone, so a tap isn't the hint's. */
+export const AllocatedLabel = () => (
+    <AllocatedHint openOnTap={false}>
+        <span>
+            <Trans>Allocated</Trans>
+        </span>
+    </AllocatedHint>
+)
+
+/** "2.2× its size", for a storage with more allocated than it holds. */
+export const TimesItsSize = ({ storage }: { storage: Storage }) => {
+    const { i18n } = useLingui()
+    const { timesSize } = storageCapacity(storage)
+
+    if (timesSize === null) return null
+
+    const times = i18n.number(timesSize)
+
+    return (
+        <AllocatedHint>
+            <span
+                tabIndex={0}
+                className={
+                    'text-hint text-warning-text decoration-edge focus-visible:shadow-focus cursor-help rounded-[3px] font-normal whitespace-nowrap underline decoration-dotted underline-offset-4 outline-none'
+                }
+            >
+                <Trans>{times}× its size</Trans>
+            </span>
+        </AllocatedHint>
+    )
+}
+
+/**
+ * Server disks, backups and ISOs at the sizes they were given, which on a thin
+ * storage can pass its own size. A phone's row says it in words, if there are any.
+ */
+export const StorageAllocated = ({ storage }: { storage: Storage }) => {
+    const isPhone = useMediaQuery('(max-width: 639px)', false, {
+        getInitialValueInEffect: false,
+    })
+    const { allocated, timesSize } = storageCapacity(storage)
+    const size = formatBytes(allocated)
+
+    if (isPhone) {
+        if (allocated === 0) return null
+
+        return (
+            <span className={'tabular-nums'}>
+                <Trans>{size} allocated</Trans>
+                {timesSize !== null && (
+                    <>
+                        {', '}
+                        <TimesItsSize storage={storage} />
+                    </>
+                )}
+            </span>
+        )
+    }
+
+    return allocated > 0 ? (
+        <span className={'flex flex-col items-end tabular-nums'}>
+            {size}
+            <TimesItsSize storage={storage} />
+        </span>
+    ) : (
+        <span className={'text-faint'}>
+            <Trans>None</Trans>
+        </span>
+    )
+}
+
 /**
  * Used against total, as a meter and the two figures (the Nodes list's
  * Memory column). A store Proxmox could not read shows a dash, not an empty
@@ -179,9 +291,7 @@ export const StorageUsage = ({ storage }: { storage: Storage }) => {
                 value={Math.min(view.percent, 100)}
                 aria-label={t`${name}: ${percent}% used`}
                 className={'w-16 shrink-0'}
-                indicatorClassName={
-                    view.percent >= 90 ? 'bg-danger' : 'bg-chart-disk'
-                }
+                indicatorClassName={usedFill(view.percent)}
             />
             <span
                 className={
@@ -203,14 +313,12 @@ export const StorageUsage = ({ storage }: { storage: Storage }) => {
     )
 }
 
-/** What a new disk may still take: physical free less the reserve. */
+/** The rest of what Used shows. What is left to allocate is on the storage's page. */
 export const StorageFree = ({ storage }: { storage: Storage }) => {
     const view = storageCapacity(storage)
 
-    return view.known && view.freeForConvoy !== null ? (
-        <span className={'tabular-nums'}>
-            {formatBytes(view.freeForConvoy)}
-        </span>
+    return view.known ? (
+        <span className={'tabular-nums'}>{formatBytes(view.free)}</span>
     ) : (
         <span className={'text-faint'}>
             <Trans>Unknown</Trans>
@@ -239,5 +347,9 @@ export const usedShare = (storage: Storage) => {
 export const freeBytes = (storage: Storage) => {
     const view = storageCapacity(storage)
 
-    return view.known ? view.freeForConvoy : null
+    return view.known ? view.free : null
 }
+
+/** What the Allocated column sorts by. */
+export const allocatedBytes = (storage: Storage) =>
+    storageCapacity(storage).allocated

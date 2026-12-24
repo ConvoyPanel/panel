@@ -213,7 +213,7 @@ const Allocation = ({ node }: { node: Node }) => {
             <div className={'flex flex-col gap-2 px-4 pt-3 pb-3.5'}>
                 <div className={'flex items-baseline justify-between gap-3'}>
                     <span className={'text-muted-foreground'}>
-                        <Trans>Memory committed</Trans>
+                        <Trans>Memory allocated</Trans>
                     </span>
                     <span className={'text-right tabular-nums'}>
                         <span className={'text-foreground font-medium'}>
@@ -226,7 +226,7 @@ const Allocation = ({ node }: { node: Node }) => {
                 </div>
                 <LinearProgressBar
                     value={usagePercent(node.memoryAllocated, limit)}
-                    aria-label={t`Committed memory`}
+                    aria-label={t`Memory allocated`}
                     indicatorClassName={'bg-chart-memory'}
                 />
             </div>

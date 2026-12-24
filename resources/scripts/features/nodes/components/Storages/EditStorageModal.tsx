@@ -199,7 +199,7 @@ const EditStorageModal = () => {
                                     <LimitField
                                         name={'overallocate'}
                                         label={t`Overallocation`}
-                                        description={t`How far the disk handed out may exceed the storage’s size. For thin storage, where free space doesn’t show what servers were promised.`}
+                                        description={t`How far what’s allocated may exceed the storage’s size. For thin storage, where free space doesn’t show what servers were given.`}
                                         suffix={'%'}
                                         offLabel={t`No limit`}
                                         offValue={null}

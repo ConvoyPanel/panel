@@ -13,9 +13,9 @@ class OverviewData extends Data
         public CarbonImmutable $generatedAt,
         public FleetSummaryData $summary,
         public ServerBreakdownData $servers,
-        /** Fleet memory: committed VM memory vs. node capacity. */
+        /** Fleet memory: allocated VM memory vs. node capacity. */
         public ResourceAllocationData $memory,
-        /** Fleet storage: committed VM disk vs. VM-disk storage capacity. */
+        /** Fleet storage: allocated VM disk vs. VM-disk storage capacity. */
         public ResourceAllocationData $storage,
         public AddressUsageData $addresses,
         public BackupSummaryData $backups,
@@ -34,6 +34,12 @@ class OverviewData extends Data
         /** @var DataCollection<int, OfflineStorageData> $offlineStorages */
         #[Unwrapped]
         public DataCollection $offlineStorages,
+        /** @var DataCollection<int, FullStorageData> $fullStorages */
+        #[Unwrapped]
+        public DataCollection $fullStorages,
+        /** @var DataCollection<int, LowAddressPoolData> $lowAddressPools */
+        #[Unwrapped]
+        public DataCollection $lowAddressPools,
         /** Week-over-week deltas + sparkline series for the KPI tiles (from VictoriaMetrics). */
         public OverviewTrendsData $trends,
         /** Checked for each request, unlike the rest, which is cached. */

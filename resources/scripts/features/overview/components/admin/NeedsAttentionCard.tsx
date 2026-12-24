@@ -1,3 +1,4 @@
+import { timesItsSize, usedTone } from '@/features/nodes/storages/capacity.ts'
 import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import {
     type UpdateNotice,
@@ -28,6 +29,7 @@ import {
     IconShieldOff,
     IconUserPlus,
     IconWebhook,
+    IconWorldPin,
 } from '@tabler/icons-react'
 import type { LinkProps } from '@tanstack/react-router'
 import { differenceInCalendarDays, isPast } from 'date-fns'
@@ -112,6 +114,42 @@ const listNodes = (nodes: { displayName: string }[]) => {
 
 const serverCount = (count: number) =>
     plural(count, { one: '# server', other: '# servers' })
+
+/** Red from where the storage lists draw its bar red. */
+const fullStorageItem = (
+    storage: OverviewData['fullStorages'][number]
+): AttentionItem => {
+    const name = isolate(storage.name)
+    const node = isolate(storage.node ?? '')
+    const percent = Math.round(storage.percent)
+    const used = bytes(storage.used)
+    const total = bytes(storage.total)
+    const allocated = bytes(storage.allocated)
+    const times = timesItsSize(storage.allocated, storage.total)
+    const factor = times === null ? '' : num(times)
+
+    return {
+        // A local storage can be full on several nodes, each its own disk.
+        id: `storage-full-${storage.id}-${storage.node ?? ''}`,
+        tone: usedTone(storage.percent) ?? 'warning',
+        icon: IconDatabase,
+        title: storage.node
+            ? t`${name} on ${node} is ${percent}% full`
+            : t`${name} is ${percent}% full`,
+        detail:
+            times === null
+                ? t`${used} of ${total} used.`
+                : t`${used} of ${total} used. ${allocated} allocated, ${factor}× its size.`,
+        action: {
+            label: t`View`,
+            permission: 'nodes.read',
+            link: {
+                to: '/admin/storage/$storageId',
+                params: { storageId: String(storage.id) },
+            } as LinkProps,
+        },
+    }
+}
 
 /** Names the nodes and the relays, leaving out whichever is none. */
 const retiredKeyTitle = (nodes: number, relays: number): string => {
@@ -488,6 +526,12 @@ const deriveAttention = (
         })
     }
 
+    const nearlyFull = data.fullStorages.map(storage =>
+        fullStorageItem(storage)
+    )
+
+    items.push(...nearlyFull.filter(item => item.tone === 'danger'))
+
     data.offlineStorages.forEach(storage => {
         const name = isolate(storage.name)
         const nodes = new Intl.ListFormat(i18n.locale).format(
@@ -616,6 +660,33 @@ const deriveAttention = (
                 action: openNode(node.id, t`View`),
             })
         })
+
+    items.push(...nearlyFull.filter(item => item.tone === 'warning'))
+
+    data.lowAddressPools.forEach(pool => {
+        const name = isolate(pool.name)
+        const left = num(pool.left)
+        const total = num(pool.total)
+
+        items.push({
+            id: `pool-low-${pool.id}`,
+            tone: 'warning',
+            icon: IconWorldPin,
+            title:
+                pool.left === 0
+                    ? t`${name} is out of addresses`
+                    : t`${name} is running out of addresses`,
+            detail: t`${left} of ${total} left.`,
+            action: {
+                label: t`View`,
+                permission: 'address-block-groups.read',
+                link: {
+                    to: '/admin/ipam/$addressBlockGroupId',
+                    params: { addressBlockGroupId: String(pool.id) },
+                } as LinkProps,
+            },
+        })
+    })
 
     // Last: a release behind is worth knowing about, but nothing is broken.
     // These rows are the dashboard's only update notices; there is no banner.

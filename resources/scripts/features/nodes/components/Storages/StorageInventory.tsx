@@ -1,8 +1,11 @@
 import {
+    AllocatedLabel,
+    StorageAllocated,
     StorageFree,
     StorageName,
     StorageType,
     StorageUsage,
+    allocatedBytes,
     byFullness,
     freeBytes,
     storageTitle,
@@ -101,6 +104,15 @@ const columns: CardTableColumn<NodeStorage>[] = [
         align: 'right',
         className: 'whitespace-nowrap',
         cell: storage => <StorageFree storage={storage} />,
+    },
+    {
+        key: 'allocated',
+        sortBy: allocatedBytes,
+        header: <AllocatedLabel />,
+        align: 'right',
+        className: 'hidden whitespace-nowrap @3xl:table-cell',
+        headerClassName: 'hidden @3xl:table-cell',
+        cell: storage => <StorageAllocated storage={storage} />,
     },
 ]
 

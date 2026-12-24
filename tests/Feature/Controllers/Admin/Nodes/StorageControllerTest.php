@@ -70,7 +70,7 @@ it('draws the figures the poll recorded and derives untracked + free-for-convoy'
     expect($row['physicalUsed'])->toBe(600_000_000);
     expect($row['physicalFree'])->toBe(400_000_000);
     // No servers/backups/isos attached ⇒ Convoy committed nothing.
-    expect($row['committedByConvoy'])->toBe(0);
+    expect($row['allocatedByConvoy'])->toBe(0);
     // Untracked = physicalUsed − committed = the base-system slice, made explicit.
     expect($row['untracked'])->toBe(600_000_000);
     // Free for Convoy = physicalFree − reserve (100 MiB).

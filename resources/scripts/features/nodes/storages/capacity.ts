@@ -25,12 +25,16 @@ export interface StorageCapacityView {
     total: number
     used: number
     percent: number
-    /** What a new disk may consume: physical free − reserve. */
-    freeForConvoy: number | null
+    /** What isn't written to, the reserve included. */
+    free: number
+    /** What the panel would still put on it. See `leftToAllocate`. */
+    leftToAllocate: number | null
     /** Carved out of free space, so drawn at the end of the used run. */
     reserved: number
-    /** Convoy's ledger: server disks + backups + ISOs, as provisioned. */
-    committed: number
+    /** Convoy's ledger: server disks + backups + ISOs, at the sizes given. */
+    allocated: number
+    /** How many times the storage's own size that is, once it passes it. */
+    timesSize: number | null
     /**
      * Space on disk Convoy cannot account for. Null on thin and deduplicating
      * backends, where the ledger legitimately exceeds written bytes.
@@ -46,20 +50,66 @@ const RESERVE_COLOR =
 const pct = (part: number, total: number) =>
     total > 0 ? (part / total) * 100 : 0
 
+/** From here on a storage shows up under Needs attention (OverviewService). */
+const NEARLY_FULL = 85
+const FULL = 95
+
+/** How worrying a storage's used share is. */
+export const usedTone = (percent: number): 'warning' | 'danger' | null =>
+    percent >= FULL ? 'danger' : percent >= NEARLY_FULL ? 'warning' : null
+
+/**
+ * How many times a storage's size is allocated, to one decimal, or null while
+ * it isn't more than its size. Never rounded down to 1, which would read as
+ * "exactly its size".
+ */
+export const timesItsSize = (allocated: number, total: number) =>
+    total > 0 && allocated > total
+        ? Math.max(1.1, Math.round((allocated / total) * 10) / 10)
+        : null
+
+/**
+ * What the panel would still put on the storage: what is free there now less
+ * the reserve, and no more than its overallocation leaves. The API checks a new
+ * disk against the same two (StorageCapacityService). Null when the node hasn't
+ * said.
+ */
+export const leftToAllocate = (storage: Storage): number | null => {
+    const left =
+        storage.overallocate === null || storage.physicalTotal === null
+            ? null
+            : Math.max(
+                  0,
+                  Math.floor(
+                      storage.physicalTotal * (1 + storage.overallocate / 100)
+                  ) - storage.allocatedByConvoy
+              )
+
+    if (storage.freeForConvoy === null) return left
+
+    return left === null
+        ? storage.freeForConvoy
+        : Math.min(left, storage.freeForConvoy)
+}
+
 /**
  * The fill for a store whose used space cannot be broken down.
  *
  * A backup-only store reads better in the backups color than the VM-disk one --
  * it is the same quantity the modal would color that way if it could split it.
  */
-const solidColor = (storage: Storage) =>
-    storage.storesBackups && !storage.storesKvm
+const solidColor = (storage: Storage, percent: number) => {
+    const tone = usedTone(percent)
+
+    if (tone) return `var(--${tone})`
+
+    return storage.storesBackups && !storage.storesKvm
         ? 'var(--storage-backups)'
         : 'var(--storage-servers)'
+}
 
 export const storageCapacity = (storage: Storage): StorageCapacityView => {
-    const committed =
-        storage.usages.server + storage.usages.backup + storage.usages.iso
+    const allocated = storage.allocatedByConvoy
 
     const total = storage.physicalTotal ?? 0
     const used = storage.physicalUsed ?? 0
@@ -74,9 +124,11 @@ export const storageCapacity = (storage: Storage): StorageCapacityView => {
         total,
         used,
         percent: pct(used, total),
-        freeForConvoy,
+        free,
+        leftToAllocate: leftToAllocate(storage),
         reserved,
-        committed,
+        allocated,
+        timesSize: timesItsSize(allocated, total),
         untracked: storage.untracked,
         isThin: storage.isThin,
     }
@@ -92,9 +144,9 @@ export const storageCapacity = (storage: Storage): StorageCapacityView => {
      * bar full at any usage. Thin and deduplicating backends always get the
      * block -- on a PBS datastore the two quantities are not even the same
      * kind of thing. A `dir` or NFS store gets it once its sparse qcow2 and
-     * raw images are promised more than they have written.
+     * raw images are allocated more than they have written.
      */
-    if (storage.isThin || committed > used) {
+    if (storage.isThin || allocated > used) {
         return {
             ...base,
             known: true,
@@ -103,7 +155,7 @@ export const storageCapacity = (storage: Storage): StorageCapacityView => {
                     id: 'used',
                     label: t`Used`,
                     value: pct(used, total),
-                    color: solidColor(storage),
+                    color: solidColor(storage, base.percent),
                 },
                 {
                     id: 'reserved',
@@ -187,7 +239,7 @@ const BACKEND_HINTS: Record<string, MessageDescriptor> = {
     dir: msg`Local to this node. Stores everything as files, so it can hold any content type.`,
     btrfs: msg`Local to this node. File-based, with cheap snapshots.`,
     lvm: msg`Local block storage. Disk images only, no ISOs or backups.`,
-    lvmthin: msg`Local block storage. Allocates on write, so guests can be promised more than the pool holds.`,
+    lvmthin: msg`Local block storage. Allocates on write, so servers can be given more than the pool holds.`,
     zfspool: msg`Local to this node. Allocates on write, with cheap snapshots.`,
     zfs: msg`Block storage from another machine over iSCSI.`,
     nfs: msg`A network share. Every node that mounts it sees the same files.`,

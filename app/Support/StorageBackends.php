@@ -24,9 +24,9 @@ final class StorageBackends
     private const THIN = ['lvmthin', 'zfspool', 'zfs', 'rbd', 'pbs', 'btrfs', 'cephfs'];
 
     /**
-     * Whether Convoy's committed total may legitimately exceed physical usage.
+     * Whether Convoy's allocated total may legitimately exceed physical usage.
      *
-     * This is the question that decides whether `physical - committed` means
+     * This is the question that decides whether `physical - allocated` means
      * anything. On a thin backend the difference is normal operation and
      * presenting it as unaccounted space would be a fabrication; on a thick one
      * it is genuinely storage Convoy cannot explain.
