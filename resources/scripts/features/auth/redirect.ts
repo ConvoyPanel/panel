@@ -3,4 +3,4 @@
  * on this panel, since anyone can put anything in the address.
  */
 export const redirectPath = (redirect?: string): string =>
-    redirect ? `/${redirect.replace(/^[/\\]+/, '')}` : '/'
+    redirect ? `/${redirect.replace(/^[\s/\\]+/, '')}` : '/'

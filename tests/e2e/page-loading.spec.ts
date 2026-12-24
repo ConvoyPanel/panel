@@ -154,6 +154,13 @@ test.describe('signed in', () => {
         await expect(page).toHaveURL(/\/admin\/users\?query=e2e$/)
         await expect(page.getByPlaceholder('Search users')).toHaveValue('e2e')
     })
+
+    test('the sign-in page never leaves the panel', async ({ page }) => {
+        await page.goto('/auth/login?redirect=%2F%09%2Fexample.com')
+
+        await expect(page.getByText('Page not found')).toBeVisible()
+        expect(new URL(page.url()).pathname).toBe('/example.com')
+    })
 })
 
 test('a page opened signed out asks to sign in', async ({ page }) => {
