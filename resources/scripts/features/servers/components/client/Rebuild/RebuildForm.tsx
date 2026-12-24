@@ -60,7 +60,8 @@ const defaultValues: ReinstallServerInput = {
     provisionerFields: {},
 }
 
-const gibibytes = (bytes: number) => byteSize(bytes, { units: 'iec' }).toString()
+const gibibytes = (bytes: number) =>
+    byteSize(bytes, { units: 'iec' }).toString()
 
 /** What the rebuild erases, with every disk by its size. */
 const erasedText = (disks: App.Data.Server.ErasedDiskData[]) => {
