@@ -7,6 +7,8 @@ import {
     createContext,
     useContext,
     useEffect,
+    useLayoutEffect,
+    useReducer,
     useRef,
 } from 'react'
 
@@ -112,12 +114,41 @@ const ResponsiveDialog = ({ children, ...props }: ResponsiveDialogProps) => {
     )
 }
 
+const isEmpty = (node: ReactNode): boolean =>
+    Array.isArray(node)
+        ? node.every(isEmpty)
+        : node === null || node === undefined || typeof node === 'boolean'
+
+/**
+ * The children, or the last ones there were until the close has finished. A
+ * caller that renders its content only for the row or section being edited
+ * (`{editing && <EditContent />}`) drops it in the render that closes the
+ * dialog, and without its popup the dialog would vanish instead of closing.
+ */
+const useKeptChildren = (children: ReactNode) => {
+    const last = useRef<ReactNode>(null)
+    const [, refresh] = useReducer((count: number) => count + 1, 0)
+
+    useLayoutEffect(() => {
+        if (!isEmpty(children)) last.current = children
+    })
+
+    const forget = () => {
+        last.current = null
+        refresh()
+    }
+
+    return [isEmpty(children) ? last.current : children, forget] as const
+}
+
 const ResponsiveDialogRoot = ({
     children,
     onOpenChange,
+    onOpenChangeComplete,
     ...props
 }: ResponsiveDialogProps) => {
     const isDesktop = useIsDesktopDialog()
+    const [content, forgetContent] = useKeptChildren(children)
     const Root = isDesktop ? Dialog : Drawer
     const guard = useContext(DismissGuardContext)
 
@@ -139,9 +170,14 @@ const ResponsiveDialogRoot = ({
 
                 onOpenChange?.(open)
             }}
+            onOpenChangeComplete={(open: boolean) => {
+                if (!open) forgetContent()
+
+                onOpenChangeComplete?.(open)
+            }}
             {...props}
         >
-            {children}
+            {content}
         </Root>
     )
 }

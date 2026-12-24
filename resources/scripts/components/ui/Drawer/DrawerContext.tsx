@@ -8,9 +8,10 @@ import {
 import { DrawerOverlay, DrawerPortal } from '@/components/ui/Drawer'
 
 /**
- * Base UI positions the popup itself and exposes the live drag offset as
- * `--drawer-swipe-movement-y`, so the transform follows the finger with no
- * transition while swiping and animates only on settle. `data-swiping` and
+ * Base UI moves the popup with the finger itself, with an inline `transform`
+ * while it is swiped, so `translate` here holds only the resting place. Adding
+ * `--drawer-swipe-movement-y` to it moved the popup twice as far as the finger.
+ * `data-swiping` and
  * `data-ending-style` are Base UI's attributes — Radix/vaul's `data-state` does
  * not exist here and would silently never match.
  */
@@ -64,7 +65,7 @@ const DrawerContent = ({
                     '[--shrink:calc(1-var(--scale))]',
                     '[--stack-height:var(--drawer-frontmost-height,var(--drawer-height,0px))]',
                     'origin-bottom scale-[var(--scale)]',
-                    'translate-y-[calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)-var(--peek)*var(--nested-drawers,0)-var(--shrink)*var(--stack-height))]',
+                    'translate-y-[calc(var(--drawer-snap-point-offset,0px)-var(--peek)*var(--nested-drawers,0)-var(--shrink)*var(--stack-height))]',
                     'after:bg-foreground/5 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:transition-opacity data-nested-drawer-open:after:opacity-100',
                     // 340ms in on the shell's easing, faster out.
                     'ease-drawer transition-[transform,translate,scale,opacity] duration-[340ms] data-ending-style:translate-y-full data-ending-style:duration-[220ms] data-starting-style:translate-y-full',

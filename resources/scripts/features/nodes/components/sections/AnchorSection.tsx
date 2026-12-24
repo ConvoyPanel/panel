@@ -48,13 +48,7 @@ const summary = (node: Node): string => {
         : t`Anchor carries the panel’s Proxmox API calls to this node. Run the enrollment command again to replace its credentials.`
 }
 
-const EnrollmentDialog = ({
-    node,
-    onOpenChange,
-}: {
-    node: Node
-    onOpenChange: (open: boolean) => void
-}) => {
+const EnrollmentContent = ({ node }: { node: Node }) => {
     // Issued once per open, when the panel below mounts.
     const [issuedAt] = useState(() => new Date().toISOString())
     const nodeName = node.name
@@ -62,57 +56,55 @@ const EnrollmentDialog = ({
         node.agentEnrolledAt !== null && node.agentEnrolledAt > issuedAt
 
     return (
-        <ResponsiveDialog open onOpenChange={onOpenChange}>
-            <ResponsiveDialogContent className={'sm:max-w-xl'}>
-                <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>
-                        <Trans>Install and enroll Anchor</Trans>
-                    </ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>
-                        <Trans>
-                            Run both as root on <bdi>{nodeName}</bdi>. Enrolling
-                            replaces Anchor’s credentials, so open consoles on
-                            this node disconnect.
-                        </Trans>
-                    </ResponsiveDialogDescription>
-                </ResponsiveDialogHeader>
-                <InstallAnchorCard />
-                <Card>
-                    <CardHeader>
-                        <CardTitle>
-                            <Trans>Enroll the node</Trans>
-                        </CardTitle>
-                    </CardHeader>
-                    <EnrollmentPanel
-                        subject={`${node.id}:${issuedAt}`}
-                        done={enrolled}
-                        version={node.agentVersion}
-                        issueToken={() => createNodeAgentEnrollment(node.id)}
-                        refresh={() =>
-                            queryClient.invalidateQueries({
-                                queryKey: nodeQueries.detail(node.id).queryKey,
-                            })
-                        }
-                    />
-                </Card>
-                <ResponsiveDialogFooter className={'mt-2'}>
-                    <ResponsiveDialogClose
-                        render={
-                            <Button
-                                variant={enrolled ? 'default' : 'ghost'}
-                                type={'button'}
-                            >
-                                {enrolled ? (
-                                    <Trans>Done</Trans>
-                                ) : (
-                                    <Trans>Close</Trans>
-                                )}
-                            </Button>
-                        }
-                    />
-                </ResponsiveDialogFooter>
-            </ResponsiveDialogContent>
-        </ResponsiveDialog>
+        <ResponsiveDialogContent className={'sm:max-w-xl'}>
+            <ResponsiveDialogHeader>
+                <ResponsiveDialogTitle>
+                    <Trans>Install and enroll Anchor</Trans>
+                </ResponsiveDialogTitle>
+                <ResponsiveDialogDescription>
+                    <Trans>
+                        Run both as root on <bdi>{nodeName}</bdi>. Enrolling
+                        replaces Anchor’s credentials, so open consoles on this
+                        node disconnect.
+                    </Trans>
+                </ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+            <InstallAnchorCard />
+            <Card>
+                <CardHeader>
+                    <CardTitle>
+                        <Trans>Enroll the node</Trans>
+                    </CardTitle>
+                </CardHeader>
+                <EnrollmentPanel
+                    subject={`${node.id}:${issuedAt}`}
+                    done={enrolled}
+                    version={node.agentVersion}
+                    issueToken={() => createNodeAgentEnrollment(node.id)}
+                    refresh={() =>
+                        queryClient.invalidateQueries({
+                            queryKey: nodeQueries.detail(node.id).queryKey,
+                        })
+                    }
+                />
+            </Card>
+            <ResponsiveDialogFooter className={'mt-2'}>
+                <ResponsiveDialogClose
+                    render={
+                        <Button
+                            variant={enrolled ? 'default' : 'ghost'}
+                            type={'button'}
+                        >
+                            {enrolled ? (
+                                <Trans>Done</Trans>
+                            ) : (
+                                <Trans>Close</Trans>
+                            )}
+                        </Button>
+                    }
+                />
+            </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
     )
 }
 
@@ -144,7 +136,9 @@ const AnchorSection = ({ node }: { node: Node }) => {
                 </Button>
             </CardFooter>
 
-            {open && <EnrollmentDialog node={node} onOpenChange={setOpen} />}
+            <ResponsiveDialog open={open} onOpenChange={setOpen}>
+                {open && <EnrollmentContent node={node} />}
+            </ResponsiveDialog>
         </Card>
     )
 }
