@@ -6,11 +6,13 @@ use App\Enums\Network\AddressStateReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\ImportBlockReason;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Server\GuestImportRefusedException;
+use App\Exceptions\Service\Server\LeftoverInUseException;
 use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Jobs\Server\DeleteVmJob;
 use App\Jobs\Server\RemoveLeftoverGuestJob;
@@ -27,7 +29,9 @@ use App\Models\ServerMigrationTransfer;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Nodes\NodeReachability;
+use App\Services\Nodes\NodeStatusPollService;
 use App\Services\Nodes\ServerPlacementService;
+use App\Services\Servers\GuestImportService;
 use App\Services\Servers\LeftoverGuestService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -113,6 +117,12 @@ beforeEach(function () {
             $this->exports = array_values(array_diff($this->exports, [$artifact[1]]));
 
             return $isThere ? Http::response(['status' => 'ok']) : Http::response(['error' => 'no such artifact'], 404);
+        }
+
+        if (str_ends_with($url, '/cluster/resources')) {
+            return Http::response(['data' => collect($this->vms[$node])->map(fn (array $vm, int $vmid) => [
+                'type' => 'qemu', 'id' => "qemu/{$vmid}", 'name' => "vm-{$vmid}", 'status' => $vm['status'], 'vmid' => $vmid, 'node' => $node,
+            ])->values()->all()]);
         }
 
         if (preg_match('~/qemu/(\d+)(/config|/status/current|/status/stop)?$~', $url, $guest) === 1) {
@@ -315,6 +325,24 @@ it('keeps the copy of an undone migration that was imported as a server of its o
         ->and(Server::find($imported->id))->not->toBeNull();
 })->with(['with a UUID of its own' => true, 'with the UUID of the first server' => false]);
 
+it('does not offer the VM of a server that is on its way there for import', function (Closure $setUp) {
+    $setUp->call($this);
+    $imports = app(GuestImportService::class);
+
+    expect($imports->importable()->guests)->toBe([])
+        ->and($imports->preview($this->new, 900)->blockReason)->toBe(ImportBlockReason::VmidTaken);
+
+    // Undone, it is nobody's.
+    ServerMigrationTransfer::query()->update(['rolled_back_at' => now()]);
+    expect($imports->importable()->guests)->toHaveCount(1);
+})->with([
+    'with a migration that still runs' => [function () {
+        $this->vms['pve2'][900] = leftoverVm();
+        ($this->transfer)([], ['status' => DeploymentStatus::RUNNING]);
+    }],
+    'with one that could not switch it over' => [fn () => ($this->unswitched)()],
+]);
+
 it('keeps the old VM of a finished migration that was imported', function () {
     $this->vms = ['pve1' => [150 => leftoverVm('running')], 'pve2' => [900 => leftoverVm()]];
     $this->server->update(['node_id' => $this->new->id, 'vmid' => 900, 'lifecycle' => ServerLifecycle::READY]);
@@ -328,26 +356,38 @@ it('keeps the old VM of a finished migration that was imported', function () {
         ->and(Server::find($this->server->id))->toBeNull();
 });
 
-it('keeps a VM that another server has too', function (bool $isElsewhereInCluster) {
-    // Such as a server that the panel's database has twice.
-    if ($isElsewhereInCluster) {
-        $this->new->update(['cluster_id' => $this->old->cluster_id]);
-    }
-    Server::factory()->create(['node_id' => ($isElsewhereInCluster ? $this->new : $this->old)->id, 'vmid' => 150, 'smbios_uuid' => LEFTOVER_UUID]);
+it('deletes the server\'s own VM when an old record on another node of the cluster has its VMID', function () {
+    // The other node had a VM 150 as well, until it was reinstalled and joined this cluster.
+    $this->new->update(['cluster_id' => $this->old->cluster_id]);
+    $old = Server::factory()->create(['node_id' => $this->new->id, 'vmid' => 150, 'smbios_uuid' => (string) Str::uuid()]);
+    $this->vms['pve1'][150] = leftoverVm('running');
+    $this->server->update(['lifecycle' => ServerLifecycle::READY]);
+
+    ($this->delete)();
+
+    expect($this->calls)->toBe(['pve1 stop 150', 'pve1 delete 150'])
+        ->and(Server::find($this->server->id))->toBeNull()
+        ->and(Server::find($old->id))->not->toBeNull();
+});
+
+it('does not end the deletion, or free the addresses, when nothing says which of two servers the VM is', function () {
+    Server::factory()->create(['node_id' => $this->old->id, 'vmid' => 150, 'smbios_uuid' => LEFTOVER_UUID]);
+    $address = Address::factory()->create(['server_id' => $this->server->id, 'state' => AddressState::Assigned]);
     $this->vms['pve1'][150] = leftoverVm('running');
     $this->server->update(['lifecycle' => ServerLifecycle::READY]);
 
     ($this->delete)();
 
     expect($this->calls)->toBe([])
-        ->and($this->vms['pve1'])->toHaveKey(150)
-        ->and(Server::find($this->server->id))->toBeNull();
-})->with(['on the same node' => false, 'on another node of the cluster' => true]);
+        ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::DELETION_FAILED)
+        ->and(($this->failure)()->error_message)->toContain('VMID 150')
+        ->and($address->fresh())->server_id->toBe($this->server->id)->state->toBe(AddressState::Assigned);
+});
 
 it('lets an import and a deletion of the same VM wait for each other', function () {
     $this->vms['pve2'][900] = leftoverVm();
     $guests = app(LeftoverGuestService::class);
-    $remove = fn () => $guests->remove($this->server, $this->new, 900, stops: true);
+    $remove = fn () => $guests->remove($this->server, $this->new, 900);
 
     expect($guests->keepDuring($this->new, 900, $remove))->toBeFalse()
         ->and($this->calls)->toBe([]);
@@ -398,16 +438,63 @@ it('deletes the copy of a migration that was undone, which could not be removed 
         ->and(Server::find($this->server->id))->toBeNull();
 });
 
-it('deletes the old VM that nobody saw go, also when it runs', function () {
-    $this->vms = ['pve1' => [150 => leftoverVm('running')], 'pve2' => [900 => leftoverVm()]];
+it('deletes the old VM that nobody saw go', function () {
+    $this->vms = ['pve1' => [150 => leftoverVm()], 'pve2' => [900 => leftoverVm()]];
     $this->server->update(['node_id' => $this->new->id, 'vmid' => 900, 'lifecycle' => ServerLifecycle::READY]);
     ($this->transfer)(['source_destroy_requested_at' => now()], ['status' => DeploymentStatus::COMPLETED]);
 
     ($this->delete)();
 
     expect($this->vms)->toBe(['pve1' => [], 'pve2' => []])
-        ->and($this->calls)->toContain('pve1 stop 150', 'pve1 delete 150')
         ->and(Server::find($this->server->id))->toBeNull();
+});
+
+it('leaves a VM alone that somebody started, and says so', function (Closure $setUp, string $node, int $vmid) {
+    $setUp->call($this);
+    $this->vms[$node][$vmid]['status'] = 'running';
+
+    ($this->delete)();
+
+    expect($this->vms[$node])->toHaveKey($vmid)
+        ->and(implode(' ', $this->calls))->not->toContain($node)
+        ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::DELETION_FAILED)
+        ->and(($this->failure)())->name->toBe('delete-vm')->error_message->toContain("VMID {$vmid} on {$node} is running");
+
+    // Off, nobody needs it.
+    $this->vms[$node][$vmid]['status'] = 'stopped';
+    ($this->delete)();
+
+    expect($this->vms[$node])->toBe([])
+        ->and(Server::find($this->server->id))->toBeNull();
+})->with([
+    // The old node broke during the migration and was reinstalled, so this has the current data.
+    'the copy of an undone migration' => [function () {
+        $this->vms = ['pve1' => [], 'pve2' => [900 => leftoverVm()]];
+        ($this->transfer)(['rolled_back_at' => now()]);
+    }, 'pve2', 900],
+    'the only VM of a server that could not be switched over' => [fn () => ($this->unswitched)(), 'pve2', 900],
+    'the old VM of a finished migration' => [function () {
+        $this->vms = ['pve1' => [150 => leftoverVm()], 'pve2' => [900 => leftoverVm()]];
+        $this->server->update(['node_id' => $this->new->id, 'vmid' => 900, 'lifecycle' => ServerLifecycle::READY]);
+        ($this->transfer)(['source_destroy_requested_at' => now()], ['status' => DeploymentStatus::COMPLETED]);
+    }, 'pve1', 150],
+]);
+
+it('does not come back for a copy that was started', function () {
+    $this->vms['pve2'][900] = leftoverVm('running');
+    $transfer = ($this->transfer)(['rolled_back_at' => now()]);
+    $removals = [
+        new RemoveMigrationCopyJob($transfer->id),
+        new RemoveLeftoverGuestJob($this->server->id + 1, LEFTOVER_UUID, $this->new->id, 900),
+    ];
+
+    foreach ($removals as $removal) {
+        app()->call([$removal->withFakeQueueInteractions(), 'handle']);
+        $removal->assertFailedWith(LeftoverInUseException::class);
+    }
+
+    expect($this->calls)->toBe([])
+        ->and($this->vms['pve2'])->toHaveKey(900);
 });
 
 /** Runs both jobs of a deletion like the queue, which comes back to one that was released. */
@@ -574,7 +661,7 @@ it('deletes the server when a half-made copy does not say whose it is', function
 });
 
 it('deletes what is left of a deleted server when its node is back', function () {
-    $this->vms['pve2'][900] = leftoverVm('running');
+    $this->vms['pve2'][900] = leftoverVm();
     $this->jobs = ['job-install' => ['status' => 'restoring']];
     $this->offline = ['pve2'];
     $id = $this->server->id;
@@ -595,6 +682,24 @@ it('deletes what is left of a deleted server when its node is back', function ()
 
     $run()->assertNotReleased();
     expect($this->vms['pve2'])->toBe([]);
+});
+
+it('leaves what it could not delete within a day to an administrator, among the VMs that aren\'t in Convoy', function () {
+    $this->freezeTime();
+    $this->vms['pve2'][900] = leftoverVm();
+    ($this->transfer)(['rolled_back_at' => now()]);
+    $this->offline = ['pve2'];
+    Queue::fake([RemoveLeftoverGuestJob::class]);
+
+    ($this->delete)();
+
+    $removal = Queue::pushed(RemoveLeftoverGuestJob::class)->sole();
+    expect($removal->retryUntil()->equalTo(now()->addDay()))->toBeTrue();
+
+    $this->offline = [];
+    app(NodeStatusPollService::class)->handle($this->new);
+
+    $this->getJson("/api/admin/nodes/{$this->new->id}/guests")->assertJsonPath('data.unmanaged_count', 1);
 });
 
 it('leaves a VM alone that is not the deleted server\'s, or not left over anymore', function (Closure $setUp) {

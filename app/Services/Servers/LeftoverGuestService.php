@@ -3,13 +3,13 @@
 namespace App\Services\Servers;
 
 use App\Actions\Server\ImportGuestAction;
-use App\Data\Server\Proxmox\Activity\TaskData;
 use App\Enums\Server\ImportBlockReason;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\UncheckedGuest;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\GuestImportRefusedException;
+use App\Exceptions\Service\Server\LeftoverInUseException;
 use App\Exceptions\Service\Server\UnrecognizedLeftoverException;
 use App\Models\Node;
 use App\Models\Server;
@@ -31,12 +31,14 @@ use RuntimeException;
  * of its own. The other server's row says so ({@see GuestIdentityService::identify()}), and an
  * import and a deletion of the same VM wait for each other here, so that the row is there before
  * the deletion looks for it.
+ *
+ * One that runs is in use, whoever started it, and may be the only one with current data. It stays.
  */
 class LeftoverGuestService
 {
     use HandlesProxmoxErrors;
 
-    /** Longer than a look at the VM, a stop and the request to delete it take on a slow node. */
+    /** Longer than a look at the VM and the request to delete it take on a slow node. */
     private const LOCK_SECONDS = 300;
 
     private const WAIT_SECONDS = 15;
@@ -54,14 +56,14 @@ class LeftoverGuestService
     /**
      * Deletes the server's VM there. Can be repeated, and has to be until it says that there is none.
      *
-     * @param  bool  $stops  Whether to stop one that runs. Proxmox doesn't delete it otherwise.
      * @return bool false while the VM is being deleted or imported
      *
+     * @throws LeftoverInUseException when the VM runs
      * @throws UnrecognizedLeftoverException when nothing says whose the VM there is
      * @throws ConnectionException
      * @throws RequestException
      */
-    public function remove(Server $server, Node $node, int $vmid, bool $stops): bool
+    public function remove(Server $server, Node $node, int $vmid): bool
     {
         $lock = $this->lock($node, $vmid);
 
@@ -70,7 +72,7 @@ class LeftoverGuestService
         }
 
         try {
-            return $this->delete($server, $node, $vmid, $stops);
+            return $this->delete($server, $node, $vmid);
         } catch (RequestException $e) {
             // Somebody else was at it at the same time.
             if ($this->isNonexistentVMError($e)) {
@@ -111,11 +113,12 @@ class LeftoverGuestService
     }
 
     /**
+     * @throws LeftoverInUseException
      * @throws UnrecognizedLeftoverException
      * @throws ConnectionException
      * @throws RequestException
      */
-    private function delete(Server $server, Node $node, int $vmid, bool $stops): bool
+    private function delete(Server $server, Node $node, int $vmid): bool
     {
         $owner = $this->identity->identify($server, $node, $vmid);
 
@@ -131,26 +134,17 @@ class LeftoverGuestService
         $upid = Cache::get($key);
 
         if ($upid === null) {
-            $client = $this->client->unchecked(UncheckedGuest::MIGRATION_COPY);
-
-            if ($stops && $this->isRunning($node, $vmid)) {
-                $reason = $this->failureOf($this->await($node, $client->stopGuest($node, $vmid)));
-
-                if ($reason !== null) {
-                    throw new RuntimeException("Proxmox couldn't stop VMID {$vmid} on {$node->name}, which a migration left there: {$reason}");
-                }
-
-                if ($this->isRunning($node, $vmid)) {
-                    return false;
-                }
+            if (($this->client->getGuestStatus($node, $vmid)['status'] ?? null) === PowerState::RUNNING->value) {
+                throw new LeftoverInUseException($node, $vmid);
             }
 
-            $upid = $client->destroyGuest($node, $vmid);
+            // Proxmox refuses it for one that was started in between.
+            $upid = $this->client->unchecked(UncheckedGuest::MIGRATION_COPY)->destroyGuest($node, $vmid);
             // Large disks can take longer than this waits, and a second request would fail.
             Cache::put($key, $upid, self::TASK_SECONDS);
         }
 
-        $task = $this->await($node, $upid);
+        $task = $upid === null ? null : $this->tasks->await($node, $upid, seconds: 10);
 
         if ($task !== null) {
             Cache::forget($key);
@@ -160,32 +154,13 @@ class LeftoverGuestService
             return true;
         }
 
-        if (($reason = $this->failureOf($task)) !== null) {
+        $reason = $task === null ? null : $this->tasks->failureReason($task);
+
+        if ($reason !== null) {
             throw new RuntimeException("Proxmox couldn't delete VMID {$vmid} on {$node->name}, which a migration left there: {$reason}");
         }
 
         return false;
-    }
-
-    /**
-     * @phpstan-impure
-     *
-     * @throws ConnectionException
-     * @throws RequestException
-     */
-    private function isRunning(Node $node, int $vmid): bool
-    {
-        return ($this->client->getGuestStatus($node, $vmid)['status'] ?? null) === PowerState::RUNNING->value;
-    }
-
-    private function await(Node $node, ?string $upid): ?TaskData
-    {
-        return $upid === null ? null : $this->tasks->await($node, $upid, seconds: 10);
-    }
-
-    private function failureOf(?TaskData $task): ?string
-    {
-        return $task === null ? null : $this->tasks->failureReason($task);
     }
 
     private function lock(Node $node, int $vmid): Lock

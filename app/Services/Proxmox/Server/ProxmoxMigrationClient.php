@@ -122,24 +122,6 @@ class ProxmoxMigrationClient extends ProxmoxClient
     }
 
     /**
-     * Stop one guest at once, addressed the same way.
-     *
-     * @throws RequestException
-     * @throws ConnectionException
-     */
-    public function stopGuest(Node $node, int $vmid): ?string
-    {
-        $response = $this->setNode($node)
-            ->getHttpClientWithParams(['vmid' => $vmid])
-            ->post('/api2/json/nodes/{node}/qemu/{vmid}/status/stop', ['timeout' => 30])
-            ->json();
-
-        $upid = $this->getData($response);
-
-        return is_string($upid) ? $upid : null;
-    }
-
-    /**
      * Destroy one guest, addressed by node and VMID.
      *
      * Only ever pointed at a guest that a migration left on a node its server

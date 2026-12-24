@@ -477,8 +477,10 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   so is Dismiss, until the migration is finished. In the API: `is_switch_pending` on a server, and
   `migration_unfinished`.
 - **Deleting a server left behind what a failed migration had put on another node**, its VM, a copy of it or the export,
-  with the customer's disks. The deletion now removes those too, or does once that node answers again. When the server's
-  only VM is there, the dialog says so, and the deletion fails until the node answers.
+  with the customer's disks. The deletion now removes those too. If that node doesn't answer, Convoy tries again for a
+  day. After that the VM is counted on the node's page with the ones that aren't in Convoy. When the server's only VM is
+  there, the dialog says so, and the deletion fails until the node answers. A VM there that is running may be in use, so
+  it's never deleted: the deletion fails and says where it is.
 - **The old VM could start with its node during a migration** and run beside the copy.
 - **A full disk or a lost connection could leave the panel down.** Redis refused its own file after the disk had been
   full. `convoy up` now cuts out only the damaged bytes. An upgrade whose terminal closed left the worker and scheduler

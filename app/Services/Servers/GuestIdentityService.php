@@ -48,8 +48,9 @@ class GuestIdentityService
     /**
      * Whose guest it is. Only reads. Without a node and VMID, the server's recorded ones.
      *
-     * One where another server is, or is moving to, is that server's whatever it looks like: a
-     * copy of this server's VM that was imported as a server of its own looks the same.
+     * On another node, one where another server is, or is moving to, is that server's whatever it
+     * looks like: a copy of this server's VM that was imported as a server of its own looks the
+     * same.
      *
      * @throws RequestException when Proxmox answers with an error other than "no such VM"
      * @throws ConnectionException when the node doesn't answer
@@ -57,13 +58,20 @@ class GuestIdentityService
     public function identify(Server $server, ?Node $node = null, ?int $vmid = null): VmidOwner
     {
         $config = $this->config($server, $node, $vmid);
-        $owner = match (true) {
-            $config === null => VmidOwner::NO_GUEST,
-            $this->isAnotherServers($server, $node ?? $server->node, $vmid ?? $server->vmid) => VmidOwner::ANOTHER_GUEST,
-            default => $this->compare($server, $config),
-        };
 
-        if ($owner === VmidOwner::THIS_SERVER && $node === null && $vmid === null) {
+        if ($config === null) {
+            return VmidOwner::NO_GUEST;
+        }
+
+        if ($node !== null || $vmid !== null) {
+            return $this->isAnotherServers($server, $node ?? $server->node, $vmid ?? $server->vmid)
+                ? VmidOwner::ANOTHER_GUEST
+                : $this->compare($server, $config);
+        }
+
+        $owner = $this->unlessShared($server, $this->compare($server, $config));
+
+        if ($owner === VmidOwner::THIS_SERVER) {
             $this->recognized->remember($server);
         }
 
@@ -116,9 +124,7 @@ class GuestIdentityService
                 $this->flag($server);
             }
 
-            if ($config !== null && $this->isAnotherServers($server, $server->node, $server->vmid)) {
-                $owner = VmidOwner::ANOTHER_GUEST;
-            }
+            $owner = $this->unlessShared($server, $owner);
         }
 
         if ($owner !== VmidOwner::THIS_SERVER) {
@@ -256,11 +262,14 @@ class GuestIdentityService
         $config = $this->config($server, $node) ?? throw new GuestIdentityException(VmidOwner::NO_GUEST, $server->vmid);
         $uuid = self::uuidIn($config);
 
-        if ($uuid !== null && Server::query()->whereKeyNot($server->id)->where('smbios_uuid', $uuid)->exists()) {
-            throw new GuestIdentityException(VmidOwner::ANOTHER_GUEST, $server->vmid);
-        }
+        if ($this->isTaken($server, $uuid)) {
+            if ($this->isAnotherServers($server, $node ?? $server->node, $server->vmid)) {
+                throw new GuestIdentityException(VmidOwner::ANOTHER_GUEST, $server->vmid);
+            }
 
-        if ($uuid === null) {
+            // A copy that got the first server's UUID back, for example with a migration.
+            $this->separate($server, $node);
+        } elseif ($uuid === null) {
             // Nothing to recognize it by the next time, so it gets the server's.
             $this->configClient->setServer($server)->setNode($node ?? $server->node)
                 ->unchecked(UncheckedGuest::GETS_ITS_UUID)
@@ -282,18 +291,20 @@ class GuestIdentityService
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function separate(Server $server): void
+    public function separate(Server $server, ?Node $node = null): void
     {
-        $config = $this->config($server);
+        $config = $this->config($server, $node);
         $copied = self::uuidIn($config ?? []);
 
-        if ($copied === null || Server::query()->whereKeyNot($server->id)->where('smbios_uuid', $copied)->doesntExist()) {
+        if (! $this->isTaken($server, $copied)) {
             return;
         }
 
-        $own = Str::lower(Str::uuid()->toString());
+        $own = $server->smbios_uuid === null || $server->smbios_uuid === $copied
+            ? Str::lower(Str::uuid()->toString())
+            : $server->smbios_uuid;
 
-        $this->configClient->setServer($server)
+        $this->configClient->setServer($server)->setNode($node ?? $server->node)
             ->unchecked(UncheckedGuest::GETS_ITS_UUID)
             ->update(['smbios1' => preg_replace('/(^|,)uuid=[^,]*/', '${1}uuid='.$own, (string) $config['smbios1'])], $config['digest'] ?? null);
 
@@ -305,6 +316,28 @@ class GuestIdentityService
         if ($server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH) {
             $server->clearFlag();
         }
+    }
+
+    /** Whether another server has that UUID. */
+    private function isTaken(Server $server, ?string $uuid): bool
+    {
+        return $uuid !== null && Server::query()->whereKeyNot($server->id)->where('smbios_uuid', $uuid)->exists();
+    }
+
+    /**
+     * Whose the guest at the server's own VMID is when another server is on the same node with the
+     * same VMID: nothing says which of the two. One on another node of the cluster has no guest,
+     * because Proxmox has a VMID only once there.
+     */
+    private function unlessShared(Server $server, VmidOwner $owner): VmidOwner
+    {
+        $isShared = $owner === VmidOwner::THIS_SERVER && Server::query()
+            ->whereKeyNot($server->id)
+            ->where('node_id', $server->node_id)
+            ->where('vmid', $server->vmid)
+            ->exists();
+
+        return $isShared ? VmidOwner::UNKNOWN : $owner;
     }
 
     /**

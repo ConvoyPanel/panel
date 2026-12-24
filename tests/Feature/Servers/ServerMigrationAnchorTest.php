@@ -1320,6 +1320,23 @@ it('keeps the source from starting with its node until the copy has taken over',
     expect(onbootWrites())->toBe(['pve1:0', 'pve2:1']);
 });
 
+it('does not have the copy start with its node when the migration can still be undone', function () {
+    fakeAnchorMigration([
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(guestConfig([
+            'onboot' => 1, 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G',
+        ]), 200),
+    ]);
+    // Undone after the copy was checked. It would start beside the server when its node restarts.
+    ServerMigrationTransfer::updated(fn (ServerMigrationTransfer $transfer) => $transfer->wasChanged('verified_at')
+        ? throw new RuntimeException('Out of memory.')
+        : null);
+
+    rescue(fn () => $this->action->execute($this->server, $this->target, false), report: false);
+
+    expect(ServerMigrationTransfer::sole()->rolled_back_at)->not->toBeNull()
+        ->and(onbootWrites())->toBe(['pve1:0', 'pve1:1']);
+});
+
 it('lets the source start with its node again when the migration is undone', function () {
     fakeAnchorMigration([
         'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(guestConfig([
@@ -2210,6 +2227,33 @@ describe('a move that the version before queued', function () {
             ->isNetworkPending()->toBeFalse()
             ->and($this->deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
             ->and(collect($written)->pluck('net0')->filter()->sole())->toContain('bridge=vmbr0')
+            ->and(anchorCallSequence())->toContain('start');
+    })->with(['anchor', 'cluster']);
+
+    it('only has to be started when its network was written in another way', function (string $kind) {
+        fakeAnchorMigration();
+        Queue::fake([FinishMigrationJob::class]);
+        $kind === 'cluster'
+            ? ($this->queued)('cluster', ['stop-vm', 'migrate-vm', 'rebind-network', 'start-vm'])
+            : ($this->queuedCopy)();
+        ServerMigrationTransfer::query()->update(['verified_at' => now(), 'source_destroy_requested_at' => now(), 'source_destroyed_at' => now()]);
+        $this->deployment->steps()->whereNotIn('name', ['rebind-network', 'start-vm'])->update(['status' => DeploymentStatus::COMPLETED]);
+        $this->deployment->fail();
+        $this->server->update([
+            'node_id' => $this->target->id, 'vmid' => 900, 'network_interface_id' => $this->targetBridge->id,
+            'lifecycle' => ServerLifecycle::MIGRATION_FAILED,
+            'pending_network' => ['deployment_id' => $this->deployment->id, 'changes_addresses' => false, 'starts_on_boot' => false],
+        ]);
+
+        $this->actingAs(admin())->postJson("/api/admin/servers/{$this->server->uuid}/migration/resume")->assertCreated();
+        // Such as by a change of its addresses.
+        $this->server->update(['pending_network' => null]);
+        app()->call([new FinishMigrationJob($this->deployment->id), 'handle']);
+
+        expect($this->server->fresh())
+            ->node_id->toBe($this->target->id)
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->and($this->deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
             ->and(anchorCallSequence())->toContain('start');
     })->with(['anchor', 'cluster']);
 

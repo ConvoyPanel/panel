@@ -235,8 +235,6 @@ it('knows every place that sends something to a VM that may not be the server\'s
         'Services/Servers/GuestIdentityService.php' => ['GETS_ITS_UUID', 'GETS_ITS_UUID', 'COMPARED_BY_CALLER'],
         // What a migration left on another node, compared right before.
         'Services/Servers/LeftoverGuestService.php' => ['MIGRATION_COPY'],
-        // A copy that VerifyMigratedGuestJob compared.
-        'Services/Servers/MigrationOnbootService.php' => ['MIGRATION_COPY'],
         // Whether a create whose answer was lost made the VM.
         'Services/Servers/ServerBuildService.php' => ['COMPARED_BY_CALLER'],
     ]);

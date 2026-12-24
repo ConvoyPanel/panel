@@ -4,6 +4,7 @@ namespace App\Jobs\Server;
 
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Server\LeftoverInUseException;
 use App\Exceptions\Service\Server\UnrecognizedLeftoverException;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Servers\GuestIdentityService;
@@ -105,8 +106,16 @@ class RemoveMigrationCopyJob implements ShouldQueue
             return;
         }
 
-        // One that runs is in use, whoever started it, and Proxmox refuses to delete it.
-        if ($guests->remove($server, $node, $transfer->destination_vmid, stops: false)) {
+        try {
+            $isGone = $guests->remove($server, $node, $transfer->destination_vmid);
+        } catch (LeftoverInUseException $e) {
+            // Also when it's off again later.
+            $this->fail($e);
+
+            return;
+        }
+
+        if ($isGone) {
             $transfer->update(['install_job_id' => null]);
         } else {
             $this->release(15);

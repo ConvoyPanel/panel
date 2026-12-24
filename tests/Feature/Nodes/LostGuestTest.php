@@ -3,6 +3,7 @@
 use App\Data\Cluster\ServerResourceData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\ImportBlockReason;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
@@ -16,6 +17,7 @@ use App\Services\Nodes\GuestStateCache;
 use App\Services\Nodes\NodeChangePause;
 use App\Services\Nodes\UnmanagedGuestService;
 use App\Services\Servers\GuestIdentityService;
+use App\Services\Servers\GuestImportService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -142,6 +144,22 @@ it("leaves the copy of a move out of the VMs without a server when changes aren'
     pollWest($this->uuid);
 
     expect(UnmanagedGuest::query()->count())->toBe(0);
+});
+
+it('offers the VM of an interrupted move for import only while changes are paused', function () {
+    beginMove();
+    app(GuestStateCache::class)->put($this->east, [100 => 'running']);
+    pollWest($this->uuid);
+    Http::fake(['*' => Http::response(['data' => []])]);
+    $reason = fn () => app(GuestImportService::class)->preview($this->west, 161)->blockReason;
+
+    expect($reason())->toBe(ImportBlockReason::VmidTaken);
+
+    app(NodeChangePause::class)->begin();
+    expect($reason())->not->toBe(ImportBlockReason::VmidTaken);
+
+    app(GuestStateCache::class)->put($this->east, [161 => 'running']);
+    expect($reason())->toBe(ImportBlockReason::VmidTaken);
 });
 
 it("recognizes the VM of an interrupted move once it's imported, and not as the old server's", function () {

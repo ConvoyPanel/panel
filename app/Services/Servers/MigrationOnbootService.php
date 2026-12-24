@@ -4,7 +4,6 @@ namespace App\Services\Servers;
 
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
-use App\Enums\Server\UncheckedGuest;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\RestartSourceGuestJob;
 use App\Models\Deployment;
@@ -20,12 +19,13 @@ use Illuminate\Support\Collection;
  * With `onboot` set, a source node that restarts between the copy and the
  * delete starts the old guest again: two servers then have one address, and
  * whatever the old one writes is lost with it. So `onboot` is off from before
- * the export until the copy has taken over, or the migration has been undone.
+ * the export until the migration has been undone, or the server is on its new
+ * node and has its network there ({@see PendingNetworkService}). A copy that
+ * has it earlier would start beside the server when the migration is undone and
+ * its node restarts.
  *
- * A guest that gets another bridge or other addresses has it off for longer,
- * until they are written ({@see PendingNetworkService}). Its new node could
- * restart before that, and start it with the network of the old one. That goes
- * for `qm migrate` too.
+ * `qm migrate` makes no copy, so only a guest that gets another bridge or other
+ * addresses has it off then.
  */
 class MigrationOnbootService
 {
@@ -70,23 +70,6 @@ class MigrationOnbootService
         $transfer = $this->transferOf($deployment);
 
         return $transfer !== null ? $transfer->holds_onboot : (bool) ($deployment->context['holds_onboot'] ?? false);
-    }
-
-    /**
-     * Once the copy is checked. One whose network still has to be written gets
-     * it after that.
-     *
-     * @throws RequestException
-     * @throws ConnectionException
-     */
-    public function giveToCopy(ServerMigrationTransfer $transfer): void
-    {
-        $getsNetwork = PendingNetworkService::isChangedBy($transfer->server, $transfer->destinationInterface, $transfer->disposition);
-
-        if ($transfer->holds_onboot && ! $getsNetwork) {
-            $this->client->unchecked(UncheckedGuest::MIGRATION_COPY)
-                ->updateGuestConfig($transfer->destinationNode, $transfer->destination_vmid, ['onboot' => 1]);
-        }
     }
 
     /**

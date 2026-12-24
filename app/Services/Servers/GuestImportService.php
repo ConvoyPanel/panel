@@ -28,8 +28,10 @@ use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerMigrationTransfer;
 use App\Services\Nodes\BridgeSyncService;
 use App\Services\Nodes\LostGuestService;
+use App\Services\Nodes\NodeChangePause;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use Illuminate\Http\Client\ConnectionException;
@@ -57,6 +59,7 @@ class GuestImportService
         private BridgeSyncService $bridges,
         private ServerFirewallService $firewall,
         private LostGuestService $lostGuests,
+        private NodeChangePause $pause,
     ) {}
 
     /**
@@ -224,9 +227,7 @@ class GuestImportService
             // Templates are managed as images, not run as servers.
             ->reject(fn (ServerResourceData $guest) => $guest->isTemplate)
             ->filter(fn (ServerResourceData $guest) => $guest->nodeName !== null && $byName->has($guest->nodeName))
-            // (cluster, vmid) is the identity PVE enforces. A VMID Convoy holds
-            // is a server Convoy already manages, not a guest to import.
-            ->filter(fn (ServerResourceData $guest) => Server::isUniqueVmId($byName->get($guest->nodeName), $guest->vmid))
+            ->reject(fn (ServerResourceData $guest) => $this->isManaged($byName->get($guest->nodeName), $guest->vmid))
             ->map(function (ServerResourceData $guest) use ($byName) {
                 $node = $byName->get($guest->nodeName);
 
@@ -246,6 +247,25 @@ class GuestImportService
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * Whether Convoy has a server for the guest, or is moving one there.
+     * (cluster, vmid) is the identity PVE enforces.
+     *
+     * A panel restored in the middle of a move that has ended since still has the server on its old
+     * node. While changes are paused nothing moves, and the guest is the only one the server has.
+     */
+    private function isManaged(Node $node, int $vmid): bool
+    {
+        return ! Server::isUniqueVmId($node, $vmid)
+            || ServerMigrationTransfer::query()
+                ->unfinished()
+                ->where('destination_node_id', $node->id)
+                ->where('destination_vmid', $vmid)
+                ->with('server')
+                ->get()
+                ->contains(fn (ServerMigrationTransfer $transfer) => ! $this->pause->isActive() || ! $this->lostGuests->isLost($transfer->server));
     }
 
     /**
@@ -419,7 +439,7 @@ class GuestImportService
             return [ImportBlockReason::Locked, ['lock' => $config->lockStatus->value]];
         }
 
-        if (! Server::isUniqueVmId($node, $vmid)) {
+        if ($this->isManaged($node, $vmid)) {
             return [ImportBlockReason::VmidTaken, null];
         }
 

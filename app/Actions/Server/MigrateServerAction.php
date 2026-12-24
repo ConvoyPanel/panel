@@ -720,9 +720,13 @@ class MigrateServerAction
             $this->settleSource($transfer, $steps->get('destroy-source'));
         }
 
+        // The version before kept no record of where it goes. Then only a server that is there
+        // already gets here, whose network may have been written meanwhile.
+        $isRecorded = $transfer !== null ? $transfer->disposition !== null : isset($deployment->context['move']);
+
         $jobs = array_filter(
             match (true) {
-                UnfinishedMigrationService::isNetworkPending($deployment) => $this->networkRest($steps),
+                ! $isRecorded || UnfinishedMigrationService::isNetworkPending($deployment) => $this->networkRest($steps),
                 $transfer !== null => $this->anchorRest($transfer, $steps),
                 default => $this->clusterRest($deployment, $steps),
             },
