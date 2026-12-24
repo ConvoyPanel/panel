@@ -249,8 +249,8 @@ Administrator on Windows. An image that sets none gives them to its distribution
 built server, `username` in `GET /servers/{server}/settings/auth` is that account.
 
 A create returns once the server is saved. The OS installs in the background. To follow it, poll
-`GET /api/application/servers/{server}/deployment`, or subscribe a webhook to `server.installation.completed` and
-`server.installation.failed`.
+`GET /api/application/servers/{server}/deployment`, or subscribe a webhook to `server.ready` and
+`server.install_failed`.
 
 ## Following an installation
 
@@ -315,26 +315,52 @@ A webhook is a URL the panel POSTs events to. Create webhooks under Admin → We
 
 ### Events
 
-A webhook can subscribe to any of these:
+These are the ones an integration usually needs. Each carries the server and its owner with their external IDs:
 
-- **Audit events.** Everything the audit log records, under its audit name: `admin.server.created`,
-  `server.backup.created`, `auth.login.succeeded` and so on. `GET /api/application/webhooks/events` lists them all.
-- **Results of background work.** These don't appear in the audit log because nobody performed them:
-  - `server.installation.completed` and `server.installation.failed`, for installs, rebuilds and imports
-  - `server.migration.completed` and `server.migration.failed`
-  - `server.backup.completed` and `server.backup.failed`
+| Event | Sent when | Also carries |
+| --- | --- | --- |
+| `server.created` | A server exists in the panel. Its install starts next. | |
+| `server.ready` | An install, rebuild or import finished. | `deployment` |
+| `server.install_failed` | An install, rebuild or import failed. | `deployment` |
+| `server.updated` | Its name, hostname, owner, external ID, tags or limits changed. | `changed`, a list of fields |
+| `server.addresses_changed` | A move changed its addresses or public ports. | `addresses`, `ports` |
+| `server.suspended` | It was suspended, alone or with its owner's account. | |
+| `server.unsuspended` | Its suspension was lifted. | |
+| `server.moved` | It runs on another node now, after a migration or because Proxmox moved it. | `node` |
+| `server.move_failed` | A migration failed. | `node`, the one it's on, and `deployment` |
+| `server.deleted` | It was deleted from the panel. | |
+| `server.delete_failed` | Its deletion failed, and it still exists. | `deployment` |
+| `bandwidth.warning` | It used 80% of its bandwidth. Once per month. | `bandwidth` |
+| `bandwidth.exceeded` | It used all of its bandwidth. Once per month. | `bandwidth` |
+| `bandwidth.reset` | Its month ended and its usage starts over. | `bandwidth`, with the month's total |
+| `backup.completed` | A backup finished. | `backup` |
+| `backup.failed` | A backup failed. | `backup` |
+| `backup.restored` | A backup was restored. | `backup`, `deployment` |
+| `backup.restore_failed` | A backup couldn't be restored. | `backup`, `deployment` |
+| `node.unreachable` | A node stopped answering. | `node`, no server or owner |
+| `node.recovered` | It answers again. | `node`, no server or owner |
 
-A subscription can also use a pattern ending in `*`: `server.*`, `admin.user.*`, or `*` for everything.
+A webhook can also subscribe to everything the audit log records, under its audit name: `admin.server.created`,
+`server.backup.created`, `auth.login.succeeded` and so on. `GET /api/application/webhooks/events` lists every event.
+
+A subscription can be a pattern ending in `*`: `server.*`, `admin.user.*`, or `*` for everything. A pattern can match
+two events for the same thing. `*` sends both `server.created` and `admin.server.created`, for example, so handle one of
+them.
+
+`server.installation.completed`, `server.installation.failed`, `server.migration.completed`, `server.migration.failed`,
+`server.backup.completed` and `server.backup.failed` are the earlier names of `server.ready`, `server.install_failed`,
+`server.moved`, `server.move_failed`, `backup.completed` and `backup.failed`. They're still sent, without the owner.
 
 ### Payload
 
 ```json
 {
   "id": "9a1c0e4e-8d0c-4b8e-9d55-0f3c2b1a7e21",
-  "event": "server.installation.completed",
+  "event": "server.ready",
   "occurredAt": "2026-11-21T12:00:00Z",
   "data": {
     "server": { "id": 12, "uuid": "…", "externalId": "whmcs-42", "name": "web-1", "lifecycle": "ready", "…": "…" },
+    "user": { "id": 7, "uuid": "…", "externalId": "client-9", "name": "Wanda Weber", "email": "wanda@example.com" },
     "deployment": {
       "id": 31, "type": "install", "status": "completed",
       "failedStep": null, "errorCode": null, "errorMessage": null
@@ -343,12 +369,13 @@ A subscription can also use a pattern ending in `*`: `server.*`, `admin.user.*`,
 }
 ```
 
-After a failed installation or migration, `failedStep`, `errorCode` and `errorMessage` say what went wrong, and
+After a failure, `failedStep`, `errorCode` and `errorMessage` say what went wrong, and
 `server.lifecycle` what the server is now. A rebuild that fails before it deletes the old system leaves the server
 `ready`.
 
 For an audit event, `data` is the audit entry, shaped as `GET /api/application/audit-logs` returns it, including the
-token that made the change. `id` is the delivery's ID. It stays the same when a delivery is retried or sent again, so
+token that made the change. An entry about a server also has the `server` and `user` above, and one about an account the
+`user`. `id` is the delivery's ID. It stays the same when a delivery is retried or sent again, so
 use it to ignore duplicates.
 
 ### Verifying a delivery

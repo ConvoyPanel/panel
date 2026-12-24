@@ -5,10 +5,13 @@ namespace App\Services\Webhooks;
 use App\Data\Audit\AuditLogData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Webhook\WebhookDeliveryStatus;
+use App\Enums\Webhook\WebhookEvent;
 use App\Jobs\Webhooks\DeliverWebhookJob;
 use App\Jobs\Webhooks\SendBatchWebhooksJob;
 use App\Models\AuditLog;
+use App\Models\Node;
 use App\Models\Server;
+use App\Models\User;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Support\Webhooks\WebhookEvents;
@@ -57,14 +60,42 @@ class WebhookDispatcher
         });
     }
 
-    /** An audit entry, as the audit API shows it to an administrator. */
-    public function auditRecorded(AuditLog $log): void
+    /**
+     * One of the common events, with whom and what it's about.
+     *
+     * @param  array<string, mixed>  $details
+     */
+    public function notify(WebhookEvent $event, Server|Node $about, array $details = []): void
     {
-        if ($this->subscribers($log->event->value)->isEmpty()) {
+        if ($this->subscribers($event->value)->isEmpty()) {
             return;
         }
 
-        $this->dispatch($log->event->value, AuditLogData::forStaff($log)->toArray());
+        $this->dispatch($event->value, [...self::about($about), ...$details]);
+    }
+
+    /**
+     * An audit entry, as the audit API shows it to an administrator, and the server or the account
+     * it's about. Some entries are one of the common events too.
+     */
+    public function auditRecorded(AuditLog $log): void
+    {
+        if ($this->subscribers($log->event->value)->isNotEmpty()) {
+            $subject = $log->subject;
+
+            $this->dispatch($log->event->value, [
+                ...AuditLogData::forStaff($log)->toArray(),
+                ...($subject instanceof Server || $subject instanceof User ? self::about($subject) : []),
+            ]);
+        }
+
+        // A migration has its own way of saying that it's done, see WebhookServiceProvider.
+        if ($log->event === AuditEvent::ADMIN_SERVER_REHOMED
+            && ! isset($log->properties['disposition'])
+            && $log->subject instanceof Server
+        ) {
+            $this->notify(WebhookEvent::SERVER_MOVED, $log->subject, ['node' => self::node($log->subject->node)]);
+        }
     }
 
     /**
@@ -78,6 +109,16 @@ class WebhookDispatcher
         if ($this->subscribers($event->value)->isNotEmpty()) {
             SendBatchWebhooksJob::dispatch($ids())->afterCommit();
         }
+    }
+
+    /** @return array<string, mixed> */
+    private static function about(Server|User|Node $subject): array
+    {
+        return match (true) {
+            $subject instanceof Server => ['server' => self::server($subject), 'user' => self::user($subject->user)],
+            $subject instanceof User => ['user' => self::user($subject)],
+            $subject instanceof Node => ['node' => self::node($subject)],
+        };
     }
 
     /**
@@ -99,6 +140,28 @@ class WebhookDispatcher
             'lifecycle' => $server->lifecycle->value,
             'suspended' => $server->isSuspended(),
         ];
+    }
+
+    /**
+     * The owner, whose external ID is the customer's in a billing system.
+     *
+     * @return ?array<string, mixed>
+     */
+    public static function user(?User $user): ?array
+    {
+        return $user === null ? null : [
+            'id' => $user->id,
+            'uuid' => $user->uuid,
+            'externalId' => $user->external_id,
+            'name' => $user->name,
+            'email' => $user->email,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function node(Node $node): array
+    {
+        return ['id' => $node->id, 'name' => $node->name, 'fqdn' => $node->fqdn];
     }
 
     /**

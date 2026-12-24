@@ -11,7 +11,7 @@
 import { fieldLabel, valueLabel } from '@/features/audit/value-labels.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { listSeparator } from '@/utils/list.ts'
-import type { MessageDescriptor } from '@lingui/core'
+import { type MessageDescriptor, i18n } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import byteSize from 'byte-size'
 
@@ -888,4 +888,16 @@ export const describeAuditEvent = (
         sentence: copy.sentence,
         detail: (copy.detail ?? defaultDetail)(properties),
     }
+}
+
+/** An event's sentence as text, for a list of events rather than of entries. */
+export const auditEventSentence = (
+    event: string,
+    actor: string
+): string | null => {
+    const copy = AUDIT_EVENT_COPY[event as AuditEvent] as
+        | AuditEventCopy
+        | undefined
+
+    return copy ? i18n._({ ...copy.sentence, values: { actor } }) : null
 }

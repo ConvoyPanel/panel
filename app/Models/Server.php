@@ -84,6 +84,7 @@ class Server extends Model
 
     /** The column default, so a server made in this request reads it before a refresh. */
     protected $attributes = [
+        'lifecycle' => 'ready',
         'is_suspended_with_owner' => false,
         'tags' => '[]',
         'proxmox_tags' => '[]',
