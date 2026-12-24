@@ -665,6 +665,37 @@ describe('keeping guests off the node', function () {
             ->not->toHaveKey('resolver');
     });
 
+    it('keeps separated servers from reaching each other by way of the node', function () {
+        $isolates = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY, GuestNetworkSettings::ISOLATION_CAPABILITY]);
+        $older = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY]);
+        foreach ([$isolates, $older] as $node) {
+            NetworkInterface::create(['node_id' => $node->id, 'name' => 'open', 'sdn_zone' => 'open', 'is_node_blocked' => true]);
+            NetworkInterface::create([
+                'node_id' => $node->id, 'name' => 'apart', 'sdn_zone' => 'apart', 'is_isolated' => true, 'node_access_allowed' => ['10.50.0.9'],
+            ]);
+        }
+
+        // Only what has to be blocked needs a nameserver, or an address that keeps its way in.
+        $apart = ['bridge' => 'apart', 'block_node' => false, 'block_tailscale' => false, 'allow' => [], 'isolate_guests' => true];
+        $open = ['bridge' => 'open', 'block_node' => true, 'block_tailscale' => true, 'allow' => []];
+
+        expect(heartbeat($isolates)->assertOk()->json('guest_networks.networks'))->toBe([$apart, [...$open, 'isolate_guests' => false]])
+            ->and(heartbeat($older)->assertOk()->json('guest_networks.networks'))->toBe([$open]);
+
+        $isolates->networkInterfaces()->where('name', 'open')->delete();
+        expect(heartbeat($isolates)->json('guest_networks'))
+            ->toMatchArray(['networks' => [$apart]])
+            ->not->toHaveKey('resolver');
+    });
+
+    it('blocks other tunnels where it blocks the tailnet', function () {
+        $node = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY, GuestNetworkSettings::TUNNELS_CAPABILITY]);
+        NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1', 'is_node_blocked' => true]);
+
+        expect(heartbeat($node)->assertOk()->json('guest_networks.networks.0'))
+            ->toBe(['bridge' => 'vmbr1', 'block_node' => true, 'block_tailscale' => true, 'allow' => [], 'block_tunnels' => true]);
+    });
+
     it('keeps what Anchor says about ways into the tailnet', function () {
         $node = remoteConfigAgent();
         $exposed = [['bridge' => 'vmbr1', 'rule' => '-A POSTROUTING -s 10.21.0.0/24 -j MASQUERADE']];

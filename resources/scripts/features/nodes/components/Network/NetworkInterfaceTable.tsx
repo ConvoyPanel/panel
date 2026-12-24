@@ -271,7 +271,13 @@ const MissingBridge = () => (
  * says nothing: that is how it should be.
  */
 const NodeAccessLine = ({ access }: { access: NodeAccess }) => {
-    const { state, error, tailnetRule, waitingServersCount } = access
+    const {
+        state,
+        error,
+        tailnetRule,
+        waitingServersCount,
+        isSeparationIncomplete,
+    } = access
     const line = (text: ReactNode, className?: string) => (
         <span
             className={cn(
@@ -287,12 +293,14 @@ const NodeAccessLine = ({ access }: { access: NodeAccess }) => {
     switch (state) {
         case 'none':
         case 'blocked':
-            return null
+            return isSeparationIncomplete
+                ? line(<Trans>Servers can still reach each other</Trans>)
+                : null
         case 'blocking':
             return line(<Trans>Blocking access to the node…</Trans>)
         case 'failed':
             return line(
-                <Trans>Couldn’t block access to the node: {error}</Trans>,
+                <Trans>Anchor couldn’t apply this: {error}</Trans>,
                 // The node's reason, which can be long.
                 'max-w-md @xl:min-w-56 @xl:whitespace-normal'
             )
@@ -311,6 +319,8 @@ const NodeAccessLine = ({ access }: { access: NodeAccess }) => {
     return line(
         tailnetRule ? (
             <Trans>Servers can reach this node and its tailnet</Trans>
+        ) : isSeparationIncomplete ? (
+            <Trans>Servers can reach this node and each other</Trans>
         ) : (
             <Trans>Servers can reach this node</Trans>
         )

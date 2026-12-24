@@ -546,7 +546,9 @@ and pick Block access to the node in the bridge's menu. The page and the node's
 overview say when guests can reach the node.
 
 The block covers every TCP and UDP port of the node, on all of its addresses, and the
-tailnet of a node with Tailscale. Ping, DHCP, router advertisements and neighbor
+tailnet of a node with Tailscale. It also covers other tunnels, such as WireGuard and
+ZeroTier, that a NAT rule on the node lets guests into by accident. To let them in on
+purpose, add a rule that names the tunnel, such as `-o wg0 -j MASQUERADE`. Ping, DHCP, router advertisements and neighbor
 discovery keep working, and so does the guests' internet access.
 
 - **DNS.** A guest that has the node as its nameserver can't look up names behind the
@@ -557,6 +559,10 @@ discovery keep working, and so does the guests' internet access.
 - **A bridge the node is managed through.** Anchor keeps the address the panel connects
   from open, and refuses to block the bridge that has the node's default route. Enter
   any other address you manage the node from in the dialog.
+
+Guests on a network from Create NAT network can't reach each other either, unless you
+tick Servers can reach each other. Proxmox keeps them apart on the bridge (Proxmox VE
+8.3 or later), and Anchor on the way through the node.
 
 On the node, the rules are in the nftables table `inet convoy_guest_networks`. With an
 older Anchor, add a line for each guest network to the rules below.

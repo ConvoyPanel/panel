@@ -1,5 +1,8 @@
+import { nodeQueries } from '@/features/nodes/api.ts'
 import { restrictedVlanTags } from '@/features/nodes/components/Network/bridges.ts'
-import { useLingui } from '@lingui/react/macro'
+import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network.tsx'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { useQuery } from '@tanstack/react-query'
 import { useFormContext } from 'react-hook-form'
 
 import { FieldGroup } from '@/components/ui/Field'
@@ -9,6 +12,10 @@ import {
     LimitField,
     TextareaForm,
 } from '@/components/ui/Forms'
+import { NoticeLine } from '@/components/ui/Notice'
+
+/** Reported by an Anchor build that keeps servers from reaching each other by way of the node. */
+const SEPARATION_CAPABILITY = 'networking.guest_networks.isolate'
 
 /**
  * Port forwarding settings, shared with the NAT network form. The range is
@@ -78,17 +85,34 @@ export const ServersReachEachOtherField = ({
     existing?: boolean
 }) => {
     const { t } = useLingui()
+    const { nodeId } = NetworkRoute.useParams()
+    const { data: node } = useQuery(nodeQueries.detail(Number(nodeId)))
+    const areSeparated =
+        useFormContext().watch('serversReachEachOther') === false
+    const needsUpdate =
+        areSeparated &&
+        node?.agentCapabilities.includes(SEPARATION_CAPABILITY) === false
 
     return (
-        <CheckboxForm
-            name={'serversReachEachOther'}
-            label={t`Servers can reach each other`}
-            description={
-                existing
-                    ? t`Over their private addresses on this network, whoever owns them. A change takes effect on a server when it’s next restarted in Convoy.`
-                    : t`Over their private addresses on this network, whoever owns them.`
-            }
-        />
+        <>
+            <CheckboxForm
+                name={'serversReachEachOther'}
+                label={t`Servers can reach each other`}
+                description={
+                    existing
+                        ? t`Over their private addresses on this network, whoever owns them. A change takes effect on a server when it’s next restarted in Convoy.`
+                        : t`Over their private addresses on this network, whoever owns them.`
+                }
+            />
+            {needsUpdate && (
+                <NoticeLine>
+                    <Trans>
+                        To keep them apart, this node needs Anchor 0.1.0-alpha.7
+                        or later.
+                    </Trans>
+                </NoticeLine>
+            )}
+        </>
     )
 }
 

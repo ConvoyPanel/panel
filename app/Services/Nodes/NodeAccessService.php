@@ -122,7 +122,9 @@ class NodeAccessService
                 ->first(fn (array $exposed) => in_array($exposed['bridge'], $names, true))['rule'] ?? null;
             $isReachable = $interface->isManagedNat() || $rule !== null || ($interface->node_interfaces ?? []) !== [];
 
-            $error = null;
+            $error = collect($report['refused'] ?? [])
+                ->first(fn (array $refused) => in_array($refused['bridge'], $names, true))['reason']
+                ?? $report['error'] ?? null;
             $state = match (true) {
                 $interface->is_missing => NodeAccess::NONE,
                 $canBlock && $interface->is_node_blocked => NodeAccess::BLOCKED,
@@ -132,9 +134,6 @@ class NodeAccessService
             };
 
             if ($state === NodeAccess::BLOCKED) {
-                $error = collect($report['refused'] ?? [])
-                    ->first(fn (array $refused) => in_array($refused['bridge'], $names, true))['reason']
-                    ?? $report['error'] ?? null;
                 $state = match (true) {
                     ($report['revision'] ?? null) !== $revision => NodeAccess::BLOCKING,
                     $error !== null => NodeAccess::FAILED,
@@ -149,6 +148,8 @@ class NodeAccessService
                 waitingServersCount: $state === NodeAccess::WAITING ? $this->countWaitingFor($interface) : 0,
                 allowedAddresses: $interface->node_access_allowed ?? [],
                 tailnetRule: $rule,
+                isSeparationIncomplete: $interface->is_isolated && ! $interface->is_missing
+                    && (! $node->anchorCan(GuestNetworkSettings::ISOLATION_CAPABILITY) || $error !== null),
             );
         }
     }

@@ -2,6 +2,7 @@
 
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Network\AddressState;
+use App\Jobs\Node\ReconcileNodeAccessJob;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AuditLog;
@@ -10,6 +11,7 @@ use App\Models\Node;
 use App\Models\User;
 use App\Support\Anchor\AnchorProtocol;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 
@@ -515,6 +517,8 @@ it('changes whether the servers of a network reach each other', function () {
     expect($sdn->isolated)->toBe(['natnet' => true])
         ->and($sdn->calls)->toContain('PUT /api2/json/cluster/sdn')
         ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_NODE_INTERFACE_UPDATED)->latest('id')->first()->properties->get('changed'))->toBe(['is_isolated']);
+    // Anchor has its part in it.
+    Queue::assertPushed(ReconcileNodeAccessJob::class, 1);
 
     $this->putJson($url, ['name' => 'natnet', 'is_isolated' => false])->assertOk();
     expect($sdn->isolated)->toBe(['natnet' => false]);

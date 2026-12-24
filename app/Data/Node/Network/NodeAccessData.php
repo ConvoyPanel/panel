@@ -24,5 +24,10 @@ class NodeAccessData extends Data
         public array $allowedAddresses,
         /** A NAT rule on the node that lets these servers into its tailnet with the node's own address. */
         public ?string $tailnetRule,
+        /**
+         * Whether servers that are kept apart still reach each other by way of the node, because
+         * its Anchor is too old to stop that or couldn't.
+         */
+        public bool $isSeparationIncomplete,
     ) {}
 }

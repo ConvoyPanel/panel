@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/Button'
 import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, TextareaForm } from '@/components/ui/Forms'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -154,17 +155,13 @@ const CreateNatNetworkModal = () => {
                                 <ServersReachEachOtherField />
                                 <PortForwardingFields />
                                 {warnings?.rerunsCommands && (
-                                    <p
-                                        className={
-                                            'text-hint text-warning-text'
-                                        }
-                                    >
+                                    <NoticeLine>
                                         <Trans>
                                             This node has post-up commands in
                                             /etc/network/interfaces. Creating
                                             the network runs them again.
                                         </Trans>
-                                    </p>
+                                    </NoticeLine>
                                 )}
                             </FieldGroup>
                         </ResponsiveDialogBody>

@@ -156,7 +156,7 @@ class NetworkInterfaceController
             dispatch(new SyncPortForwardsJob($node->id));
         }
 
-        if ($networkInterface->wasChanged('name')) {
+        if ($changesIsolation || $networkInterface->wasChanged('name')) {
             ReconcileNodeAccessJob::dispatch($node->id);
         }
 

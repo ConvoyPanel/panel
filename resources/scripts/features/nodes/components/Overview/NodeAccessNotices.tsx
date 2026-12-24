@@ -41,7 +41,8 @@ const Notice = ({
         >
             {access.state === 'failed' ? (
                 <Trans>
-                    Access from <Name>{name}</Name> couldn’t be blocked: {error}
+                    Anchor couldn’t apply the settings of <Name>{name}</Name>:{' '}
+                    {error}
                 </Trans>
             ) : isWaiting ? (
                 <>

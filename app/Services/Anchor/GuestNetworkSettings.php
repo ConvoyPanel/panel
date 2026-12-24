@@ -16,6 +16,12 @@ class GuestNetworkSettings
     /** An agent that reports this takes `guest_networks` in a heartbeat reply. */
     public const CAPABILITY = 'networking.guest_networks';
 
+    /** Also takes `isolate_guests`: servers on a bridge can't reach each other by way of the node. */
+    public const ISOLATION_CAPABILITY = 'networking.guest_networks.isolate';
+
+    /** Also takes `block_tunnels`: what it does for a tailnet, for WireGuard, ZeroTier and the like. */
+    public const TUNNELS_CAPABILITY = 'networking.guest_networks.tunnels';
+
     /** The agent refuses a longer list. */
     private const MAX_NETWORKS = 256;
 
@@ -25,7 +31,7 @@ class GuestNetworkSettings
      * Null when there is nothing to say: the agent can't do it, or the node has nothing to block
      * or fix and the agent doesn't report anything from before.
      *
-     * @return array{revision: string, resolver?: string, zone_firewall_bridges: bool, networks: list<array{bridge: string, block_node: bool, block_tailscale: bool, allow: list<string>}>}|null
+     * @return array{revision: string, resolver?: string, zone_firewall_bridges: bool, networks: list<array{bridge: string, block_node: bool, block_tailscale: bool, allow: list<string>, isolate_guests?: bool, block_tunnels?: bool}>}|null
      */
     public function for(Node $node): ?array
     {
@@ -34,9 +40,10 @@ class GuestNetworkSettings
         }
 
         $interfaces = $node->networkInterfaces()->orderBy('name')->get();
+        $canIsolate = $node->anchorCan(self::ISOLATION_CAPABILITY);
         $networks = $interfaces
-            ->where('is_node_blocked', true)
-            ->flatMap(fn (NetworkInterface $interface) => $this->networks($interface))
+            ->filter(fn (NetworkInterface $interface) => $interface->is_node_blocked || ($canIsolate && $interface->is_isolated))
+            ->flatMap(fn (NetworkInterface $interface) => $this->networks($node, $interface))
             ->unique('bridge')
             ->take(self::MAX_NETWORKS)
             ->values()
@@ -48,7 +55,7 @@ class GuestNetworkSettings
             return null;
         }
 
-        $resolver = $networks === [] ? null : $this->nameservers->resolver($node);
+        $resolver = $interfaces->contains('is_node_blocked', true) ? $this->nameservers->resolver($node) : null;
         $settings = [
             ...($resolver !== null ? ['resolver' => $resolver] : []),
             'zone_firewall_bridges' => $needsZones,
@@ -58,14 +65,20 @@ class GuestNetworkSettings
         return ['revision' => substr(hash('sha256', (string) json_encode($settings)), 0, 16), ...$settings];
     }
 
-    /** @return list<array{bridge: string, block_node: bool, block_tailscale: bool, allow: list<string>}> */
-    private function networks(NetworkInterface $interface): array
+    /** @return list<array{bridge: string, block_node: bool, block_tailscale: bool, allow: list<string>, isolate_guests?: bool, block_tunnels?: bool}> */
+    private function networks(Node $node, NetworkInterface $interface): array
     {
+        $isBlocked = $interface->is_node_blocked;
+
         return array_map(fn (string $bridge) => [
             'bridge' => $bridge,
-            'block_node' => true,
-            'block_tailscale' => true,
-            'allow' => $interface->node_access_allowed ?? [],
+            'block_node' => $isBlocked,
+            'block_tailscale' => $isBlocked,
+            'allow' => $isBlocked ? ($interface->node_access_allowed ?? []) : [],
+            // Proxmox keeps the ports of a separated network apart, but the node would still route
+            // from one server to the other.
+            ...($node->anchorCan(self::ISOLATION_CAPABILITY) ? ['isolate_guests' => $interface->is_isolated] : []),
+            ...($node->anchorCan(self::TUNNELS_CAPABILITY) ? ['block_tunnels' => $isBlocked] : []),
         ], $interface->node_interfaces ?: [$interface->name]);
     }
 

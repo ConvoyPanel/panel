@@ -350,6 +350,32 @@ describe('the networks Convoy made', function () {
     });
 });
 
+it('says when separated servers still reach each other by way of the node', function () {
+    $this->bridge->update(['sdn_zone' => 'vmbr1', 'is_isolated' => true]);
+    $path = 'data.0.nodeAccess.isSeparationIncomplete';
+
+    $this->getJson($this->url)->assertJsonPath($path, true);
+
+    $this->node->update([
+        'agent_capabilities' => [...$this->node->agent_capabilities, GuestNetworkSettings::ISOLATION_CAPABILITY],
+    ]);
+    checkNodeAccess($this->node->refresh());
+
+    expect($this->world->taken['networks'][0]['isolate_guests'])->toBeTrue();
+    $this->getJson($this->url)->assertJsonPath($path, false);
+
+    $this->node->refresh()->update(['agent_guest_networks' => [
+        'revision' => $this->world->taken['revision'],
+        'refused' => [['bridge' => 'vmbr1', 'reason' => 'this node has no such interface']],
+        'allowed' => [],
+        'error' => null,
+    ]]);
+    $this->getJson($this->url)->assertJsonPath($path, true);
+
+    $this->bridge->update(['is_isolated' => false]);
+    $this->getJson($this->url)->assertJsonPath($path, false);
+});
+
 it('checks every node each quarter of an hour', function () {
     $this->artisan('nodes:catch-up')->assertSuccessful();
 
