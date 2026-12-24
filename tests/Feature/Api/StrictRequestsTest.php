@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Middleware\RefuseIgnoredListParameters;
+use App\Http\Middleware\RefuseMalformedInput;
 use App\Models\BackupPolicy;
 use App\Models\FirewallPolicy;
 use App\Models\Node;
 use App\Models\User;
 use App\Services\Api\CreateApplicationTokenService;
 use App\Support\Api\UnknownFields;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -152,6 +155,36 @@ it('tells an unknown field from one a rule covers', function (array $input, arra
     'an empty object' => [['settings' => []], ['settings.cpu' => 'integer'], []],
 ]);
 
+describe('a write that takes no fields', function () {
+    it('refuses the ones it gets', function (array $body, string $query) {
+        $user = User::factory()->create(['suspended_at' => now()]);
+
+        $this->postJson("/api/application/v1/users/{$user->id}/unsuspend{$query}", $body)
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'unknown_parameter')
+            ->assertJsonValidationErrorFor('reason');
+
+        expect($user->fresh()->isSuspended())->toBeTrue();
+    })->with([
+        'in the body' => [['reason' => 'Paid.'], ''],
+        'in the query' => [[], '?reason=paid'],
+    ]);
+
+    it('works without them', function () {
+        $user = User::factory()->create(['suspended_at' => now()]);
+
+        $this->postJson("/api/application/v1/users/{$user->id}/unsuspend")->assertOk();
+    });
+
+    it('takes them from the panel, whose pages are changed together with it', function () {
+        $user = User::factory()->create(['suspended_at' => now()]);
+
+        $this->flushHeaders()->actingAs(admin())
+            ->postJson("/api/admin/users/{$user->id}/unsuspend", ['reason' => 'Paid.'])
+            ->assertOk();
+    });
+});
+
 describe('a body it cannot read', function () {
     it('says so', function (string $type, string $body, int $status, string $code) {
         $this->call('POST', '/api/application/v1/users', server: [
@@ -161,6 +194,35 @@ describe('a body it cannot read', function () {
         'broken JSON' => ['application/json', '{"name": "Ada",}', 400, 'invalid_json'],
         'XML' => ['application/xml', '<user/>', 415, 'unsupported_media_type'],
         'text' => ['text/plain; charset=utf-8', '{"name": "Ada"}', 415, 'unsupported_media_type'],
+        'a form' => ['application/x-www-form-urlencoded', 'name=Ada', 415, 'unsupported_media_type'],
+        'bytes' => ['application/octet-stream', '{"name": "Ada"}', 415, 'unsupported_media_type'],
+    ]);
+
+    it('says so for a form of either API', function (string $type) {
+        [$owner, , $server] = createServerModel();
+        $headers = ['CONTENT_TYPE' => $type, 'HTTP_ACCEPT' => 'application/json'];
+
+        $this->call('PATCH', "/api/application/v1/servers/{$server->uuid}", ['name' => 'web-2'], server: $headers)
+            ->assertStatus(415)
+            ->assertJsonPath('code', 'unsupported_media_type');
+        $this->flushHeaders()->actingAs($owner)
+            ->call('POST', "/api/client/v1/servers/{$server->uuid}/settings/rename", ['name' => 'web-2'], server: $headers)
+            ->assertStatus(415);
+
+        expect($server->fresh()->name)->toBe($server->name);
+    })->with(['application/x-www-form-urlencoded', 'multipart/form-data; boundary=x']);
+
+    it('leaves uploads their own types', function (string $path, string $type) {
+        $refusal = fn () => (new RefuseMalformedInput)->handle(
+            Request::create("/{$path}", 'PUT', server: ['CONTENT_TYPE' => $type], content: 'bytes'),
+            fn () => new Response('read'),
+        );
+
+        expect($refusal()->getContent())->toBe('read');
+    })->with([
+        ['api/application/v1/isos/uploads/7', 'application/octet-stream'],
+        ['api/application/v1/images/uploads/7', 'application/octet-stream'],
+        ['api/client/v1/account/avatar', 'multipart/form-data; boundary=x'],
     ]);
 
     it('takes an empty one', function () {

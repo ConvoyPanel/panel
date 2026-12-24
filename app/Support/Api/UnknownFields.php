@@ -5,6 +5,7 @@ namespace App\Support\Api;
 use App\Exceptions\Http\Api\UnknownParameterException;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Request;
 
 /**
  * Finds what a request sent that its form request has no rule for.
@@ -30,6 +31,16 @@ class UnknownFields
         }
     }
 
+    /** For an endpoint that takes no fields at all. */
+    public function refuseAll(Request $request): void
+    {
+        $sent = array_map(strval(...), array_keys($this->sent($request)));
+
+        if ($sent !== []) {
+            throw UnknownParameterException::named($sent);
+        }
+    }
+
     /**
      * @param  array<mixed>  $input
      * @param  array<string, mixed>  $rules
@@ -47,7 +58,7 @@ class UnknownFields
      *
      * @return array<mixed>
      */
-    private function sent(FormRequest $request): array
+    private function sent(Request $request): array
     {
         $body = $request->isJson()
             ? json_decode($request->getContent(), true)

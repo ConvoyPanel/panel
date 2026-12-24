@@ -20,6 +20,7 @@ use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
 use App\Http\Middleware\RefuseIgnoredListParameters;
 use App\Http\Middleware\RefuseMalformedInput;
+use App\Http\Middleware\RefuseUnreadFields;
 use App\Http\Middleware\RefuseWhileNodeChangesPaused;
 use App\Http\Middleware\RequireUserAccount;
 use App\Http\Middleware\SetLocale;
@@ -77,6 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     EnforceAccountSuspension::class,
                     EnforceTokenAbilities::class.':'.AccountTokenAbilities::class,
                     RefuseWhileNodeChangesPaused::class.':client',
+                    RefuseUnreadFields::class,
                     HandleIdempotencyKeys::class,
                     RefuseIgnoredListParameters::class,
                 ])->prefix(Area::CLIENT->value)
@@ -123,6 +125,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     RefuseWhileNodeChangesPaused::class.':admin',
                     // Last, so a replay is only ever served to a request that would have been
                     // let through to do the work in the first place.
+                    RefuseUnreadFields::class,
                     HandleIdempotencyKeys::class,
                     RefuseIgnoredListParameters::class,
                 ])

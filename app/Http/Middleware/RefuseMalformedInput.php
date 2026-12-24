@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Exceptions\Http\Api\MalformedRequestException;
+use App\Support\Api\Area;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -18,7 +19,13 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class RefuseMalformedInput
 {
-    /** What people send by accident. Uploads and form posts have types of their own. */
+    /** The APIs for programs. The pages of the panel that only it uses take forms as well. */
+    private const JSON_ONLY = [Area::APPLICATION, Area::CLIENT];
+
+    /** A file in chunks, and a profile picture. */
+    private const UPLOADS = ['api/*/uploads/*', 'api/*/account/avatar'];
+
+    /** What people send by accident to the others. */
     private const UNREADABLE = ['text/plain', 'text/xml', 'application/xml'];
 
     public function handle(Request $request, Closure $next): Response
@@ -42,9 +49,24 @@ class RefuseMalformedInput
             if (json_last_error() !== JSON_ERROR_NONE) {
                 throw MalformedRequestException::invalidJson(json_last_error_msg());
             }
-        } elseif (in_array($type, self::UNREADABLE, true) && $request->getContent() !== '') {
+        } elseif ($this->isRefused($request, $type) && $this->hasBody($request)) {
             throw MalformedRequestException::unsupportedType($type);
         }
+    }
+
+    private function isRefused(Request $request, string $type): bool
+    {
+        return in_array($type, self::UNREADABLE, true)
+            || (in_array(Area::of($request), self::JSON_ONLY, true) && ! $request->is(...self::UPLOADS));
+    }
+
+    /** PHP takes a multipart body apart itself, and leaves nothing of it to read. */
+    private function hasBody(Request $request): bool
+    {
+        return $request->request->count() > 0
+            || $request->files->count() > 0
+            || (int) $request->headers->get('Content-Length') > 0
+            || $request->getContent() !== '';
     }
 
     private function checkValues(Request $request): void
