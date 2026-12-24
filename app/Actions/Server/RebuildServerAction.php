@@ -52,7 +52,7 @@ class RebuildServerAction
         if ($server->lifecycle === ServerLifecycle::INSTALLING) {
             $image = $server->deployments()->latest('id')->first()?->imageDefinition?->name;
 
-            throw RefusedException::conflict('server_installing', $image === null
+            throw RefusedException::conflict('server_busy', $image === null
                 ? __('An operating system is already being installed on this server.')
                 : __(':image is already being installed on this server.', ['image' => $image]));
         }
@@ -96,9 +96,14 @@ class RebuildServerAction
      * What a rebuild erases. The guest is deleted with every disk it has, so a disk that somebody
      * added in Proxmox goes as well, and the guest's own config is what counts. The panel's record
      * stands in for it while the node doesn't answer.
+     *
+     * @throws RefusedException
+     * @throws ServerUnavailableException when there is nothing to rebuild right now
      */
     public function preview(Server $server): RebuildPreviewData
     {
+        $this->assertAvailable($server);
+
         if (! $server->mayHaveGuest()) {
             return RebuildPreviewData::of(collect());
         }

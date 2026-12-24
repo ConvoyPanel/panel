@@ -395,14 +395,14 @@ it('lets a different server be powered while another holds its lock', function (
     expect(app(ServerPowerLockService::class)->pending($serverB))->not->toBeNull();
 });
 
-it('says why when Proxmox refuses the command right away', function (string $exit, string $message, ?string $forCustomers) {
+it('says why when Proxmox refuses the command right away', function (string $exit, string $code, string $message, ?string $forCustomers) {
     fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => $exit]))]);
     [, , $server] = createServerModel();
 
     $this->actingAs(admin())
         ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'shutdown'])
         ->assertConflict()
-        ->assertJsonPath('code', 'power_action_refused')
+        ->assertJsonPath('code', $code)
         ->assertJsonPath('message', $message);
 
     // Nothing is in flight, so the controls aren't locked.
@@ -411,16 +411,24 @@ it('says why when Proxmox refuses the command right away', function (string $exi
     $this->actingAs($server->user)
         ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'shutdown'])
         ->assertConflict()
-        ->assertJsonPath('code', 'power_action_refused')
+        ->assertJsonPath('code', $code)
         ->assertJsonPath('message', $forCustomers ?? $message);
 })->with([
     'locked by a backup' => [
         'VM is locked (backup)',
+        'server_locked',
         'The server is busy with another task on its node, such as a backup. Try again when it finishes.',
+        null,
+    ],
+    'no VM' => [
+        "Configuration file 'nodes/pve/qemu-server/100.conf' does not exist",
+        'guest_missing',
+        "This server's virtual machine isn't on its node. An administrator has to restore it from a backup or delete the server.",
         null,
     ],
     'anything else' => [
         'start failed: no bootable device',
+        'power_action_refused',
         'Proxmox refused: start failed: no bootable device',
         'The node reported an error.',
     ],

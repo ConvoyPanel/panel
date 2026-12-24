@@ -65,6 +65,12 @@ enum ServerLifecycle: string
         ]);
     }
 
+    /** Being deleted, or left over from a deletion that failed. */
+    public function isBeingDeleted(): bool
+    {
+        return in_array($this, [self::DELETING, self::DELETION_FAILED], true);
+    }
+
     public function isBusy(): bool
     {
         return match ($this) {

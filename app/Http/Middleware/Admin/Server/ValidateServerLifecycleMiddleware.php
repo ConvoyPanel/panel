@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware\Admin\Server;
 
-use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Models\Server;
@@ -20,8 +19,8 @@ class ValidateServerLifecycleMiddleware
             throw RefusedException::notFound('server_not_found', __('Server not found'));
         }
 
-        if ($server->lifecycle === ServerLifecycle::DELETING || $server->lifecycle === ServerLifecycle::DELETION_FAILED) {
-            throw new ServerUnavailableException($server);
+        if ($server->lifecycle->isBeingDeleted()) {
+            throw new ServerUnavailableException($server, isForSuspension: false);
         }
 
         return $next($request);

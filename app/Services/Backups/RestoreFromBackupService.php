@@ -136,6 +136,11 @@ class RestoreFromBackupService
                 $server->rememberFormerGuest($backup->guest_uuid);
             }
 
+            // Before the server counts as being restored, which refuses a shutdown.
+            if ($isRunning) {
+                $this->shutdown->begin($server);
+            }
+
             $server->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP->value]);
 
             // A deployment, so the restore's progress screen shows the restore
@@ -163,7 +168,6 @@ class RestoreFromBackupService
 
             if ($isRunning) {
                 $steps->first()->markRunning();
-                $this->shutdown->begin($server);
 
                 ShutDownForRestoreJob::dispatch($steps->first())->afterCommit();
 

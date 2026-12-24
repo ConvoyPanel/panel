@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Enums\Server\PowerCommand;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\StopWithDeletion;
 use App\Models\DeploymentStep;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Traits\HandlesProxmoxErrors;
@@ -36,6 +37,7 @@ class SendPowerCommandJob implements ShouldQueue
     {
         return [
             new SkipIfBatchCancelled,
+            new StopWithDeletion,
             $this->waitsOutNodeFailures(),
             new ExpiringWithoutOverlapping((string) $this->step->deployment->server->id, $this->timeout),
         ];

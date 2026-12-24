@@ -36,7 +36,8 @@ class RebuildCancellationService
                 ->lockForUpdate()
                 ->first();
 
-            if ($deployment === null) {
+            // One whose server is being deleted has nothing to go back to.
+            if ($deployment === null || $server->refresh()->lifecycle->isBeingDeleted()) {
                 throw RefusedException::conflict('no_running_rebuild', __("This server isn't being rebuilt."));
             }
 

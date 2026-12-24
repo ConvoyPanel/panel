@@ -14,16 +14,18 @@ import PhoneActions, {
 } from '@/features/servers/components/client/Overview/PhoneActions.tsx'
 import PowerButtons, {
     KillMenuItem,
+    type PowerAction,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import { useAfterRestart } from '@/features/servers/components/notices/RestartButton.tsx'
 import ServerNoticeLines from '@/features/servers/components/notices/ServerNoticeLines.tsx'
 import PowerActionToast from '@/features/servers/components/power/PowerActionToast.tsx'
 import usePowerActions from '@/features/servers/components/power/use-power-actions.ts'
+import { allowsPower, canDelete } from '@/features/servers/lifecycle.ts'
 import {
     type ServerStateData,
     useSendPowerCommand,
 } from '@/features/servers/state/api.ts'
-import { type Server, ServerLifecycle } from '@/types/server.ts'
+import type { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
@@ -90,7 +92,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const buttons = {
         powerState,
         busy,
-        allowed: () => true,
+        allowed: (action: PowerAction) => allowsPower(server.lifecycle, action),
         onAction,
         isRestartNeeded:
             server.pendingChanges.length > 0 && !server.isGuestUnrecognized,
@@ -144,7 +146,11 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                     <Trans>Migrate</Trans>
                                 </DropdownMenuItem>
                                 <KillMenuItem
-                                    powerState={powerState}
+                                    powerState={
+                                        buttons.allowed('kill')
+                                            ? powerState
+                                            : undefined
+                                    }
                                     busy={busy}
                                     onAction={onAction}
                                 />
@@ -162,12 +168,7 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                 )}
                                 <DropdownMenuItem
                                     variant={'destructive'}
-                                    disabled={
-                                        server.lifecycle ===
-                                            ServerLifecycle.Deleting ||
-                                        server.lifecycle ===
-                                            ServerLifecycle.Migrating
-                                    }
+                                    disabled={!canDelete(server.lifecycle)}
                                     onClick={() =>
                                         deletion.requestDelete(server)
                                     }

@@ -40,9 +40,11 @@ class ProxmoxPowerClient extends ProxmoxClient
         ])
             ->post('/api2/json/nodes/{node}/qemu/{server}/status/{action}', [
                 ...match ($action) {
-                    PowerCommand::SUSPEND => ['skiplock' => false],
                     PowerCommand::RESTART, PowerCommand::SHUTDOWN => ['timeout' => self::SHUTDOWN_TIMEOUT],
-                    default => ['timeout' => 30],
+                    PowerCommand::START, PowerCommand::KILL => ['timeout' => 30],
+                    // These take no timeout, and Proxmox refuses a parameter it doesn't know. An
+                    // empty body would be sent as a list, which it can't read.
+                    PowerCommand::RESET, PowerCommand::RESUME, PowerCommand::SUSPEND => ['skiplock' => false],
                 },
             ])
             ->json();

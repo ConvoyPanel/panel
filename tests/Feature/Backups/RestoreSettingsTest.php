@@ -650,7 +650,7 @@ describe('a running server', function () {
         requestRestore(['shut_down' => true])->assertNoContent();
         $url = "/api/client/v1/servers/{$this->server->uuid}/power";
 
-        $this->postJson($url, ['command' => 'start'])->assertConflict()->assertJsonPath('code', 'server_restoring');
+        $this->postJson($url, ['command' => 'start'])->assertConflict()->assertJsonPath('code', 'server_busy');
         $this->postJson($url, ['command' => 'kill'])->assertNoContent();
 
         ($this->run)(ShutDownForRestoreJob::class)->assertNotReleased();

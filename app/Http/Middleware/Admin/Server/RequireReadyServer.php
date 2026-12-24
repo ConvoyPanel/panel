@@ -28,7 +28,7 @@ class RequireReadyServer
         }
 
         if (! $server->isReady()) {
-            throw new ServerUnavailableException($server);
+            throw new ServerUnavailableException($server, isForSuspension: false);
         }
 
         return $next($request);

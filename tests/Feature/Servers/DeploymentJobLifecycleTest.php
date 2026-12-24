@@ -247,10 +247,9 @@ it('asks Proxmox for a shutdown that ends in a kill', function () {
 it('waits past the shutdown timeout before giving up on a graceful stop', function () {
     [$step] = makeStepFor('stop-vm');
 
-    $kill = (new StopVmJob($step))->retryUntil();
-    $shutdown = (new StopVmJob($step, graceful: true))->retryUntil();
-
-    expect($kill->diffInSeconds($shutdown))->toBeGreaterThanOrEqual(StopVmJob::SHUTDOWN_TIMEOUT - 1);
+    // Ten minutes for a node that doesn't answer, after the shutdown.
+    expect(now()->diffInSeconds((new StopVmJob($step, graceful: true))->retryUntil()))
+        ->toBeGreaterThan(StopVmJob::SHUTDOWN_TIMEOUT + 600);
 });
 
 it('fails the step with Proxmox\'s reason when the stop task fails', function (ServerStateData $state) {

@@ -2,6 +2,7 @@
 
 namespace App\Services\Servers;
 
+use App\Enums\Server\FailureCause;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
@@ -12,6 +13,7 @@ use App\Exceptions\Http\Server\GuestMissingException;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Http\Server\ServerSuspendedException;
+use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\FinishPowerActionJob;
 use App\Jobs\Server\ReadGuestStateJob;
@@ -80,6 +82,7 @@ class SendServerPowerCommand
      * @throws NoQuorumException if Proxmox couldn't start the guest
      * @throws PowerActionRefusedException if Proxmox's task fails right away
      * @throws ServerSuspendedException
+     * @throws ServerUnavailableException while something else is done to the server
      * @throws RequestException
      * @throws ConnectionException
      */
@@ -151,6 +154,7 @@ class SendServerPowerCommand
      * @throws NoQuorumException
      * @throws PowerActionRefusedException
      * @throws ServerSuspendedException
+     * @throws ServerUnavailableException
      * @throws RequestException
      * @throws ConnectionException
      */
@@ -180,6 +184,7 @@ class SendServerPowerCommand
      * @throws GuestMissingException
      * @throws RefusedException
      * @throws ServerSuspendedException
+     * @throws ServerUnavailableException
      */
     private function assertAllowed(Server $server, PowerCommand $command): void
     {
@@ -187,18 +192,8 @@ class SendServerPowerCommand
             throw new ServerSuspendedException;
         }
 
-        // Proxmox can hold a start until the restore lets go of the guest, which would run it with
-        // the backup's network.
-        if ($server->lifecycle === ServerLifecycle::RESTORING_BACKUP
-            && in_array($command, self::STARTING_COMMANDS, true)) {
-            throw RefusedException::conflict('server_restoring', __('This server is being restored from a backup. You can start it once that finishes.'));
-        }
-
-        // A move stops the guest, copies it and starts the copy. A source that runs again meanwhile
-        // makes the copy out of date, and the move is undone.
-        if ($server->lifecycle === ServerLifecycle::MIGRATING
-            && in_array($command, self::STARTING_COMMANDS, true)) {
-            throw RefusedException::conflict('server_migrating', __('This server is being migrated. Wait for the migration to finish before changing its power state.'));
+        if (! in_array($command, $this->allowedDuring($server->lifecycle), true)) {
+            throw new ServerUnavailableException($server, isForSuspension: false);
         }
 
         if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE
@@ -211,14 +206,40 @@ class SendServerPowerCommand
 
         // Before Proxmox, whose refusal is a file path on the node.
         if ($server->flag_reason === ServerFlagReason::GUEST_MISSING) {
-            throw new GuestMissingException;
+            throw new GuestMissingException($server);
         }
+    }
+
+    /**
+     * The commands that don't get in the way of what is done to the server.
+     *
+     * Proxmox doesn't refuse the others: a guest that is being created or restored is locked, and a
+     * start waits for the lock and then boots a guest without its network. A move copies the
+     * guest's disks, so starting or stopping it undoes the move.
+     *
+     * @return list<PowerCommand>
+     */
+    private function allowedDuring(ServerLifecycle $lifecycle): array
+    {
+        return match ($lifecycle) {
+            ServerLifecycle::READY, ServerLifecycle::MIGRATION_FAILED => PowerCommand::cases(),
+            // What it left can be running, but was never finished.
+            ServerLifecycle::INSTALL_FAILED => [PowerCommand::SHUTDOWN, PowerCommand::KILL],
+            // It waits up to five minutes for the guest to shut down.
+            ServerLifecycle::RESTORING_BACKUP => [PowerCommand::KILL],
+            ServerLifecycle::DEFERRED_OS_SELECTION,
+            ServerLifecycle::INSTALLING,
+            ServerLifecycle::MIGRATING,
+            ServerLifecycle::DELETING,
+            ServerLifecycle::DELETION_FAILED => [],
+        };
     }
 
     /**
      * Record the task the command spawned so the lock clears when Proxmox reports it finished,
      * rather than only when the TTL fires.
      *
+     * @throws GuestMissingException
      * @throws PowerActionRefusedException
      */
     private function watch(Server $server, ?string $upid, bool $isStartedAfter): void
@@ -232,7 +253,9 @@ class SendServerPowerCommand
             $this->lock->release($server);
             $this->lock->forgetRestart($server);
 
-            throw new PowerActionRefusedException($reason);
+            throw FailureCause::classify($reason) === FailureCause::GuestMissing
+                ? new GuestMissingException($server)
+                : new PowerActionRefusedException($reason);
         }
     }
 

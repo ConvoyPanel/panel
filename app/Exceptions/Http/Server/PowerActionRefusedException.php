@@ -31,6 +31,6 @@ class PowerActionRefusedException extends ConflictHttpException implements HasCu
 
     public function errorCode(): string
     {
-        return 'power_action_refused';
+        return $this->cause === FailureCause::GuestLocked ? 'server_locked' : 'power_action_refused';
     }
 }

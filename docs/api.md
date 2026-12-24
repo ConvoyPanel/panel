@@ -325,7 +325,8 @@ follows within a few seconds. `GET /servers/{server}/state` asks the node.
   `memory`, `disk`, `bandwidth`, `speed_limit`, and `count` and `size` in `backups`. Send only what changes. With
   `server_preset_uuid`, a preset fills in those of them that you leave out, and the rest of the preset is ignored. CPU
   and memory apply when the server next starts, and `pending_changes` of the server lists what still waits for that. The
-  disk can only grow: for a smaller plan, send `limits.disk` with the size the server has.
+  disk can only grow: for a smaller plan, send `limits.disk` with the size the server has. While the server is installing
+  this is refused with `server_busy`, and so are CPU, memory, disk and network while it's restored or moved.
 - **Name, hostname, owner, external ID and tags:** `PATCH /servers/{server}`.
 - **Password:** `PUT /servers/{server}/settings/auth` with `{"type": "password", "password": "..."}`. It needs at least
   8 characters from a US keyboard, with an uppercase letter, a lowercase letter, a number and a symbol. `is_applied` in
@@ -353,6 +354,10 @@ follows within a few seconds. `GET /servers/{server}/state` asks the node.
 
 `POST /servers/{server}/power` answers once Proxmox has taken the command. `GET /servers/{server}/state` follows it:
 `pending_power_action` while it runs, with its `waited_seconds`, then `last_power_action` for 30 seconds.
+
+A command is refused with `server_busy` while the server is installing, restored, moved or deleted, and with
+`server_locked` while a backup runs. Try both again when that has finished. While a backup is restored, `kill` is
+accepted. After a failed installation only `shutdown` and `kill` are.
 
 The next command is accepted once the one before has ended. Until then it's refused with `power_action_in_progress`, so
 send it again after a second.
@@ -385,8 +390,9 @@ Both fields of a suspension are optional. `reason` is shown to the owner and to 
 unpaid." With `"send_email": true` the owner also gets an email with it. No email is sent otherwise.
 
 `DELETE /servers/{server}` deletes the virtual machine and its disks in the background. The server's `lifecycle` is
-`deleting` until then, and afterward the server answers 404. If the deletion fails, it's `deletion_failed`. A user can
-only be deleted once they have no servers.
+`deleting` until then, and afterward the server answers 404. If the deletion fails, it's `deletion_failed`. A server that
+is being installed can be deleted, which ends the installation. One that is being restored or moved can't, and answers
+`server_busy`. A user can only be deleted once they have no servers.
 
 ## Bandwidth
 
@@ -584,13 +590,13 @@ These are the ones most requests can get. The [reference](#reference) lists all 
 | 404 | `not_found` | There's no such record. |
 | 404 | `api_version_missing` | The address has no `/v1`. The message has the new address. |
 | 409 | `server_locked` | Another task on the node has the server, such as a backup or a shutdown. Try again when it finishes. |
-| 409 | `guest_missing` | The server has no virtual machine, because it isn't installed yet or was deleted in Proxmox. |
+| 409 | `guest_missing` | The server has no virtual machine: no image was chosen for it, it isn't created yet, or it was deleted in Proxmox. |
 | 409 | `guest_not_recognized` | The virtual machine with the server's VMID may be another one's. An administrator has to settle it. |
 | 409 | `server_suspended` | The server is suspended. |
 | 409 | `power_action_in_progress` | The last power command is still running. See [Power commands](#power-commands). |
 | 409 | `conflict` | Another request changed the same thing at the same time. Try again. |
 | 409 | `idempotency_key_in_progress` | The first request with this key is still running. Try again after `Retry-After`. |
-| 409 | `server_busy` | The server is being installed, moved or deleted. |
+| 409 | `server_busy` | The server is being installed, restored, moved or deleted. Try again when that has finished. Also after an installation or a deletion that failed, which its `lifecycle` says. |
 | 415 | `unsupported_media_type` | The body isn't sent as JSON. |
 | 422 | `validation_failed` | A field isn't valid. `errors` has a message for each. |
 | 422 | `unknown_parameter` | The request has a field, sort or filter this endpoint doesn't take. `errors` names it. |

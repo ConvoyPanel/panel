@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Server;
 
+use App\Jobs\Middleware\StopWithDeletion;
 use App\Models\Deployment;
 use App\Services\Servers\ServerImageService;
 use Illuminate\Bus\Queueable;
@@ -27,7 +28,7 @@ class ReplaceImageJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled];
+        return [new SkipIfBatchCancelled, new StopWithDeletion];
     }
 
     public function handle(ServerImageService $service): void

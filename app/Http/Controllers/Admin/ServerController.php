@@ -136,14 +136,19 @@ class ServerController
     {
         $this->connection->transaction(function () use ($request, $server) {
             // Without a guest there is nowhere to write it. The install does.
-            if ($request->hostname !== $server->hostname && ! empty($request->hostname) && $server->hasGuest()) {
-                try {
-                    $this->cloudinitService->setHostname($server, $request->hostname);
-                } catch (RequestException) {
-                    throw RefusedException::unavailable(
-                        'hostname_not_saved',
-                        __("The hostname couldn't be saved on the server's node. Nothing was changed. Try again."),
-                    );
+            if ($request->hostname !== $server->hostname && ! empty($request->hostname)) {
+                // What works on the guest right now may have read the old one already.
+                $this->refuseWhileBusy($server);
+
+                if ($server->hasGuest() && ! $server->lifecycle->isBeingDeleted()) {
+                    try {
+                        $this->cloudinitService->setHostname($server, $request->hostname);
+                    } catch (RequestException) {
+                        throw RefusedException::unavailable(
+                            'hostname_not_saved',
+                            __("The hostname couldn't be saved on the server's node. Nothing was changed. Try again."),
+                        );
+                    }
                 }
             }
 
@@ -228,8 +233,6 @@ class ServerController
 
     public function unsuspend(Server $server)
     {
-        $this->refuseWhileMigrating($server, __('This server is being migrated. Wait for the migration to finish before unsuspending it.'));
-
         $this->suspensionService->toggle($server, SuspensionAction::UNSUSPEND);
 
         Audit::record(AuditEvent::ADMIN_SERVER_UNSUSPENDED, subject: $server);
@@ -250,8 +253,6 @@ class ServerController
 
     public function sendPowerCommand(SendPowerCommandRequest $request, Server $server)
     {
-        $this->refuseWhileMigrating($server, __('This server is being migrated. Wait for the migration to finish before changing its power state.'));
-
         $command = $request->enum('command', PowerCommand::class);
 
         $this->powerCommand->handle($server, $command);
@@ -274,6 +275,8 @@ class ServerController
             throw RefusedException::conflict('guest_already_recognized', __("Convoy already recognizes this server's VM."));
         }
 
+        $this->refuseWhileBusy($server);
+
         $this->identity->accept($server);
 
         Audit::record(
@@ -292,13 +295,11 @@ class ServerController
             // two requests can't both start one.
             $locked = Server::query()->lockForUpdate()->findOrFail($server->id);
 
-            if ($locked->lifecycle === ServerLifecycle::DELETING) {
-                throw new ServerUnavailableException($server);
+            // The steps of a move or a restore would go on without the server, and leave the guest
+            // behind. An install ends once its server is being deleted.
+            if ($locked->lifecycle !== ServerLifecycle::INSTALLING) {
+                $this->refuseWhileBusy($locked);
             }
-
-            // Its queued steps would go on without the server they are moving, and leave the
-            // guest behind on one node or both.
-            $this->refuseWhileMigrating($locked, __('This server is being migrated. Wait for the migration to finish before deleting it.'));
 
             $hasGuest = $locked->mayHaveGuest();
 
@@ -324,14 +325,11 @@ class ServerController
         return response()->noContent();
     }
 
-    /**
-     * A migration stops the guest, copies it and starts the copy. Anything that starts, stops
-     * or removes the guest in between works against it.
-     */
-    private function refuseWhileMigrating(Server $server, string $message): void
+    /** @throws ServerUnavailableException */
+    private function refuseWhileBusy(Server $server): void
     {
-        if ($server->lifecycle === ServerLifecycle::MIGRATING) {
-            throw RefusedException::conflict('server_migrating', $message);
+        if ($server->lifecycle->isBusy()) {
+            throw new ServerUnavailableException($server, isForSuspension: false);
         }
     }
 }
