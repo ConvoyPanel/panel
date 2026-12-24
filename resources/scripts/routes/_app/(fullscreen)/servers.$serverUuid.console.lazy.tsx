@@ -12,5 +12,8 @@ const ConsolePage = () => {
     const { serverUuid } = Route.useParams()
     const { type } = Route.useSearch()
 
-    return <ConsoleView serverUuid={serverUuid} type={type} />
+    return (
+        // Another console is another connection, with nothing to keep.
+        <ConsoleView key={type} serverUuid={serverUuid} type={type} />
+    )
 }
