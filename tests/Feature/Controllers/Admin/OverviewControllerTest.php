@@ -12,12 +12,48 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
+use App\Services\Admin\PanelHealthService;
 use App\Services\Nodes\NodeResourceSnapshotCache;
 use Illuminate\Support\Facades\Cache;
 
 beforeEach(function () {
     // The metrics are cached; keep each case isolated from the others.
     Cache::flush();
+});
+
+it('names a proxy the panel doesn\'t trust', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $proxy = fn (string $address, array $headers = ['X-Forwarded-For' => '203.0.113.9']) => $this->actingAs($admin)
+        ->withServerVariables(['REMOTE_ADDR' => $address])
+        ->getJson('/api/admin/overview', $headers)
+        ->assertOk()
+        ->json('data.panel.untrustedProxy');
+
+    expect($proxy('172.18.0.1'))->toBe('172.18.0.1')
+        // Straight to the panel, or a visitor who sends the header.
+        ->and($proxy('172.18.0.1', []))->toBeNull()
+        ->and($proxy('9.9.9.9'))->toBeNull();
+
+    config(['trustedproxy.proxies' => '172.16.0.0/12']);
+    expect($proxy('172.18.0.1'))->toBeNull();
+});
+
+it('reads the panel\'s disk and the expiry of a certificate of the admin\'s own', function () {
+    $file = storage_path('framework/testing/own.pem');
+    @mkdir(dirname($file), recursive: true);
+    $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    openssl_x509_export(openssl_csr_sign(openssl_csr_new(['commonName' => 'panel'], $key), null, $key, 9), $pem);
+    file_put_contents($file, $pem);
+    $health = app(PanelHealthService::class);
+
+    expect(round(now()->diffInDays($health->certificateExpiry($file))))->toBe(9.0);
+
+    file_put_contents($file, '');
+    expect($health->certificateExpiry($file))->toBeNull()
+        ->and($health->certificateExpiry($file.'.missing'))->toBeNull()
+        ->and($health->check(request()))
+        ->diskPercent->toBeBetween(0.0, 100.0)
+        ->diskFree->toBeGreaterThan(0);
 });
 
 it('returns overview metrics for admins', function () {
