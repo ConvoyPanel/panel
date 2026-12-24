@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\HasErrorCode;
+use App\Exceptions\Http\Node\UnreachableNodeResponse;
 use App\Exceptions\Proxmox\NodeDownException;
 use App\Http\Middleware\AdminAuthenticate;
 use App\Http\Middleware\EnforceAccountSuspension;
@@ -17,8 +18,6 @@ use App\Http\Middleware\RequireUserAccount;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Middleware\StatelessTokenRequests;
-use App\Models\Node;
-use App\Models\Server;
 use App\Support\Api\AccountTokenAbilities;
 use App\Support\Locales;
 use Illuminate\Auth\AuthenticationException;
@@ -28,7 +27,6 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -180,26 +178,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // The status poll logs a node going down once. A request it turned away says nothing new.
         $exceptions->dontReport(NodeDownException::class);
 
-        // A request about a node that didn't answer. The connection error names the node's
-        // address, so it stays in the log and only this goes out.
-        $exceptions->render(function (ConnectionException $e, Request $request) {
-            if (! $request->expectsJson()) {
-                return null;
-            }
+        // A request about a node that didn't answer.
+        $exceptions->render(fn (ConnectionException $e, Request $request) => UnreachableNodeResponse::for(
+            $request,
+            $e instanceof NodeDownException ? $e->node : null,
+        ));
 
-            $node = $e instanceof NodeDownException ? $e->node : $request->route('node');
-
-            $message = match (true) {
-                $request->route('server') instanceof Server => __("Convoy couldn't reach the server's node."),
-                // Only the admin area names nodes.
-                $node instanceof Node && ! $request->is('api/client/*') => __("Convoy couldn't reach :node.", ['node' => $node->display_name]),
-                $node instanceof Node => __("Convoy couldn't reach the node."),
-                default => null,
-            };
-
-            return $message === null ? null : response()->json([
-                'message' => $message,
-                'code' => 'node_unreachable',
-            ], Response::HTTP_SERVICE_UNAVAILABLE);
-        });
+        // Anchor reads only JSON, and versions up to alpha.6 don't ask for it, so they got a page
+        // instead of the reason an enrollment was refused.
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/anchor/*') || $request->expectsJson());
     })->create();

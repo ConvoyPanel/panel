@@ -50,7 +50,7 @@ class AgentAddressCheckService
                 }
 
                 // Only a certificate failure is worth trying again with the CA.
-                if ($failed->code !== ConnectionErrorCode::TLS_ERROR) {
+                if (! $failed->code?->isAboutTheCertificate()) {
                     break;
                 }
             }
@@ -64,6 +64,10 @@ class AgentAddressCheckService
     /** Checks an enrolled node at the address and TLS settings it already has. */
     public function check(Node $node): AgentAddressCheck
     {
+        if ($node->should_verify_tls) {
+            return $this->find([$node->fqdn], $node->tls_ca);
+        }
+
         $failed = $this->attempt($node);
 
         return new AgentAddressCheck(
@@ -115,6 +119,7 @@ class AgentAddressCheckService
             ConnectionErrorCode::CONNECTION_REFUSED => "refused the connection on port {$port}",
             ConnectionErrorCode::TIMEOUT => "didn't answer on port {$port}",
             ConnectionErrorCode::TLS_ERROR => "served a certificate Convoy doesn't trust",
+            ConnectionErrorCode::CERTIFICATE_EXPIRED => 'served a certificate that has expired',
             // cURL's own words, without its error number and documentation link.
             default => 'failed: '.Str::of($message)
                 ->replaceMatches('/^cURL error \d+:\s*/', '')

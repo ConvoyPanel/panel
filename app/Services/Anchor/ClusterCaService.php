@@ -62,9 +62,10 @@ class ClusterCaService
     {
         $fingerprint = self::normalize($fingerprint);
 
-        // A node without a CA is verified through the system trust store, or
-        // not at all. There is nothing here to keep current.
-        if (blank($node->tls_ca)) {
+        // A node enrolled with a public certificate used to be saved without
+        // its cluster's CA, which it needs once it goes back to the Proxmox
+        // one. Where the panel verifies nothing it can't confirm a CA either.
+        if (blank($node->tls_ca) && ! $node->should_verify_tls) {
             return false;
         }
 
@@ -98,6 +99,11 @@ class ClusterCaService
             return false;
         }
 
+        // Nothing was replaced, so there is nothing for an admin to approve.
+        if (blank($node->tls_ca)) {
+            return false;
+        }
+
         $node->update(['pending_tls_ca' => $pem, 'pending_tls_ca_at' => now()]);
         Audit::record(AuditEvent::ADMIN_NODE_CLUSTER_CA_HELD, subject: $node, properties: $properties);
 
@@ -124,7 +130,7 @@ class ClusterCaService
 
     /**
      * Whether Proxmox reports `$fingerprint` for the cluster CA over a
-     * connection the saved CA verifies, whatever the node's own TLS setting.
+     * connection the panel already trusts, whatever the node's own TLS setting.
      *
      * Only at the agent's own address: an override points at the operator's
      * proxy, whose certificate says nothing about the cluster.

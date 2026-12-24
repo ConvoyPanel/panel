@@ -92,13 +92,16 @@ export type PaginatedNodes = PaginatedResult<Node>
 
 export enum ConnectionErrorType {
     TlsError = 'TLS_ERROR',
+    CertificateExpired = 'CERTIFICATE_EXPIRED',
     ConnectionRefused = 'CONNECTION_REFUSED',
+    NoIpv6 = 'NO_IPV6',
     Timeout = 'TIMEOUT',
     DnsError = 'DNS_ERROR',
     TokenInvalid = 'INVALID_TOKEN',
     AnchorTokenRejected = 'ANCHOR_TOKEN_REJECTED',
     TokenMissingPermissions = 'TOKEN_MISSING_PERMISSIONS',
     AgentUnavailable = 'AGENT_UNAVAILABLE',
+    ClockSkew = 'CLOCK_SKEW',
     ProxmoxUnreachable = 'PROXMOX_UNREACHABLE',
     Other = 'OTHER',
 }

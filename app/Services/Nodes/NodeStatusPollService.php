@@ -59,6 +59,7 @@ class NodeStatusPollService
         private SuspensionEnforcer $suspensions,
         private BridgeSyncService $bridges,
         private NodeReachability $reachability,
+        private NodeCertificateTrust $certificates,
     ) {}
 
     public function handle(Node $node): NodeStatus
@@ -190,6 +191,11 @@ class NodeStatusPollService
     private function markUnreachable(Node $node, Throwable $exception, ConnectionErrorCode $code): NodeStatus
     {
         $wasUnreachable = $node->status === NodeStatus::UNREACHABLE;
+        $message = $exception->getMessage();
+
+        if ($code === ConnectionErrorCode::CERTIFICATE_EXPIRED && ($expiry = $this->certificates->expiry($node)) !== null) {
+            $message = "The node's certificate expired on {$expiry->toFormattedDateString()}.";
+        }
 
         $node->forceFill([
             'status' => NodeStatus::UNREACHABLE,
@@ -197,7 +203,7 @@ class NodeStatusPollService
             // NodeUnreachableException use, so "why is this node unhappy" reads
             // identically wherever it surfaces.
             'status_code' => $code,
-            'status_message' => $exception->getMessage(),
+            'status_message' => $message,
             'status_checked_at' => now(),
             // last_seen_at deliberately untouched: it records the last time the
             // node actually answered, which is what staleness is measured from.
@@ -206,7 +212,7 @@ class NodeStatusPollService
 
         // Once, not for every poll and every job that finds it gone.
         if (! $wasUnreachable) {
-            Log::warning("Node {$node->name} is unreachable: {$exception->getMessage()}");
+            Log::warning("Node {$node->name} is unreachable: {$message}");
         }
 
         // A connection that was made and never answered isn't counted by the
@@ -214,7 +220,7 @@ class NodeStatusPollService
         if ($exception instanceof ConnectionException
             && ! $exception instanceof AgentUnavailableException
             && $node->consecutive_failures >= NodeReachability::FAILED_CONNECTIONS) {
-            $this->reachability->markDown($node, $code, $exception->getMessage());
+            $this->reachability->markDown($node, $code, $message);
         }
 
         return NodeStatus::UNREACHABLE;

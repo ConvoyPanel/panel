@@ -168,14 +168,29 @@ it('drops a held CA when the cluster goes back to the saved one', function () {
     expect($node->refresh()->pending_tls_ca)->toBeNull();
 });
 
-it('leaves a node without a CA alone', function () {
+it('leaves a node it verifies nothing on without a CA', function () {
     Http::fake();
-    $node = caAgent(['tls_ca' => null]);
+    $node = caAgent(['tls_ca' => null, 'should_verify_tls' => false]);
 
     caHeartbeat($node, ['proxmox_ca_fingerprint' => NEW_CA_FINGERPRINT])->assertJsonMissingPath('send_proxmox_ca');
 
     expect($node->refresh()->tls_ca)->toBeNull();
 });
+
+it('gives a node known by a public certificate its cluster CA once Proxmox confirms it', function (bool $confirmed) {
+    // Saved without one when it was enrolled. It needs it when it serves its Proxmox certificate again.
+    $node = caAgent(['tls_ca' => null]);
+    Http::fake(['*' => Http::response(['data' => [[
+        'filename' => 'pve-root-ca.pem',
+        'fingerprint' => $confirmed ? NEW_CA_FINGERPRINT : OLD_CA_FINGERPRINT,
+    ]]])]);
+
+    caHeartbeat($node, ['proxmox_ca_fingerprint' => NEW_CA_FINGERPRINT])->assertJsonPath('send_proxmox_ca', true);
+    caHeartbeat($node, ['proxmox_ca_fingerprint' => NEW_CA_FINGERPRINT, 'proxmox_ca' => clusterCa('new')])->assertOk();
+
+    expect($node->refresh()->tls_ca)->toBe($confirmed ? clusterCa('new') : null)
+        ->and($node->pending_tls_ca)->toBeNull();
+})->with([true, false]);
 
 it('lets an admin approve a held CA', function () {
     $node = caAgent(['pending_tls_ca' => clusterCa('new'), 'pending_tls_ca_at' => now()]);
@@ -256,13 +271,13 @@ describe('re-enrollment', function () {
         expect($node->refresh()->tls_ca)->toBe(clusterCa('new'));
     });
 
-    it('keeps a node verified through the system trust store without a CA', function () {
+    it('keeps the CA of a node that serves a public certificate too', function () {
         fakeAgentTrust(systemStorePasses: true);
         $node = caAgent(['tls_ca' => null]);
 
         reenrollWithCa($node, clusterCa('new'))->assertOk();
 
-        expect($node->refresh()->tls_ca)->toBeNull();
+        expect($node->refresh()->tls_ca)->toBe(clusterCa('new'));
     });
 
     it('replaces the saved CA and drops one that was held', function () {

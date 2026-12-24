@@ -89,7 +89,7 @@ describe('TLS to the node', function () {
         $options = ProxmoxClient::tlsOptions($node);
 
         expect($options['verify'])->toBeString()->toEndWith('.pem')
-            ->and($options['curl'])->toBe([CURLOPT_SSL_VERIFYHOST => 0]);
+            ->and($options['curl'][CURLOPT_SSL_VERIFYHOST])->toBe(0);
     });
 
     it('keeps the hostname check for a public certificate', function () {

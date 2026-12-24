@@ -98,7 +98,8 @@ class AnchorSelfRegistrationService
                 'tags' => $key->tags ?? [],
                 'fqdn' => $address,
                 'should_verify_tls' => true,
-                'tls_ca' => $check->reached() ? $check->ca : $ca,
+                // Also for a node that serves a public certificate, which may change.
+                'tls_ca' => $ca,
                 'socket_count' => max(1, (int) Arr::get($cpu, 'sockets', 1)),
                 'core_count' => max(1, (int) Arr::get($cpu, 'cores', 1)),
                 'cpu_count' => max(1, (int) Arr::get($cpu, 'threads', 1)),

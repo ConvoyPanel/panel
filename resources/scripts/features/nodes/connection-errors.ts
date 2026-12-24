@@ -31,11 +31,19 @@ const CONNECTION_ERROR_COPY: Record<
 > = {
     [ConnectionErrorType.TlsError]: {
         title: msg`Couldn't verify the TLS certificate`,
-        description: msg`Convoy reached Anchor on the node but could not verify its certificate, which is the node’s Proxmox certificate. Run the enrollment command from this page on the node again if the cluster’s CA changed. On a trusted private network, you can switch off “Verify TLS certificate” instead.`,
+        description: msg`Convoy reached Anchor on the node but could not verify its certificate. It takes the one the node’s Proxmox cluster signed, or a public one for exactly this address. If the cluster’s CA changed, run the enrollment command again, from Anchor in the node’s settings. On a trusted private network, you can switch off “Verify TLS certificate” instead.`,
+    },
+    [ConnectionErrorType.CertificateExpired]: {
+        title: msg`The node’s certificate expired`,
+        description: msg`Renew it on the node with pvecm updatecerts --force, then restart pveproxy (systemctl restart pveproxy).`,
     },
     [ConnectionErrorType.ConnectionRefused]: {
         title: msg`The node refused the connection`,
         description: msg`Nothing answered on port 2115. Check that Anchor is running on the node (systemctl status anchor) and that the node’s firewall allows port 2115 from Convoy.`,
+    },
+    [ConnectionErrorType.NoIpv6]: {
+        title: msg`This panel has no IPv6 connection`,
+        description: msg`The node’s address is an IPv6 address, which Convoy can’t reach. Turn on IPv6 for Docker on the panel’s host, or use an IPv4 address or name for the node.`,
     },
     [ConnectionErrorType.Timeout]: {
         title: msg`The host did not respond in time`,
@@ -47,27 +55,31 @@ const CONNECTION_ERROR_COPY: Record<
     },
     [ConnectionErrorType.TokenInvalid]: {
         title: msg`Proxmox rejected Anchor’s API token`,
-        description: msg`Anchor reached the Proxmox API, but Proxmox doesn’t recognize its token. Run the enrollment command from this page on the node again. It creates a new token.`,
+        description: msg`Anchor reached the Proxmox API, but Proxmox doesn’t recognize its token. Run the enrollment command on the node again, from Anchor in the node’s settings. It creates a new token.`,
     },
     [ConnectionErrorType.AnchorTokenRejected]: {
         title: msg`Proxmox no longer accepts Anchor’s API token`,
-        description: msg`Anchor reached the Proxmox API, but Proxmox refused its token with a 401. Joining a cluster does this, because the cluster’s API tokens replace the node’s own. Run the enrollment command from this page on the node again. It creates a new token.`,
+        description: msg`Anchor reached the Proxmox API, but Proxmox refused its token with a 401. Joining a cluster does this, because the cluster’s API tokens replace the node’s own. Run the enrollment command on the node again, from Anchor in the node’s settings. It creates a new token.`,
     },
     [ConnectionErrorType.TokenMissingPermissions]: {
         title: msg`Anchor’s API token lacks permissions`,
-        description: msg`Proxmox will not let the token Anchor holds manage this node. Run the enrollment command from this page on the node again. It creates a new token with the permissions Convoy needs.`,
+        description: msg`Proxmox will not let the token Anchor holds manage this node. Run the enrollment command on the node again, from Anchor in the node’s settings. It creates a new token with the permissions Convoy needs.`,
     },
     [ConnectionErrorType.AgentUnavailable]: {
         title: msg`Anchor can’t carry Convoy’s calls`,
-        description: msg`Convoy reaches the node’s Proxmox API only through Anchor. Install or update Anchor on the node, then run the enrollment command from this page there.`,
+        description: msg`Convoy reaches the node’s Proxmox API only through Anchor. Install or update Anchor on the node, then run the enrollment command there. It’s under Anchor in the node’s settings.`,
+    },
+    [ConnectionErrorType.ClockSkew]: {
+        title: msg`The node’s clock is wrong`,
+        description: msg`Anchor takes a call only when its clock and Convoy’s agree within a few minutes. Set the time on the node, for example with systemctl restart chrony, and check the panel’s host too.`,
     },
     [ConnectionErrorType.ProxmoxUnreachable]: {
-        title: msg`Anchor couldn’t reach Proxmox`,
-        description: msg`Anchor is running, but the Proxmox API on the node did not answer it. Check pveproxy on the node (systemctl status pveproxy).`,
+        title: msg`Proxmox isn’t answering on the node`,
+        description: msg`Anchor is running, but the Proxmox API did not answer it. Check pveproxy and pvedaemon on the node (systemctl status pveproxy pvedaemon). A storage that hangs can keep pvedaemon busy.`,
     },
     [ConnectionErrorType.Other]: {
         title: msg`Convoy could not connect to this host`,
-        description: msg`The connection failed for a reason Convoy does not recognize. The technical details below are the raw error from the host.`,
+        description: msg`The connection failed for a reason Convoy does not recognize. The details have the error as it came.`,
     },
 }
 

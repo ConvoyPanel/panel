@@ -46,6 +46,10 @@ final readonly class AgentAddressCheck
         }
 
         foreach ($this->attempts as $attempt) {
+            if ($attempt->code === ConnectionErrorCode::CERTIFICATE_EXPIRED) {
+                return "Renew the node's certificate with `pvecm updatecerts --force`, then restart pveproxy.";
+            }
+
             if ($attempt->code === ConnectionErrorCode::TLS_ERROR) {
                 return "Check the certificate Proxmox serves on port 8006, or set FQDN on the node's Settings page in Convoy to another of its addresses.";
             }

@@ -229,8 +229,8 @@ it('keeps the hostname when it answers with a public certificate', function () {
 
     $node = Node::sole();
     expect($node->fqdn)->toBe('pve-07.example.com')
-        // The system trust store was enough, so the cluster CA is not pinned.
-        ->and($node->tls_ca)->toBeNull()
+        // Kept for the day the node serves its Proxmox certificate again.
+        ->and($node->tls_ca)->toBe(CLUSTER_CA)
         ->and($node->status)->toBe(NodeStatus::UNKNOWN);
 });
 
@@ -398,6 +398,18 @@ it('refuses a revoked, expired or exhausted key without saying which', function 
     }
 
     expect(Node::count())->toBe(0);
+});
+
+it('gives the reason in JSON to an Anchor that does not ask for it', function () {
+    // As versions up to alpha.6 post it. A page came back, so all they could print was the status.
+    $this->call('POST', '/api/anchor/enroll', server: [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => '*/*',
+        'HTTP_USER_AGENT' => 'anchor',
+    ], content: json_encode(['token' => 'mistyped', 'mode' => 'agent', 'report' => hostReport()]))
+        ->assertUnprocessable()
+        ->assertHeader('Content-Type', 'application/json')
+        ->assertJsonPath('message', 'The enrollment token is invalid or expired.');
 });
 
 it('spends a single-use key exactly once', function () {

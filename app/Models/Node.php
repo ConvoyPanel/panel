@@ -10,6 +10,7 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Models\Concerns\AnchorInstallation;
+use App\Services\Nodes\NodeCertificateTrust;
 use App\Services\Nodes\NodeReachability;
 use App\Services\Proxmox\ProxmoxClient;
 use App\Support\Anchor\AnchorProtocol;
@@ -369,9 +370,9 @@ class Node extends Model
     /**
      * Guzzle options for requests to this node's agent.
      *
-     * At the derived address the agent serves the Proxmox certificate, so it is
-     * verified exactly like the Proxmox API. An override points at whatever the
-     * operator put in front of it, which is verified the ordinary way.
+     * At the derived address the agent serves the Proxmox certificate. An
+     * override points at whatever the operator put in front of it, which is
+     * always verified, against the public CAs first.
      *
      * @return array<string, mixed>
      */
@@ -390,12 +391,13 @@ class Node extends Model
     {
         return Http::withOptions($this->anchorHttpOptions())
             ->connectTimeout(config('convoy.guzzle.connect_timeout'))
-            ->withMiddleware(app(NodeReachability::class)->middleware($this));
+            ->withMiddleware(app(NodeReachability::class)->middleware($this))
+            ->withMiddleware(app(NodeCertificateTrust::class)->middleware($this));
     }
 
     /**
      * The cluster CA a relay or another node should trust when it connects to
-     * this agent, or null when ordinary verification applies.
+     * this agent, or null when it serves a public certificate.
      *
      * Sent whether or not the panel verifies this node itself. A relay or a
      * migration destination has no way to skip verification, and without the
@@ -405,11 +407,7 @@ class Node extends Model
      */
     public function agentTrustedCa(): ?string
     {
-        if (! $this->agentUrlIsDerived() || blank($this->tls_ca)) {
-            return null;
-        }
-
-        return $this->tls_ca;
+        return app(NodeCertificateTrust::class)->of($this) === NodeCertificateTrust::CLUSTER ? $this->tls_ca : null;
     }
 
     /**
