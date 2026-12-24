@@ -36,7 +36,7 @@ const DataTableSortMenu = <TData,>({ table }: { table: Table<TData> }) => {
         <HeaderAsTextContext.Provider value={true}>
             <div className='text-muted-foreground flex px-4 pt-1.5 pb-2 text-[13px] @md:hidden'>
                 <DropdownMenu>
-                    <DropdownMenuTrigger className='focus-visible:shadow-focus -mx-1 inline-flex items-center gap-1 rounded-[5px] px-1 outline-none'>
+                    <DropdownMenuTrigger className='focus-visible:shadow-focus relative -mx-1 inline-flex items-center gap-1 rounded-[5px] px-1 outline-none after:absolute after:-inset-x-3 after:-inset-y-3'>
                         <span>
                             <Trans context={'order a list'}>Sort</Trans>
                         </span>

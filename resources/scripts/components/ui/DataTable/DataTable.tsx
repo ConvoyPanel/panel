@@ -19,7 +19,7 @@ import {
     getCoreRowModel,
     useReactTable,
 } from '@tanstack/react-table'
-import { Fragment, useMemo, useRef } from 'react'
+import { Fragment, useEffect, useMemo, useRef } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
@@ -282,6 +282,19 @@ const DataTable = <TData,>({
         manualFiltering: true,
     })
 
+    // A link can name a sort this list doesn't have, such as a bookmark from
+    // before a column was renamed. The API refuses it, so the list goes back
+    // to its own order.
+    const hasUnknownSort = !!sorting?.some(
+        ({ id }) =>
+            !table
+                .getAllLeafColumns()
+                .some(column => column.id === id && column.getCanSort())
+    )
+    useEffect(() => {
+        if (hasUnknownSort) setSorting([])
+    }, [hasUnknownSort, setSorting])
+
     const selectedRows = table.getSelectedRowModel().rows
     const selectedCount = selectedRows.length
     const showBulkBar =
@@ -296,7 +309,7 @@ const DataTable = <TData,>({
         setColumnFilters([])
     }
 
-    if (!data && isError) {
+    if (!data && isError && !hasUnknownSort) {
         return (
             <>
                 {errorState ?? (

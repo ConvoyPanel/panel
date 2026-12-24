@@ -14,7 +14,7 @@ import {
     useQueryState,
     useQueryStates,
 } from 'nuqs'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 interface UseDataTableOptions {
     /** Rows per page before the user changes it. @default 20 */
@@ -135,25 +135,23 @@ const useDataTable = ({
         {}
     )
 
-    // Reset to the first page (and drop the page-scoped selection) whenever the
-    // result set changes shape.
+    // A new result set starts at its first page, with nothing selected.
     // Filters compare by value: the URL-backed ones come back as a new object
     // whenever the URL changes, including on a page change.
-    const filterKey = JSON.stringify(columnFilters)
-    const prev = useRef({ debouncedQuery, perPage, sort, filterKey })
+    const listKey = JSON.stringify([
+        debouncedQuery,
+        perPage,
+        sort,
+        columnFilters,
+    ])
+    const [pagedKey, setPagedKey] = useState(listKey)
     useEffect(() => {
-        const p = prev.current
-        if (
-            p.debouncedQuery !== debouncedQuery ||
-            p.perPage !== perPage ||
-            p.sort !== sort ||
-            p.filterKey !== filterKey
-        ) {
-            void setPage(1)
-            setRowSelection({})
-        }
-        prev.current = { debouncedQuery, perPage, sort, filterKey }
-    }, [debouncedQuery, perPage, sort, filterKey, setPage])
+        if (pagedKey === listKey) return
+
+        void setPage(1)
+        setRowSelection({})
+        setPagedKey(listKey)
+    }, [pagedKey, listKey, setPage])
 
     const filters = useMemo(() => {
         const result: NonNullable<QueryBuilderParams['filters']> = {
@@ -175,7 +173,9 @@ const useDataTable = ({
     }, [sorting])
 
     const queryParams: QueryBuilderParams = {
-        page,
+        // `page` still belongs to the old result set for one render, which
+        // would ask for a page nobody is going to see.
+        page: pagedKey === listKey ? page : 1,
         perPage,
         filters,
         sorts,

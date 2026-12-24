@@ -319,6 +319,7 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
                         title={t`Servers`}
                         caption={t`Servers on this storage`}
                         rows={consumers?.servers ?? []}
+                        sortKey={'serversSort'}
                         ownerLabel={t`Owner`}
                         onDelete={setPendingServer}
                     />
@@ -326,6 +327,7 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
                         title={t`Backups`}
                         caption={t`Backups on this storage`}
                         rows={consumers?.backups ?? []}
+                        sortKey={'backupsSort'}
                         ownerLabel={t`Server`}
                         onDelete={deleteBackupRow}
                     />

@@ -1,5 +1,6 @@
 import { formatBytes } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import type { StorageConsumer } from '@/features/nodes/storages/api.ts'
+import useUrlSort from '@/hooks/use-url-sort.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Card } from '@/components/ui/Card'
@@ -13,6 +14,8 @@ interface Props {
     /** The table's accessible name. */
     caption: string
     rows: StorageConsumer[]
+    /** The search param its sort is kept in. */
+    sortKey: string
     /** What the second column holds: an owner, a server. */
     ownerLabel?: string
     /** Absent when this kind cannot be removed from here. */
@@ -28,10 +31,12 @@ const StorageConsumerTable = ({
     title,
     caption,
     rows,
+    sortKey,
     ownerLabel,
     onDelete,
 }: Props) => {
     const { t } = useLingui()
+    const { sorting, setSorting } = useUrlSort(sortKey)
 
     const columns: CardTableColumn<StorageConsumer>[] = [
         {
@@ -108,6 +113,8 @@ const StorageConsumerTable = ({
                 rows={rows}
                 rowKey={row => row.id}
                 columns={columns}
+                sorting={sorting}
+                setSorting={setSorting}
                 empty={
                     <span className={'text-muted-foreground'}>
                         <Trans>None</Trans>
