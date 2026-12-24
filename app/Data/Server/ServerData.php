@@ -79,7 +79,7 @@ class ServerData extends Data
          * The hypervisor's fact, not Convoy's: it says whether the guest is running right
          * now and nothing about whether the server is built or suspended. Read from the
          * poller's cache -- never from PVE, so a list of servers on a dead node costs
-         * nothing to draw.
+         * nothing to draw. Null while the node doesn't answer: what it last said may be over.
          */
         public ?PowerState $powerState,
         /**
@@ -160,11 +160,18 @@ class ServerData extends Data
          * server behind its node's. Only where the caller loaded `addresses`. Null without any.
          */
         public Lazy|string|null $address = null,
+        /**
+         * The size of every disk in bytes, the system disk first. Only on a single server.
+         *
+         * @var list<int>
+         */
+        public Lazy|array $diskSizes = [],
     ) {}
 
     public static function fromModel(Server $server): self
     {
         $viewer = self::viewer();
+        $isNodeUnreachable = $server->node->currentStatus() === NodeStatus::UNREACHABLE;
 
         return new self(
             id: $server->id,
@@ -187,8 +194,8 @@ class ServerData extends Data
             flaggedAt: self::viewerIsStaff() ? $server->flagged_at : null,
             flagReason: self::viewerIsStaff() ? $server->flag_reason : null,
             flagProperties: self::viewerIsStaff() ? $server->flag_properties : null,
-            powerState: app(GuestStateCache::class)->stateFor($server),
-            isNodeUnreachable: $server->node->currentStatus() === NodeStatus::UNREACHABLE,
+            powerState: $isNodeUnreachable ? null : app(GuestStateCache::class)->stateFor($server),
+            isNodeUnreachable: $isNodeUnreachable,
             isGuestMissing: $server->flag_reason === ServerFlagReason::GUEST_MISSING,
             cpu: $server->cpu,
             memory: (int) $server->memory,
@@ -227,6 +234,11 @@ class ServerData extends Data
                 'addresses',
                 $server,
                 fn () => app(ConnectAddressService::class)->for($server),
+            ),
+            diskSizes: Lazy::whenLoaded(
+                'disks',
+                $server,
+                fn () => $server->disks->sortBy('disk_index')->sortByDesc('is_primary')->pluck('size')->all(),
             ),
         );
     }

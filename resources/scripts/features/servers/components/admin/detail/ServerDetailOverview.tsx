@@ -14,10 +14,14 @@ import SpecificationsCard, {
     type Specification,
 } from '@/features/servers/components/client/Overview/SpecificationsCard.tsx'
 import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
-import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
+import {
+    diskSizes,
+    formatBytes,
+} from '@/features/servers/components/client/Overview/usage.ts'
 import { serverQueries as clientServerQueries } from '@/features/servers/detail/api.ts'
 import { isUsable } from '@/features/servers/lifecycle.ts'
 import { serverStateQueries } from '@/features/servers/state/api.ts'
+import useStateReading from '@/features/servers/use-state-reading.ts'
 import { useUser } from '@/features/users/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { cn } from '@/utils'
@@ -92,7 +96,7 @@ const Owner = ({ userId }: { userId: number }) => {
 const specifications = (server: Server): Specification[] => [
     { id: 'cpu', label: t`CPU`, value: `${server.cpu} vCPU` },
     { id: 'memory', label: t`Memory`, value: formatBytes(server.memory) },
-    { id: 'disk', label: t`Disk`, value: formatBytes(server.disk) },
+    { id: 'disk', label: t`Disk`, value: diskSizes(server) },
     {
         id: 'bandwidth',
         label: t`Bandwidth`,
@@ -129,6 +133,10 @@ const ServerDetailOverview = ({ serverId }: Props) => {
         enabled: !!server?.uuid && isReady,
         refetchInterval: pollUntilNotFound(2_000),
     })
+    const { isUnknown } = useStateReading(
+        state,
+        server?.isNodeUnreachable ?? false
+    )
     // No admin endpoint lists a server's addresses (see above).
     const { data: addresses, isError: addressesFailed } = useQuery({
         ...clientServerQueries.addresses(server?.uuid ?? ''),
@@ -162,7 +170,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 name={server?.name}
                 hostname={server?.hostname}
                 state={state.data}
-                unknown={state.isError && !state.data}
+                unknown={isUnknown}
                 hideState={!!server && !isReady}
                 conditions={conditions || undefined}
             />
@@ -171,7 +179,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 <ServerDetailToolbar
                     server={server}
                     state={state.data}
-                    unknown={state.isError && !state.data}
+                    unknown={isUnknown}
                 />
             )}
 
@@ -192,7 +200,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                         server={server}
                         live={state.data}
                         liveUpdatedAt={state.dataUpdatedAt}
-                        liveUnknown={state.isError && !state.data}
+                        liveUnknown={isUnknown}
                     />
                     <BandwidthCard server={server} />
                 </div>

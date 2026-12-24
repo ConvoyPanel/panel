@@ -134,7 +134,7 @@ class ServerController
 
     public function show(Request $request, Server $server)
     {
-        $server->load(['node', 'imageDefinition.group', 'suspendedBy']);
+        $server->load(['node', 'imageDefinition.group', 'suspendedBy', 'disks']);
 
         return ServerData::from($server);
     }

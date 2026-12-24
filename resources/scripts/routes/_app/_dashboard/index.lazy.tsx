@@ -45,9 +45,9 @@ const describeSize = (server: Server) =>
     ].join(' · ')
 
 /**
- * The lifecycle stage when it is not `ready`, suspension, and bandwidth that
- * is running out, as pills. A server with no condition reads Ready, quietly. Same reading as the admin
- * list (Servers board).
+ * The lifecycle stage when it is not `ready`, suspension, a node that doesn't
+ * answer, and bandwidth that is running out, as pills. A server with no
+ * condition reads Ready, quietly. Same reading as the admin list (Servers board).
  */
 const ServerStatus = ({ server }: { server: Server }) => {
     const { i18n } = useLingui()
@@ -55,6 +55,7 @@ const ServerStatus = ({ server }: { server: Server }) => {
 
     return server.lifecycle === 'ready' &&
         !server.suspendedAt &&
+        !server.isNodeUnreachable &&
         bandwidthStep(usage, limit) === null ? (
         <span className='text-faint'>
             <Trans>Ready</Trans>
@@ -73,6 +74,11 @@ const ServerStatus = ({ server }: { server: Server }) => {
             {server.suspendedAt && (
                 <Badge variant='warning'>
                     <Trans>Suspended</Trans>
+                </Badge>
+            )}
+            {server.isNodeUnreachable && !server.suspendedAt && (
+                <Badge variant='warning'>
+                    <Trans>Node unreachable</Trans>
                 </Badge>
             )}
             <BandwidthBadge usage={usage} limit={limit} />

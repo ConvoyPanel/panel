@@ -3,6 +3,7 @@ import {
     describeBacking,
     deviceName,
     deviceOptions,
+    deviceTitle,
     formatBytes,
 } from '@/features/servers/storage/api.ts'
 import { cn } from '@/utils'
@@ -87,7 +88,10 @@ const DeviceCells = ({
             >
                 <span className={'flex min-w-0 items-center gap-2'}>
                     <span className={'truncate font-medium'} title={name}>
-                        {name}
+                        <span className={'max-sm:hidden'}>
+                            {deviceTitle(device)}
+                        </span>
+                        <span className={'sm:hidden'}>{name}</span>
                     </span>
                     <span
                         className={

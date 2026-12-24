@@ -9,7 +9,10 @@ import SpecificationsCard, {
 } from '@/features/servers/components/client/Overview/SpecificationsCard.tsx'
 import Toolbar from '@/features/servers/components/client/Overview/Toolbar.tsx'
 import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
-import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
+import {
+    diskSizes,
+    formatBytes,
+} from '@/features/servers/components/client/Overview/usage.ts'
 import RebuildFailureNotice from '@/features/servers/components/client/Rebuild/RebuildFailureNotice.tsx'
 import {
     useAddresses,
@@ -75,7 +78,7 @@ const Specifications = ({ server }: { server: Server | undefined }) => {
     const rows: Specification[] | undefined = server && [
         { id: 'cpu', label: t`CPU`, value: `${server.cpu} vCPU` },
         { id: 'memory', label: t`Memory`, value: formatBytes(server.memory) },
-        { id: 'disk', label: t`Disk`, value: formatBytes(server.disk) },
+        { id: 'disk', label: t`Disk`, value: diskSizes(server) },
         {
             id: 'bandwidth',
             label: t`Bandwidth`,

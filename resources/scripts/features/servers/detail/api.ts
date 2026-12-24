@@ -2,6 +2,7 @@ import { settlePowerAction } from '@/features/servers/power-state.ts'
 import { serverKey } from '@/features/servers/server-key.ts'
 import { rawDataToServerResources } from '@/features/servers/transforms'
 import type { Deployment, DeploymentStep } from '@/features/servers/types'
+import useStateReading from '@/features/servers/use-state-reading.ts'
 import { Address } from '@/types/address.ts'
 import type { ImageDefinition } from '@/types/image'
 import { ImageGroup } from '@/types/image.ts'
@@ -11,12 +12,7 @@ import type {
     ServerStateData,
     ServerTimepointData,
 } from '@/types/server'
-import {
-    NODE_UNREACHABLE,
-    getApiErrorCode,
-    isConflictError,
-    isNotFoundError,
-} from '@/utils/http.ts'
+import { getApiErrorCode } from '@/utils/http.ts'
 import { hostname, serverPassword } from '@/utils/validation.ts'
 import AddressController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/AddressController'
 import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ResourceController'
@@ -30,7 +26,7 @@ import {
     useQuery,
 } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { z } from 'zod'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
@@ -290,6 +286,11 @@ export const refreshServer = (uuid: string) =>
         exact: true,
     })
 
+export const refreshServerState = (uuid: string) =>
+    queryClient.invalidateQueries({
+        queryKey: serverQueries.state(uuid).queryKey,
+    })
+
 /** Loads the server before its page renders, so a 404 can become the not-found page. */
 export const preloadServer = (uuid: string) =>
     queryClient.ensureQueryData(serverQueries.detail(uuid))
@@ -308,21 +309,7 @@ export const useServer = (
 }
 
 /**
- * Live guest state, plus `isUnknown` — "we have asked and cannot answer".
- *
- * Consumers must not key an error state off `isError` here. This query polls,
- * and a refetch of a query that has never succeeded puts it back to pending
- * and restarts the retry cycle, so `isError` is only true between one cycle
- * failing and the next beginning. A tile keyed on it flickers skeleton →
- * Unknown → skeleton. When this polled every 50ms the window was too short to
- * paint at all: the four overview tiles sat on their loading skeleton
- * *forever* against an unreachable node, which reads as "still loading" for
- * something that is never going to arrive.
- *
- * So the failure is latched. It clears on the first success, so a node that
- * comes back repaints on its own. A node known to be unreachable is unknown
- * even with an earlier reading, which would otherwise stay on screen as if the
- * server were still in it.
+ * Live guest state, plus what it's worth (see `useStateReading`).
  *
  * A 409 means the server was suspended or left Ready, and a 404 that it's gone
  * or no longer shared. The page is chosen from the server record, so it is
@@ -332,32 +319,17 @@ export const useServerState = (uuid?: string) => {
     const params = useParams({ strict: false }) as { serverUuid: string }
     const serverUuid = uuid ?? params.serverUuid
 
+    const { data: server } = useServer(serverUuid)
     const query = useQuery(serverQueries.state(serverUuid))
-    const [hasFailed, setHasFailed] = useState(false)
+    const reading = useStateReading(query, server?.isNodeUnreachable ?? false)
+    const refusedAs =
+        reading.refusal && (getApiErrorCode(reading.refusal) ?? 'refused')
 
     useEffect(() => {
-        if (query.isError) setHasFailed(true)
-        if (query.isSuccess) setHasFailed(false)
-    }, [query.isError, query.isSuccess])
+        if (refusedAs) void refreshServer(serverUuid)
+    }, [refusedAs, serverUuid])
 
-    const isUnavailable =
-        isNotFoundError(query.error) || isConflictError(query.error)
-
-    useEffect(() => {
-        if (!isUnavailable) return
-
-        void queryClient.invalidateQueries({
-            queryKey: serverQueries.detail(serverUuid).queryKey,
-            exact: true,
-        })
-    }, [isUnavailable, serverUuid])
-
-    return {
-        ...query,
-        isUnknown:
-            (hasFailed && query.data === undefined) ||
-            getApiErrorCode(query.error) === NODE_UNREACHABLE,
-    }
+    return { ...query, ...reading }
 }
 
 export const useServerResources = (uuid?: string) => {

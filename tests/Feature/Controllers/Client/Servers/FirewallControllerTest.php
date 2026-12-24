@@ -1,6 +1,9 @@
 <?php
 
+use App\Enums\Audit\AuditEvent;
+use App\Models\AuditLog;
 use App\Models\Cluster;
+use App\Models\Server;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -383,6 +386,45 @@ describe('options', function () {
     });
 });
 
+describe('the activity of options', function () {
+    $save = function (object $test, array $before, array $after): Server {
+        fakeFirewallHttp([
+            '*/firewall/options' => Http::sequence()
+                ->push(['data' => $before], 200)
+                ->push(['data' => null], 200)
+                ->push(['data' => $after], 200),
+        ]);
+
+        [$user, $_, $server] = createServerModel();
+
+        $test->actingAs($user)->putJson(
+            "/api/client/servers/{$server->uuid}/firewall/options",
+            [
+                'inbound_policy' => 'DROP',
+                'outbound_policy' => 'ACCEPT',
+                'inbound_log_level' => 'info',
+                'outbound_log_level' => 'nolog',
+            ],
+        )->assertOk();
+
+        return $server;
+    };
+    $saved = ['policy_in' => 'DROP', 'policy_out' => 'ACCEPT', 'log_level_in' => 'info', 'log_level_out' => 'nolog'];
+
+    it('records a change', function () use ($save, $saved) {
+        $save($this, ['policy_in' => 'ACCEPT'] + $saved, $saved);
+
+        expect(AuditLog::query()->where('event', AuditEvent::SERVER_FIREWALL_OPTIONS_UPDATED)->count())->toBe(1);
+    });
+
+    // Proxmox leaves out what has its default, which is what gets saved here.
+    it('leaves out a save that changed nothing', function () use ($save, $saved) {
+        $save($this, ['log_level_in' => 'info'], $saved);
+
+        expect(AuditLog::query()->where('event', AuditEvent::SERVER_FIREWALL_OPTIONS_UPDATED)->count())->toBe(0);
+    });
+});
+
 describe('rule concurrency', function () {
     it('sends the digest on a delete so a stale position cannot hit the wrong rule', function () {
         fakeFirewallHttp();
@@ -444,9 +486,10 @@ describe('options concurrency', function () {
 
     it('reports a digest mismatch as a conflict rather than a raw Proxmox error', function () {
         fakeFirewallHttp([
-            // The PUT is the first call this pattern sees, so it takes the
-            // refusal; the read-back after it never happens.
+            // The options are read before they're written, and the write is
+            // refused; the read-back after it never happens.
             '*/firewall/options' => Http::sequence()
+                ->push(['data' => ['enable' => 1, 'digest' => 'def456']], 200)
                 ->push(['data' => null, 'errors' => 'detected modified configuration - file changed by other user'], 500)
                 ->push(['data' => ['enable' => 1, 'digest' => 'def456']], 200),
         ]);

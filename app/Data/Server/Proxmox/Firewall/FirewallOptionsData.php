@@ -61,4 +61,19 @@ class FirewallOptionsData extends Data
             digest: Arr::get($raw, 'digest'),
         );
     }
+
+    /**
+     * What a user can set, to tell whether a save changed anything.
+     *
+     * @return list<string>
+     */
+    public function settings(): array
+    {
+        return [
+            $this->inboundPolicy->value,
+            $this->outboundPolicy->value,
+            $this->inboundLogLevel->value,
+            $this->outboundLogLevel->value,
+        ];
+    }
 }

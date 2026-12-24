@@ -97,7 +97,10 @@ export interface Server {
     powerState: App.Enums.Server.PowerState | null
     cpu: number
     memory: number
+    /** The system disk. */
     disk: number
+    /** Every disk, the system disk first. Empty on a list of servers. */
+    diskSizes: number[]
     backup: {
         countLimit: number
         sizeLimit: number

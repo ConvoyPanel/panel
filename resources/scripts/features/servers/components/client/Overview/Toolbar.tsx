@@ -103,6 +103,7 @@ const Toolbar = () => {
     const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
     const isRestartNeeded = (server?.pendingChanges.length ?? 0) > 0
     const canConsole = can('console.session') && !!server
+    const isConsoleDown = isUnknown && !!server?.isNodeUnreachable
     const canKill = allowed('kill')
     const canRename = can('settings.rename') && !!server
     const phonePower = phonePowerActions(powerState, allowed).length > 0
@@ -128,7 +129,7 @@ const Toolbar = () => {
                         {can('console.session') && (
                             <Button
                                 variant={isOff ? 'outline' : undefined}
-                                disabled={!server}
+                                disabled={!server || isConsoleDown}
                                 onClick={launcher.open}
                             >
                                 <IconTerminal2 />
@@ -179,7 +180,10 @@ const Toolbar = () => {
                                     )}
                                     {canConsole && server && (
                                         <>
-                                            <DropdownMenuItem asChild>
+                                            <DropdownMenuItem
+                                                asChild
+                                                disabled={isConsoleDown}
+                                            >
                                                 <Link
                                                     {...consoleLink(
                                                         server.uuid,
@@ -201,6 +205,7 @@ const Toolbar = () => {
                                                 </Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem
+                                                disabled={isConsoleDown}
                                                 onClick={() =>
                                                     launcher.setPicking(true)
                                                 }

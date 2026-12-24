@@ -324,18 +324,49 @@ it('answers no content when the server has never been deployed', function () {
 
 it('says when the server\'s node can\'t be reached', function () {
     [$owner, $node, $server] = createServerModel();
+    app(GuestStateCache::class)->put($node, [$server->vmid => PowerState::RUNNING->value]);
 
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.isNodeUnreachable', false);
+        ->assertJsonPath('data.isNodeUnreachable', false)
+        ->assertJsonPath('data.powerState', PowerState::RUNNING->value);
 
     $node->forceFill(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()])->save();
 
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.isNodeUnreachable', true);
+        ->assertJsonPath('data.isNodeUnreachable', true)
+        ->assertJsonPath('data.powerState', null);
+
+    $this->getJson('/api/client/servers')
+        ->assertOk()
+        ->assertJsonPath('items.0.isNodeUnreachable', true)
+        ->assertJsonPath('items.0.powerState', null);
+});
+
+it('lists the size of every disk of a single server', function () {
+    [$owner, , $server] = createServerModel();
+    $disk = ['storage_id' => $server->storage_id];
+    $server->disks()->delete();
+    $server->disks()->create([...$disk, 'size' => 30, 'interface' => 'scsi2', 'is_primary' => false, 'disk_index' => 2]);
+    $server->disks()->create([...$disk, 'size' => 20, 'interface' => 'scsi1', 'is_primary' => false, 'disk_index' => 1]);
+    $server->disks()->create([...$disk, 'size' => 10, 'interface' => 'scsi0', 'is_primary' => true, 'disk_index' => 0]);
+
+    $this->actingAs($owner)
+        ->getJson("/api/client/servers/{$server->uuid}")
+        ->assertOk()
+        ->assertJsonPath('data.diskSizes', [10, 20, 30]);
+
+    $this->getJson('/api/client/servers')
+        ->assertOk()
+        ->assertJsonMissingPath('items.0.diskSizes');
+
+    $this->actingAs(admin())
+        ->getJson("/api/admin/servers/{$server->id}")
+        ->assertOk()
+        ->assertJsonPath('data.diskSizes', [10, 20, 30]);
 });
 
 it("says when the server's VM is gone, and refuses what needs it", function () {

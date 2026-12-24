@@ -35,6 +35,7 @@ export const rawDataToServer = (data: any): Server => ({
     cpu: data.cpu,
     memory: data.memory,
     disk: data.disk,
+    diskSizes: data.diskSizes ?? [],
     backup: {
         countLimit: data.backupCountLimit,
         sizeLimit: data.backupSizeLimit,

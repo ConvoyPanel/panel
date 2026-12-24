@@ -86,6 +86,7 @@ test.describe('as a customer', () => {
             bandwidthLimit: 2 * TIB,
             bandwidthResetsAt: '2027-01-23T00:00:00+00:00',
             effectiveOveragePenalty: { action: 'throttle', rate: 1_000_000 },
+            diskSizes: [20 * 1024 ** 3, 100 * 1024 ** 3],
         }))
 
         const server = await customerServer(page)
@@ -98,6 +99,7 @@ test.describe('as a customer', () => {
         await expect(card).toContainText('of 2\u00a0TiB this month')
         await expect(card).toContainText('Starts over January 23')
         await expect(card).toContainText('Slows to 1\u00a0MB/s at the limit')
+        await expect(page.getByText(/^20.GiB \+ 100.GiB$/)).toBeVisible()
         await expect(page.getByText(/^This server used its/)).toHaveCount(0)
 
         usage = 2.1 * TIB
@@ -108,6 +110,51 @@ test.describe('as a customer', () => {
                 'This server used its 2\u00a0TiB. It runs at 1\u00a0MB/s until January 23.'
             )
         ).toBeVisible()
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
+    })
+
+    test('nothing waits for a node that doesn’t answer', async ({ page }) => {
+        const server = await customerServer(page)
+        await patchServer(page, () => ({
+            isNodeUnreachable: true,
+            powerState: null,
+        }))
+        await page.route(/\/api\/client\/servers(\?.*)?$/, async route => {
+            const response = await route.fetch()
+            const { items, ...rest } = await response.json()
+            await route.fulfill({
+                json: {
+                    ...rest,
+                    items: items.map((item: object) => ({
+                        ...item,
+                        isNodeUnreachable: true,
+                        powerState: null,
+                    })),
+                },
+            })
+        })
+        // Never answered, as while a request waits for its timeout.
+        await page.route(
+            /\/api\/client\/servers\/[\w-]+\/(state|statistics|resources)/,
+            () => {}
+        )
+
+        await page.goto('/')
+        const row = page.getByRole('row').filter({ hasText: server.name })
+        await expect(row).toContainText('Unknown')
+        await expect(row).toContainText('Node unreachable')
+
+        await page.goto(`/servers/${server.uuidShort}`)
+        await expect(page.getByText('Unknown', { exact: true })).toBeVisible()
+        await expect(
+            page.getByText(/^This server's node can't be reached/)
+        ).toBeVisible()
+        await expect(
+            page.getByRole('button', { name: 'Open console' })
+        ).toBeDisabled()
+        await expect(page.getByText("Couldn't load usage history")).toHaveCount(
+            4
+        )
         await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
 })

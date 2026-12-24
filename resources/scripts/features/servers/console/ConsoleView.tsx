@@ -45,14 +45,14 @@ import {
     enableDisplayConsole,
     useDisplayConsole,
 } from './api'
-import type { Failure } from './diagnosis.ts'
+import { type Failure, refusedByPanel } from './diagnosis.ts'
 import { typeText } from './display-keys.ts'
 import useConnection from './use-connection.ts'
 import useConsoleType from './use-console-type.ts'
 import useDisplay from './use-display.ts'
 import useFullscreen from './use-fullscreen.ts'
 import useKeyboardRoom, { openKeyboard } from './use-keyboard-room.ts'
-import useReadiness from './use-readiness.ts'
+import useReadiness, { type Readiness } from './use-readiness.ts'
 import useTerminal from './use-terminal.ts'
 import useTouchKeys from './use-touch-keys.ts'
 import useTouchScreen from './use-touch-screen.ts'
@@ -104,7 +104,7 @@ const ConsoleView = ({
     type: ConsoleType
 }) => {
     const { data: server } = useServer(serverUuid)
-    const readiness = useReadiness(serverUuid)
+    const { readiness, refusal } = useReadiness(serverUuid)
     const page = useRef<HTMLDivElement>(null)
     const target = useRef<HTMLDivElement>(null)
     const field = useRef<HTMLTextAreaElement>(null)
@@ -235,6 +235,7 @@ const ConsoleView = ({
             serverUuid={serverUuid}
             type={type}
             readiness={readiness}
+            refusal={refusal}
             failure={failure}
             isBesideOutput={hasShown}
             onRetry={reconnect}
@@ -482,13 +483,16 @@ const Notice = ({
     serverUuid,
     type,
     readiness,
+    refusal,
     failure,
     isBesideOutput,
     onRetry,
 }: {
     serverUuid: string
     type: ConsoleType
-    readiness: ReturnType<typeof useReadiness>
+    readiness: Readiness
+    /** What the panel says while `readiness` is `refused`. */
+    refusal: Error | null
     failure: Failure | null
     isBesideOutput: boolean
     onRetry: () => void
@@ -527,6 +531,10 @@ const Notice = ({
             }),
     })
 
+    const closedTitle = isBesideOutput
+        ? t`The console disconnected`
+        : t`Couldn't open the console`
+
     const body = () => {
         if (readiness === 'node-unreachable') {
             return {
@@ -552,6 +560,33 @@ const Notice = ({
                     </Button>
                 ),
             }
+        }
+        const refused =
+            readiness === 'refused' ? refusedByPanel(refusal) : failure
+        // These two end by themselves, and the console opens again then.
+        if (refused?.code === 'server_suspended') {
+            return {
+                title: t`This server is suspended`,
+                text: (
+                    <>
+                        {server?.suspensionReason && (
+                            <bdi className='block text-zinc-300'>
+                                {server.suspensionReason}
+                            </bdi>
+                        )}
+                        {t`Contact your provider to get access back.`}
+                    </>
+                ),
+            }
+        }
+        if (refused?.code === 'server_busy') {
+            return {
+                title: t`This server is busy`,
+                text: t`The console opens again when that has finished.`,
+            }
+        }
+        if (readiness === 'refused') {
+            return { title: closedTitle, text: refused?.message }
         }
         if (!failure || readiness === 'checking') {
             return {
@@ -585,9 +620,7 @@ const Notice = ({
         }
 
         return {
-            title: isBesideOutput
-                ? t`The console disconnected`
-                : t`Couldn't open the console`,
+            title: closedTitle,
             text: failure.message,
             details: failure.details,
             action: (
@@ -605,7 +638,7 @@ const Notice = ({
 
     const { title, text, details, action, isBusy } = body() as {
         title: string
-        text?: string
+        text?: ReactNode
         details?: string[]
         action?: ReactNode
         isBusy?: boolean

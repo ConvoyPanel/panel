@@ -98,6 +98,10 @@ export const formatBytes = (bytes: number) => {
     return `${value} ${unit}`
 }
 
+/** "20 GiB", or "20 GiB + 100 GiB" with a second disk. */
+export const diskSizes = ({ disk, diskSizes }: Server) =>
+    (diskSizes.length > 0 ? diskSizes : [disk]).map(formatBytes).join(' + ')
+
 const formatRate = (bytes: number) => `${formatBytes(bytes)}/s`
 
 /* Always one decimal, so the figure keeps its width from one poll to the next. */
@@ -395,10 +399,14 @@ export const useServerUsage = ({
         refetchInterval: isLive ? false : 60_000,
     })
     const resources = useQuery(queries.resources(uuid))
+    // Nothing comes from a node that's away, so nothing waits for it.
+    const isAway = !!server?.isNodeUnreachable
+    const hasNoHistory = statistics.isError || (isAway && !statistics.data)
+    const hasNoResources = resources.isError || (isAway && !resources.data)
 
     const loading = isLive
         ? liveSamples.length === 0 && !liveUnknown
-        : statistics.isPending
+        : statistics.isPending && !isAway
 
     const createdAt = server?.createdAt
     const isInstalled = !!server?.image
@@ -467,7 +475,7 @@ export const useServerUsage = ({
             ? liveUnknown && liveSamples.length === 0
                 ? t`Couldn't load live usage`
                 : undefined
-            : statistics.isError
+            : hasNoHistory
               ? t`Couldn't load usage history`
               : !loading && history.timestamps.length < 2
                 ? i18n._(emptyMessages[range])
@@ -496,7 +504,7 @@ export const useServerUsage = ({
     const memory = live ? byteFigure(live.memoryUsed) : undefined
 
     const diskSize =
-        resources.data?.totalBytes ?? (resources.isError ? server?.disk : null)
+        resources.data?.totalBytes ?? (hasNoResources ? server?.disk : null)
     const cpuTotal = server?.cpu
     const diskTotal = diskSize == null ? null : formatBytes(diskSize)
     const memoryTotal = formatBytes(memoryLimit)
@@ -506,7 +514,7 @@ export const useServerUsage = ({
               figure: byteFigure(resources.data.usedBytes),
               of: t`of ${diskTotal}`,
           }
-        : resources.isError
+        : hasNoResources
           ? {
                 // No guest agent to ask, so how full it is can't be known.
                 figure: { value: '—', unit: '' },

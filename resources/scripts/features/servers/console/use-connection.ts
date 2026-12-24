@@ -1,3 +1,4 @@
+import { refreshServerState } from '@/features/servers/detail/api.ts'
 import { t } from '@lingui/core/macro'
 import RFB from '@novnc/novnc'
 import type { Terminal } from '@xterm/xterm'
@@ -10,6 +11,7 @@ import {
     blockedByBrowser,
     dropped,
     isBlockedByBrowser,
+    isVerdict,
     neverOpened,
     neverStarted,
     refusedByPanel,
@@ -257,7 +259,12 @@ const useConnection = ({
             cleanups.push(() => input?.dispose())
         }
 
-        connect().catch(error => fail(refusedByPanel(error)))
+        connect().catch(error => {
+            const isFinal = isVerdict(error)
+            // The state says the same, and when it's over.
+            if (isFinal) void refreshServerState(serverUuid)
+            fail(refusedByPanel(error), isFinal)
+        })
 
         return () => {
             isDisposed = true
@@ -311,7 +318,8 @@ const useConnection = ({
         return () => clearTimeout(timer)
     }, [isWaiting, waitingFailure, canTry])
 
-    // A console that gave up while the server was off or its node away.
+    // A console that gave up while the server was off or suspended, or its node
+    // away.
     const isFailed = phase.name === 'failed'
     const couldTry = useRef(canTry)
     useEffect(() => {
