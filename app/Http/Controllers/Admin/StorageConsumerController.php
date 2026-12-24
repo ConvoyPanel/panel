@@ -67,7 +67,7 @@ class StorageConsumerController extends Controller
                 return new StorageConsumerData(
                     id: $server->id,
                     routeKey: $server->uuid,
-                    nodeId: null,
+                    nodeId: $server->node_id,
                     name: $server->name,
                     size: (int) $group->sum('size'),
                     owner: $server->user->email,
@@ -94,7 +94,7 @@ class StorageConsumerController extends Controller
             ->map(fn (Backup $backup) => new StorageConsumerData(
                 id: $backup->id,
                 routeKey: $backup->uuid,
-                nodeId: null,
+                nodeId: $backup->server->node_id,
                 name: $backup->name,
                 size: (int) ($backup->size ?? 0),
                 owner: $backup->server->name,
