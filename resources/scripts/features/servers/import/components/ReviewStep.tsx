@@ -65,7 +65,9 @@ const limit = (value: unknown, off: string, format: (n: number) => string) =>
 const Lines = ({ items }: { items: ReactNode[] }) => (
     <span className={'flex flex-col items-end gap-1'}>
         {items.map((item, index) => (
-            <span key={index}>{item}</span>
+            <span key={index} className={'wrap-anywhere'}>
+                {item}
+            </span>
         ))}
     </span>
 )

@@ -24,8 +24,9 @@ type CommandDialogProps = Omit<ComponentProps<typeof Dialog>, 'children'> & {
  * the top so the list grows downwards. The search row's hairline stops 4px
  * short of each side, and rows are 40px with a 10px radius so a 24px icon
  * tile fits. A phone gives it the whole screen, with Cancel at the end of the
- * search row, since there is no page left to tap. The scrim is a light frost rather than the dialogs' gray: the
- * bar is a quick look, not a task that takes over the page.
+ * search row, since there is no page left to tap. The scrim is a light frost
+ * rather than the dialogs' gray: the bar is a quick look, not a task that takes
+ * over the page.
  */
 const CommandDialog = ({
     children,

@@ -16,14 +16,18 @@ interface Props {
 /** The buttons of a stepped page (New server, Import server), at the bottom of the window. */
 const StepFooter = ({ back, extra, cancel, children }: Props) => (
     <PageFooterBar>
-        <div className={'flex flex-wrap items-center gap-1 sm:gap-2'}>
+        <div
+            className={
+                'flex flex-wrap items-center gap-1 empty:hidden sm:gap-2'
+            }
+        >
             {back}
             {extra}
         </div>
-        {/* On a line of their own, they fill it. */}
+        {/* On a phone they wrap one by one, and the last fills its line. */}
         <div
             className={
-                'ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:grow max-sm:*:last:grow'
+                'ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:contents max-sm:*:last:grow'
             }
         >
             <span className={'hidden sm:contents'}>{cancel}</span>
