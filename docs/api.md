@@ -152,7 +152,7 @@ backups take.
 - **Filters** are `filter[<name>]=<value>`. The reference lists each endpoint's. `filter[name]` and other text filters
   find entries that contain the value, while `filter[external_id]` and IDs have to match exactly. `filter[*]` searches
   several fields at once: for servers, the name, hostname, IP addresses, UUID, VMID and the owner's name and email.
-- **Sorting** is `sort=name`, or `sort=-name` for the reverse.
+- **Sorting** is `sort=name`, or `sort=-name` for the reverse. The reference lists each endpoint's.
 
 A filter without a value, a filter or sort the list doesn't have and any other unknown parameter are refused, so a
 misspelled filter never returns the whole list.
@@ -417,7 +417,7 @@ These are the ones an integration usually needs. Each carries the server and its
 | `server.ready` | An install, rebuild or import finished. | `deployment` |
 | `server.install_failed` | An install, rebuild or import failed. | `deployment` |
 | `server.reinstall_canceled` | A rebuild was canceled while it downloaded its image. The server is what it was before. | `deployment` |
-| `server.updated` | Its name, hostname, owner, external ID, tags or limits changed. | `changed`, a list of fields |
+| `server.updated` | Its name, hostname, owner, external ID, tags or limits changed. | `changed`, a list of fields such as `limits.memory` |
 | `server.addresses_changed` | A move changed its addresses or public ports. | `addresses`, `ports` |
 | `server.suspended` | It was suspended, alone or with its owner's account. | `reason`, or `null` without one |
 | `server.unsuspended` | Its suspension was lifted. | |

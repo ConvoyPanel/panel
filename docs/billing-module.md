@@ -105,7 +105,8 @@ try {
 }
 ```
 
-[Errors](api.md#errors) lists the codes. The panel's audit log shows what the module did, under the token's name.
+[Errors](api.md#errors) has the common codes, and the panel's reference at `/api/docs` all of them. The panel's audit log
+shows what the module did, under the token's name.
 
 ## Try it
 
