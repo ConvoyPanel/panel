@@ -13,6 +13,9 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
 class SsoController
 {
+    /** The request attribute holding the id of the admin who is signing in as the user, if one is. */
+    public const string ADMIN_ATTRIBUTE = 'sso_admin_id';
+
     /**
      * Consume a signed SSO deep link and start a web session for the target user.
      *
@@ -47,6 +50,9 @@ class SsoController
             Auth::logout();
         }
         $request->session()->invalidate();
+
+        // The sign-in is recorded with who it really was (see AuditAuthenticationSubscriber).
+        $request->attributes->set(self::ADMIN_ATTRIBUTE, $request->integer('admin') ?: null);
 
         Auth::loginUsingId($user->id);
 

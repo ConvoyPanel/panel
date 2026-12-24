@@ -2,11 +2,14 @@
 
 use App\Enums\Api\ApiKeyType;
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\ServerLifecycle;
 use App\Facades\Audit;
+use App\Models\AuditLog;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\SessionRecord;
 use App\Models\User;
+use App\Services\Api\CreateApplicationTokenService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 
@@ -353,6 +356,23 @@ it('reports no bandwidth ceiling once a server is unmetered', function () {
         ->and($resources['serversCount'])->toBe(2);
 });
 
+it('counts only servers that were never built as not built', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $target = User::factory()->create();
+
+    foreach (ServerLifecycle::cases() as $lifecycle) {
+        Server::factory()->for($target)->create(['lifecycle' => $lifecycle]);
+    }
+
+    // Waiting for an operating system, installing, and an installation that failed. The one
+    // being deleted is there and was built.
+    $this->actingAs($admin)
+        ->getJson("/api/admin/users/{$target->id}")
+        ->assertOk()
+        ->assertJsonPath('data.resources.serversCount', count(ServerLifecycle::cases()))
+        ->assertJsonPath('data.resources.unbuiltCount', 3);
+});
+
 it('counts the credentials on the account and finds its last sign-in', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
@@ -374,6 +394,36 @@ it('counts the credentials on the account and finds its last sign-in', function 
         ->and($payload['passkeysCount'])->toBe(0)
         ->and($payload['twoFactorEnabled'])->toBeFalse()
         ->and($payload['lastLoginAt'])->not->toBeNull();
+});
+
+it('does not count an admin\'s "Sign in as" as the customer\'s last sign-in', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $target = User::factory()->create();
+    $token = app(CreateApplicationTokenService::class)->handle($admin, 'billing')->plainTextToken;
+
+    $link = fn (string $api) => test()->postJson("/api/{$api}/users/{$target->id}/generate-sso-token")->assertSuccessful()->json('data.link');
+    $lastLogin = fn () => test()->actingAs($admin)
+        ->getJson("/api/admin/users/{$target->id}")
+        ->assertOk()
+        ->json('data.lastLoginAt');
+
+    $this->actingAs($admin);
+    $this->get($link('admin'))->assertRedirect(route('index'));
+
+    expect(AuditLog::where('event', AuditEvent::AUTH_LOGIN_SUCCEEDED)->sole()->properties['admin_id'])->toBe($admin->id)
+        ->and($lastLogin())->toBeNull();
+
+    // The same link asked for by the billing system is the customer coming from there.
+    auth()->forgetGuards();
+    $this->flushSession();
+    $this->withToken($token);
+    $url = $link('application');
+    $this->flushHeaders();
+    auth()->forgetGuards();
+    auth()->shouldUse('web');
+    $this->get($url)->assertRedirect(route('index'));
+
+    expect($lastLogin())->not->toBeNull();
 });
 
 it('says when the account\'s invite lapses, and null once there is none', function () {

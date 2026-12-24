@@ -149,10 +149,13 @@ class UserData extends Data
          * already stored — weaker because it cannot say where the login came from without a second
          * column, and because nothing would backfill it for accounts that signed in before it
          * existed.
+         *
+         * An admin's "Sign in as" is recorded with the admin's id and isn't the customer's visit.
          */
         $lastLogin = AuditLog::query()
             ->where('event', '=', AuditEvent::AUTH_LOGIN_SUCCEEDED)
             ->whereMorphedTo('actor', $user)
+            ->whereNull('properties->admin_id')
             ->latest('id')
             ->first(['created_at', 'ip']);
 
