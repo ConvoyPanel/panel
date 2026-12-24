@@ -1211,7 +1211,10 @@ it('keeps the local storages of a node that leaves its cluster', function () {
     $disk = ServerDisk::factory()->create(['server_id' => $mine->id, 'storage_id' => $local->id]);
 
     // No cluster row any more.
-    Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
+    Http::fake([
+        '*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200),
+        "*/qemu/{$mine->vmid}/config" => Http::response(['data' => ['name' => $mine->name]]),
+    ]);
     $this->service->handle($this->node);
 
     $own = $this->node->refresh()->storages()->sole();

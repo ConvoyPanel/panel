@@ -270,6 +270,7 @@ const deriveAttention = (
     const { summary, servers, backups, nodes } = data
     const { failedServers, flaggedClusters } = summary
     const flaggedServers = servers.flagged
+    const missingGuests = servers.missingGuests
     const failedBackups = backups.failed
     const items: AttentionItem[] = []
 
@@ -310,7 +311,12 @@ const deriveAttention = (
                 one: '# server flagged',
                 other: '# servers flagged',
             }),
-            detail: t`Placement couldn't be reconciled automatically.`,
+            detail: missingGuests
+                ? plural(missingGuests, {
+                      one: "# has no VM on its node. The server's page says what to do.",
+                      other: "# have no VM on their node. The server's page says what to do.",
+                  })
+                : t`Placement couldn't be reconciled automatically.`,
             action: { label: t`Review`, link: serversWith('flagged') },
         })
     }

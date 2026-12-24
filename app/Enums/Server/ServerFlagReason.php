@@ -44,12 +44,24 @@ enum ServerFlagReason: string
     case RESTORE_INCOMPLETE = 'restore_incomplete';
 
     /**
+     * The server's node answers, but its VM isn't there or elsewhere in the
+     * cluster: the node was reinstalled, or the VM was deleted in Proxmox.
+     * Properties: `vmid`, `node`.
+     */
+    case GUEST_MISSING = 'guest_missing';
+
+    /**
      * Whether the flag puts the server's recorded node or bridge in doubt.
      * Network changes and migrations wait for those, because they act on
-     * that record. A leftover copy elsewhere doesn't make the record wrong.
+     * that record. A leftover copy elsewhere doesn't make the record wrong,
+     * and a missing VM is brought back where the record says it was.
      */
     public function doubtsPlacement(): bool
     {
-        return ! in_array($this, [self::MIGRATION_SOURCE_UNCONFIRMED, self::RESTORE_INCOMPLETE], true);
+        return ! in_array($this, [
+            self::MIGRATION_SOURCE_UNCONFIRMED,
+            self::RESTORE_INCOMPLETE,
+            self::GUEST_MISSING,
+        ], true);
     }
 }

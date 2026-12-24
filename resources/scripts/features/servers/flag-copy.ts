@@ -92,6 +92,12 @@ const SERVER_FLAG_COPY: Record<
     },
     restore_incomplete: () =>
         t`A backup was restored, but Convoy couldn't apply the server's plan, network and firewall settings afterwards. The VM has the backup's, so it can't be started. Apply the settings again once the node is healthy.`,
+    guest_missing: p => {
+        const vmid = text(p, 'vmid')
+        const node = text(p, 'node')
+
+        return t`VM ${vmid} is no longer on ${node}. Restore a backup, or delete the server if it isn't coming back. The flag clears by itself when the VM is on ${node} again.`
+    },
 }
 
 export const describeServerFlag = (

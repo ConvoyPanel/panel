@@ -7,6 +7,8 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ProxmoxLock;
 use App\Enums\Server\ServerFlagReason;
+use App\Enums\Server\ServerLifecycle;
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Models\AddressBlockGroup;
@@ -19,6 +21,7 @@ use App\Models\SystemActor;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\PortForwardService;
 use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use Illuminate\Database\ConnectionInterface;
@@ -74,6 +77,7 @@ class ServerPlacementService
         private ConnectionInterface $connection,
         private AddressReachabilityService $reachability,
         private PortForwardService $forwards,
+        private GuestIdentityService $identity,
     ) {}
 
     /**
@@ -148,6 +152,86 @@ class ServerPlacementService
     }
 
     /**
+     * Flag this node's servers whose VM is gone, and unflag the ones whose VM
+     * is back. Runs for standalone nodes too: a node that was reinstalled and
+     * enrolled again answers normally and has none of its servers.
+     *
+     * The snapshot only says which servers to ask about. A server is flagged
+     * once its node answers that there is no VM with its VMID, so an answer
+     * that left guests out doesn't flag any.
+     *
+     * @param  Collection<int, ServerResourceData>  $guests  the snapshot `$node` just answered with
+     */
+    public function settleMissingGuests(Node $node, ?Cluster $cluster, Collection $guests): void
+    {
+        // Then it's in doubt which node this is.
+        if ($cluster?->flagged_at !== null) {
+            return;
+        }
+
+        $clustered = $cluster !== null && ! $cluster->isStandalone();
+        $present = $guests
+            ->filter(fn (ServerResourceData $guest) => $clustered || $guest->nodeName === $node->name)
+            ->keyBy(fn (ServerResourceData $guest) => $guest->vmid);
+
+        $servers = Server::query()
+            ->where('node_id', $node->id)
+            ->whereIn('lifecycle', ServerLifecycle::usable())
+            ->get()
+            // Those two are about something else that has to be dealt with first.
+            ->reject(fn (Server $server) => in_array($server->flag_reason, [
+                ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED,
+                ServerFlagReason::RESTORE_INCOMPLETE,
+            ], true));
+
+        foreach ($servers as $server) {
+            $server->setRelation('node', $node);
+
+            if ($present->has($server->vmid) !== ($server->flag_reason === ServerFlagReason::GUEST_MISSING)) {
+                continue;
+            }
+
+            try {
+                $owner = $this->identity->identify($server);
+            } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException) {
+                continue;
+            }
+
+            $this->settleGuest($server, $node, $owner);
+        }
+    }
+
+    private function settleGuest(Server $server, Node $node, VmidOwner $owner): void
+    {
+        $isFlagged = $server->flag_reason === ServerFlagReason::GUEST_MISSING;
+        $properties = ['vmid' => $server->vmid, 'node' => $node->name];
+
+        if (! $isFlagged) {
+            // A rebuild, a move or a restore can have started since the
+            // servers were read, and has the VM gone for a moment.
+            $isUnchanged = Server::query()
+                ->whereKey($server->id)
+                ->whereIn('lifecycle', ServerLifecycle::usable())
+                ->where('node_id', $node->id)
+                ->where('vmid', $server->vmid)
+                ->exists();
+
+            if ($owner === VmidOwner::NO_GUEST && $isUnchanged) {
+                $server->raiseFlag(ServerFlagReason::GUEST_MISSING, $properties);
+            }
+
+            return;
+        }
+
+        match ($owner) {
+            VmidOwner::THIS_SERVER => $server->clearFlag(),
+            // It's on another member, which reconcile() deals with.
+            VmidOwner::NO_GUEST => null,
+            default => $server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, $properties),
+        };
+    }
+
+    /**
      * @param  Collection<int, ServerResourceData>  $guests
      */
     private function reconcileScope(Cluster $cluster, Collection $guests): void
@@ -166,9 +250,8 @@ class ServerPlacementService
         foreach ($servers as $server) {
             $guest = $reported->get($server->vmid);
 
-            // A guest missing from the snapshot entirely is the existing
-            // "removed outside Convoy" story (see GuestStateCache), not a
-            // placement question.
+            // A guest missing from the snapshot entirely isn't a placement
+            // question; see settleMissingGuests().
             if ($guest === null) {
                 continue;
             }
@@ -278,6 +361,8 @@ class ServerPlacementService
             ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED,
             // Not about where the guest is. Applying its settings clears it.
             ServerFlagReason::RESTORE_INCOMPLETE,
+            // {@see settleMissingGuests()}, which runs for every node.
+            ServerFlagReason::GUEST_MISSING,
             null => null,
         };
     }
@@ -384,8 +469,9 @@ class ServerPlacementService
         }
 
         // A copy left on a migration's source node is another node's
-        // question, so a clean re-home doesn't settle it.
-        if ($server->placementInDoubt()) {
+        // question, so a clean re-home doesn't settle it. A VM that was
+        // missing has turned up here.
+        if ($server->placementInDoubt() || $server->flag_reason === ServerFlagReason::GUEST_MISSING) {
             $server->clearFlag();
         }
     }

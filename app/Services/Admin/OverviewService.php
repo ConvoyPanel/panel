@@ -14,6 +14,7 @@ use App\Data\Admin\Overview\RelaySummaryData;
 use App\Data\Admin\Overview\ResourceAllocationData;
 use App\Data\Admin\Overview\ServerBreakdownData;
 use App\Enums\Node\Storage\StorageContentType;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\User\UserType;
 use App\Models\Address;
@@ -244,6 +245,7 @@ class OverviewService
             failed: $this->failedServers($lifecycles),
             suspended: $suspended,
             flagged: Server::query()->whereNotNull('flagged_at')->count(),
+            missingGuests: Server::query()->where('flag_reason', ServerFlagReason::GUEST_MISSING)->count(),
             lifecycles: $lifecycles->all(),
         );
     }

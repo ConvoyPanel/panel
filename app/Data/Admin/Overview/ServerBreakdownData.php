@@ -31,6 +31,8 @@ class ServerBreakdownData extends Data
          * not a lifecycle slice.
          */
         public int $flagged,
+        /** How many of the flagged ones have no VM on their node anymore. */
+        public int $missingGuests,
         public array $lifecycles,
     ) {}
 }

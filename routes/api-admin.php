@@ -78,6 +78,7 @@ Route::prefix('/nodes')->group(function () {
     Route::prefix('/{node}')->group(function () {
         Route::get('/', [Admin\Nodes\NodeController::class, 'show']);
         Route::get('/status', Admin\Nodes\NodeStatusController::class);
+        Route::get('/guests', Admin\Nodes\NodeGuestController::class);
         Route::get('/connectivity', [Admin\Nodes\NodeConnectivityController::class, 'show']);
         Route::patch('/connectivity', [Admin\Nodes\NodeConnectivityController::class, 'update']);
         // The VMID range is the node's scope's: on a clustered node, the whole cluster's.

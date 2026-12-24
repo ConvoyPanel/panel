@@ -103,6 +103,7 @@ class NodeStatusPollService
         // while the snapshot is in hand.
         $this->serverPlacement->reconcile($cluster, $resources->servers);
         $this->serverPlacement->settleMigrationSources($node, $resources->servers);
+        $this->serverPlacement->settleMissingGuests($node, $cluster, $resources->servers);
 
         // After the placement is settled, so it stops the suspended server's own guest.
         $this->suspensions->handle($node, $resources->servers);

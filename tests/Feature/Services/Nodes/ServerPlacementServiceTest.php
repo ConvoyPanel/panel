@@ -4,6 +4,7 @@ use App\Data\Cluster\ServerResourceData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Server\ServerFlagReason;
+use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
@@ -498,4 +499,68 @@ it('keeps the flag about a copy left on a migration source through a clean re-ho
     $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
 
     expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
+});
+
+describe('a VM that is gone', function () {
+    beforeEach(function () {
+        $this->alone = Node::factory()->create(['name' => 'solo', 'cluster_id' => Cluster::factory()->standalone()->create()->id]);
+        $this->server = Server::factory()->create([
+            'node_id' => $this->alone->id,
+            'vmid' => 122,
+            'smbios_uuid' => '8d5d6c0a-4b1f-4e0e-9a53-3b1f0f2b7c11',
+        ]);
+        $this->config = null;
+        Http::fake(['*/qemu/122/config' => fn () => $this->config === null
+            ? Http::response(['message' => "Configuration file 'nodes/solo/qemu-server/122.conf' does not exist"], 500)
+            : Http::response(['data' => $this->config])]);
+    });
+
+    it('flags the server when its node answers without the VM', function () {
+        // Another node's 122 isn't this server's.
+        $this->service->settleMissingGuests($this->alone, $this->alone->cluster, collect([placementGuest(122, 'pve1')]));
+
+        expect($this->server->fresh())
+            ->flag_reason->toBe(ServerFlagReason::GUEST_MISSING)
+            ->flag_properties->toBe(['vmid' => 122, 'node' => 'solo'])
+            // Applying its settings is part of the rebuild that brings it back.
+            ->placementInDoubt()->toBeFalse();
+    });
+
+    it("doesn't flag a server its node still has a config for", function () {
+        $this->config = ['smbios1' => 'uuid=8d5d6c0a-4b1f-4e0e-9a53-3b1f0f2b7c11'];
+
+        $this->service->settleMissingGuests($this->alone, $this->alone->cluster, collect());
+
+        expect($this->server->fresh()->flagged_at)->toBeNull();
+    });
+
+    it("leaves a server alone that isn't supposed to have a VM right now", function (ServerLifecycle $lifecycle) {
+        $this->server->update(['lifecycle' => $lifecycle]);
+
+        $this->service->settleMissingGuests($this->alone, $this->alone->cluster, collect());
+
+        expect($this->server->fresh()->flagged_at)->toBeNull();
+        Http::assertNothingSent();
+    })->with([ServerLifecycle::INSTALLING, ServerLifecycle::RESTORING_BACKUP, ServerLifecycle::MIGRATING, ServerLifecycle::DELETING]);
+
+    it('clears the flag once the VM is back, and says when it is another one', function (string $uuid, ?ServerFlagReason $flag) {
+        $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, ['vmid' => 122, 'node' => 'solo']);
+        $this->config = ['smbios1' => "uuid={$uuid}", 'name' => 'other'];
+
+        $this->service->settleMissingGuests($this->alone, $this->alone->cluster, collect([placementGuest(122, 'solo')]));
+
+        expect($this->server->fresh()->flag_reason)->toBe($flag);
+    })->with([
+        'restored' => ['8d5d6c0a-4b1f-4e0e-9a53-3b1f0f2b7c11', null],
+        'a new VM' => ['11111111-1111-4111-8111-111111111111', ServerFlagReason::IDENTITY_MISMATCH],
+    ]);
+
+    it('clears the flag when the VM turns up on another member of the cluster', function () {
+        $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
+        $server->raiseFlag(ServerFlagReason::GUEST_MISSING, ['vmid' => 150, 'node' => 'pve1']);
+
+        $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+
+        expect($server->fresh())->node_id->toBe($this->nodeB->id)->flagged_at->toBeNull();
+    });
 });

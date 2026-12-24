@@ -1,5 +1,6 @@
 import { useServer } from '@/features/servers/admin/api.ts'
 import DeploymentFailureNotice from '@/features/servers/components/admin/detail/DeploymentFailureNotice.tsx'
+import GuestMissingNotice from '@/features/servers/components/admin/detail/GuestMissingNotice.tsx'
 import MigrationProgressCard from '@/features/servers/components/admin/detail/MigrationProgressCard.tsx'
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
@@ -174,6 +175,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 />
             )}
 
+            {server?.isGuestMissing && <GuestMissingNotice server={server} />}
             {server && <DeploymentFailureNotice server={server} />}
             {server?.lifecycle === ServerLifecycle.Migrating && (
                 <MigrationProgressCard server={server} />
@@ -198,7 +200,8 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 <SpecificationsCard
                     rows={server && specifications(server)}
                     notice={
-                        server?.flagReason && (
+                        server?.flagReason &&
+                        !server.isGuestMissing && (
                             <CardContent>
                                 <Alert variant={'warning'}>
                                     <AlertTitle>
