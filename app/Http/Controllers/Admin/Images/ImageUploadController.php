@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Images;
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
+use App\Http\Requests\Admin\Images\StoreImageUploadRequest;
 use App\Models\ImageUpload;
 use App\Models\SystemActor;
 use App\Models\User;
@@ -34,16 +35,9 @@ class ImageUploadController
     /**
      * Open an upload and say how to feed it.
      */
-    public function store(Request $request)
+    public function store(StoreImageUploadRequest $request)
     {
-        $validated = $request->validate([
-            'file_name' => ['required', 'string', 'max:255'],
-            'size' => ['required', 'integer', 'min:1'],
-            // Optional, and only ever used to reject: the panel computes the
-            // hash it reports either way, so a client that offers one is asking
-            // to be told when the file it sent is not the file it meant to.
-            'sha256' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/i'],
-        ]);
+        $validated = $request->validated();
 
         /** @var User|SystemActor|null $actor */
         $actor = $request->user();

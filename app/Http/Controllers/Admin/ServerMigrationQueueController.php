@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Http\RefusedException;
 use App\Http\Requests\Admin\Servers\QueueMigrationsRequest;
+use App\Http\Requests\Admin\Servers\RemoveQueuedMigrationsRequest;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\Servers\MigrationQueueService;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 
@@ -72,14 +72,9 @@ class ServerMigrationQueueController
     }
 
     /** Takes servers that still wait out of the queue. One that is moving goes on; its own page cancels it. */
-    public function destroy(Request $request): Response
+    public function destroy(RemoveQueuedMigrationsRequest $request): Response
     {
-        $validated = $request->validate([
-            'servers' => ['required', 'array', 'min:1', 'max:'.QueueMigrationsRequest::MAX_SERVERS],
-            'servers.*' => ['uuid', 'distinct'],
-        ]);
-
-        $this->queue->remove($validated['servers']);
+        $this->queue->remove($request->validated('servers'));
 
         return response()->noContent();
     }

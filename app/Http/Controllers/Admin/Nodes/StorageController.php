@@ -12,6 +12,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Node\StorageInUseException;
 use App\Facades\Audit;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Nodes\Storages\DeleteStorageRequest;
 use App\Http\Requests\Admin\Nodes\Storages\StorageRequest;
 use App\Http\Requests\Admin\Nodes\Storages\UpdateBackupOrderRequest;
 use App\Models\Backup;
@@ -227,10 +228,8 @@ class StorageController extends Controller
      * With `delete_backups`, a storage goes together with the backups on it. They only leave Convoy,
      * their files aren't touched. That takes the permission that deleting them one by one takes.
      */
-    public function destroy(Request $request, Node $node, Storage $storage)
+    public function destroy(DeleteStorageRequest $request, Node $node, Storage $storage)
     {
-        $request->validate(['delete_backups' => ['sometimes', 'boolean']]);
-
         abort_unless(
             $node->storages()->whereKey($storage->getKey())->exists(),
             404,

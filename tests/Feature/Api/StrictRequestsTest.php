@@ -5,14 +5,17 @@ use App\Http\Middleware\RefuseMalformedInput;
 use App\Models\BackupPolicy;
 use App\Models\FirewallPolicy;
 use App\Models\Node;
+use App\Models\Server;
 use App\Models\User;
 use App\Services\Api\CreateApplicationTokenService;
 use App\Support\Api\UnknownFields;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Tests\Support\OpenApiDocument;
 
 /*
  * What a program sends by mistake is refused, instead of being ignored.
@@ -251,3 +254,32 @@ it('changes a user by the fields that change', function (string $method) {
 
     expect($user->fresh())->name->toBe('Ada')->email->toBe('ada@example.com');
 })->with(['PUT', 'PATCH']);
+
+it('deletes a server from Convoy alone when asked in the address or the body, and refuses what it can\'t read', function () {
+    Http::fake();
+    [, $node, $first] = createServerModel();
+    $second = Server::factory()->for($node)->create(['user_id' => $first->user_id, 'storage_id' => $first->storage_id]);
+    $url = '/api/application/v1/servers';
+
+    $this->deleteJson("{$url}/{$first->uuid}?no_purge=maybe")->assertJsonValidationErrorFor('no_purge');
+    $this->deleteJson("{$url}/{$first->uuid}?nopurge=true")
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'unknown_parameter')
+        ->assertJsonValidationErrorFor('nopurge');
+    expect(Server::query()->count())->toBe(2);
+
+    $this->deleteJson("{$url}/{$first->uuid}?no_purge=true")->assertNoContent();
+    $this->deleteJson("{$url}/{$second->uuid}", ['no_purge' => true])->assertNoContent();
+    expect(Server::query()->count())->toBe(0);
+    Http::assertNothingSent();
+});
+
+it('describes what a delete takes', function (string $operation, string $flag) {
+    expect(collect(OpenApiDocument::for()->operations()[$operation]['parameters'])->firstWhere('name', $flag))
+        ->toMatchArray(['in' => 'query', 'schema' => ['type' => 'boolean']])
+        ->description->not->toBeEmpty();
+})->with([
+    ['DELETE /servers/{server}', 'no_purge'],
+    ['DELETE /nodes/{node}', 'force'],
+    ['DELETE /nodes/{node}/storages/{storage}', 'delete_backups'],
+]);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Images;
 use App\Data\Image\Registry\RegistryImportResultData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
+use App\Http\Requests\Admin\Images\ImportImagesRequest;
 use App\Models\ImageDefinition;
 use App\Services\Images\RegistryImportService;
 use Illuminate\Http\Request;
@@ -30,17 +31,12 @@ class ImageRegistryController
         return ['data' => $this->registry->catalog($request->boolean('refresh'))->toArray()];
     }
 
-    public function store(Request $request)
+    public function store(ImportImagesRequest $request)
     {
-        $validated = $request->validate([
-            'templates' => ['required', 'array', 'min:1', 'max:100'],
-            'templates.*' => ['required', 'string', 'max:191'],
-        ]);
-
         // Read through the cache the browser was populated from, so importing
         // installs the build the operator was looking at rather than one that
         // happened to be published between the page load and the click.
-        $results = $this->registry->importMany($validated['templates']);
+        $results = $this->registry->importMany($request->validated('templates'));
 
         $results
             ->filter(fn (RegistryImportResultData $result) => $result->created)

@@ -9,6 +9,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\NodeUpdateKind;
 use App\Facades\Audit;
+use App\Http\Requests\Admin\Nodes\DeleteNodeRequest;
 use App\Http\Requests\Admin\Nodes\PatchNodeRequest;
 use App\Http\Requests\Admin\Nodes\UpdateNodeRequest;
 use App\Jobs\Node\PollNodeStatusJob;
@@ -208,10 +209,8 @@ class NodeController
      * gone, and the dialog that sends it lists what can end up out of sync. Deleting the servers
      * takes the permission that deleting them one by one takes.
      */
-    public function destroy(Request $request, Node $node, NodeDeletionService $deletion)
+    public function destroy(DeleteNodeRequest $request, Node $node, NodeDeletionService $deletion)
     {
-        $request->validate(['force' => ['sometimes', 'boolean']]);
-
         $force = $request->boolean('force');
 
         if ($force && $node->servers()->exists()) {

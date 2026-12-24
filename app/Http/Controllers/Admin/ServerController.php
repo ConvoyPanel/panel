@@ -12,6 +12,7 @@ use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
+use App\Http\Requests\Admin\Servers\DeleteServerRequest;
 use App\Http\Requests\Admin\Servers\Settings\UpdateBuildRequest;
 use App\Http\Requests\Admin\Servers\Settings\UpdateGeneralInfoRequest;
 use App\Http\Requests\Admin\Servers\StoreServerRequest;
@@ -288,7 +289,7 @@ class ServerController
         return response()->noContent();
     }
 
-    public function destroy(Request $request, Server $server)
+    public function destroy(DeleteServerRequest $request, Server $server)
     {
         $this->connection->transaction(function () use ($server, $request) {
             // A failed deletion can be run again; one still running can't. The row is locked so
@@ -308,10 +309,10 @@ class ServerController
             $properties = [
                 'name' => $server->name,
                 'uuid' => $server->uuid,
-                'no_purge' => (bool) $request->input('no_purge', false),
+                'no_purge' => $request->boolean('no_purge'),
             ];
 
-            $this->deletionService->handle($server, (bool) $request->input('no_purge', false), $hasGuest);
+            $this->deletionService->handle($server, $request->boolean('no_purge'), $hasGuest);
 
             // Retained forever: "who deleted this server" is one of the questions an audit log
             // exists to answer, and the subject morph will not resolve once the row is gone.
