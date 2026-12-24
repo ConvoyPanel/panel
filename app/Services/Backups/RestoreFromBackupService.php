@@ -62,8 +62,10 @@ class RestoreFromBackupService
         $archive = $this->archive($server, $backup);
         $contents = $this->contents($server, $archive);
 
-        $stateData = $this->serverClient->setServer($server)->getState();
-        if ($stateData->powerState !== PowerState::STOPPED) {
+        $config = $this->guestConfig($server);
+        $hasGuest = $config !== null;
+
+        if ($hasGuest && $this->serverClient->setServer($server)->getState()->powerState !== PowerState::STOPPED) {
             throw RefusedException::badRequest(
                 'server_not_stopped',
                 __('Shut the server down before restoring a backup.'),
@@ -75,15 +77,16 @@ class RestoreFromBackupService
             $server,
             $backup,
             $contents,
-            $this->configClient->setServer($server)->getRawConfig(),
+            $config ?? [],
             $unfinished,
         );
         $this->planner->assertFits($server, $plan);
         // After an unfinished restore the guest can have a backup's firewall, so the one saved
-        // before it is the server's.
-        $plan = $plan->withFirewall($unfinished->firewall ?? $this->firewall->capture($server));
+        // before it is the server's. One without a guest has lost its own, and the backup's stays.
+        $firewall = $unfinished->firewall ?? ($hasGuest ? $this->firewall->capture($server) : null);
+        $plan = $firewall === null ? $plan : $plan->withFirewall($firewall);
 
-        $this->connection->transaction(function () use ($server, $backup, $archive, $plan) {
+        $this->connection->transaction(function () use ($server, $backup, $archive, $plan, $hasGuest) {
             // Two requests can both have come this far.
             $this->assertRestorable(Server::query()->lockForUpdate()->findOrFail($server->id));
 
@@ -118,7 +121,7 @@ class RestoreFromBackupService
                 ],
             ])->first();
 
-            $step->kickOnce(fn () => $this->start($server, $archive, $plan));
+            $step->kickOnce(fn () => $hasGuest ? $this->start($server, $archive, $plan) : $this->startNew($server, $archive));
 
             MonitorBackupRestorationJob::dispatch($server, $step->task_upid, $backup->id)->afterCommit();
         });
@@ -161,6 +164,28 @@ class RestoreFromBackupService
                 'server_busy',
                 __("This server is busy or suspended, so a backup can't be restored right now."),
             );
+        }
+    }
+
+    /**
+     * The guest's config, or null when the node has no such VM: it was deleted in Proxmox, or the
+     * node was reinstalled. The backup then makes a new one.
+     *
+     * @return ?array<string, mixed>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function guestConfig(Server $server): ?array
+    {
+        try {
+            return $this->configClient->setServer($server)->getRawConfig();
+        } catch (RequestException $e) {
+            if (FailureCause::classify($e->getMessage()) === FailureCause::GuestMissing) {
+                return null;
+            }
+
+            throw $e;
         }
     }
 
@@ -232,6 +257,29 @@ class RestoreFromBackupService
                 } catch (Throwable $reattach) {
                     report($reattach);
                 }
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Starts a restore for a server whose guest is gone.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function startNew(Server $server, BackupData $archive): string
+    {
+        try {
+            return $this->proxmoxClient->setServer($server)->restore($archive->volumeId, isReplacing: false);
+        } catch (RequestException $e) {
+            // unable to restore VM 100 - VM 100 already exists on node 'pve'
+            if (preg_match('/\b(?:VM|CT) \d+ already exists\b/', $e->getMessage()) === 1) {
+                throw RefusedException::conflict(
+                    'vmid_in_use',
+                    __("Something else in Proxmox has this server's VM number (:vmid), so the backup wasn't restored. An administrator has to look at it.", ['vmid' => $server->vmid]),
+                );
             }
 
             throw $e;

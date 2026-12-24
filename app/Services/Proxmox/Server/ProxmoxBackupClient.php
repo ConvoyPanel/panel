@@ -84,13 +84,25 @@ class ProxmoxBackupClient extends ProxmoxClient
     }
 
     /**
+     * Restores over the guest, or makes a new one. Without a guest to replace Proxmox is left to
+     * refuse a VMID that something else has by now.
+     *
      * @return string UPID
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function restore(string $volumeId): string
+    public function restore(string $volumeId, bool $isReplacing = true): string
     {
+        if (! $isReplacing) {
+            $response = $this->getHttpClientWithParams()->post('/api2/json/nodes/{node}/qemu', [
+                'vmid' => $this->getServer()->vmid,
+                'archive' => $volumeId,
+            ]);
+
+            return $this->getData($response->json());
+        }
+
         $params = [
             'vmid' => $this->getServer()->vmid,
             'force' => true,

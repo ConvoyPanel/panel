@@ -40,6 +40,9 @@ class FakeGuest
     /** How the restore task ends. */
     public string $restoreExit = 'OK';
 
+    /** Whether the node has the guest. A restore makes one. */
+    public bool $exists = true;
+
     /** Calls to refuse, as `METHOD path-suffix` => message. @var array<string, string> */
     public array $refuse = [];
 
@@ -80,6 +83,10 @@ class FakeGuest
             if ($request->method() === $method && str_ends_with($path, $suffix)) {
                 return Http::response(['data' => null, 'message' => $message], 500);
             }
+        }
+
+        if (! $this->exists && str_contains($path, '/qemu/')) {
+            return Http::response(['data' => null, 'message' => "Configuration file 'nodes/pve/qemu-server/100.conf' does not exist\n"], 500);
         }
 
         if ($request->method() !== 'GET') {
@@ -143,10 +150,11 @@ class FakeGuest
 
     private function restore(): string
     {
-        $current = array_filter($this->disks(), fn (string $value) => ! str_contains($value, 'media=cdrom'));
+        $current = $this->exists ? array_filter($this->disks(), fn (string $value) => ! str_contains($value, 'media=cdrom')) : [];
         $restored = array_filter($this->backup, fn (string $key) => preg_match('/^(scsi|virtio|sata|ide)\d+$/', $key) === 1, ARRAY_FILTER_USE_KEY);
 
         $this->config = $this->backup;
+        $this->exists = true;
         $unused = 0;
 
         foreach ($current as $slot => $value) {

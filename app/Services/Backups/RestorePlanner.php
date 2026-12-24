@@ -23,7 +23,8 @@ class RestorePlanner
     public function __construct(private StorageCapacityService $capacity) {}
 
     /**
-     * @param  array<string, mixed>  $config  the guest's current config, as Proxmox returns it
+     * @param  array<string, mixed>  $config  the guest's current config, as Proxmox returns it, or
+     *                                        nothing when the guest is gone
      * @param  ?RestorePlan  $unfinished  the plan of a restore before this one that wasn't
      *                                    finished, whose disks may still be off the guest
      */
@@ -74,6 +75,15 @@ class RestorePlanner
                 'storage' => $disk['storage'],
                 'detach' => $inBackup !== null,
             ];
+        }
+
+        // The disks went with the guest. Those in the backup come back as the ones they were.
+        if ($config === []) {
+            $replaced = $rows
+                ->filter(fn (ServerDisk $row) => ! $row->is_primary && isset($contents->disks[$row->interface]))
+                ->reject(fn (ServerDisk $row) => $this->isNewer($server, $row, $contents->disks[$row->interface]['volume'], $backup, $contents->disks[$row->interface]['volume']))
+                ->keyBy('interface')
+                ->all();
         }
 
         $unused = BackupContents::unusedOf($config);

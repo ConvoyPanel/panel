@@ -7,7 +7,7 @@ import {
 import { serverQueries, useServer } from '@/features/servers/detail/api.ts'
 import type { Backup } from '@/features/servers/types.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { getApiErrorMessage } from '@/utils/http.ts'
+import { getApiErrorCode, getApiErrorMessage } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
@@ -115,30 +115,45 @@ const useBackupActions = () => {
     const confirmRestore = async (backup: Backup) => {
         // Read when asked rather than subscribed to: the state polls, and the
         // tab doesn't need to re-render with it.
-        const state = await queryClient
-            .fetchQuery(serverQueries.state(serverUuid))
-            .catch(() => undefined)
-        const stopped = state?.powerState === 'stopped'
+        let stopped = false
+        let isGone = false
+        try {
+            const state = await queryClient.fetchQuery(
+                serverQueries.state(serverUuid)
+            )
+            stopped = state.powerState === 'stopped'
+        } catch (e) {
+            isGone = getApiErrorCode(e) === 'guest_missing'
+        }
         const serverName = isolate(server.name)
         const backupName = isolate(backup.name)
         const createdAt = format(backup.createdAt, 'PPp')
 
         const confirmed = await confirm(
-            stopped
+            isGone
                 ? {
                       title: t`Restore ${serverName} from ${backupName}?`,
-                      description: t`Restoring replaces everything on the server's disks with this backup from ${createdAt}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
+                      description: t`The server's VM is gone from its node. It's created again from this backup from ${createdAt}, with the current plan and network. The firewall rules are those in the backup. Disks that aren't in it can't be recovered.`,
                       confirmText: t`Restore`,
-                      confirmButton: { variant: 'destructive' },
                   }
-                : {
-                      title: t`Shut down ${serverName} first`,
-                      description: t`A backup can only be restored while the server is stopped.`,
-                      confirmText: t`Restore`,
-                      cancelText: t`Close`,
-                      confirmButton: { variant: 'destructive', disabled: true },
-                      placement: 'center',
-                  }
+                : stopped
+                  ? {
+                        title: t`Restore ${serverName} from ${backupName}?`,
+                        description: t`Restoring replaces everything on the server's disks with this backup from ${createdAt}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
+                        confirmText: t`Restore`,
+                        confirmButton: { variant: 'destructive' },
+                    }
+                  : {
+                        title: t`Shut down ${serverName} first`,
+                        description: t`A backup can only be restored while the server is stopped.`,
+                        confirmText: t`Restore`,
+                        cancelText: t`Close`,
+                        confirmButton: {
+                            variant: 'destructive',
+                            disabled: true,
+                        },
+                        placement: 'center',
+                    }
         )
 
         if (confirmed) restore.mutate(backup)
