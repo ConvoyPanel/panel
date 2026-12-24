@@ -261,8 +261,16 @@ docker() {
             if [[ "${!#}" == *anchor ]]; then id=anchor; else id=panel; fi
             find "$FAKE/images" -name "sha256:$id*" -printf '%f\n' ;;
         run)
-            # run --rm --network none --entrypoint cat IMAGE FILE
+            # run --rm --network none --entrypoint cat IMAGE FILE, or sh IMAGE -c SCRIPT
+            # with the panel's own files, or those in $FAKE/panel.
             id="$7"
+            if [[ "$6" == sh ]]; then
+                if [[ -e "$FAKE/image-error" ]]; then cat "$FAKE/image-error" >&2; return 125; fi
+                id="$here/../.."
+                [[ ! -e "$FAKE/panel" ]] || id="$FAKE/panel"
+                sh -c "${9//"$IMAGE_APP_DIR"/$id}"
+                return
+            fi
             [[ -e "$FAKE/images/$id" ]] || id="$(id_of_tag "$7")"
             case "$8" in
                 *config/app.php) printf "    'version' => '%s',\n" "$(cat "$FAKE/images/$id" 2>/dev/null)" ;;

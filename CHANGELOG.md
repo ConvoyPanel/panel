@@ -100,7 +100,7 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   stop servers and rewrite port forwards by itself. Now every admin page says that changes are paused. Compare servers
   lists servers whose VM is gone, VMs that Convoy has no server for, and what the panel would change. Continue ends the
   pause. If you restore a database of your own by hand, run `convoy artisan nodes:pause-changes` before you start the
-  panel.
+  panel. If you go back to 6.0.0-alpha.8 or older, which can't pause, `convoy restore` says so before it asks.
 - **Backups on a Proxmox Backup Server can be restored and deleted**, which failed before. Toward a server's backup
   storage they count what they added, since the backup server stores data it already has only once, or their full size
   when that isn't known. The storage's page warns when two nodes that aren't in one cluster use the same namespace, and

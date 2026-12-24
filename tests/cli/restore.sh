@@ -41,6 +41,13 @@ fake_psql() {
         *"count(*) FROM nodes"*) cat "$FAKE/nodes" 2>/dev/null || echo 2 ;;
     esac
 }
+# The same as run, on a terminal where the question is answered with "no".
+ask() {
+    printf '' > "$CALLS"
+    { declare -p; declare -f; } > "$work/session" 2>/dev/null
+    OUT="$( { sleep 0.5; echo n; } | script -qec "bash -c 'source \"$work/session\" 2>/dev/null; set -e; main $*'" /dev/null )"
+    STATUS=$?
+}
 databases() { local file; for file in "$FAKE"/db/*; do printf '%s=%s ' "$(basename "$file")" "$(head -n 1 "$file")"; done; }
 states() { local service; for service in web worker scheduler; do printf '%s ' "$(state "$service")"; done; }
 
@@ -77,6 +84,44 @@ run restore --undo --yes
 run restore "$backup" --yes
 expect "and restoring twice keeps the newest one" "0 convoy=-- monday convoy_before_restore=-- tuesday " "$STATUS $(databases)"
 
+# ---- a release that can't pause changes to nodes, as 6.0.0-alpha.8
+with_backup
+ask restore "$backup"
+expect_part "the question says that changes are paused" "The panel starts with changes to nodes paused" "$OUT"
+expect "and no is no" "1 convoy=-- tuesday  no" "$STATUS $(databases) $([[ -e "$FAKE/paused-convoy_restoring" ]] && echo yes || echo no)"
+
+set_release() { ( cd "$CONVOY_DIR" && set_env CONVOY_VERSION "$1" ); }
+older_release() {
+    with_backup
+    mkdir -p "$FAKE/panel/app/Services/Nodes"
+    echo "<?php" > "$FAKE/panel/app/Services/Nodes/NodeService.php"
+    image "$PANEL:6.0.0-alpha.8" sha256:panelalpha8 6.0.0-alpha.8
+    set_release 6.0.0-alpha.8
+}
+older_release
+ask restore "$backup"
+expect_part "an older release is said to act at once, before the question" \
+    "Convoy 6.0.0-alpha.8 can't pause changes to nodes. The panel acts on them as soon as it starts." "${OUT%%Restore it?*}"
+expect_not "without the pause" "paused" "$OUT"
+expect "and nothing is done before the answer" "convoy=-- tuesday  " "$(databases) $(changed)"
+run restore "$backup" --yes
+expect "it gets the backup" "0 convoy=-- monday convoy_before_restore=-- tuesday " "$STATUS $(databases)"
+expect "without a pause that would wait for the next upgrade" "" "$(find "$FAKE" -name 'paused-*')"
+expect_part "it says what to check instead" \
+    "Look in Proxmox for servers created, deleted or moved since the backup." "$OUT"
+expect_not "and names no page that isn't there" "Continue" "$OUT"
+expect_part "but how to go back" "'convoy restore --undo' puts it back" "$OUT"
+rm -r "${FAKE:?}/panel"
+set_release 6
+run restore --undo --yes
+expect "undoing it with the newer release pauses, since the older one changed the nodes" "0 yes 1" \
+    "$STATUS $([[ -e "$FAKE/paused-convoy_before_restore" ]] && echo yes || echo no) $(grep -c 'press Continue' <<<"$OUT")"
+older_release
+run restore "$backup" --yes
+run restore --undo --yes
+expect "and with the older one doesn't" "0 convoy=-- tuesday convoy_before_restore=-- monday  0" \
+    "$STATUS $(databases)$(find "$FAKE" -name 'paused-*') $(grep -c Continue <<<"$OUT")"
+
 # ---- refused with nothing touched
 untouched="1 convoy=-- tuesday "
 with_backup
@@ -109,6 +154,12 @@ run restore "$backup" --yes
 expect "a backup from a newer release" "$untouched" "$STATUS $(databases)"
 expect_part "says so" "The backup is from a newer release than Convoy 6.0.0." "$OUT"
 expect "with the panel still running" "running running running " "$(states)"
+
+with_backup
+echo "docker: Error response from daemon: manifest unknown" > "$FAKE/image-error"
+run restore "$backup" --yes
+expect "a release whose image isn't there" "$untouched " "$STATUS $(databases) $(changed)"
+expect_part "gives Docker's reason" "manifest unknown" "$OUT"
 
 with_backup
 touch "$FAKE/fail-stop"

@@ -1693,6 +1693,21 @@ backup_time() {
     fi
 }
 
+# Whether the panel in IMAGE knows the row that pause_node_changes writes.
+# Releases up to 6.0.0-alpha.8 don't: they act on the nodes at once, and the row
+# would pause the panel after some later upgrade instead.
+can_pause_node_changes() {
+    local out
+    out="$(docker run --rm --network none --entrypoint sh "$1" \
+        -c "grep -rqs node_changes_paused $IMAGE_APP_DIR/app; echo \$?" < /dev/null 2>&1 || true)"
+    case "${out##*$'\n'}" in
+        0) return 0 ;;
+        1) return 1 ;;
+    esac
+    say "$(tail -n 5 <<<"$out")"
+    die "the panel's image $1 couldn't be started, for the reason above, so nothing was done. CONVOY_VERSION in $INSTALL_DIR/.env sets its release."
+}
+
 # Has the panel start without changing anything on the nodes, until an admin
 # has compared the servers and pressed Continue. The panel reads this row in
 # App\Services\Nodes\NodeChangePause.
@@ -1708,7 +1723,7 @@ node_changes_paused() {
 }
 
 cmd_restore() {
-    local file="" yes=0 undo=0 answer="" reason live restored kept made nodes since before url paused=1
+    local file="" yes=0 undo=0 answer="" reason live restored kept made nodes since before url image release can_pause=1 paused=1
     while (( $# )); do
         case "$1" in
             --yes|-y)  yes=1 ;;
@@ -1744,6 +1759,10 @@ cmd_restore() {
         check_backup "$file" || die "$file is damaged or was cut off, so nothing was done. Use another backup."
         made="$(basename "$file" .sql.gz)"
     fi
+    image="$(web_image)"
+    [[ -n "$(image_id "$image")" ]] || info "Downloading the panel's image"
+    can_pause_node_changes "$image" || can_pause=0 paused=0
+    release="$(image_release "$image" "This release")"
 
     if (( ! yes )); then
         [[ -t 0 ]] || die "there's no terminal to ask in, so pass --yes to replace the panel's database."
@@ -1752,8 +1771,12 @@ cmd_restore() {
         else
             say "This replaces the panel's database with $made. The current one is kept."
         fi
-        say "No server is changed. The panel starts with changes to nodes paused, until an admin has"
-        say "compared the servers with it and pressed Continue."
+        if (( can_pause )); then
+            say "No server is changed. The panel starts with changes to nodes paused, until an admin has"
+            say "compared the servers with it and pressed Continue."
+        else
+            say "$release can't pause changes to nodes. The panel acts on them as soon as it starts."
+        fi
         read -rp "Restore it? [y/N] " answer
         [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || die "canceled, so nothing was done."
     fi
@@ -1773,7 +1796,8 @@ cmd_restore() {
         db_exists "$kept" || die "there's no database from before a restore, so nothing was done."
         # Undone before anybody pressed Continue, nothing has changed on the
         # nodes since that database was in use.
-        if node_changes_paused "$live"; then paused=0; else pause_node_changes "$kept"; fi
+        if (( paused )) && node_changes_paused "$live"; then paused=0; fi
+        (( ! paused )) || pause_node_changes "$kept"
     else
         info "Loading the backup next to the current database"
         RESTORE_DATABASE="$restored"
@@ -1786,7 +1810,7 @@ cmd_restore() {
         [[ "$(db_sql "SELECT to_regclass('public.users') IS NOT NULL AND to_regclass('public.migrations') IS NOT NULL" "$restored")" == t ]] \
             || die "$file isn't a backup of a Convoy panel. The current database wasn't touched."
         check_loaded_backup "$restored"
-        pause_node_changes "$restored" "$(backup_time "$file")"
+        (( ! paused )) || pause_node_changes "$restored" "$(backup_time "$file")"
     fi
     nodes="$(db_sql "SELECT count(*) FROM nodes" "$live" 2>/dev/null || echo 0)"
 
@@ -1829,6 +1853,9 @@ cmd_restore() {
     fi
     if (( paused )); then
         say "  Changes to nodes are paused. Sign in at ${url%/}/admin, compare the servers and press Continue."
+    elif (( ! can_pause )); then
+        say "  $release can't pause changes to nodes, so the panel already acts on them."
+        say "  Look in Proxmox for servers created, deleted or moved since the $( (( undo )) && echo restore || echo backup )."
     fi
     if (( ! undo )); then
         say "  The previous database is kept as $kept. 'convoy restore --undo' puts it back, and"
@@ -2710,7 +2737,8 @@ that's damaged, cut off or from a newer release changes nothing. The current
 database is kept as <name>_before_restore. Everyone has to sign in again.
 
 The panel then starts with changes to nodes paused. An admin compares the
-servers with what's on the nodes, and ends the pause with Continue.
+servers with what's on the nodes, and ends the pause with Continue. 6.0.0-alpha.8
+and older can't pause, so they act on the nodes as soon as they start.
 
   --undo   put back the database from before the last restore
   --yes    don't ask

@@ -374,8 +374,10 @@ moves to:
 
 Changing `CONVOY_VERSION` doesn't move the panel by itself, and `convoy up` stops
 until you run `convoy upgrade`, which makes a backup first. It refuses a release
-older than the one that's running, whose code doesn't know the database any more:
-to go back, [restore](#restoring-a-backup) the backup from before the upgrade.
+older than the one that's running, whose code doesn't know the database any more.
+To go back, set `CONVOY_VERSION` to the old release and
+[restore](#restoring-a-backup) the backup from before the upgrade. 6.0.0-alpha.8 and
+older [can't pause changes to nodes](#an-older-release) then.
 
 A new major is never a routine upgrade. To move to one, read its upgrade notes,
 set `CONVOY_VERSION` to its number and run `convoy upgrade`. The installer takes
@@ -780,8 +782,8 @@ Copy three things to another machine, and keep them private:
 convoy restore convoy-<time>.sql.gz
 ```
 
-6.0.0-alpha.8 and older don't have this command. Follow [the steps for
-them](https://github.com/ConvoyPanel/panel/blob/v6.0.0-alpha.8/docs/deployment.md#restoring-a-backup).
+The command came after 6.0.0-alpha.8. If `convoy help` doesn't list it, follow [the
+steps for older releases](https://github.com/ConvoyPanel/panel/blob/v6.0.0-alpha.8/docs/deployment.md#restoring-a-backup).
 
 This replaces everything in the panel's database with the backup, from
 `/opt/convoy/backups` or any path. The file is checked and loaded next to the
@@ -826,13 +828,22 @@ and speed limits it has, and backup schedules run again.
 Convoy doesn't give a new server an address that a VM outside Convoy has in its
 cloud-init settings. It can't see an address that was only set inside the VM.
 
-With your own database:
+#### An older release
+
+6.0.0-alpha.8 and older can't pause changes to nodes and have no Compare servers page.
+If `CONVOY_VERSION` is set to one of them, `convoy restore` says so before it asks. The
+panel then acts on the nodes as soon as it starts, with what the backup says: it runs
+backup schedules and rewrites port forwards, for example. Before you restore, look in
+Proxmox for servers that were created, deleted or moved since the backup.
+
+#### With your own database
 
 1. Stop the panel: `docker compose stop web worker scheduler`.
 2. Restore the database with your provider's tooling, and run `redis-cli FLUSHDB` on
    your Redis.
 3. Pause changes to nodes, with the time the backup was made:
-   `docker compose run --rm --entrypoint php web artisan nodes:pause-changes --backup-time=2026-12-23T07:44:00Z`
+   `docker compose run --rm --entrypoint php web artisan nodes:pause-changes --backup-time=2026-12-23T07:44:00Z`.
+   6.0.0-alpha.8 and older don't have this command.
 4. Start it with `convoy up`, then compare the servers.
 
 #### On a new machine
