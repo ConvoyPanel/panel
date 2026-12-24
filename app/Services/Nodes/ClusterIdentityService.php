@@ -312,6 +312,8 @@ class ClusterIdentityService
 
         $this->connection->transaction(function () use ($node, $cluster, $previous, $stillReached) {
             $node->forceFill(['cluster_id' => $cluster->id])->save();
+            // The one read above is the scope it left, and the rest of the poll goes by this one.
+            $node->setRelation('cluster', $cluster);
 
             if ($previous === null) {
                 return;
