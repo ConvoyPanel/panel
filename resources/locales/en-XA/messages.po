@@ -8721,6 +8721,10 @@ msgstr ""
 msgid "It stayed on {node} when the server moved, so it can't be restored. It can be deleted."
 msgstr ""
 
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "It stayed on another node when the server moved, so it can't be restored. It can be deleted."
+msgstr ""
+
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "It takes effect the next time the server restarts."
 msgstr ""
@@ -11041,6 +11045,10 @@ msgstr ""
 
 #: resources/scripts/features/servers/import/components/ReviewStep.tsx
 msgid "On after the import. The server can use only the addresses above."
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "On another node"
 msgstr ""
 
 #: resources/scripts/features/ipam/capacity.ts
@@ -16896,6 +16904,14 @@ msgstr ""
 
 #: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
 msgid "Your provider hasn't added any yet."
+msgstr ""
+
+#: resources/scripts/features/nodes/components/Storages/DeleteStorageModal.tsx
+msgid "Your role can't delete backups, so it can't delete this storage."
+msgstr ""
+
+#: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
+msgid "Your role can't delete servers, so it can't delete this node with them."
 msgstr ""
 
 #: resources/scripts/features/account/components/AvatarCropDialog.tsx

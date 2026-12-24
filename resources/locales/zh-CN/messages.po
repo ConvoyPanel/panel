@@ -8721,6 +8721,10 @@ msgstr "使用此节点解析域名的服务器全部重启后，才会开始阻
 msgid "It stayed on {node} when the server moved, so it can't be restored. It can be deleted."
 msgstr "服务器迁移时，此备份留在了 {node} 上，因此无法恢复，但可以删除。"
 
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "It stayed on another node when the server moved, so it can't be restored. It can be deleted."
+msgstr "服务器迁移时，此备份留在了另一个节点上，因此无法恢复，但可以删除。"
+
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "It takes effect the next time the server restarts."
 msgstr "将在服务器下次重启时生效。"
@@ -11042,6 +11046,10 @@ msgstr "使用已弃用的密钥"
 #: resources/scripts/features/servers/import/components/ReviewStep.tsx
 msgid "On after the import. The server can use only the addresses above."
 msgstr "导入后开启。服务器只能使用上述地址。"
+
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "On another node"
+msgstr "位于另一个节点"
 
 #: resources/scripts/features/ipam/capacity.ts
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
@@ -16897,6 +16905,14 @@ msgstr "您的服务器由服务商创建。现在添加的 SSH 密钥可在安�
 #: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
 msgid "Your provider hasn't added any yet."
 msgstr "服务商尚未添加 ISO。"
+
+#: resources/scripts/features/nodes/components/Storages/DeleteStorageModal.tsx
+msgid "Your role can't delete backups, so it can't delete this storage."
+msgstr "您的角色无法删除备份，因此无法删除此存储。"
+
+#: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
+msgid "Your role can't delete servers, so it can't delete this node with them."
+msgstr "您的角色无法删除服务器，因此无法连同服务器一起删除此节点。"
 
 #: resources/scripts/features/account/components/AvatarCropDialog.tsx
 msgid "Zoom"

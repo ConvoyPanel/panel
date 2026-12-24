@@ -8721,6 +8721,10 @@ msgstr "Sie beginnt, sobald die Server neu gestartet wurden, die diesen Node zur
 msgid "It stayed on {node} when the server moved, so it can't be restored. It can be deleted."
 msgstr "Es ist beim Umzug des Servers auf {node} geblieben und kann daher nicht wiederhergestellt werden. Es kann gelöscht werden."
 
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "It stayed on another node when the server moved, so it can't be restored. It can be deleted."
+msgstr "Es ist beim Umzug des Servers auf einem anderen Node geblieben und kann daher nicht wiederhergestellt werden. Es kann gelöscht werden."
+
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "It takes effect the next time the server restarts."
 msgstr "Es wird beim nächsten Neustart des Servers wirksam."
@@ -11042,6 +11046,10 @@ msgstr "Mit ausgemustertem Schlüssel"
 #: resources/scripts/features/servers/import/components/ReviewStep.tsx
 msgid "On after the import. The server can use only the addresses above."
 msgstr "Nach dem Import aktiv. Der Server kann nur die Adressen oben verwenden."
+
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "On another node"
+msgstr "Auf einem anderen Node"
 
 #: resources/scripts/features/ipam/capacity.ts
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
@@ -16897,6 +16905,14 @@ msgstr "Ihr Anbieter erstellt Ihre Server. Einen SSH-Schlüssel, den Sie jetzt h
 #: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
 msgid "Your provider hasn't added any yet."
 msgstr "Ihr Anbieter hat noch keine hinzugefügt."
+
+#: resources/scripts/features/nodes/components/Storages/DeleteStorageModal.tsx
+msgid "Your role can't delete backups, so it can't delete this storage."
+msgstr "Ihre Rolle kann keine Backups löschen und daher auch diesen Storage nicht."
+
+#: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
+msgid "Your role can't delete servers, so it can't delete this node with them."
+msgstr "Ihre Rolle kann keine Server löschen und daher auch diesen Node nicht mit ihnen."
 
 #: resources/scripts/features/account/components/AvatarCropDialog.tsx
 msgid "Zoom"
