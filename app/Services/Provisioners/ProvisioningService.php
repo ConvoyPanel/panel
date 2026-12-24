@@ -3,6 +3,7 @@
 namespace App\Services\Provisioners;
 
 use App\Enums\Provisioner\ProvisioningStatus;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Exceptions\Service\Provisioner\ProvisioningException;
@@ -281,6 +282,8 @@ class ProvisioningService
                 if (str_contains((string) ($config['cicustom'] ?? ''), $run->snippet)) {
                     $this->configClient->update(['delete' => 'cicustom']);
                 }
+            } catch (GuestIdentityException) {
+                // Not the server's VM, so it isn't the one that uses the snippet.
             } catch (RequestException $e) {
                 if (! $this->isNonexistentVMError($e)) {
                     throw $e;

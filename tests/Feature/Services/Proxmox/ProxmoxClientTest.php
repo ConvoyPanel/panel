@@ -42,17 +42,17 @@ it('sends Proxmox calls to the node agent, signed for exactly that request', fun
     $node = proxiedNode();
 
     proxmoxClientFor($node)->getHttpClientWithParams()
-        ->post('/api2/json/nodes/{node}/qemu/101/config', ['memory' => 2048]);
+        ->post('/api2/json/nodes/{node}/storage/local/content', ['size' => 2048]);
 
     Http::assertSent(function (Request $request) use ($node) {
-        expect($request->url())->toBe('https://pve-01.example.com:2115/api/v1/pve/api2/json/nodes/pve-01/qemu/101/config')
+        expect($request->url())->toBe('https://pve-01.example.com:2115/api/v1/pve/api2/json/nodes/pve-01/storage/local/content')
             ->and(pveClaim($node, $request))->toBe([
                 'method' => 'POST',
-                'path' => '/api2/json/nodes/pve-01/qemu/101/config',
-                'sha256' => hash('sha256', '{"memory":2048}'),
+                'path' => '/api2/json/nodes/pve-01/storage/local/content',
+                'sha256' => hash('sha256', '{"size":2048}'),
             ])
             // The body still goes out after it was hashed.
-            ->and($request->body())->toBe('{"memory":2048}');
+            ->and($request->body())->toBe('{"size":2048}');
 
         return true;
     });

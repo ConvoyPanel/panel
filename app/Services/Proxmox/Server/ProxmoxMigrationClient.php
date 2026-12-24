@@ -48,6 +48,8 @@ class ProxmoxMigrationClient extends ProxmoxClient
      * guest it is asking about is on the *destination* node under a VMID the
      * destination chose, and the `servers` row still describes the source
      * until the rebind. Passing both explicitly is the only honest way to ask.
+     * A change to such a copy has to go through {@see unchecked()}; one to the
+     * source guest goes through {@see setServer()} like any other.
      *
      * @return array<string, mixed>
      *

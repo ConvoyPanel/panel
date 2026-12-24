@@ -110,7 +110,7 @@ describe('a guest built from an image', function () {
                 'account_password' => 'Correct-Horse-9',
                 'should_start_on_completion' => false,
             ])
-            ->assertNoContent();
+            ->assertAccepted();
 
         $deployment = $server->deployments()->sole();
         $steps = $deployment->steps()->pluck('name')->all();
@@ -170,6 +170,7 @@ describe('turning it on', function () {
             // pve-a's host firewall was never configured; an admin set pve-b's.
             '*/nodes/pve-a/firewall/options' => Http::response(['data' => []]),
             '*/nodes/pve-b/firewall/options' => Http::response(['data' => ['enable' => 1]]),
+            '*/qemu/*/config' => Http::response(serverConfigFixture()),
             '*/qemu/*/firewall/options' => Http::response(['data' => ['enable' => 1, 'ipfilter' => 1]]),
             '*/cluster/firewall/options' => Http::response(['data' => null]),
         ]);

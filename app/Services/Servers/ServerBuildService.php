@@ -4,6 +4,7 @@ namespace App\Services\Servers;
 
 use App\Data\Server\Proxmox\Activity\TaskData;
 use App\Enums\Server\ProxmoxLock;
+use App\Enums\Server\UncheckedGuest;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ImageVersion;
@@ -79,7 +80,7 @@ class ServerBuildService
     public function guestAtVmid(Server $server): VmidOwner
     {
         try {
-            $config = $this->configClient->setServer($server)->getRawConfig();
+            $config = $this->configClient->setServer($server)->unchecked(UncheckedGuest::COMPARED_BY_CALLER)->getRawConfig();
         } catch (RequestException $e) {
             // No such VM on this node: the VMID is a container's, or a guest's on another
             // member of the cluster.

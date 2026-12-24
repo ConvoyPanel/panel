@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Node\NodeStatus;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\VmidOwner;
@@ -27,6 +28,15 @@ function fakeGuestConfig(?array $config): void
     ]);
 }
 
+function giveAddress(Server $server): void
+{
+    Address::factory()->create([
+        'address_block_id' => AddressBlock::factory()->create()->id,
+        'ip' => '192.0.2.10',
+        'server_id' => $server->id,
+    ]);
+}
+
 function identities(): GuestIdentityService
 {
     return app(GuestIdentityService::class);
@@ -47,20 +57,16 @@ it('tells whose guest has the VMID', function (?string $recorded, ?array $config
 })->with([
     'its UUID, in any case and place' => [OWN_UUID, ['name' => 'renamed', 'smbios1' => 'manufacturer=x,uuid='.strtoupper(OWN_UUID)], VmidOwner::THIS_SERVER],
     'another UUID and nothing in common' => [OWN_UUID, ['name' => 'db', 'smbios1' => 'uuid='.FOREIGN_UUID], VmidOwner::ANOTHER_GUEST],
-    'another UUID, but its name' => [OWN_UUID, ['name' => 'web1.example.com', 'smbios1' => 'uuid='.FOREIGN_UUID], VmidOwner::UNKNOWN],
+    'another UUID, and its name, which a customer can choose' => [OWN_UUID, ['name' => 'web1.example.com', 'smbios1' => 'uuid='.FOREIGN_UUID], VmidOwner::ANOTHER_GUEST],
     'no VM there' => [OWN_UUID, null, VmidOwner::NO_GUEST],
     'one still being created' => [OWN_UUID, ['lock' => 'create'], VmidOwner::UNKNOWN],
-    'no UUID recorded, and its name' => [null, ['name' => 'WEB1.example.com', 'smbios1' => 'uuid='.FOREIGN_UUID], VmidOwner::THIS_SERVER],
+    'no UUID recorded, and only its name' => [null, ['name' => 'web1.example.com', 'smbios1' => 'uuid='.FOREIGN_UUID], VmidOwner::UNKNOWN],
     'no UUID recorded, and nothing in common' => [null, ['name' => 'db', 'smbios1' => 'uuid='.FOREIGN_UUID], VmidOwner::UNKNOWN],
 ]);
 
 it('recognizes a guest without a recorded UUID by an address', function (string $ipconfig, VmidOwner $owner) {
     $this->server->forceFill(['smbios_uuid' => null])->save();
-    Address::factory()->create([
-        'address_block_id' => AddressBlock::factory()->create()->id,
-        'ip' => '192.0.2.10',
-        'server_id' => $this->server->id,
-    ]);
+    giveAddress($this->server);
     fakeGuestConfig(['name' => 'renamed', 'ipconfig0' => $ipconfig, 'smbios1' => 'uuid='.FOREIGN_UUID]);
 
     expect(identities()->identify($this->server))->toBe($owner);
@@ -84,7 +90,8 @@ it('looks at another node and VMID when asked to', function () {
 
 it('records the UUID a recognized guest has, and leaves the guest alone', function () {
     $this->server->forceFill(['smbios_uuid' => null])->save();
-    fakeGuestConfig(['name' => 'web1.example.com', 'smbios1' => 'uuid='.strtoupper(FOREIGN_UUID)]);
+    giveAddress($this->server);
+    fakeGuestConfig(['name' => 'renamed', 'ipconfig0' => 'ip=192.0.2.10/24', 'smbios1' => 'uuid='.strtoupper(FOREIGN_UUID)]);
 
     expect(identities()->remember($this->server))->toBeTrue()
         ->and($this->server->fresh()->smbios_uuid)->toBe(FOREIGN_UUID);
@@ -115,17 +122,38 @@ it('keeps a flag that is about something else, and still refuses', function () {
     expect($this->server->fresh()->flag_reason)->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
 });
 
-it('allows a power command and refuses a deletion when it cannot tell', function () {
+it('flags a server it cannot recognize the guest of, whatever its name is', function (string $check) {
     $this->server->forceFill(['smbios_uuid' => null])->save();
-    fakeGuestConfig(['name' => 'db', 'smbios1' => 'uuid='.FOREIGN_UUID]);
+    // A customer can rename their server to the name of somebody else's VM.
+    fakeGuestConfig(['name' => 'web1.example.com', 'smbios1' => 'uuid='.FOREIGN_UUID]);
+
+    expect(fn () => identities()->{$check}($this->server))->toThrow(GuestIdentityException::class);
+
+    expect($this->server->fresh())->flag_reason->toBe(ServerFlagReason::IDENTITY_MISMATCH)->smbios_uuid->toBeNull();
+
+    // An administrator says so, on the flag.
+    identities()->accept($this->server);
+    identities()->{$check}($this->server);
+
+    expect($this->server->fresh())->smbios_uuid->toBe(FOREIGN_UUID)->flagged_at->toBeNull();
+})->with(['assertNotReplaced', 'assertOwn']);
+
+it('flags them in the hourly run that records UUIDs, and adopts none', function () {
+    $this->server->forceFill(['smbios_uuid' => null])->save();
+    $this->server->node->forceFill(['status' => NodeStatus::ONLINE, 'status_checked_at' => now()])->save();
+    fakeGuestConfig(['name' => 'web1.example.com', 'smbios1' => 'uuid='.FOREIGN_UUID]);
+
+    $this->artisan('servers:record-identities')->assertSuccessful();
+
+    expect($this->server->fresh())->flag_reason->toBe(ServerFlagReason::IDENTITY_MISMATCH)->smbios_uuid->toBeNull();
+});
+
+it('waits for a guest that is still being created', function () {
+    fakeGuestConfig(['lock' => 'create']);
 
     identities()->assertNotReplaced($this->server);
-    expect($this->server->fresh())->flagged_at->toBeNull();
 
-    // An admin has to say so first, on the flag.
-    expect(fn () => identities()->assertOwn($this->server))->toThrow(GuestIdentityException::class);
-    expect($this->server->fresh())->flag_reason->toBe(ServerFlagReason::IDENTITY_MISMATCH)->smbios_uuid->toBeNull();
-    expect(fn () => identities()->assertNotReplaced($this->server))->toThrow(GuestIdentityException::class);
+    expect($this->server->fresh())->flagged_at->toBeNull();
 });
 
 it('takes the UUID a backup brought back for the server\'s, until its settings are written', function (array $state) {

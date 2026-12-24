@@ -4,6 +4,7 @@ namespace App\Jobs\Server;
 
 use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Models\ServerDisk;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
@@ -13,6 +14,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\Attributes\WithoutRelations;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Middleware\FailOnException;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -42,7 +44,7 @@ class FinishDiskMoveJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new ExpiringWithoutOverlapping("disk-move-{$this->disk->id}", $this->timeout)];
+        return [new FailOnException([GuestIdentityException::class]), new ExpiringWithoutOverlapping("disk-move-{$this->disk->id}", $this->timeout)];
     }
 
     public function handle(ProxmoxActivityClient $activity, DiskMoveService $moves): void

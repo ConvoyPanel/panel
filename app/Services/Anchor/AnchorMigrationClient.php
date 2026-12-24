@@ -5,7 +5,9 @@ namespace App\Services\Anchor;
 use App\Data\Anchor\AnchorJobData;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Models\Node;
+use App\Models\Server;
 use App\Services\Api\JWTService;
+use App\Services\Servers\GuestIdentityGuard;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
@@ -34,23 +36,26 @@ class AnchorMigrationClient
     public function __construct(
         private JWTService $jwt,
         private AgentAddressCheckService $addresses,
+        private GuestIdentityGuard $guests,
     ) {}
 
     /**
-     * Ask the source to dump a guest. Returns the job to poll.
+     * Ask the server's node to dump its guest. Returns the job to poll.
      *
      * `stop` is the only mode a migration may use and the agent defaults to
      * it, but the panel sends it anyway: the invariant that the guest is down
      * for the whole transfer should be legible on the wire, not inferred from
      * a default.
      */
-    public function export(Node $source, int $vmid): AnchorJobData
+    public function export(Server $server): AnchorJobData
     {
+        $this->guests->ensureOwn($server);
+
         return $this->job($this->send(
-            $source,
+            $server->node,
             'post',
             AnchorMigrationProtocol::EXPORTS,
-            ['action' => 'export', 'vmid' => $vmid, 'mode' => 'stop', 'compress' => 'zstd'],
+            ['action' => 'export', 'vmid' => $server->vmid, 'mode' => 'stop', 'compress' => 'zstd'],
         ));
     }
 

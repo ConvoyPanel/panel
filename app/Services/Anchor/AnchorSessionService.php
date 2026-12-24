@@ -12,6 +12,7 @@ use App\Models\Server;
 use App\Models\SystemActor;
 use App\Models\User;
 use App\Services\Api\JWTService;
+use App\Services\Servers\GuestIdentityGuard;
 use App\Settings\AnchorSettings;
 use App\Support\Anchor\AnchorConsoleProtocol;
 use App\Support\Anchor\AnchorProtocol;
@@ -24,6 +25,7 @@ class AnchorSessionService
         private JWTService $jwt,
         private AnchorLivenessService $liveness,
         private AnchorSettings $settings,
+        private GuestIdentityGuard $guests,
     ) {}
 
     /**
@@ -96,6 +98,10 @@ class AnchorSessionService
             $token = $agentToken;
             $endpoint = $agent;
         }
+
+        // The session opens the screen of whatever VM has the server's VMID. Asked last, so that
+        // what is wrong with the agent or the relay is said by the checks above.
+        $this->guests->ensureOwn($server);
 
         return new ConsoleSessionData(
             url: $this->websocketUrl($endpoint),

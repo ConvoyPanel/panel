@@ -5,6 +5,7 @@ namespace App\Services\Proxmox\Server;
 use App\Data\Server\Proxmox\Backup\BackupData;
 use App\Enums\Server\BackupCompressionType;
 use App\Enums\Server\BackupMode;
+use App\Enums\Server\UncheckedGuest;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Storage;
 use App\Services\Proxmox\ProxmoxClient;
@@ -95,7 +96,7 @@ class ProxmoxBackupClient extends ProxmoxClient
     public function restore(string $volumeId, bool $isReplacing = true): string
     {
         if (! $isReplacing) {
-            $response = $this->getHttpClientWithParams()->post('/api2/json/nodes/{node}/qemu', [
+            $response = $this->unchecked(UncheckedGuest::NEW)->getHttpClientWithParams()->post('/api2/json/nodes/{node}/qemu', [
                 'vmid' => $this->getServer()->vmid,
                 'archive' => $volumeId,
             ]);

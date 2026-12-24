@@ -31,6 +31,7 @@ function testCreateBackup(
 ): Closure {
     return function () use ($useSecondUser, $secondUserIsAdmin) {
         Http::fake([
+            '*/config' => Http::response(serverConfigFixture()),
             '*' => Http::response(['data' => 'upid'], 200),
         ]);
 
@@ -144,6 +145,7 @@ it('can create backups', testCreateBackup());
 
 it('persists the requested backup lock', function () {
     Http::fake([
+        '*/config' => Http::response(serverConfigFixture()),
         '*' => Http::response(['data' => 'upid'], 200),
     ]);
 
@@ -212,6 +214,7 @@ describe('other servers', function () {
 
     it("can't delete another's backup", function () {
         Http::fake([
+            '*/config' => Http::response(serverConfigFixture()),
             '*' => Http::response(['data' => 'upid'], 200),
         ]);
 
@@ -269,6 +272,7 @@ describe('another server owned by the same user', function () {
 
     it("can't delete a backup belonging to the user's other server", function () {
         Http::fake([
+            '*/config' => Http::response(serverConfigFixture()),
             '*' => Http::response(['data' => 'upid'], 200),
         ]);
 
@@ -336,7 +340,7 @@ describe('limits', function () {
     );
 
     beforeEach(function () {
-        Http::fake(['*' => Http::response(['data' => 'upid'], 200)]);
+        Http::fake(['*/config' => Http::response(serverConfigFixture()), '*' => Http::response(['data' => 'upid'], 200)]);
         [$this->user, , $this->server] = createServerModel();
     });
 

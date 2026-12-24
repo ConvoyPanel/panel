@@ -28,6 +28,8 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
+    // What the guest's config has, for fakeNode().
+    $this->guestConfig = [];
     [$this->owner, $this->node, $this->server] = createServerModel();
 
     $this->node->forceFill([
@@ -126,7 +128,7 @@ function fakeNode(): void
         },
         '*/qemu/*/config*' => function (Request $request) {
             return $request->method() === 'GET'
-                ? Http::response(['data' => test()->guestConfig ?? []])
+                ? Http::response(['data' => test()->guestConfig])
                 : Http::response(['data' => null]);
         },
     ]);
@@ -453,14 +455,14 @@ function reinstall(array $body = []): TestResponse
 }
 
 it('asks for the image\'s fields on reinstall and passes them to the build', function () {
-    reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertNoContent();
+    reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertAccepted();
 
     $deployment = $this->server->deployments()->latest('id')->first();
     expect($deployment->steps()->pluck('name')->all())->toContain('prepare-provisioners');
 });
 
 it('records the reinstalled image on the server', function () {
-    reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertNoContent();
+    reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertAccepted();
 
     // Once the old system is gone.
     app()->call([new ReplaceImageJob($this->server->deployments()->latest('id')->first()), 'handle']);
@@ -506,7 +508,7 @@ function newerBuild(array $attributes = []): ImageVersion
 it('installs the newest build when none is picked', function () {
     $newer = newerBuild();
 
-    reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertNoContent();
+    reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertAccepted();
 
     expect($this->server->deployments()->latest('id')->first()->image_version_id)->toBe($newer->id);
 });
@@ -518,7 +520,7 @@ it('installs an older build a customer picks', function () {
     reinstall([
         'image_version_uuid' => $older->uuid,
         'provisioner_fields' => ['domain' => 'example.com'],
-    ])->assertNoContent();
+    ])->assertAccepted();
 
     expect($this->server->deployments()->latest('id')->first()->image_version_id)->toBe($older->id);
 });

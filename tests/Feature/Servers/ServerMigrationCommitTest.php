@@ -58,6 +58,7 @@ beforeEach(function () {
     $this->target->storages()->attach($storage);
 
     $this->server = Server::factory()->create([
+        'smbios_uuid' => FIXTURE_GUEST_UUID,
         'user_id' => User::factory(),
         'node_id' => $this->source->id,
         'network_interface_id' => $this->sourceBridge->id,

@@ -18,7 +18,6 @@ use App\Models\Server;
 use App\Models\Sorts\SortsByExpression;
 use App\Services\Anchor\AnchorSessionService;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
-use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
 use App\Support\Api\QueryBuilder;
@@ -33,7 +32,6 @@ class ServerController
         private ProxmoxServerClient $serverClient,
         private SendServerPowerCommand $powerCommand,
         private ServerPowerLockService $powerLock,
-        private GuestIdentityService $identity,
     ) {}
 
     public function index(Request $request)
@@ -153,10 +151,6 @@ class ServerController
             type: $type,
             sessionId: $request->hasSession() ? $request->session()->getId() : null,
         );
-
-        // The session opens the screen of whatever VM has the server's VMID. Asked last, so that
-        // what is wrong with the node's agent is said by the checks above.
-        $this->identity->assertNotReplaced($server);
 
         // Console access is the one client action that hands out an interactive shell, so it is
         // worth a line in the log even though it changes nothing.

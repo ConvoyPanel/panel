@@ -73,7 +73,7 @@ class ExportGuestJob implements ShouldQueue
         // for the cluster transport: on every run after the first it is
         // already set, so the export is issued once however many times this
         // job is retried or released.
-        $this->step->kickOnce(function () use ($anchor, $onboot, $media, $transfer, $source) {
+        $this->step->kickOnce(function () use ($anchor, $onboot, $media, $transfer) {
             $onboot->hold($transfer);
 
             // The ISO isn't in the archive, and a guest whose drive names a
@@ -84,7 +84,7 @@ class ExportGuestJob implements ShouldQueue
             // one: the agent refuses to dump a VMID that is not in its own
             // `qemu-server` directory, so pointing this at a cluster peer
             // fails rather than quietly dumping the wrong thing.
-            $job = $anchor->export($source, $transfer->source_vmid);
+            $job = $anchor->export($transfer->server);
 
             $transfer->forceFill([
                 'export_job_id' => $job->id,

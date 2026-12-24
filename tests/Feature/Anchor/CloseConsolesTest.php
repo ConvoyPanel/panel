@@ -59,6 +59,7 @@ function consoleTokenClaims(string $token): array
 }
 
 it('names the sign-in in the console token, without its session id', function () {
+    fakeProxmox();
     $create = fn (?string $session) => consoleTokenClaims(app(AnchorSessionService::class)
         ->create($this->server->fresh(), $this->owner, ConsoleType::NOVNC, $session)->token);
 
