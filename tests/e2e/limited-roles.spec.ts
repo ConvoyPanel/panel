@@ -114,6 +114,7 @@ for (const role of ['support', 'billing', 'network'] as const) {
 
             if (CLOSED[role].test(path)) {
                 await expect(main, path).toContainText(NO_ACCESS)
+                await expect(page.locator('[data-page-line]')).toHaveCount(0)
                 continue
             }
 

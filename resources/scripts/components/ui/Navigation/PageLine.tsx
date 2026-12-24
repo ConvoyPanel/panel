@@ -14,7 +14,10 @@ const PageLine = () => {
     const isOpening = useRouterState({
         select: state =>
             state.status === 'pending' &&
-            state.resolvedLocation?.pathname !== state.location.pathname,
+            state.resolvedLocation?.pathname !== state.location.pathname &&
+            // To the router, a page behind a route that failed never arrives.
+            (state.isLoading ||
+                !state.matches.some(({ status }) => status === 'error')),
     })
     const line = useRef<HTMLDivElement>(null)
     // How much of the width it had when the page came, for the last stretch.
