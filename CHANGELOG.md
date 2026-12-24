@@ -7,36 +7,536 @@ follows [Semantic Versioning](https://semver.org) guidelines.
 
 ## Unreleased
 
+Convoy now checks that a VM is the server's own before it changes, restores, migrates or deletes it. Backups work on a
+Proxmox Backup Server, several servers can be migrated at once, and `convoy restore` puts a backup of the panel back.
+The API has a version in its addresses, the same names everywhere and a code for every error, so scripts and billing
+modules have to be changed.
+
+### Before you upgrade
+
+- **Change your integrations.** Scripts, billing modules and webhook receivers need the new addresses, names and
+  signature check. The first entries under Changed list them.
+- **Check the encryption in Settings → Mail.** With STARTTLS, no mail goes out if the mail server doesn't offer it. Turn
+  it on there, or pick None.
+- **Check Load balancer on each node's Storages page**, which is called Backup order from now on. The order was saved
+  but not used, so backups can start to go to another storage.
+- **Update Anchor first on nodes whose Proxmox has a public certificate**, such as one from Let's Encrypt, if their
+  address in Convoy isn't a name in it. With an older Anchor they're Unreachable after the upgrade.
+- **Check scripts that delete nodes and storages.** A storage with backups on it needs `delete_backups`. Deleting a node
+  with its servers, or a storage with its backups, needs the permission to manage servers, or `servers:write` for an API
+  token.
+- **Check ISOs on a private network.** Their links are checked before each download, so the host has to be in
+  `OUTBOUND_ALLOWED_HOSTS`.
+
+After the upgrade:
+
+- **Reload every open tab of the panel.** Until then it shows errors.
+- **Look at Needs attention on the dashboard.** Servers whose VM Convoy can't recognize are flagged within an hour.
+  Convoy changes nothing on such a VM until you confirm that it's the server's.
+- **Update Anchor on each node** with `apt update && apt install --only-upgrade anchor`. Nodes keep working with an
+  older one, but some entries below need Anchor 0.1.0-alpha.7. With it, servers on networks made with Create NAT network
+  can no longer open the node's own ports. If a node's Anchor runs without HTTPS behind a proxy on another machine, read
+  Anchor's release notes first.
+- **Decide who sends bandwidth emails.** Owners get one at 80% and one at the limit. If your billing system sends its
+  own, turn them off in Settings → Bandwidth.
+
+Paths such as `/servers/{server}` in this section are below `/api/application/v1`.
+
+### Security
+
+- **Everything done to a server could happen to another VM.** When a server's VM was deleted in Proxmox and another one
+  took its VMID, power actions, backups, settings, the firewall, rebuilds, migrations and deletion went to that VM, also
+  when the customer did them. Convoy now compares the VM's UUID with the server's first. If they differ, it refuses with
+  `guest_not_recognized` and flags the server. A migration checks the VM on both nodes. Servers without a recorded UUID
+  get theirs within an hour when the VM has an IP or MAC address that Convoy gave the server. The others are flagged
+  until an administrator confirms the VM with "This is its VM" on the server's page. Its owner no longer sees the other
+  VM's graphs and state, but that the server isn't available. The API returns `is_guest_unrecognized` on a server.
+- **A restore could give a customer another VM's disk.** A backup made while another VM had the server's VMID was of
+  that VM. Convoy now reads the VM's UUID from the backup first and refuses one that isn't the server's or can't be
+  read. The list says "Not recognized". Backups from before a rebuild on an older version can have a UUID that Convoy
+  doesn't know. An administrator can check and confirm those, once for all of the server's backups with that UUID. The
+  API answers 409 with `backup_not_recognized` or `backup_unreadable`, takes `confirm_guest` from administrators, and
+  returns `is_unrecognized` for each backup.
+- **Servers can be kept off the node they run on.** A server behind a NAT network or a routed bridge could open SSH, the
+  Proxmox login and Anchor on its node, and the tailnet or VPN of a node that has one. With Anchor 0.1.0-alpha.7 or
+  later:
+  - Networks made with Create NAT network are blocked by default. The ones you have are blocked once none of their
+    servers uses the node for DNS. Until then the Network page says how many it waits for.
+  - For your own bridges, the Network page and the node's overview say when servers can reach the node. Block access to
+    the node is in the bridge's menu. The dialog lists the servers that use the node for DNS and can give them other
+    nameservers. The block then waits until they have restarted. An address you manage the node from can keep its
+    access.
+  - Ping, DHCP, IPv6 autoconfiguration and internet access keep working.
+- **Servers on a new NAT network can't reach each other** over their private addresses, unless you tick Servers can
+  reach each other. This needs Proxmox VE 8.3 and Anchor 0.1.0-alpha.7 or later. With an older Anchor they still can by
+  way of the node, and the Network page says so. Existing networks stay as they are, and Edit changes them.
+- **A node's certificate has to be its own.** The panel accepted any certificate a public CA had issued, for any name.
+  It now accepts one from the cluster's own CA, or a public one for the node's exact name. The same goes for custom
+  Anchor addresses and consoles.
+- **Links that open an account were in the web server's log**: the tokens of password resets and invitations and the
+  codes of single sign-on. The log leaves them out now, and `convoy support` removes them from logs written before.
+- **A customer's firewall rules could end up above a locked policy** when several were added at the same time, and
+  stayed there. Changes to a server's rules now run one at a time, and each puts the policies back on top.
+- **A password in a webhook's URL was shown to every admin who can read webhooks.** It's hidden now.
+- **Managing nodes was enough to delete a node with all its servers, or a storage with its backups.** Both also need
+  Manage servers now.
+- **What was filled in for an install that failed is only shown to who filled it in.** The license and API keys in it
+  could be read by everybody who may reinstall the server, and by its next owner.
+- **An ISO's link could send a node to an internal address.** The panel checked the link when it was saved, but not
+  where it redirects to. It checks both before each download now.
+- **Customers no longer see Proxmox's own errors, or the names of nodes and storages.** They were in the answers for
+  backups, power commands, ISOs, images and the console, and in a server's activity.
+- **Admin roles and API tokens no longer read more than their permissions say.** The dashboard names servers only with
+  View servers, and a storage's page shows owners' email addresses only with View accounts. Without access to servers,
+  the API no longer tells which ones exist.
+
 ### Added
 
+- **`convoy restore` replaces the panel's database with a backup.** The file is checked and loaded next to the current
+  database first, so one that's damaged, from a newer release or made with another `APP_KEY` changes nothing.
+  `convoy restore --undo` puts the old database back.
+- **A restored panel waits before it changes anything on the nodes.** Its data is older than the nodes, so it used to
+  stop servers and rewrite port forwards by itself. Now every admin page says that changes are paused. Compare servers
+  lists servers whose VM is gone, VMs that Convoy has no server for, and what the panel would change. Continue ends the
+  pause. If you restore a database of your own by hand, run `convoy artisan nodes:pause-changes` before you start the
+  panel.
+- **Backups on a Proxmox Backup Server can be restored and deleted**, which failed before. Toward a server's backup
+  storage they count what they added, since the backup server stores data it already has only once, or their full size
+  when that isn't known. The storage's page warns when two nodes that aren't in one cluster use the same namespace, and
+  when Proxmox deletes backups by a retention rule of its own. See
+  [docs/configuration.md](docs/configuration.md#proxmox-backup-server). The API and the webhooks return `added_size`
+  next to `size`.
+- **Migrate several servers to one node.** Select them in Servers, which has a Node filter now, or take all of a node's
+  from its page. The dialog says which keep their addresses, which get new ones, how many backups stay behind, and which
+  can't move, and why. They move one after another, and one that waits can be taken out. In the API: `POST` and
+  `DELETE /servers/migrations`.
+- **Pick the storage and network a server moves to.** Migrate used to refuse a node that names them differently. The
+  dialog lists what changes: the storage, each address, the forwarded ports and the backups that stay behind.
+- **Cancel a migration** until the old VM is deleted. The copy is removed and the server starts on its old node. While a
+  node doesn't answer, the page says for how long and when the migration is undone. In the API:
+  `DELETE /servers/{server}/migration`.
+- **A migration checks the disk space it needs.** One without shared storage goes through the system disks of both
+  nodes. It's refused with the numbers when they don't have room, before the server is stopped. Needs Anchor
+  0.1.0-alpha.7. With an older one the dialog warns that Convoy can't tell.
+- **Needs attention on the dashboard covers more.** It starts with the nodes that don't answer, with their servers and
+  when they were last seen. It also lists:
+  - clusters without quorum, and nodes that miss a firewall policy, with the reason
+  - servers that didn't start after their node did, or whose VM is gone
+  - storages that are offline, as the storage pages say too, or at least 85% used, and address pools with less than a
+    tenth of their addresses left
+  - webhooks whose last three attempts failed, and background jobs that have stopped
+  - on the panel's own machine, a disk that's over 90% full, a certificate of your own that expires within 14 days, and
+    a proxy that isn't in `TRUSTED_PROXIES`
+- **Servers that didn't come back after a node restart.** Proxmox gives up on a server that it can't start at boot, for
+  example because its storage isn't up yet. Needs attention lists the ones that ran before, with the reason, Start and
+  Start all. Convoy doesn't start any by itself. `GET /overview` returns them as `missed_starts`, and each gets a
+  `server.power.start-missed` event.
+- **A server whose VM is gone from its node says so.** It's flagged with its VMID and node, with links to restore a
+  backup or delete the server, and the customer sees that it's unavailable. Power actions are refused with
+  `guest_missing`. The node's page also counts the VMs that aren't in Convoy, with a link to import them.
+- **Stop new servers and Move servers on a node's page.** The node list and Migrate mark a node that takes no new
+  servers. In the API: `PATCH /nodes/{node}` with `is_accepting_servers`, which changes only the fields you send.
+- **A notice when a cluster has no quorum.** Start, Restart and Rebuild are refused with `node_without_quorum`, and so
+  are migrations, before anything is shut down. The API returns `has_quorum` on a node.
+- **Nodes follow the panel to a new address by themselves**, also when the old one no longer leads to the panel. After a
+  move to another domain they never learned the new one. A node that can't reach it tries again every 15 minutes, or at
+  once with Try again under Connectivity. If it can't be told, its page shows the address it still calls and a command
+  to run on it. Needs Anchor 0.1.0-alpha.7.
 - **Proxmox VE and Anchor versions on the Nodes page.** Each node shows both, with a mark when an update is available.
-  Kernel and QEMU updates are marked too, and other packages are counted. Click the mark for the versions, the Anchor
-  release notes and update command, and a link to Proxmox. The Updates filter lists the nodes to update. Convoy asks
-  each node for its Proxmox VE version and pending packages every 15 minutes, and checks GitHub for Anchor releases.
-  The API returns them on a node as `pveVersion`, `pveUpdate` and `agentUpdate`, and takes
+  Kernel and QEMU updates are marked too, other packages are counted, and a node says when it has to restart for its new
+  kernel or has no Proxmox repository. Click the mark for the versions, the commands to run and the Anchor release
+  notes. The Updates filter lists the nodes to update. Convoy asks each node every 15 minutes, and checks GitHub for
+  Anchor releases. The API returns `pve_version`, `pve_update` and `agent_update` on a node, and takes
   `filter[updates]=anchor,proxmox,kernel,qemu`.
-- **Update notices on the dashboard for Anchor and Proxmox VE.** They're listed under Needs attention with the panel's
-  own update. Each admin can dismiss a notice, and it comes back when there is a newer version. An Anchor version with
-  a known security problem has its own notice.
-
+- **Update notices on the dashboard for Anchor and Proxmox VE**, with the names of the nodes, for admins who can see
+  nodes. Anchor's says when it fixes a security problem. Each admin can dismiss a notice. It comes back for a newer
+  version, or when another node needs the security update.
+- **Webhook events named after what happened.** There are 21, such as `server.ready`, `server.suspended`,
+  `server.moved`, `backup.failed`, `bandwidth.exceeded` and `node.unreachable`. The ones about a server carry the
+  server, its customer and your own IDs, and after a failure `failed_step`, `error_code` and `error_message` in
+  `deployment`. The audit log's events are in a second list with a search. The six names from before, such as
+  `server.installation.completed`, are still sent, so a webhook for `server.*` or `*` gets both.
+- **Failing webhooks are easier to see and stop.** A delivery shows when it's tried next, and can be sent again without
+  waiting. Disabling a webhook stops the retries that are waiting, and a `Retry-After` from the receiver is honored.
+- **Bandwidth for customers.** Overview shows what a server used this month, what's left, when the quota starts over,
+  and whether its speed is limited or its network turned off at the limit. The card and the server lists mark a server
+  from 80% on. The owner gets an email at 80% and at the limit, once each until the quota starts over. The API returns
+  `bandwidth_resets_at` and `effective_overage_penalty`.
+- **Past months of bandwidth.** The panel keeps two years of finished months. `GET /servers/bandwidth` has every
+  server's usage in one call, `GET /servers/{server}/bandwidth` one server's months, and the `bandwidth.reset` webhook
+  the total of the month that just ended.
+- **A reason for a suspension.** Suspending asks for one, which the customer reads in the panel, and can email the
+  owner. The admin's page shows who suspended the server, when and why. In the API, send `reason` and `send_email`.
+  Without `send_email` no email goes out.
+- **Shut down and restore.** Restoring a running server takes one step: Convoy shuts it down, restores the backup and
+  starts it again, also when the page is closed. It gets five minutes to shut down and can be forced off meanwhile. If
+  it keeps running, nothing is restored. The page shows the restore's progress. The API takes `shut_down`, and a
+  restore's deployment has `backup_name`.
+- **Backups that can't be restored are marked.** One whose archive is gone says Missing, checked every hour, and one
+  that stayed on another node after a migration says so. The API returns `is_missing`, `is_left_behind` and, for
+  administrators, `left_on_node` for a backup, and `backups_left_behind` for a node a server could move to.
+- **Locked backups are protected in Proxmox**, so neither its retention rules nor a prune job on a backup server delete
+  them. Backups that were locked before get it within an hour.
+- **Owners are told when a migration changes their server's addresses.** They get one email with the new and old values,
+  and the server's page shows them until it's dismissed, forwarded ports included. The audit log has
+  `server.addresses.changed`.
+- **`convoy reset-access <email>` for someone who is locked out.** It prints a new temporary password. `--disable-2fa`
+  also turns off two-factor sign-in, `--admin` makes the account a superadmin, and `--keep-password` leaves the password
+  as it is.
+- **"Sign in as" has a way back.** A bar says whose account you're in, with a button back to your own. The audit log
+  says "Anna Smith, as Wanda Weber". The customer's activity and sessions say "Staff", or the name if the panel is set
+  to show it.
+- **What waits for a restart.** Every page of a server lists the changes that only count after one, with a Restart
+  button. The API has them in `pending_changes`. Restarting from inside the server counts for its password, SSH keys,
+  hostname, nameservers and addresses.
+- **Follow a server from its admin page.** It shows the steps of an install, rebuild, restore or deletion as they run,
+  and who a server without a system is waiting for. A failed deletion can be started again there. A failed install can
+  be tried again with its form filled in, except for the password.
+- **Cancel a rebuild** while its image downloads. Until that's done nothing is erased and the old system keeps working.
+  In the API: `DELETE /servers/{server}/settings/reinstall`. The rebuild ends as `failed` with the `error_code`
+  `canceled`, and the webhook is `server.reinstall_canceled`.
+- **Server tags.** Tag a server in New server, Import servers, a preset or Build & limits, tag several at once from the
+  servers list, or send `tags` in the admin API. Import offers the tags the VM has in Proxmox. Only admins can see or
+  change them. The panel copies them to the VM's tags in Proxmox.
+- **Policies for tagged servers.** A firewall or backup policy can cover the servers with a tag, on any node. The fields
+  for tags show the policies they bring. A firewall policy names the nodes that don't have its latest version yet, and
+  Convoy tries those again when the node is back and every 15 minutes.
+- **Add pool sets up everything at once**: the network, the gateway, what each server gets, and the node, network
+  interface and VLAN that use it. Networks are entered as `203.0.113.0/24`, in Add block and Edit block too.
+  `POST /address-block-groups` takes `cidr`, `gateway`, `prefix_length_to`, `network_interface_id` and `vlan_tag`.
+- **Nameservers in Settings**, for servers whose pool and node have none of their own. They start as Cloudflare's and
+  Quad9's. Such servers used to get the node's own, which they often can't reach.
+- **How to set up a second address.** Cloud-init sets up one address of each version. The server's pages say "Set up in
+  the OS" next to the others and show the commands for Debian and Ubuntu. The API returns `is_primary`.
+- **More in New server.** The Owner field can create an account for a name it doesn't find. An SSH key can replace the
+  password. On a node with VLANs, the form takes the network with free addresses and asks only when several would do. At
+  the end it shows the address, the user and the password to copy, and Create another keeps the rest of the form. A
+  preset can be duplicated from its menu.
+- **Generate a password or a passphrase** in New server, Rebuild, Security and Add user. The menu beside it sets the
+  length and the parts.
+- **More on the servers list.** The Address column shows how to reach a server, such as the forwarded SSH port of one
+  behind NAT. Filter by owner or node, suspend several at once, and suspend or migrate from a row's menu. A server in
+  the API has `address`, and for staff all of its `addresses` and its `owner`.
+- **Search finds servers by what you were given.** The admin's server search also takes an IP address, a network, the
+  VMID, and the owner's name or email. Customers find theirs by name, hostname or IP address.
+  `GET /address-block-groups/addresses` searches the addresses of every pool.
+- **Everything in the command menu.** Ctrl+K lists every page you can open, settings included, and knows other words for
+  them, such as ssh or reinstall. It finds nodes, users and IP addresses for staff, and can open the console, change the
+  theme and sign out.
+- **The audit log answers who did what to a server.** It can be filtered by user, server and dates, each entry links to
+  what it's about, and a server's admin pages have an Activity page.
 - **Sort the other lists.** Nodes, storage, IPAM block groups, their nodes and addresses, images, ISOs, provisioners,
   relays, roles, API tokens, webhooks and their deliveries, a storage's contents and a server's backups sort by their
   column headers, as Users did. Servers also sort by hostname, owner and node. A third click on a header goes back to
   the list's own order. On a phone, a Sort menu above the rows does the same. The API takes the same sorts, such as
   `sort=-memory` on nodes.
-- **Server tags.** Tag a server from its Build & limits page, tag several at once from the servers list, or send `tags`
-  in the admin API. Only admins can see or change them. The panel copies them to the VM's tags in Proxmox.
-- **Policies for tagged servers.** A firewall or backup policy can cover the servers with a tag, on any node.
+- **Select a whole list of servers or addresses.** A selection stays when you change pages, and one click selects every
+  row the search and filters find.
+- **Share a server at a level**: Full access, Power and console, or View only. The separate permissions are under
+  Custom.
+- **Mount and restart.** Mounting an ISO asks whether to restart the server from it and open the console, or only mount
+  it. The console waits until the server has restarted, also when its node has to download the ISO first. Once the ISO
+  is ejected, the server starts from its disk again. The API takes `restart`.
+- **Large ISO uploads.** ISOs are uploaded in parts, like images, so PHP's upload limit doesn't apply. An interrupted
+  upload can be resumed or canceled.
+- **The console on a phone.** A tap opens the phone's keyboard, with Esc, Tab, Ctrl, Alt, the arrows and Paste in a bar
+  on top of it. A finger scrolls the terminal.
+- **The panel fits a phone better.** It can be added to the home screen and opens full screen from there. Back closes an
+  open dialog, sheet or menu instead of leaving the page. Tables show two or three lines per record without scrolling
+  sideways. Firewall rules and the boot order can be reordered, graphs read with a finger, and the server's name and
+  state stay in the top bar.
+- **A complete API guide.** [docs/api.md](docs/api.md) covers lists, units, installations, plan changes, suspension,
+  traffic and errors, and [docs/billing-module.md](docs/billing-module.md) has a working billing module. The OpenAPI
+  documents can be downloaded with an API token.
+- **Every API error has a `code`**, and the API reference lists all of them with what they mean. Some have `details`
+  too.
+- **Sign-in links can open a page.** `generate-sso-token` takes `redirect`, such as `/servers/<uuid>`. A link that was
+  used or has expired leads to the sign-in page, which says so, instead of an error page.
+- **A plan change takes a preset.** `PATCH /servers/{server}/settings/build` takes `server_preset_uuid`, as creating a
+  server does.
+- **Setup steps on a new panel's dashboard**: add a node, IP addresses, an image, mail, which can be skipped, and a
+  server. The list goes away when all are done.
+- **Your own certificate.** Put `panel.crt` and `panel.key` in `/opt/convoy/tls`, set `CONVOY_AUTO_HTTPS=off` and run
+  `convoy up`.
+- **The installer takes `--behind-proxy`**, which leaves ports 80 and 443 to a proxy on the same machine. The docs have
+  examples for Caddy and Traefik too.
+- **Accept a self-signed certificate**, in Settings → Mail. Mail is still encrypted.
+- **Passkeys and a new domain.** A passkey works only at the domain it was made at. Signing in now says so and asks for
+  a recovery code, and `convoy up` says how many accounts need one before it moves the panel. Passkeys are no longer
+  offered at an IP address, where browsers refuse them.
+- **Smaller additions.** Emails have a plain text part. The firewall form has a search for services, with SSH, HTTP and
+  DNS on top. The audit log records nodes that stop answering and come back, and servers that used 80% and all of their
+  bandwidth. An open image group is in the page's address. The panel has a `favicon.ico`, a Skip to content link and
+  `/.well-known/change-password` for password managers.
 
 ### Changed
 
-- **The API refuses a `sort` a list doesn't have** with a 400. The lists above used to ignore it.
+- **Breaking: API addresses have a version, names are the same everywhere, and lists have one shape.** Scripts, billing
+  modules and webhook receivers have to change these:
+
+  | Before | Now |
+  | --- | --- |
+  | `/api/application/...` | `/api/application/v1/...` |
+  | `/api/client/...` | `/api/client/v1/...` |
+  | `externalId`, `createdAt` and all other names in answers | `external_id`, `created_at`: always `snake_case` |
+  | `externalId`, `userId`, `occurredAt` and others in webhooks | `external_id`, `user_id`, `occurred_at` |
+  | `items` of a list with pages | `data`, still with `pagination` next to it |
+  | An answer without `data`, such as a short list or an upload | The same under `data` |
+  | `backupCount` and `backupSize` next to a server's backups | `meta.backup_count`, `meta.backup_size` |
+  | `invite` and `failed_servers` next to `data` | `meta.invite`, `meta.failed_servers` |
+  | A server's `cpu`, `memory` and `disk` | `limits.cpu`, `limits.memory`, `limits.disk` |
+  | `bandwidthLimit`, `speedLimit` | `limits.bandwidth`, `limits.speed_limit` |
+  | `backupCountLimit`, `backupSizeLimit` | `limits.backups.count`, `limits.backups.size` |
+  | `networkInterfaceId`, `vlanTag` | `limits.network_interface_id`, `limits.vlan_tag` |
+  | The same fields in `PATCH /servers/{server}/settings/build` | Under `limits`, with these names |
+  | `address_ids` there | `limits.addresses` |
+  | A preset's sizes in MiB and GiB, its speed in MB/s | Bytes, with the names of a server's `limits` |
+  | A storage's `committedByConvoy` | `allocated_by_convoy` |
+  | `sort=baseIp`, `sort=inUse` | `sort=base_ip`, `sort=in_use` |
+  | `filter[externalId]`, `filter[adminRoleId]` | `filter[external_id]`, `filter[admin_role_id]` |
+  | 400 when something can't be done, such as `too_many_backups` | 409 for the state it's in, 422 for what was sent |
+  | 200 for a new user or subuser who gets an invite | 201 |
+  | `[]` for an empty map, such as an audit entry's `properties` | `{}` |
+
+  An address without the version answers 404 with the code `api_version_missing` and says where it is now. Fields with
+  their old names are refused with `unknown_parameter`, so a call that wasn't changed fails instead of doing half.
+  Presets are converted by the update.
+- **Breaking: the API refuses requests with mistakes instead of ignoring them.**
+  - A `sort` or `filter` a list doesn't have is a 422 with the code `unknown_parameter`, and names the ones it has. Many
+    lists ignored `sort` before.
+  - With an API token, a field or query parameter the endpoint doesn't take is a 422 with the same code.
+  - A filter without a value is a 422. It used to return the whole list.
+  - A `page` or `per_page` that isn't a number is a 422.
+  - A disk size that isn't a whole number of GiB is a 422, which also catches one sent in GiB instead of bytes.
+  - A body that isn't valid JSON is a 400, and one sent as plain text or XML a 415.
+- **Breaking: `Convoy-Signature` has two `v1` signatures for 24 hours after you rotate a webhook's secret**, one with
+  each secret. Accept a delivery if either matches. The example in the API guide does.
+- **Breaking: mail is encrypted the way the setting says.** With STARTTLS, the panel no longer sends to a server that
+  doesn't offer it. It used to send in the clear without saying so. None never encrypts now. It used STARTTLS when the
+  server offered it.
+- **Breaking: deleting a storage with backups takes `delete_backups`.** The dialog says how many backups leave Convoy
+  with it and asks for the storage's name. Without `delete_backups` the API answers 409 with `storage_has_backups`. A
+  storage that a server's disk is on can't be deleted at all (`storage_in_use`), and neither can one that a backup is
+  running to (`backup_in_progress`).
+- **Breaking: a rebuild says which disks it erases.** It has always deleted every disk, but the page only mentioned the
+  system disk. Now it lists them all with their sizes. In the API, `POST /servers/{server}/settings/reinstall` answers
+  202 with `erased_disks` instead of an empty 204, and `GET` on the same path lists them beforehand.
+- **Breaking: a NAT network made over the API separates its servers.** Send `is_isolated: false` to
+  `POST /nodes/{node}/network-interfaces/nat` to let them reach each other. Network interfaces return `is_isolated`, and
+  a node's own list `node_access`. `PUT .../network-interfaces/{id}/node-access` blocks or allows access to the node.
+- **Breaking: turning off two-factor for a user removes their passkeys too**, also with
+  `DELETE /users/{user}/two-factor`. A passkey counts as a second factor, so the account was still asked for one.
+- **Breaking: ISOs over the API.** `POST /isos/uploads` takes `file_name` and `size` instead of the file, and answers
+  with an upload to send the parts to, the same as `images/uploads`. Mounting answers with `state`, such as `mounted`,
+  `at_restart` or `copying`, instead of an empty 204. `GET` and `DELETE .../settings/hardware/media` list and eject what
+  is in the drives.
+- **A node that is down no longer slows the panel.** After two failed connections, everything about that node says so at
+  once, and Convoy keeps checking on its own. The API answers 503 with `node_unreachable`. Scheduled syncs skip the
+  node, and the log has one line for the outage.
+- **Scheduled syncs and webhooks have their own queues**, `sync` and `webhooks`, so power actions, installs and backups
+  don't wait behind them. At most two deliveries of one webhook go out at a time. If you run Horizon yourself, restart
+  it. `HORIZON_MAX_PROCESSES` limits the worker processes. Without it they follow the machine's memory, 60 at most.
+- **More requests at once.** PHP runs up to 32 threads when the machine has the memory, instead of two per core.
+- **A node whose Proxmox can't be controlled is Unreachable**, with the reason, instead of Online.
+- **Restart and Shut down give a server five minutes** instead of 30 seconds. After 30 seconds the page shows how long
+  it has waited, with **Force restart** or **Force off**. Nothing is forced otherwise. A server that shuts down later is
+  still started again if it does so within an hour. Suspending, deleting and rebuilding don't wait. In the API, `kill`
+  and `reset` are accepted meanwhile, and a server's state has `pending_power_action.waited_seconds` and
+  `last_power_action.timed_out`.
+- **A rebuild downloads the operating system before it deletes the old one.** If the download fails, the server goes on
+  as it was.
+- **A new password or SSH key applies at once on a running Linux server**, through its guest agent, as on Windows.
+  Without an agent that answers, it still applies at the next restart.
+- **One password rule for servers.** Creating, rebuilding and changing a password all ask for 8 characters with an
+  uppercase letter, a lowercase letter, a number and a symbol. Any symbol on a US keyboard works.
+- **A new email address has to be confirmed.** The old one stays until the link sent to the new one is opened, and gets
+  a notice then. A panel that can't send mail asks for the address twice.
+- **A running backup can't be deleted**, as Proxmox would go on with it. The API answers 409 with `backup_in_progress`.
+  Deleting its server stops the backup first. Deleted backups count toward the limit on how often a server can be backed
+  up.
+- **`convoy up` and `convoy restart` say how it went.** They wait until the panel answers, then print its URL, or why it
+  didn't start or has no certificate. When `CONVOY_VERSION` was changed, `convoy up` says to run `convoy upgrade`, which
+  makes a backup first.
+- **`convoy upgrade` checks for 1 GB of free disk space** before it stops anything, refuses an older release, and names
+  an image that doesn't exist. Once the new release runs, it deletes the images of releases older than the previous one.
+- **Other `convoy` commands.** `convoy ps` fits a terminal and lists stopped services. `convoy logs web --errors` prints
+  only the errors, and they stay in the log for longer. `convoy help <command>` explains each command. With your own
+  database, `convoy backup` saves the panel's key and says the database isn't in it. `convoy artisan users:create` holds
+  passwords to the panel's rules and makes one up when you leave it out.
+- **"Committed" is now "Allocated"**, for storage and memory. The storage lists say when more is allocated than the
+  storage holds, such as "2.2× its size". The Used bar turns yellow at 85% and red at 95%.
+- **Enrolling a node or relay again no longer disconnects it.** The old secret works until Anchor has checked in with
+  the new one. An Add node command refuses a host that is a node already, and says how to enroll it again.
+- **A new address block has its addresses right away.** Generate addresses is only needed for blocks added before. A
+  block can't overlap another one on the same nodes, but private ranges may repeat on a different bridge or VLAN. A node
+  can be detached from a pool while its servers use it, and they keep their addresses.
+- **A mounted ISO is ejected before a migration.** It kept the server off on its new node or had Proxmox refuse the
+  migration. The dialog says so.
+- **An extra disk gets the system disk's settings.** Space freed in it goes back to the storage, and it is qcow2 on
+  directory and NFS storages. Existing disks stay as they are.
+- **Bandwidth starts over at the time its month ends**, also after the panel was down that day.
+- **Operating systems that can't be installed aren't offered.** One that needs a bigger disk is listed with the size it
+  needs.
+- **A VM without a network card can be imported** once its addresses are removed. The list says how many containers
+  there are, which Convoy doesn't import.
+- **Schedules show when they run in your own time.** They still run in UTC, which is shown next to it.
+- **A phone's server page starts with the address and three large buttons**: Console, Restart and Shut down, or Restart,
+  Shut down and Suspend for staff.
+- **A confirmation stays open until the action is done**, and shows the reason if it fails. A half-filled form asks
+  before it closes, and so does leaving New server or a preset. The steps of New server are pages, so Back goes to the
+  previous step.
+- **The servers list keeps itself up to date**, every 5 seconds while a server is being built, migrated, restored or
+  deleted, and every 30 seconds otherwise.
+- **Pages change faster and stay in place.** They fade in 0.15 seconds instead of sliding, and a thin line at the top
+  shows that a slow one is coming. Back returns to where the list was scrolled. Graphs stay while another range loads.
+- **Lists sort names the way people read them**: `web-2` before `web-10`.
+- **Some things have a new name.** FQDN is Address, which takes an IP address or a name and is checked when you save it.
+  "Load balancer" on a node's Storages page is Backup order, "Kill" is "Force off", and address pools are pools
+  everywhere. The Bandwidth graph is Network and shows the current speed. The admin area says "customer" where it also
+  said "client". The API keeps its names for these.
+- **Storage lists a mounted ISO with the server's drives**, with Eject in its row, and drives have readable names such
+  as "Disk (8 GiB)". Specifications list every disk, and the API returns `disk_sizes` on a single server.
+- **Numbers on the dashboard open their lists**, and Delete moved from a node's page to the end of its Settings. The
+  servers list and the API filter by `ready`, `waiting`, `installing`, `restoring`, `migrating` and `deleting` as well.
+  Storages on the same disk count once.
+- **Smaller changes.** Notices are one line with an amber dot instead of a yellow box. Copying a value shows a tick
+  instead of a message. Form errors are short, such as `Required`. Save changes is off until something has changed.
+  Buttons, links and fields are easier to tap. Sizes on the storage forms are in GiB. An admin without servers lands in
+  the admin console after signing in. Changing a user over the API takes only the fields that change. A backup's
+  `progress` is null once it has ended.
+
+### Removed
+
+- **The font that emails loaded from Google.** They use the reader's own fonts.
+- **API addresses without a version, camelCase names and ISO uploads in one request.** See the breaking changes above.
 
 ### Fixed
 
-- Sorting servers by name did nothing but drop the newest-first order.
-- The nodes list and a customer's server list had no set order, so a row could move between pages.
-- Deleting a firewall policy left its security group in Proxmox.
+- **The backup order of a node's storages wasn't used.** It was saved, but backups went to whichever storage came first
+  in the database. A storage that's off in Proxmox, can't be reached, or has no room for a backup like the server's last
+  one is skipped.
+- **Uploaded ISOs and images never reached a node** on an install with Docker. The node got the panel's page instead of
+  the file, and the mount or the build failed with "checksum mismatch". When a download fails now, the error says what
+  the node got.
+- **A restore could end as if nothing had happened while Proxmox still overwrote the server**, when the node answered
+  too late or the panel lost its queue. The server could then start with the backup's addresses and plan. Convoy now
+  asks the node whether the restore started and keeps the server closed until it says so. Lost restores are picked up
+  again within five minutes, and one that's given up after a day leaves the server flagged.
+- **A node that left its cluster lost its shared storages**, and their servers and backups with them.
+- **Importing a VM cut off its traffic.** Turning on its Proxmox firewall put the default Drop policy into effect.
+- **New servers could get an address that a VM outside Convoy uses**, for example one made after the backup a panel was
+  restored from.
+- **Backups that take over six hours were marked as failed** while Proxmox was still making them, and later their record
+  was deleted but not their file. Updating puts such backups right.
+- **Backup schedules at the limit.** One that keeps a single backup deleted it before the new one existed. The old one
+  now goes after the new one has succeeded, so the server is one over its limit until then. A run also failed when
+  deleting the oldest backup took over 15 seconds.
+- **"Backup deleted" when Proxmox had refused**, for a protected backup or a file it can't delete. Convoy now waits for
+  the answer, shows the reason and keeps the backup.
+- **A backup to a storage that can't be reached said "Timed out".** It now says so and names the storage for
+  administrators. The API's error code is `storage_unreachable`.
+- **A migration or backup whose background job was lost blocked the server for a day.** The migration is undone after 15
+  minutes. The backup is followed again within 5, and no longer ends as failed when its archive is good.
+- **A migration cut off during the export left the server down and locked**, for example when the node ran out of
+  memory. The VM is now unlocked and the export made again. If the migration still fails, the server ends up as it was
+  before. This works with older Anchor versions too, unless a backup has also locked another VM on the node. The server
+  then runs again, and its page says how to unlock it.
+- **A migration that stopped after the old VM was deleted ended as failed**, with the server still pointing at the old
+  node. It's now finished on the new one.
+- **The old VM could start with its node during a migration** and run beside the copy.
+- **A full disk or a lost connection could leave the panel down.** Redis refused its own file after the disk had been
+  full. `convoy up` now cuts out only the damaged bytes. An upgrade whose terminal closed left the worker and scheduler
+  stopped. It now goes on, or starts them again, and what it did is in `backups/upgrade-<time>.log`.
+- **The panel says why it's down.** With the database or Redis unreachable, every page was "500 Server Error". It now
+  names the service and the commands to check it, and `/up` fails, so uptime monitors notice. It also says why it
+  doesn't start when `DB_PASSWORD` was changed only in `.env`, or `APP_KEY` isn't the one the database was encrypted
+  with.
+- **A backup of the panel is complete or it isn't there.** Two at once could write to the same file, and a cut-off one
+  kept its name. Only one command changes the install at a time, each dump is checked, and a missing panel key is an
+  error.
+- **A new server could go to the wrong owner.** Pressing Enter in the Owner field before the search had finished took
+  the first user of the list before it.
+- **A firewall policy that changed while a node was offline for more than a few minutes was never applied there.**
+  Deleting a policy left its security group in Proxmox, and a migration left the old node's policies on the server.
+- **An ejected ISO started again.** Ejecting only took effect at the next restart from the panel. It now empties the
+  drive at once. The first mount of an ISO that the node was still downloading failed, one deleted from the library
+  couldn't be ejected, and a link that answers with a web page was taken for an ISO.
+- **The next power command was refused for a minute** unless somebody had the server's page open. It's now accepted as
+  soon as the one before has ended.
+- **Lists and the API showed an old power state for up to a minute** after a power command, an install, a restore, a
+  suspension or a migration. A server showed as running during a backup although it was off, and servers on a node that
+  doesn't answer said Running. Their `power_state` is null now.
+- **Installs, rebuilds and deletions** ended as failed when the node was away for a few seconds, and now wait up to 15
+  minutes. One whose jobs were lost never ended, a second install could be started while the first was running, and a
+  deletion that Proxmox refused kept trying for hours. Deleting a server no longer fails because of an offline storage
+  it doesn't use.
+- **Problems on a node were reported as a 500.** A server that is busy or has no virtual machine is a 409 now, a node
+  that can't be reached a 503, and anything else Proxmox refuses a 502. Values that a concurrent request took are a 422
+  on their field.
+- **Build & limits accepted values the server can't start with**: more vCPUs than the node has, or less than 128 MiB of
+  memory. A new speed limit or bandwidth quota took up to 10 minutes to apply.
+- **Searching any list for a number, such as `109`, replaced the panel with an error page.**
+- **A blank page after an upgrade.** From this release on, a tab that was open during an upgrade reloads once, at the
+  page you clicked. A request for an old script gets a 404 instead of the panel's page, which browsers and proxies then
+  cached for a year.
+- **The sign-in page opened although you were signed in**, when the panel was restarting or a request was lost.
+- **A console that was open while its server got suspended said Reconnecting.** It now says why it's closed, and opens
+  again when that's over. One that was opened during a restart gave up, and waits for the server now.
+- **The installer finishes what it started.** Running it again after an interruption goes on with the same settings. It
+  prints the administrator's password before it waits for the certificate, and says when the registry can't be reached.
+- **The API reference described many answers wrong.** Lists of objects, maps and 201 answers now match, and lists name
+  their filters and sorts. API requests without an `Accept` header got a redirect for a validation error, and get JSON
+  now.
+- **The signing secret of the first webhook you added disappeared** before you could copy it. The webhook for a finished
+  or failed install reported the server as still installing.
+- **Why a node can't be reached** was explained wrong or not at all when Anchor wasn't running, a clock was wrong, a
+  certificate had expired or Proxmox refused Anchor's API token. A node whose name stops resolving is reached at its
+  last address. The connectivity check now fails the console paths that a proxy or the browser blocks.
+- **Lists with many nodes or servers were slow**, with up to four queries for each row. The Storages page waited for
+  every node and stayed empty when one storage hung.
+- **Overview marked a private address as Primary**, though nobody can connect to it from the internet. It says Private
+  now, and lists the public address and port of each port forward to copy.
+- **Mail settings.** A failed test names the encryption to pick or what the mail server said, and picking an encryption
+  fills in its usual port. Mail couldn't be turned off with the port left blank, and a changed password left a failed
+  job on a panel without a mail server.
+- **Firewall policies and rules took ports, addresses and protocols that Proxmox refuses.** The form now says which part
+  is wrong, for customers too.
+- **Smaller fixes for migrations.** One could overwrite a restore or rebuild that was started at the same moment. One
+  inside a cluster was called failed after six hours while Proxmox was still copying, and can take a day now. A new
+  server could get the VMID of a migration's copy. On Proxmox VE 9.3, a taken VMID ended a migration instead of the next
+  one being tried. An Anchor that restarts while it copies no longer ends it. Whether the destination trusts the
+  source's certificate is checked before the server is stopped. A refusal over a VLAN says so. The API took the node
+  the server is already on, stopped the server and failed, and answers 422 now.
+- **Smaller fixes for backups and storage.** A backup can be restored when the server's VM is gone from its node. A
+  restore says that a backup is gone or its key is missing before the server is shut down. A backup that failed with a
+  long message stayed at "In progress". API tokens get the reason why a backup failed. The quota on a schedule counted
+  backups twice, and the storage menus showed too much free space.
+- **Smaller fixes for lists.** Sorting servers by name did nothing but drop the newest-first order. The nodes list and a
+  customer's server list had no set order, so a row could move between pages. A page past the end of a list shows the
+  last page instead of nothing.
+- **Smaller fixes for nodes and pools.** A node that enrolled again didn't get its port forwards back until one changed.
+  The Relays page didn't count the nodes that use the default relay, which can't be deleted while they do. Moving a
+  block's gateway left the new one free to hand out. A server that found no free address didn't say which pools were
+  full. The dashboard counts addresses as IPAM does. Errors under `/api/anchor` were an HTML page, so `anchor enroll`
+  couldn't print them.
+- **Smaller fixes for servers.** Unsuspending an account started a server that was being migrated. Deleting a server
+  during its first install could leave a VM on the node. An administrator couldn't change the hostname of a server
+  without an operating system. An error from Proxmox about a setting now says which one. People who may not reinstall
+  saw the install form. A backup schedule changed with only a `time` in the API answered 200 and did nothing, and is
+  refused now.
+- **Smaller fixes for forms.** The first match in a picker wasn't selected when results came in after the last key, so
+  Enter did nothing. Buttons were cut off on tablets and narrow phones, most of all in German. When the panel refused a
+  new server, the reason was in a message that went away. A preset could be saved with a limit switched on and no number
+  in it. The identity check offered a passkey to accounts that have none. A phone's keyboard covered the lower fields of
+  a sheet. Checkboxes in a sheet didn't react to a mouse in a narrow window. Errors in a new image version weren't shown
+  next to their field, and importing one image blocked the others.
+- **Smaller fixes for the look.** The dark theme no longer opens with a white flash. Dialogs and pages don't jump while
+  their content loads. A long name or many tags don't push the other columns out of a list. Each tab of a server, node
+  or user has its own title. Numbers and sizes are written the way the chosen language does it, and a few texts that
+  were still English are translated. Row menus, checkboxes and graphs have names for screen readers.
+- **Documentation.** The docs now cover moving the panel to another domain, what to do after restoring a backup, nodes
+  that only have an IPv6 address, and how to free a server whose background job was lost. `BACKUP_PRUNE_AGE` is in
+  minutes, not days.
 
 ## v6.0.0-alpha.8
 
