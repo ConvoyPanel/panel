@@ -68,7 +68,8 @@ class FiltersServerWildcard implements Filter
      */
     public function paginate(LengthAwarePaginator $servers, Request $request): array
     {
-        $term = trim(SearchTerm::from($request->input('filter.*')));
+        // Not `filter.*`, which is the value of every filter.
+        $term = trim(SearchTerm::from($request->input('filter')['*'] ?? null));
 
         $matches = $term === '' ? [] : $this->matches($servers->items(), $term);
         $page = PaginationMeta::paginate($servers, ServerData::class);
