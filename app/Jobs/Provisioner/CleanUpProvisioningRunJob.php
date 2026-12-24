@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Provisioner;
 
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\ProvisioningRun;
 use App\Services\Provisioners\ProvisioningService;
 use Illuminate\Bus\Queueable;
@@ -37,6 +38,12 @@ class CleanUpProvisioningRunJob implements ShouldBeUnique, ShouldQueue
     public function uniqueId(): string
     {
         return (string) $this->runId;
+    }
+
+    /** @return list<object> */
+    public function middleware(): array
+    {
+        return [new SkipWhileNodeChangesPaused];
     }
 
     public function handle(ProvisioningService $service): void

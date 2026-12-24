@@ -10,6 +10,7 @@ use App\Enums\Server\SuspensionAction;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
+use App\Services\Nodes\NodeChangePause;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Traits\HandlesProxmoxErrors;
@@ -25,6 +26,7 @@ class ServerSuspensionService
         private ProxmoxServerClient $serverClient,
         private ConsoleCloser $consoles,
         private GuestIdentityService $identity,
+        private NodeChangePause $pause,
     ) {}
 
     /**
@@ -139,6 +141,13 @@ class ServerSuspensionService
         try {
             $this->identity->assertNotReplaced($server);
         } catch (GuestIdentityException) {
+            return;
+        }
+
+        // What comparing a restored backup leads to: the server was unsuspended after the backup
+        // was made, so it runs already. One that has to be started waits until the pause ends.
+        if ($this->pause->isActive()
+            && $this->serverClient->setServer($server)->getState()->powerState === PowerState::RUNNING) {
             return;
         }
 

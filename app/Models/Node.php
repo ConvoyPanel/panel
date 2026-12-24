@@ -12,6 +12,7 @@ use App\Enums\Node\Storage\StorageContentType;
 use App\Models\Concerns\AnchorInstallation;
 use App\Services\Nodes\NodeAddressMemory;
 use App\Services\Nodes\NodeCertificateTrust;
+use App\Services\Nodes\NodeChangePause;
 use App\Services\Nodes\NodeReachability;
 use App\Services\Proxmox\ProxmoxClient;
 use App\Support\Anchor\AnchorProtocol;
@@ -404,12 +405,14 @@ class Node extends Model
      * The client for every call the panel makes to this node, whether Anchor
      * answers it or forwards it to Proxmox. {@see NodeReachability} refuses
      * the call in a web request when the node isn't answering, with a
-     * NodeDownException.
+     * NodeDownException, and {@see NodeChangePause} one that changes something
+     * while changes are paused, with a NodeChangesPausedException.
      */
     public function anchorHttp(): PendingRequest
     {
         return Http::withOptions($this->anchorHttpOptions())
             ->connectTimeout(config('convoy.guzzle.connect_timeout'))
+            ->withMiddleware(app(NodeChangePause::class)->middleware())
             ->withMiddleware(app(NodeReachability::class)->middleware($this))
             ->withMiddleware(app(NodeAddressMemory::class)->middleware($this))
             ->withMiddleware(app(NodeCertificateTrust::class)->middleware($this));

@@ -35,6 +35,8 @@ fake_psql() {
             to="$(sed -E 's/.*RENAME TO "([^"]+)".*/\1/' <<<"$sql")"
             [[ -e "$FAKE/db/$name" && ! -e "$FAKE/db/$to" ]] || return 1
             mv "$FAKE/db/$name" "$FAKE/db/$to" ;;
+        "INSERT INTO settings"*) grep -o "{.*}" <<<"$sql" > "$FAKE/paused-$database" ;;
+        *"FROM settings"*) [[ ! -e "$FAKE/live-paused" ]] && echo 0 || echo 1 ;;
         *to_regclass*) if grep -q 'CREATE TABLE users' "$FAKE/db/$database"; then echo t; else echo f; fi ;;
         *"count(*) FROM nodes"*) cat "$FAKE/nodes" 2>/dev/null || echo 2 ;;
     esac
@@ -59,8 +61,19 @@ expect "with everything running again" "running running running " "$(states)"
 expect "after a stop of the panel, the worker and the scheduler" "stop web worker scheduler;up -d redis;up -d --remove-orphans;" "$(changed)"
 expect_part "Redis is cleared" "redis-cli FLUSHALL" "$(cat "$CALLS")"
 expect_part "it says how to go back" "'convoy restore --undo' puts it back" "$OUT"
+expect "the restored panel starts with changes to nodes paused, and knows how old its data is" \
+    '"backup_made_at": "2026-12-21T03:00:00Z"' "$(grep -o '"backup_made_at.*Z"' "$FAKE/paused-convoy_restoring")"
+expect_part "it says what ends that" "compare the servers and press Continue" "$OUT"
+touch "$FAKE/live-paused"
 run restore --undo --yes
 expect "which works" "0 convoy=-- tuesday convoy_before_restore=-- monday " "$STATUS $(databases)"
+expect "without a pause, as nothing has changed on the nodes since" "no 0" \
+    "$([[ -e "$FAKE/paused-convoy_before_restore" ]] && echo yes || echo no) $(grep -c Continue <<<"$OUT")"
+rm -f "${FAKE:?}/live-paused"
+run restore --undo --yes
+expect "undoing it after Continue pauses them again" "yes 1" \
+    "$([[ -e "$FAKE/paused-convoy_before_restore" ]] && echo yes || echo no) $(grep -c 'press Continue' <<<"$OUT")"
+run restore --undo --yes
 run restore "$backup" --yes
 expect "and restoring twice keeps the newest one" "0 convoy=-- monday convoy_before_restore=-- tuesday " "$STATUS $(databases)"
 

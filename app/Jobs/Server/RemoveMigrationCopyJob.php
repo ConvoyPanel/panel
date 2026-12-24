@@ -86,6 +86,19 @@ class RemoveMigrationCopyJob implements ShouldQueue
             ));
         }
 
+        // A panel restored from a backup made during the move knows nothing of how it ended. The
+        // copy is then the server's only VM.
+        if ($identity->identify($server) !== VmidOwner::THIS_SERVER) {
+            Log::error('Left the copy of an undone migration alone, because the server has no VM on its own node.', [
+                'transfer' => $transfer->id,
+                'server' => $server->id,
+                'node' => $node->name,
+                'vmid' => $transfer->destination_vmid,
+            ]);
+
+            return;
+        }
+
         $upid = $client->destroyGuest($node, $transfer->destination_vmid);
         $task = $upid === null ? null : $tasks->await($node, $upid);
         $reason = $task === null ? null : $tasks->failureReason($task);

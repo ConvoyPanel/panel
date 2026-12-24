@@ -35,6 +35,8 @@ final class AdminPermissions
         'storages' => 'nodes',
         'clusters' => 'nodes',
         'servers' => 'servers',
+        // The pause after a restore, and what it's for: comparing the servers.
+        'node-changes' => 'servers',
         'server-presets' => 'servers',
         'backups' => 'servers',
         // A policy decides what happens to servers, on every node it covers.
@@ -70,6 +72,9 @@ final class AdminPermissions
         'POST servers/*/power' => AdminPermission::SERVERS_POWER,
         'POST users/*/generate-sso-token' => AdminPermission::USERS_IMPERSONATE,
     ];
+
+    /** Segments no token reaches (`DenyApiTokenAccess`), so a token can't lack an ability for them. */
+    private const SESSION_ONLY = ['node-changes'];
 
     /** The prefixes the admin route file is mounted under. */
     private const PREFIXES = ['api/admin/', 'api/application/'];
@@ -129,7 +134,7 @@ final class AdminPermissions
      */
     public static function grantedByToken(array $abilities, AdminPermission $permission): bool
     {
-        $segments = self::segmentsFor($permission);
+        $segments = array_diff(self::segmentsFor($permission), self::SESSION_ONLY);
         $action = str_ends_with($permission->value, '.read') ? 'read' : 'write';
 
         foreach ($segments as $segment) {

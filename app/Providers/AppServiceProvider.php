@@ -15,6 +15,7 @@ use App\Services\Auth\OAuthAuthenticationService;
 use App\Services\Auth\OAuthConfigurator;
 use App\Services\Mail\MailConfigurator;
 use App\Services\Mail\MailLogoComposer;
+use App\Services\Nodes\NodeChangePause;
 use App\Services\Nodes\NodeReachability;
 use App\Services\Servers\ConsoleCloser;
 use App\Support\Api\TokenRequest;
@@ -66,6 +67,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Every client of one request or job has to share it.
         $this->app->scoped(NodeReachability::class);
+
+        // Read from the database once per request or job.
+        $this->app->scoped(NodeChangePause::class);
     }
 
     /**

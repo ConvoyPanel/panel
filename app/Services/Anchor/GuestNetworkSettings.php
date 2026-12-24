@@ -4,6 +4,7 @@ namespace App\Services\Anchor;
 
 use App\Models\NetworkInterface;
 use App\Models\Node;
+use App\Services\Nodes\NodeChangePause;
 
 /**
  * What an agent keeps the servers on its bridges from reaching, as a heartbeat
@@ -17,15 +18,19 @@ class GuestNetworkSettings
     /** The agent refuses a longer list. */
     private const MAX_NETWORKS = 256;
 
+    public function __construct(private NodeChangePause $pause) {}
+
     /**
-     * Null when there is nothing to say: the agent can't do it, or nothing is
-     * blocked and it doesn't report blocks from before.
+     * Null when there is nothing to say: the agent can't do it, nothing is
+     * blocked and it doesn't report blocks from before, or changes to nodes
+     * are paused.
      *
      * @return array{revision: string, networks: list<array{bridge: string, block_node: bool, block_tailscale: bool}>}|null
      */
     public function for(Node $node): ?array
     {
-        if (! $node->anchorCan(self::CAPABILITY)) {
+        // The agent leaves its networks as they are.
+        if (! $node->anchorCan(self::CAPABILITY) || $this->pause->isActive()) {
             return null;
         }
 

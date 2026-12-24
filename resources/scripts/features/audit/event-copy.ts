@@ -530,6 +530,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'admin.node.storage-created': { sentence: msg`${actor} added a storage` },
     'admin.node.storage-updated': { sentence: msg`${actor} updated a storage` },
     'admin.node.storage-deleted': { sentence: msg`${actor} removed a storage` },
+    'admin.node-changes.resumed': {
+        sentence: msg`${actor} let Convoy change nodes again after a restore`,
+        detail: () => null,
+    },
     'admin.cluster.unflagged': {
         sentence: msg`${actor} confirmed a cluster's members`,
         detail: defaultDetail,

@@ -14,6 +14,7 @@ use App\Http\Requests\Admin\Servers\ImportGuestRequest;
 use App\Jobs\Server\FinishGuestImportJob;
 use App\Jobs\Server\SyncServerProxmoxTagsJob;
 use App\Models\Node;
+use App\Services\Nodes\NodeChangePause;
 use App\Services\Servers\GuestImportService;
 use Illuminate\Validation\ValidationException;
 
@@ -26,6 +27,7 @@ class GuestImportController
     public function __construct(
         private GuestImportService $import,
         private ImportGuestAction $action,
+        private NodeChangePause $pause,
     ) {}
 
     public function index(): ImportableGuestListData
@@ -48,9 +50,14 @@ class GuestImportController
         $result = $this->action->execute($node, $vmid, $request->validated());
         $server = $result['server'];
 
-        FinishGuestImportJob::dispatch($server, $result['removedInterfaces']);
-        if ($server->tags !== []) {
-            SyncServerProxmoxTagsJob::dispatch($server->id);
+        if ($this->pause->isActive()) {
+            // The VM is left alone until the pause ends. Then its tags are copied too.
+            $this->pause->deferImport($server, $result['removedInterfaces']);
+        } else {
+            FinishGuestImportJob::dispatch($server, $result['removedInterfaces']);
+            if ($server->tags !== []) {
+                SyncServerProxmoxTagsJob::dispatch($server->id);
+            }
         }
 
         Audit::record(
