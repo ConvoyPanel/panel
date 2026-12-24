@@ -1,8 +1,8 @@
 import { formatBytes } from '@/features/servers/storage/api.ts'
 import { cn } from '@/utils'
 import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
-import { Trans, useLingui } from '@lingui/react/macro'
+import { msg, plural } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconLock } from '@tabler/icons-react'
 import { useState } from 'react'
 
@@ -164,6 +164,7 @@ const GuestStep = ({
 
     const guests = data?.guests ?? []
     const unreachable = data?.unreachable ?? []
+    const containerCount = data?.containerCount ?? 0
     const shown = guests.filter(guest => matches(guest, query))
     const picked = guests.find(guest => guestKey(guest) === selected)
     const pickedName = picked && guestName(picked)
@@ -179,7 +180,14 @@ const GuestStep = ({
                     <SimpleEmptyState
                         illustration={'server'}
                         title={t`No guests to import`}
-                        description={t`Every VM on your nodes is already a server in Convoy.`}
+                        description={
+                            containerCount > 0
+                                ? plural(containerCount, {
+                                      one: "Every VM on your nodes is already a server in Convoy. # container isn't listed: Convoy imports virtual machines only.",
+                                      other: "Every VM on your nodes is already a server in Convoy. # containers aren't listed: Convoy imports virtual machines only.",
+                                  })
+                                : t`Every VM on your nodes is already a server in Convoy.`
+                        }
                     />
                 </CardContent>
             </Card>
@@ -320,6 +328,23 @@ const GuestStep = ({
                             </Button>
                         </div>
                     ))}
+                    {containerCount > 0 && (
+                        <p
+                            className={
+                                'text-hint text-muted-foreground px-4 py-3 shadow-[inset_0_1px_0_var(--hairline)]'
+                            }
+                        >
+                            <Plural
+                                value={containerCount}
+                                one={
+                                    "# container isn't listed. Convoy imports virtual machines only."
+                                }
+                                other={
+                                    "# containers aren't listed. Convoy imports virtual machines only."
+                                }
+                            />
+                        </p>
+                    )}
                 </CardContent>
             </Card>
 

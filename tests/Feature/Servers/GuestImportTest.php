@@ -114,6 +114,26 @@ it('lists guests Convoy does not own, and not templates', function () {
         ->and($list->unreachable)->toBe([]);
 });
 
+it('counts the containers it does not list', function () {
+    fakeImportReads([
+        importGuest(101, 'pve1'),
+        importGuest(102, 'pve1', ['type' => 'lxc', 'id' => 'lxc/102']),
+    ]);
+
+    $list = $this->service->importable();
+
+    expect(collect($list->guests)->pluck('vmid')->all())->toBe([101])
+        ->and($list->containerCount)->toBe(1);
+});
+
+it('refuses a hostname that is not one', function () {
+    fakeImportReads([importGuest(101, 'pve1')]);
+
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/import/guests/{$this->node->id}/101", ($this->input)(['hostname' => 'web 01!']))
+        ->assertJsonValidationErrors('hostname');
+});
+
 it('says which node it could not ask', function () {
     Http::fake(['*/cluster/resources' => Http::response('nope', 500)]);
 
@@ -327,6 +347,27 @@ it('wants every NIC past net0 confirmed for removal', function () {
     $result = $this->action->execute($this->node, 101, ($this->input)(['remove_interfaces' => ['net1']]));
 
     expect($result['removedInterfaces'])->toBe(['net1']);
+});
+
+it('imports a guest without a network card, without its address', function () {
+    $config = serverConfigFixture();
+    unset($config['data']['net0']);
+    Http::fake([
+        '*/cluster/resources' => Http::response(['data' => [importGuest(101, 'pve1')]]),
+        '*/config' => Http::response($config),
+        '*' => Http::response(['data' => []]),
+    ]);
+
+    expect($this->service->preview($this->node, 101)->bridge)->toBeNull()
+        // There is no bridge that would lead to it.
+        ->and(fn () => $this->action->execute($this->node, 101, ($this->input)()))->toThrow(ValidationException::class);
+
+    $server = $this->action->execute($this->node, 101, ($this->input)([
+        'addresses' => [['ip' => '1.1.1.2', 'decision' => 'remove']],
+    ]))['server'];
+
+    expect($server->network_interface_id)->toBeNull()
+        ->and($server->addresses()->count())->toBe(0);
 });
 
 it('wants the bridge in Convoy before it imports', function () {

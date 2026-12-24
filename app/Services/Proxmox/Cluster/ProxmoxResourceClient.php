@@ -32,6 +32,24 @@ class ProxmoxResourceClient extends ProxmoxClient
     }
 
     /**
+     * The virtual machines and how many containers there are next to them, from one request.
+     *
+     * @return array{0: Collection<int, ServerResourceData>, 1: int}
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getGuests(): array
+    {
+        $resources = collect($this->fetchResources())->groupBy(fn (array $resource) => Arr::get($resource, 'type'));
+
+        return [
+            ServerResourceData::collect($resources->get('qemu', collect())->all(), Collection::class),
+            $resources->get('lxc', collect())->count(),
+        ];
+    }
+
+    /**
      * Decode the host and guest rows from one request for the scheduled poller.
      *
      * @throws RequestException

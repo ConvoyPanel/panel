@@ -160,7 +160,9 @@ const ReviewStep = ({
             </ReviewCard>
 
             <ReviewCard title={t`Network`} step={NETWORK} onEdit={onEdit}>
-                <CardDetail label={t`Bridge`}>{preview.bridge}</CardDetail>
+                <CardDetail label={t`Bridge`}>
+                    {preview.bridge ?? t`None`}
+                </CardDetail>
                 <CardDetail label={'VLAN'}>
                     {preview.vlanTag ?? t`None`}
                 </CardDetail>

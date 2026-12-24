@@ -97,8 +97,11 @@ export const isAddressSettled = (
     (address.verdict === 'ambiguous' &&
         pickedBlock(address, decisions) !== null)
 
+/** The guest has no network card. It can be imported once its addresses are removed. */
+export const hasNoBridge = (preview: ImportPreview) => preview.bridge === null
+
 export const isBridgeSettled = (preview: ImportPreview) =>
-    preview.networkInterfaceId !== null
+    preview.networkInterfaceId !== null || hasNoBridge(preview)
 
 export const isVlanSettled = (preview: ImportPreview) =>
     preview.vlanTag === null || preview.isInterfaceVlanAware

@@ -49,10 +49,11 @@ interface Props {
 const CheckRow = ({ settled, label, children, detail, actions }: Props) => (
     <div
         className={
-            'flex min-h-13 items-center justify-between gap-4 py-2 pr-3 pl-4'
+            'flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 pr-3 pl-4'
         }
     >
-        <span className={'flex min-w-0 flex-col gap-0.5'}>
+        {/* The buttons go under a value they'd leave too little room for. */}
+        <span className={'flex min-w-0 grow basis-60 flex-col gap-0.5'}>
             <span className={'flex min-w-0 items-center gap-2.5'}>
                 <span className={'grid w-4 shrink-0 place-items-center'}>
                     {settled ? <SettledMark /> : <OpenMark />}
@@ -84,7 +85,7 @@ const CheckRow = ({ settled, label, children, detail, actions }: Props) => (
             )}
         </span>
         {actions && (
-            <span className={'flex shrink-0 flex-wrap justify-end gap-2'}>
+            <span className={'ml-6.5 flex flex-wrap gap-2 sm:ml-0'}>
                 {actions}
             </span>
         )}

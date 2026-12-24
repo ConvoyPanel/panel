@@ -69,6 +69,7 @@ class GuestImportService
         $guests = [];
         $failures = [];
         $answered = [];
+        $containerCount = 0;
 
         foreach ($nodes as $node) {
             $scope = $node->cluster_id !== null && ! $node->cluster->isStandalone()
@@ -80,7 +81,7 @@ class GuestImportService
             }
 
             try {
-                $observed = $this->resources->setNode($node)->getResources();
+                [$observed, $containers] = $this->resources->setNode($node)->getGuests();
             } catch (RequestException|ConnectionException $e) {
                 // Kept against the scope: a cluster whose first member is down
                 // but whose second answers is fully covered.
@@ -95,6 +96,7 @@ class GuestImportService
 
             $answered[$scope] = true;
             unset($failures[$scope]);
+            $containerCount += $containers;
             $guests = array_merge($guests, $this->unowned($observed, $nodes));
         }
 
@@ -106,6 +108,7 @@ class GuestImportService
         return new ImportableGuestListData(
             guests: $guests,
             unreachable: array_values($failures),
+            containerCount: $containerCount,
         );
     }
 

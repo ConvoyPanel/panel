@@ -45,6 +45,7 @@ const getImportableGuests = async (): Promise<ImportableGuestList> => {
     return {
         guests: unwrap<ImportableGuest>(data.guests),
         unreachable: unwrap<UnreachableScope>(data.unreachable),
+        containerCount: data.containerCount ?? 0,
     }
 }
 
@@ -212,13 +213,15 @@ export const describeOpenAddress = (
             return t`In ${blocks}`
         }
         case 'outside':
-            return t`Not in any block`
+            return bridge
+                ? t`Not in any block`
+                : t`Remove it to import the guest without a network`
         case 'unreachable': {
             const pool = isolate(address.pool?.name ?? '')
 
             return bridge
                 ? t`In ${block}, but ${pool} isn't attached to ${bridge}`
-                : t`In ${block}, but ${pool} isn't attached to the bridge`
+                : t`Remove it to import the guest without a network`
         }
         case 'conflict': {
             if (!address.holder) return t`Assigned to another server`

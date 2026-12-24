@@ -356,7 +356,7 @@ const ImportServerPage = () => {
                             guest={guest}
                             networkSummary={
                                 settled && done.has(NETWORK)
-                                    ? `${preview!.bridge} · ${addressCount(kept)}`
+                                    ? `${preview!.bridge ?? t`No network`} · ${addressCount(kept)}`
                                     : null
                             }
                             current={step}

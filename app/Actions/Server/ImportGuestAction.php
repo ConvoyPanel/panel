@@ -97,7 +97,7 @@ class ImportGuestAction
                 'uuid_short' => substr($uuid, 0, 8),
                 'user_id' => $input['user_id'],
                 'node_id' => $node->id,
-                'network_interface_id' => $interface->id,
+                'network_interface_id' => $interface?->id,
                 'storage_id' => $boot?->storageId,
                 'vmid' => $vmid,
                 'hostname' => $input['hostname'],
@@ -162,18 +162,21 @@ class ImportGuestAction
     /**
      * The bridge as Convoy knows it. Verdicts are scoped to it, so an import
      * can't go ahead without it, and a tag Convoy would strip has to be kept.
+     * Null for a guest without a network card, which has none to judge by.
      *
      * @throws ValidationException
      */
-    private function interface(GuestImportPreviewData $preview): NetworkInterface
+    private function interface(GuestImportPreviewData $preview): ?NetworkInterface
     {
+        if ($preview->bridge === null) {
+            return null;
+        }
+
         $interface = $preview->networkInterfaceId === null ? null : NetworkInterface::find($preview->networkInterfaceId);
 
         if ($interface === null) {
             throw ValidationException::withMessages([
-                'network_interface' => $preview->bridge === null
-                    ? __('Add the bridge to :node first.', ['node' => $preview->nodeName])
-                    : __('Add :bridge to :node first.', ['bridge' => $preview->bridge, 'node' => $preview->nodeName]),
+                'network_interface' => __('Add :bridge to :node first.', ['bridge' => $preview->bridge, 'node' => $preview->nodeName]),
             ]);
         }
 
@@ -196,7 +199,7 @@ class ImportGuestAction
      *
      * @throws ValidationException
      */
-    private function claims(GuestImportPreviewData $preview, NetworkInterface $interface, array $decisions): array
+    private function claims(GuestImportPreviewData $preview, ?NetworkInterface $interface, array $decisions): array
     {
         $byIp = collect($decisions)->keyBy('ip');
         $observed = collect($preview->addresses)->pluck('ip');
@@ -239,7 +242,7 @@ class ImportGuestAction
         return $claims;
     }
 
-    private function claimableBlock(NetworkInterface $interface, ImportAddressData $address, ?int $chosen): ?AddressBlock
+    private function claimableBlock(?NetworkInterface $interface, ImportAddressData $address, ?int $chosen): ?AddressBlock
     {
         if ($address->verdict === AddressImportVerdict::Ambiguous) {
             $candidates = collect($address->candidates)->pluck('id');

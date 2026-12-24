@@ -38,6 +38,7 @@ import {
 } from '../api'
 import {
     type Decisions,
+    hasNoBridge,
     isAddressSettled,
     isBridgeSettled,
     isVlanSettled,
@@ -151,6 +152,10 @@ const NetworkStep = ({
     /** Proxmox sets this bridge's VLAN mode; reading the guest again reads it too. */
     const checkVlanAgain = () =>
         run('vlan', async () => {}, t`Couldn't read ${bridge} again`)
+
+    /** A network card added in Proxmox shows up when the guest is read again. */
+    const checkAgain = () =>
+        run('bridge', async () => {}, t`Couldn't read the guest again`)
 
     const changedIpam = () =>
         Promise.all([
@@ -295,7 +300,7 @@ const NetworkStep = ({
             case 'outside':
                 return (
                     canManageIpam &&
-                    isBridgeSettled(preview) &&
+                    preview.networkInterfaceId !== null &&
                     action(
                         t`Add a block`,
                         () => setAddingBlockFor(address),
@@ -309,7 +314,7 @@ const NetworkStep = ({
 
                 return (
                     canManageIpam &&
-                    isBridgeSettled(preview) &&
+                    preview.networkInterfaceId !== null &&
                     action(t`Attach ${pool}`, () => attach(address), address.ip)
                 )
             }
@@ -421,17 +426,18 @@ const NetworkStep = ({
                         settled={isBridgeSettled(preview)}
                         label={t`Bridge`}
                         detail={
-                            isBridgeSettled(preview)
-                                ? undefined
-                                : preview.bridge
-                                  ? t`Not added to ${nodeName}`
-                                  : t`The guest has no net0`
+                            hasNoBridge(preview)
+                                ? t`The guest has no network card. Add one in Proxmox, or import it without a network.`
+                                : isBridgeSettled(preview)
+                                  ? undefined
+                                  : t`Not added to ${nodeName}`
                         }
                         actions={
-                            !isBridgeSettled(preview) &&
-                            preview.bridge &&
-                            canManageNodes &&
-                            action(t`Add ${bridge}`, addBridge, 'bridge')
+                            hasNoBridge(preview)
+                                ? action(t`Check again`, checkAgain, 'bridge')
+                                : !isBridgeSettled(preview) &&
+                                  canManageNodes &&
+                                  action(t`Add ${bridge}`, addBridge, 'bridge')
                         }
                     >
                         {preview.bridge ?? t`None`}

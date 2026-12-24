@@ -17,5 +17,7 @@ class ImportableGuestListData extends Data
          * @var array<int, UnreachableScopeData>
          */
         public readonly array $unreachable,
+        /** Containers on the same nodes. Convoy only imports virtual machines. */
+        public readonly int $containerCount = 0,
     ) {}
 }
