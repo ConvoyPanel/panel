@@ -251,6 +251,11 @@ A new value retargets in 500ms ease-in-out, on the transform only. The figure be
 changes at once: digits snap, they do not count up. Both respect
 `prefers-reduced-motion`.
 
+`UsageMeter` is one amount against its limit, across a whole card: the figure, what it is out
+of and what is left on one line, the bar under them, and two small notes under the bar. Its
+bar is gray, yellow from 80% and red at the limit, when the figure turns red as well. Without
+a `percent` there is no bar, for something without a limit.
+
 `SegmentedProgressBar` is the same track with several fills end to end; each segment
 passes its color as a CSS value (`var(--chart-disk)`).
 
