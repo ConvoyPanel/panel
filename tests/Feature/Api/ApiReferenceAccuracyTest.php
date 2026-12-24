@@ -260,6 +260,10 @@ it('names every endpoint, and describes none with a note about the code', functi
 
     expect(collect($document->operations())->filter(fn (array $operation) => blank($operation['summary'] ?? null))->keys()->all())->toBe([]);
 
+    foreach (array_intersect_key(ReferenceCatalog::OPERATIONS, $document->operations()) as $endpoint => [$summary]) {
+        expect($document->operations()[$endpoint]['summary'])->toBe($summary);
+    }
+
     $internal = [];
     $spec = $document->spec;
     array_walk_recursive($spec, function (mixed $value, string|int $key) use (&$internal) {

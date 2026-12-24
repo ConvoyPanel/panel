@@ -40,7 +40,8 @@ final class ReferenceText
     private function describeOperation(Operation $operation): void
     {
         $method = strtoupper($operation->method);
-        $path = '/'.ltrim($operation->path, '/');
+        // The base path is still on it here: `api/application/servers`.
+        $path = '/'.preg_replace('/^api\/\w+\//', '', ltrim($operation->path, '/'));
         [$summary, $description] = array_pad(ReferenceCatalog::OPERATIONS["{$method} {$path}"] ?? [], 2, null);
 
         $operation->summary($summary ?? OperationName::for($method, $path));
