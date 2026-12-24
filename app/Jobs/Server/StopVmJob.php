@@ -6,12 +6,15 @@ use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\VmidOwner;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\DeploymentStep;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Traits\HandlesProxmoxErrors;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
@@ -30,7 +33,9 @@ use function now;
 /**
  * Owns the `stop-vm` step: it sends one stop exactly once and then polls the
  * guest until it reports STOPPED. A VM that is already gone counts as stopped,
- * so a nonexistent-VM error at either point completes the step.
+ * so a nonexistent-VM error at either point completes the step. So does another
+ * guest at the server's VMID, which is left alone. A migration checks whose guest
+ * it is before it starts.
  *
  * The stop is a KILL unless the job is graceful. A delete or rebuild destroys
  * the guest next, so there is nothing on its disks to save. A migration copies
@@ -73,16 +78,36 @@ class StopVmJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ProxmoxPowerClient $power, ProxmoxServerClient $client, ProxmoxActivityClient $activity): void
-    {
+    public function handle(
+        ProxmoxPowerClient $power,
+        ProxmoxServerClient $client,
+        ProxmoxActivityClient $activity,
+        GuestIdentityService $identity,
+    ): void {
         $server = $this->step->deployment->server;
 
         try {
-            $this->step->kickOnce(fn () => $this->graceful
-                ? $power->setServer($server)->shutDownOrKill(self::SHUTDOWN_TIMEOUT)
-                : $power->setServer($server)->send(PowerCommand::KILL));
+            $this->step->kickOnce(function () use ($power, $identity, $server) {
+                if ($this->graceful) {
+                    return $power->setServer($server)->shutDownOrKill(self::SHUTDOWN_TIMEOUT);
+                }
+
+                $identity->assertOwn($server);
+
+                return $power->setServer($server)->send(PowerCommand::KILL);
+            });
 
             $state = $client->setServer($server)->getState();
+        } catch (GuestIdentityException $e) {
+            // Not knowing whose it is ends the step. A guest that is clearly not the server's
+            // doesn't stand in the way of deleting or rebuilding it.
+            if ($e->owner === VmidOwner::UNKNOWN) {
+                throw $e;
+            }
+
+            $this->step->markCompleted();
+
+            return;
         } catch (RequestException $e) {
             if (! $this->isNonexistentVMError($e)) {
                 throw $e;

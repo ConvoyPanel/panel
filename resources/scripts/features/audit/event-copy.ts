@@ -410,6 +410,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         sentence: msg`${actor} retried applying settings after a restore`,
         detail: () => null,
     },
+    'admin.server.guest-confirmed': {
+        sentence: msg`${actor} confirmed which VM is the server's`,
+        detail: p => (p.vmid ? `VMID ${p.vmid}` : null),
+    },
     'admin.server.addresses-added': {
         sentence: msg`${actor} added IP addresses`,
         detail: p => {

@@ -4,9 +4,11 @@ use App\Data\Server\Proxmox\Activity\TaskData;
 use App\Data\Server\Proxmox\ServerStateData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\FailureCause;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\VmidOwner;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\DeleteVmJob;
 use App\Jobs\Server\FetchImageJob;
@@ -15,11 +17,13 @@ use App\Jobs\Server\StopVmJob;
 use App\Models\Deployment;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
+use App\Models\Server;
 use App\Services\Images\ImageResidencyService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\ServerBuildService;
 use App\Services\Servers\VmidAllocator;
 use GuzzleHttp\Psr7\Response as PsrResponse;
@@ -145,6 +149,30 @@ function stoppingGuest(): ProxmoxServerClient
     return $client;
 }
 
+/** An identity check that finds the server's own guest, or one with the given owner. */
+function ownGuest(VmidOwner $owner = VmidOwner::THIS_SERVER): GuestIdentityService
+{
+    $identity = Mockery::mock(GuestIdentityService::class);
+    $check = $identity->shouldReceive('assertOwn');
+
+    if ($owner !== VmidOwner::THIS_SERVER) {
+        $check->andThrow(new GuestIdentityException($owner, 100));
+    }
+
+    return $identity;
+}
+
+/** Proxmox's task, still running, or ended the way given. */
+function deleteTask(?string $exitStatus = null): ProxmoxTaskWatcher
+{
+    $tasks = Mockery::mock(ProxmoxTaskWatcher::class)->makePartial();
+    $tasks->shouldReceive('finished')->andReturn($exitStatus === null
+        ? null
+        : TaskData::fromRaw(taskStatusFixture(['type' => 'qmdestroy', 'exitstatus' => $exitStatus])['data']));
+
+    return $tasks;
+}
+
 it('kills the guest once, then completes when it reports stopped', function () {
     [$step] = makeStepFor('stop-vm');
 
@@ -158,11 +186,11 @@ it('kills the guest once, then completes when it reports stopped', function () {
 
     $job = (new StopVmJob($step))->setJob(fakeQueueJob());
 
-    $job->handle($power, $client, $activity); // kill + still running → released
+    $job->handle($power, $client, $activity, ownGuest()); // kill + still running → released
     expect($step->fresh()->task_upid)->toBe('UPID:stop')
         ->and($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($power, $client, $activity); // stopped → completed
+    $job->handle($power, $client, $activity, ownGuest()); // stopped → completed
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
@@ -179,11 +207,11 @@ it('shuts a graceful stop\'s guest down once, with Proxmox killing it only after
 
     $job = (new StopVmJob($step, graceful: true))->setJob(fakeQueueJob());
 
-    $job->handle($power, $client, $activity); // shutting down → released
+    $job->handle($power, $client, $activity, ownGuest()); // shutting down → released
     expect($step->fresh()->task_upid)->toBe('UPID:shutdown')
         ->and($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($power, $client, $activity); // stopped → completed
+    $job->handle($power, $client, $activity, ownGuest()); // stopped → completed
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
@@ -225,7 +253,7 @@ it('fails the step with Proxmox\'s reason when the stop task fails', function ()
     $queueJob->shouldNotReceive('release');
 
     (new StopVmJob($step, graceful: true))->setJob($queueJob)
-        ->handle($power, $client, stopTask('VM is locked (backup)'));
+        ->handle($power, $client, stopTask('VM is locked (backup)'), ownGuest());
 });
 
 it('treats an already-gone guest as already stopped', function () {
@@ -236,27 +264,81 @@ it('treats an already-gone guest as already stopped', function () {
     $power->shouldReceive('send')->andThrow(nonexistentVmError());
 
     $job = (new StopVmJob($step))->setJob(fakeQueueJob());
-    $job->handle($power, Mockery::mock(ProxmoxServerClient::class), Mockery::mock(ProxmoxActivityClient::class));
+    $job->handle($power, Mockery::mock(ProxmoxServerClient::class), Mockery::mock(ProxmoxActivityClient::class), ownGuest());
 
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
-it('destroys the guest once, then completes when it is gone', function () {
+it('leaves a guest that is not the server\'s alone', function (string $name, VmidOwner $owner, bool $isDone) {
+    [$step] = makeStepFor($name);
+
+    $power = Mockery::mock(ProxmoxPowerClient::class);
+    $power->shouldNotReceive('send');
+    $service = Mockery::mock(ServerBuildService::class);
+    $service->shouldNotReceive('delete');
+
+    $run = $name === 'stop-vm'
+        ? fn () => (new StopVmJob($step))->setJob(fakeQueueJob())
+            ->handle($power, Mockery::mock(ProxmoxServerClient::class), Mockery::mock(ProxmoxActivityClient::class), ownGuest($owner))
+        : fn () => (new DeleteVmJob($step))->setJob(fakeQueueJob())->handle($service, deleteTask(), ownGuest($owner));
+
+    // A server whose number another guest has now is deleted without it. When Convoy can't
+    // tell, the step fails and says so.
+    $isDone ? $run() : expect($run)->toThrow(GuestIdentityException::class);
+
+    expect($step->fresh()->status)->toBe($isDone ? DeploymentStatus::COMPLETED : DeploymentStatus::RUNNING);
+})->with(['stop-vm', 'delete-vm'])->with([
+    'another guest' => [VmidOwner::ANOTHER_GUEST, true],
+    'no guest' => [VmidOwner::NO_GUEST, true],
+    'cannot tell' => [VmidOwner::UNKNOWN, false],
+]);
+
+it('says why a guest was not recognized without the queue\'s message', function () {
+    [$step] = makeStepFor('delete-vm');
+
+    (new DeleteVmJob($step))->failed(new GuestIdentityException(VmidOwner::UNKNOWN, 100));
+
+    expect($step->fresh())
+        ->error_code->toBe(FailureCause::GuestNotRecognized->value)
+        ->error_message->toContain('VMID 100');
+});
+
+it('destroys the guest once, then completes when it is gone', function (?string $exitStatus, array $isDeleted) {
     [$step] = makeStepFor('delete-vm');
 
     $service = Mockery::mock(ServerBuildService::class);
-    // Exactly one destroy, taking the server's leftover disks with it.
-    $service->shouldReceive('delete')->once()->with(Mockery::any(), true)->andReturn('UPID:del');
-    $service->shouldReceive('isVmDeleted')->andReturn(false, true);
+    $service->shouldReceive('delete')->once()->with(Mockery::type(Server::class))->andReturn('UPID:del'); // exactly one destroy
+    $service->shouldReceive('isVmDeleted')->andReturn(...$isDeleted);
 
     $job = (new DeleteVmJob($step))->setJob(fakeQueueJob());
 
-    $job->handle($service); // destroy + not gone yet → released
+    $job->handle($service, deleteTask(), ownGuest()); // destroy + not gone yet → released
     expect($step->fresh()->task_upid)->toBe('UPID:del')
         ->and($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($service); // gone → completed
+    $job->handle($service, deleteTask($exitStatus), ownGuest()); // gone → completed
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+})->with([
+    'the node no longer lists it' => [null, [false, true]],
+    // The node's list is a few seconds behind.
+    'its task is over' => ['OK', [false]],
+]);
+
+it('fails the step with Proxmox\'s reason when the delete task fails', function () {
+    [$step] = makeStepFor('delete-vm');
+
+    $service = Mockery::mock(ServerBuildService::class);
+    $service->shouldReceive('delete')->once()->andReturn('UPID:del');
+    $service->shouldNotReceive('isVmDeleted');
+
+    $queueJob = Mockery::mock(Job::class)->shouldIgnoreMissing();
+    $queueJob->shouldReceive('fail')->once()->with(Mockery::on(
+        fn (Throwable $e) => $e->getMessage() === "Proxmox couldn't delete the VM: can't remove VM 100 - protection mode enabled",
+    ));
+    $queueJob->shouldNotReceive('release');
+
+    (new DeleteVmJob($step))->setJob($queueJob)
+        ->handle($service, deleteTask("can't remove VM 100 - protection mode enabled"), ownGuest());
 });
 
 it('treats an already-gone guest as already deleted', function () {
@@ -266,7 +348,7 @@ it('treats an already-gone guest as already deleted', function () {
     $service->shouldReceive('delete')->andThrow(nonexistentVmError());
 
     $job = (new DeleteVmJob($step))->setJob(fakeQueueJob());
-    $job->handle($service);
+    $job->handle($service, deleteTask(), ownGuest());
 
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });

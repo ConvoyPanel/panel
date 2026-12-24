@@ -7,6 +7,7 @@ use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
@@ -23,6 +24,7 @@ class ServerSuspensionService
         private ProxmoxPowerClient $powerClient,
         private ProxmoxServerClient $serverClient,
         private ConsoleCloser $consoles,
+        private GuestIdentityService $identity,
     ) {}
 
     /**
@@ -93,6 +95,8 @@ class ServerSuspensionService
         }
 
         try {
+            $this->identity->assertNotReplaced($server);
+
             $isRunning = $this->serverClient->setServer($server)->getState()->powerState !== PowerState::STOPPED;
 
             $server->update(['is_started_on_unsuspend' => $isRunning]);
@@ -100,6 +104,9 @@ class ServerSuspensionService
             // Sent to a stopped guest too: one a backup has locked can read as stopped while it
             // is being brought up, and stopping a stopped guest does nothing.
             $this->powerClient->setServer($server)->send(PowerCommand::KILL);
+        } catch (GuestIdentityException) {
+            // Another guest has the VMID, so there is nothing of this server's to stop.
+            $server->update(['is_started_on_unsuspend' => false]);
         } catch (RequestException $e) {
             if (! $this->isNonexistentVMError($e)) {
                 throw $e;
@@ -126,6 +133,12 @@ class ServerSuspensionService
         // A restored guest has the backup's network settings until its own are applied.
         if ($server->lifecycle === ServerLifecycle::RESTORING_BACKUP
             || $server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE) {
+            return;
+        }
+
+        try {
+            $this->identity->assertNotReplaced($server);
+        } catch (GuestIdentityException) {
             return;
         }
 

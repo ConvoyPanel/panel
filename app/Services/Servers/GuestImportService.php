@@ -149,6 +149,7 @@ class GuestImportService
             cpuCount: max(1, $config->cpu->coreCount),
             memory: $config->memory,
             digest: $config->digest ?? '',
+            smbiosUuid: GuestIdentityService::uuidIn(['smbios1' => $config->smbiosConfig]),
             bridge: $net0?->bridge,
             macAddress: $net0?->macAddress,
             vlanTag: $net0?->vlanTag,

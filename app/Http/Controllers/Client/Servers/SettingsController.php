@@ -102,6 +102,8 @@ class SettingsController
 
     public function reinstall(ReinstallServerRequest $request, Server $server)
     {
+        $this->rebuildServerAction->assertPossible($server);
+
         $this->connection->transaction(function () use ($server, $request) {
             $image = ImageDefinition::where('uuid', '=', $request->image_uuid)->firstOrFail();
             $version = $image->offeredVersion($request->input('image_version_uuid'));

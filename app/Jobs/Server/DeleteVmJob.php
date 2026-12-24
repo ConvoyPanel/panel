@@ -2,8 +2,13 @@
 
 namespace App\Jobs\Server;
 
+use App\Enums\Server\VmidOwner;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\DeploymentStep;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\ServerBuildService;
 use App\Traits\HandlesProxmoxErrors;
 use App\Traits\Jobs\FailsWithStep;
@@ -16,13 +21,14 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\SkipIfBatchCancelled;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 
 use function now;
 
 /**
- * Owns the `delete-vm` step: it issues the destroy exactly once and then polls
- * until Proxmox no longer reports the guest. A VM that is already gone counts as
- * deleted, so a nonexistent-VM error on the destroy completes the step.
+ * Owns the `delete-vm` step: it issues the destroy exactly once and then waits
+ * for its task. A VM that is already gone counts as deleted, and so does another
+ * guest at the server's VMID, which is left alone.
  */
 class DeleteVmJob implements ShouldQueue
 {
@@ -35,7 +41,7 @@ class DeleteVmJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled];
+        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(
@@ -47,14 +53,24 @@ class DeleteVmJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ServerBuildService $service): void
+    public function handle(ServerBuildService $service, ProxmoxTaskWatcher $tasks, GuestIdentityService $identity): void
     {
         $server = $this->step->deployment->server;
 
         try {
-            // The server is being deleted, so disks named for its VMID that its
-            // config doesn't list go too, rather than outliving it unseen.
-            $this->step->kickOnce(fn () => $service->delete($server, destroyUnreferencedDisks: true));
+            $this->step->kickOnce(function () use ($service, $identity, $server) {
+                $identity->assertOwn($server);
+
+                return $service->delete($server);
+            });
+        } catch (GuestIdentityException $e) {
+            if ($e->owner === VmidOwner::UNKNOWN) {
+                throw $e;
+            }
+
+            $this->step->markCompleted();
+
+            return;
         } catch (RequestException $e) {
             if (! $this->isNonexistentVMError($e)) {
                 throw $e;
@@ -68,7 +84,19 @@ class DeleteVmJob implements ShouldQueue
             return;
         }
 
-        if ($service->isVmDeleted($server)) {
+        $upid = $this->step->task_upid;
+        $task = filled($upid) ? $tasks->finished($server->node, $upid) : null;
+        $reason = $task === null ? null : $tasks->failureReason($task);
+
+        // The guest is still there and nothing is deleting it any more, so waiting only hides why.
+        if ($reason !== null) {
+            $this->fail(new RuntimeException("Proxmox couldn't delete the VM: {$reason}"));
+
+            return;
+        }
+
+        // The node lists a guest for a few seconds after its task is over.
+        if ($task !== null || $service->isVmDeleted($server)) {
             $this->step->markCompleted();
         } else {
             $this->release(3);

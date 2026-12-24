@@ -192,6 +192,8 @@ function createServerModel(): array
             'uuid_short' => substr($uuid, 0, 8),
             'user_id' => $user,
             'node_id' => $node,
+            // Its guest is the one fakeProxmox() answers with.
+            'smbios_uuid' => FIXTURE_GUEST_UUID,
         ];
     });
 
@@ -205,6 +207,9 @@ function createServerModel(): array
         $server,
     ];
 }
+
+/** The SMBIOS UUID of the guest in the config fixture. */
+const FIXTURE_GUEST_UUID = '11fe2c20-4b5e-48b5-bc59-83a7ce139fbd';
 
 /**
  * The Proxmox VM config fixture as a decoded array, optionally merged with extra
@@ -253,7 +258,7 @@ function fakeRestorePreflight(): array
 
     return [
         '*/vzdump/extractconfig*' => fn () => Http::response(['data' => "boot: order=scsi0\nscsi0: {$disk()}\n"]),
-        '*/config' => fn () => Http::response(['data' => ['boot' => 'order=scsi0', 'scsi0' => $disk(), 'digest' => 'abc']]),
+        '*/config' => fn () => Http::response(['data' => ['boot' => 'order=scsi0', 'scsi0' => $disk(), 'digest' => 'abc', 'smbios1' => 'uuid='.FIXTURE_GUEST_UUID]]),
         '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),
         '*/firewall/rules' => Http::response(['data' => []]),
         '*/firewall/aliases' => Http::response(['data' => []]),

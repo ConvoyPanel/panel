@@ -262,6 +262,11 @@ Route::prefix('/servers')->group(function () {
                     ValidateServerLifecycleMiddleware::class,
                 );
 
+            // For a server flagged because Convoy doesn't recognize the VM at its VMID. Also one
+            // whose deletion failed for that reason.
+            Route::post('/confirm-guest', [Admin\ServerController::class, 'confirmGuest'])
+                ->withoutMiddleware(ValidateServerLifecycleMiddleware::class);
+
             // GET /state reads the guest's live condition; POST /power sends a command. They
             // were the same path with opposite meanings, which is what made `{state: 'start'}`
             // look reasonable.

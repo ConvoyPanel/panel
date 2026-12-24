@@ -60,7 +60,7 @@ const SERVER_FLAG_COPY: Record<
         const vmid = text(p, 'vmid')
         const node = text(p, 'node')
 
-        return t`The VM with VMID ${vmid} on ${node} has a different SMBIOS UUID, so Convoy won't treat it as this server. If it's the same VM, restore its SMBIOS UUID in Proxmox.`
+        return t`Convoy doesn't recognize the VM with VMID ${vmid} on ${node} as this server's, so it won't start, stop, rebuild or delete it. If it's this server's VM and only its SMBIOS UUID was changed, confirm it. If it isn't, delete this server and keep the VM.`
     },
     missing_bridge: p => {
         const node = text(p, 'node')

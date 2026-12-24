@@ -18,6 +18,7 @@ use App\Models\Server;
 use App\Models\Sorts\SortsByExpression;
 use App\Services\Anchor\AnchorSessionService;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
 use App\Support\PerPage;
@@ -31,6 +32,7 @@ class ServerController
         private ProxmoxServerClient $serverClient,
         private SendServerPowerCommand $powerCommand,
         private ServerPowerLockService $powerLock,
+        private GuestIdentityService $identity,
     ) {}
 
     public function index(Request $request)
@@ -130,6 +132,9 @@ class ServerController
 
     public function createConsoleSession(CreateConsoleSessionRequest $request, Server $server)
     {
+        // The session opens the screen of whatever VM has the server's VMID.
+        $this->identity->assertNotReplaced($server);
+
         // The node is the agent now; only the relay it routes through is a
         // separate record to load.
         $server->node->loadMissing('relay');

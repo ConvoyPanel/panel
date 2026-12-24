@@ -115,7 +115,7 @@ it('rejects a second power command while one is already in flight', function () 
         ->assertJsonPath('code', 'power_action_in_progress');
 
     // Exactly one power request went out (the first). The shutdown was blocked.
-    expect(Http::recorded(fn ($request) => str_contains($request->url(), '/qemu/')))->toHaveCount(1);
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), '/status/')))->toHaveCount(1);
 });
 
 it('surfaces the pending power action on the server state', function () {

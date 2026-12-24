@@ -22,7 +22,10 @@ use Throwable;
  */
 class SuspensionEnforcer
 {
-    public function __construct(private ProxmoxPowerClient $power) {}
+    public function __construct(
+        private ProxmoxPowerClient $power,
+        private GuestIdentityService $identity,
+    ) {}
 
     /**
      * @param  Collection<int, ServerResourceData>  $guests  the guests the node's poll reported
@@ -49,6 +52,8 @@ class SuspensionEnforcer
             ->reject(fn (Server $server) => $server->placementInDoubt())
             ->each(function (Server $server) {
                 try {
+                    $this->identity->assertNotReplaced($server);
+
                     $this->power->setServer($server)->send(PowerCommand::KILL);
 
                     Log::info('Stopped a suspended server that was running.', ['server_id' => $server->id]);

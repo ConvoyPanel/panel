@@ -380,7 +380,32 @@ it('clears a move flag once the guest is back on the recorded node', function (S
 })->with([
     ServerFlagReason::DUPLICATE_VMID,
     ServerFlagReason::UNREGISTERED_NODE,
-    ServerFlagReason::IDENTITY_MISMATCH,
+]);
+
+it('clears an identity flag only once the recorded node has the server\'s own guest', function (string $uuid, bool $isCleared) {
+    $server = Server::factory()->create([
+        'node_id' => $this->nodeA->id,
+        'vmid' => 150,
+        'hostname' => 'web1.example.com',
+        'smbios_uuid' => 'd9c9d5f0-5c60-4a6e-9c69-000000000001',
+        'flagged_at' => now(),
+        'flag_reason' => ServerFlagReason::IDENTITY_MISMATCH,
+        'flag_properties' => ['vmid' => 150, 'node' => 'pve9'],
+    ]);
+    Http::fake(['*/api2/json/nodes/pve1/qemu/150/config' => Http::response(['data' => ['name' => 'db', 'smbios1' => "uuid={$uuid}"]])]);
+
+    // Whichever member's poll sees the guest back, and then the poll of the node it is on.
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve1')]));
+    $this->service->recheckIdentities($this->nodeB);
+    $this->service->recheckIdentities($this->nodeA);
+
+    expect($server->fresh())
+        ->node_id->toBe($this->nodeA->id)
+        ->flag_reason->toBe($isCleared ? null : ServerFlagReason::IDENTITY_MISMATCH)
+        ->flag_properties->toBe($isCleared ? null : ['vmid' => 150, 'node' => 'pve1']);
+})->with([
+    'its own' => ['d9c9d5f0-5c60-4a6e-9c69-000000000001', true],
+    'another guest' => ['ffffffff-ffff-ffff-ffff-ffffffffffff', false],
 ]);
 
 it('clears a duplicate VMID flag once the duplicate row is gone', function () {

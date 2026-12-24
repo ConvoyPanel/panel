@@ -2,6 +2,8 @@
 
 namespace App\Services\Servers;
 
+use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
@@ -16,6 +18,7 @@ readonly class VmSyncService
         private ProxmoxConfigClient $configClient,
         private ServerFirewallService $firewallService,
         private ServerTagService $tagService,
+        private GuestIdentityService $identity,
     ) {}
 
     /**
@@ -25,6 +28,7 @@ readonly class VmSyncService
      *
      * @param  list<string>  $nameservers  For a fresh guest that had its own before a rebuild.
      *
+     * @throws GuestIdentityException
      * @throws RequestException
      * @throws ConnectionException
      */
@@ -34,7 +38,14 @@ readonly class VmSyncService
             $onProgress = fn () => null;
         }
 
-        $this->stampIdentity($server);
+        // A guest that wasn't just made by the panel keeps its UUID, which Windows ties its
+        // activation to. One restored from a backup has the UUID of the guest it was taken from.
+        if ($freshGuest || $server->lifecycle === ServerLifecycle::RESTORING_BACKUP) {
+            $this->stampIdentity($server);
+        } else {
+            $this->identity->assertNotReplaced($server);
+        }
+
         $this->tagService->syncToProxmox($server);
 
         $this->allocationService->syncSettings($server);
@@ -87,9 +98,8 @@ readonly class VmSyncService
      * the placement reconciler confirm "same guest, new node" before touching
      * `node_id` (see ServerPlacementService).
      *
-     * Runs on every build and rebuild: a rebuild is a fresh clone carrying a
-     * freshly generated PVE uuid, so the stored value is re-asserted each time
-     * rather than only minted once.
+     * Runs on every build, rebuild and restore, so the stored value is
+     * re-asserted each time rather than only minted once.
      *
      * @throws RequestException
      * @throws ConnectionException

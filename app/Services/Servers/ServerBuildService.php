@@ -35,16 +35,17 @@ class ServerBuildService
     /**
      * @return string Task UPID
      *
-     * A VM that is already gone surfaces as a RequestException the caller
-     * recognizes via HandlesProxmoxErrors and treats as an already-complete
-     * delete, so this no longer swallows that case itself.
+     * Deletes whatever guest has the VMID, so the caller checks whose it is
+     * first (see GuestIdentityService). One that is already gone surfaces as a
+     * RequestException the caller recognizes via HandlesProxmoxErrors and
+     * treats as an already-complete delete.
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function delete(Server $server, bool $destroyUnreferencedDisks = false): string
+    public function delete(Server $server): string
     {
-        return $this->serverClient->setServer($server)->delete($destroyUnreferencedDisks);
+        return $this->serverClient->setServer($server)->delete();
     }
 
     /**

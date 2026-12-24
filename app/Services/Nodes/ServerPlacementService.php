@@ -6,6 +6,7 @@ use App\Data\Cluster\ServerResourceData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\ProxmoxLock;
 use App\Enums\Server\ServerFlagReason;
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
 use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
@@ -15,7 +16,7 @@ use App\Models\Server;
 use App\Models\SystemActor;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Audit\AuditLogger;
-use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\PortForwardService;
 use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use Illuminate\Database\ConnectionInterface;
@@ -23,7 +24,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Str;
 
 /**
  * Reconciles where Convoy says each server lives against where the cluster
@@ -41,9 +41,9 @@ use Illuminate\Support\Str;
  * unambiguous case -- same cluster, vmid unique, identity confirmed, target
  * registered -- and flag the server for a human on anything else. Within one
  * cluster the (cluster, vmid) pair is already an identity PVE itself enforces;
- * the stamped SMBIOS UUID (see VmSyncService) is checked on top when the
- * server has one, and its absence is not suspicious -- servers built before
- * the stamp existed never get one retroactively.
+ * the recorded SMBIOS UUID (see GuestIdentityService) is checked on top when
+ * the server has one, and its absence is not suspicious -- a server built
+ * before it was recorded may not have been looked at yet.
  *
  * Re-homing also re-points `network_interface_id`, because bridges are
  * per-node rows and PVE's own model is that same-named bridges on different
@@ -65,7 +65,7 @@ use Illuminate\Support\Str;
 class ServerPlacementService
 {
     public function __construct(
-        private ProxmoxConfigClient $configClient,
+        private GuestIdentityService $identity,
         private AuditLogger $audit,
         private ConnectionInterface $connection,
         private AddressReachabilityService $reachability,
@@ -227,23 +227,33 @@ class ServerPlacementService
         }
 
         try {
-            $config = $this->configClient->setServer($server)->setNode($target)->getRawConfig();
+            $owner = $this->identity->identify($server, $target);
         } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException) {
             return null;
         }
 
-        return $this->smbiosUuid($config['smbios1'] ?? null) === Str::lower($server->smbios_uuid);
+        return $owner === VmidOwner::NO_GUEST ? null : $owner === VmidOwner::THIS_SERVER;
     }
 
-    private function smbiosUuid(?string $smbios): ?string
+    /**
+     * Look again at the guests the servers on a node are flagged for not recognizing, and clear
+     * the flag of a server whose own guest is back. Also for a standalone node, which
+     * {@see reconcile()} skips.
+     */
+    public function recheckIdentities(Node $node): void
     {
-        if ($smbios === null) {
-            return null;
-        }
-
-        $uuid = Str::match('/(?:^|,)uuid=([0-9a-fA-F-]{36})/', $smbios);
-
-        return $uuid === '' ? null : Str::lower($uuid);
+        $node->servers()
+            ->where('flag_reason', ServerFlagReason::IDENTITY_MISMATCH)
+            ->get()
+            // The flag is about a guest on another member of the cluster.
+            ->filter(fn (Server $server) => ($server->flag_properties['node'] ?? $node->name) === $node->name)
+            ->each(function (Server $server) use ($node) {
+                try {
+                    $this->identity->check($server->setRelation('node', $node));
+                } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException) {
+                    // A later poll asks again.
+                }
+            });
     }
 
     /**
@@ -255,8 +265,13 @@ class ServerPlacementService
     {
         match ($server->flag_reason) {
             ServerFlagReason::DUPLICATE_VMID,
-            ServerFlagReason::UNREGISTERED_NODE,
-            ServerFlagReason::IDENTITY_MISMATCH => $server->clearFlag(),
+            ServerFlagReason::UNREGISTERED_NODE => $server->clearFlag(),
+            // The guest that isn't this server's was on the other node, and this one is the
+            // recorded node's. Whether it is the server's own takes a look at its config.
+            ServerFlagReason::IDENTITY_MISMATCH => $server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, [
+                'vmid' => $server->vmid,
+                'node' => $server->node->name,
+            ]),
             ServerFlagReason::MISSING_BRIDGE,
             ServerFlagReason::UNREACHABLE_ADDRESSES => $this->recheckNetwork($server),
             // About the node the guest left, so the poll of that node checks it.

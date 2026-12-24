@@ -39,9 +39,8 @@ use function now;
  * with them (removing what the admin chose to remove, then the usual network
  * sync) is FinishGuestImportJob's, after the transaction commits.
  *
- * `servers.smbios_uuid` stays null. ServerPlacementService treats a null uuid
- * as "predates stamping" and falls back to (cluster, vmid), which PVE enforces
- * unique.
+ * The server takes over the guest's SMBIOS UUID, which is what Convoy tells its
+ * guest from another one at the same VMID by (see GuestIdentityService).
  */
 class ImportGuestAction
 {
@@ -115,6 +114,7 @@ class ImportGuestAction
                 'speed_limit' => Arr::get($input, 'limits.speed_limit'),
                 'bandwidth_reset_day' => now()->day,
                 'vlan_tag' => $preview->vlanTag,
+                'smbios_uuid' => $this->identityOf($preview),
             ]);
 
             foreach ($preview->disks as $index => $disk) {
@@ -146,6 +146,17 @@ class ImportGuestAction
             'removedAddresses' => $removed,
             'removedInterfaces' => $preview->extraInterfaces,
         ];
+    }
+
+    /**
+     * The guest's UUID, unless another server has it: a guest restored from another one's backup
+     * can still have that one's.
+     */
+    private function identityOf(GuestImportPreviewData $preview): ?string
+    {
+        return $preview->smbiosUuid === null || Server::query()->where('smbios_uuid', $preview->smbiosUuid)->exists()
+            ? null
+            : $preview->smbiosUuid;
     }
 
     /**

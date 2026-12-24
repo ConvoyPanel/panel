@@ -4,11 +4,15 @@ namespace App\Actions\Server;
 
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\Node\NoQuorumException;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Deployment;
 use App\Models\Server;
+use App\Services\Nodes\NodeQuorumService;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Traits\Actions\ManagesDeploymentLifecycle;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
@@ -25,7 +29,28 @@ class RebuildServerAction
         private readonly DeleteServerAction $deleteServerAction,
         private readonly ProvisioningService $provisioning,
         private readonly ProxmoxConfigClient $configClient,
+        private readonly GuestIdentityService $identity,
+        private readonly NodeQuorumService $quorum,
     ) {}
+
+    /**
+     * Everything that can be known to stop a rebuild halfway. Asks the node, and can flag the
+     * server, so it goes before the transaction that starts the rebuild.
+     *
+     * @throws GuestIdentityException
+     * @throws NoQuorumException
+     * @throws RequestException
+     * @throws ConnectionException when a server that would be deleted is on a node that is away
+     */
+    public function assertPossible(Server $server): void
+    {
+        if ($server->hasGuest()) {
+            $this->identity->assertReplaceable($server);
+        }
+
+        // Proxmox would delete the guest and then not create the new one.
+        $this->quorum->assertPresent($server->node);
+    }
 
     /**
      * @param  array<string, string|null>  $provisionerFields  by field key

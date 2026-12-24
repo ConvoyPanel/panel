@@ -136,6 +136,9 @@ enum AuditEvent: string
     case ADMIN_SERVER_DISK_DELETED = 'admin.server.disk-deleted';
     // An administrator retrying the settings that failed to apply after a restore.
     case ADMIN_SERVER_RESTORE_SETTINGS_APPLIED = 'admin.server.restore-settings-applied';
+
+    /** An admin said the VM Convoy didn't recognize is the server's. */
+    case ADMIN_SERVER_GUEST_CONFIRMED = 'admin.server.guest-confirmed';
     // An operator changed which addresses the server holds after it was created. Properties carry
     // the addresses, by IP.
     case ADMIN_SERVER_ADDRESSES_ADDED = 'admin.server.addresses-added';
@@ -393,6 +396,7 @@ enum AuditEvent: string
             // detail a client has no lever over and no need to see.
             self::ADMIN_SERVER_REHOMED,
             self::ADMIN_SERVER_MIGRATED,
+            self::ADMIN_SERVER_GUEST_CONFIRMED,
             self::ADMIN_SERVER_IMPORTED => AuditVisibility::ADMIN_ONLY,
             // Names the previous owner, whom the new one has no reason to learn.
             self::ADMIN_SERVER_OWNER_CHANGED => AuditVisibility::ADMIN_ONLY,

@@ -255,7 +255,7 @@ it('imports the guest as reviewed', function () {
         ->and($server->isOverBandwidthQuota())->toBeFalse()
         ->and($server->backup_count_limit)->toBe(2)
         ->and($server->flagged_at)->toBeNull()
-        ->and($server->smbios_uuid)->toBeNull();
+        ->and($server->smbios_uuid)->toBe(FIXTURE_GUEST_UUID);
 
     $disk = $server->disks()->sole();
     expect($disk->interface)->toBe('sata0')

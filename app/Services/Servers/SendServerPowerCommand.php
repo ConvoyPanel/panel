@@ -5,12 +5,15 @@ namespace App\Services\Servers;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\Node\NoQuorumException;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Http\Server\ServerSuspendedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ProvisioningRun;
 use App\Models\Server;
+use App\Services\Nodes\NodeQuorumService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
@@ -32,6 +35,8 @@ class SendServerPowerCommand
         private ProxmoxPowerClient $client,
         private ServerPowerLockService $lock,
         private ProxmoxTaskWatcher $tasks,
+        private GuestIdentityService $identity,
+        private NodeQuorumService $quorum,
     ) {}
 
     /** The commands that bring a stopped guest up. */
@@ -43,6 +48,12 @@ class SendServerPowerCommand
     ];
 
     /**
+     * The commands Proxmox refuses without quorum. It shuts a guest down for a restart first, and
+     * then doesn't start it, so that has to be known before anything is sent.
+     */
+    private const QUORUM_COMMANDS = [PowerCommand::START, PowerCommand::RESTART];
+
+    /**
      * Seconds to watch the task for a refusal. Proxmox accepts a command for a locked guest and
      * then fails its task at once, so without this the panel reports it as sent and nothing
      * happens.
@@ -51,6 +62,8 @@ class SendServerPowerCommand
 
     /**
      * @throws PowerActionInProgressException if another power action is in flight
+     * @throws GuestIdentityException if the VM isn't the server's
+     * @throws NoQuorumException if Proxmox couldn't start the guest
      * @throws PowerActionRefusedException if Proxmox's task fails right away
      * @throws ServerSuspendedException
      * @throws RequestException
@@ -81,6 +94,12 @@ class SendServerPowerCommand
         $this->lock->acquire($server, $command);
 
         try {
+            $this->identity->assertNotReplaced($server);
+
+            if (in_array($command, self::QUORUM_COMMANDS, true)) {
+                $this->quorum->assertPresent($server->node);
+            }
+
             $upid = $this->client->setServer($server)->send($command);
         } catch (Throwable $e) {
             // The command never landed — free the lock so the user can retry

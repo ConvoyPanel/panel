@@ -6,6 +6,7 @@ use App\Data\PaginationMeta;
 use App\Data\Server\ServerData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\PowerCommand;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
 use App\Exceptions\Http\Server\ServerUnavailableException;
@@ -22,6 +23,7 @@ use App\Models\Sorts\SortsByExpression;
 use App\Models\User;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\CloudinitService;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
 use App\Services\Servers\ServerBuildUpdateService;
@@ -54,6 +56,7 @@ class ServerController
         private ServerPowerLockService $powerLock,
         private ServerOwnershipService $ownership,
         private ServerTagService $tags,
+        private GuestIdentityService $identity,
     ) {}
 
     public function index(Request $request)
@@ -253,6 +256,24 @@ class ServerController
             AuditEvent::ADMIN_SERVER_POWER_SENT,
             subject: $server,
             properties: ['command' => $command->value],
+        );
+
+        return response()->noContent();
+    }
+
+    /** Takes the VM at the server's VMID as the server's, when Convoy didn't recognize it. */
+    public function confirmGuest(Server $server)
+    {
+        if ($server->flag_reason !== ServerFlagReason::IDENTITY_MISMATCH) {
+            throw new ConflictHttpException(__("Convoy already recognizes this server's VM."));
+        }
+
+        $this->identity->accept($server);
+
+        Audit::record(
+            AuditEvent::ADMIN_SERVER_GUEST_CONFIRMED,
+            subject: $server,
+            properties: ['vmid' => $server->vmid, 'smbios_uuid' => $server->smbios_uuid],
         );
 
         return response()->noContent();

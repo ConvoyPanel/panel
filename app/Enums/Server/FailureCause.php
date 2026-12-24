@@ -2,7 +2,9 @@
 
 namespace App\Enums\Server;
 
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Support\FailureReason;
+use Throwable;
 
 /**
  * Why a deployment step or a restore failed, as far as the panel can tell from
@@ -20,6 +22,7 @@ enum FailureCause: string
     case GuestLocked = 'guest_locked';
     case ImageDownload = 'image_download';
     case IdentityMismatch = 'identity_mismatch';
+    case GuestNotRecognized = 'guest_not_recognized';
     case NodeUnreachable = 'node_unreachable';
     case Timeout = 'timeout';
     case Other = 'other';
@@ -57,6 +60,17 @@ enum FailureCause: string
     }
 
     /**
+     * The same for an exception whose class says it better than its message, which can be
+     * translated.
+     */
+    public static function of(?Throwable $exception, ?string $message): self
+    {
+        return $exception instanceof GuestIdentityException && $exception->owner !== VmidOwner::NO_GUEST
+            ? self::GuestNotRecognized
+            : self::classify($message);
+    }
+
+    /**
      * Whether Proxmox refuses a restore for this cause before it touches the
      * server's disks. Any other failure may have come after they were replaced.
      */
@@ -75,6 +89,7 @@ enum FailureCause: string
             self::GuestLocked => __('The server was busy with another task on its node, such as a backup.'),
             self::ImageDownload => __("The node couldn't download the operating system's image."),
             self::IdentityMismatch => __('The backup was taken from a different virtual machine.'),
+            self::GuestNotRecognized => __("Convoy didn't recognize the virtual machine on the node as this server's, so it left it alone."),
             self::NodeUnreachable => __("Convoy couldn't reach the server's node."),
             self::Timeout => __("The node didn't finish in time."),
             self::Other => __('The node reported an error.'),

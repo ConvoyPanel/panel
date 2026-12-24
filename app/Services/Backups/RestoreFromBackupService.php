@@ -18,6 +18,7 @@ use App\Services\Proxmox\Server\ProxmoxBackupClient;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\FirewallSnapshotService;
+use App\Services\Servers\GuestIdentityService;
 use App\Support\Backups\BackupContents;
 use App\Support\Backups\RestorePlan;
 use Illuminate\Database\ConnectionInterface;
@@ -41,6 +42,7 @@ class RestoreFromBackupService
         private RestorePlanner $planner,
         private RestoredGuestService $guest,
         private FirewallSnapshotService $firewall,
+        private GuestIdentityService $identity,
     ) {}
 
     public function handle(Server $server, Backup $backup): void
@@ -56,6 +58,9 @@ class RestoreFromBackupService
         if (! $server->node->storages()->whereKey($backup->storage_id)->exists()) {
             throw $this->backupElsewhere();
         }
+
+        // The restore replaces the VM's disks.
+        $this->identity->assertOwn($server);
 
         $stateData = $this->serverClient->setServer($server)->getState();
         if ($stateData->powerState !== PowerState::STOPPED) {

@@ -2,6 +2,7 @@ import { useServer } from '@/features/servers/admin/api.ts'
 import DeploymentFailureNotice from '@/features/servers/components/admin/detail/DeploymentFailureNotice.tsx'
 import MigrationProgressCard from '@/features/servers/components/admin/detail/MigrationProgressCard.tsx'
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
+import ServerFlagAlert from '@/features/servers/components/admin/detail/ServerFlagAlert.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import SpecificationsCard, {
@@ -10,7 +11,6 @@ import SpecificationsCard, {
 import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
 import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
 import { serverQueries as clientServerQueries } from '@/features/servers/detail/api.ts'
-import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import { isUsable } from '@/features/servers/lifecycle.ts'
 import { serverStateQueries } from '@/features/servers/state/api.ts'
 import { useUser } from '@/features/users/api.ts'
@@ -25,7 +25,6 @@ import { format } from 'date-fns'
 
 import { pollUntilNotFound } from '@/lib/query-client.ts'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import {
     Card,
@@ -200,17 +199,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                     notice={
                         server?.flagReason && (
                             <CardContent>
-                                <Alert variant={'warning'}>
-                                    <AlertTitle>
-                                        <Trans>Flagged</Trans>
-                                    </AlertTitle>
-                                    <AlertDescription>
-                                        {describeServerFlag(
-                                            server.flagReason,
-                                            server.flagProperties
-                                        )}
-                                    </AlertDescription>
-                                </Alert>
+                                <ServerFlagAlert server={server} />
                             </CardContent>
                         )
                     }

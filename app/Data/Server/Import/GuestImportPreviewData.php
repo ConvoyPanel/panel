@@ -21,6 +21,8 @@ class GuestImportPreviewData extends Data
         public readonly int $memory,
         /** The config's digest. The import sends it back, and is refused if the guest changed since. */
         public readonly string $digest,
+        /** What Convoy recognizes the guest by after the import. */
+        public readonly ?string $smbiosUuid,
         /** `net0`'s bridge. */
         public readonly ?string $bridge,
         public readonly ?string $macAddress,

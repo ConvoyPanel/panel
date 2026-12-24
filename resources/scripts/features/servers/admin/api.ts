@@ -536,6 +536,17 @@ export const useApplyRestoredSettings = () =>
             queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
     })
 
+const confirmGuestRoute =
+    ServerController.confirmGuest['/api/admin/servers/{server}/confirm-guest']
+
+/** Tells Convoy that the VM it didn't recognize is the server's. */
+export const useConfirmGuest = () =>
+    useMutation({
+        mutationFn: (uuid: string) => apiFetch(confirmGuestRoute(uuid)),
+        onSuccess: () =>
+            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+    })
+
 /** Loads the server before its page renders, so a 404 can become the not-found page. */
 export const preloadServer = (id: number) =>
     queryClient.ensureQueryData(serverQueries.detail(id))

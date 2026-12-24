@@ -165,11 +165,11 @@ class ProxmoxServerClient extends ProxmoxClient
      * replication jobs and HA resources that name it, so a later guest given
      * the same VMID doesn't inherit them.
      *
-     * `$destroyUnreferencedDisks` also destroys every disk named for the VMID
-     * on the node's storages that the guest's config doesn't list, such as one
-     * a failed disk operation left behind. Off by default: on a storage shared
-     * with a node outside this one's cluster, a disk with the same VMID can
-     * belong to another guest.
+     * Never with `destroy-unreferenced-disks`, which also destroys every disk
+     * named for the VMID that the guest's config doesn't list: on a storage
+     * shared with a node outside this one's cluster, that can be the disk of
+     * another guest. It also makes Proxmox scan every storage, so one that is
+     * offline would stop the deletion.
      *
      * The options go in the query string: Proxmox refuses a DELETE with a body
      * ("Unexpected content for method 'DELETE'").
@@ -177,12 +177,10 @@ class ProxmoxServerClient extends ProxmoxClient
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function delete(bool $destroyUnreferencedDisks = false)
+    public function delete()
     {
-        $query = $destroyUnreferencedDisks ? 'purge=1&destroy-unreferenced-disks=1' : 'purge=1';
-
         $response = $this->getHttpClientWithParams()
-            ->delete("/api2/json/nodes/{node}/qemu/{server}?{$query}")
+            ->delete('/api2/json/nodes/{node}/qemu/{server}?purge=1')
             ->json();
 
         return $this->getData($response);
