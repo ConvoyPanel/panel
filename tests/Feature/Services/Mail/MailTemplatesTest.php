@@ -12,6 +12,11 @@ use App\Settings\AccountSettings;
 use App\Settings\MailSettings;
 use Illuminate\Support\Facades\Mail;
 
+dataset('mail views', [
+    'test', 'user-invited', 'password-changed', 'password-reset', 'server-ready',
+    'server-addresses-changed', 'server-bandwidth', 'server-suspended', 'email-confirmation', 'email-changed',
+]);
+
 /**
  * These render the mail views for real.
  *
@@ -138,7 +143,7 @@ it('leaves no unrendered Blade in any mail view', function (string $view) {
         // one reaching a view means the build regressed.
         ->not->toContain('oklch(')
         ->not->toContain('var(--');
-})->with(['test', 'user-invited', 'password-changed', 'password-reset', 'server-ready', 'server-addresses-changed']);
+})->with('mail views');
 
 it('renders the reset link with the address it belongs to', function () {
     $user = User::factory()->create(['name' => 'Ada', 'email' => 'ada@example.com']);
@@ -196,11 +201,12 @@ it('sends a plain text part with every sentence of the HTML one', function (stri
     // The heading repeats the subject, and the last one goes with a button.
     $htmlOnly = [
         "'Your password was changed'", "'Reset your password'", "':server is ready'", "'Mail is working'",
-        "'Set up your account'", "'If the button doesn\\'t work, paste this link into your browser:'",
+        "'Set up your account'", "':server is suspended'", "'Confirm your new email'", "'Your email was changed'",
+        "'If the button doesn\\'t work, paste this link into your browser:'",
     ];
 
     expect($sentences('mail')->diff($htmlOnly)->values()->all())->toBe($sentences('mail-text')->all());
-})->with(['test', 'user-invited', 'password-changed', 'password-reset', 'server-ready', 'server-addresses-changed']);
+})->with('mail views');
 
 it('sends the link in the plain text part as it is', function () {
     $user = User::factory()->create(['name' => 'Ada & "Bob"', 'email' => 'ada@example.com']);

@@ -8,6 +8,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Client\UpdateEmailRequest;
 use App\Http\Requests\Client\UpdateProfileRequest;
 use App\Services\Users\AccountPolicyResolver;
+use App\Services\Users\EmailChangeService;
 
 /**
  * The account's own name and email.
@@ -21,6 +22,7 @@ class ProfileController
 {
     public function __construct(
         private AccountPolicyResolver $policy,
+        private EmailChangeService $emailChanges,
     ) {}
 
     public function update(UpdateProfileRequest $request)
@@ -40,19 +42,15 @@ class ProfileController
         return UserData::forSelf($user, $this->policy->for($user));
     }
 
+    /**
+     * With a mail server, this only sends the link: the address changes once it is opened, and
+     * `pendingEmail` holds it until then.
+     */
     public function updateEmail(UpdateEmailRequest $request)
     {
         $user = $request->user();
 
-        $user->update($request->validated());
-
-        if ($user->wasChanged()) {
-            Audit::record(
-                AuditEvent::ACCOUNT_PROFILE_UPDATED,
-                subject: $user,
-                properties: ['changed' => $user->getChangedAttributeNames()],
-            );
-        }
+        $this->emailChanges->request($user, $request->validated('email'), $request->ip());
 
         return UserData::forSelf($user, $this->policy->for($user));
     }

@@ -1,4 +1,5 @@
 import RebuildForm from '@/features/servers/components/client/Rebuild/RebuildForm'
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import { useServer } from '@/features/servers/detail/api.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -31,6 +32,7 @@ const RebuildServerPage = () => {
                     <Trans>Rebuild server</Trans>
                 )}
             </Heading>
+            <ServerNotices />
 
             {server ? (
                 <RebuildForm server={server} />

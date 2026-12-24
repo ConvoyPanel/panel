@@ -1,3 +1,4 @@
+import { useServer } from '@/features/servers/detail/api.ts'
 import { useLingui } from '@lingui/react/macro'
 
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
@@ -8,13 +9,23 @@ import { SimpleEmptyState } from '@/components/ui/EmptyStates'
  */
 const SuspendedServer = () => {
     const { t } = useLingui()
+    const { data: server } = useServer()
 
     return (
         <SimpleEmptyState
             page
             illustration={'alert'}
             title={t`This server is suspended`}
-            description={t`Contact your provider to get access back.`}
+            description={
+                <>
+                    {server?.suspensionReason && (
+                        <bdi className={'text-foreground block'}>
+                            {server.suspensionReason}
+                        </bdi>
+                    )}
+                    {t`Contact your provider to get access back.`}
+                </>
+            }
         />
     )
 }

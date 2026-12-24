@@ -151,6 +151,7 @@ const ProfileCard = () => {
 
     const canChangeName = user?.accountCapabilities.canChangeName ?? true
     const canChangeEmail = user?.accountCapabilities.canChangeEmail ?? true
+    const pendingEmail = user?.pendingEmail
     const canChangeAvatar = user?.accountCapabilities.canChangeAvatar ?? true
 
     const form = useForm({
@@ -362,7 +363,17 @@ const ProfileCard = () => {
                                 confirmed identity. */}
                             <div data-slot={'setting-row'} className={rowClass}>
                                 <RowLabel
-                                    note={!canChangeEmail && MANAGED_NOTE}
+                                    note={
+                                        canChangeEmail
+                                            ? pendingEmail && (
+                                                  <Trans>
+                                                      Waiting for{' '}
+                                                      <bdi>{pendingEmail}</bdi>{' '}
+                                                      to be confirmed
+                                                  </Trans>
+                                              )
+                                            : MANAGED_NOTE
+                                    }
                                 >
                                     <Trans>Email</Trans>
                                 </RowLabel>

@@ -8,7 +8,7 @@ import {
 } from '@/features/node-changes/api.ts'
 import {
     useDeleteServer,
-    useSetServerSuspension,
+    useUnsuspendServer,
 } from '@/features/servers/admin/api.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
@@ -241,33 +241,27 @@ const UnmanagedTable = ({
 const ChangingTable = ({ servers }: { servers: ComparedServer[] }) => {
     const { t } = useLingui()
     const canManage = useAdminPermission('servers.manage')
-    const suspension = useSetServerSuspension()
+    const suspension = useUnsuspendServer()
 
     if (servers.length === 0) return null
 
     const unsuspend = (server: ComparedServer) => {
         const name = isolate(server.name)
 
-        suspension.mutate(
-            { uuid: server.uuid, suspended: false },
-            {
-                onSuccess: () => {
-                    toast.add({
-                        title: t`Unsuspended ${name}`,
-                        type: 'success',
-                    })
-                    void refresh()
-                },
-                onError: e =>
-                    toast.add({
-                        title: getApiErrorMessage(
-                            e,
-                            t`Couldn't unsuspend the server`
-                        ),
-                        type: 'error',
-                    }),
-            }
-        )
+        suspension.mutate(server.uuid, {
+            onSuccess: () => {
+                toast.add({ title: t`Unsuspended ${name}`, type: 'success' })
+                void refresh()
+            },
+            onError: e =>
+                toast.add({
+                    title: getApiErrorMessage(
+                        e,
+                        t`Couldn't unsuspend the server`
+                    ),
+                    type: 'error',
+                }),
+        })
     }
 
     return (
@@ -306,7 +300,7 @@ const ChangingTable = ({ servers }: { servers: ComparedServer[] }) => {
                                     variant={'outline'}
                                     loading={
                                         suspension.isPending &&
-                                        suspension.variables.uuid ===
+                                        suspension.variables ===
                                             server.uuid
                                     }
                                     onClick={() => unsuspend(server)}

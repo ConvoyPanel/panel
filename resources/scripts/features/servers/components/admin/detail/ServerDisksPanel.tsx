@@ -2,6 +2,7 @@ import { useServer } from '@/features/servers/admin/api.ts'
 import AddServerDiskModal from '@/features/servers/components/admin/detail/AddServerDiskModal.tsx'
 import MoveServerDiskModal from '@/features/servers/components/admin/detail/MoveServerDiskModal.tsx'
 import ResizeServerDiskModal from '@/features/servers/components/admin/detail/ResizeServerDiskModal.tsx'
+import ServerNotices from '@/features/servers/components/admin/detail/ServerNotices.tsx'
 import {
     type ServerDisk,
     useRemoveServerDisk,
@@ -170,6 +171,7 @@ const ServerDisksPanel = ({ serverId }: Props) => {
             <Heading>
                 <Trans>Disks</Trans>
             </Heading>
+            <ServerNotices serverId={serverId} />
 
             <DataTable
                 toolbar

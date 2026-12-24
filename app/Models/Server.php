@@ -43,6 +43,9 @@ use Illuminate\Support\Str;
  * @property list<string> $proxmox_tags The ones of these Convoy put on the guest in Proxmox.
  * @property bool $proxmox_tags_pending The guest in Proxmox doesn't have the latest tags yet.
  * @property ?CarbonImmutable $suspended_at
+ * @property ?string $suspension_reason Shown to the owner.
+ * @property ?int $suspended_by The admin who suspended it. Null for an integration, or when they are gone.
+ * @property-read ?User $suspendedBy
  * @property ?bool $is_started_on_unsuspend
  * @property bool $is_suspended_with_owner
  * @property ?array<string, string|int> $hardware_overrides Proxmox config an operator set after the build. Suspended because its owner's account was, not on its own.
@@ -56,6 +59,9 @@ use Illuminate\Support\Str;
  * @property int $backup_count_limit
  * @property int $backup_size_limit
  * @property int $bandwidth_limit
+ * @property int $bandwidth_level The step its usage was in when last recorded: 0, 80 or 100. See ServerBandwidthNotifier.
+ * @property ?list<array{change: string, changed_at: string, from: mixed}> $pending_changes What waits for a restart. See PendingRestartService.
+ * @property int $bandwidth_emailed_level The highest step its owner was emailed about this month.
  * @property ?int $speed_limit
  * @property ?OveragePenaltyData $overage_penalty
  * @property ?int $bandwidth_reset_day
@@ -91,6 +97,8 @@ class Server extends Model
     protected $attributes = [
         'lifecycle' => 'ready',
         'is_suspended_with_owner' => false,
+        'bandwidth_level' => 0,
+        'bandwidth_emailed_level' => 0,
         'tags' => '[]',
         'proxmox_tags' => '[]',
         'proxmox_tags_pending' => false,
@@ -147,6 +155,9 @@ class Server extends Model
             'disk' => 'integer',
             'bandwidth_usage' => 'integer',
             'bandwidth_limit' => 'integer',
+            'bandwidth_level' => 'integer',
+            'pending_changes' => 'array',
+            'bandwidth_emailed_level' => 'integer',
             'backup_size_limit' => 'integer',
             'speed_limit' => 'integer',
             'overage_penalty' => OveragePenaltyCast::class,
@@ -278,6 +289,14 @@ class Server extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function suspendedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'suspended_by');
     }
 
     /**
@@ -525,6 +544,15 @@ class Server extends Model
         $on = fn (CarbonImmutable $month) => $month->setDay(min($this->bandwidthResetDay(), $month->daysInMonth));
 
         return $on($month)->gt($start) ? $on($month) : $on($month->addMonth());
+    }
+
+    /**
+     * The same, for the owner to read. One that is due already is closed by the next daily run of
+     * ResetUsagesCommand.
+     */
+    public function bandwidthResetsAt(): CarbonImmutable
+    {
+        return $this->bandwidthPeriodEnd()->max(CarbonImmutable::tomorrow());
     }
 
     /**

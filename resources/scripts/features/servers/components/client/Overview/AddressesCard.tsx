@@ -2,11 +2,18 @@ import { formerly } from '@/features/servers/address-change.ts'
 import { Breakable, WasLine } from '@/features/servers/components/Was.tsx'
 import ExtraAddressesDialog from '@/features/servers/networking/components/ExtraAddressesDialog.tsx'
 import { extraAddresses } from '@/features/servers/networking/extra-addresses.ts'
+import {
+    type PortForward,
+    type PortForwardSettings,
+    usePortForwards,
+} from '@/features/servers/port-forwards/api.ts'
 import type { Address } from '@/types/address.ts'
 import type { Server } from '@/types/server.ts'
-import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
-import { Trans, useLingui } from '@lingui/react/macro'
+import { isPrivateAddress, withPort } from '@/utils/addresses.ts'
+import { isolate } from '@/utils/bidi.ts'
+import { t } from '@lingui/core/macro'
+import { Plural, Trans } from '@lingui/react/macro'
+import { Link } from '@tanstack/react-router'
 
 import {
     Card,
@@ -19,28 +26,19 @@ import {
 import { CopyButton } from '@/components/ui/CopyValue.tsx'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
-type AddressKind = 'primary' | 'extra' | 'gateway'
+/** More than these are on the Networking page. */
+const FORWARDS_SHOWN = 5
 
 interface AddressRow {
-    ip: string
-    kind: AddressKind
-}
-
-const kindLabels: Record<AddressKind, MessageDescriptor> = {
-    primary: msg`Primary`,
-    extra: msg`Set up in the OS`,
-    gateway: msg`Gateway`,
-}
-
-/** What the copy button says it copies. */
-const copyLabels: Record<AddressKind, MessageDescriptor> = {
-    primary: msg`primary address`,
-    extra: msg`address`,
-    gateway: msg`gateway address`,
+    value: string
+    /** What it is, on the right. */
+    label: string
+    /** What the copy button says it copies. */
+    copyLabel: string
 }
 
 /** The primary addresses, the others, then the gateways. */
-export const addressRows = (addresses: Address[]): AddressRow[] => {
+const addressRows = (addresses: Address[]): AddressRow[] => {
     const gateways = [
         ...new Set(addresses.map(a => a.gateway).filter(Boolean)),
     ] as string[]
@@ -48,11 +46,32 @@ export const addressRows = (addresses: Address[]): AddressRow[] => {
     return [
         ...addresses
             .filter(address => address.isPrimary)
-            .map(({ ip }): AddressRow => ({ ip, kind: 'primary' })),
-        ...extraAddresses(addresses).map(
-            ({ ip }): AddressRow => ({ ip, kind: 'extra' })
-        ),
-        ...gateways.map((ip): AddressRow => ({ ip, kind: 'gateway' })),
+            .map(({ ip }) =>
+                isPrivateAddress(ip)
+                    ? {
+                          value: ip,
+                          label: t({
+                              message: 'Private',
+                              context: 'IP address',
+                          }),
+                          copyLabel: t`private address`,
+                      }
+                    : {
+                          value: ip,
+                          label: t`Primary`,
+                          copyLabel: t`primary address`,
+                      }
+            ),
+        ...extraAddresses(addresses).map(({ ip }) => ({
+            value: ip,
+            label: t`Set up in the OS`,
+            copyLabel: t`address`,
+        })),
+        ...gateways.map(ip => ({
+            value: ip,
+            label: t`Gateway`,
+            copyLabel: t`gateway address`,
+        })),
     ]
 }
 
@@ -81,6 +100,24 @@ const AddressValue = ({ value, former }: { value: string; former?: string }) =>
         </span>
     )
 
+const isSsh = (forward: PortForward) =>
+    forward.privatePort === 22 && forward.protocol !== 'udp'
+
+const forwardLabel = (forward: PortForward) => {
+    const { description, privatePort } = forward
+    if (isSsh(forward)) return 'SSH'
+
+    return description ? isolate(description) : t`Port ${privatePort}`
+}
+
+/** The forwards that work, SSH first. */
+const workingForwards = (settings: PortForwardSettings | undefined) =>
+    settings?.publicAddress
+        ? settings.forwards
+              .filter(forward => !forward.isRefused)
+              .sort((a, b) => Number(isSsh(b)) - Number(isSsh(a)))
+        : []
+
 interface Props {
     server: Server | undefined
     addresses: Address[] | undefined
@@ -88,11 +125,33 @@ interface Props {
 
 /**
  * The server's addresses as 44px rows: the address in ink, what it is muted
- * on the right, and a copy button with an equal 8px inset (Main board).
+ * on the right, and a copy button with an equal 8px inset (Main board). Behind
+ * NAT the public address and port of each forward come first.
  */
 const AddressesCard = ({ server, addresses }: Props) => {
-    const { i18n } = useLingui()
-    const rows = addresses ? addressRows(addresses) : undefined
+    const { data: settings, isLoading } = usePortForwards(
+        server?.uuid ?? '',
+        !!server?.permissions.includes('firewall.read')
+    )
+    const forwards = workingForwards(settings)
+    const moreForwards = forwards.length - FORWARDS_SHOWN
+    // Both at once, or the forwards push the addresses down.
+    const rows =
+        server && addresses && !isLoading
+            ? [
+                  ...forwards.slice(0, FORWARDS_SHOWN).map(forward => ({
+                      value: withPort(
+                          settings!.publicAddress!,
+                          forward.publicPort
+                      ),
+                      label: forwardLabel(forward),
+                      copyLabel: isSsh(forward)
+                          ? t`SSH address`
+                          : t`public address`,
+                  })),
+                  ...addressRows(addresses),
+              ]
+            : undefined
     const extra = extraAddresses(addresses ?? [])
 
     return (
@@ -118,23 +177,44 @@ const AddressesCard = ({ server, addresses }: Props) => {
                 ) : (
                     rows.map(row => (
                         <CardRow
-                            key={`${row.kind}:${row.ip}`}
+                            key={`${row.label}:${row.value}`}
                             className={'gap-1 pr-2'}
                         >
                             <AddressValue
-                                value={row.ip}
-                                former={formerly(server, row.ip)}
+                                value={row.value}
+                                former={formerly(server, row.value)}
                             />
-                            <span className={'text-muted-foreground'}>
-                                {i18n._(kindLabels[row.kind])}
+                            <span
+                                className={
+                                    'text-muted-foreground max-w-1/2 truncate'
+                                }
+                            >
+                                {row.label}
                             </span>
                             <CopyButton
-                                value={row.ip}
-                                label={i18n._(copyLabels[row.kind])}
+                                value={row.value}
+                                label={row.copyLabel}
                                 tone={'ghost'}
                             />
                         </CardRow>
                     ))
+                )}
+                {server && rows && moreForwards > 0 && (
+                    <CardRow>
+                        <Link
+                            to={'/servers/$serverUuid/networking'}
+                            params={{ serverUuid: server.uuidShort }}
+                            className={
+                                'text-muted-foreground hover:text-foreground underline-offset-4 hover:underline'
+                            }
+                        >
+                            <Plural
+                                value={moreForwards}
+                                one={'# more port forward'}
+                                other={'# more port forwards'}
+                            />
+                        </Link>
+                    </CardRow>
                 )}
             </CardContent>
             {extra.length > 0 && (

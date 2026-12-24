@@ -13,6 +13,7 @@ import BackupTable from '@/features/servers/components/client/Backups/BackupTabl
 import CreateBackupModal from '@/features/servers/components/client/Backups/CreateBackupModal.tsx'
 import RestoreFailureNotice from '@/features/servers/components/client/Backups/RestoreFailureNotice.tsx'
 import useBackupActions from '@/features/servers/components/client/Backups/use-backup-actions.tsx'
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import { useServer } from '@/features/servers/detail/api.ts'
 import type { PaginatedBackups } from '@/features/servers/types.ts'
 import usePagination from '@/hooks/use-pagination.ts'
@@ -119,6 +120,7 @@ const BackupView = () => {
             <Heading>
                 <Trans>Backups</Trans>
             </Heading>
+            <ServerNotices />
             <PageToolbar
                 actions={
                     isLoading

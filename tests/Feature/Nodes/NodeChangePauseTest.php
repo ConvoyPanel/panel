@@ -13,8 +13,10 @@ use App\Jobs\Node\ReconcileFirewallPoliciesJob;
 use App\Jobs\Node\ReconcileNodeAccessJob;
 use App\Jobs\Node\SyncPortForwardsJob;
 use App\Jobs\Server\FinishGuestImportJob;
+use App\Jobs\Server\CheckPendingChangesJob;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Jobs\Server\SyncServerProxmoxTagsJob;
+use App\Jobs\Server\SyncServerRateLimitJob;
 use App\Models\AuditLog;
 use App\Models\NetworkInterface;
 use App\Models\Node;
@@ -216,6 +218,14 @@ it('ends the jobs that bring a node up to date without calling it', function (st
     [SyncServerFirewallPoliciesJob::class, 'id'],
     [SyncServerProxmoxTagsJob::class, 'id'],
 ]);
+
+it('does the same for the jobs that take a server', function (string $job) {
+    Http::fake();
+
+    $job::dispatchSync($this->server);
+
+    Http::assertNothingSent();
+})->with([SyncServerRateLimitJob::class, CheckPendingChangesJob::class]);
 
 it("doesn't stop a suspended server that runs until the pause ends", function () {
     Queue::fake();

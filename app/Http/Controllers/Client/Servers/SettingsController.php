@@ -12,7 +12,6 @@ use App\Data\Server\Proxmox\Config\DiskData;
 use App\Data\Server\RenamedServerData;
 use App\Data\Server\ServerNetworkSettingsData;
 use App\Data\Server\ServerPasswordChangeData;
-use App\Data\Server\ServerSshKeysChangeData;
 use App\Data\Server\ServerStorageData;
 use App\Data\Server\StorageDeviceData;
 use App\Enums\Audit\AuditEvent;
@@ -377,7 +376,7 @@ class SettingsController
         // Each says whether the guest already has the change, so the panel can tell the user what
         // is left to do.
         $result = $type === AuthenticationType::KEY
-            ? new ServerSshKeysChangeData($this->authService->changeSSHKeys($server, $request->ssh_keys))
+            ? $this->authService->changeSSHKeys($server, $request->ssh_keys)
             : new ServerPasswordChangeData($this->authService->setPassword($server, $request->password));
 
         // The type and, for keys, how many were set — never the password or the key material.

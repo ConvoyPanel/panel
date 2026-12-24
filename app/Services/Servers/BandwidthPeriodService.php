@@ -4,8 +4,10 @@ namespace App\Services\Servers;
 
 use App\Data\Server\Bandwidth\BandwidthUsageData;
 use App\Enums\Webhook\WebhookEvent;
+use App\Jobs\Server\SyncServerRateLimitJob;
 use App\Models\Server;
 use App\Services\Webhooks\WebhookDispatcher;
+use App\Support\Jobs\JobQueue;
 use Illuminate\Database\ConnectionInterface;
 
 /**
@@ -35,7 +37,19 @@ class BandwidthPeriodService
                 'limit' => $server->bandwidth_limit,
             ]);
 
-            $server->update(['bandwidth_usage' => 0, 'bandwidth_period_started_at' => $endedAt]);
+            $wasReached = $server->bandwidth_level === ServerBandwidthNotifier::REACHED;
+
+            $server->update([
+                'bandwidth_usage' => 0,
+                'bandwidth_level' => 0,
+                'bandwidth_emailed_level' => 0,
+                'bandwidth_period_started_at' => $endedAt,
+            ]);
+
+            // Back to full speed now rather than at the next scheduled sync.
+            if ($wasReached && $server->hasGuest()) {
+                SyncServerRateLimitJob::dispatch($server)->onQueue(JobQueue::SYNC)->afterCommit();
+            }
 
             $this->webhooks->notify(WebhookEvent::BANDWIDTH_RESET, $server, [
                 'bandwidth' => BandwidthUsageData::finished($period)->toArray(),

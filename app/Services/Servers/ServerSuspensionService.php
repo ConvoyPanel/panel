@@ -12,6 +12,7 @@ use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\ReadGuestStateJob;
 use App\Models\Server;
+use App\Models\User;
 use App\Services\Nodes\NodeChangePause;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
@@ -24,6 +25,11 @@ use Illuminate\Http\Client\ConnectionException;
 class ServerSuspensionService
 {
     use HandlesProxmoxErrors;
+
+    /** What a suspension writes, and what is put back when it fails. */
+    private const ATTRIBUTES = [
+        'suspended_at', 'suspension_reason', 'suspended_by', 'is_suspended_with_owner', 'is_started_on_unsuspend',
+    ];
 
     public function __construct(
         private ProxmoxPowerClient $powerClient,
@@ -46,25 +52,37 @@ class ServerSuspensionService
      * Lifting a suspension starts the guest only if it was running when it was suspended, or if
      * its install was going to start it. A stop Proxmox accepts can still fail, for a guest a
      * backup has locked say, and {@see SuspensionEnforcer} stops the guest again after that.
+     *
+     * @param  ?string  $reason  Shown to the server's owner.
+     * @param  ?User  $by  Who suspended it, for the admins. Null for an integration.
      */
-    public function toggle(Server $server, SuspensionAction $action = SuspensionAction::SUSPEND): void
-    {
+    public function toggle(
+        Server $server,
+        SuspensionAction $action = SuspensionAction::SUSPEND,
+        ?string $reason = null,
+        ?User $by = null,
+    ): void {
         $isSuspending = $action === SuspensionAction::SUSPEND;
 
         // Nothing needs to happen if we're suspending a server that is already suspended, or
         // unsuspending one that isn't.
         if ($isSuspending === $server->isSuspended()) {
+            // Said again with a reason, the reason is what's new.
+            if ($isSuspending && $reason !== null) {
+                $server->update(['suspension_reason' => $reason]);
+            }
+
             return;
         }
 
-        $previous = $server->suspended_at;
-
-        $wasWithOwner = (bool) $server->is_suspended_with_owner;
+        $previous = $server->only(self::ATTRIBUTES);
         $wasStartedOnUnsuspend = $server->is_started_on_unsuspend;
 
         // Lifted by hand or with the account, a server is no longer suspended for its owner.
         $server->update([
             'suspended_at' => $isSuspending ? now() : null,
+            'suspension_reason' => $isSuspending ? $reason : null,
+            'suspended_by' => $isSuspending ? $by?->id : null,
             ...($isSuspending ? [] : ['is_suspended_with_owner' => false]),
         ]);
 
@@ -74,11 +92,7 @@ class ServerSuspensionService
             // Restore the timestamp we replaced rather than recomputing it: on a failed
             // unsuspend that puts the original suspension time back, instead of silently
             // resetting the clock to now.
-            $server->update([
-                'suspended_at' => $previous,
-                'is_suspended_with_owner' => $wasWithOwner,
-                'is_started_on_unsuspend' => $wasStartedOnUnsuspend,
-            ]);
+            $server->update($previous);
 
             throw $exception;
         }

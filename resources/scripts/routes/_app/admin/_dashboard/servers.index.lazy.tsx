@@ -1,5 +1,7 @@
 import { useUser } from '@/features/auth/api.ts'
 import useAdminPermission from '@/features/auth/use-admin-permission.ts'
+import BandwidthBadge from '@/features/bandwidth/components/BandwidthBadge.tsx'
+import { bandwidthStep } from '@/features/bandwidth/monthly-bandwidth.ts'
 import { nodeQueries } from '@/features/nodes/api.ts'
 import { overviewQueries } from '@/features/overview/api.ts'
 import {
@@ -143,15 +145,18 @@ const statusFilter = (
 /**
  * The lifecycle stage when it is not `ready`, and suspension, which is tracked
  * apart from both lifecycle and power state. Conditions are pills: a failure
- * in red, work in progress in blue, a suspension in amber. A server with no
+ * in red, work in progress in blue, a suspension or bandwidth that is running
+ * out in amber. A server with no
  * condition reads Ready, quietly (Servers board).
  */
 const ServerStatus = ({ server }: { server: Server }) => {
     const { i18n } = useLingui()
+    const { usage, limit } = server.bandwidth
 
     return server.lifecycle === ServerLifecycle.Ready &&
         !server.suspendedAt &&
-        !server.waitsToMoveTo ? (
+        !server.waitsToMoveTo &&
+        bandwidthStep(usage, limit) === null ? (
         <span className='text-faint'>
             <Trans>Ready</Trans>
         </span>
@@ -176,6 +181,7 @@ const ServerStatus = ({ server }: { server: Server }) => {
                     <Trans>Suspended</Trans>
                 </Badge>
             )}
+            <BandwidthBadge usage={usage} limit={limit} />
         </span>
     )
 }

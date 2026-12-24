@@ -11,6 +11,8 @@ import PowerButtons, {
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import RenameServerDialog from '@/features/servers/components/client/Overview/RenameServerDialog.tsx'
 import AddressChangeNotice from '@/features/servers/components/notices/AddressChangeNotice.tsx'
+import { useAfterRestart } from '@/features/servers/components/notices/RestartButton.tsx'
+import ServerNoticeLines from '@/features/servers/components/notices/ServerNoticeLines.tsx'
 import PowerActionToast from '@/features/servers/components/power/PowerActionToast.tsx'
 import usePowerActions from '@/features/servers/components/power/use-power-actions.ts'
 import {
@@ -57,8 +59,9 @@ const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
  */
 const Toolbar = () => {
     const { t } = useLingui()
-    const { data: server } = useServer()
+    const { data: server, refetch } = useServer()
     const { data: state, isUnknown } = useServerState()
+    useAfterRestart(server, state, refetch)
     const launcher = useConsoleLauncher(server)
     const [sending, setSending] = useState<PowerAction | null>(null)
     const [renaming, setRenaming] = useState(false)
@@ -83,7 +86,9 @@ const Toolbar = () => {
     const powerState = isUnknown ? undefined : state?.powerState
     const isOff = powerState === 'stopped'
     const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
+    const isRestartNeeded = (server?.pendingChanges.length ?? 0) > 0
     const canConsole = can('console.session') && !!server
+    const isConsoleDown = isUnknown && !!server?.isNodeUnreachable
     const canKill = allowed('kill')
     const canRename = can('settings.rename') && !!server
     const phonePower = phonePowerActions(powerState, allowed).length > 0
@@ -96,6 +101,7 @@ const Toolbar = () => {
             busy={busy}
             allowed={allowed}
             onAction={onAction}
+            isRestartNeeded={isRestartNeeded}
         />
     )
 
@@ -108,7 +114,7 @@ const Toolbar = () => {
                         {can('console.session') && (
                             <Button
                                 variant={isOff ? 'outline' : undefined}
-                                disabled={!server}
+                                disabled={!server || isConsoleDown}
                                 onClick={launcher.open}
                             >
                                 <IconTerminal2 />
@@ -159,7 +165,10 @@ const Toolbar = () => {
                                     )}
                                     {canConsole && server && (
                                         <>
-                                            <DropdownMenuItem asChild>
+                                            <DropdownMenuItem
+                                                asChild
+                                                disabled={isConsoleDown}
+                                            >
                                                 <Link
                                                     {...consoleLink(
                                                         server.uuid,
@@ -181,6 +190,7 @@ const Toolbar = () => {
                                                 </Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem
+                                                disabled={isConsoleDown}
                                                 onClick={() =>
                                                     launcher.setPicking(true)
                                                 }
@@ -200,6 +210,7 @@ const Toolbar = () => {
                                         busy={busy}
                                         allowed={allowed}
                                         onAction={onAction}
+                                        isRestartNeeded={isRestartNeeded}
                                     />
                                     {canKill && (canConsole || phonePower) && (
                                         <DropdownMenuSeparator
@@ -221,7 +232,11 @@ const Toolbar = () => {
                     </>
                 }
             >
-                {server && <AddressChangeNotice server={server} />}
+                {server && (
+                    <ServerNoticeLines server={server}>
+                        <AddressChangeNotice server={server} />
+                    </ServerNoticeLines>
+                )}
             </PageToolbar>
             {server && (
                 <PowerActionToast

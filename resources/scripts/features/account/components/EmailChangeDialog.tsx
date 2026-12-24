@@ -1,13 +1,16 @@
-import { emailSchema, updateEmail } from '@/features/account/profile/api.ts'
+import {
+    type EmailInput,
+    emailSchema,
+    updateEmail,
+} from '@/features/account/profile/api.ts'
 import { currentUserQueries, useUser } from '@/features/auth/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { type ReactElement, useState } from 'react'
+import { type ReactElement, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
 import AuthDialog from '@/components/ui/Dialog/AuthDialog.tsx'
@@ -25,30 +28,49 @@ import {
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
 
+const defaults: EmailInput = { email: '', confirmation: '' }
+
 interface Props {
     trigger: ReactElement
 }
 
+/**
+ * A new email for the account. It changes once the link sent to the new
+ * address is opened. A panel that can't send mail asks for it twice instead.
+ */
 const EmailChangeDialog = ({ trigger }: Props) => {
     const { t } = useLingui()
     const [open, setOpen] = useState(false)
     const { data: user } = useUser()
     const mutate = useQueryMutator<AuthenticatedUser>(currentUserQueries.all())
 
-    const form = useForm({
-        resolver: zodResolver(emailSchema),
-        defaultValues: { email: '' },
+    const needsLink = user?.needsEmailConfirmation ?? true
+    const schema = useMemo(() => emailSchema(needsLink), [needsLink])
+
+    const form = useForm<EmailInput>({
+        resolver: zodResolver(schema),
+        defaultValues: defaults,
     })
 
-    const submit = async (data: z.infer<typeof emailSchema>) => {
+    const submit = async (data: EmailInput) => {
         try {
             const updated = await updateEmail(data)
 
             await mutate(() => updated)
             setOpen(false)
-            toast.add({ title: t`Email updated`, type: 'success' })
+            toast.add(
+                updated.pendingEmail
+                    ? {
+                          title: t`Link sent`,
+                          description: t`Open it to change your email. It works for 24 hours.`,
+                          type: 'success',
+                      }
+                    : { title: t`Email changed`, type: 'success' }
+            )
         } catch (e) {
-            setFormError(form, e, t`Couldn't change the email`)
+            setFormError(form, e, t`Couldn't change the email`, {
+                email_confirmation: 'confirmation',
+            })
         }
     }
 
@@ -57,7 +79,7 @@ const EmailChangeDialog = ({ trigger }: Props) => {
             open={open}
             onOpenChange={next => {
                 setOpen(next)
-                if (next) form.reset({ email: user?.email ?? '' })
+                if (next) form.reset(defaults)
             }}
         >
             <ResponsiveDialogTrigger render={trigger} />
@@ -77,13 +99,26 @@ const EmailChangeDialog = ({ trigger }: Props) => {
                             void form.handleSubmit(submit)(e)
                         }}
                     >
-                        <ResponsiveDialogBody>
+                        <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
-                                label={t`Email`}
+                                label={t`New email`}
                                 name={'email'}
                                 type={'email'}
                                 autoComplete={'email'}
+                                description={
+                                    needsLink
+                                        ? t`We send a link to this address. Your email changes once you open it.`
+                                        : undefined
+                                }
                             />
+                            {!needsLink && (
+                                <InputForm
+                                    label={t`Repeat the new email`}
+                                    name={'confirmation'}
+                                    type={'email'}
+                                    autoComplete={'off'}
+                                />
+                            )}
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
@@ -94,7 +129,11 @@ const EmailChangeDialog = ({ trigger }: Props) => {
                                 }
                             />
                             <FormButton>
-                                <Trans>Change email</Trans>
+                                {needsLink ? (
+                                    <Trans>Send link</Trans>
+                                ) : (
+                                    <Trans>Change email</Trans>
+                                )}
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

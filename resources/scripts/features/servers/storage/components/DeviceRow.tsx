@@ -4,6 +4,7 @@ import {
     deviceKind,
     deviceName,
     deviceOptions,
+    deviceTitle,
     formatBytes,
 } from '@/features/servers/storage/api.ts'
 import { cn } from '@/utils'
@@ -95,7 +96,10 @@ const DeviceCells = ({
                         className={'truncate text-sm font-medium'}
                         title={name}
                     >
-                        {name}
+                        <span className={'max-sm:hidden'}>
+                            {deviceTitle(device)}
+                        </span>
+                        <span className={'sm:hidden'}>{name}</span>
                     </span>
                     {/* On a phone the other columns fold into this line. */}
                     <span

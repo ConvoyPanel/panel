@@ -2,6 +2,7 @@ import { getApiErrorCode, getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { i18n } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
+import type { AxiosError } from 'axios'
 
 import type { ConsoleType } from './api'
 
@@ -11,6 +12,8 @@ export interface Failure {
     message: string
     /** For whoever runs the node: shown behind Details. */
     details?: string[]
+    /** The panel's, when it's the one that refused. */
+    code?: string
 }
 
 /** How a console's WebSocket ended, as far as the browser can tell. */
@@ -90,22 +93,36 @@ export const blockedByBrowser = (url: string): Failure => {
     }
 }
 
+// Reasons about the agent or its relay are for whoever runs the node.
+const isAboutAgent = (error: unknown) =>
+    /^(anchor|relay)_/.test(getApiErrorCode(error) ?? '')
+
+/** Whether asking the panel again gets the same answer: it's about the server. */
+export const isVerdict = (error: unknown): boolean => {
+    const status = (error as AxiosError | null)?.response?.status ?? 0
+
+    return (
+        status >= 400 &&
+        status < 500 &&
+        ![408, 429].includes(status) &&
+        !isAboutAgent(error)
+    )
+}
+
 /** The panel refused to hand out a session. */
 export const refusedByPanel = (error: unknown): Failure => {
     const reason = getApiErrorMessage(error, '')
-    const code = getApiErrorCode(error) ?? ''
     // Without an answer from the panel, it's what the browser says went wrong.
     const detail = reason || (error instanceof Error ? error.message : '')
 
-    // Reasons about the agent or its relay are for whoever runs the node.
-    if (!reason || /^(anchor|relay)_/.test(code)) {
+    if (!reason || isAboutAgent(error)) {
         return {
             message: t`The console isn't available right now. Try again. If it keeps happening, contact your provider.`,
             details: detail ? [detail] : undefined,
         }
     }
 
-    return { message: reason }
+    return { message: reason, code: getApiErrorCode(error) ?? undefined }
 }
 
 /** The socket never opened, so nothing on the node was asked about the VM. */

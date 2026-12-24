@@ -1,3 +1,5 @@
+import BandwidthCard from '@/features/bandwidth/components/BandwidthCard.tsx'
+import { bandwidthAllowance } from '@/features/bandwidth/monthly-bandwidth.ts'
 import { useServer } from '@/features/servers/admin/api.ts'
 import AwaitingOSNotice from '@/features/servers/components/admin/detail/AwaitingOSNotice.tsx'
 import DeploymentFailureNotice from '@/features/servers/components/admin/detail/DeploymentFailureNotice.tsx'
@@ -6,17 +8,20 @@ import DeploymentProgressCard, {
 } from '@/features/servers/components/admin/detail/DeploymentProgressCard.tsx'
 import GuestMissingNotice from '@/features/servers/components/admin/detail/GuestMissingNotice.tsx'
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
-import ServerFlagNotice from '@/features/servers/components/admin/detail/ServerFlagNotice.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import SpecificationsCard, {
     type Specification,
 } from '@/features/servers/components/client/Overview/SpecificationsCard.tsx'
 import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
-import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
+import {
+    diskSizes,
+    formatBytes,
+} from '@/features/servers/components/client/Overview/usage.ts'
 import { serverQueries as clientServerQueries } from '@/features/servers/detail/api.ts'
 import { isUsable } from '@/features/servers/lifecycle.ts'
 import { serverStateQueries } from '@/features/servers/state/api.ts'
+import useStateReading from '@/features/servers/use-state-reading.ts'
 import { useUser } from '@/features/users/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { cn } from '@/utils'
@@ -91,14 +96,11 @@ const Owner = ({ userId }: { userId: number }) => {
 const specifications = (server: Server): Specification[] => [
     { id: 'cpu', label: t`CPU`, value: `${server.cpu} vCPU` },
     { id: 'memory', label: t`Memory`, value: formatBytes(server.memory) },
-    { id: 'disk', label: t`Disk`, value: formatBytes(server.disk) },
+    { id: 'disk', label: t`Disk`, value: diskSizes(server) },
     {
         id: 'bandwidth',
         label: t`Bandwidth`,
-        value:
-            server.bandwidth.limit === -1
-                ? t`Unmetered`
-                : formatBytes(server.bandwidth.limit),
+        value: bandwidthAllowance(server.bandwidth.limit),
     },
     {
         id: 'backups',
@@ -131,6 +133,10 @@ const ServerDetailOverview = ({ serverId }: Props) => {
         enabled: !!server?.uuid && isReady,
         refetchInterval: pollUntilNotFound(2_000),
     })
+    const { isUnknown } = useStateReading(
+        state,
+        server?.isNodeUnreachable ?? false
+    )
     // No admin endpoint lists a server's addresses (see above).
     const { data: addresses, isError: addressesFailed } = useQuery({
         ...clientServerQueries.addresses(server?.uuid ?? ''),
@@ -164,7 +170,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 name={server?.name}
                 hostname={server?.hostname}
                 state={state.data}
-                unknown={state.isError && !state.data}
+                unknown={isUnknown}
                 hideState={!!server && !isReady}
                 conditions={conditions || undefined}
             />
@@ -173,15 +179,11 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 <ServerDetailToolbar
                     server={server}
                     state={state.data}
-                    unknown={state.isError && !state.data}
+                    unknown={isUnknown}
                 />
             )}
 
-            {server?.isGuestMissing ? (
-                <GuestMissingNotice server={server} />
-            ) : (
-                server && <ServerFlagNotice server={server} />
-            )}
+            {server?.isGuestMissing && <GuestMissingNotice server={server} />}
             {server && <DeploymentFailureNotice server={server} />}
             {server?.lifecycle === ServerLifecycle.DeferredOsSelection && (
                 <AwaitingOSNotice server={server} />
@@ -191,14 +193,17 @@ const ServerDetailOverview = ({ serverId }: Props) => {
             )}
 
             {server && isReady && (
-                <UsageCard
-                    source={'admin'}
-                    uuid={server.uuid}
-                    server={server}
-                    live={state.data}
-                    liveUpdatedAt={state.dataUpdatedAt}
-                    liveUnknown={state.isError && !state.data}
-                />
+                <div className={'flex flex-col gap-5 max-sm:flex-col-reverse'}>
+                    <UsageCard
+                        source={'admin'}
+                        uuid={server.uuid}
+                        server={server}
+                        live={state.data}
+                        liveUpdatedAt={state.dataUpdatedAt}
+                        liveUnknown={isUnknown}
+                    />
+                    <BandwidthCard server={server} />
+                </div>
             )}
 
             <div

@@ -1,3 +1,8 @@
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
+import {
+    accessLevelOf,
+    accessLevels,
+} from '@/features/subusers/access-levels.ts'
 import {
     removeSubuser,
     subuserQueries,
@@ -5,11 +10,10 @@ import {
 } from '@/features/subusers/api.ts'
 import EditSubuserDialog from '@/features/subusers/components/EditSubuserDialog.tsx'
 import ShareServerDialog from '@/features/subusers/components/ShareServerDialog.tsx'
-import { type Subuser, permissionLabels } from '@/features/subusers/types.ts'
+import type { Subuser } from '@/features/subusers/types.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { listSeparator } from '@/utils/list.ts'
 import { i18n } from '@lingui/core'
-import { plural, t } from '@lingui/core/macro'
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { IconUsers } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -30,29 +34,10 @@ import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
-/**
- * A grant is up to twenty permissions, and a row is one line. Two names and a count is what fits
- * and what answers "roughly how much can they do?"; the dialog is where the full list lives.
- */
-const summarize = (subuser: Subuser): string => {
-    if (subuser.permissions.length === 0) return t`No access yet`
-
-    const [first, second, ...rest] = subuser.permissions
-
-    const named = [first, second]
-        .filter(Boolean)
-        .map(permission => i18n._(permissionLabels[permission!]))
-        .join(listSeparator())
-
-    const count = rest.length
-
-    return count > 0
-        ? plural(count, {
-              one: `${named} and # more`,
-              other: `${named} and # more`,
-          })
-        : named
-}
+const describeAccess = (subuser: Subuser): string =>
+    subuser.permissions.length === 0
+        ? t`No access yet`
+        : i18n._(accessLevels[accessLevelOf(subuser.permissions)].label)
 
 const Sharing = () => {
     const { serverUuid } = Route.useParams()
@@ -113,9 +98,8 @@ const Sharing = () => {
         {
             key: 'permissions',
             header: t`Can do`,
-            // One line: the person's column takes the rest of the width.
             className: 'text-muted-foreground text-sm whitespace-nowrap',
-            cell: summarize,
+            cell: describeAccess,
         },
         {
             key: 'actions',
@@ -141,7 +125,9 @@ const Sharing = () => {
             <Heading>
                 <Trans>Sharing</Trans>
             </Heading>
-            <PageToolbar actions={<ShareServerDialog server={serverUuid} />} />
+            <PageToolbar actions={<ShareServerDialog server={serverUuid} />}>
+                <ServerNotices />
+            </PageToolbar>
             {isLoading ? (
                 <Skeleton className={'h-48'} />
             ) : (

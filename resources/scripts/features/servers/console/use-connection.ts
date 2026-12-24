@@ -1,3 +1,4 @@
+import { refreshServerState } from '@/features/servers/detail/api.ts'
 import { t } from '@lingui/core/macro'
 import RFB from '@novnc/novnc'
 import type { Terminal } from '@xterm/xterm'
@@ -10,6 +11,7 @@ import {
     blockedByBrowser,
     dropped,
     isBlockedByBrowser,
+    isVerdict,
     neverOpened,
     neverStarted,
     refusedByPanel,
@@ -38,6 +40,7 @@ interface Options {
     target: RefObject<HTMLDivElement | null>
     /** The serial console writes to it. Null on the display console. */
     terminal: Terminal | null
+    isTouch: boolean
     onClipboard: (text: string) => void
 }
 
@@ -66,6 +69,7 @@ const useConnection = ({
     readiness,
     target,
     terminal,
+    isTouch,
     onClipboard,
 }: Options) => {
     const [phase, setPhase] = useState<Phase>({ name: 'connecting' })
@@ -179,8 +183,12 @@ const useConnection = ({
             if (type === 'novnc') {
                 const next = new RFB(element, connection)
                 display = next
-                next.resizeSession = true
+                // A desktop that follows a phone's keyboard is laid out again
+                // each time it opens.
+                next.resizeSession = !isTouch
                 next.background = 'rgb(9 9 11)'
+                // A phone types into a field of its own.
+                next.focusOnClick = !isTouch
                 let canvas: HTMLCanvasElement | null = null
                 next.addEventListener('credentialsrequired', event => {
                     if (
@@ -202,7 +210,7 @@ const useConnection = ({
                     canvas = element.querySelector('canvas')
                     established()
                     setRfb(next)
-                    next.focus()
+                    if (!isTouch) next.focus()
                 })
                 next.addEventListener('clipboard', event => {
                     if (event.detail.text) clipboard.current(event.detail.text)
@@ -251,7 +259,12 @@ const useConnection = ({
             cleanups.push(() => input?.dispose())
         }
 
-        connect().catch(error => fail(refusedByPanel(error)))
+        connect().catch(error => {
+            const isFinal = isVerdict(error)
+            // The state says the same, and when it's over.
+            if (isFinal) void refreshServerState(serverUuid)
+            fail(refusedByPanel(error), isFinal)
+        })
 
         return () => {
             isDisposed = true
@@ -261,7 +274,7 @@ const useConnection = ({
             else connection?.close()
             socket.current = null
         }
-    }, [attempt, serverUuid, type, terminal, target])
+    }, [attempt, serverUuid, type, terminal, target, isTouch])
 
     // A server that comes up while the page is open is worth waiting for: the
     // console is there a moment after the guest is.
@@ -305,7 +318,8 @@ const useConnection = ({
         return () => clearTimeout(timer)
     }, [isWaiting, waitingFailure, canTry])
 
-    // A console that gave up while the server was off or its node away.
+    // A console that gave up while the server was off or suspended, or its node
+    // away.
     const isFailed = phase.name === 'failed'
     const couldTry = useRef(canTry)
     useEffect(() => {

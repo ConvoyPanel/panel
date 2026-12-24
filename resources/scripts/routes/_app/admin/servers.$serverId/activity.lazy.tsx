@@ -1,6 +1,7 @@
 import { adminAuditQueries } from '@/features/audit/api.ts'
 import AuditFeed from '@/features/audit/components/AuditFeed.tsx'
 import { SERVER_SUBJECT_TYPE } from '@/features/audit/subject-types.ts'
+import ServerNotices from '@/features/servers/components/admin/detail/ServerNotices.tsx'
 import usePagination from '@/hooks/use-pagination.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
@@ -43,6 +44,7 @@ const ServerActivity = () => {
             <Heading>
                 <Trans>Activity</Trans>
             </Heading>
+            <ServerNotices serverId={Number(serverId)} />
             <AuditFeed
                 data={data}
                 isLoading={isLoading}

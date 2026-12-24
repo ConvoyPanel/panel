@@ -1,3 +1,4 @@
+import { refreshServer } from '@/features/servers/detail/api.ts'
 import type { PortForwardSettings } from '@/features/servers/port-forwards/api.ts'
 import { serverPassword } from '@/utils/validation.ts'
 import HostKeyController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/HostKeyController'
@@ -26,19 +27,22 @@ export const getServerSecuritySettings = async (
 
 /**
  * Replaces the server's authorized key set (the backend takes the full newline-joined list).
- * Resolves to whether the keys that were taken off are gone from the guest, or null when none was.
+ * Resolves to whether the new keys work already and the removed ones are gone from the guest,
+ * each null when there were none.
  */
 export const updateServerSSHKeys = async (
     uuid: string,
     keys: string[]
-): Promise<boolean | null> => {
+): Promise<App.Data.Server.ServerSshKeysChangeData> => {
     const { data } = await apiFetch<
         DataResponse<App.Data.Server.ServerSshKeysChangeData>
     >(SettingsController.updateAuthSettings(uuid), {
         body: { type: 'ssh_keys', ssh_keys: keys.join('\n') },
     })
 
-    return data.isRemovedFromGuest
+    await refreshServer(uuid)
+
+    return data
 }
 
 export const passwordSchema = z
@@ -57,7 +61,7 @@ export type PasswordInput = z.infer<typeof passwordSchema>
 
 /**
  * Sets the guest's password. Resolves to whether the guest already has it (`ServerPasswordChangeData`):
- * a running Windows guest gets it through the guest agent, anything else at its next boot.
+ * a running guest gets it through its agent, anything else at its next boot.
  */
 export const updateServerPassword = async (
     uuid: string,
@@ -67,6 +71,8 @@ export const updateServerPassword = async (
         SettingsController.updateAuthSettings(uuid),
         { body: { type: 'password', password } }
     )
+
+    await refreshServer(uuid)
 
     return data.isApplied
 }

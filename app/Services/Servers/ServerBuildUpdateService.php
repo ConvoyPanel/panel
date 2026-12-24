@@ -37,6 +37,8 @@ class ServerBuildUpdateService
         private ConnectionInterface $connection,
         private ServerNetworkService $networkService,
         private VmSyncService $vmSync,
+        private ServerBandwidthNotifier $bandwidth,
+        private PendingRestartService $pendingRestart,
     ) {}
 
     /**
@@ -81,6 +83,10 @@ class ServerBuildUpdateService
                 SyncServerRateLimitJob::dispatch($server)->afterCommit();
             }
 
+            if (array_intersect($changed, ['bandwidth_limit', 'bandwidth_usage']) !== []) {
+                $this->bandwidth->check($server);
+            }
+
             return $changed;
         } catch (RequestException|ConnectionException|ConfigModifiedException|DiskResizeFailedException|DiskUpdateFailedException $e) {
             $server->refresh();
@@ -107,6 +113,7 @@ class ServerBuildUpdateService
 
         try {
             $this->vmSync->handle($server);
+            $this->pendingRestart->hardwareChanged($server);
         } catch (RequestException $e) {
             // An install that hasn't made its guest yet reads the settings when it does.
             if ($server->lifecycle === ServerLifecycle::INSTALLING && $this->isNonexistentVMError($e)) {

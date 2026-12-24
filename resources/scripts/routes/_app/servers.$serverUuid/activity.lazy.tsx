@@ -1,5 +1,6 @@
 import { serverAuditQueries } from '@/features/audit/api.ts'
 import AuditFeed from '@/features/audit/components/AuditFeed.tsx'
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import usePagination from '@/hooks/use-pagination.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -35,6 +36,7 @@ const ServerActivity = () => {
             <Heading>
                 <Trans>Activity</Trans>
             </Heading>
+            <ServerNotices />
             <AuditFeed
                 data={data}
                 isLoading={isLoading}

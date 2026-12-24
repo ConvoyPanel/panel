@@ -122,6 +122,27 @@ export const fieldLabel = (field: string): string => {
         : (providerField(field) ?? field.replace(/_/g, ' '))
 }
 
+/** What waits for a restart, by the values of `PendingChange`. */
+const pendingChangeLabels = {
+    password: msg`password`,
+    ssh_keys: msg`SSH keys`,
+    hostname: msg`hostname`,
+    nameservers: msg`nameservers`,
+    addresses: msg`IP addresses`,
+    memory: msg`memory`,
+    cpu: msg`vCPUs`,
+    boot_order: msg`boot order`,
+    hardware: msg`hardware settings`,
+} satisfies Record<App.Enums.Server.PendingChange, MessageDescriptor>
+
+export const pendingChangeLabel = (change: string): string => {
+    const label = (
+        pendingChangeLabels as Record<string, MessageDescriptor | undefined>
+    )[change]
+
+    return label ? i18n._(label) : change.replace(/_/g, ' ')
+}
+
 /** Values of the enums a row can record, by the property they are stored under. */
 const valueLabels = {
     command: {

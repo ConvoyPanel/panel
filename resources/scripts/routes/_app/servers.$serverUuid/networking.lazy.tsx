@@ -1,3 +1,4 @@
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import AddressesCard from '@/features/servers/networking/components/AddressesCard.tsx'
 import NameserversCard from '@/features/servers/networking/components/NameserversCard.tsx'
 import PortForwardsCard from '@/features/servers/port-forwards/components/PortForwardsCard.tsx'
@@ -15,6 +16,7 @@ const ServerNetworking = () => {
             <Heading>
                 <Trans>Networking</Trans>
             </Heading>
+            <ServerNotices />
             {/* Two real columns, neither one spanning. The old grid put the
                 addresses card across both and the nameservers underneath, so
                 every extra IP pushed the form down the page; now that the card

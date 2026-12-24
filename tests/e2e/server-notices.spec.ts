@@ -1,0 +1,225 @@
+import { type Page, expect, test } from '@playwright/test'
+
+import { getItems } from './support/api'
+import {
+    customerServer,
+    mockState,
+    patchServer,
+} from './support/customer-server'
+import { LIMITS_SERVER, storageState } from './support/users'
+
+const TIB = 1024 ** 4
+
+test.describe('as a customer', () => {
+    test.use({ storageState: storageState('user') })
+
+    test('what waits for a restart is on every page, with the button', async ({
+        page,
+    }) => {
+        let uptime = 90_000
+        let waits = true
+        let restarts = 0
+        await mockState(page, () => ({
+            uptime,
+            lastPowerAction: waits
+                ? null
+                : {
+                      command: 'restart',
+                      requestedAt: '2026-12-24T10:00:00Z',
+                      ok: true,
+                      exitStatus: 'OK',
+                  },
+        }))
+        await patchServer(page, () => ({
+            isNodeUnreachable: false,
+            memory: 2 * 1024 ** 3,
+            pendingChanges: waits
+                ? [
+                      { change: 'hostname', changedAt: '2026-12-24T09:00:00Z' },
+                      { change: 'memory', changedAt: '2026-12-24T09:00:00Z' },
+                  ]
+                : [],
+        }))
+        await page.route('**/api/client/servers/*/power', route => {
+            restarts += 1
+            waits = false
+            uptime = 5
+
+            return route.fulfill({ status: 204, body: '' })
+        })
+
+        const server = await customerServer(page)
+        const notice = page.getByText(
+            /^Restart to apply the new hostname and 2.GiB.memory\.$/
+        )
+        for (const path of ['', '/security', '/networking', '/storage']) {
+            await page.goto(`/servers/${server.uuidShort}${path}`)
+            await expect(notice).toBeVisible()
+        }
+
+        // The overview has the button anyway, so the line has none there.
+        await page.goto(`/servers/${server.uuidShort}`)
+        await expect(notice).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Restart' })).toHaveCount(
+            1
+        )
+
+        await page.goto(`/servers/${server.uuidShort}/security`)
+        await page.getByRole('button', { name: 'Restart' }).click()
+        await page
+            .getByRole('alertdialog')
+            .getByRole('button', { name: 'Restart' })
+            .click()
+        await expect.poll(() => restarts).toBe(1)
+        await expect(notice).toHaveCount(0)
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
+    })
+
+    test('Overview has the month’s bandwidth, and says what the limit does', async ({
+        page,
+    }) => {
+        await mockState(page, () => ({}))
+        let usage = 0.7 * 2 * TIB
+        await patchServer(page, () => ({
+            isNodeUnreachable: false,
+            bandwidthUsage: usage,
+            bandwidthLimit: 2 * TIB,
+            bandwidthResetsAt: '2027-01-23T00:00:00+00:00',
+            effectiveOveragePenalty: { action: 'throttle', rate: 1_000_000 },
+            diskSizes: [20 * 1024 ** 3, 100 * 1024 ** 3],
+        }))
+
+        const server = await customerServer(page)
+        await page.goto(`/servers/${server.uuidShort}`)
+        const card = page
+            .locator('[data-slot=card]')
+            .filter({ hasText: 'Starts over' })
+            .last()
+        await expect(card).toContainText('1.4\u00a0TiB')
+        await expect(card).toContainText('of 2\u00a0TiB this month')
+        await expect(card).toContainText('Starts over January 23')
+        await expect(card).toContainText('Slows to 1\u00a0MB/s at the limit')
+        await expect(page.getByText(/^20.GiB \+ 100.GiB$/)).toBeVisible()
+        await expect(page.getByText(/^This server used its/)).toHaveCount(0)
+
+        usage = 2.1 * TIB
+        await page.reload()
+        await expect(card).toContainText('Slowed to 1\u00a0MB/s until then')
+        await expect(
+            page.getByText(
+                'This server used its 2\u00a0TiB. It runs at 1\u00a0MB/s until January 23.'
+            )
+        ).toBeVisible()
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
+    })
+
+    test('nothing waits for a node that doesn’t answer', async ({ page }) => {
+        const server = await customerServer(page)
+        await patchServer(page, () => ({
+            isNodeUnreachable: true,
+            powerState: null,
+        }))
+        await page.route(/\/api\/client\/servers(\?.*)?$/, async route => {
+            const response = await route.fetch()
+            const { items, ...rest } = await response.json()
+            await route.fulfill({
+                json: {
+                    ...rest,
+                    items: items.map((item: object) => ({
+                        ...item,
+                        isNodeUnreachable: true,
+                        powerState: null,
+                    })),
+                },
+            })
+        })
+        // Never answered, as while a request waits for its timeout.
+        await page.route(
+            /\/api\/client\/servers\/[\w-]+\/(state|statistics|resources)/,
+            () => {}
+        )
+
+        await page.goto('/')
+        const row = page.getByRole('row').filter({ hasText: server.name })
+        await expect(row).toContainText('Unknown')
+        await expect(row).toContainText('Node unreachable')
+
+        await page.goto(`/servers/${server.uuidShort}`)
+        await expect(page.getByText('Unknown', { exact: true })).toBeVisible()
+        await expect(
+            page.getByText(/^This server's node can't be reached/)
+        ).toBeVisible()
+        await expect(
+            page.getByRole('button', { name: 'Open console' })
+        ).toBeDisabled()
+        await expect(page.getByText("Couldn't load usage history")).toHaveCount(
+            4
+        )
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
+    })
+})
+
+test.describe('as an admin', () => {
+    test.use({ storageState: storageState('superadmin') })
+
+    const openServer = async (
+        page: Page,
+        patch: () => Record<string, unknown>
+    ) => {
+        await page.route(
+            url => /\/api\/admin\/servers\/\d+$/.test(url.pathname),
+            async route => {
+                const response = await route.fetch()
+                const { data } = await response.json()
+                await route.fulfill({ json: { data: { ...data, ...patch() } } })
+            }
+        )
+        const [server] = await getItems(
+            page,
+            `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
+        )
+        await page.goto(`/admin/servers/${server.id}`)
+    }
+
+    test('a suspension has a reason, and says who did it', async ({ page }) => {
+        let suspended = false
+        let sent: Record<string, unknown> | undefined
+        await page.route('**/settings/suspend', route => {
+            sent = route.request().postDataJSON()
+            suspended = true
+
+            return route.fulfill({ status: 204, body: '' })
+        })
+        await openServer(page, () =>
+            suspended
+                ? {
+                      suspendedAt: '2026-12-23T09:14:00+00:00',
+                      suspensionReason: 'Invoice 1042 is unpaid.',
+                      suspendedBy: 'Anna Smith',
+                  }
+                : { suspendedAt: null, isNodeUnreachable: false }
+        )
+
+        await page.getByRole('button', { name: 'More actions' }).click()
+        await page.getByRole('menuitem', { name: 'Suspend' }).click()
+        const dialog = page.getByRole('dialog', { name: /^Suspend/ })
+        await dialog.getByLabel('Reason').fill('Invoice 1042 is unpaid.')
+        // This panel has no mail server, so there's nothing to tick.
+        await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+        await dialog.getByRole('button', { name: 'Suspend' }).click()
+
+        await expect(
+            page.getByText(
+                /^Suspended by .*Anna Smith.* on Dec 23.*Invoice 1042/
+            )
+        ).toBeVisible()
+        await expect(
+            page.getByRole('button', { name: 'Unsuspend' })
+        ).toBeVisible()
+        expect(sent).toEqual({
+            reason: 'Invoice 1042 is unpaid.',
+            send_email: false,
+        })
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
+    })
+})

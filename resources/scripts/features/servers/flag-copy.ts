@@ -1,4 +1,4 @@
-import { listSeparator } from '@/utils/list.ts'
+import { joinList } from '@/utils/list.ts'
 import { plural, t } from '@lingui/core/macro'
 
 /**
@@ -32,14 +32,8 @@ const strings = (properties: FlagProperties, key: string): string[] => {
 }
 
 /** `a`, `a and b`, `a, b and c`. */
-export const joinNames = (names: string[]): string => {
-    if (names.length <= 1) return names[0] ?? t`unknown`
-
-    const rest = names.slice(0, -1).join(listSeparator())
-    const last = names[names.length - 1]
-
-    return t`${rest} and ${last}`
-}
+export const joinNames = (names: string[]): string =>
+    joinList(names) || t`unknown`
 
 const SERVER_FLAG_COPY: Record<
     ServerFlagReason,

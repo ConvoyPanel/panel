@@ -83,6 +83,10 @@ export const deviceName = (device: StorageDevice): string => {
     }
 }
 
+/** Its name beside a column with its size, which a disk's name doesn't repeat. */
+export const deviceTitle = (device: StorageDevice): string =>
+    deviceKind(device) === 'disk' ? t`Disk` : deviceName(device)
+
 /** What a device is backed by. Null when nothing is in it. */
 export const describeBacking = (device: StorageDevice): string | null =>
     deviceKind(device) === 'cloudinit'

@@ -39,6 +39,8 @@ enum AuditEvent: string
     // Account and credential management. Subject is the User.
     // -----------------------------------------------------------------------------------------
     case ACCOUNT_PROFILE_UPDATED = 'account.profile.updated';
+    // The new address is in `email`. It counts once the link sent to it is opened.
+    case ACCOUNT_EMAIL_CHANGE_REQUESTED = 'account.email.change-requested';
     case ACCOUNT_AVATAR_UPDATED = 'account.avatar.updated';
     case ACCOUNT_PASSWORD_UPDATED = 'account.password.updated';
     case ACCOUNT_TWO_FACTOR_ENABLED = 'account.two-factor.enabled';
@@ -109,6 +111,14 @@ enum AuditEvent: string
     // A move gave the server other addresses or forwarded ports. Properties carry both lists, each
     // entry with what it was (`from`) and what it is now (`to`).
     case SERVER_ADDRESSES_CHANGED = 'server.addresses.changed';
+
+    // What happens to a server without anybody asking for it. No actor. Properties carry the usage,
+    // the limit, what happens at the limit and when the count starts over.
+    case SERVER_BANDWIDTH_NEAR_LIMIT = 'server.bandwidth.near-limit';
+    case SERVER_BANDWIDTH_LIMIT_REACHED = 'server.bandwidth.limit-reached';
+
+    // Something was changed that only counts after a restart. `changes` lists all that waits for it.
+    case SERVER_RESTART_PENDING = 'server.restart.pending';
 
     // Sharing a server. Subject is the Server, so the owner sees these in its activity feed --
     // which is the point: a grant handed out months ago should not be invisible.
@@ -325,6 +335,7 @@ enum AuditEvent: string
             self::AUTH_PASSWORD_RESET_REQUESTED,
             self::AUTH_PASSWORD_RESET_COMPLETED,
             self::ACCOUNT_PROFILE_UPDATED,
+            self::ACCOUNT_EMAIL_CHANGE_REQUESTED,
             self::ACCOUNT_PASSWORD_UPDATED,
             self::ACCOUNT_TWO_FACTOR_ENABLED,
             self::ACCOUNT_TWO_FACTOR_CONFIRMED,

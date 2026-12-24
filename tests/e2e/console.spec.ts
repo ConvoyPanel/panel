@@ -155,6 +155,86 @@ test('a console says when the node is away', async ({ page }) => {
     await expect(page.getByText(/VNC|Close code/)).toHaveCount(0)
 })
 
+test('a console of a server that gets suspended says so, and opens after that', async ({
+    page,
+}) => {
+    let isSuspended = false
+    const refusal = {
+        status: 409,
+        json: {
+            code: 'server_suspended',
+            message: 'This server is suspended.',
+        },
+    }
+    await mockState(page, () => ({}))
+    const sessions = await mockSessions(page, 'novnc')
+    const servers = await serveDisplay(page)
+    for (const path of ['state', 'create-console-session']) {
+        await page.route(`**/api/client/servers/*/${path}`, route =>
+            isSuspended ? route.fulfill(refusal) : route.fallback()
+        )
+    }
+    await patchServer(page, () => ({
+        isNodeUnreachable: false,
+        suspendedAt: isSuspended ? '2026-12-24T10:00:00Z' : null,
+        suspensionReason: isSuspended ? 'Invoice 1042 is unpaid.' : null,
+    }))
+    await openConsole(page, 'novnc')
+    const paste = page.getByRole('button', { name: 'Paste text' })
+    await expect(paste).toBeEnabled()
+
+    isSuspended = true
+    const before = sessions.count
+    await servers.at(-1)!.drop()
+    const notice = page.getByText('This server is suspended', { exact: true })
+    await expect(notice).toBeVisible()
+    await expect(page.getByText('Invoice 1042 is unpaid.')).toBeVisible()
+    await expect(page.getByText('Reconnecting…')).toHaveCount(0)
+    expect(sessions.count).toBe(before)
+
+    isSuspended = false
+    await expect(paste).toBeEnabled()
+    await expect(notice).toBeHidden()
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('a console the panel refuses says why instead of trying again', async ({
+    page,
+}) => {
+    let isRefused = false
+    let refusals = 0
+    const reason =
+        "Convoy can't tell whether the VM with VMID 104 is this server's, so it left it alone."
+    await mockState(page, () => ({}))
+    await mockSessions(page, 'novnc')
+    const servers = await serveDisplay(page)
+    await page.route('**/create-console-session', route => {
+        if (!isRefused) return route.fallback()
+        refusals += 1
+
+        return route.fulfill({
+            status: 409,
+            json: { code: 'guest_not_recognized', message: reason },
+        })
+    })
+    await openConsole(page, 'novnc')
+    const paste = page.getByRole('button', { name: 'Paste text' })
+    await expect(paste).toBeEnabled()
+
+    isRefused = true
+    await servers.at(-1)!.drop()
+    await expect(page.getByText(reason)).toBeVisible()
+    // Longer than the second attempt after a dropped console takes.
+    await page.waitForTimeout(2500)
+    await expect(page.getByText(reason)).toBeVisible()
+    expect(refusals).toBe(1)
+
+    isRefused = false
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(paste).toBeEnabled()
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 test('technical words are behind Details', async ({ page }) => {
     await mockState(page, () => ({}))
     await mockSessions(page, 'novnc')

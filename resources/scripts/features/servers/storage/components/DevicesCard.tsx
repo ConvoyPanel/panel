@@ -1,4 +1,4 @@
-import { useServer } from '@/features/servers/detail/api.ts'
+import { refreshServer, useServer } from '@/features/servers/detail/api.ts'
 import { useMountedMedia } from '@/features/servers/media/api.ts'
 import useMediaActions from '@/features/servers/media/use-media-actions.tsx'
 import {
@@ -157,6 +157,7 @@ const DevicesCard = ({ uuid }: Props) => {
             queryClient.invalidateQueries({
                 queryKey: storageQueries.all(uuid),
             })
+            void refreshServer(uuid)
             toast.add({ title: t`Boot order updated`, type: 'success' })
         },
         onError: e =>

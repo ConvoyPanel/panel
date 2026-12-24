@@ -107,13 +107,16 @@ const permissionList = z.array(
     z.custom<ServerPermission>(value => typeof value === 'string')
 )
 
-export const shareServerSchema = z.object({
-    email: z.email({ error: () => t`Enter a valid email address` }).max(191),
+export const subuserPermissionsSchema = z.object({
+    // Only for the dialog: the permissions are what's sent.
+    level: z.enum(['full', 'power', 'view', 'custom'], {
+        error: () => t`Choose what they can do`,
+    }),
     permissions: permissionList,
 })
 
-export const subuserPermissionsSchema = z.object({
-    permissions: permissionList,
+export const shareServerSchema = subuserPermissionsSchema.extend({
+    email: z.email({ error: () => t`Enter a valid email address` }).max(191),
 })
 
 export type ShareServerInput = z.infer<typeof shareServerSchema>

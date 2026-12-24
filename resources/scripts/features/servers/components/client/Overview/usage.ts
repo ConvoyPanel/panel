@@ -5,7 +5,7 @@ import type {
     ServerResources,
     ServerTimepointData,
 } from '@/types/server'
-import { formatNumber } from '@/utils/format.ts'
+import { formatAmount, formatNumber } from '@/utils/format.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
@@ -98,6 +98,10 @@ export const formatBytes = (bytes: number) => {
     return `${value} ${unit}`
 }
 
+/** "20 GiB", or "20 GiB + 100 GiB" with a second disk. */
+export const diskSizes = ({ disk, diskSizes }: Server) =>
+    (diskSizes.length > 0 ? diskSizes : [disk]).map(formatBytes).join(' + ')
+
 const formatRate = (bytes: number) => `${formatBytes(bytes)}/s`
 
 /* Always one decimal, so the figure keeps its width from one poll to the next. */
@@ -144,6 +148,8 @@ export interface LiveUsage {
     /** 0 to 1 of the server's vCPUs. */
     cpuUsed: number
     memoryUsed: number
+    /** What the running guest has, or a stopped one starts with. */
+    memoryTotal: number
     /** Bytes since the guest started. */
     diskRead?: number | null
     diskWrite?: number | null
@@ -367,13 +373,13 @@ const usageQueries: Record<UsageSource, UsageQueries> = {
 export type UsageChart = MetricChartProps & { key: string }
 
 /**
- * The four usage charts for a server: CPU, memory, disk and bandwidth, each
- * with its current figure and capacity over the history for `range`.
+ * The four usage charts for a server: CPU, memory, disk and network, each with
+ * its current figure over the history for `range`.
  *
  * History comes from the statistics endpoint, which has CPU, memory, disk I/O
- * and network rates but no disk-used or bandwidth-used history. So the disk
- * and bandwidth headlines are how full the disk is and how much of the
- * allowance is used, and their charts are the read/write and in/out rates.
+ * and network rates but no disk-used history. So the disk's headline is how
+ * full it is, and its chart the read and write rates. How much of the month's
+ * bandwidth is used is on a card of its own (`BandwidthCard`).
  */
 export const useServerUsage = ({
     uuid,
@@ -393,10 +399,14 @@ export const useServerUsage = ({
         refetchInterval: isLive ? false : 60_000,
     })
     const resources = useQuery(queries.resources(uuid))
+    // Nothing comes from a node that's away, so nothing waits for it.
+    const isAway = !!server?.isNodeUnreachable
+    const hasNoHistory = statistics.isError || (isAway && !statistics.data)
+    const hasNoResources = resources.isError || (isAway && !resources.data)
 
     const loading = isLive
         ? liveSamples.length === 0 && !liveUnknown
-        : statistics.isPending
+        : statistics.isPending && !isAway
 
     const createdAt = server?.createdAt
     const isInstalled = !!server?.image
@@ -444,7 +454,9 @@ export const useServerUsage = ({
         [history, t]
     )
 
-    const memoryLimit = server?.memory ?? 0
+    // What the guest runs with, which is not the server's own setting while a
+    // change to that waits for a restart.
+    const memoryLimit = live?.memoryTotal || server?.memory || 0
     const axes = useMemo(
         () => ({
             cpu: percentAxis(peak(history.cpu)),
@@ -463,7 +475,7 @@ export const useServerUsage = ({
             ? liveUnknown && liveSamples.length === 0
                 ? t`Couldn't load live usage`
                 : undefined
-            : statistics.isError
+            : hasNoHistory
               ? t`Couldn't load usage history`
               : !loading && history.timestamps.length < 2
                 ? i18n._(emptyMessages[range])
@@ -492,18 +504,17 @@ export const useServerUsage = ({
     const memory = live ? byteFigure(live.memoryUsed) : undefined
 
     const diskSize =
-        resources.data?.totalBytes ?? (resources.isError ? server?.disk : null)
+        resources.data?.totalBytes ?? (hasNoResources ? server?.disk : null)
     const cpuTotal = server?.cpu
     const diskTotal = diskSize == null ? null : formatBytes(diskSize)
-    const memoryTotal = server && formatBytes(server.memory)
-    const bandwidthTotal = server && formatBytes(server.bandwidth.limit)
+    const memoryTotal = formatBytes(memoryLimit)
 
     const disk = resources.data
         ? {
               figure: byteFigure(resources.data.usedBytes),
               of: t`of ${diskTotal}`,
           }
-        : resources.isError
+        : hasNoResources
           ? {
                 // No guest agent to ask, so how full it is can't be known.
                 figure: { value: '—', unit: '' },
@@ -516,7 +527,16 @@ export const useServerUsage = ({
         resources.data.totalBytes > 0 &&
         resources.data.usedBytes / resources.data.totalBytes >= NEARLY_FULL
 
-    const bandwidth = server ? byteFigure(server.bandwidth.usage) : undefined
+    // In and out together, right now, which takes two live readings.
+    const speed = liveSamples
+        .map(sample => sample.in + sample.out)
+        .filter(Number.isFinite)
+        .at(-1)
+    const isSpeedUnknown = live && (live.netIn == null || live.netOut == null)
+    const [speedValue, speedUnit] =
+        speed === undefined
+            ? [isSpeedUnknown ? '—' : unknown]
+            : formatAmount(speed).split('\u00a0')
 
     return [
         {
@@ -562,15 +582,11 @@ export const useServerUsage = ({
             ...shared,
         },
         {
-            key: 'bandwidth',
-            label: t`Bandwidth`,
-            value: bandwidth?.value,
-            unit: bandwidth?.unit,
-            capacity: server
-                ? server.bandwidth.limit === -1
-                    ? t`Unmetered`
-                    : t`of ${bandwidthTotal}`
-                : undefined,
+            key: 'network',
+            label: t`Network`,
+            value: speedValue,
+            unit: speedUnit && `${speedUnit}/s`,
+            capacity: t`now`,
             color: 'var(--chart-bandwidth)',
             series: series.network,
             axis: axes.network,

@@ -1,3 +1,4 @@
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import DevicesCard from '@/features/servers/storage/components/DevicesCard.tsx'
 import StorageUsageCard from '@/features/servers/storage/components/StorageUsageCard.tsx'
 import { t } from '@lingui/core/macro'
@@ -21,6 +22,7 @@ function ServerStorage() {
             <Heading>
                 <Trans>Storage</Trans>
             </Heading>
+            <ServerNotices />
             <DevicesCard uuid={serverUuid} />
             <StorageUsageCard uuid={serverUuid} />
         </>

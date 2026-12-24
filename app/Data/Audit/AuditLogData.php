@@ -5,10 +5,12 @@ namespace App\Data\Audit;
 use App\Data\Transformers\JsonObjectTransformer;
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
+use App\Models\Server;
 use App\Models\SystemActor;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 
@@ -80,7 +82,15 @@ class AuditLogData extends Data
             actedAs: $viewerIsAdmin ? AuditActedAsData::fromLog($model) : null,
             token: $canSeeOrigin ? AuditTokenData::fromLog($model) : null,
             subject: AuditSubjectData::fromModel($model),
-            properties: $model->properties->toArray(),
+            properties: $model->properties
+                // Why a server was suspended is between the provider and its owner, an unpaid
+                // invoice for one, and not for the people the owner shares it with.
+                ->when(
+                    $model->event === AuditEvent::ADMIN_SERVER_SUSPENDED && ! $viewerIsAdmin
+                        && ! ($viewer !== null && $model->subject instanceof Server && $model->subject->user_id === $viewer->id),
+                    fn (Collection $properties) => $properties->except('reason'),
+                )
+                ->toArray(),
             ip: $canSeeOrigin ? $model->ip : null,
             userAgent: $canSeeOrigin ? $model->user_agent : null,
             createdAt: CarbonImmutable::parse($model->created_at),

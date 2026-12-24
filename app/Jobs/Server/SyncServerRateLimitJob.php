@@ -8,6 +8,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Jobs\Middleware\LeaveReplacedGuest;
 use App\Jobs\Middleware\SkipIfNodeIsDown;
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\Server;
 use App\Services\Nodes\ServerRateLimitsSyncService;
 use Illuminate\Bus\Batchable;
@@ -42,6 +43,7 @@ class SyncServerRateLimitJob implements ShouldQueue
     {
         return [
             new SkipIfBatchCancelled,
+            new SkipWhileNodeChangesPaused,
             new LeaveReplacedGuest,
             new SkipIfNodeIsDown($this->server->node),
             new ExpiringWithoutOverlapping((string) $this->server->id, $this->timeout),

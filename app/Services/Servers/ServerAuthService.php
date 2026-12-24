@@ -3,11 +3,12 @@
 namespace App\Services\Servers;
 
 use App\Data\Server\ServerSecuritySettingsData;
+use App\Data\Server\ServerSshKeysChangeData;
+use App\Enums\Server\PendingChange;
 use App\Exceptions\Http\Server\Proxmox\GuestAgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Rules\WindowsPassword;
-use App\Services\Proxmox\Server\ProxmoxCloudinitClient;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Services\Proxmox\Server\ProxmoxGuestAgentClient;
 use Illuminate\Http\Client\ConnectionException;
@@ -18,6 +19,7 @@ use function array_diff;
 use function array_filter;
 use function array_map;
 use function array_values;
+use function in_array;
 use function is_string;
 use function preg_split;
 use function str_contains;
@@ -33,19 +35,20 @@ class ServerAuthService
 
     public function __construct(
         private ProxmoxConfigClient $configClient,
-        private ProxmoxCloudinitClient $cloudinitClient,
         private ProxmoxGuestAgentClient $guestAgentClient,
         private ServerOsResolver $osResolver,
         private GuestAuthorizedKeysService $guestKeys,
+        private GuestAccountResolver $accounts,
+        private PendingRestartService $pendingRestart,
     ) {}
 
     /**
      * Change the password of a server that is already built.
      *
      * Cloud-init stays the source of truth, so a guest that is off still gets the password at
-     * its next boot. A running Windows guest also gets it right away, because there cloud-init
-     * is slow: cloudbase-init starts minutes after the sign-in screen appears, so a password
-     * saved only for the next boot looks like it didn't work.
+     * its next boot. A running one also gets it right away, through its agent. On Windows that
+     * matters even after a restart: cloudbase-init starts minutes after the sign-in screen
+     * appears, so a password saved only for the next boot looks like it didn't work.
      *
      * @return bool whether the guest already has the new password
      *
@@ -55,18 +58,23 @@ class ServerAuthService
      */
     public function setPassword(Server $server, string $password): bool
     {
-        if (! $this->osResolver->isWindows($server)) {
-            $this->storePassword($server, $password);
-
-            return false;
-        }
+        $isWindows = $this->osResolver->isWindows($server);
+        $account = $isWindows ? WindowsPassword::ACCOUNT : $this->linuxAccount($server);
 
         // Live first: if Windows refuses the password, nothing has been stored that it would
         // refuse again at the next boot.
-        $isApplied = $this->setWindowsPasswordLive($server, $password);
+        $isApplied = $account !== null && $this->setPasswordLive($server, $account, $password, $isWindows);
 
         $this->storePassword($server, $password);
-        $this->regenerateCloudinitDrive($server);
+
+        if ($isApplied) {
+            // The drive too: a guest that booted from the old one just now, or that restarts
+            // from inside, would set the old password over this one.
+            $this->pendingRestart->regenerateDrive($server);
+            $this->pendingRestart->applied($server, PendingChange::PASSWORD);
+        } else {
+            $this->pendingRestart->cloudinitChanged($server, PendingChange::PASSWORD);
+        }
 
         return $isApplied;
     }
@@ -130,25 +138,66 @@ class ServerAuthService
     /**
      * Change the keys of a server that is already built.
      *
-     * Cloud-init only ever adds keys, so a key taken off the list would keep working. The ones
-     * that were removed are taken out of the guest through its agent.
-     *
-     * @return ?bool whether the removed keys are gone from the guest, or null when none was removed
+     * Cloud-init gives the guest the new ones at its next boot, and never takes one away. So both
+     * are done through its agent: the new ones are added to the account they are for, and the
+     * ones taken off the list are removed from every account.
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function changeSSHKeys(Server $server, ?string $keys): ?bool
+    public function changeSSHKeys(Server $server, ?string $keys): ServerSshKeysChangeData
     {
-        $kept = array_map(self::keyMaterial(...), self::splitKeys($keys));
-        $removed = array_values(array_diff(
-            array_map(self::keyMaterial(...), $this->getSSHKeys($server)),
-            $kept,
-        ));
+        $before = $this->getSSHKeys($server);
+        $after = self::splitKeys($keys);
+        $known = array_map(self::keyMaterial(...), $before);
+        $kept = array_map(self::keyMaterial(...), $after);
+
+        $added = array_values(array_filter($after, fn (string $key) => ! in_array(self::keyMaterial($key), $known, true)));
+        $removed = array_values(array_diff($known, $kept));
 
         $this->setSSHKeys($server, $keys);
 
-        return $removed === [] ? null : $this->guestKeys->remove($server, $removed);
+        if ($added === [] && $removed === []) {
+            return new ServerSshKeysChangeData(isRemovedFromGuest: null, isAddedToGuest: null);
+        }
+
+        $isAdded = $added === [] ? null : $this->addKeysLive($server, $added);
+
+        if ($isAdded === false) {
+            $this->pendingRestart->cloudinitChanged($server, PendingChange::SSH_KEYS);
+        } else {
+            $this->pendingRestart->regenerateDrive($server);
+        }
+
+        return new ServerSshKeysChangeData(
+            isRemovedFromGuest: $removed === [] ? null : $this->guestKeys->remove($server, $removed),
+            isAddedToGuest: $isAdded,
+        );
+    }
+
+    /** @param  list<string>  $keys */
+    private function addKeysLive(Server $server, array $keys): bool
+    {
+        // Only cloudbase-init knows where they go there, and it does so at the next boot.
+        if ($this->osResolver->isWindows($server)) {
+            return false;
+        }
+
+        $account = $this->linuxAccount($server);
+
+        return $account !== null && $this->guestKeys->add($server, $account, $keys);
+    }
+
+    /**
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function linuxAccount(Server $server): ?string
+    {
+        return $this->accounts->resolve(
+            $server,
+            $this->configClient->setServer($server)->getConfig()->cloudinit->username,
+        );
     }
 
     /** @return list<string> */
@@ -167,21 +216,22 @@ class ServerAuthService
     }
 
     /**
-     * Set the Administrator password through the QEMU guest agent.
+     * Set the password of an account through the QEMU guest agent.
      *
      * A guest that can't take it now (off, agent not running, agent timing out) is not an
-     * error: the password still reaches it through cloud-init. Only a guest that answers and
-     * refuses the password is, since cloudbase-init would be refused the same way.
+     * error: the password still reaches it through cloud-init. Only a Windows guest that answers
+     * and refuses the password is, since cloudbase-init would be refused the same way. On Linux,
+     * cloud-init sets it without asking what the system thinks of it.
      *
      * @throws ValidationException
      */
-    private function setWindowsPasswordLive(Server $server, string $password): bool
+    private function setPasswordLive(Server $server, string $account, string $password, bool $isWindows): bool
     {
         $agent = $this->guestAgentClient->setServer($server);
 
         for ($attempt = 1; ; $attempt++) {
             try {
-                $agent->setUserPassword(WindowsPassword::ACCOUNT, $password);
+                $agent->setUserPassword($account, $password);
 
                 return true;
             } catch (GuestAgentUnavailableException) {
@@ -191,7 +241,7 @@ class ServerAuthService
 
                 // `Agent error:` is the guest's own answer, e.g. "failed to set password: The
                 // password does not meet the password policy requirements."
-                if (str_starts_with($message, 'Agent error:')) {
+                if ($isWindows && str_starts_with($message, 'Agent error:')) {
                     throw ValidationException::withMessages([
                         'password' => __('Windows refused this password: :reason', [
                             'reason' => trim(substr($message, strlen('Agent error:'))),
@@ -204,7 +254,7 @@ class ServerAuthService
                 $isTimeout = str_contains($message, 'got timeout');
 
                 if (! $isTimeout || $attempt >= self::AGENT_ATTEMPTS) {
-                    Log::info('Could not set a Windows password through the guest agent; it applies at the next boot.', [
+                    Log::info('Could not set a password through the guest agent; it applies at the next boot.', [
                         'server_id' => $server->id,
                         'message' => $message,
                     ]);
@@ -213,7 +263,7 @@ class ServerAuthService
                 }
             } catch (ConnectionException $e) {
                 if ($attempt >= self::AGENT_ATTEMPTS) {
-                    Log::info('Could not reach Proxmox to set a Windows password through the guest agent.', [
+                    Log::info('Could not reach Proxmox to set a password through the guest agent.', [
                         'server_id' => $server->id,
                         'message' => $e->getMessage(),
                     ]);
@@ -221,26 +271,6 @@ class ServerAuthService
                     return false;
                 }
             }
-        }
-    }
-
-    /**
-     * Put the new password on the cloud-init drive now rather than at the next start.
-     *
-     * Without this, a guest booted shortly before the change still holds the old drive, and its
-     * cloudbase-init, which starts minutes after boot, would set the old password over the one
-     * the agent just set. A failure here only delays the password to the next start, when PVE
-     * rebuilds the drive anyway.
-     */
-    private function regenerateCloudinitDrive(Server $server): void
-    {
-        try {
-            $this->cloudinitClient->setServer($server)->regenerate();
-        } catch (RequestException|ConnectionException $e) {
-            Log::warning('Could not rebuild the cloud-init drive after a password change; it is rebuilt at the next start.', [
-                'server_id' => $server->id,
-                'message' => $e instanceof RequestException ? self::proxmoxMessage($e) : $e->getMessage(),
-            ]);
         }
     }
 

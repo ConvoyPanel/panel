@@ -1,3 +1,4 @@
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import { useServer } from '@/features/servers/detail/api.ts'
 import {
     useFirewallLog,
@@ -51,6 +52,7 @@ const ServerFirewall = () => {
                     </Badge>
                 )}
             </div>
+            <ServerNotices />
 
             <div className={'flex flex-col gap-4'}>
                 <FirewallLedger uuid={serverUuid} canEdit={canEdit} />

@@ -16,12 +16,25 @@ export const profileSchema = z.object({
         .max(191),
 })
 
-export const emailSchema = z.object({
-    email: z
-        .string()
-        .email({ error: () => t`Enter a valid email address` })
-        .max(191),
-})
+/** `confirmation` is typed only where the panel can't send a link instead. */
+export const emailSchema = (needsLink: boolean) =>
+    z
+        .object({
+            email: z
+                .string()
+                .email({ error: () => t`Enter a valid email address` })
+                .max(191),
+            confirmation: z.string(),
+        })
+        .refine(
+            ({ email, confirmation }) => needsLink || confirmation === email,
+            {
+                error: () => t`The addresses don't match`,
+                path: ['confirmation'],
+            }
+        )
+
+export type EmailInput = z.infer<ReturnType<typeof emailSchema>>
 
 /** Kept in step with the `mimes` rule the upload endpoint validates against. */
 export const AVATAR_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif'
@@ -60,12 +73,17 @@ export const updateLocale = async (
     return rawDataToAuthenticatedUser(data)
 }
 
-export const updateEmail = async (
-    payload: z.infer<typeof emailSchema>
-): Promise<AuthenticatedUser> => {
+/**
+ * With a mail server the address only changes once the link sent to it is
+ * opened: until then the account that comes back has it as `pendingEmail`.
+ */
+export const updateEmail = async ({
+    email,
+    confirmation,
+}: EmailInput): Promise<AuthenticatedUser> => {
     const { data } = await apiFetch<DataResponse<any>>(
         ProfileController.updateEmail(),
-        { body: payload }
+        { body: { email, email_confirmation: confirmation || undefined } }
     )
 
     return rawDataToAuthenticatedUser(data)

@@ -15,12 +15,15 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\Servers\Settings\UpdateBuildRequest;
 use App\Http\Requests\Admin\Servers\Settings\UpdateGeneralInfoRequest;
 use App\Http\Requests\Admin\Servers\StoreServerRequest;
+use App\Http\Requests\Admin\Servers\SuspendServerRequest;
 use App\Http\Requests\Servers\SendPowerCommandRequest;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersServerWildcard;
 use App\Models\Server;
 use App\Models\Sorts\SortsByExpression;
 use App\Models\User;
+use App\Notifications\ServerSuspended;
+use App\Services\Mail\MailConfigurator;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\CloudinitService;
 use App\Services\Servers\GuestIdentityService;
@@ -132,7 +135,7 @@ class ServerController
 
     public function show(Request $request, Server $server)
     {
-        $server->load(['node', 'imageDefinition.group', 'queuedMigration.node']);
+        $server->load(['node', 'imageDefinition.group', 'queuedMigration.node', 'suspendedBy', 'disks']);
 
         return ServerData::from($server);
     }
@@ -220,11 +223,28 @@ class ServerController
         return ServerData::from($server);
     }
 
-    public function suspend(Server $server)
+    public function suspend(SuspendServerRequest $request, Server $server, MailConfigurator $mail)
     {
-        $this->suspensionService->toggle($server);
+        $wasSuspended = $server->isSuspended();
+        $reason = $request->validated('reason');
+        $by = $request->user();
 
-        Audit::record(AuditEvent::ADMIN_SERVER_SUSPENDED, subject: $server);
+        $this->suspensionService->toggle(
+            $server,
+            reason: $reason,
+            by: $by instanceof User ? $by : null,
+        );
+
+        Audit::record(
+            AuditEvent::ADMIN_SERVER_SUSPENDED,
+            subject: $server,
+            properties: $reason === null ? [] : ['reason' => $reason],
+        );
+
+        // Not again for one that was already suspended: an integration may send this twice.
+        if ($request->boolean('send_email') && ! $wasSuspended && $mail->isConfigured()) {
+            $server->user->notify(new ServerSuspended($server, $reason));
+        }
 
         return response()->noContent();
     }

@@ -124,9 +124,10 @@ class ConvoyBilling
         ], "plan-{$order}");
     }
 
-    public function suspend(string $uuid): void
+    /** The customer reads the reason in the panel. */
+    public function suspend(string $uuid, ?string $reason = null): void
     {
-        $this->request('POST', "/servers/{$uuid}/settings/suspend");
+        $this->request('POST', "/servers/{$uuid}/settings/suspend", ['reason' => $reason]);
     }
 
     public function unsuspend(string $uuid): void

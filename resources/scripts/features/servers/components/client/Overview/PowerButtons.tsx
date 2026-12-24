@@ -1,4 +1,5 @@
 import { isWaitingCommand } from '@/features/servers/power-state.ts'
+import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
 import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -11,6 +12,7 @@ import {
 import type { ConfirmOptions } from '@/components/ui/AlertDialog/ConfirmDialog.types.ts'
 import { Button } from '@/components/ui/Button'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
+import { NoticeDot } from '@/components/ui/Notice'
 
 /** `reset` is Force restart, and is only offered while a restart waits. */
 export type PowerAction = 'start' | 'restart' | 'shutdown' | 'kill' | 'reset'
@@ -61,6 +63,11 @@ interface Props {
     busy: string | undefined
     allowed: (action: PowerAction) => boolean
     onAction: (action: PowerAction) => void
+    /**
+     * Something waits for a restart: Restart has the notice's dot, and stays a
+     * button on a phone.
+     */
+    isRestartNeeded?: boolean
 }
 
 /**
@@ -72,7 +79,13 @@ interface Props {
  * Below `sm` Restart and Shut down move into the ⋯ menu (`PowerMenuItems`) so
  * the toolbar fits on one row; Start stays a button.
  */
-const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
+const PowerButtons = ({
+    powerState,
+    busy,
+    allowed,
+    onAction,
+    isRestartNeeded = false,
+}: Props) => {
     if (powerState === 'stopped') {
         return allowed('start') ? (
             <Button
@@ -94,13 +107,14 @@ const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
             {allowed('restart') && (
                 <Button
                     variant={'outline'}
-                    className={'max-sm:hidden'}
+                    className={cn(!isRestartNeeded && 'max-sm:hidden')}
                     holdWidth={false}
                     loading={busy === 'restart' || busy === 'reset'}
                     pendingLabel={t`Restarting`}
                     disabled={disabled}
                     onClick={() => onAction('restart')}
                 >
+                    {isRestartNeeded && <NoticeDot />}
                     <Trans>Restart</Trans>
                 </Button>
             )}
@@ -152,10 +166,14 @@ export const PowerMenuItems = ({
     busy,
     allowed,
     onAction,
+    isRestartNeeded = false,
 }: Props) => {
     const { i18n } = useLingui()
+    const actions = phonePowerActions(powerState, allowed).filter(
+        action => !(isRestartNeeded && action === 'restart')
+    )
 
-    return phonePowerActions(powerState, allowed).map(action => {
+    return actions.map(action => {
         const { icon: Icon, label, pending } = menuItems[action]
 
         return (

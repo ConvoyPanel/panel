@@ -2,7 +2,6 @@ import { useUser } from '@/features/auth/api.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
 import GuestMissingNotice from '@/features/servers/components/client/Status/GuestMissingNotice.tsx'
 import InstallingServer from '@/features/servers/components/client/Status/InstallingServer.tsx'
-import NodeUnreachableNotice from '@/features/servers/components/client/Status/NodeUnreachableNotice.tsx'
 import {
     preloadServer,
     useAddresses,
@@ -290,10 +289,7 @@ const ServerLayout = () => {
                         description={t`Contact your provider if you didn't expect that.`}
                     />
                 ) : isInstalling ? (
-                    <>
-                        {server?.isNodeUnreachable && <NodeUnreachableNotice />}
-                        <InstallingServer server={server} />
-                    </>
+                    <InstallingServer server={server} />
                 ) : isDenied ? (
                     <SimpleEmptyState
                         page
@@ -303,13 +299,7 @@ const ServerLayout = () => {
                     />
                 ) : (
                     <>
-                        {server?.isGuestMissing ? (
-                            <GuestMissingNotice />
-                        ) : (
-                            server?.isNodeUnreachable && (
-                                <NodeUnreachableNotice />
-                            )
-                        )}
+                        {server?.isGuestMissing && <GuestMissingNotice />}
                         <Outlet />
                     </>
                 )}

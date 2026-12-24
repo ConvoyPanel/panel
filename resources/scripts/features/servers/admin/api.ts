@@ -582,19 +582,31 @@ const unsuspendRoute =
     ServerController.unsuspend['/api/admin/servers/{server}/settings/unsuspend']
 
 /**
- * Suspends a server or lifts its suspension. Suspending force-stops the guest
- * and shuts the owner out; unsuspending starts the guest again. The live power
- * state's key sits under `serverQueries.all()`, so it is refetched too.
+ * Force-stops the guest and shuts the owner out. The live power state's key
+ * sits under `serverQueries.all()`, so it is refetched too.
  */
-export const useSetServerSuspension = () =>
+export const useSuspendServer = () =>
     useMutation({
         mutationFn: ({
             uuid,
-            suspended,
+            reason,
+            sendEmail,
         }: {
             uuid: string
-            suspended: boolean
-        }) => apiFetch((suspended ? suspendRoute : unsuspendRoute)(uuid)),
+            reason: string
+            sendEmail: boolean
+        }) =>
+            apiFetch(suspendRoute(uuid), {
+                body: { reason: reason || null, send_email: sendEmail },
+            }),
+        onSuccess: () =>
+            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+    })
+
+/** Gives a suspended server back to its owner, and starts it if it was running. */
+export const useUnsuspendServer = () =>
+    useMutation({
+        mutationFn: (uuid: string) => apiFetch(unsuspendRoute(uuid)),
         onSuccess: () =>
             queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
     })

@@ -24,6 +24,11 @@ function fakeIpv4(string $ip, int $prefixLength, string $gateway): Address
     return $address;
 }
 
+beforeEach(fn () => Http::fake([
+    // A change of a server that is off waits for nothing.
+    '*/status/current' => Http::response(['data' => ['status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0]]),
+]));
+
 it('parses a PVE ipconfig string into structured fields, order-insensitively', function () {
     $parsed = IpConfigData::fromString('gw=127.0.0.1,ip=1.1.1.2/24');
 
@@ -110,6 +115,7 @@ it('clears the search domain that repeated a single-label hostname', function (s
     app(CloudinitService::class)->setHostname($server, 'web2');
 
     Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        && str_contains($request->url(), '/config')
         && $request['name'] === 'web2'
         && ($request->data()['delete'] ?? null) === $deleted
         && ! isset($request['searchdomain']));
@@ -147,6 +153,7 @@ it('reads the config again and retries when it changed under a write', function 
     app(CloudinitService::class)->setIpConfig($server, fakeIpv4('9.9.9.9', 24, '127.0.0.1'), null);
 
     Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        && str_contains($request->url(), '/config')
         && $request['digest'] === 'digest-2'
         && $request['ipconfig0'] === 'ip=9.9.9.9/24,gw=127.0.0.1');
 });

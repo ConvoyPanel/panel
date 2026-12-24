@@ -31,6 +31,7 @@ class AllocationService
         private ProxmoxConfigClient $configClient,
         private DiskResizeService $diskResize,
         private SerialConsoleService $serialConsole,
+        private PendingRestartService $pendingRestart,
     ) {}
 
     /**
@@ -455,5 +456,7 @@ class AllocationService
         $this->configClient->setServer($server)->update([
             'boot' => count($disks) > 0 ? 'order='.Arr::join($disks, ';') : '',
         ]);
+
+        $this->pendingRestart->hardwareChanged($server);
     }
 }

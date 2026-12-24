@@ -77,6 +77,10 @@ export interface Server {
     lifecycle: ServerLifecycle
     /** ISO timestamp of an administrative suspension, or null if not suspended. */
     suspendedAt: string | null
+    /** What its owner was told about why. Null for anyone it is shared with. */
+    suspensionReason: string | null
+    /** The admin who did it. Null for an integration, absent outside an admin's view of one server. */
+    suspendedBy?: string | null
     /**
      * When this server was flagged for an operator, why, and the values its wording
      * needs (see `features/servers/flag-copy.ts`). All null for non-admin viewers, not
@@ -95,7 +99,10 @@ export interface Server {
     powerState: App.Enums.Server.PowerState | null
     cpu: number
     memory: number
+    /** The system disk. */
     disk: number
+    /** Every disk, the system disk first. Empty on a list of servers. */
+    diskSizes: number[]
     backup: {
         countLimit: number
         sizeLimit: number
@@ -107,9 +114,16 @@ export interface Server {
         limit: number
         /** The day of the month (1–31) the quota starts over. */
         resetDay: number
+        /** When it does so next, as an ISO timestamp. */
+        resetsAt: string
         speedLimit: number | null
+        /** The server's own setting for when it is used up. Null follows its node. */
         overagePenalty: App.Data.Server.OveragePenaltyData | null
+        /** What really happens then, from the server, its node or the panel. */
+        effectivePenalty: App.Data.Server.OveragePenaltyData
     }
+    /** What was changed while it ran and only counts after a restart. */
+    pendingChanges: App.Data.Server.PendingChangeData[]
     vlanTag: number | null
     /** The addresses and ports moves replaced. Null once dismissed. */
     addressChange: App.Data.Server.ServerAddressChangeData | null

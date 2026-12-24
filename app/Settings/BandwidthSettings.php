@@ -31,6 +31,9 @@ class BandwidthSettings extends Settings
      */
     public int $overage_rate = 1_000_000;
 
+    /** Whether a server's owner is emailed when it has used 80% and all of its bandwidth. */
+    public bool $send_usage_emails = true;
+
     public static function group(): string
     {
         return 'bandwidth';

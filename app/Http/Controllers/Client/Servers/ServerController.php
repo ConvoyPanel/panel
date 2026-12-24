@@ -63,7 +63,7 @@ class ServerController
     public function show(Server $server)
     {
         // The sidebar shows the server's OS logo.
-        $server->load('imageDefinition.group');
+        $server->load('imageDefinition.group', 'disks');
 
         return ServerData::from($server);
     }

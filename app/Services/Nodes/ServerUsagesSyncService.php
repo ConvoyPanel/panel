@@ -10,11 +10,15 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Models\Node;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxStatisticsClient;
+use App\Services\Servers\ServerBandwidthNotifier;
 use Carbon\Carbon;
 
 class ServerUsagesSyncService
 {
-    public function __construct(private ProxmoxStatisticsClient $client) {}
+    public function __construct(
+        private ProxmoxStatisticsClient $client,
+        private ServerBandwidthNotifier $notifier,
+    ) {}
 
     public function handle(Node $node): void
     {
@@ -67,6 +71,9 @@ class ServerUsagesSyncService
                     $server->increment('bandwidth_usage', $used, [
                         'hydrated_at' => $lastCounted->setTimezone(config('app.timezone')),
                     ]);
+
+                    // The total in the database, which isn't what was read before the call.
+                    $this->notifier->check($server->refresh());
                 }
             } catch (RequestException $e) {
                 // do nothing

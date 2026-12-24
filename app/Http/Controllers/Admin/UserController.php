@@ -345,7 +345,7 @@ class UserController
             throw RefusedException::badRequest('own_account', __('You cannot suspend the account you are signed in as.'));
         }
 
-        $failed = $this->suspension->suspend($user);
+        $failed = $this->suspension->suspend($user, $request->user() instanceof User ? $request->user() : null);
 
         Audit::record(
             AuditEvent::ADMIN_USER_SUSPENDED,

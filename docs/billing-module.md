@@ -73,7 +73,7 @@ Both carry the server's `externalId`, which is your service ID.
 ## Suspend, change and delete
 
 ```php
-$convoy->suspend($server['uuid']);
+$convoy->suspend($server['uuid'], 'Invoice 1042 is unpaid.');
 $convoy->unsuspend($server['uuid']);
 $convoy->changePlan($server['uuid'], $biggerPlan, order: 'invoice-1093');
 
@@ -82,7 +82,9 @@ $convoy->terminate('service-42');
 ```
 
 - A disk can only grow. A plan with a smaller one is refused with 422, so check that before you sell the change.
-- CPU and memory change when the server next starts. Tell the customer to restart it.
+- CPU and memory change when the server next starts. The panel tells the customer to restart it.
+- The customer reads the reason of a suspension in the panel. Convoy sends no email about it unless the call asks for one
+  with `send_email`.
 - If the node can't be reached, `suspend()` and `unsuspend()` throw and the server stays as it was. Call them again
   later.
 

@@ -1,3 +1,5 @@
+import BandwidthCard from '@/features/bandwidth/components/BandwidthCard.tsx'
+import { bandwidthAllowance } from '@/features/bandwidth/monthly-bandwidth.ts'
 import { useBackupQuotaQuery } from '@/features/servers/backups/api.ts'
 import RestoreFailureNotice from '@/features/servers/components/client/Backups/RestoreFailureNotice.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
@@ -7,7 +9,10 @@ import SpecificationsCard, {
 } from '@/features/servers/components/client/Overview/SpecificationsCard.tsx'
 import Toolbar from '@/features/servers/components/client/Overview/Toolbar.tsx'
 import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
-import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
+import {
+    diskSizes,
+    formatBytes,
+} from '@/features/servers/components/client/Overview/usage.ts'
 import RebuildFailureNotice from '@/features/servers/components/client/Rebuild/RebuildFailureNotice.tsx'
 import {
     useAddresses,
@@ -73,14 +78,11 @@ const Specifications = ({ server }: { server: Server | undefined }) => {
     const rows: Specification[] | undefined = server && [
         { id: 'cpu', label: t`CPU`, value: `${server.cpu} vCPU` },
         { id: 'memory', label: t`Memory`, value: formatBytes(server.memory) },
-        { id: 'disk', label: t`Disk`, value: formatBytes(server.disk) },
+        { id: 'disk', label: t`Disk`, value: diskSizes(server) },
         {
             id: 'bandwidth',
             label: t`Bandwidth`,
-            value:
-                server.bandwidth.limit === -1
-                    ? t`Unmetered`
-                    : formatBytes(server.bandwidth.limit),
+            value: bandwidthAllowance(server.bandwidth.limit),
         },
         // What is on the disk: a rebuild changes it when it replaces the VM.
         ...(server.image
@@ -124,7 +126,12 @@ const ClientOverview = () => {
             <Toolbar />
             <RestoreFailureNotice />
             <RebuildFailureNotice server={server} />
-            <Usage server={server} />
+            {/* On a phone, where the graphs are stacked, the card comes before
+                them rather than four screens down. */}
+            <div className={'flex flex-col gap-5 max-sm:flex-col-reverse'}>
+                <Usage server={server} />
+                {server && <BandwidthCard server={server} />}
+            </div>
             <div
                 className={
                     'grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] gap-5'

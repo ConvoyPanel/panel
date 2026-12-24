@@ -14,12 +14,15 @@ use App\Models\SystemActor;
 use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ConnectAddressService;
+use App\Services\Servers\OveragePenaltyResolver;
+use App\Support\OpenApi\Unwrapped;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\LoadRelation;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
+use Spatie\LaravelData\DataCollection;
 use Spatie\LaravelData\Lazy;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 use Spatie\LaravelData\Optional;
@@ -57,6 +60,8 @@ class ServerData extends Data
          * a server is usable have to check both.
          */
         public ?CarbonImmutable $suspendedAt,
+        /** What the owner was told about why. Null when no reason was given, and for anyone the server is shared with. */
+        public ?string $suspensionReason,
         /**
          * When this server was flagged for a human, why, and the values the
          * frontend words the reason with (see ServerFlagReason). Admin-only:
@@ -74,7 +79,7 @@ class ServerData extends Data
          * The hypervisor's fact, not Convoy's: it says whether the guest is running right
          * now and nothing about whether the server is built or suspended. Read from the
          * poller's cache -- never from PVE, so a list of servers on a dead node costs
-         * nothing to draw.
+         * nothing to draw. Null while the node doesn't answer: what it last said may be over.
          */
         public ?PowerState $powerState,
         /**
@@ -100,8 +105,21 @@ class ServerData extends Data
         public int $bandwidthLimit,
         /** The day of the month (1–31) the bandwidth quota starts over. */
         public int $bandwidthResetDay,
+        /** When it does so next. */
+        public CarbonImmutable $bandwidthResetsAt,
         public ?int $speedLimit,
+        /** What the server itself sets for when its bandwidth is used up. Null follows its node. */
         public ?OveragePenaltyData $overagePenalty,
+        /** What happens when its bandwidth is used up: its own setting, or else its node's or the panel's. */
+        public OveragePenaltyData $effectiveOveragePenalty,
+        /**
+         * What was changed while the server ran and only counts after a restart. Empty when nothing
+         * waits for one.
+         *
+         * @var DataCollection<int, PendingChangeData>
+         */
+        #[Unwrapped]
+        public DataCollection $pendingChanges,
         public ?int $vlanTag,
         public CarbonImmutable $createdAt,
         /**
@@ -125,6 +143,11 @@ class ServerData extends Data
          */
         public Optional|ServerOwnerData $owner = new Optional,
         /**
+         * The name of the admin who suspended it, null for an integration. Staff only, and only
+         * on a single server that is suspended.
+         */
+        public Optional|string|null $suspendedBy = new Optional,
+        /**
          * The image it was last installed from, where the caller loaded `imageDefinition.group`.
          * Null when nothing is on record: a server imported as it was, or one older than the
          * deployment history this was first copied from.
@@ -144,11 +167,18 @@ class ServerData extends Data
         public Optional|string|null $waitsToMoveTo = new Optional,
         /** The addresses and ports moves replaced. Null once dismissed. */
         public ?ServerAddressChangeData $addressChange = null,
+        /**
+         * The size of every disk in bytes, the system disk first. Only on a single server.
+         *
+         * @var list<int>
+         */
+        public Lazy|array $diskSizes = [],
     ) {}
 
     public static function fromModel(Server $server): self
     {
         $viewer = self::viewer();
+        $isNodeUnreachable = $server->node->currentStatus() === NodeStatus::UNREACHABLE;
 
         return new self(
             id: $server->id,
@@ -165,11 +195,14 @@ class ServerData extends Data
             description: $server->description,
             lifecycle: self::lifecycleFor($server),
             suspendedAt: $server->suspended_at,
+            suspensionReason: self::viewerIsStaff() || $viewer?->id === $server->user_id
+                ? $server->suspension_reason
+                : null,
             flaggedAt: self::viewerIsStaff() ? $server->flagged_at : null,
             flagReason: self::viewerIsStaff() ? $server->flag_reason : null,
             flagProperties: self::viewerIsStaff() ? $server->flag_properties : null,
-            powerState: app(GuestStateCache::class)->stateFor($server),
-            isNodeUnreachable: $server->node->currentStatus() === NodeStatus::UNREACHABLE,
+            powerState: $isNodeUnreachable ? null : app(GuestStateCache::class)->stateFor($server),
+            isNodeUnreachable: $isNodeUnreachable,
             isGuestMissing: $server->flag_reason === ServerFlagReason::GUEST_MISSING,
             cpu: $server->cpu,
             memory: (int) $server->memory,
@@ -180,8 +213,11 @@ class ServerData extends Data
             hasBackupStorage: $server->node->hasBackupStorage(),
             bandwidthLimit: (int) $server->bandwidth_limit,
             bandwidthResetDay: $server->bandwidthResetDay(),
+            bandwidthResetsAt: $server->bandwidthResetsAt(),
             speedLimit: $server->speed_limit,
             overagePenalty: $server->overage_penalty,
+            effectiveOveragePenalty: app(OveragePenaltyResolver::class)->for($server),
+            pendingChanges: PendingChangeData::forServer($server),
             vlanTag: $server->vlan_tag,
             createdAt: CarbonImmutable::parse($server->created_at),
             isOwner: $viewer !== null && $viewer->id === $server->user_id,
@@ -192,6 +228,9 @@ class ServerData extends Data
             ),
             owner: self::viewerIsStaff() && $server->relationLoaded('user') && $server->user !== null
                 ? ServerOwnerData::fromModel($server->user)
+                : new Optional,
+            suspendedBy: self::viewerIsStaff() && $server->isSuspended() && $server->relationLoaded('suspendedBy')
+                ? $server->suspendedBy?->name
                 : new Optional,
             image: Lazy::whenLoaded(
                 'imageDefinition',
@@ -207,6 +246,11 @@ class ServerData extends Data
                 ? self::waitsToMoveTo($server)
                 : new Optional,
             addressChange: $server->address_change,
+            diskSizes: Lazy::whenLoaded(
+                'disks',
+                $server,
+                fn () => $server->disks->sortBy('disk_index')->sortByDesc('is_primary')->pluck('size')->all(),
+            ),
         );
     }
 

@@ -1,7 +1,18 @@
 import { i18n } from '@lingui/core'
+import { t } from '@lingui/core/macro'
 
 /** What goes between names in a list: `CPU, memory` in most languages, `CPU、内存` in Chinese. */
 export const listSeparator = () => (i18n.locale.startsWith('zh') ? '、' : ', ')
+
+/** "CPU, memory and disk" */
+export const joinList = (names: string[]): string => {
+    if (names.length < 2) return names[0] ?? ''
+
+    const rest = names.slice(0, -1).join(listSeparator())
+    const last = names[names.length - 1]
+
+    return t`${rest} and ${last}`
+}
 
 export interface ListChange {
     add: string[]

@@ -218,6 +218,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Sharing a server says whether an email has an account, and can send an invite to one that
         // doesn't, so it's held to what a person would do by hand.
+        // Each one can send an email, to any address.
+        RateLimiter::for('email-change', fn (Request $request) => Limit::perHour(10)
+            ->by('email-change:'.$request->user()?->getAuthIdentifier()));
+
         RateLimiter::for('sharing', function (Request $request) {
             $user = 'sharing:'.$request->user()?->getAuthIdentifier();
 

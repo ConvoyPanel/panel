@@ -1,5 +1,9 @@
 import { consoleLink } from '@/features/servers/components/client/Overview/ConsolePicker.tsx'
-import { serverQueries, useServer } from '@/features/servers/detail/api.ts'
+import {
+    refreshServer,
+    serverQueries,
+    useServer,
+} from '@/features/servers/detail/api.ts'
 import {
     type ServerMedia,
     ejectMedia,
@@ -82,6 +86,7 @@ const useMediaActions = (uuid: string) => {
             queryClient.invalidateQueries({
                 queryKey: storageQueries.all(uuid),
             }),
+            refreshServer(uuid),
         ])
 
     const mount = async (iso: ServerMedia) => {

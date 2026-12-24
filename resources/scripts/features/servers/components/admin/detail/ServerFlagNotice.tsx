@@ -11,14 +11,9 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 
-import {
-    Alert,
-    AlertAction,
-    AlertDescription,
-    AlertTitle,
-} from '@/components/ui/Alert'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
+import { NoticeLine } from '@/components/ui/Notice'
 
 /** Flags that are resolved on the page of the node the server is on now. */
 const bridgeFlags = ['missing_bridge', 'unreachable_addresses']
@@ -65,25 +60,13 @@ const ServerFlagNotice = ({ server }: { server: Server }) => {
     if (isRestore && deployment?.status === DeploymentStatus.Failed) return null
 
     return (
-        <Alert variant={'warning'}>
-            <AlertTitle>
-                <Trans>Flagged</Trans>
-            </AlertTitle>
-            <AlertDescription>
-                {describeServerFlag(server.flagReason, server.flagProperties)}
-            </AlertDescription>
-            {isRestore && (
-                <AlertAction>
+        <NoticeLine
+            action={
+                isRestore ? (
                     <ApplySettingsButton uuid={server.uuid} />
-                </AlertAction>
-            )}
-            {server.flagReason === 'identity_mismatch' && (
-                <AlertAction>
+                ) : server.flagReason === 'identity_mismatch' ? (
                     <ConfirmGuestButton server={server} />
-                </AlertAction>
-            )}
-            {bridgeFlags.includes(server.flagReason) && (
-                <AlertAction>
+                ) : bridgeFlags.includes(server.flagReason) ? (
                     <Button variant={'outline'} size={'sm'} asChild>
                         <Link
                             to={'/admin/nodes/$nodeId/network'}
@@ -92,9 +75,11 @@ const ServerFlagNotice = ({ server }: { server: Server }) => {
                             <Trans>Open network</Trans>
                         </Link>
                     </Button>
-                </AlertAction>
-            )}
-        </Alert>
+                ) : undefined
+            }
+        >
+            {describeServerFlag(server.flagReason, server.flagProperties)}
+        </NoticeLine>
     )
 }
 

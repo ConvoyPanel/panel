@@ -10,7 +10,6 @@ import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import type RFB from '@novnc/novnc'
 import {
     IconArrowLeft,
     IconAspectRatio,
@@ -38,20 +37,25 @@ import {
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
 
+import KeyBar from './KeyBar.tsx'
+import SoftKeyboard from './SoftKeyboard.tsx'
 import {
     type ConsoleType,
     type DisplayConsole,
     enableDisplayConsole,
     useDisplayConsole,
 } from './api'
-import type { Failure } from './diagnosis.ts'
-import { keystrokes } from './keystrokes.ts'
+import { type Failure, refusedByPanel } from './diagnosis.ts'
+import { typeText } from './display-keys.ts'
 import useConnection from './use-connection.ts'
 import useConsoleType from './use-console-type.ts'
 import useDisplay from './use-display.ts'
 import useFullscreen from './use-fullscreen.ts'
-import useReadiness from './use-readiness.ts'
+import useKeyboardRoom, { openKeyboard } from './use-keyboard-room.ts'
+import useReadiness, { type Readiness } from './use-readiness.ts'
 import useTerminal from './use-terminal.ts'
+import useTouchKeys from './use-touch-keys.ts'
+import useTouchScreen from './use-touch-screen.ts'
 
 /**
  * Keys the browser and the host OS swallow before RFB ever sees them.
@@ -82,37 +86,15 @@ const tapKeys = [
     })),
 ]
 
-const shift = modifierKeys[2]
-
-/**
- * Long pastes are thousands of round-trips, and a guest keyboard buffer will
- * drop what it cannot keep up with, so typing is paced and bounded.
- */
-const typingDelayMs = 8
+/** What a guest's keyboard buffer is given at once, at most. */
 const typingLimit = 4096
-
-/**
- * Types text as key presses, which reach an installer, GRUB and a login prompt.
- * A clipboard only reaches a desktop with an agent running in it.
- */
-const typeText = async (
-    rfb: RFB,
-    text: string,
-    onProgress: (done: number) => void
-) => {
-    for (const [index, key] of keystrokes(text).entries()) {
-        if (key.shift) rfb.sendKey(shift.keysym, shift.code, true)
-        rfb.sendKey(key.keysym, key.code)
-        if (key.shift) rfb.sendKey(shift.keysym, shift.code, false)
-
-        onProgress(index + 1)
-        await new Promise(resolve => setTimeout(resolve, typingDelayMs))
-    }
-}
 
 /** The one action on the black stage. The page is dark whatever the theme is. */
 const stageButton =
     'shrink-0 bg-zinc-100 text-zinc-950 shadow-none hover:bg-white hover:text-zinc-950'
+
+/** A screen without a keyboard, so the console brings the keys it lacks. */
+const isTouch = window.matchMedia('(pointer: coarse)').matches
 
 const ConsoleView = ({
     serverUuid,
@@ -122,14 +104,17 @@ const ConsoleView = ({
     type: ConsoleType
 }) => {
     const { data: server } = useServer(serverUuid)
-    const readiness = useReadiness(serverUuid)
+    const { readiness, refusal } = useReadiness(serverUuid)
+    const page = useRef<HTMLDivElement>(null)
     const target = useRef<HTMLDivElement>(null)
+    const field = useRef<HTMLTextAreaElement>(null)
     // Held when the guest copies something but the browser refuses to write to
     // the clipboard without a gesture, so a button can finish the job.
     const [guestClipboard, setGuestClipboard] = useState('')
     const { terminal, isFilled, fill, reset } = useTerminal(
         target,
-        type === 'xtermjs'
+        type === 'xtermjs',
+        isTouch
     )
     const { rfb, isConnected, hasShown, failure, reconnect } = useConnection({
         serverUuid,
@@ -137,6 +122,7 @@ const ConsoleView = ({
         readiness,
         target,
         terminal,
+        isTouch,
         onClipboard: text => {
             setGuestClipboard(text)
             navigator.clipboard?.writeText(text).catch(() => {})
@@ -149,6 +135,9 @@ const ConsoleView = ({
     const { isFullscreen, toggleFullscreen } = useFullscreen()
     const { copy } = useClipboard({ successMessage: t`Copied from the server` })
     useDisplay(rfb, target, fitDisplay)
+    const touchKeys = useTouchKeys(isConnected ? terminal : null, rfb)
+    useTouchScreen(target, terminal, isTouch, () => openKeyboard(field.current))
+    useKeyboardRoom(page, isTouch)
 
     // A modifier left down would silently poison every later keystroke, and
     // nothing on screen would explain it.
@@ -194,10 +183,7 @@ const ConsoleView = ({
         return null
     }
 
-    const paste = async () => {
-        const text = await readClipboard()
-        if (!text) return
-
+    const pasteText = async (text: string) => {
         if (terminal) {
             terminal.paste(text)
             terminal.focus()
@@ -218,13 +204,18 @@ const ConsoleView = ({
             return
         }
 
-        rfb.focus()
+        if (!isTouch) rfb.focus()
         setTyping(0)
         try {
             await typeText(rfb, text, setTyping)
         } finally {
             setTyping(null)
         }
+    }
+
+    const paste = async () => {
+        const text = await readClipboard()
+        if (text) await pasteText(text)
     }
 
     const fillWindow = () => {
@@ -244,6 +235,7 @@ const ConsoleView = ({
             serverUuid={serverUuid}
             type={type}
             readiness={readiness}
+            refusal={refusal}
             failure={failure}
             isBesideOutput={hasShown}
             onRetry={reconnect}
@@ -251,7 +243,13 @@ const ConsoleView = ({
     )
 
     return (
-        <div className='flex h-dvh min-h-0 flex-col bg-zinc-950 text-zinc-100'>
+        <div
+            ref={page}
+            className={cn(
+                'flex h-dvh min-h-0 flex-col bg-zinc-950 text-zinc-100',
+                isTouch && 'fixed inset-x-0 top-0'
+            )}
+        >
             {/* The header shows the server's name, not a page title, so the
                 page's heading is for assistive tech only. */}
             <h1 className='sr-only'>
@@ -293,13 +291,15 @@ const ConsoleView = ({
                             <Trans>Typing {typing}</Trans>
                         </span>
                     )}
-                    <ToolButton
-                        label={t`Paste text`}
-                        disabled={!isConnected || typing !== null}
-                        onClick={paste}
-                    >
-                        <IconClipboardText />
-                    </ToolButton>
+                    {!isTouch && (
+                        <ToolButton
+                            label={t`Paste text`}
+                            disabled={!isConnected || typing !== null}
+                            onClick={paste}
+                        >
+                            <IconClipboardText />
+                        </ToolButton>
+                    )}
                     {guestClipboard !== '' && (
                         <ToolButton
                             label={t`Copy what the server copied`}
@@ -310,13 +310,15 @@ const ConsoleView = ({
                     )}
                     {isDisplay ? (
                         <>
-                            <ToolButton
-                                label={t`Special keys`}
-                                isPressed={keysOpen}
-                                onClick={() => setKeysOpen(open => !open)}
-                            >
-                                <IconKeyboard />
-                            </ToolButton>
+                            {!isTouch && (
+                                <ToolButton
+                                    label={t`Special keys`}
+                                    isPressed={keysOpen}
+                                    onClick={() => setKeysOpen(open => !open)}
+                                >
+                                    <IconKeyboard />
+                                </ToolButton>
+                            )}
                             <ToolButton
                                 label={
                                     fitDisplay
@@ -400,14 +402,39 @@ const ConsoleView = ({
                 </div>
             )}
             {hasShown && notice}
-            <main className='relative min-h-0 flex-1'>
+            <main
+                className={cn(
+                    'relative min-h-0 flex-1',
+                    isTouch && 'px-1 pt-1'
+                )}
+            >
                 {!hasShown && notice}
+                {isTouch && (
+                    <SoftKeyboard
+                        field={field}
+                        keys={touchKeys}
+                        onPaste={pasteText}
+                    />
+                )}
                 <div
                     ref={target}
                     data-away={isAway || undefined}
-                    className='relative h-full w-full overflow-hidden transition-opacity data-away:opacity-50 [&_.xterm]:flex [&_.xterm]:h-full [&_.xterm]:justify-center [&_[data-picture]]:absolute [&_[data-picture]]:inset-0 [&_[data-picture]]:grid [&_[data-picture]]:place-items-center [&_[data-picture]_canvas]:max-h-full [&_[data-picture]_canvas]:max-w-full data-[sharp=true]:[&_canvas]:[image-rendering:pixelated]'
+                    className={cn(
+                        'relative h-full w-full overflow-hidden transition-opacity data-away:opacity-50 [&_.xterm]:flex [&_.xterm]:h-full [&_.xterm]:justify-center [&_.xterm-viewport]:!bg-transparent [&_[data-picture]]:absolute [&_[data-picture]]:inset-0 [&_[data-picture]]:grid [&_[data-picture]]:place-items-center [&_[data-picture]_canvas]:max-h-full [&_[data-picture]_canvas]:max-w-full data-[sharp=true]:[&_canvas]:[image-rendering:pixelated]',
+                        // Two fingers still zoom the page.
+                        isTouch && 'touch-pinch-zoom [&_.xterm]:items-start'
+                    )}
                 />
             </main>
+            {isTouch && (
+                <KeyBar
+                    keys={touchKeys}
+                    isDisplay={isDisplay}
+                    disabled={!isConnected || typing !== null}
+                    onPaste={paste}
+                    onCtrlAltDel={() => rfb?.sendCtrlAltDel()}
+                />
+            )}
         </div>
     )
 }
@@ -456,13 +483,16 @@ const Notice = ({
     serverUuid,
     type,
     readiness,
+    refusal,
     failure,
     isBesideOutput,
     onRetry,
 }: {
     serverUuid: string
     type: ConsoleType
-    readiness: ReturnType<typeof useReadiness>
+    readiness: Readiness
+    /** What the panel says while `readiness` is `refused`. */
+    refusal: Error | null
     failure: Failure | null
     isBesideOutput: boolean
     onRetry: () => void
@@ -501,6 +531,10 @@ const Notice = ({
             }),
     })
 
+    const closedTitle = isBesideOutput
+        ? t`The console disconnected`
+        : t`Couldn't open the console`
+
     const body = () => {
         if (readiness === 'node-unreachable') {
             return {
@@ -526,6 +560,33 @@ const Notice = ({
                     </Button>
                 ),
             }
+        }
+        const refused =
+            readiness === 'refused' ? refusedByPanel(refusal) : failure
+        // These two end by themselves, and the console opens again then.
+        if (refused?.code === 'server_suspended') {
+            return {
+                title: t`This server is suspended`,
+                text: (
+                    <>
+                        {server?.suspensionReason && (
+                            <bdi className='block text-zinc-300'>
+                                {server.suspensionReason}
+                            </bdi>
+                        )}
+                        {t`Contact your provider to get access back.`}
+                    </>
+                ),
+            }
+        }
+        if (refused?.code === 'server_busy') {
+            return {
+                title: t`This server is busy`,
+                text: t`The console opens again when that has finished.`,
+            }
+        }
+        if (readiness === 'refused') {
+            return { title: closedTitle, text: refused?.message }
         }
         if (!failure || readiness === 'checking') {
             return {
@@ -559,9 +620,7 @@ const Notice = ({
         }
 
         return {
-            title: isBesideOutput
-                ? t`The console disconnected`
-                : t`Couldn't open the console`,
+            title: closedTitle,
             text: failure.message,
             details: failure.details,
             action: (
@@ -579,7 +638,7 @@ const Notice = ({
 
     const { title, text, details, action, isBusy } = body() as {
         title: string
-        text?: string
+        text?: ReactNode
         details?: string[]
         action?: ReactNode
         isBusy?: boolean

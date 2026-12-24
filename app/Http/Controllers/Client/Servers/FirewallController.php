@@ -44,6 +44,8 @@ class FirewallController
         $inboundPolicy = $request->enum('inbound_policy', FirewallPolicy::class);
         $outboundPolicy = $request->enum('outbound_policy', FirewallPolicy::class);
 
+        $before = $this->firewallService->getOptions($server);
+
         $options = $this->firewallService->updateOptions(
             $server,
             $inboundPolicy,
@@ -53,14 +55,16 @@ class FirewallController
             $request->validated('digest'),
         );
 
-        Audit::record(
-            AuditEvent::SERVER_FIREWALL_OPTIONS_UPDATED,
-            subject: $server,
-            properties: [
-                'inbound_policy' => $inboundPolicy?->value,
-                'outbound_policy' => $outboundPolicy?->value,
-            ],
-        );
+        if ($options->settings() !== $before->settings()) {
+            Audit::record(
+                AuditEvent::SERVER_FIREWALL_OPTIONS_UPDATED,
+                subject: $server,
+                properties: [
+                    'inbound_policy' => $inboundPolicy?->value,
+                    'outbound_policy' => $outboundPolicy?->value,
+                ],
+            );
+        }
 
         return $options;
     }

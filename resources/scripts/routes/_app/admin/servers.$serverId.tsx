@@ -2,7 +2,6 @@ import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { preloadServer, useServer } from '@/features/servers/admin/api.ts'
 import { isDeploying } from '@/features/servers/components/admin/detail/DeploymentProgressCard.tsx'
-import NodeUnreachableNotice from '@/features/servers/components/client/Status/NodeUnreachableNotice.tsx'
 import useTitle from '@/hooks/use-title.ts'
 import { isolate } from '@/utils/bidi.ts'
 import {
@@ -142,9 +141,6 @@ const ServerLayout = () => {
 
     return (
         <AppLayout routes={nav}>
-            {server?.isNodeUnreachable && (
-                <NodeUnreachableNotice nodeId={server.nodeId} />
-            )}
             <Outlet />
         </AppLayout>
     )

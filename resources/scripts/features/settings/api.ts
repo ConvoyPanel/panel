@@ -39,6 +39,7 @@ export const bandwidthSettingsSchema = refineOveragePenalty(
         // `refineOveragePenalty` only requires a rate in "custom" mode; the
         // global tier is always concrete, so pin the mode to satisfy it.
         overagePenaltyMode: z.literal('custom').default('custom'),
+        sendUsageEmails: z.boolean(),
     })
 )
 
@@ -70,6 +71,7 @@ export const updateBandwidthSettings = async (
                               Number(payload.overagePenaltyRate) * BYTES_PER_MB
                           ),
                       },
+            send_usage_emails: payload.sendUsageEmails,
         },
     })
 
