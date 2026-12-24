@@ -133,6 +133,11 @@ const useTouchScreen = (
             start = null
         }
 
+        // A program that opens while it still glides would get arrow keys.
+        const opened = terminal?.buffer.onBufferChange(() => {
+            cancelAnimationFrame(frame)
+        })
+
         // In the capture phase, as noVNC keeps the events of its canvas.
         const options = { capture: true, passive: true }
         element.addEventListener('touchstart', onStart, options)
@@ -142,6 +147,7 @@ const useTouchScreen = (
 
         return () => {
             cancelAnimationFrame(frame)
+            opened?.dispose()
             element.removeEventListener('touchstart', onStart, options)
             element.removeEventListener('touchmove', onMove, options)
             element.removeEventListener('touchend', onEnd, options)

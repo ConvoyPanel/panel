@@ -218,7 +218,7 @@ test('the same bar types into a display', async ({ page }) => {
     const servers = await serveDisplay(page)
     await openConsole(page, 'novnc')
     await expect(key(page, 'Esc')).toBeEnabled()
-    await page.locator('canvas').tap()
+    await page.locator('canvas').first().tap()
     await expect(field(page)).toBeFocused()
 
     const press = (keysym: number) => [
