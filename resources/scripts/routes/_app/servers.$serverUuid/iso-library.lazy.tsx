@@ -1,4 +1,4 @@
-import ISOLibraryCard from '@/features/servers/media/components/ISOLibraryCard.tsx'
+import ISOLibraryList from '@/features/servers/media/components/ISOLibraryList.tsx'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -13,7 +13,7 @@ const ServerISOLibrary = () => {
             <Heading>
                 <Trans>ISO library</Trans>
             </Heading>
-            <ISOLibraryCard uuid={serverUuid} />
+            <ISOLibraryList uuid={serverUuid} />
         </>
     )
 }

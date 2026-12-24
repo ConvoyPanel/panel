@@ -339,7 +339,7 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         detail: p => names(p, 'nameservers'),
     },
     'server.media.mounted': { sentence: msg`${actor} mounted an ISO` },
-    'server.media.unmounted': { sentence: msg`${actor} unmounted an ISO` },
+    'server.media.unmounted': { sentence: msg`${actor} ejected an ISO` },
 
     // Sharing
     'server.subuser.added': {

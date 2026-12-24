@@ -27,11 +27,13 @@ export const getMountedMedia = async (
 
 export const mountMedia = async (
     uuid: string,
-    isoUuid: string
+    isoUuid: string,
+    /** Restart the server from it, or start it if it's off. */
+    { restart = false }: { restart?: boolean } = {}
 ): Promise<MediaMountState> => {
     const { data } = await apiFetch<
         DataResponse<App.Data.Server.MediaMountData>
-    >(SettingsController.mountMedia([uuid, isoUuid]))
+    >(SettingsController.mountMedia([uuid, isoUuid]), { body: { restart } })
 
     return data.state
 }
@@ -73,5 +75,5 @@ export const useMedia = (uuid: string) =>
                 : false,
     })
 
-export const useMountedMedia = (uuid: string) =>
-    useQuery(mediaQueries.mounted(uuid))
+export const useMountedMedia = (uuid: string, { enabled = true } = {}) =>
+    useQuery({ ...mediaQueries.mounted(uuid), enabled })

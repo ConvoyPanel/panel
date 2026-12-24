@@ -1,6 +1,7 @@
 import {
     type StorageDevice,
     describeBacking,
+    deviceKind,
     deviceName,
     deviceOptions,
     formatBytes,
@@ -33,6 +34,10 @@ interface CellProps {
     /** One place up or down the boot order; absent at that end of it. */
     onMoveUp?: () => void
     onMoveDown?: () => void
+    /** Says more about it than its options do: how long a mounted ISO starts first. */
+    note?: string
+    /** What can be done with it: Eject for a mounted ISO. */
+    action?: ReactNode
     /** The grip, wired for the row in the table and inert for the floating copy. */
     handle: ReactNode
 }
@@ -44,18 +49,22 @@ const DeviceCells = ({
     onToggleBoot,
     onMoveUp,
     onMoveDown,
+    note,
+    action,
     handle,
 }: CellProps) => {
     const { t } = useLingui()
     const name = deviceName(device)
+    const kind = deviceKind(device)
     const backing = describeBacking(device)
-    const options = deviceOptions(device)
+    const options = note ?? deviceOptions(device).join(' · ')
+    const size = device.size > 0 ? formatBytes(device.size) : null
 
     return (
         <>
             <TableCell className={'w-9 pl-4'}>{handle}</TableCell>
 
-            <TableCell className={'w-8 tabular-nums'}>
+            <TableCell className={'w-8 tabular-nums max-sm:hidden'}>
                 {/* Blank rather than a dash: the switch beside it already says
                     the device has no place in the order, and a column of
                     dashes reads as a rank of its own. Kept for screen readers,
@@ -80,89 +89,96 @@ const DeviceCells = ({
                 />
             </TableCell>
 
-            <TableCell
-                className={
-                    'w-60 max-w-60 max-sm:w-auto max-sm:max-w-none max-sm:min-w-0 max-sm:flex-1'
-                }
-            >
-                <span className={'flex min-w-0 items-center gap-2'}>
-                    <span className={'truncate font-medium'} title={name}>
+            <TableCell className={'w-60 max-w-60 max-sm:w-full max-sm:max-w-0'}>
+                <span className={'flex min-w-0 flex-col'}>
+                    <span
+                        className={'truncate text-sm font-medium'}
+                        title={name}
+                    >
                         {name}
                     </span>
+                    {/* On a phone the other columns fold into this line. */}
                     <span
                         className={
-                            'text-muted-foreground shrink-0 font-mono text-xs'
+                            'text-hint text-muted-foreground text-pretty sm:hidden'
                         }
                     >
-                        {device.interface}
+                        {kind === 'cloudinit'
+                            ? backing
+                            : kind === 'cdrom'
+                              ? (note ?? size ?? t`Empty`)
+                              : options}
                     </span>
                 </span>
             </TableCell>
 
             <TableCell
                 className={
-                    'text-muted-foreground max-w-0 truncate font-mono max-sm:order-2 max-sm:basis-full'
+                    'text-muted-foreground max-w-0 truncate font-mono max-sm:hidden'
                 }
                 title={backing ?? undefined}
             >
-                {backing ?? (
-                    <span className={'font-sans italic'}>
-                        <Trans>Empty</Trans>
-                    </span>
+                {kind === 'cloudinit' ? (
+                    <span className={'font-sans'}>{backing}</span>
+                ) : (
+                    (backing ?? (
+                        <span className={'font-sans'}>
+                            <Trans>Empty</Trans>
+                        </span>
+                    ))
                 )}
             </TableCell>
 
             <TableCell
                 className={
-                    'w-24 text-right whitespace-nowrap tabular-nums max-sm:order-1'
+                    'w-24 text-right whitespace-nowrap tabular-nums max-sm:hidden'
                 }
             >
-                {device.size > 0 ? formatBytes(device.size) : '—'}
+                {size ?? '—'}
             </TableCell>
 
-            {/* One muted, truncating line rather than a row of badges. Four
-                chips wrapped onto a second line and made the disk rows taller
-                than everything else, and they were claiming emphasis the least
-                important column on the row has no business claiming -- while
-                squeezing the backing volume, which is how you tell the devices
-                apart. */}
+            {/* One muted, truncating line rather than a row of badges: it's
+                the least important column, and chips made the disk rows taller
+                than everything else. */}
             <TableCell
-                className={
-                    'text-muted-foreground w-56 truncate max-sm:order-2 max-sm:basis-full'
-                }
-                title={options.join(' · ') || undefined}
+                className={'text-muted-foreground w-56 truncate max-sm:hidden'}
+                title={options || undefined}
             >
-                {options.join(' · ')}
+                {options}
             </TableCell>
 
-            <TableCell className={'w-12 pr-2 text-right'}>
-                {(onMoveUp || onMoveDown) && (
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button
-                                variant={'ghost'}
-                                size={'icon'}
-                                aria-label={t`Actions for ${name}`}
-                            >
-                                <IconDots className={'size-4'} />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align={'end'}>
-                            <DropdownMenuItem
-                                disabled={!onMoveUp || isMutating}
-                                onClick={onMoveUp}
-                            >
-                                <Trans>Move up</Trans>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                disabled={!onMoveDown || isMutating}
-                                onClick={onMoveDown}
-                            >
-                                <Trans>Move down</Trans>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                )}
+            <TableCell className={'w-20 pr-3 text-right'}>
+                {/* Dragging is all there is to it with a mouse or a keyboard.
+                    A finger gets the menu as well. */}
+                {action ??
+                    ((onMoveUp || onMoveDown) && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    variant={'ghost'}
+                                    size={'icon'}
+                                    className={'pointer-fine:hidden'}
+                                    aria-label={t`Actions for ${name}`}
+                                >
+                                    <IconDots className={'size-4'} />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align={'end'}>
+                                <DropdownMenuItem
+                                    disabled={!onMoveUp || isMutating}
+                                    onClick={onMoveUp}
+                                >
+                                    <Trans>Move up</Trans>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    disabled={!onMoveDown || isMutating}
+                                    onClick={onMoveDown}
+                                >
+                                    <Trans>Move down</Trans>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    ))}
             </TableCell>
         </>
     )
