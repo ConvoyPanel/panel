@@ -146,7 +146,7 @@ class SettingsController
                     // The ones it keeps too, for another try after this one failed.
                     sshKeys: $sshKeys ?? $kept->sshKeyLines(),
                     provisionerFields: $request->validated('provisioner_fields') ?? [],
-                ))->toContext(),
+                ))->toContext($request->user()),
             ]);
 
             $this->rebuildServerAction->execute(
