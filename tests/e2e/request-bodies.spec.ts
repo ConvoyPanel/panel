@@ -189,6 +189,42 @@ test('a link to an ISO is checked', async ({ page }) => {
     expect(sent).toEqual({ url: link })
 })
 
+for (const [what, answer, shown] of [
+    [
+        'the reason the panel has',
+        {
+            message: 'mirror.e2e.example is a private address.',
+            errors: { url: ['mirror.e2e.example is a private address.'] },
+        },
+        'mirror.e2e.example is a private address.',
+    ],
+    [
+        'that no node could reach it',
+        {
+            message: 'The ISO link provided is either unreachable or invalid.',
+            code: 'invalid_iso_link',
+        },
+        'None of your nodes could check this link. Enter the file name yourself.',
+    ],
+] as const) {
+    test(`a link to an ISO that can't be checked says ${what}`, async ({
+        page,
+    }) => {
+        await page.route('**/api/admin/isos/query-remote-file', route =>
+            route.fulfill({ status: 422, json: answer })
+        )
+        await page.goto('/admin/isos')
+        await page.getByRole('button', { name: 'Add ISO' }).first().click()
+        const link = page.getByLabel('Link', { exact: true })
+        await link.fill('https://mirror.e2e.example/debian-13.iso')
+        await link.blur()
+
+        await expect(
+            page.getByRole('dialog').getByText(shown, { exact: true })
+        ).toBeVisible()
+    })
+}
+
 test('lists about one record name it in their filters', async ({ page }) => {
     const queries: URLSearchParams[] = []
     page.on('response', response => {
