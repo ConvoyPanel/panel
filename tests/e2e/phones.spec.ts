@@ -53,7 +53,7 @@ test('a sheet without buttons at the bottom has one in its corner', async ({
     await page.goto('/admin/users')
     const { uuid } = await limitsServer(page)
     await page.goto(`/servers/${uuid}`)
-    await page.getByRole('button', { name: 'Open console' }).tap()
+    await page.getByRole('button', { name: 'Console', exact: true }).tap()
     const sheet = page.getByRole('dialog', { name: 'Open console' })
     await sheet.getByRole('button', { name: 'Close' }).tap()
     await expect(sheet).toBeHidden()
