@@ -204,6 +204,16 @@ class Backup extends Model
             && ! $this->server->hasHadGuest($this->guest_uuid);
     }
 
+    /**
+     * Whether the server may have a disk that was added after it, which a restore keeps. Of a disk
+     * from before the panel kept that time, nobody knows.
+     */
+    public function isOlderThanADisk(): bool
+    {
+        return $this->server->disks->contains(fn (ServerDisk $disk) => ! $disk->is_primary
+            && ($disk->created_at === null || $disk->created_at->greaterThanOrEqualTo($this->created_at)));
+    }
+
     /** What it counts toward the server's storage limit. Its full size, unless less is known. */
     public function countedSize(): int
     {

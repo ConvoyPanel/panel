@@ -5,24 +5,28 @@ import {
     restoreBackup,
     setBackupLock,
 } from '@/features/servers/backups/api.ts'
+import ArchivedGuest from '@/features/servers/components/client/Backups/ArchivedGuest.tsx'
 import { serverQueries, useServer } from '@/features/servers/detail/api.ts'
 import type { Backup } from '@/features/servers/types.ts'
 import { isolate } from '@/utils/bidi.ts'
 import {
     getApiErrorCode,
+    getApiErrorDetails,
     getApiErrorMessage,
-    getApiErrorReason,
 } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
-import { format } from 'date-fns'
+import { format, isThisYear } from 'date-fns'
 
+import { formatDayTime } from '@/lib/dates.ts'
 import { queryClient } from '@/lib/query-client.ts'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import { toast } from '@/components/ui/Toast'
+
+type ArchivedGuestData = App.Data.Server.Backup.ArchivedGuestData
 
 const isFinished = (backup: Backup) =>
     backup.errorCode === null && backup.completedAt !== null
@@ -101,11 +105,13 @@ const useBackupActions = () => {
         }
         const serverName = isolate(server.name)
         const backupName = isolate(backup.name)
-        const createdAt = format(backup.createdAt, 'PPp')
+        const createdAt = isThisYear(backup.createdAt)
+            ? formatDayTime(backup.createdAt)
+            : format(backup.createdAt, 'PPp')
 
-        // Why the API doesn't recognize the VM in it as the server's, which an
-        // administrator can settle.
-        const doubt: { reason?: string } = {}
+        // The VM in it, if the API doesn't know it as the server's. An
+        // administrator can tell.
+        const unknown: { guest?: ArchivedGuestData } = {}
 
         const shutDown = !isGone && !stopped
 
@@ -114,14 +120,11 @@ const useBackupActions = () => {
                 try {
                     await restoreBackup(serverUuid, backup.uuid, { shutDown })
                 } catch (e) {
-                    if (
-                        !canConfirmGuest ||
-                        getApiErrorCode(e) !== 'backup_not_recognized'
-                    ) {
-                        throw e
+                    if (getApiErrorCode(e) === 'backup_not_recognized') {
+                        unknown.guest = getApiErrorDetails<ArchivedGuestData>(e)
                     }
 
-                    doubt.reason = getApiErrorReason(e)
+                    if (!unknown.guest) throw e
                 }
             },
             actionError: t`Couldn't restore the backup`,
@@ -131,7 +134,7 @@ const useBackupActions = () => {
             isGone
                 ? {
                       title: t`Restore ${serverName} from ${backupName}?`,
-                      description: t`The server's VM is gone from its node. It's created again from this backup from ${createdAt}, with the current plan and network. The firewall rules are those in the backup. Disks that aren't in it can't be recovered.`,
+                      description: t`The VM is gone from its node and is created again from this backup from ${createdAt}. Disks that aren't in the backup can't be recovered.`,
                       confirmText: t`Restore`,
                       confirmButton: { variant: 'destructive' },
                       ...restore,
@@ -141,10 +144,13 @@ const useBackupActions = () => {
                         title: t`Restore ${serverName} from ${backupName}?`,
                         description: (
                             <>
-                                {t`Everything on the server's disks is replaced with this backup from ${createdAt}. Anything saved since then is lost, and the server's password and SSH keys go back to what they were then. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`}
+                                {t`Everything saved since ${createdAt} is lost, and the password and SSH keys go back to what they were then.`}
+                                {backup.hasNewerDisks && (
+                                    <> {t`Disks added since then are kept.`}</>
+                                )}
                                 {shutDown && (
-                                    <span className={'mt-3 block'}>
-                                        {t`${serverName} shuts down for the restore and starts again afterwards.`}
+                                    <span className={'mt-2 block'}>
+                                        {t`${serverName} shuts down and starts again afterwards.`}
                                     </span>
                                 )}
                             </>
@@ -171,10 +177,16 @@ const useBackupActions = () => {
         if (!confirmed) return
 
         if (
-            doubt.reason &&
+            unknown.guest &&
             !(await confirm({
                 title: t`Was this ${serverName}'s VM?`,
-                description: doubt.reason,
+                // A list, which a paragraph can't hold.
+                description: (
+                    <div>
+                        <ArchivedGuest guest={unknown.guest} />
+                    </div>
+                ),
+                alertDialogDescription: { asChild: true },
                 confirmText: t`Restore`,
                 confirmButton: { variant: 'destructive' },
                 placement: 'center',

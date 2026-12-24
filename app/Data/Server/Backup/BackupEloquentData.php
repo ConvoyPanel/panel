@@ -40,6 +40,8 @@ class BackupEloquentData extends Data
         public ?string $leftOnNode,
         // Convoy doesn't know the VM in it as the server's, so only an administrator can restore it.
         public bool $isUnrecognized,
+        // The server may have a disk added after it, which a restore keeps.
+        public bool $hasNewerDisks,
         public ?CarbonImmutable $completedAt,
         public CarbonImmutable $createdAt,
     ) {}
@@ -74,6 +76,7 @@ class BackupEloquentData extends Data
             isMissing: $backup->missing_since !== null,
             leftOnNode: $backup->leftOnNode()?->display_name,
             isUnrecognized: $backup->isOfUnknownGuest(),
+            hasNewerDisks: $backup->isOlderThanADisk(),
             completedAt: $backup->completed_at
                 ? CarbonImmutable::parse($backup->completed_at)
                 : null,

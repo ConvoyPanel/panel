@@ -252,6 +252,14 @@ export const getApiErrorCode = (error: unknown): string | null => {
 }
 
 /**
+ * What the refusal is about, or `undefined`: the `details` of a
+ * `HasErrorDetails` exception. Which ones, `getApiErrorCode` tells.
+ */
+export const getApiErrorDetails = <T>(error: unknown): T | undefined =>
+    (error as { response?: { data?: { details?: T } } })?.response?.data
+        ?.details
+
+/**
  * Converts snake_case string to camelCase.
  */
 const toCamelCase = (str: string): string =>

@@ -71,7 +71,8 @@ it('does not restore another VM\'s backup for a customer', function (array $body
         ->assertJsonPath('code', 'backup_not_recognized');
 
     // Whose it may be is for administrators.
-    expect($response->json('message'))->not->toContain('db-prod')->not->toContain(OTHER_GUEST);
+    expect($response->json('message'))->not->toContain('db-prod')->not->toContain(OTHER_GUEST)
+        ->and($response->json())->not->toHaveKey('details');
     assertNothingRestored();
 
     $this->getJson("/api/client/servers/{$this->server->uuid}/backups")
@@ -95,7 +96,13 @@ it('tells an administrator whose VM it is, and restores it once they confirm', f
 
     $response = $this->actingAs($this->admin)->postJson($this->restoreUrl)
         ->assertConflict()
-        ->assertJsonPath('code', 'backup_not_recognized');
+        ->assertJsonPath('code', 'backup_not_recognized')
+        ->assertJsonPath('details', [
+            'name' => 'db-prod',
+            'addresses' => ['203.0.113.9'],
+            'uuid' => OTHER_GUEST,
+            'serverUuid' => FIXTURE_GUEST_UUID,
+        ]);
 
     expect($response->json('message'))
         ->toContain('db-prod, 203.0.113.9, UUID '.OTHER_GUEST)

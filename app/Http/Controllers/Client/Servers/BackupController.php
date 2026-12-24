@@ -51,6 +51,8 @@ class BackupController
             ])
             ->paginate(PerPage::from($request, 20, 50));
 
+        $server->loadMissing('disks');
+
         // One server and node, so that whether the node can read each backup is asked once.
         foreach ($backups->items() as $backup) {
             $backup->setRelation('server', $server);

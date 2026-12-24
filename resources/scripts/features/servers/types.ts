@@ -107,6 +107,8 @@ export interface Backup {
     leftOnNode: string | null
     /** Of a VM Convoy doesn't know as the server's. Only an administrator can restore it. */
     isUnrecognized: boolean
+    /** The server may have a disk added after it, which a restore keeps. */
+    hasNewerDisks: boolean
     completedAt: Date | null
     createdAt: Date
 }

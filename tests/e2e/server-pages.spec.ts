@@ -284,6 +284,62 @@ test.describe('backups', () => {
             .toEqual({ confirm_guest: false, shut_down: true })
     })
 
+    test('an administrator is shown whose VM is in a backup', async ({
+        page,
+    }) => {
+        const sent: Record<string, unknown>[] = []
+        await mockState(page, () => ({ powerState: 'stopped' }))
+        await page.route('**/backups/*/restore', route => {
+            const body = route.request().postDataJSON()
+            sent.push(body)
+
+            return body.confirm_guest
+                ? route.fulfill({ status: 204 })
+                : route.fulfill({
+                      status: 409,
+                      json: {
+                          message: 'Convoy doesn’t know the VM in this backup.',
+                          code: 'backup_not_recognized',
+                          details: {
+                              name: 'db-prod',
+                              addresses: ['203.0.113.9'],
+                              uuid: 'ffffffff-0000-4000-8000-000000000009',
+                              serverUuid:
+                                  '11111111-2222-4333-8444-555555555555',
+                          },
+                      },
+                  })
+        })
+
+        const server = await customerServer(page)
+        await page.goto(`/servers/${server.uuidShort}/backups`)
+        await page
+            .getByRole('row', { name: /Before the upgrade/ })
+            .getByRole('button')
+            .last()
+            .click()
+        await page.getByRole('menuitem', { name: 'Restore' }).click()
+
+        const question = page.getByRole('alertdialog')
+        await question.getByRole('button', { name: 'Restore' }).click()
+
+        await expect(question).toContainText('Was this')
+        await expect(question.getByRole('term')).toHaveText([
+            'Name in the backup',
+            'Address in the backup',
+            'UUID in the backup',
+            "This server's UUID",
+        ])
+        await expect(question).toContainText(
+            'ffffffff-0000-4000-8000-000000000009'
+        )
+        await question.getByRole('button', { name: 'Restore' }).click()
+
+        await expect
+            .poll(() => sent.map(body => body.confirm_guest))
+            .toEqual([false, true])
+    })
+
     test('a limit lowered to 0 is explained', async ({ page }) => {
         await patchServer(page, () => ({ backupCountLimit: 0 }))
         await mockState(page, () => ({}))

@@ -523,7 +523,8 @@ Deliveries are kept for 30 days.
 
 Errors are JSON with a `message`. Validation errors (422) add `errors`, keyed by field. Errors a client might need to
 tell apart also carry a `code`, which stays the same between releases. `message` is for people and can change. These are
-the ones most requests can get. A few endpoints have more, such as `relay_in_use`, which name what is in the way.
+the ones most requests can get. A few endpoints have more, such as `relay_in_use`, which name what is in the way. Some
+also have `details`, such as whose virtual machine is in a backup.
 
 | Status | `code` | |
 | --- | --- | --- |

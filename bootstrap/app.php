@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\HasErrorCode;
+use App\Exceptions\HasErrorDetails;
 use App\Exceptions\Proxmox\NodeDownException;
 use App\Exceptions\ServiceOutage;
 use App\Http\Middleware\AdminAuthenticate;
@@ -229,9 +230,12 @@ return Application::configure(basePath: dirname(__DIR__))
             $status = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 400;
             $headers = $e instanceof HttpExceptionInterface ? $e->getHeaders() : [];
 
+            $details = $e instanceof HasErrorDetails ? $e->errorDetails() : null;
+
             return response()->json([
                 'message' => $e->getMessage(),
                 'code' => $e->errorCode(),
+                ...($details === null ? [] : ['details' => $details->toArray()]),
             ], $status, $headers);
         });
 

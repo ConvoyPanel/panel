@@ -122,6 +122,17 @@ describe('disks', function () {
             ->context->toBe(['backup' => ['id' => $this->backup->id, 'uuid' => $this->backup->uuid, 'name' => $this->backup->name]]);
     });
 
+    it('says before a restore whether a disk was added after the backup', function (int $hours, bool $expected) {
+        secondaryDisk($this->server, 'scsi1', 10, $this->backup->created_at->addHours($hours));
+
+        $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups")
+            ->assertOk()
+            ->assertJsonPath('items.0.hasNewerDisks', $expected);
+    })->with([
+        'added after' => [1, true],
+        'added before' => [-1, false],
+    ]);
+
     it('moves a newer disk to the next slot when the backup has another one in its slot', function () {
         // The first one was deleted after the backup, and a new one took its slot and,
         // on LVM, its volume name.
