@@ -373,6 +373,7 @@
     "The ISO's link can't be used: :reason": "Der Link des ISOs kann nicht verwendet werden: :reason",
     "The QEMU Guest Agent is not enabled for this server in Proxmox.": "Der QEMU-Gastagent ist für diesen Server in Proxmox nicht aktiviert.",
     "The QEMU Guest Agent is not running on this server. Please ensure it is installed and running.": "Der QEMU-Gastagent läuft auf diesem Server nicht. Stellen Sie sicher, dass er installiert ist und läuft.",
+    "The VM with VMID :vmid has the UUID of :name, which Convoy has on :node, VMID :holder_vmid.": "Die VM mit der VMID :vmid hat die UUID von :name. Convoy führt diesen Server auf :node, VMID :holder_vmid.",
     "The VM with VMID :vmid on the server's node isn't this server's, so Convoy left it alone. An administrator has to look at it.": "Die VM mit der VMID :vmid auf dem Node des Servers gehört nicht zu diesem Server, daher hat Convoy sie nicht angetastet. Ein Administrator muss sich das ansehen.",
     "The address with ID :value could not be found.": "Die Adresse mit der ID :value wurde nicht gefunden.",
     "The address with ID :value is already allocated to another server.": "Die Adresse mit der ID :value ist bereits einem anderen Server zugewiesen.",

@@ -11,6 +11,11 @@ msgstr ""
 msgid "\"{comment}\" will stop being enforced immediately."
 msgstr "„{comment}“ wird sofort unwirksam."
 
+#. placeholder {0}: guestLocations.length
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "{0, plural, one {{vms} has its UUID} other {{vms} have its UUID}}"
+msgstr "{0, plural, one {{vms} hat seine UUID} other {{vms} haben seine UUID}}"
+
 #. placeholder {0}: entry.batchSize
 #: resources/scripts/features/audit/components/BatchEntries.tsx
 msgid "{0, plural, one {# change} other {# changes}}"
@@ -106,6 +111,11 @@ msgstr "{0, plural, one {Storage {names} war offline.} other {Die Storages {name
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{0, plural, one {The node didn’t answer. Convoy tries again when it’s back.} other {The nodes didn’t answer. Convoy tries again when they’re back.}}"
 msgstr "{0, plural, one {Der Node hat nicht geantwortet. Convoy versucht es erneut, sobald er wieder erreichbar ist.} other {Die Nodes haben nicht geantwortet. Convoy versucht es erneut, sobald sie wieder erreichbar sind.}}"
+
+#. placeholder {0}: locations.length
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "{0, plural, one {VM {vmid} is no longer on {node}. {vms} has this server's UUID. Check that it's the current one before you import it.} other {VM {vmid} is no longer on {node}. {vms} have this server's UUID. Check which one is current before you import it.}}"
+msgstr "{0, plural, one {VM {vmid} ist nicht mehr auf {node}. {vms} hat die UUID dieses Servers. Prüfen Sie vor dem Import, ob es die aktuelle ist.} other {VM {vmid} ist nicht mehr auf {node}. {vms} haben die UUID dieses Servers. Prüfen Sie vor dem Import, welche die aktuelle ist.}}"
 
 #. placeholder {0}: 2 ** (32 - size)
 #: resources/scripts/features/ipam/network.ts
@@ -4938,10 +4948,6 @@ msgstr "Convoy konnte die Adresse des Nodes nicht auflösen und hat den Node dah
 msgid "Convoy doesn't recognize the VM with VMID {vmid} on {node} as this server's, so it leaves the VM alone. If it is this server's VM, for example because somebody changed its SMBIOS UUID, confirm it. If it isn't, delete this server and keep the VM."
 msgstr "Convoy erkennt die VM mit der VMID {vmid} auf {node} nicht als die dieses Servers und lässt sie daher unangetastet. Falls es doch seine VM ist, zum Beispiel weil jemand ihre SMBIOS-UUID geändert hat, bestätigen Sie sie. Falls nicht, löschen Sie diesen Server und behalten Sie die VM."
 
-#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
-msgid "Convoy has the server on {ownNode}, VMID {ownVmid}. Import the VM, then delete this server with \"Keep the VM on Proxmox\" ticked."
-msgstr "Convoy führt den Server auf {ownNode}, VMID {ownVmid}. Importieren Sie die VM und löschen Sie danach diesen Server mit aktivierter Option „VM auf Proxmox behalten“."
-
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Convoy manages one interface per server"
 msgstr "Convoy verwaltet eine Schnittstelle pro Server"
@@ -8315,9 +8321,8 @@ msgstr "Implizites TLS (Port 465)"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
-#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+#: resources/scripts/features/servers/import/components/ImportGuestLink.tsx
 #: resources/scripts/features/servers/import/components/ImportServerButton.tsx
-#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Import"
 msgstr "Importieren"
 
@@ -8770,6 +8775,10 @@ msgstr "Er wird gelöscht."
 msgid "Its addresses move with it and stay assigned to their servers."
 msgstr "Die Adressen werden mitverschoben und bleiben ihren Servern zugewiesen."
 
+#: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
+msgid "Its backups stay on their storage, but Convoy no longer lists them."
+msgstr "Seine Backups bleiben auf ihrem Storage, aber Convoy führt sie nicht mehr auf."
+
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "Its display is set to {current}. A real one shows up after a restart. The serial terminal keeps working."
 msgstr "Der Bildschirm ist auf {current} eingestellt. Einen echten gibt es nach einem Neustart. Das serielle Terminal funktioniert weiter."
@@ -8811,12 +8820,8 @@ msgid "Its versions go with it."
 msgstr "Die Versionen werden mitgelöscht."
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
-msgid "Its VM is on {node}, VMID {vmid}"
-msgstr "Seine VM ist auf {node}, VMID {vmid}"
-
-#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
-msgid "Its VM isn't on {node} anymore. The server is removed from Convoy, and its backups stay on their storage."
-msgstr "Seine VM ist nicht mehr auf {node}. Der Server wird aus Convoy entfernt, und seine Backups bleiben auf ihrem Storage."
+msgid "Its VM isn't on {node} anymore. The server is removed from Convoy. Its backups stay on their storage, but Convoy no longer lists them."
+msgstr "Seine VM ist nicht mehr auf {node}. Der Server wird aus Convoy entfernt. Seine Backups bleiben auf ihrem Storage, aber Convoy führt sie nicht mehr auf."
 
 #: resources/scripts/features/audit/components/AuditEntryRow.tsx
 msgid "Just now"
@@ -11320,6 +11325,10 @@ msgstr "Andere Schnittstellen"
 #: resources/scripts/features/account/components/SessionListCard.tsx
 msgid "Other sessions revoked"
 msgstr "Andere Sitzungen widerrufen"
+
+#: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
+msgid "Otherwise its backups are deleted too."
+msgstr "Andernfalls werden auch seine Backups gelöscht."
 
 #: resources/scripts/features/servers/components/client/Overview/usage.ts
 msgid "Out"
@@ -15503,10 +15512,6 @@ msgstr "Diese Einladung ist nicht mehr gültig"
 msgid "This is its VM"
 msgstr "Das ist seine VM"
 
-#: resources/scripts/features/servers/import/components/ReviewStep.tsx
-msgid "This is the VM of {name}, which Convoy has on {node}, VMID {vmid}. After the import, delete that server with \"Keep the VM on Proxmox\" ticked."
-msgstr "Das ist die VM von {name}. Convoy führt diesen Server auf {node}, VMID {vmid}. Löschen Sie ihn nach dem Import mit aktivierter Option „VM auf Proxmox behalten“."
-
 #: resources/scripts/features/users/components/Security/UserApiKeysCard.tsx
 msgid "This key will stop working immediately. Anything using it loses access to the API."
 msgstr "Dieser Schlüssel wird sofort ungültig. Alles, was ihn verwendet, verliert den Zugriff auf die API."
@@ -15662,13 +15667,13 @@ msgstr "UUID dieses Servers"
 msgid "This server's VM is gone"
 msgstr "Die VM dieses Servers ist nicht mehr vorhanden"
 
-#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
-msgid "This server's VM is on {node}, VMID {vmid}"
-msgstr "Die VM dieses Servers ist auf {node}, VMID {vmid}"
-
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "This session will stop working immediately. The device has to sign in again."
 msgstr "Diese Sitzung wird sofort beendet. Das Gerät muss sich neu anmelden."
+
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+msgid "This VM has the UUID of {name} on {node}, VMID {vmid}. Check that it's the current VM and not an old copy. After the import, delete the old server with \"Keep the VM on Proxmox\" ticked."
+msgstr "Diese VM hat die UUID von {name} auf {node}, VMID {vmid}. Prüfen Sie, ob es die aktuelle VM ist und keine alte Kopie. Löschen Sie nach dem Import den alten Server mit aktivierter Option „VM auf Proxmox behalten“."
 
 #: resources/scripts/features/servers/firewall/components/FirewallLedger.tsx
 msgid "This will cut off SSH"
@@ -16596,9 +16601,21 @@ msgstr "VLAN-fähig ({restricted})"
 msgid "VM {vmid} is no longer on {node}. Restore a backup, or delete the server if it isn't coming back. The flag clears by itself when the VM is on {node} again."
 msgstr "VM {vmid} ist nicht mehr auf {node}. Stellen Sie ein Backup wieder her oder löschen Sie den Server, falls sie nicht zurückkommt. Der Hinweis verschwindet von selbst, wenn die VM wieder auf {node} ist."
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "VM {vmid} on {node}"
+msgstr "VM {vmid} auf {node}"
+
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "VM {vmid} on {node} (running)"
+msgstr "VM {vmid} auf {node} (läuft)"
+
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "VM {vmid} on {node} (stopped)"
+msgstr "VM {vmid} auf {node} (gestoppt)"
+
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
-msgid "VM {vmid} on {node} is another VM now. The server is removed from Convoy, and that VM is left alone."
-msgstr "VM {vmid} auf {node} ist jetzt eine andere VM. Der Server wird aus Convoy entfernt, und diese VM bleibt unangetastet."
+msgid "VM {vmid} on {node} is another VM now, and is left alone. The server is removed from Convoy. Its backups stay on their storage, but Convoy no longer lists them."
+msgstr "VM {vmid} auf {node} ist jetzt eine andere VM und bleibt unangetastet. Der Server wird aus Convoy entfernt. Seine Backups bleiben auf ihrem Storage, aber Convoy führt sie nicht mehr auf."
 
 #: resources/scripts/features/servers/components/admin/Create/steps/OwnerStep.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx

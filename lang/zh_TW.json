@@ -373,6 +373,7 @@
     "The ISO's link can't be used: :reason": "無法使用此 ISO 的連結：:reason",
     "The QEMU Guest Agent is not enabled for this server in Proxmox.": "Proxmox 中未為此伺服器啟用 QEMU 客體代理程式。",
     "The QEMU Guest Agent is not running on this server. Please ensure it is installed and running.": "此伺服器上的 QEMU 客體代理程式未在執行。請確認已安裝並啟動。",
+    "The VM with VMID :vmid has the UUID of :name, which Convoy has on :node, VMID :holder_vmid.": "VMID 為 :vmid 的 VM 具有 :name 的 UUID，Convoy 記錄的該伺服器位置是 :node，VMID :holder_vmid。",
     "The VM with VMID :vmid on the server's node isn't this server's, so Convoy left it alone. An administrator has to look at it.": "在伺服器的節點上，VMID 為 :vmid 的 VM 不屬於此伺服器，因此 Convoy 未對其進行任何操作。必須由管理員檢查。",
     "The address with ID :value could not be found.": "找不到 ID 為 :value 的位址。",
     "The address with ID :value is already allocated to another server.": "ID 為 :value 的位址已分配給其他伺服器。",

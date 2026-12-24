@@ -11,6 +11,11 @@ msgstr ""
 msgid "\"{comment}\" will stop being enforced immediately."
 msgstr "「{comment}」會立即停止生效。"
 
+#. placeholder {0}: guestLocations.length
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "{0, plural, one {{vms} has its UUID} other {{vms} have its UUID}}"
+msgstr "{0, plural, other {{vms} 具有其 UUID}}"
+
 #. placeholder {0}: entry.batchSize
 #: resources/scripts/features/audit/components/BatchEntries.tsx
 msgid "{0, plural, one {# change} other {# changes}}"
@@ -106,6 +111,11 @@ msgstr "{0, plural, other {儲存空間 {names} 當時離線。}}"
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{0, plural, one {The node didn’t answer. Convoy tries again when it’s back.} other {The nodes didn’t answer. Convoy tries again when they’re back.}}"
 msgstr "{0, plural, other {節點沒有回應。節點恢復後，Convoy 會重試。}}"
+
+#. placeholder {0}: locations.length
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "{0, plural, one {VM {vmid} is no longer on {node}. {vms} has this server's UUID. Check that it's the current one before you import it.} other {VM {vmid} is no longer on {node}. {vms} have this server's UUID. Check which one is current before you import it.}}"
+msgstr "{0, plural, other {VM {vmid} 已不在 {node} 上。{vms} 具有此伺服器的 UUID。匯入前請確認哪一台是目前使用的 VM。}}"
 
 #. placeholder {0}: 2 ** (32 - size)
 #: resources/scripts/features/ipam/network.ts
@@ -4938,10 +4948,6 @@ msgstr "Convoy 無法解析節點的位址，因此沒有連線到節點。請�
 msgid "Convoy doesn't recognize the VM with VMID {vmid} on {node} as this server's, so it leaves the VM alone. If it is this server's VM, for example because somebody changed its SMBIOS UUID, confirm it. If it isn't, delete this server and keep the VM."
 msgstr "Convoy 無法確認 {node} 上 VMID 為 {vmid} 的 VM 是否屬於此伺服器，因此不會對其進行任何操作。如果它確實是此伺服器的 VM（例如有人變更了其 SMBIOS UUID），請加以確認。如果不是，請刪除此伺服器並保留該 VM。"
 
-#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
-msgid "Convoy has the server on {ownNode}, VMID {ownVmid}. Import the VM, then delete this server with \"Keep the VM on Proxmox\" ticked."
-msgstr "Convoy 記錄的伺服器位置是 {ownNode}，VMID {ownVmid}。請先匯入該 VM，然後勾選「在 Proxmox 上保留 VM」並刪除此伺服器。"
-
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Convoy manages one interface per server"
 msgstr "Convoy 只管理每台伺服器的一個介面"
@@ -8315,9 +8321,8 @@ msgstr "隱含式 TLS（連接埠 465）"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
-#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+#: resources/scripts/features/servers/import/components/ImportGuestLink.tsx
 #: resources/scripts/features/servers/import/components/ImportServerButton.tsx
-#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Import"
 msgstr "匯入"
 
@@ -8770,6 +8775,10 @@ msgstr "正在刪除。"
 msgid "Its addresses move with it and stay assigned to their servers."
 msgstr "其中的位址會一併移動，並維持指派給原本的伺服器。"
 
+#: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
+msgid "Its backups stay on their storage, but Convoy no longer lists them."
+msgstr "其備份會保留在儲存空間上，但 Convoy 不再列出它們。"
+
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "Its display is set to {current}. A real one shows up after a restart. The serial terminal keeps working."
 msgstr "其顯示裝置設定為 {current}。重新啟動後才會有真正的顯示裝置。序列終端機可繼續使用。"
@@ -8811,12 +8820,8 @@ msgid "Its versions go with it."
 msgstr "所有版本會一併刪除。"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
-msgid "Its VM is on {node}, VMID {vmid}"
-msgstr "其 VM 位於 {node}，VMID {vmid}"
-
-#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
-msgid "Its VM isn't on {node} anymore. The server is removed from Convoy, and its backups stay on their storage."
-msgstr "其 VM 已不在 {node} 上。伺服器會從 Convoy 移除，其備份會保留在儲存空間上。"
+msgid "Its VM isn't on {node} anymore. The server is removed from Convoy. Its backups stay on their storage, but Convoy no longer lists them."
+msgstr "其 VM 已不在 {node} 上。伺服器會從 Convoy 移除。其備份會保留在儲存空間上，但 Convoy 不再列出它們。"
 
 #: resources/scripts/features/audit/components/AuditEntryRow.tsx
 msgid "Just now"
@@ -11320,6 +11325,10 @@ msgstr "其他介面"
 #: resources/scripts/features/account/components/SessionListCard.tsx
 msgid "Other sessions revoked"
 msgstr "已撤銷其他工作階段"
+
+#: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
+msgid "Otherwise its backups are deleted too."
+msgstr "否則其備份也會被刪除。"
 
 #: resources/scripts/features/servers/components/client/Overview/usage.ts
 msgid "Out"
@@ -15503,10 +15512,6 @@ msgstr "此邀請已失效"
 msgid "This is its VM"
 msgstr "這是它的 VM"
 
-#: resources/scripts/features/servers/import/components/ReviewStep.tsx
-msgid "This is the VM of {name}, which Convoy has on {node}, VMID {vmid}. After the import, delete that server with \"Keep the VM on Proxmox\" ticked."
-msgstr "這是 {name} 的 VM，Convoy 記錄的伺服器位置是 {node}，VMID {vmid}。匯入後，請勾選「在 Proxmox 上保留 VM」並刪除該伺服器。"
-
 #: resources/scripts/features/users/components/Security/UserApiKeysCard.tsx
 msgid "This key will stop working immediately. Anything using it loses access to the API."
 msgstr "此金鑰會立即停止運作。使用它的程式會失去 API 存取權。"
@@ -15662,13 +15667,13 @@ msgstr "此伺服器的 UUID"
 msgid "This server's VM is gone"
 msgstr "此伺服器的 VM 已不存在"
 
-#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
-msgid "This server's VM is on {node}, VMID {vmid}"
-msgstr "此伺服器的 VM 位於 {node}，VMID {vmid}"
-
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "This session will stop working immediately. The device has to sign in again."
 msgstr "此工作階段會立即停止運作。該裝置必須重新登入。"
+
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+msgid "This VM has the UUID of {name} on {node}, VMID {vmid}. Check that it's the current VM and not an old copy. After the import, delete the old server with \"Keep the VM on Proxmox\" ticked."
+msgstr "此 VM 具有 {node} 上 {name}（VMID {vmid}）的 UUID。請確認它是目前使用的 VM，而不是舊複本。匯入後，請勾選「在 Proxmox 上保留 VM」並刪除舊伺服器。"
 
 #: resources/scripts/features/servers/firewall/components/FirewallLedger.tsx
 msgid "This will cut off SSH"
@@ -16596,9 +16601,21 @@ msgstr "VLAN 感知（{restricted}）"
 msgid "VM {vmid} is no longer on {node}. Restore a backup, or delete the server if it isn't coming back. The flag clears by itself when the VM is on {node} again."
 msgstr "VM {vmid} 已不在 {node} 上。請還原備份。如果不再需要此伺服器，請將其刪除。VM 重新出現在 {node} 上後，標記會自動清除。"
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "VM {vmid} on {node}"
+msgstr "{node} 上的 VM {vmid}"
+
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "VM {vmid} on {node} (running)"
+msgstr "{node} 上的 VM {vmid}（執行中）"
+
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "VM {vmid} on {node} (stopped)"
+msgstr "{node} 上的 VM {vmid}（已停止）"
+
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
-msgid "VM {vmid} on {node} is another VM now. The server is removed from Convoy, and that VM is left alone."
-msgstr "{node} 上的 VM {vmid} 現在是另一台 VM。伺服器會從 Convoy 移除，該 VM 不受影響。"
+msgid "VM {vmid} on {node} is another VM now, and is left alone. The server is removed from Convoy. Its backups stay on their storage, but Convoy no longer lists them."
+msgstr "{node} 上的 VM {vmid} 現在是另一台 VM，不受影響。伺服器會從 Convoy 移除。其備份會保留在儲存空間上，但 Convoy 不再列出它們。"
 
 #: resources/scripts/features/servers/components/admin/Create/steps/OwnerStep.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
