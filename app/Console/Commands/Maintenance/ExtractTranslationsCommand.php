@@ -31,7 +31,10 @@ class ExtractTranslationsCommand extends Command
     {
         $messages = self::FRAMEWORK_MESSAGES;
 
-        foreach (Finder::create()->files()->in(app_path())->name('*.php') as $file) {
+        // The answers to an error are in bootstrap/app.php.
+        $files = Finder::create()->files()->in([app_path(), base_path('bootstrap')])->exclude('cache')->name('*.php');
+
+        foreach ($files as $file) {
             array_push($messages, ...$this->messagesIn($file->getContents(), $file->getRelativePathname()));
         }
 
