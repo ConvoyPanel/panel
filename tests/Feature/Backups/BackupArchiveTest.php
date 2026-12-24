@@ -211,7 +211,7 @@ describe('deleting', function () {
     ])->with([
         'gone' => [GONE_REFUSAL, true],
         'gone with all others of the guest' => [GROUP_GONE_REFUSAL, true],
-        'refused' => ['proxmox-backup-client failed: Error: backup owner check failed (qa4@pbs != qa3@pbs)', false],
+        'refused' => ['proxmox-backup-client failed: Error: backup owner check failed (west@pbs != east@pbs)', false],
         'not allowed to delete' => ['proxmox-backup-client failed: Error: permission check failed - missing Datastore.Modify|Datastore.Prune on /datastore/one/one', false],
     ]);
 
@@ -392,7 +392,7 @@ describe('deleting with the server', function () {
     });
 
     it('keeps the record of one the backup server does not list and refuses to delete', function () {
-        fakeArchives([$this->node->name => ['pbs' => ['vm/200/2026-12-17T03:00:05Z']]], deleteExit: 'proxmox-backup-client failed: Error: backup owner check failed (qa4@pbs != qa3@pbs)');
+        fakeArchives([$this->node->name => ['pbs' => ['vm/200/2026-12-17T03:00:05Z']]], deleteExit: 'proxmox-backup-client failed: Error: backup owner check failed (west@pbs != east@pbs)');
 
         [$job, $batch] = (new DeleteBackupJob($this->backup))->withFakeBatch();
         app()->call([$job, 'handle']);

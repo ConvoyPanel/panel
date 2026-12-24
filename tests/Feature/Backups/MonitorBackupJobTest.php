@@ -116,7 +116,7 @@ it('tells that another node uses the namespace, from what a backup server says',
         ->and(mb_strlen($this->backup->fresh()->error_message))->toBeLessThanOrEqual(255);
 })->with([
     'both at once, on a datastore with a long path' => ['unable to acquire backup group lock "/run/proxmox-backup/locks/a-datastore-with-a-long-name/shared/vm-100" while creating locked backup group "/mnt/datastore/a-datastore-with-a-long-name/ns/shared/vm/100"'],
-    'different users' => ['backup owner check failed (qa4@pbs != qa3@pbs)'],
+    'different users' => ['backup owner check failed (west@pbs != east@pbs)'],
 ]);
 
 it('says that the storage couldn\'t be reached, and which one, to an administrator', function (array $lines, string $exitStatus) {
