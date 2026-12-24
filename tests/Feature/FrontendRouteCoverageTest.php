@@ -65,6 +65,7 @@ const ROUTES_WITHOUT_A_CALLER = [
     'Admin\Servers\SubuserController@store' => 'Application API',
     'Admin\Servers\SubuserController@update' => 'Application API',
     'Admin\Servers\SubuserController@destroy' => 'Application API',
+    'Admin\Servers\SettingsController@previewReinstall' => 'Application API',
     'Admin\Servers\SettingsController@reinstall' => 'Application API',
     'Admin\Servers\SettingsController@getStorage' => 'Application API',
     'Admin\Servers\SettingsController@updateBootOrder' => 'Application API',

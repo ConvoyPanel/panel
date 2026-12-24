@@ -3,11 +3,13 @@
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\ServerLifecycle;
+use App\Enums\Server\ServerPermission;
 use App\Jobs\Server\ConfigureVmJob;
 use App\Jobs\Server\ReplaceImageJob;
 use App\Jobs\Server\UpdateSshKeysJob;
 use App\Models\User;
 use App\Services\Servers\VmSyncService;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
@@ -36,7 +38,7 @@ function rebuild(User $user, string $uuid, array $body = []): void
             'should_start_on_completion' => true,
             ...$body,
         ])
-        ->assertNoContent();
+        ->assertAccepted();
 }
 
 beforeEach(function () {
@@ -205,4 +207,57 @@ it('refuses to rebuild a server whose node is away', function () {
 
     expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
         ->and($this->server->deployments()->count())->toBe(0);
+});
+
+it('lists every disk it erases, before and in its answer', function (string $url, bool $isStaff) {
+    Http::swap(new Factory);
+    fakeProxmox(['*/config' => Http::response(['data' => ['digest' => 'abc', 'boot' => 'order=scsi1', 'smbios1' => 'uuid='.FIXTURE_GUEST_UUID,
+        'ide2' => 'local:iso/debian.iso,media=cdrom,size=600M',
+        'scsi3' => 'local-lvm:vm-100-cloudinit,media=cdrom,size=4M',
+        // Added in Proxmox, so the panel has no record of it.
+        'scsi0' => 'local-lvm:vm-100-disk-1,size=20G',
+        'scsi1' => 'local-lvm:vm-100-disk-0,size=10G',
+    ]])]);
+    $url = sprintf($url, $this->server->uuid);
+    $disks = [
+        ['size' => 10 * 1024 ** 3, 'isPrimary' => true],
+        ['size' => 20 * 1024 ** 3, 'isPrimary' => false],
+    ];
+    $this->actingAs($isStaff ? admin() : $this->user)->withSession(confirmedSession());
+
+    $this->getJson("{$url}/settings/reinstall")->assertOk()->assertExactJson(['data' => ['erasedDisks' => $disks]]);
+
+    $this->postJson("{$url}/settings/reinstall", ['image_uuid' => installableImage()->uuid, 'should_start_on_completion' => true, 'account_password' => 'Str0ng!Passw0rd'])
+        ->assertAccepted()
+        ->assertExactJson(['data' => ['erasedDisks' => $disks]]);
+})->with([
+    'customer' => ['/api/client/servers/%s', false],
+    'admin' => ['/api/admin/servers/%s', true],
+]);
+
+it('lists the disks on record while the node does not answer', function () {
+    Http::swap(new Factory);
+    Http::fake(['*' => Http::response('', 595)]);
+    $this->server->disks()->createMany([
+        ['storage_id' => $this->server->storage_id, 'size' => 20 * 1024 ** 3, 'interface' => 'scsi1', 'is_primary' => false, 'disk_index' => 1],
+        ['storage_id' => $this->server->storage_id, 'size' => 10 * 1024 ** 3, 'interface' => 'scsi0', 'is_primary' => true, 'disk_index' => 0],
+    ]);
+
+    $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")
+        ->assertOk()
+        ->assertJsonPath('data.erasedDisks.*.size', [10 * 1024 ** 3, 20 * 1024 ** 3]);
+});
+
+it('has no disks to erase on a server without a system', function () {
+    $this->server->forceFill(['smbios_uuid' => null, 'lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION])->save();
+
+    $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")
+        ->assertOk()
+        ->assertJsonPath('data.erasedDisks', []);
+});
+
+it('shows what a rebuild erases only to someone who may rebuild', function () {
+    $this->actingAs(subuser($this->server, [ServerPermission::POWER_START]))
+        ->getJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")
+        ->assertForbidden();
 });

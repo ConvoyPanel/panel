@@ -280,7 +280,19 @@ A suspended server keeps its `lifecycle` and has `suspendedAt` set.
   8 characters from a US keyboard, with an uppercase letter, a lowercase letter, a number and a symbol. `isApplied` in
   the answer says whether the server already has it. If not, it applies when the server next starts. That is always so
   on Linux, while a running Windows server gets it at once if its guest agent answers.
-- **Rebuild:** `POST /servers/{server}/settings/reinstall` erases the system disk and installs an image.
+- **Rebuild:** `POST /servers/{server}/settings/reinstall` erases every disk of the server, extra disks included, and
+  installs an image. It answers 202 with the disks in `erasedDisks`. `GET` on the same path lists them beforehand:
+
+  ```json
+  {
+    "data": {
+      "erasedDisks": [
+        { "size": 10737418240, "isPrimary": true },
+        { "size": 21474836480, "isPrimary": false }
+      ]
+    }
+  }
+  ```
 
 ## Power commands
 

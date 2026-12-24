@@ -23,8 +23,8 @@ interface Props {
     onOpenChange: (open: boolean) => void
     /** Typed back by the user to confirm; also the dialog's subject. */
     serverName: string
-    /** Bytes, straight off the server record. */
-    disk: number
+    /** Every disk the rebuild erases, the system disk first. */
+    disks: App.Data.Server.ErasedDiskData[]
     /** "Ubuntu 24.04 LTS" — the group and image the form settled on. */
     imageLabel: string
     onConfirm: () => void
@@ -42,7 +42,7 @@ const RebuildConfirmDialog = ({
     open,
     onOpenChange,
     serverName,
-    disk,
+    disks,
     imageLabel,
     onConfirm,
     isPending,
@@ -55,7 +55,6 @@ const RebuildConfirmDialog = ({
         if (open) setTypedName('')
     }, [open])
 
-    const diskSize = byteSize(disk, { units: 'iec' }).toString()
     const matches = typedName.trim() === serverName
 
     const submit = (event: FormEvent) => {
@@ -86,14 +85,36 @@ const RebuildConfirmDialog = ({
                                 'bg-muted flex flex-col gap-2 rounded-lg p-3 text-sm'
                             }
                         >
-                            <li className={'flex items-start gap-2'}>
-                                <IconTrash
-                                    className={'text-destructive mt-0.5 size-4'}
-                                />
-                                <span>
-                                    <Trans>{diskSize} disk erased</Trans>
-                                </span>
-                            </li>
+                            {disks.map(({ size, isPrimary }, index) => {
+                                const diskSize = byteSize(size, {
+                                    units: 'iec',
+                                }).toString()
+
+                                return (
+                                    <li
+                                        key={index}
+                                        className={'flex items-start gap-2'}
+                                    >
+                                        <IconTrash
+                                            className={
+                                                'text-destructive mt-0.5 size-4'
+                                            }
+                                        />
+                                        <span>
+                                            {isPrimary && disks.length > 1 ? (
+                                                <Trans>
+                                                    {diskSize} system disk
+                                                    erased
+                                                </Trans>
+                                            ) : (
+                                                <Trans>
+                                                    {diskSize} disk erased
+                                                </Trans>
+                                            )}
+                                        </span>
+                                    </li>
+                                )
+                            })}
                             <li className={'flex items-start gap-2'}>
                                 <IconTrash
                                     className={'text-destructive mt-0.5 size-4'}

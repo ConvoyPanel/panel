@@ -87,7 +87,7 @@ it('rebuilds a server without an identity confirmation', function () {
             'account_password' => 'Correct-Horse-9',
             'should_start_on_completion' => true,
         ])
-        ->assertNoContent();
+        ->assertAccepted();
 
     expect($server->deployments()->count())->toBe(1);
 });
