@@ -529,6 +529,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   again when that's over. One that was opened during a restart gave up, and waits for the server now.
 - **A VM on a network made with Create NAT network couldn't be imported.** The page said that Proxmox didn't answer. It
   now shows the reason whenever a VM can't be read.
+- **Importing a VM could take an address away from another server**, when two address blocks contain it and the one with
+  that server was picked. It's refused now.
 - **The installer finishes what it started.** Running it again after an interruption goes on with the same settings. It
   prints the administrator's password before it waits for the certificate, and says when the registry can't be reached.
   Ctrl-C while it installs Docker left a broken Docker. It now finishes that and stops then. With `--dir`, the commands
