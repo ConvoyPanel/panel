@@ -449,17 +449,31 @@ const CardTable = <T,>({
                                             width(columnIndex),
                                             column.className
                                         )}
-                                        style={{
-                                            width: columnWidths?.[columnIndex],
-                                        }}
+                                        style={
+                                            columnWidths && {
+                                                width: columnWidths[
+                                                    columnIndex
+                                                ],
+                                                maxWidth: 'none',
+                                            }
+                                        }
                                     >
                                         <Skeleton
+                                            // A percentage asks for no room of
+                                            // its own in the column.
                                             className={cn(
                                                 'h-5',
+                                                columnWidths && 'w-full',
                                                 columnIndex === 0
-                                                    ? 'w-32'
-                                                    : column.header
-                                                      ? 'w-20'
+                                                    ? columnWidths
+                                                        ? 'max-w-32'
+                                                        : 'w-32'
+                                                    : column.header ||
+                                                        columnIndex <
+                                                            columns.length - 1
+                                                      ? columnWidths
+                                                          ? 'max-w-20'
+                                                          : 'w-20'
                                                       : 'ml-auto w-5'
                                             )}
                                         />
