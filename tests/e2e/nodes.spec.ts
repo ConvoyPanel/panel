@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { api, getItems } from './support/api'
+import { api, getData } from './support/api'
 import { storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -16,7 +16,7 @@ test('a tag that an ended key refuses is sent once, and a new command takes it',
 
         saves.push(route.request().postData() ?? '')
 
-        return route.fulfill({ status: 400, json: { message: ended } })
+        return route.fulfill({ status: 409, json: { message: ended } })
     })
 
     await page.goto('/admin/nodes/create')
@@ -80,8 +80,11 @@ test('the dashboard says when it could not check for updates', async ({
 test('a node stops taking new servers from its page, and is deleted in its settings', async ({
     page,
 }) => {
-    const nodes = await getItems(page, '/api/admin/nodes?per_page=100')
-    const { id } = nodes.find(node => node.displayName === 'E2E Node')
+    const nodes = await getData<{ id: number; displayName: string }[]>(
+        page,
+        '/api/admin/nodes?per_page=100'
+    )
+    const { id } = nodes.find(node => node.displayName === 'E2E Node')!
     await api(page).patch(`/api/admin/nodes/${id}`, {
         is_accepting_servers: true,
     })

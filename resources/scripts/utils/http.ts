@@ -175,7 +175,27 @@ interface ErrorWithResponse {
 }
 
 /** Statuses whose message always says what was refused. */
-const REFUSALS = [400, 409, 422]
+const REFUSALS = [409, 422]
+
+/**
+ * What the panel answers with for an error that has no code of its own: the
+ * codes of `App\Support\Api\ErrorCode`. They say no more than the status, and
+ * their message isn't written for the person using the page.
+ */
+const GENERIC_CODES = new Set([
+    'bad_request',
+    'unauthenticated',
+    'forbidden',
+    'not_found',
+    'method_not_allowed',
+    'conflict',
+    'body_too_large',
+    'csrf_token_mismatch',
+    'validation_failed',
+    'too_many_requests',
+    'server_error',
+    'unavailable',
+])
 
 /** Why a request got no answer at all, or `null` when it did get one. */
 const connectionProblem = (error: unknown): string | null => {
@@ -192,9 +212,9 @@ const connectionProblem = (error: unknown): string | null => {
  * The server's own message for a failed request, or `fallback`. A request that
  * never reached the server says so instead.
  *
- * Only messages written for a person are used: the ones carrying a `code`,
- * which exceptions emit by opting into `HasErrorCode` (see bootstrap/app.php),
- * and those of a 400, 409 or 422, which the panel only sends with a reason.
+ * Only messages written for a person are used: the ones with a `code` of their
+ * own, from exceptions that implement `HasErrorCode` (see bootstrap/app.php),
+ * and those of a 409 or 422, which the panel only sends with a reason.
  * That leaves out a debug-mode stack message, a bare "Server Error" and a 404's
  * "No query results for model".
  *
@@ -220,7 +240,7 @@ export const getApiErrorMessage = (
     )?.response
     const data = response?.data
     const isRefusal =
-        typeof data?.code === 'string' ||
+        getApiErrorCode(error) !== null ||
         REFUSALS.includes(response?.status ?? 0)
 
     if (!isRefusal || typeof data?.message !== 'string') return fallback
@@ -237,18 +257,20 @@ export const getApiErrorReason = (error: unknown): string | undefined =>
     getApiErrorMessage(error, '') || undefined
 
 /**
- * The server's machine-readable error code, or `null`.
+ * The server's machine-readable error code, or `null` when it only repeats the
+ * status.
  *
- * Same contract as `getApiErrorMessage` — only `HasErrorCode` exceptions emit a
- * `code` — but for callers that branch on the classification rather than print
- * the sentence. Use it when the UI has better copy for a known failure than the
- * API's own message, as the node overview does for a connection failure.
+ * For callers that branch on what went wrong rather than print the sentence.
+ * Use it when the UI has better copy for a known failure than the API's own
+ * message, as the node overview does for a connection failure.
  */
 export const getApiErrorCode = (error: unknown): string | null => {
     const data = (error as { response?: { data?: { code?: unknown } } })
         ?.response?.data
 
-    return typeof data?.code === 'string' && data.code !== '' ? data.code : null
+    return typeof data?.code === 'string' && !GENERIC_CODES.has(data.code)
+        ? data.code
+        : null
 }
 
 /**

@@ -50,7 +50,7 @@ export const getUsers = async (
         params: withQueryBuilderParams(params),
     })
 
-    return { items: res.items, pagination: res.pagination }
+    return { items: res.data, pagination: res.pagination }
 }
 
 /**
@@ -95,12 +95,12 @@ export const createUser = async (
     input: UserInput
 ): Promise<{ user: AdminUser; invite: UserInvite | null }> => {
     const response = await apiFetch<
-        DataResponse<unknown> & { invite?: UserInvite }
+        DataResponse<unknown> & { meta?: { invite: UserInvite } }
     >(storeRoute(), { body: payload(input) })
 
     return {
         user: rawDataToAdminUser(response.data),
-        invite: response.invite ?? null,
+        invite: response.meta?.invite ?? null,
     }
 }
 
@@ -147,12 +147,14 @@ export const setUserSuspended = async (
     suspended: boolean
 ): Promise<{ user: AdminUser; failedServers: SuspensionFailure[] }> => {
     const response = await apiFetch<
-        DataResponse<unknown> & { failed_servers: SuspensionFailure[] }
+        DataResponse<unknown> & {
+            meta: { failed_servers: SuspensionFailure[] }
+        }
     >((suspended ? suspendRoute : unsuspendRoute)(id))
 
     return {
         user: rawDataToAdminUser(response.data),
-        failedServers: response.failed_servers ?? [],
+        failedServers: response.meta.failed_servers,
     }
 }
 

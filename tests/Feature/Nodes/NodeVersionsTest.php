@@ -306,7 +306,7 @@ describe('the nodes list', function () {
     it('sends both versions and what each can move to, without asking anyone', function () {
         Http::fake();
 
-        $nodes = collect($this->actingAs($this->admin)->getJson('/api/admin/nodes')->assertOk()->json('items'))->keyBy('displayName');
+        $nodes = collect($this->actingAs($this->admin)->getJson('/api/admin/nodes')->assertOk()->json('data'))->keyBy('displayName');
 
         expect($nodes['current'])->pveVersion->toBe('9.2.4')->pveUpdate->toBeNull()->agentUpdate->toBeNull()
             ->and($nodes['old-proxmox']['pveUpdate'])->toMatchArray(['version' => '9.2.4', 'kernelVersion' => null, 'qemuVersion' => null, 'packagesCount' => 23, 'hasRepository' => true])
@@ -327,7 +327,7 @@ describe('the nodes list', function () {
     it('filters to the nodes with an update', function (string $filter, array $names) {
         $response = $this->actingAs($this->admin)->getJson("/api/admin/nodes?filter[updates]={$filter}")->assertOk();
 
-        expect(collect($response->json('items'))->pluck('displayName')->sort()->values()->all())->toBe($names);
+        expect(collect($response->json('data'))->pluck('displayName')->sort()->values()->all())->toBe($names);
     })->with([
         'anchor' => ['anchor', ['insecure-anchor', 'old-anchor']],
         'anchor for security' => ['anchor_security', ['insecure-anchor']],

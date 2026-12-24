@@ -145,7 +145,7 @@ it('refuses a wrong type on the account pages', function () {
 
     $this->postJson('/api/client/account/api-keys', ['name' => 'x', 'expires_at' => 1e20])
         ->assertJsonValidationErrorFor('expires_at');
-    $this->postJson('/api/client/account/passkeys/verify-registration', [])->assertBadRequest();
+    $this->postJson('/api/client/account/passkeys/verify-registration', [])->assertConflict();
 });
 
 it('opens an image upload for an application token', function () {

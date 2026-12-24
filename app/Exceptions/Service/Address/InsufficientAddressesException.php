@@ -9,9 +9,9 @@ use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Support\NameList;
 use Illuminate\Support\Collection;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
-class InsufficientAddressesException extends BadRequestHttpException implements HasErrorCode
+class InsufficientAddressesException extends ConflictHttpException implements HasErrorCode
 {
     /** No pool on the server's network holds addresses of this version at all. */
     public static function noPool(NetworkInterface $interface, AddressVersion $version): self

@@ -53,7 +53,7 @@ test('drops a sort the list does not have', async ({ page }) => {
 
 test('finds a node in the command menu', async ({ page }) => {
     const nodes = await (await api(page).get('/api/admin/nodes')).json()
-    const name: string = nodes.items[0].displayName
+    const name: string = nodes.data[0].displayName
 
     await page.goto('/admin')
     await expect(page.locator('h1').first()).toBeVisible()
@@ -67,8 +67,8 @@ test('finds a node in the command menu', async ({ page }) => {
 
 test('shows the secret of the first webhook', async ({ page }) => {
     const client = api(page)
-    const { items } = await (await client.get('/api/admin/webhooks')).json()
-    for (const { uuid } of items) {
+    const { data } = await (await client.get('/api/admin/webhooks')).json()
+    for (const { uuid } of data) {
         await client.delete(`/api/admin/webhooks/${uuid}`)
     }
 

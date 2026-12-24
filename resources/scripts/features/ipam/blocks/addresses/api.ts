@@ -97,7 +97,7 @@ export const getAddresses = async (
     )
 
     return {
-        items: res.items.map(rawDataToAddress),
+        items: res.data.map(rawDataToAddress),
         pagination: res.pagination,
     }
 }
@@ -115,13 +115,15 @@ export const getAddressMap = async (
     blockId: number,
     params: AddressMapParams
 ): Promise<AddressMap> =>
-    apiFetch<AddressMap>(
-        mapRoute({
-            address_block_group: blockGroupId,
-            address_block: blockId,
-        }),
-        { params: { ...params } }
-    )
+    (
+        await apiFetch<DataResponse<AddressMap>>(
+            mapRoute({
+                address_block_group: blockGroupId,
+                address_block: blockId,
+            }),
+            { params: { ...params } }
+        )
+    ).data
 
 export const addressQueries = {
     all: (groupId: number, blockId: number) =>
@@ -336,7 +338,7 @@ export const addressSearchQuery = (term: string, perPage: number) =>
             )
 
             return {
-                items: res.items.map(rawDataToAddress),
+                items: res.data.map(rawDataToAddress),
                 pagination: res.pagination,
             }
         },

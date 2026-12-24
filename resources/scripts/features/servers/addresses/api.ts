@@ -132,7 +132,7 @@ export const getFreeAddresses = async ({
         }
     )
 
-    return res.items.map(rawDataToAddress)
+    return res.data.map(rawDataToAddress)
 }
 
 /**

@@ -340,7 +340,7 @@ it('says in plain words why a test message was not sent', function (Throwable $f
         'encryption' => 'tls',
         'from_address' => 'panel@example.com',
         'from_name' => 'Convoy',
-    ])->assertBadRequest()->assertJsonPath('message', $says);
+    ])->assertUnprocessable()->assertJsonPath('message', $says);
 })->with([
     'an unknown name' => [
         new TransportException('Connection could not be established with host "smtp.example.com:587": stream_socket_client(): php_network_getaddresses: getaddrinfo for smtp.example.com failed: Name or service not known'),

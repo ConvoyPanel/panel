@@ -10,9 +10,12 @@ export type MediaMountState = App.Enums.Server.MediaMountState
 /** How often to look whether the node is done downloading an ISO. */
 const COPYING_REFETCH = 3_000
 
-// getMedia returns a bare array, so there's no `data` envelope here.
 export const getMedia = async (uuid: string): Promise<ServerMedia[]> =>
-    apiFetch<ServerMedia[]>(SettingsController.getMedia(uuid))
+    (
+        await apiFetch<DataResponse<ServerMedia[]>>(
+            SettingsController.getMedia(uuid)
+        )
+    ).data
 
 /** The ISOs in the server's drives, also ones the library doesn't have any more. */
 export const getMountedMedia = async (

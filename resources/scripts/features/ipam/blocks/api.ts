@@ -173,7 +173,7 @@ export const getAddressBlocks = async (
         { params: withQueryBuilderParams(params) }
     )
 
-    return { items: res.items, pagination: res.pagination }
+    return { items: res.data, pagination: res.pagination }
 }
 
 const getAddressBlock = async (blockGroupId: number, blockId: number) =>

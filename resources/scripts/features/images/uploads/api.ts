@@ -1,7 +1,7 @@
 import ISOUploadController from '@/wayfinder/actions/App/Http/Controllers/Admin/ISOs/ISOUploadController'
 import ImageUploadController from '@/wayfinder/actions/App/Http/Controllers/Admin/Images/ImageUploadController'
 
-import { apiFetch } from '@/lib/api'
+import { type DataResponse, apiFetch } from '@/lib/api'
 
 /**
  * A disk image or an ISO is handed over in pieces.
@@ -61,7 +61,7 @@ export interface UploadedDisk extends UploadedFile {
     format: string
 }
 
-const toState = (raw: any): UploadState => ({
+const toState = ({ data: raw }: DataResponse<any>): UploadState => ({
     uuid: raw.uuid,
     offset: raw.offset,
     size: raw.size,
@@ -75,7 +75,7 @@ export const openUpload = async (
     file: File
 ): Promise<UploadState> =>
     toState(
-        await apiFetch<any>(routes[kind].open(), {
+        await apiFetch<DataResponse<any>>(routes[kind].open(), {
             body: { file_name: file.name, size: file.size },
         })
     )
@@ -84,7 +84,7 @@ export const getUpload = async (
     kind: UploadKind,
     uuid: string
 ): Promise<UploadState> =>
-    toState(await apiFetch<any>(routes[kind].state(uuid)))
+    toState(await apiFetch<DataResponse<any>>(routes[kind].state(uuid)))
 
 /**
  * Send one chunk at `offset`.
@@ -104,7 +104,7 @@ export const appendChunk = async (
     } = {}
 ): Promise<UploadState> =>
     toState(
-        await apiFetch<any>(routes[kind].append(uuid), {
+        await apiFetch<DataResponse<any>>(routes[kind].append(uuid), {
             body: chunk,
             headers: {
                 'Upload-Offset': String(offset),
@@ -121,7 +121,9 @@ export const finalizeUpload = async (
     uuid: string,
     fileName: string
 ): Promise<UploadedDisk> => {
-    const data = await apiFetch<any>(routes[kind].finalize(uuid))
+    const { data } = await apiFetch<DataResponse<any>>(
+        routes[kind].finalize(uuid)
+    )
 
     return {
         path: data.path,

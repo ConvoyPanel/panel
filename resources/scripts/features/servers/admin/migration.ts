@@ -41,47 +41,6 @@ const queueRoute =
 const leaveQueueRoute =
     ServerMigrationQueueController.destroy['/api/admin/servers/migrations']
 
-/**
- * spatie/laravel-data wraps nested data collections in their own `data` key, so
- * a collection arrives as `{ data: [...] }` while the generated type says
- * `T[]`. Same unwrap a deployment's steps need.
- */
-const unwrap = <T>(value: unknown): T[] => {
-    if (Array.isArray(value)) return value as T[]
-    if (value && typeof value === 'object' && 'data' in value) {
-        return ((value as { data: T[] }).data ?? []) as T[]
-    }
-
-    return []
-}
-
-const toPlan = (raw: any): MigrationPlan => ({
-    ...raw,
-    localResources: unwrap<string>(raw.localResources),
-    transportsEjectingMedia: unwrap<MigrationTransport>(
-        raw.transportsEjectingMedia
-    ),
-    candidates: unwrap<MigrationCandidate>(raw.candidates),
-})
-
-const toPreview = (raw: any): MigrationPreview => ({
-    ...raw,
-    preserved: unwrap<MigrationAddress>(raw.preserved),
-    released: unwrap<MigrationAddress>(raw.released),
-    allocated: unwrap<MigrationAddress>(raw.allocated),
-    storages: unwrap<MigrationStorage>(raw.storages),
-    networks: unwrap<any>(raw.networks).map(network => ({
-        ...network,
-        missingPools: unwrap<string>(network.missingPools),
-    })),
-    changes: raw.changes && {
-        ...raw.changes,
-        storages: unwrap(raw.changes.storages),
-        addresses: unwrap(raw.changes.addresses),
-        ports: unwrap(raw.changes.ports),
-    },
-})
-
 /** Where on the node a server goes. Null leaves it to the panel, which fills in the same names. */
 export interface MigrationPlacement {
     storageId: number | null
@@ -89,7 +48,7 @@ export interface MigrationPlacement {
 }
 
 const getMigrationPlan = async (uuid: string): Promise<MigrationPlan> =>
-    toPlan((await apiFetch<DataResponse<any>>(planRoute(uuid))).data)
+    (await apiFetch<DataResponse<MigrationPlan>>(planRoute(uuid))).data
 
 const getMigrationPreview = async (
     uuid: string,
@@ -97,19 +56,17 @@ const getMigrationPreview = async (
     transport: MigrationTransport | null,
     { storageId, networkId }: MigrationPlacement
 ): Promise<MigrationPreview> =>
-    toPreview(
-        (
-            await apiFetch<DataResponse<any>>(
-                previewRoute([uuid, nodeId], {
-                    query: {
-                        transport: transport ?? undefined,
-                        storage_id: storageId ?? undefined,
-                        network_interface_id: networkId ?? undefined,
-                    },
-                })
-            )
-        ).data
-    )
+    (
+        await apiFetch<DataResponse<MigrationPreview>>(
+            previewRoute([uuid, nodeId], {
+                query: {
+                    transport: transport ?? undefined,
+                    storage_id: storageId ?? undefined,
+                    network_interface_id: networkId ?? undefined,
+                },
+            })
+        )
+    ).data
 
 export const migrationQueries = {
     all: () => ['admin', 'server-migration'] as const,

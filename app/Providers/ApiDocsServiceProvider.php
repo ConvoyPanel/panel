@@ -30,11 +30,7 @@ class ApiDocsServiceProvider extends ServiceProvider
 
         $bearer = fn (OpenApi $openApi) => $openApi->secure(SecurityScheme::http('bearer'));
 
-        Scramble::configure()
-            ->routes($tokenRoutes('api/application/'))
-            ->withDocumentTransformers([$bearer, new ReferenceText])
-            ->expose(ui: 'api/docs', document: 'api/docs/application.json');
-
+        // First, or it would inherit the application API's text.
         Scramble::registerApi('client', [
             'api_path' => 'api/client',
             'export_path' => 'storage/app/api-docs/client.json',
@@ -45,7 +41,12 @@ class ApiDocsServiceProvider extends ServiceProvider
             'ui' => ['title' => 'Convoy Client API'],
         ])
             ->routes($tokenRoutes('api/client/'))
-            ->withDocumentTransformers([$bearer, new ReferenceText])
+            ->withDocumentTransformers([$bearer, new ReferenceText('client')])
             ->expose(ui: 'api/docs/client', document: 'api/docs/client.json');
+
+        Scramble::configure()
+            ->routes($tokenRoutes('api/application/'))
+            ->withDocumentTransformers([$bearer, new ReferenceText('application')])
+            ->expose(ui: 'api/docs', document: 'api/docs/application.json');
     }
 }

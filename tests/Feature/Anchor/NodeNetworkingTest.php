@@ -361,7 +361,7 @@ describe('bundled relay', function () {
         enrollBundled()->assertOk();
         $relay = Relay::where('bundled', true)->sole();
 
-        $this->actingAs(admin())->deleteJson("/api/admin/relays/{$relay->id}")->assertBadRequest();
+        $this->actingAs(admin())->deleteJson("/api/admin/relays/{$relay->id}")->assertConflict();
 
         expect($relay->fresh())->not->toBeNull();
     });

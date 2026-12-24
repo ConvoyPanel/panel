@@ -135,7 +135,7 @@ class MailSettingsController
                 ],
             );
 
-            throw RefusedException::badRequest(
+            throw RefusedException::unprocessable(
                 'mail_test_failed',
                 TransportFailure::describe($e, (string) $request->input('host'), (int) $request->input('port'), $encryption),
                 $e,

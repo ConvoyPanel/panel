@@ -3,9 +3,9 @@
 namespace App\Exceptions\Service\Network;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
-class AddressInUseException extends BadRequestHttpException implements HasErrorCode
+class AddressInUseException extends ConflictHttpException implements HasErrorCode
 {
     public function __construct(int $addressId)
     {

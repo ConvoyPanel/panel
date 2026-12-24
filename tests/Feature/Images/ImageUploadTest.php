@@ -29,7 +29,7 @@ function beginUpload(User $admin, string $body, string $name = 'disk.qcow2', ?st
             'sha256' => $sha256,
         ])
         ->assertCreated()
-        ->json();
+        ->json('data');
 }
 
 /** Send one chunk at `$offset`. */
@@ -62,7 +62,7 @@ function uploadWholeFile(User $admin, string $body, int $chunkSize = 1024, strin
     return test()->actingAs($admin)
         ->postJson("/api/admin/images/uploads/{$state['uuid']}/finalize")
         ->assertOk()
-        ->json();
+        ->json('data');
 }
 
 beforeEach(function () {
@@ -124,14 +124,14 @@ it('resumes from the offset the server reports', function () {
     $this->actingAs($admin)
         ->getJson("/api/admin/images/uploads/{$state['uuid']}")
         ->assertOk()
-        ->assertJsonPath('offset', 1000);
+        ->assertJsonPath('data.offset', 1000);
 
     sendChunk($admin, $state['uuid'], substr($body, 1000), 1000)->assertOk();
 
     $described = $this->actingAs($admin)
         ->postJson("/api/admin/images/uploads/{$state['uuid']}/finalize")
         ->assertOk()
-        ->json();
+        ->json('data');
 
     expect($described['sha256'])->toBe(hash('sha256', $body));
 });
@@ -149,7 +149,7 @@ it('refuses a chunk sent at the wrong place', function () {
 
     $this->actingAs($admin)
         ->getJson("/api/admin/images/uploads/{$state['uuid']}")
-        ->assertJsonPath('offset', 1000);
+        ->assertJsonPath('data.offset', 1000);
 });
 
 it('will not finish an upload that is still short', function () {

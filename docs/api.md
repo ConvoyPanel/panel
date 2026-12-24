@@ -133,17 +133,18 @@ turn it off. The panel's own browser session isn't limited.
 
 ## Lists
 
-A long list comes in pages, as `items` and `pagination`:
+Every answer has its content under `data`. A long list comes in pages, with `pagination` beside it:
 
 ```json
 {
-  "items": [],
+  "data": [],
   "pagination": { "total": 132, "count": 50, "perPage": 50, "currentPage": 1, "totalPages": 3 }
 }
 ```
 
 `page` starts at 1. `per_page` is 50 unless you send it, and 100 at most. A list that is always short, such as a
-server's addresses, comes whole as `data`.
+server's addresses, comes whole. What isn't part of the list itself is under `meta`, such as the room a server's
+backups take.
 
 - **Filters** are `filter[<name>]=<value>`. The reference lists each endpoint's. `filter[name]` and other text filters
   find entries that contain the value, while `filter[external_id]` and IDs have to match exactly. `filter[*]` searches
@@ -523,20 +524,28 @@ Deliveries are kept for 30 days.
 
 ## Errors
 
-Errors are JSON with a `message`. Validation errors (422) add `errors`, keyed by field. Errors a client might need to
-tell apart also carry a `code`, which stays the same between releases. `message` is for people and can change. These are
-the ones most requests can get. A few endpoints have more, such as `relay_in_use`, which name what is in the way. Some
-also have `details`, such as whose virtual machine is in a backup.
+Errors are JSON with a `message`, for people, and a `code`, for programs. The message can change between releases; the
+code stays the same. Validation errors (422) add `errors`, keyed by field. A few have `details`, such as whose virtual
+machine is in a backup:
+
+```json
+{
+  "message": "The external_id has already been taken.",
+  "code": "validation_failed",
+  "errors": { "external_id": ["The external_id has already been taken."] }
+}
+```
+
+These are the ones most requests can get. The [reference](#reference) lists all of them.
 
 | Status | `code` | |
 | --- | --- | --- |
 | 400 | `invalid_json` | The body isn't valid JSON. |
-| 400 | | A sort or filter this list doesn't have. The message names the ones it has. |
-| 401 | | The token is missing, revoked or expired. |
+| 401 | `unauthenticated` | The token is missing, revoked or expired. |
 | 403 | `token_ip_not_allowed` | The token can't be used from this address. |
 | 403 | `token_creator_blocked` | The administrator who created the token lost their access. |
-| 403 | | The token doesn't have the ability for this endpoint. |
-| 404 | | There's no such record. |
+| 403 | `token_ability_missing` | The token doesn't have the ability for this endpoint. |
+| 404 | `not_found` | There's no such record. |
 | 409 | `server_locked` | Another task on the node has the server, such as a backup or a shutdown. Try again when it finishes. |
 | 409 | `guest_missing` | The server has no virtual machine, because it isn't installed yet or was deleted in Proxmox. |
 | 409 | `server_suspended` | The server is suspended. |
@@ -545,10 +554,10 @@ also have `details`, such as whose virtual machine is in a backup.
 | 409 | `idempotency_key_in_progress` | The first request with this key is still running. Try again after `Retry-After`. |
 | 409 | `server_busy` | The server is being installed, moved or deleted. |
 | 415 | `unsupported_media_type` | The body isn't sent as JSON. |
-| 422 | `unknown_parameter` | The request has a field or parameter this endpoint doesn't take. `errors` names it. |
+| 422 | `validation_failed` | A field isn't valid. `errors` has a message for each. |
+| 422 | `unknown_parameter` | The request has a field, sort or filter this endpoint doesn't take. `errors` names it. |
 | 422 | `idempotency_key_reused` | The key was used for a different request. |
-| 422 | | A field isn't valid. `errors` has a message for each. |
-| 429 | | Too many requests. Try again after `Retry-After`. |
+| 429 | `too_many_requests` | Try again after `Retry-After`. |
 | 502 | `node_error` | Proxmox refused what the panel asked for. |
 | 503 | `node_unreachable` | The node didn't answer. Try again later. |
 

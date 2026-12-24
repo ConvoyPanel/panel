@@ -39,9 +39,9 @@ it('records which application token made a change', function () {
     $this->actingAs(admin())
         ->getJson('/api/admin/audit-logs?filter[event]=admin.webhook.created')
         ->assertOk()
-        ->assertJsonPath('items.0.actor.label', 'System')
-        ->assertJsonPath('items.0.token.id', $billing->accessToken->getKey())
-        ->assertJsonPath('items.0.token.name', 'Billing');
+        ->assertJsonPath('data.0.actor.label', 'System')
+        ->assertJsonPath('data.0.token.id', $billing->accessToken->getKey())
+        ->assertJsonPath('data.0.token.name', 'Billing');
 });
 
 it('tells two integrations apart and filters by token', function () {
@@ -55,8 +55,8 @@ it('tells two integrations apart and filters by token', function () {
     $this->actingAs(admin())
         ->getJson('/api/admin/audit-logs?filter[event]=admin.webhook.created&filter[api_token_id]='.$monitoring->accessToken->getKey())
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.token.name', 'Monitoring');
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.token.name', 'Monitoring');
 });
 
 it('keeps the token name after the token is revoked', function () {
@@ -69,8 +69,8 @@ it('keeps the token name after the token is revoked', function () {
     $this->actingAs(admin())
         ->getJson('/api/admin/audit-logs?filter[event]=admin.webhook.created')
         ->assertOk()
-        ->assertJsonPath('items.0.token.id', null)
-        ->assertJsonPath('items.0.token.name', 'Billing');
+        ->assertJsonPath('data.0.token.id', null)
+        ->assertJsonPath('data.0.token.name', 'Billing');
 });
 
 it('puts the token in webhook payloads', function () {
@@ -95,7 +95,7 @@ it('shows a customer the token on their own changes only', function () {
     $items = collect($this->actingAs($user)
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertOk()
-        ->json('items'))
+        ->json('data'))
         ->keyBy(fn (array $item) => $item['actor']['type']);
 
     expect($items['user']['token']['name'])->toBe('Laptop script')
@@ -104,7 +104,7 @@ it('shows a customer the token on their own changes only', function () {
     $names = collect($this->actingAs(admin())
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertOk()
-        ->json('items'))
+        ->json('data'))
         ->pluck('token.name')
         ->sort()
         ->values()
@@ -139,7 +139,7 @@ it('leaves the token empty for a browser session', function () {
 
     $this->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertOk()
-        ->assertJsonPath('items.0.token', null);
+        ->assertJsonPath('data.0.token', null);
 });
 
 it('names an actor that is not a person in the reader\'s language', function () {
@@ -154,5 +154,5 @@ it('names an actor that is not a person in the reader\'s language', function () 
         ->actingAs($reader, 'web')
         ->getJson('/api/admin/audit-logs?filter[event]=admin.webhook.created')
         ->assertOk()
-        ->assertJsonPath('items.0.actor.label', 'Das System');
+        ->assertJsonPath('data.0.actor.label', 'Das System');
 });

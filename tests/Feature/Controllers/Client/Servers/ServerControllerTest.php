@@ -29,13 +29,13 @@ it('only lists servers the authenticated user owns', function () {
     $this->actingAs($otherUser)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonCount(0, 'items');
+        ->assertJsonCount(0, 'data');
 
     $this->actingAs($owner)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.uuid', $server->uuid);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.uuid', $server->uuid);
 });
 
 it('does not list other users servers for root admins', function () {
@@ -48,7 +48,7 @@ it('does not list other users servers for root admins', function () {
     $this->actingAs($admin)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonCount(0, 'items');
+        ->assertJsonCount(0, 'data');
 });
 
 it('lets a server owner send a power command', function () {
@@ -90,7 +90,7 @@ it('writes a live state read back into the guest state cache', function () {
     $this->actingAs($owner)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonPath('items.0.powerState', PowerState::RUNNING->value);
+        ->assertJsonPath('data.0.powerState', PowerState::RUNNING->value);
 });
 
 it('says a server is off while a backup holds it paused', function () {
@@ -324,9 +324,8 @@ it('serves the latest deployment with its image and steps', function () {
         ->assertOk()
         ->assertJsonPath('data.id', $deployment->id)
         ->assertJsonPath('data.image.name', 'Debian 12')
-        // Spatie wraps a DataCollection under its own \"data\" key.
-        ->assertJsonCount(1, 'data.steps.data')
-        ->assertJsonPath('data.steps.data.0.name', 'configure');
+        ->assertJsonCount(1, 'data.steps')
+        ->assertJsonPath('data.steps.0.name', 'configure');
 });
 
 it('answers no content when the server has never been deployed', function () {
@@ -357,8 +356,8 @@ it('says when the server\'s node can\'t be reached', function () {
 
     $this->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonPath('items.0.isNodeUnreachable', true)
-        ->assertJsonPath('items.0.powerState', null);
+        ->assertJsonPath('data.0.isNodeUnreachable', true)
+        ->assertJsonPath('data.0.powerState', null);
 });
 
 it('lists the size of every disk of a single server', function () {
@@ -376,7 +375,7 @@ it('lists the size of every disk of a single server', function () {
 
     $this->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonMissingPath('items.0.diskSizes');
+        ->assertJsonMissingPath('data.0.diskSizes');
 
     $this->actingAs(admin())
         ->getJson("/api/admin/servers/{$server->id}")

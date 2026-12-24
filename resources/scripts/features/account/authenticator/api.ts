@@ -1,11 +1,9 @@
-import AuthenticatorStatusController from '@/wayfinder/actions/App/Http/Controllers/Client/AuthenticatorStatusController'
+import AuthenticatorController from '@/wayfinder/actions/App/Http/Controllers/Client/AuthenticatorController'
 import ConfirmedTwoFactorAuthenticationController from '@/wayfinder/actions/Laravel/Fortify/Http/Controllers/ConfirmedTwoFactorAuthenticationController'
 import TwoFactorAuthenticationController from '@/wayfinder/actions/Laravel/Fortify/Http/Controllers/TwoFactorAuthenticationController'
-import TwoFactorQrCodeController from '@/wayfinder/actions/Laravel/Fortify/Http/Controllers/TwoFactorQrCodeController'
-import TwoFactorSecretKeyController from '@/wayfinder/actions/Laravel/Fortify/Http/Controllers/TwoFactorSecretKeyController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
-import { apiFetch } from '@/lib/api'
+import { type DataResponse, apiFetch } from '@/lib/api'
 
 export interface AuthenticatorQrCode {
     svg: string
@@ -15,12 +13,6 @@ export interface AuthenticatorQrCode {
 // These endpoints are served by Fortify controllers that also expose the
 // stock `/user/*` routes, so Wayfinder emits URI-keyed dictionaries — reference
 // the `/api/client/account/authenticator/*` route explicitly.
-const qrCodeRoute =
-    TwoFactorQrCodeController.show['/api/client/account/authenticator/qr-code']
-const secretKeyRoute =
-    TwoFactorSecretKeyController.show[
-        '/api/client/account/authenticator/secret-key'
-    ]
 const enableRoute =
     TwoFactorAuthenticationController.store[
         '/api/client/account/authenticator/enable'
@@ -35,21 +27,28 @@ const confirmRoute =
     ]
 
 export const isAuthenticatorEnabled = async (): Promise<boolean> => {
-    const data = await apiFetch<{ enabled: boolean }>(
-        AuthenticatorStatusController()
+    const { data } = await apiFetch<DataResponse<{ enabled: boolean }>>(
+        AuthenticatorController.status()
     )
 
     return data.enabled
 }
 
 export const getSecretKey = async (): Promise<string> => {
-    const data = await apiFetch<{ secretKey: string }>(secretKeyRoute())
+    // eslint-disable-next-line camelcase
+    const { data } = await apiFetch<DataResponse<{ secret_key: string }>>(
+        AuthenticatorController.secretKey()
+    )
 
-    return data.secretKey
+    return data.secret_key
 }
 
-export const getQrCode = (): Promise<AuthenticatorQrCode> =>
-    apiFetch<AuthenticatorQrCode>(qrCodeRoute())
+export const getQrCode = async (): Promise<AuthenticatorQrCode> =>
+    (
+        await apiFetch<DataResponse<AuthenticatorQrCode>>(
+            AuthenticatorController.qrCode()
+        )
+    ).data
 
 /**
  * The QR code and secret key are deliberately absent here. They describe one

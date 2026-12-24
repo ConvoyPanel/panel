@@ -84,18 +84,18 @@ class RelayController
     {
         // It would enroll itself again on the next restart of the stack.
         if ($relay->bundled) {
-            throw RefusedException::badRequest('relay_bundled', __('The bundled relay is part of the panel install. Clear CONVOY_RELAY_TOKEN and remove the relay container to turn it off.'));
+            throw RefusedException::conflict('relay_bundled', __('The bundled relay is part of the panel install. Clear CONVOY_RELAY_TOKEN and remove the relay container to turn it off.'));
         }
 
         $relay->loadCount('nodes');
 
         if ($relay->nodes_count > 0) {
-            throw RefusedException::badRequest('relay_in_use', __('Move these nodes off this relay before deleting it.'));
+            throw RefusedException::conflict('relay_in_use', __('Move these nodes off this relay before deleting it.'));
         }
 
         // Without a relay the browser would go to the node, whose certificate it refuses.
         if ($relay->usedByCount() > 0) {
-            throw RefusedException::badRequest('relay_in_use', __('Nodes without a relay of their own use this one. Choose another default relay in Settings first.'));
+            throw RefusedException::conflict('relay_in_use', __('Nodes without a relay of their own use this one. Choose another default relay in Settings first.'));
         }
 
         $name = $relay->name;

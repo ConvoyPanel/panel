@@ -26,7 +26,7 @@ class UnknownFields
         $unknown = $this->in($this->sent($request), $rules);
 
         if ($unknown !== []) {
-            throw new UnknownParameterException($unknown);
+            throw UnknownParameterException::named($unknown);
         }
     }
 

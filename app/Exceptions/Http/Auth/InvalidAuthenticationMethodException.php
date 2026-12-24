@@ -3,9 +3,9 @@
 namespace App\Exceptions\Http\Auth;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
-class InvalidAuthenticationMethodException extends BadRequestHttpException implements HasErrorCode
+class InvalidAuthenticationMethodException extends UnprocessableEntityHttpException implements HasErrorCode
 {
     public function __construct()
     {

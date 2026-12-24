@@ -3,9 +3,9 @@
 namespace App\Exceptions\Service\Server\Allocation;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
-class CannotShrinkDiskException extends BadRequestHttpException implements HasErrorCode
+class CannotShrinkDiskException extends UnprocessableEntityHttpException implements HasErrorCode
 {
     public function __construct()
     {

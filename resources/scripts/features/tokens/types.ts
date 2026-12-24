@@ -1,12 +1,11 @@
+import type { PaginatedResult } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
-
-import type { PaginatedResponse } from '@/lib/api'
 
 /** A minted application (panel-wide) API token, as returned by the admin token API. */
 export type ApiKey = App.Data.User.ApiKeyData
 
-export type PaginatedApiKeys = PaginatedResponse<ApiKey>
+export type PaginatedApiKeys = PaginatedResult<ApiKey>
 
 /**
  * The resource-scoped ability vocabulary for the application API. Mirrors

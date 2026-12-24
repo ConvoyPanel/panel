@@ -525,8 +525,8 @@ it('lets the enroll page find the node a key created', function () {
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes?filter[agent_enrollment_key_id]={$key->id}")
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.name', 'pve-07');
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.name', 'pve-07');
 });
 
 it('re-keys an existing node', function () {

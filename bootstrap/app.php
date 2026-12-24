@@ -2,6 +2,7 @@
 
 use App\Exceptions\HasErrorCode;
 use App\Exceptions\HasErrorDetails;
+use App\Exceptions\Http\Api\UnknownParameterException;
 use App\Exceptions\Proxmox\NodeDownException;
 use App\Exceptions\ServiceOutage;
 use App\Http\Middleware\AdminAuthenticate;
@@ -26,6 +27,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Services\Nodes\NodeReachability;
 use App\Support\Api\AccountTokenAbilities;
+use App\Support\Api\ErrorCode;
 use App\Support\Locales;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -39,6 +41,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Arr;
+use Spatie\QueryBuilder\Exceptions\InvalidQuery;
 use Symfony\Component\Console\Exception\ExceptionInterface as ConsoleException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -227,7 +230,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
-            $status = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 400;
+            $status = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : Response::HTTP_CONFLICT;
             $headers = $e instanceof HttpExceptionInterface ? $e->getHeaders() : [];
 
             $details = $e instanceof HasErrorDetails ? $e->errorDetails() : null;
@@ -266,6 +269,12 @@ return Application::configure(basePath: dirname(__DIR__))
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         });
 
+        // A sort, filter or include the list doesn't have. The package answers 400 without saying
+        // which parameter it was.
+        $exceptions->render(fn (InvalidQuery $e, Request $request) => $request->expectsJson()
+            ? UnknownParameterException::inQuery($e)->render($request)
+            : null);
+
         // A request about a node that didn't answer. The connection error names the node's
         // address, so it stays in the log and only this goes out.
         $exceptions->render(function (ConnectionException $e, Request $request) {
@@ -288,4 +297,6 @@ return Application::configure(basePath: dirname(__DIR__))
                 'code' => 'node_unreachable',
             ], Response::HTTP_SERVICE_UNAVAILABLE);
         });
+
+        $exceptions->respond(fn (Response $response, Throwable $e, Request $request) => ErrorCode::complete($response, $request));
     })->create();

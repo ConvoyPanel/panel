@@ -24,9 +24,9 @@ it('shows the token once, at creation, and never again', function () {
         ->getJson('/api/admin/anchors/enrollment-keys')
         ->assertOk();
 
-    expect($index->json('items.0.token'))->toBeNull()
-        ->and($index->json('items.0.command'))->toBeNull()
-        ->and($index->json('items.0'))->not->toHaveKey('tokenHash');
+    expect($index->json('data.0.token'))->toBeNull()
+        ->and($index->json('data.0.command'))->toBeNull()
+        ->and($index->json('data.0'))->not->toHaveKey('tokenHash');
 });
 
 it('defaults to a single-use, short-lived key', function () {
@@ -127,7 +127,7 @@ it('refuses to delete a key that can still admit a machine', function () {
     // is the one taken when someone would rather leave no roster entry.
     $this->actingAs(admin())
         ->deleteJson("/api/admin/anchors/enrollment-keys/{$key->id}")
-        ->assertStatus(400);
+        ->assertConflict();
 
     expect(AnchorEnrollmentKey::find($key->id))->not->toBeNull();
 
@@ -202,7 +202,7 @@ it('refuses to change the tags on a key that is used up', function () {
 
     $this->actingAs(admin())
         ->patchJson("/api/admin/anchors/enrollment-keys/{$key->id}", ['tags' => ['fra']])
-        ->assertBadRequest();
+        ->assertConflict();
 
     expect($key->fresh()->tags)->toBe([]);
 });

@@ -6,7 +6,6 @@ use App\Data\Provisioner\ProvisionerFieldData;
 use App\Data\Transformers\JsonObjectTransformer;
 use App\Models\ImageDefinition;
 use App\Models\Provisioner;
-use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Attributes\LoadRelation;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Attributes\WithTransformer;
@@ -52,7 +51,6 @@ class ImageDefinitionData extends Data
          *
          * @var DataCollection<int, ProvisionerFieldData>
          */
-        #[Unwrapped]
         public DataCollection $provisionerFields,
         /** The newest active version, or null when none has been added yet. */
         public ?ImageVersionData $latestVersion,
@@ -81,9 +79,7 @@ class ImageDefinitionData extends Data
             hardware: $definition->hardware ?? [],
             effectiveHardware: $definition->effectiveHardware(),
             provisionerUuids: $definition->provisioners->map(fn (Provisioner $provisioner) => $provisioner->uuid)->values()->all(),
-            // Unwrapped: see StorageConsumersData.
-            provisionerFields: ProvisionerFieldData::collect($definition->provisionerFields(), DataCollection::class)
-                ->withoutWrapping(),
+            provisionerFields: ProvisionerFieldData::collect($definition->provisionerFields(), DataCollection::class),
             latestVersion: $latest ? ImageVersionData::fromModel($latest) : null,
             versions: Lazy::whenLoaded(
                 'versions',

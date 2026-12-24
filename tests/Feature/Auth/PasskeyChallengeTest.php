@@ -31,7 +31,7 @@ it('consumes the passkey login challenge so an assertion cannot be replayed', fu
     auth()->logout();
 
     $this->postJson('/api/auth/passkeys/verify-authentication', ['id' => 'credential'])
-        ->assertBadRequest()
+        ->assertUnprocessable()
         ->assertJsonPath('code', 'invalid_passkey');
 
     $this->assertGuest();
@@ -41,7 +41,7 @@ it('rejects a passkey login verify that was never issued a challenge', function 
     // execute() types its options non-nullable, so a missing challenge used to
     // be a TypeError and a 500 rather than a rejected attempt.
     $this->postJson('/api/auth/passkeys/verify-authentication', ['id' => 'credential'])
-        ->assertBadRequest()
+        ->assertUnprocessable()
         ->assertJsonPath('code', 'invalid_passkey');
 
     $this->assertGuest();
@@ -67,7 +67,7 @@ it('consumes the identity confirmation challenge so presence cannot be replayed'
     // presence with a replay is refused.
     $this->actingAs($user)
         ->postJson('/api/auth/identity/confirm', ['passkey' => '{"id":"credential"}'])
-        ->assertBadRequest()
+        ->assertUnprocessable()
         ->assertJsonPath('code', 'invalid_passkey');
 });
 
@@ -77,7 +77,7 @@ it('rejects an identity confirmation that was never issued a challenge', functio
 
     $this->actingAs($user)
         ->postJson('/api/auth/identity/confirm', ['passkey' => '{"id":"credential"}'])
-        ->assertBadRequest()
+        ->assertUnprocessable()
         ->assertJsonPath('code', 'invalid_passkey');
 });
 
@@ -93,7 +93,7 @@ it('does not let a login challenge satisfy an identity confirmation', function (
     $this->actingAs($user)
         ->withSession(['passkeys.authentication-options' => '{}'])
         ->postJson('/api/auth/identity/confirm', ['passkey' => '{"id":"credential"}'])
-        ->assertBadRequest()
+        ->assertUnprocessable()
         ->assertJsonPath('code', 'invalid_passkey');
 });
 

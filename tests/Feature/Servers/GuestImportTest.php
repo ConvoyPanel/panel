@@ -413,12 +413,12 @@ it('lists, previews and imports over the admin API', function () {
     $this->actingAs($admin)
         ->getJson('/api/admin/servers/import/guests')
         ->assertOk()
-        ->assertJsonPath('data.guests.data.0.vmid', 101);
+        ->assertJsonPath('data.guests.0.vmid', 101);
 
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/import/guests/{$this->node->id}/101")
         ->assertOk()
-        ->assertJsonPath('data.addresses.data.0.verdict', 'mint')
+        ->assertJsonPath('data.addresses.0.verdict', 'mint')
         ->assertJsonPath('data.extraInterfaces.0', 'net1');
 
     $this->actingAs($admin)

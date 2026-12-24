@@ -3,11 +3,9 @@
 namespace App\Http\Requests\Admin\AddressBlockGroups;
 
 use App\Http\Requests\BaseApiRequest;
-use App\Models\AddressBlockGroup;
 use App\Models\Node;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
 
 class DetachNodeRequest extends BaseApiRequest
 {
@@ -35,21 +33,6 @@ class DetachNodeRequest extends BaseApiRequest
                 'integer',
                 Rule::exists('network_interfaces', 'id')->where('node_id', $node instanceof Node ? $node->id : $node),
             ],
-        ];
-    }
-
-    public function after(): array
-    {
-        return [
-            function (Validator $validator) {
-                /** @var AddressBlockGroup $pool */
-                $pool = $this->route('address_block_group');
-                $refusal = $pool->natPoolRefusal(__('Delete the NAT network to remove it.'));
-
-                if ($refusal !== null) {
-                    $validator->errors()->add('node', $refusal);
-                }
-            },
         ];
     }
 }

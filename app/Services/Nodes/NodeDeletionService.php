@@ -33,7 +33,7 @@ class NodeDeletionService
             $count = $node->servers()->count();
 
             if ($count > 0 && ! $force) {
-                throw RefusedException::forbidden(
+                throw RefusedException::conflict(
                     'node_has_servers',
                     __('This node cannot be deleted with servers still associated.'),
                 );

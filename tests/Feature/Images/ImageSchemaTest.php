@@ -29,8 +29,8 @@ it('takes the settings for an image from any node that answers', function () {
 
     $this->getJson('/api/admin/images/schema')
         ->assertOk()
-        ->assertJsonPath('node_id', $this->up->id)
-        ->assertJsonPath('parameters', ['bios' => ['type' => 'string']]);
+        ->assertJsonPath('data.node_id', $this->up->id)
+        ->assertJsonPath('data.parameters', ['bios' => ['type' => 'string']]);
 });
 
 it('says it uses its own copy when no node answers, and asks again soon', function () {
@@ -39,11 +39,11 @@ it('says it uses its own copy when no node answers, and asks again soon', functi
         return Http::response(['parameters' => ['bios' => ['type' => 'string']]], $status);
     });
 
-    $this->getJson('/api/admin/images/schema')->assertOk()->assertJsonPath('node_id', null);
-    $this->getJson("/api/admin/images/schema?node_id={$this->up->id}")->assertJsonPath('node_id', null);
+    $this->getJson('/api/admin/images/schema')->assertOk()->assertJsonPath('data.node_id', null);
+    $this->getJson("/api/admin/images/schema?node_id={$this->up->id}")->assertJsonPath('data.node_id', null);
 
     // The panel's own copy used to be kept for a day as if it was the node's.
     $status = 200;
     $this->travel(6)->minutes();
-    $this->getJson("/api/admin/images/schema?node_id={$this->up->id}")->assertJsonPath('node_id', $this->up->id);
+    $this->getJson("/api/admin/images/schema?node_id={$this->up->id}")->assertJsonPath('data.node_id', $this->up->id);
 });

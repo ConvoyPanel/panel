@@ -1,7 +1,6 @@
+import type { PaginatedResult } from '@/utils/http.ts'
 import { type MessageDescriptor, i18n } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
-
-import type { PaginatedResponse } from '@/lib/api'
 
 export type Webhook = App.Data.Webhook.WebhookData
 
@@ -9,9 +8,9 @@ export type WebhookDelivery = App.Data.Webhook.WebhookDeliveryData
 
 export type WebhookDeliveryStatus = App.Enums.Webhook.WebhookDeliveryStatus
 
-export type PaginatedWebhooks = PaginatedResponse<Webhook>
+export type PaginatedWebhooks = PaginatedResult<Webhook>
 
-export type PaginatedWebhookDeliveries = PaginatedResponse<WebhookDelivery>
+export type PaginatedWebhookDeliveries = PaginatedResult<WebhookDelivery>
 
 /** The subscription entry that matches every event. */
 export const ALL_EVENTS = '*'

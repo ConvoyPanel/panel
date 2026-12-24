@@ -56,7 +56,7 @@ class ImageUploadController
             $actor instanceof User ? $actor : null,
         );
 
-        return response()->json($this->state($upload), Response::HTTP_CREATED);
+        return response()->json(['data' => $this->state($upload)], Response::HTTP_CREATED);
     }
 
     /**
@@ -66,7 +66,7 @@ class ImageUploadController
     {
         $this->authorizeUpload($request, $imageUpload);
 
-        return $this->state($imageUpload);
+        return ['data' => $this->state($imageUpload)];
     }
 
     /**
@@ -83,7 +83,7 @@ class ImageUploadController
         $offset = $request->header('Upload-Offset');
 
         if (! is_numeric($offset)) {
-            throw RefusedException::conflict('upload_offset_missing', __('Send `Upload-Offset` with the byte this chunk starts at.'));
+            throw RefusedException::unprocessable('upload_offset_missing', __('Send `Upload-Offset` with the byte this chunk starts at.'));
         }
 
         $length = $request->header('Content-Length');
@@ -95,7 +95,7 @@ class ImageUploadController
             is_numeric($length) ? (int) $length : null,
         );
 
-        return $this->state($imageUpload);
+        return ['data' => $this->state($imageUpload)];
     }
 
     /**
@@ -113,7 +113,7 @@ class ImageUploadController
             properties: ['sha256' => $described['sha256'], 'size' => $described['size']],
         );
 
-        return $this->describe($described, $fileName);
+        return ['data' => $this->describe($described, $fileName)];
     }
 
     /**

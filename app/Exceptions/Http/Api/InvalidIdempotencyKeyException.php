@@ -3,9 +3,9 @@
 namespace App\Exceptions\Http\Api;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
-class InvalidIdempotencyKeyException extends BadRequestHttpException implements HasErrorCode
+class InvalidIdempotencyKeyException extends UnprocessableEntityHttpException implements HasErrorCode
 {
     public function __construct()
     {

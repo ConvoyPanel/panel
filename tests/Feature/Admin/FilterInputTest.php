@@ -44,7 +44,7 @@ it('answers junk in an ID filter with nothing', function (string $url, string $f
     $this->actingAs(admin())
         ->getJson("{$url}?filter[{$filter}]=".urlencode($junk))
         ->assertOk()
-        ->assertJsonCount(0, 'items');
+        ->assertJsonCount(0, 'data');
 })->with([
     'audit actor' => ['/api/admin/audit-logs', 'actor_id'],
     'audit subject' => ['/api/admin/audit-logs', 'subject_id'],
@@ -79,7 +79,7 @@ it('answers an int column filter past its range with nothing', function () {
     $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[prefix_length_from]=3000000000")
         ->assertOk()
-        ->assertJsonCount(0, 'items');
+        ->assertJsonCount(0, 'data');
 });
 
 it('still matches the IDs among a list with junk in it', function () {
@@ -89,8 +89,8 @@ it('still matches the IDs among a list with junk in it', function () {
     $this->actingAs(admin())
         ->getJson("/api/admin/servers?filter[user_id]={$owner->id},abc")
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.userId', $owner->id);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.userId', $owner->id);
 });
 
 it('filters the audit log by actor, subject and batch', function () {
@@ -105,8 +105,8 @@ it('filters the audit log by actor, subject and batch', function () {
         $this->actingAs($actor)
             ->getJson("/api/admin/audit-logs?filter[{$filter}")
             ->assertOk()
-            ->assertJsonCount(1, 'items')
-            ->assertJsonPath('items.0.id', $entry->id);
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $entry->id);
     }
 });
 
@@ -120,12 +120,12 @@ it('filters a server\'s audit log by batch', function () {
     $this->actingAs($user)
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs?filter[batch]={$batch}")
         ->assertOk()
-        ->assertJsonCount(1, 'items');
+        ->assertJsonCount(1, 'data');
 
     $this->actingAs($user)
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs?filter[batch]=abc")
         ->assertOk()
-        ->assertJsonCount(0, 'items');
+        ->assertJsonCount(0, 'data');
 });
 
 it('bounds the audit log by time, reading an offset into the app\'s timezone', function () {
@@ -139,14 +139,14 @@ it('bounds the audit log by time, reading an offset into the app\'s timezone', f
     $this->actingAs(admin())
         ->getJson('/api/admin/audit-logs?filter[since]='.urlencode('2026-12-01T12:00:00+02:00'))
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.id', $late->id);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $late->id);
 
     $this->actingAs(admin())
         ->getJson('/api/admin/audit-logs?filter[until]=2026-12-01T10:00:00Z')
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.id', $early->id);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $early->id);
 });
 
 it('filters image groups by visibility in any of the ways a boolean is written', function (string $value, int $count) {
@@ -176,8 +176,8 @@ it('filters pools by a node one of its interfaces is on', function () {
     $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups?filter[node_id]={$node->id}")
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.id', $attached->id);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $attached->id);
 });
 
 it('filters blocks by base IP and prefix length', function () {
@@ -198,8 +198,8 @@ it('filters blocks by base IP and prefix length', function () {
         $this->actingAs(admin())
             ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[{$filter}")
             ->assertOk()
-            ->assertJsonCount(1, 'items')
-            ->assertJsonPath('items.0.id', $block->id);
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $block->id);
     }
 });
 
@@ -210,8 +210,8 @@ it('lists the nodes without a relay when the relay filter is empty', function ()
     $this->actingAs(admin())
         ->getJson('/api/admin/nodes?filter[relay_id]=')
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.id', $direct->id);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $direct->id);
 });
 
 it('lists a block\'s unassigned addresses when the server filter is empty', function () {
@@ -228,8 +228,8 @@ it('lists a block\'s unassigned addresses when the server filter is empty', func
     $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks/{$block->id}/addresses?filter[server_id]=")
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.id', $free->id);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $free->id);
 });
 
 it('searches with a comma in the search as one term', function (string $url) {
@@ -253,8 +253,8 @@ it('finds a user whose name has a comma in it', function () {
     $this->actingAs(admin())
         ->getJson('/api/admin/users?filter[*]='.urlencode('Lovelace, Ada'))
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.id', $user->id);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $user->id);
 });
 
 it('searches a pool\'s attached nodes with a comma in the search', function () {
@@ -269,7 +269,7 @@ it('answers a search for an ID past the bigint range with nothing', function () 
     $this->actingAs(admin())
         ->getJson('/api/admin/users?filter[*]=99999999999999999999')
         ->assertOk()
-        ->assertJsonCount(0, 'items');
+        ->assertJsonCount(0, 'data');
 });
 
 it('reads a filter nested deeper than a list as a list', function (string $url) {

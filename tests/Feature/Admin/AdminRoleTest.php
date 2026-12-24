@@ -142,7 +142,7 @@ it('refuses to delete a built-in role', function () {
 
     $this->actingAs(admin())
         ->deleteJson("/api/admin/admin-roles/{$role->uuid}")
-        ->assertBadRequest();
+        ->assertConflict();
 });
 
 it('leaves deleting roles to a full administrator', function () {
@@ -161,7 +161,7 @@ it('refuses to delete a role somebody still holds', function () {
 
     $this->actingAs(admin())
         ->deleteJson("/api/admin/admin-roles/{$holder->adminRole->uuid}")
-        ->assertBadRequest();
+        ->assertConflict();
 });
 
 it('refuses to rewrite a built-in role\'s permissions', function () {
@@ -353,7 +353,7 @@ describe('assigning a role', function () {
                 'email' => $self->email,
                 'admin_role_id' => null,
             ])
-            ->assertBadRequest();
+            ->assertConflict();
 
         expect($self->fresh()->isAdmin())->toBeTrue();
     });

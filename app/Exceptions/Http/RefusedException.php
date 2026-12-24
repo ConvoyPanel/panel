@@ -32,11 +32,6 @@ class RefusedException extends HttpException implements HasErrorCode
         parent::__construct($status, $message, $previous, $headers);
     }
 
-    public static function badRequest(string $code, string $message, ?Throwable $previous = null): self
-    {
-        return new self(Response::HTTP_BAD_REQUEST, $code, $message, $previous);
-    }
-
     public static function unauthorized(string $code, string $message): self
     {
         return new self(Response::HTTP_UNAUTHORIZED, $code, $message);
@@ -58,9 +53,10 @@ class RefusedException extends HttpException implements HasErrorCode
         return new self(Response::HTTP_CONFLICT, $code, $message, $previous);
     }
 
-    public static function unprocessable(string $code, string $message): self
+    /** What was sent can't be used. */
+    public static function unprocessable(string $code, string $message, ?Throwable $previous = null): self
     {
-        return new self(Response::HTTP_UNPROCESSABLE_ENTITY, $code, $message);
+        return new self(Response::HTTP_UNPROCESSABLE_ENTITY, $code, $message, $previous);
     }
 
     public static function tooManyRequests(string $code, string $message, int $retryAfter): self

@@ -55,7 +55,7 @@ it('shows a relay\'s, with the bundled relay\'s command run through convoy', fun
     $bundled = Relay::factory()->enrolled()->create(['bundled' => true, 'panel_tls_mode' => PanelTlsMode::PLAIN]);
     $command = app(PanelIdentity::class)->pinCommand();
 
-    $relays = collect($this->actingAs(admin())->getJson('/api/admin/relays')->assertOk()->json('items'))->keyBy('id');
+    $relays = collect($this->actingAs(admin())->getJson('/api/admin/relays')->assertOk()->json('data'))->keyBy('id');
 
     expect($relays[$relay->id]['panelTlsMode'])->toBe('off')
         ->and($relays[$relay->id]['panelKeyStatus'])->toBe('none')

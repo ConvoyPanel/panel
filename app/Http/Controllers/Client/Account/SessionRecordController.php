@@ -57,7 +57,7 @@ class SessionRecordController
         // Revoking the current session is just a logout; leave that to the logout endpoint so the
         // response can also clear the cookie.
         if ($sessionRecord->session_id === $request->session()->getId()) {
-            throw RefusedException::unprocessable('own_session', __('You cannot revoke the session you are currently using; log out instead.'));
+            throw RefusedException::conflict('own_session', __('You cannot revoke the session you are currently using; log out instead.'));
         }
 
         // Kill the actual session in the store (Redis) so the other device is logged out, and drop

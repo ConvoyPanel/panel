@@ -7,7 +7,6 @@ use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Models\Vlan;
-use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Attributes\LoadRelation;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -60,7 +59,6 @@ class NetworkInterfaceData extends Data
          *
          * @var DataCollection<int, VlanData>
          */
-        #[Unwrapped]
         public DataCollection $vlans,
         #[LoadRelation]
         public Lazy|NodeData $node,
@@ -96,13 +94,7 @@ class NetworkInterfaceData extends Data
             serversCount: (int) ($interface->servers_count ?? 0),
             addressPoolsCount: (int) ($interface->address_block_groups_count ?? 0),
             ipRanges: self::ipRangesFor($interface),
-            // Explicitly unwrapped: returned inside a collection the nested
-            // VLANs serialize as a bare array, but returned as a single
-            // resource they would pick up the global `data` wrap and arrive as
-            // `vlans.data`. The client merges write responses into the list it
-            // got from index, so the two shapes have to agree.
-            vlans: VlanData::collect(self::vlansFor($interface), DataCollection::class)
-                ->withoutWrapping(),
+            vlans: VlanData::collect(self::vlansFor($interface), DataCollection::class),
             node: Lazy::whenLoaded(
                 'node',
                 $interface,

@@ -55,8 +55,8 @@ it('emails the owner, shows it on the server\'s page and records an event', func
         ->getJson("/api/client/servers/{$this->server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.addressChange.changedAt', fn (string $at) => str_starts_with($at, '2026-12-23T12:00:00'))
-        ->assertJsonPath('data.addressChange.addresses.data.0.from', '203.0.113.24')
-        ->assertJsonPath('data.addressChange.addresses.data.0.to', '198.51.100.24');
+        ->assertJsonPath('data.addressChange.addresses.0.from', '203.0.113.24')
+        ->assertJsonPath('data.addressChange.addresses.0.to', '198.51.100.24');
 
     $event = AuditLog::firstWhere('event', AuditEvent::SERVER_ADDRESSES_CHANGED);
     expect($event->properties['addresses'][0])->toBe(['version' => 'ipv4', 'from' => '203.0.113.24', 'to' => '198.51.100.24']);

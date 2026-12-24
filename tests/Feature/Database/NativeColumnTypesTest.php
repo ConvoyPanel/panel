@@ -53,7 +53,7 @@ it('searches servers by part of the uuid', function () {
     $this->actingAs(admin())
         ->getJson('/api/admin/servers?filter[*]='.strtoupper(substr($server->uuid, 9, 9)))
         ->assertOk()
-        ->assertJsonPath('items.0.id', $server->id);
+        ->assertJsonPath('data.0.id', $server->id);
 });
 
 it('keeps the audit log\'s IP as an address, in one form', function () {

@@ -525,7 +525,7 @@ describe('the admin api', function () {
         $this->withToken($this->token)
             ->getJson("/api/application/webhooks/{$hook->uuid}/deliveries")
             ->assertOk()
-            ->assertJsonPath('items.0.uuid', $delivery->uuid);
+            ->assertJsonPath('data.0.uuid', $delivery->uuid);
 
         $this->withToken($this->token)
             ->postJson("/api/application/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}/redeliver")

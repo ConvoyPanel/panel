@@ -64,7 +64,7 @@ it('names the old address of passkeys the panel has moved away from', function (
         ->assertJsonPath('passkey', false)
         ->assertJsonPath('old_passkey_address', 'cloud.example.org');
     // The browser wouldn't find it, so it isn't asked.
-    $this->getJson('/api/auth/second-factor/passkey-options')->assertBadRequest();
+    $this->getJson('/api/auth/second-factor/passkey-options')->assertUnprocessable();
 
     expect(PasskeyData::from($passkey)->formerAddress)->toBe('cloud.example.org');
 
@@ -121,7 +121,7 @@ it('rejects a valid passkey belonging to another account', function () {
         'login.id' => $pendingUser->id,
         'passkeys.second-factor-options' => '{}',
     ])->postJson('/api/auth/second-factor/verify-passkey', ['id' => 'credential'])
-        ->assertBadRequest()
+        ->assertUnprocessable()
         ->assertJsonPath('code', 'invalid_passkey');
 
     $this->assertGuest();
@@ -176,9 +176,9 @@ it('issues recovery codes with the first passkey', function () {
         ])
         ->postJson('/api/client/account/passkeys/verify-registration', ['id' => 'credential'])
         ->assertSuccessful()
-        ->assertJsonCount(8, 'recovery_codes');
+        ->assertJsonCount(8, 'meta.recovery_codes');
 
-    expect($response->json('recovery_codes'))->each->toBeString()
+    expect($response->json('meta.recovery_codes'))->each->toBeString()
         ->and($user->fresh()->two_factor_recovery_codes)->not->toBeNull();
 });
 

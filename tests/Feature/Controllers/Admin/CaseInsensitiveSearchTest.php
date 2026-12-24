@@ -17,7 +17,7 @@ it('searches nodes in any case', function () {
         $this->actingAs(admin())
             ->getJson('/api/admin/nodes?filter[*]='.urlencode($search))
             ->assertOk()
-            ->assertJsonPath('items.0.id', $node->id);
+            ->assertJsonPath('data.0.id', $node->id);
     }
 });
 
@@ -28,7 +28,7 @@ it('searches address block groups in any case', function () {
         $this->actingAs(admin())
             ->getJson('/api/admin/address-block-groups?filter[*]='.urlencode($search))
             ->assertOk()
-            ->assertJsonPath('items.0.id', $group->id);
+            ->assertJsonPath('data.0.id', $group->id);
     }
 });
 
@@ -39,7 +39,7 @@ it('searches users in any case', function () {
         $this->actingAs(admin())
             ->getJson('/api/admin/users?filter[*]='.urlencode($search))
             ->assertOk()
-            ->assertJsonPath('items.0.id', $user->id);
+            ->assertJsonPath('data.0.id', $user->id);
     }
 });
 
@@ -51,7 +51,7 @@ it('searches servers in any case', function () {
         $this->actingAs(admin())
             ->getJson('/api/admin/servers?filter[*]='.urlencode($search))
             ->assertOk()
-            ->assertJsonPath('items.0.id', $server->id);
+            ->assertJsonPath('data.0.id', $server->id);
     }
 });
 
@@ -68,6 +68,6 @@ it('searches a group\'s attached nodes in any case, and only that group\'s', fun
     $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups/{$group->id}/nodes?filter[*]=FRANKFURT")
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.id', $interface->id);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $interface->id);
 });

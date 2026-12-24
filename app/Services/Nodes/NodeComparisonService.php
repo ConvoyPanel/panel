@@ -63,10 +63,10 @@ class NodeComparisonService
         $nodes = Node::query()->orderBy('display_name')->get()->keyBy('id');
 
         return new NodeComparisonData(
-            uncheckedNodes: UncheckedNodeData::collect($this->uncheckedNodes($nodes), DataCollection::class)->withoutWrapping(),
-            missing: ComparedServerData::collect($this->missing(), DataCollection::class)->withoutWrapping(),
-            unmanaged: ComparedGuestData::collect($this->unmanaged($nodes), DataCollection::class)->withoutWrapping(),
-            changing: ComparedServerData::collect($this->changing(), DataCollection::class)->withoutWrapping(),
+            uncheckedNodes: UncheckedNodeData::collect($this->uncheckedNodes($nodes), DataCollection::class),
+            missing: ComparedServerData::collect($this->missing(), DataCollection::class),
+            unmanaged: ComparedGuestData::collect($this->unmanaged($nodes), DataCollection::class),
+            changing: ComparedServerData::collect($this->changing(), DataCollection::class),
         );
     }
 

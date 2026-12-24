@@ -11,7 +11,9 @@ use Dedoc\Scramble\Support\Generator\Reference;
 use Dedoc\Scramble\Support\Generator\Response;
 use Dedoc\Scramble\Support\Generator\Schema;
 use Dedoc\Scramble\Support\Generator\Types\ArrayType;
+use Dedoc\Scramble\Support\Generator\Types\MixedType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
+use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Dedoc\Scramble\Support\Generator\Types\Type;
 
 /**
@@ -20,8 +22,14 @@ use Dedoc\Scramble\Support\Generator\Types\Type;
  */
 final class ReferenceText
 {
+    /** @param  'application'|'client'  $api */
+    public function __construct(private readonly string $api) {}
+
     public function __invoke(OpenApi $document): void
     {
+        $this->describeErrors($document);
+        $document->info->description .= "\n\n## Errors\n\n".ErrorCatalog::table($this->api);
+
         foreach ($document->components->schemas as $name => $schema) {
             $this->describe($schema, class_basename(str_replace('.', '\\', (string) $name)));
         }
@@ -33,6 +41,42 @@ final class ReferenceText
         foreach ($document->paths as $path) {
             foreach ($path->operations as $operation) {
                 $this->describeOperation($operation);
+            }
+        }
+    }
+
+    /**
+     * One schema for every error, and a `default` answer for the statuses Scramble can't see in the
+     * code. Its own schemas, one per exception, don't have the `code`.
+     */
+    private function describeErrors(OpenApi $document): void
+    {
+        $error = $document->components->addSchema('Error', Schema::fromType(
+            (new ObjectType)
+                ->addProperty('message', (new StringType)->setDescription('What went wrong, for people. It can change between releases.'))
+                ->addProperty('code', (new StringType)->setDescription('What went wrong, for programs. The codes are listed at the start of this reference.'))
+                ->addProperty('errors', (new ObjectType)
+                    ->setDescription("What's wrong with each field, for a 422 about fields.")
+                    ->additionalProperties((new ArrayType)->setItems(new StringType)))
+                ->addProperty('details', (new ObjectType)
+                    ->setDescription('What a few of the codes are about.')
+                    ->additionalProperties(new MixedType))
+                ->setRequired(['message', 'code']),
+        ));
+
+        $answers = $document->components->responses;
+
+        foreach ($document->paths as $path) {
+            foreach ($path->operations as $operation) {
+                $operation->addResponse(Response::make('default')->setDescription('Another error'));
+                $answers = [...$answers, ...($operation->responses ?? [])];
+            }
+        }
+
+        foreach ($answers as $answer) {
+            if ($answer instanceof Response && ($answer->code === 'default' || $answer->code >= 400)) {
+                $answer->content = [];
+                $answer->setContent('application/json', $error);
             }
         }
     }

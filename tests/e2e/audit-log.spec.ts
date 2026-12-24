@@ -8,7 +8,7 @@ test.use({ storageState: storageState('superadmin') })
 /** The seeded server, with something in the log about it. */
 const changedServer = async (page: Page) => {
     const url = `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
-    const [server] = (await (await api(page).get(url)).json()).items
+    const [server] = (await (await api(page).get(url)).json()).data
 
     const response = await api(page).patch(
         `/api/admin/servers/${server.uuid}`,

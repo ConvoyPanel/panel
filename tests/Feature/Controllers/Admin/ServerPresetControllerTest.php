@@ -179,13 +179,10 @@ it('round-trips a preset that carries extra disks', function () {
         ],
     ])->assertCreated();
 
-    // A nested data collection is wrapped in its own `data` key, the same way a
-    // server's node is. The frontend transformer has to unwrap it, so pin the
-    // shape here rather than only the values.
     $this->actingAs($this->admin)->getJson('/api/admin/server-presets')
         ->assertOk()
-        ->assertJsonPath('data.0.settings.disks.data.0.size', 25)
-        ->assertJsonPath('data.0.settings.disks.data.1.storageId', $storage->id);
+        ->assertJsonPath('data.0.settings.disks.0.size', 25)
+        ->assertJsonPath('data.0.settings.disks.1.storageId', $storage->id);
 });
 
 it('records only the fields a preset update changed', function () {

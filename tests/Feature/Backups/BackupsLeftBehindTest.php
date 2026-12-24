@@ -41,7 +41,7 @@ it('says on which node a backup stayed when its server moved', function () {
     $left = collect($this->actingAs($this->server->user)
         ->getJson("/api/client/servers/{$this->server->uuid}/backups")
         ->assertOk()
-        ->json('items'))->pluck('leftOnNode', 'uuid');
+        ->json('data'))->pluck('leftOnNode', 'uuid');
 
     expect($left->all())->toEqual([
         $local->uuid => 'us-west',

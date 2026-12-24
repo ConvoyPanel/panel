@@ -26,6 +26,6 @@ class PendingChangeData extends Data
             changedAt: CarbonImmutable::parse($entry['changed_at']),
         ), $server->pending_changes ?? []);
 
-        return self::collect($changes, DataCollection::class)->withoutWrapping();
+        return self::collect($changes, DataCollection::class);
     }
 }

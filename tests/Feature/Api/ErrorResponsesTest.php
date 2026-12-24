@@ -30,7 +30,7 @@ it('answers in JSON without an Accept header', function (string $method, string 
     'a record that does not exist' => ['GET', '/api/application/users/999999', 404],
     'a route that does not exist' => ['GET', '/api/application/nothing-here', 404],
     'a method it does not have' => ['DELETE', '/api/application/overview', 405],
-    'an unknown sort' => ['GET', '/api/application/users?sort=shoe_size', 400],
+    'an unknown sort' => ['GET', '/api/application/users?sort=shoe_size', 422],
 ]);
 
 it('gives a browser a page for a link people open', function () {

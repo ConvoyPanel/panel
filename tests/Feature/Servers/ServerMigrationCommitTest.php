@@ -409,17 +409,17 @@ it('serves the plan and the preview over the admin API', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     // Nested data collections are wrapped by spatie/laravel-data the same way
-    // a deployment's steps are (`data.steps.data.0`); the client unwraps it.
+    // a deployment's steps are (`data.steps.0`); the client unwraps it.
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$this->server->uuid}/migration")
         ->assertOk()
-        ->assertJsonPath('data.candidates.data.0.nodeName', 'pve2')
-        ->assertJsonPath('data.candidates.data.0.disposition', MigrationDisposition::Preserve->value);
+        ->assertJsonPath('data.candidates.0.nodeName', 'pve2')
+        ->assertJsonPath('data.candidates.0.disposition', MigrationDisposition::Preserve->value);
 
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$this->server->uuid}/migration/{$this->target->id}")
         ->assertOk()
-        ->assertJsonPath('data.preserved.data.0.ip', '192.0.2.10');
+        ->assertJsonPath('data.preserved.0.ip', '192.0.2.10');
 });
 
 it('gives the addresses back and starts the guest again when Proxmox refuses the move', function () {
@@ -497,7 +497,7 @@ it('keeps a server usable after a failed migration, and lets an admin dismiss it
 
     $this->actingAs(admin());
     $this->getJson("/api/admin/servers/{$this->server->id}")->assertJsonPath('data.lifecycle', 'migration_failed');
-    $this->getJson('/api/admin/servers?filter[status]=failed')->assertJsonPath('items.0.id', $this->server->id);
+    $this->getJson('/api/admin/servers?filter[status]=failed')->assertJsonPath('data.0.id', $this->server->id);
 
     $this->deleteJson("/api/admin/servers/{$this->server->uuid}/migration/failure")->assertNoContent();
     expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);

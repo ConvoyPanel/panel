@@ -49,29 +49,13 @@ export const getData = async <T = any>(page: Page, url: string): Promise<T> => {
     return (await response.json()).data
 }
 
-/** The rows of a list, which come beside `pagination` rather than in `data`. */
-export const getItems = async <T = any>(
-    page: Page,
-    url: string
-): Promise<T[]> => {
-    const response = await api(page).get(url)
-
-    if (!response.ok()) {
-        throw new Error(
-            `GET ${url} answered ${response.status()}: ${await response.text()}`
-        )
-    }
-
-    return (await response.json()).items
-}
-
 export interface AdminUser {
     id: number
     name: string
     email: string
 }
 
-/** Looks an account up through the admin users list (`{ items, pagination }`). */
+/** Looks an account up through the admin users list (`{ data, pagination }`). */
 export const findUser = async (
     page: Page,
     email: string
@@ -85,8 +69,7 @@ export const findUser = async (
         )
     }
 
-    const { items } = await response.json()
-    const [user] = Array.isArray(items) ? items : items.data
+    const [user] = (await response.json()).data
 
     if (!user)
         throw new Error(`No account for ${email}; did the E2eSeeder run?`)
@@ -108,7 +91,7 @@ export const findServer = async (
         )
     }
 
-    const [server] = (await response.json()).items
+    const [server] = (await response.json()).data
 
     if (!server) throw new Error(`No ${name} server; did the E2eSeeder run?`)
 

@@ -252,10 +252,10 @@ it('refuses to let an admin demote or delete their own account', function () {
         'name' => $admin->name,
         'email' => $admin->email,
         'is_root_admin' => false,
-    ])->assertBadRequest();
+    ])->assertConflict();
 
     $this->actingAs($admin)->deleteJson("/api/admin/users/{$admin->id}")
-        ->assertBadRequest();
+        ->assertConflict();
 
     expect($admin->fresh()->is_root_admin)->toBeTrue()
         ->and(User::query()->whereKey($admin->id)->exists())->toBeTrue();
@@ -268,7 +268,7 @@ it('searches users by name, email fragment and id', function () {
     $emails = fn (string $term) => collect(
         $this->actingAs($admin)->getJson('/api/admin/users?filter[*]='.$term)
             ->assertOk()
-            ->json('items')
+            ->json('data')
     )->pluck('email')->all();
 
     // `id` is a bigint, and on Postgres comparing it against a term that is not a number is an
@@ -285,7 +285,7 @@ it('sorts the list by the columns the admin table offers', function () {
 
     // The table sends the column it sorted by, which is named after the response property.
     $names = fn (string $sort) => collect(
-        $this->actingAs($admin)->getJson('/api/admin/users?sort='.$sort)->assertOk()->json('items')
+        $this->actingAs($admin)->getJson('/api/admin/users?sort='.$sort)->assertOk()->json('data')
     )->pluck('name')->all();
 
     expect($names('name'))->toBe(['Aurelio', 'Beatrix'])
@@ -451,7 +451,7 @@ it('keeps the detail fields off the list and the session payload', function () {
 
     // The same UserData object is the client's own session payload and `createdBy` on an API key.
     // Every detail field is Optional so those responses stay exactly as they were.
-    $row = $this->actingAs($admin)->getJson('/api/admin/users')->assertOk()->json('items.0');
+    $row = $this->actingAs($admin)->getJson('/api/admin/users')->assertOk()->json('data.0');
     expect($row)->not->toHaveKey('resources')
         ->and($row)->not->toHaveKey('twoFactorEnabled')
         ->and($row)->toHaveKey('serversCount');

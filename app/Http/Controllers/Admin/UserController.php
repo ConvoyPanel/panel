@@ -135,7 +135,7 @@ class UserController
         $data = UserData::from($user);
 
         return $invited
-            ? response()->json(['data' => $data, 'invite' => $this->sendInvite($user)], 201)
+            ? response()->json(['data' => $data, 'meta' => ['invite' => $this->sendInvite($user)]], 201)
             : $data;
     }
 
@@ -200,7 +200,7 @@ class UserController
         // Changing your own role is a one-way door: the screen you would fix it from is the one
         // you just narrowed. Another admin can still do it, which is the point.
         if ($user->is($request->user()) && $roleId !== $user->admin_role_id) {
-            throw RefusedException::badRequest(
+            throw RefusedException::conflict(
                 'own_account',
                 __('You cannot change the role on the account you are signed in as.'),
             );
@@ -209,14 +209,14 @@ class UserController
         // A guest exists only to hold shares. The database refuses the combination too; this is
         // what turns that into a message rather than a 500.
         if ($type === UserType::GUEST && $roleId !== null) {
-            throw RefusedException::badRequest('guest_cannot_be_admin', __('A guest account cannot hold an admin role.'));
+            throw RefusedException::unprocessable('guest_cannot_be_admin', __('A guest account cannot hold an admin role.'));
         }
 
         if ($type === UserType::GUEST && $user->type !== UserType::GUEST) {
             $user->loadCount('servers');
 
             if ($user->servers_count > 0) {
-                throw RefusedException::badRequest(
+                throw RefusedException::conflict(
                     'user_owns_servers',
                     __('This account owns servers, so it cannot be turned into a guest.'),
                 );
@@ -307,7 +307,7 @@ class UserController
     public function destroy(Request $request, User $user)
     {
         if ($user->is($request->user())) {
-            throw RefusedException::badRequest(
+            throw RefusedException::conflict(
                 'own_account',
                 __('You cannot delete the account you are signed in as.'),
             );
@@ -316,7 +316,7 @@ class UserController
         $user->loadCount('servers');
 
         if ($user->servers_count > 0) {
-            throw RefusedException::badRequest(
+            throw RefusedException::conflict(
                 'user_owns_servers',
                 __('The user cannot be deleted with servers still associated.'),
             );
@@ -337,12 +337,12 @@ class UserController
      * Suspend the account and the servers it owns. Answers with the account and the servers
      * whose node didn't take the suspension, which are still running.
      *
-     * @response array{data: UserData, failed_servers: list<array{id: int, uuid: string, name: string}>}
+     * @response array{data: UserData, meta: array{failed_servers: list<array{id: int, uuid: string, name: string}>}}
      */
     public function suspend(Request $request, User $user)
     {
         if ($user->is($request->user())) {
-            throw RefusedException::badRequest('own_account', __('You cannot suspend the account you are signed in as.'));
+            throw RefusedException::conflict('own_account', __('You cannot suspend the account you are signed in as.'));
         }
 
         $failed = $this->suspension->suspend($user, $request->user() instanceof User ? $request->user() : null);
@@ -356,7 +356,7 @@ class UserController
         return $this->suspensionResult($user, $failed);
     }
 
-    /** @response array{data: UserData, failed_servers: list<array{id: int, uuid: string, name: string}>} */
+    /** @response array{data: UserData, meta: array{failed_servers: list<array{id: int, uuid: string, name: string}>}} */
     public function unsuspend(User $user)
     {
         $failed = $this->suspension->unsuspend($user);
@@ -378,10 +378,12 @@ class UserController
         // 200 rather than the 201 a Data object answers a POST with: nothing is created.
         return response()->json([
             'data' => UserData::from($user),
-            'failed_servers' => array_map(
-                fn (Server $server) => ['id' => $server->id, 'uuid' => $server->uuid, 'name' => $server->name],
-                $failed,
-            ),
+            'meta' => [
+                'failed_servers' => array_map(
+                    fn (Server $server) => ['id' => $server->id, 'uuid' => $server->uuid, 'name' => $server->name],
+                    $failed,
+                ),
+            ],
         ]);
     }
 
@@ -391,11 +393,11 @@ class UserController
         // to land in. Minting one would put an operator inside an account that exists only because
         // somebody else shared a server.
         if ($user->isGuest()) {
-            throw RefusedException::badRequest('user_is_guest', __('A guest account cannot be signed in to.'));
+            throw RefusedException::conflict('user_is_guest', __('A guest account cannot be signed in to.'));
         }
 
         if ($user->isSuspended()) {
-            throw RefusedException::badRequest('account_suspended', __('A suspended account cannot be signed in to.'));
+            throw RefusedException::conflict('user_suspended', __('A suspended account cannot be signed in to.'));
         }
 
         $admin = $request->user();

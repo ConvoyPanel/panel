@@ -34,8 +34,12 @@ export const diskQueries = {
     list: (server: ServerRef) =>
         queryOptions({
             queryKey: diskQueries.all(server),
-            // The index endpoint returns a bare array (no `data` envelope).
-            queryFn: () => apiFetch<ServerDisk[]>(indexRoute(String(server))),
+            queryFn: async () =>
+                (
+                    await apiFetch<DataResponse<ServerDisk[]>>(
+                        indexRoute(String(server))
+                    )
+                ).data,
         }),
 }
 

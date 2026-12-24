@@ -16,11 +16,6 @@ use Spatie\TypeScriptTransformer\Attributes\LiteralTypeScriptType;
 class ServerHostKeysData extends Data
 {
     public function __construct(
-        /*
-         * ServerHostKeyData items. Not annotated as a data collection, which would wrap the
-         * list in its own `data` key; the item type is declared for TypeScript instead, as
-         * ServerStorageData does.
-         */
         #[LiteralTypeScriptType('App.Data.Server.ServerHostKeyData[]')]
         public array $keys,
         public ?CarbonImmutable $fetchedAt,

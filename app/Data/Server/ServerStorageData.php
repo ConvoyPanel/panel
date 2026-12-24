@@ -19,11 +19,6 @@ use Spatie\TypeScriptTransformer\Attributes\LiteralTypeScriptType;
 class ServerStorageData extends Data
 {
     /**
-     * The collection is deliberately un-annotated as a data collectable -- doing
-     * so wraps each item in its own `data` key, and the client expects a bare
-     * array. The item type is declared for TypeScript instead. Same reasoning as
-     * the two-collection `BootOrderData` it supersedes.
-     *
      * @param  string[]  $bootOrder  interfaces, in the order they are tried
      */
     public function __construct(

@@ -117,7 +117,7 @@ test('a node’s tags make way for its name', async ({ page }) => {
         async route => {
             const response = await route.fetch()
             const body = await response.json()
-            const items = body.items.map((node: { displayName: string }) =>
+            const data = body.data.map((node: { displayName: string }) =>
                 node.displayName === BUILD_NODE
                     ? {
                           ...node,
@@ -127,7 +127,7 @@ test('a node’s tags make way for its name', async ({ page }) => {
                     : node
             )
 
-            await route.fulfill({ response, json: { ...body, items } })
+            await route.fulfill({ response, json: { ...body, data } })
         }
     )
     await page.setViewportSize({ width: 390, height: 844 })
@@ -166,7 +166,7 @@ test('a node with addresses on several VLANs asks for one', async ({
 
     const nodes = await page.request.get('/api/admin/nodes')
     const placement = {
-        nodeId: (await nodes.json()).items[0].id,
+        nodeId: (await nodes.json()).data[0].id,
         storageId: null,
         network: null,
         networks: [network(null, 0), network(10, 198), network(20, 12)],
@@ -348,7 +348,7 @@ const fillDialog = async (page: Page, name: string) => {
     // The seeded nodes have no addresses to give away.
     const nodes = await page.request.get('/api/admin/nodes')
     const placement = {
-        nodeId: (await nodes.json()).items[0].id,
+        nodeId: (await nodes.json()).data[0].id,
         storageId: null,
         network: null,
         networks: [],
@@ -462,7 +462,7 @@ test.describe('a created server', () => {
                         ? body
                         : {
                               ...body,
-                              items: [],
+                              data: [],
                               pagination: { ...body.pagination, total: 0 },
                           },
                 })

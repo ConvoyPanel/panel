@@ -31,8 +31,8 @@ it('keeps a guest out of every server but the shared one', function () {
     $this->actingAs($this->guest)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.uuid', $this->server->uuid);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.uuid', $this->server->uuid);
 
     $this->actingAs($this->guest)
         ->getJson("/api/client/servers/{$other->uuid}")
@@ -60,7 +60,7 @@ it('refuses to give a guest an admin role through the admin API', function () {
             'type' => 'guest',
             'admin_role_id' => AdminRole::superadmin()->id,
         ])
-        ->assertBadRequest();
+        ->assertUnprocessable();
 });
 
 it('refuses to make a guest the owner of a server', function () {
@@ -75,21 +75,21 @@ it('refuses to mint an SSO link for a guest', function () {
     // land in, and one exists only because somebody else shared a server.
     $this->actingAs(admin())
         ->postJson("/api/admin/users/{$this->guest->id}/generate-sso-token")
-        ->assertBadRequest();
+        ->assertConflict();
 });
 
 it('separates guests from provisioned accounts in the admin list', function () {
     $admin = admin();
 
     $emails = fn (string $query) => collect(
-        $this->actingAs($admin)->getJson("/api/admin/users?{$query}")->assertOk()->json('items'),
+        $this->actingAs($admin)->getJson("/api/admin/users?{$query}")->assertOk()->json('data'),
     )->pluck('email')->all();
 
     expect($emails('filter[type]=guest'))->toBe([$this->guest->email])
         ->and($emails('filter[type]=standard'))->not->toContain($this->guest->email);
 
     // And the type is on every row, so a list that is not filtered still says which is which.
-    $row = collect($this->actingAs($admin)->getJson('/api/admin/users')->json('items'))
+    $row = collect($this->actingAs($admin)->getJson('/api/admin/users')->json('data'))
         ->firstWhere('email', $this->guest->email);
 
     expect($row['type'])->toBe('guest');
@@ -125,7 +125,7 @@ it('refuses to demote an account that owns servers', function () {
             'email' => $this->owner->email,
             'type' => 'guest',
         ])
-        ->assertBadRequest();
+        ->assertConflict();
 
     expect($this->owner->fresh()->type)->toBe(UserType::STANDARD);
 });
@@ -141,7 +141,7 @@ it('keeps the account when its only shared server goes away', function () {
     $this->actingAs($this->guest)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonCount(0, 'items');
+        ->assertJsonCount(0, 'data');
 });
 
 describe('the global switch', function () {
@@ -203,5 +203,5 @@ it('never lets the client server list leak a server it was not shared', function
     $this->actingAs($this->guest)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonCount(1, 'items');
+        ->assertJsonCount(1, 'data');
 });

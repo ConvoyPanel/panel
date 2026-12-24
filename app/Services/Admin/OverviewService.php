@@ -67,20 +67,7 @@ class OverviewService
 
     public function metrics(): OverviewData
     {
-        /** @var OverviewData $data */
-        $data = Cache::remember(self::CACHE_KEY, self::CACHE_SECONDS, fn () => $this->build());
-
-        // The DataCollection context is not preserved across cache serialization; re-apply the
-        // endpoint contract so cached responses keep `nodes` as an array instead of `{ data: [] }`.
-        $data->nodes->withoutWrapping();
-        $data->relays->withoutWrapping();
-        $data->unappliedPolicies->withoutWrapping();
-        $data->unappliedPolicies->each(fn (UnappliedPolicyData $policy) => $policy->nodes->withoutWrapping());
-        $data->offlineStorages->withoutWrapping();
-        $data->fullStorages->withoutWrapping();
-        $data->lowAddressPools->withoutWrapping();
-
-        return $data;
+        return Cache::remember(self::CACHE_KEY, self::CACHE_SECONDS, fn () => $this->build());
     }
 
     /**
@@ -127,7 +114,7 @@ class OverviewService
             nodes: NodeSummaryData::collect(
                 $nodes->map(fn (Node $node) => $this->node($node, $allocations))->values(),
                 DataCollection::class,
-            )->withoutWrapping(),
+            ),
             relays: RelaySummaryData::collect(
                 Relay::query()->whereNotNull('enrolled_at')->orderBy('name')->get()
                     ->map(fn (Relay $relay) => new RelaySummaryData(
@@ -138,7 +125,7 @@ class OverviewService
                         panelKeyStatus: $relay->anchorPanelKeyStatus(),
                     ))->values(),
                 DataCollection::class,
-            )->withoutWrapping(),
+            ),
             unappliedPolicies: $this->unappliedPolicies(),
             offlineStorages: $this->offlineStorages(),
             fullStorages: $this->fullStorages(),
@@ -163,12 +150,12 @@ class OverviewService
                         ->sortBy('name')
                         ->values(),
                     DataCollection::class,
-                )->withoutWrapping(),
+                ),
             ))
             ->sortBy('name')
             ->values();
 
-        return UnappliedPolicyData::collect($policies, DataCollection::class)->withoutWrapping();
+        return UnappliedPolicyData::collect($policies, DataCollection::class);
     }
 
     private function trends(): OverviewTrendsData
@@ -393,7 +380,7 @@ class OverviewService
                         ->count(),
                 ))->all(),
             DataCollection::class,
-        )->withoutWrapping();
+        );
     }
 
     /** @return DataCollection<int, FullStorageData> */
@@ -407,7 +394,7 @@ class OverviewService
         return FullStorageData::collect(
             $storages->filter()->sortByDesc('percent')->values()->all(),
             DataCollection::class,
-        )->withoutWrapping();
+        );
     }
 
     private function fullStorage(Storage $storage, ?Node $node = null): ?FullStorageData
@@ -461,7 +448,7 @@ class OverviewService
             ->sortBy('left')
             ->values();
 
-        return LowAddressPoolData::collect($pools, DataCollection::class)->withoutWrapping();
+        return LowAddressPoolData::collect($pools, DataCollection::class);
     }
 
     /** Counted as on the IPAM page. */

@@ -96,7 +96,7 @@ export const getTokens = async (
         params: withQueryBuilderParams(params),
     })
 
-    return { items: res.items, pagination: res.pagination }
+    return { items: res.data, pagination: res.pagination }
 }
 
 /** Creates a token and returns it with the one-time plaintext value. */

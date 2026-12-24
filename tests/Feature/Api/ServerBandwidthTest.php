@@ -43,7 +43,7 @@ it('lists every server with this month and the last one', function () {
     $rows = $this->withToken($token->plainTextToken)
         ->getJson('/api/application/servers/bandwidth')
         ->assertOk()
-        ->json('items');
+        ->json('data');
 
     expect($rows)->toHaveCount(2)
         ->and($rows[0])->toBe([

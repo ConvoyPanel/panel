@@ -19,9 +19,8 @@ const limitsServer = async (
     const response = await api(page).get(
         `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
     )
-    const { items } = await response.json()
 
-    return (Array.isArray(items) ? items : items.data)[0]
+    return (await response.json()).data[0]
 }
 
 test('Back closes a sheet and stays on the page', async ({ page }) => {

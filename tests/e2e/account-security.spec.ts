@@ -169,12 +169,14 @@ const mockSetup = async (page: Page) => {
     await page.route('**/account/authenticator/qr-code', route =>
         route.fulfill({
             json: {
-                svg: '<svg data-qr="" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
-                url: 'otpauth://totp/Convoy:user',
+                data: {
+                    svg: '<svg data-qr="" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+                    url: 'otpauth://totp/Convoy:user',
+                },
             },
         })
     )
     await page.route('**/account/authenticator/secret-key', route =>
-        route.fulfill({ json: { secretKey: 'ABCDEFGHIJKLMNOP' } })
+        route.fulfill({ json: { data: { secret_key: 'ABCDEFGHIJKLMNOP' } } })
     )
 }

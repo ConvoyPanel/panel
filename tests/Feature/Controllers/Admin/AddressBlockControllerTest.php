@@ -84,12 +84,12 @@ it('finds a block by its MAC in any case', function () {
     $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[mac_address]=bc:24:11:87:bf:59")
         ->assertOk()
-        ->assertJsonCount(1, 'items');
+        ->assertJsonCount(1, 'data');
 
     $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[*]=bc-24-11-87-bf-59")
         ->assertOk()
-        ->assertJsonCount(1, 'items');
+        ->assertJsonCount(1, 'data');
 });
 
 it('syncs the block\'s servers when its MAC changes', function () {
@@ -148,7 +148,7 @@ it('searches blocks by name, MAC or address', function (string $search) {
     $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[*]=".urlencode($search))
         ->assertOk()
-        ->assertJsonCount(1, 'items');
+        ->assertJsonCount(1, 'data');
 })->with(['publ', 'bc:24:11:87:bf:59', '192.0.2.1']);
 
 it('filters blocks by base IP or gateway, and finds nothing for text that isn\'t an IP', function (string $filter, string $value, int $count) {
@@ -163,7 +163,7 @@ it('filters blocks by base IP or gateway, and finds nothing for text that isn\'t
     $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?filter[{$filter}]=".urlencode($value))
         ->assertOk()
-        ->assertJsonCount($count, 'items');
+        ->assertJsonCount($count, 'data');
 })->with([
     'base IP' => ['base_ip', '192.0.2.0', 1],
     'gateway' => ['gateway', '192.0.2.1', 1],
@@ -299,7 +299,7 @@ it('sorts blocks by each sortable column', function (string $sort, array $expect
     $ids = $this->actingAs(admin())
         ->getJson("/api/admin/address-block-groups/{$group->id}/address-blocks?sort={$sort}")
         ->assertOk()
-        ->json('items.*.id');
+        ->json('data.*.id');
 
     expect($ids)->toBe(array_map(fn (string $key) => $blocks[$key]->id, $expected));
 })->with([
@@ -413,7 +413,7 @@ describe('a new block', function () {
             ->assertJsonValidationErrorFor('address_block_group_id');
 
         // Attaching a pool again, to another VLAN say, is no overlap with itself.
-        $this->postJson("/api/admin/address-block-groups/{$this->pool->id}/nodes", ['network_interface_id' => $free->id])->assertCreated();
+        $this->postJson("/api/admin/address-block-groups/{$this->pool->id}/nodes", ['network_interface_id' => $free->id])->assertNoContent();
     });
 });
 

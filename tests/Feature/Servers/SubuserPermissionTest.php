@@ -185,8 +185,8 @@ it('lists a shared server alongside the ones they own', function () {
     $this->actingAs($user)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.uuid', $this->server->uuid);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.uuid', $this->server->uuid);
 
     // And still not anyone else's.
     [, , $other] = createServerModel();
@@ -194,7 +194,7 @@ it('lists a shared server alongside the ones they own', function () {
     $this->actingAs($user)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonCount(1, 'items');
+        ->assertJsonCount(1, 'data');
 
     expect($other->uuid)->not->toBe($this->server->uuid);
 });

@@ -31,12 +31,12 @@ beforeEach(function () {
 
 it('takes an ISO in chunks and adds it to the library', function () {
     $body = fakeDisc();
-    $uuid = ($this->open)('alpine.iso', $body)->assertCreated()->json('uuid');
+    $uuid = ($this->open)('alpine.iso', $body)->assertCreated()->json('data.uuid');
 
-    sendIsoChunk($uuid, substr($body, 0, 35_000), 0)->assertOk()->assertJsonPath('offset', 35_000);
+    sendIsoChunk($uuid, substr($body, 0, 35_000), 0)->assertOk()->assertJsonPath('data.offset', 35_000);
     sendIsoChunk($uuid, substr($body, 35_000), 35_000)->assertOk();
 
-    $file = $this->postJson("/api/admin/isos/uploads/{$uuid}/finalize")->assertOk()->json();
+    $file = $this->postJson("/api/admin/isos/uploads/{$uuid}/finalize")->assertOk()->json('data');
 
     expect($file)->toBe([
         'path' => ISO::uploadPath(hash('sha256', $body)),
@@ -55,7 +55,7 @@ it('refuses a file that is not an ISO with its first chunk', function () {
     $body = str_repeat('a', 40_000);
 
     ($this->open)('notes.txt', $body)->assertUnprocessable();
-    $uuid = ($this->open)('notes.iso', $body)->json('uuid');
+    $uuid = ($this->open)('notes.iso', $body)->json('data.uuid');
 
     sendIsoChunk($uuid, $body, 0)
         ->assertUnprocessable()
@@ -64,7 +64,7 @@ it('refuses a file that is not an ISO with its first chunk', function () {
 });
 
 it('refuses one that is too short to be an ISO when it is finished', function () {
-    $uuid = ($this->open)('short.iso', 'abc')->json('uuid');
+    $uuid = ($this->open)('short.iso', 'abc')->json('data.uuid');
     sendIsoChunk($uuid, 'abc', 0)->assertOk();
 
     $this->postJson("/api/admin/isos/uploads/{$uuid}/finalize")->assertUnprocessable();
@@ -72,8 +72,8 @@ it('refuses one that is too short to be an ISO when it is finished', function ()
 
 it('keeps ISO and disk image uploads apart', function () {
     $this->actingAs(User::factory()->create(['is_root_admin' => true]));
-    $iso = ($this->open)('alpine.iso', fakeDisc())->json('uuid');
-    $image = $this->postJson('/api/admin/images/uploads', ['file_name' => 'disk.qcow2', 'size' => 10])->json('uuid');
+    $iso = ($this->open)('alpine.iso', fakeDisc())->json('data.uuid');
+    $image = $this->postJson('/api/admin/images/uploads', ['file_name' => 'disk.qcow2', 'size' => 10])->json('data.uuid');
 
     $this->getJson("/api/admin/images/uploads/{$iso}")->assertNotFound();
     $this->getJson("/api/admin/isos/uploads/{$image}")->assertNotFound();

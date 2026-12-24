@@ -6,6 +6,7 @@ use App\Data\Node\Network\NodeBridgeData;
 use App\Data\Node\Network\NodeDnsClientData;
 use App\Data\Node\NetworkInterfaceData;
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Nodes\DeleteNetworkInterfaceRequest;
 use App\Http\Requests\Admin\Nodes\NetworkInterfaces\NatNetworkRequest;
@@ -21,6 +22,7 @@ use App\Services\Nodes\BridgeSyncService;
 use App\Services\Nodes\NatNetworkService;
 use App\Services\Nodes\NodeAccessService;
 use App\Services\Proxmox\Node\ProxmoxNetworkClient;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Spatie\LaravelData\DataCollection;
@@ -271,6 +273,17 @@ class NetworkInterfaceController
 
     public function destroy(DeleteNetworkInterfaceRequest $request, Node $node, NetworkInterface $networkInterface): Response
     {
+        $isInUse = $networkInterface->addressBlockGroups()
+            ->whereHas('addressBlocks.addresses.server', fn (Builder $query) => $query->where('node_id', $node->id))
+            ->exists();
+
+        if ($isInUse) {
+            throw RefusedException::conflict(
+                'network_interface_in_use',
+                __('This network interface cannot be deleted because it is in use by one or more servers.'),
+            );
+        }
+
         $name = $networkInterface->name;
         $forwardedPorts = $networkInterface->forwardsPorts();
         $isNodeBlocked = $networkInterface->is_node_blocked;

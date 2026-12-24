@@ -261,7 +261,7 @@ class SettingsController
             $query->where('is_admin_only', '=', false);
         }
 
-        return $query->get()->map(function (ISO $iso) use ($server, $isAdmin, $mounted) {
+        $isos = $query->get()->map(function (ISO $iso) use ($server, $isAdmin, $mounted) {
             // Matched on the backing volume, the same way mount and unmount locate it.
             $state = $mounted->get($this->isoResidency->volume($server->node, $iso))?->state;
             $pending = $state === null ? $this->pendingMounts->find($server, $iso) : null;
@@ -275,8 +275,10 @@ class SettingsController
                 },
                 $isAdmin ? $pending['error'] ?? null : null,
                 isRestartPending: $pending !== null && $pending['error'] === null && ($pending['restarts'] ?? false),
-            )->toArray();
-        })->all();
+            );
+        });
+
+        return LibraryISOData::collect($isos->all(), DataCollection::class);
     }
 
     /** The ISOs in the server's drives, also ones the library doesn't have any more. */

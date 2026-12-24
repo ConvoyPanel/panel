@@ -196,13 +196,13 @@ describe('when the restore task ends', function () {
             ->assertOk()
             ->assertJsonPath('data.type', 'restore')
             ->assertJsonPath('data.status', 'failed')
-            ->assertJsonPath('data.steps.data.0.errorReason', "The node reported an error. The server's disks may have been changed.")
-            ->assertJsonPath('data.steps.data.0.errorMessage', null);
+            ->assertJsonPath('data.steps.0.errorReason', "The node reported an error. The server's disks may have been changed.")
+            ->assertJsonPath('data.steps.0.errorMessage', null);
 
         $this->actingAs(admin())
             ->getJson("/api/admin/servers/{$server->uuid}/deployment")
             ->assertOk()
-            ->assertJsonPath('data.steps.data.0.errorMessage', 'Proxmox could not restore the backup: vma: restore failed - short vma extent (2030592 < 3392000)');
+            ->assertJsonPath('data.steps.0.errorMessage', 'Proxmox could not restore the backup: vma: restore failed - short vma extent (2030592 < 3392000)');
     });
 
     it('records the failure in the server\'s activity', function () {
@@ -230,8 +230,8 @@ describe('when the restore task ends', function () {
 
         $this->actingAs($server->user)
             ->getJson("/api/client/servers/{$server->uuid}/deployment")
-            ->assertJsonPath('data.steps.data.0.errorCode', 'identity_mismatch')
-            ->assertJsonPath('data.steps.data.0.errorReason', 'The backup was taken from a different virtual machine.');
+            ->assertJsonPath('data.steps.0.errorCode', 'identity_mismatch')
+            ->assertJsonPath('data.steps.0.errorReason', 'The backup was taken from a different virtual machine.');
     });
 
     it('still ends a restore queued before restores were deployments', function () {

@@ -58,7 +58,7 @@ it('finds a user by email in any case in the admin list', function () {
     $this->actingAs(admin())
         ->getJson('/api/admin/users?filter[email]=Wren@Example.com')
         ->assertOk()
-        ->assertJsonPath('items.0.id', $user->id);
+        ->assertJsonPath('data.0.id', $user->id);
 });
 
 it('refuses changing your email to another account\'s in another case', function () {

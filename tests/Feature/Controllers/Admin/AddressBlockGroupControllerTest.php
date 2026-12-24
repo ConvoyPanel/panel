@@ -43,7 +43,7 @@ it('can filter address block groups by node', function () {
     $response
         ->assertOk()
         ->assertJsonPath('pagination.total', 1)
-        ->assertJsonPath('items.0.id', $matchingGroup->id)
+        ->assertJsonPath('data.0.id', $matchingGroup->id)
         ->assertJsonMissing(['id' => $otherGroup->id])
         ->assertJsonMissing(['id' => $unattachedGroup->id]);
 });
@@ -118,9 +118,9 @@ it('lists the networks of a pool, and finds it by one or by an address in it', f
     $response = $this->actingAs(admin())->getJson('/api/admin/address-block-groups?filter[*]='.urlencode($search))->assertOk();
 
     if ($found) {
-        $response->assertJsonPath('items.0.ipRanges', ['203.0.113.0/24', '2001:db8::/64']);
+        $response->assertJsonPath('data.0.ipRanges', ['203.0.113.0/24', '2001:db8::/64']);
     } else {
-        $response->assertJsonCount(0, 'items');
+        $response->assertJsonCount(0, 'data');
     }
 })->with([
     ['203.0.113.0/24', true],

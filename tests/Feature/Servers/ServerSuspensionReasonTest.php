@@ -58,7 +58,7 @@ it('tells the owner why, and nobody the server is shared with', function () {
 
     // Nor in its activity, once it is back.
     $this->server->update(['suspended_at' => null]);
-    $reasonFor = fn ($user) => collect($this->actingAs($user)->getJson("{$url}/audit-logs")->assertOk()->json('items'))
+    $reasonFor = fn ($user) => collect($this->actingAs($user)->getJson("{$url}/audit-logs")->assertOk()->json('data'))
         ->firstWhere('event', 'admin.server.suspended')['properties'];
 
     expect($reasonFor($this->owner))->toBe(['reason' => 'Invoice 1042 is unpaid.'])

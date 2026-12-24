@@ -327,9 +327,9 @@ describe('index quota totals', function () {
         );
 
         $response->assertOk()
-            ->assertJsonCount(1, 'items')
-            ->assertJsonPath('backupCount', 2)
-            ->assertJsonPath('backupSize', 8 * 1024 * 1024);
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.backup_count', 2)
+            ->assertJsonPath('meta.backup_size', 8 * 1024 * 1024);
     });
 });
 
@@ -339,7 +339,7 @@ it('says how far a backup is only while it runs', function (?string $completedAt
 
     $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/backups")
         ->assertOk()
-        ->assertJsonPath('items.0.progress', $progress);
+        ->assertJsonPath('data.0.progress', $progress);
 })->with([
     'running' => [null, 83],
     'finished' => ['2026-12-24 03:00:00', null],

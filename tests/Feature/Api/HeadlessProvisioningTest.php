@@ -89,8 +89,8 @@ describe('external ids', function () {
         $this->withToken($this->token)
             ->getJson('/api/application/servers?filter[external_id]=whmcs-42')
             ->assertOk()
-            ->assertJsonCount(1, 'items')
-            ->assertJsonPath('items.0.externalId', 'whmcs-42');
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.externalId', 'whmcs-42');
     });
 
     it('refuses a second server with the same external id', function () {
@@ -126,8 +126,8 @@ describe('external ids', function () {
 
         $this->withToken($this->token)
             ->getJson('/api/application/users?filter[external_id]=client-7')
-            ->assertJsonCount(1, 'items')
-            ->assertJsonPath('items.0.externalId', 'client-7');
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.externalId', 'client-7');
 
         // Left alone when an update does not mention it.
         $this->withToken($this->token)

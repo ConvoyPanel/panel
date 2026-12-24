@@ -26,7 +26,7 @@ it('lists the library without naming a node', function () {
     $this->actingAs($this->user)
         ->getJson('/api/admin/isos')
         ->assertOk()
-        ->assertJsonCount(3, 'items');
+        ->assertJsonCount(3, 'data');
 });
 
 it('adds an ISO from a URL, without downloading anything', function () {
@@ -190,7 +190,7 @@ it('asks another node about a link when the first is down', function () {
         ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/os.iso']);
 
     // A 500 before: the form said nothing and the ISO couldn't be added.
-    $ask()->assertBadRequest()->assertJsonPath('code', 'invalid_iso_link');
+    $ask()->assertUnprocessable()->assertJsonPath('code', 'invalid_iso_link');
     $isDown = false;
     $ask()->assertOk()->assertJsonPath('data.fileName', 'os.iso');
 });

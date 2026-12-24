@@ -9,13 +9,11 @@ import { Page } from '@playwright/test'
 export const fillUsers = (page: Page, count: number, last: string) =>
     page.route(/\/api\/admin\/users\?/, async route => {
         const response = await route.fetch()
-        const { items } = await response.json()
+        const { data } = await response.json()
         const query = new URL(route.request().url()).searchParams
         const current = Number(query.get('page') ?? 1)
         const perPage = Number(query.get('per_page') ?? 20)
-        const real = items.find(
-            (user: { email: string }) => user.email === last
-        )
+        const real = data.find((user: { email: string }) => user.email === last)
 
         const accounts = Array.from({ length: perPage }, (_, index) => {
             const number = (current - 1) * perPage + index + 1
@@ -23,7 +21,7 @@ export const fillUsers = (page: Page, count: number, last: string) =>
             return number === perPage && real
                 ? real
                 : {
-                      ...items[0],
+                      ...data[0],
                       id: 1000 + number,
                       name: `Account ${number}`,
                       email: `account-${number}@e2e.test`,
@@ -32,7 +30,7 @@ export const fillUsers = (page: Page, count: number, last: string) =>
 
         await route.fulfill({
             json: {
-                items: query.get('sort')?.startsWith('-')
+                data: query.get('sort')?.startsWith('-')
                     ? accounts.reverse()
                     : accounts,
                 pagination: {

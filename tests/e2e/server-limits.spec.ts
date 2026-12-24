@@ -20,8 +20,7 @@ const openLimits = async (page: Page) => {
         )
     }
 
-    const { items } = await response.json()
-    const [server] = Array.isArray(items) ? items : items.data
+    const [server] = (await response.json()).data
 
     if (!server)
         throw new Error(`No ${LIMITS_SERVER} server; did the E2eSeeder run?`)

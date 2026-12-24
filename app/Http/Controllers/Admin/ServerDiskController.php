@@ -16,6 +16,7 @@ use App\Services\Servers\DiskMoveService;
 use Dedoc\Scramble\Attributes\Response as DocumentedResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
+use Spatie\LaravelData\DataCollection;
 
 class ServerDiskController
 {
@@ -30,7 +31,7 @@ class ServerDiskController
     {
         $this->allocationService->recordPrimaryInterface($server);
 
-        return ServerDiskData::collect($this->disks($server));
+        return ServerDiskData::collect($this->disks($server), DataCollection::class);
     }
 
     /**

@@ -340,7 +340,7 @@ export const getServers = async (
     })
 
     return {
-        items: res.items.map(rawDataToServer),
+        items: res.data.map(rawDataToServer),
         pagination: res.pagination,
     }
 }

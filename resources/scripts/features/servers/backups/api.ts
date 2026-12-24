@@ -25,9 +25,13 @@ export type BackupListParams = QueryBuilderParams<
 // backup count and size totals (used for the quota display), and every backup
 // row needs date/enum normalization via rawDataToBackup.
 type RawBackupsResponse = PaginatedResponse<unknown> & {
-    backupCount: number
-    backupSize: number
-    canCompress: boolean
+    meta: {
+        /* eslint-disable camelcase */
+        backup_count: number
+        backup_size: number
+        can_compress: boolean
+        /* eslint-enable camelcase */
+    }
 }
 
 export const backupQueries = {
@@ -48,11 +52,11 @@ export const backupQueries = {
                 )
 
                 return {
-                    items: res.items.map(rawDataToBackup),
+                    items: res.data.map(rawDataToBackup),
                     pagination: res.pagination,
-                    backupCount: res.backupCount,
-                    backupSize: res.backupSize,
-                    canCompress: res.canCompress,
+                    backupCount: res.meta.backup_count,
+                    backupSize: res.meta.backup_size,
+                    canCompress: res.meta.can_compress,
                 }
             },
             placeholderData: keepPreviousData,

@@ -42,11 +42,11 @@ it('starts the day again when the same ISO is uploaded again', function () {
     $uuid = $this->actingAs(User::factory()->create(['is_root_admin' => true]))
         ->postJson('/api/admin/isos/uploads', ['file_name' => 'debian.iso', 'size' => strlen($disc)])
         ->assertCreated()
-        ->json('uuid');
+        ->json('data.uuid');
     $this->call('PUT', "/api/admin/isos/uploads/{$uuid}", server: [
         'HTTP_UPLOAD_OFFSET' => '0', 'CONTENT_LENGTH' => (string) strlen($disc), 'HTTP_ACCEPT' => 'application/json',
     ], content: $disc)->assertOk();
-    $this->postJson("/api/admin/isos/uploads/{$uuid}/finalize")->assertOk()->assertJsonPath('path', $path);
+    $this->postJson("/api/admin/isos/uploads/{$uuid}/finalize")->assertOk()->assertJsonPath('data.path', $path);
 
     $this->artisan('maintenance:prune-image-uploads')->assertSuccessful();
 

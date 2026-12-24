@@ -87,7 +87,7 @@ it('says in the servers list what waits to move, and records who asked for it', 
     ($this->add)();
     ($this->advance)();
 
-    $servers = collect($this->getJson('/api/admin/servers?filter[status]=migrating')->assertOk()->json('items'))->keyBy('name');
+    $servers = collect($this->getJson('/api/admin/servers?filter[status]=migrating')->assertOk()->json('data'))->keyBy('name');
     expect($servers)->toHaveCount(3)
         ->and($servers['web'])->lifecycle->toBe('migrating')->waitsToMoveTo->toBeNull()
         ->and($servers['mail'])->lifecycle->toBe('ready')->waitsToMoveTo->toBe('pve2');

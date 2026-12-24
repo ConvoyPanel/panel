@@ -34,7 +34,7 @@ it('does not report an unconfirmed secret as enabled', function () {
     $this->actingAs($user)
         ->getJson('/api/client/account/authenticator/status')
         ->assertSuccessful()
-        ->assertExactJson(['enabled' => false]);
+        ->assertExactJson(['data' => ['enabled' => false]]);
 
     expect($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
 });
@@ -46,7 +46,7 @@ it('reports a confirmed secret as enabled', function () {
     $this->actingAs($user)
         ->getJson('/api/client/account/authenticator/status')
         ->assertSuccessful()
-        ->assertExactJson(['enabled' => true]);
+        ->assertExactJson(['data' => ['enabled' => true]]);
 });
 
 it('keeps authenticator status method-specific for a passkey-only account', function () {
@@ -56,7 +56,7 @@ it('keeps authenticator status method-specific for a passkey-only account', func
     $this->actingAs($user)
         ->getJson('/api/client/account/authenticator/status')
         ->assertSuccessful()
-        ->assertExactJson(['enabled' => false]);
+        ->assertExactJson(['data' => ['enabled' => false]]);
 
     expect($user->fresh()->hasEnabledSecondFactor())->toBeTrue();
 });

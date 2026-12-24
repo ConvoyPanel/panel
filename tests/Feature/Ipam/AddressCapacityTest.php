@@ -61,7 +61,7 @@ it('reports a block’s capacity split by state', function () {
         ->getJson(blockIndexUrl($this->group))
         ->assertSuccessful();
 
-    $capacity = $response->json('items.0.capacity');
+    $capacity = $response->json('data.0.capacity');
 
     expect($capacity['totalUnits'])->toBe(256)
         ->and($capacity['isSparse'])->toBeFalse()
@@ -77,7 +77,7 @@ it('rolls a block’s capacity up onto its pool', function () {
         ->getJson('/api/admin/address-block-groups')
         ->assertSuccessful();
 
-    $capacity = $response->json('items.0.capacity');
+    $capacity = $response->json('data.0.capacity');
 
     expect($capacity['totalUnits'])->toBe(256)
         ->and($capacity['assignedCount'])->toBe(4)
@@ -99,7 +99,7 @@ it('reports no total for a sparse block rather than a made-up one', function () 
         ->getJson(blockIndexUrl($this->group).'?filter[base_ip]=2001:db8::')
         ->assertSuccessful();
 
-    $capacity = $response->json('items.0.capacity');
+    $capacity = $response->json('data.0.capacity');
 
     expect($sparse->isSparse())->toBeTrue()
         ->and($capacity['totalUnits'])->toBeNull()
@@ -124,7 +124,7 @@ it('measures a pool by its sized blocks and names the sparse ones', function () 
     $capacity = $this->actingAs($this->admin)
         ->getJson('/api/admin/address-block-groups')
         ->assertSuccessful()
-        ->json('items.0.capacity');
+        ->json('data.0.capacity');
 
     expect($capacity['totalUnits'])->toBe(256)
         ->and($capacity['isSparse'])->toBeFalse()
@@ -145,7 +145,7 @@ it('reports no pool total when every block is sparse', function () {
     $capacity = $this->actingAs($this->admin)
         ->getJson('/api/admin/address-block-groups?filter[name]='.urlencode($allSparse->name))
         ->assertSuccessful()
-        ->json('items.0.capacity');
+        ->json('data.0.capacity');
 
     expect($capacity['totalUnits'])->toBeNull()
         ->and($capacity['isSparse'])->toBeTrue()
@@ -156,22 +156,22 @@ it('filters addresses by the four states an operator sees', function () {
     $url = addressIndexUrl($this->block);
 
     $available = $this->actingAs($this->admin)->getJson($url.'?filter[state]=available')
-        ->assertSuccessful()->json('items');
+        ->assertSuccessful()->json('data');
     expect($available)->toHaveCount(5);
 
     $assigned = $this->actingAs($this->admin)->getJson($url.'?filter[state]=assigned')
-        ->assertSuccessful()->json('items');
+        ->assertSuccessful()->json('data');
     expect($assigned)->toHaveCount(4);
 
     // `reserved` means an operator hold, and must not sweep up the panel's own reservations.
     $reserved = $this->actingAs($this->admin)->getJson($url.'?filter[state]=reserved')
-        ->assertSuccessful()->json('items');
+        ->assertSuccessful()->json('data');
     expect($reserved)->toHaveCount(2)
         ->and(collect($reserved)->pluck('ip')->sort()->values()->all())
         ->toBe(['192.0.2.2', '192.0.2.3']);
 
     $system = $this->actingAs($this->admin)->getJson($url.'?filter[state]=system')
-        ->assertSuccessful()->json('items');
+        ->assertSuccessful()->json('data');
     expect($system)->toHaveCount(3);
 });
 
@@ -179,7 +179,7 @@ it('accepts several states at once, the way a faceted filter sends them', functi
     $items = $this->actingAs($this->admin)
         ->getJson(addressIndexUrl($this->block).'?filter[state][]=available&filter[state][]=assigned')
         ->assertSuccessful()
-        ->json('items');
+        ->json('data');
 
     expect($items)->toHaveCount(9);
 });
@@ -188,7 +188,7 @@ it('matches nothing for a state token it does not know', function () {
     $items = $this->actingAs($this->admin)
         ->getJson(addressIndexUrl($this->block).'?filter[state]=bogus')
         ->assertSuccessful()
-        ->json('items');
+        ->json('data');
 
     expect($items)->toBeEmpty();
 });
@@ -197,7 +197,7 @@ it('searches addresses by a partial ip, not just an exact one', function () {
     $items = $this->actingAs($this->admin)
         ->getJson(addressIndexUrl($this->block).'?filter[ip]=.8')
         ->assertSuccessful()
-        ->json('items');
+        ->json('data');
 
     expect(collect($items)->pluck('ip')->sort()->values()->all())
         ->toBe(['192.0.2.88', '192.0.2.89']);

@@ -123,10 +123,10 @@ test.describe('with motion', () => {
         test('a confirmation is never an empty card while it closes', async ({
             page,
         }) => {
-            const { items } = await (
+            const { data } = await (
                 await page.request.get('/api/client/servers')
             ).json()
-            const { uuid } = items.find(
+            const { uuid } = data.find(
                 (item: { name: string }) => item.name === LIMITS_SERVER
             )
             await page.route(`**/api/client/servers/${uuid}/state`, route =>

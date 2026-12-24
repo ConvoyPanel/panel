@@ -103,10 +103,7 @@ test('adding a block to a pool updates its count', async ({ page }) => {
         `/api/admin/address-block-groups?filter[*]=${encodeURIComponent(name)}`
     )
     expect(search.ok()).toBe(true)
-    const { items } = await search.json()
-    const pools: { id: number; name: string }[] = Array.isArray(items)
-        ? items
-        : items.data
+    const pools: { id: number; name: string }[] = (await search.json()).data
     for (const leftover of pools.filter(pool => pool.name === name)) {
         await api(page).delete(`/api/admin/address-block-groups/${leftover.id}`)
     }
@@ -155,7 +152,7 @@ test('a dialog opened before an empty list has loaded stays open', async ({
             await asked
             await route.fulfill({
                 json: {
-                    items: [],
+                    data: [],
                     pagination: {
                         total: 0,
                         count: 0,

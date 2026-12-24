@@ -5,8 +5,8 @@ import { useModal } from '@/hooks/create-modal-store.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Mutator } from '@/types/query.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { AxiosError } from 'axios'
 
 import { Button } from '@/components/ui/Button'
 import {
@@ -53,14 +53,8 @@ const DeleteAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             toast.add({ title: t`Block deleted`, type: 'success' })
             close()
         } catch (e) {
-            // A 403 carries the policy's reason, such as addresses still
-            // assigned to servers.
-            const message =
-                e instanceof AxiosError && e.response?.status === 403
-                    ? e.response.data.message
-                    : undefined
             toast.add({
-                title: message || t`Couldn't delete the block`,
+                title: getApiErrorMessage(e, t`Couldn't delete the block`),
                 type: 'error',
             })
             throw e

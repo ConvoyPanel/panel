@@ -2,7 +2,6 @@
 
 namespace App\Data\Server;
 
-use App\Support\OpenApi\Unwrapped;
 use Illuminate\Support\Collection;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
@@ -17,7 +16,6 @@ class RebuildPreviewData extends Data
          *
          * @var DataCollection<int, ErasedDiskData>
          */
-        #[Unwrapped]
         #[LiteralTypeScriptType('App.Data.Server.ErasedDiskData[]')]
         public DataCollection $erasedDisks,
     ) {}
@@ -28,6 +26,6 @@ class RebuildPreviewData extends Data
         return new self(ErasedDiskData::collect(
             $disks->sortByDesc('isPrimary')->values()->all(),
             DataCollection::class,
-        )->withoutWrapping());
+        ));
     }
 }

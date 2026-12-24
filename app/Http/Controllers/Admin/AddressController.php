@@ -315,7 +315,7 @@ class AddressController
     /** The block's address space as a grid, drawn whole or, for a large block, a part at a time. */
     public function map(AddressMapRequest $request, AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock, AddressMapService $map)
     {
-        return $map->read($addressBlock, $request->validated('at'), $request->validated('find'))->toArray();
+        return $map->read($addressBlock, $request->validated('at'), $request->validated('find'));
     }
 
     /**

@@ -29,7 +29,7 @@ it('describes the application api', function () {
 
     // Lists carry their item type.
     $list = $spec['paths']['/servers']['get']['responses']['200']['content']['application/json']['schema'];
-    expect($list['properties']['items']['items']['$ref'])->toBe('#/components/schemas/ServerData');
+    expect($list['properties']['data']['items']['$ref'])->toBe('#/components/schemas/ServerData');
 
     // The body of every write is read from its form request, including the ones whose rules
     // need the bound model.

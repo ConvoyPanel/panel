@@ -7,8 +7,9 @@ export type Route<TMethod extends Method = Method> = {
     method: TMethod
 }
 
+/** A page of a list. The panel's own code holds one as `PaginatedResult`. */
 export type PaginatedResponse<T> = {
-    items: T[]
+    data: T[]
     pagination: App.Data.PaginationMeta
 }
 

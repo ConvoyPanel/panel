@@ -1,13 +1,15 @@
 import type { Page } from '@playwright/test'
 
-import { getItems } from './api'
+import { getData } from './api'
 import { LIMITS_SERVER } from './users'
 
 /** The plain user's server. Signed in as them, its pages are a customer's. */
 export const customerServer = async (
     page: Page
 ): Promise<{ uuid: string; uuidShort: string; name: string }> => {
-    const servers = await getItems(page, '/api/client/servers')
+    const servers = await getData<
+        { uuid: string; uuidShort: string; name: string }[]
+    >(page, '/api/client/servers')
     const server = servers.find(item => item.name === LIMITS_SERVER)
     if (!server) throw new Error(`No ${LIMITS_SERVER}; did the seeder run?`)
 

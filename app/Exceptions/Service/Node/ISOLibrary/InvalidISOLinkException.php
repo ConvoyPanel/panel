@@ -3,9 +3,9 @@
 namespace App\Exceptions\Service\Node\ISOLibrary;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
-class InvalidISOLinkException extends BadRequestHttpException implements HasErrorCode
+class InvalidISOLinkException extends UnprocessableEntityHttpException implements HasErrorCode
 {
     public function __construct()
     {

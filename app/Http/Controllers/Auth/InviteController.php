@@ -203,7 +203,7 @@ class InviteController
         AccountSuspension::ensure($invite->user, 'password');
 
         if ($invite->user->hasEnabledSecondFactor()) {
-            throw RefusedException::forbidden(
+            throw RefusedException::conflict(
                 'second_factor_already_set',
                 __('This account already has two-factor authentication. Set a password instead.'),
             );

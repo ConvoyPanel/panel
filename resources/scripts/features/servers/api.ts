@@ -24,7 +24,7 @@ const buildListParams = (params: ServerListParams = {}) => ({
 const toPaginatedResult = <T>(
     res: PaginatedResponse<T>
 ): PaginatedResult<T> => ({
-    items: res.items,
+    items: res.data,
     pagination: res.pagination,
 })
 

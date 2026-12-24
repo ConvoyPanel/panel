@@ -42,7 +42,7 @@ class NodeConnectivityService
                 $this->agentToPanel($node),
                 $this->panelToAgent($node),
                 $this->console($node, $relay),
-            ], DataCollection::class)->withoutWrapping(),
+            ], DataCollection::class),
             relayId: $relay?->id,
             relayName: $relay?->name,
             relayIsDefault: $relay !== null && $node->relay_id === null,

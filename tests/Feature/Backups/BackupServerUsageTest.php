@@ -126,8 +126,8 @@ it('is what the list of backups shows and sorts by', function () {
     $response = $this->actingAs($this->server->user)
         ->getJson("/api/client/servers/{$this->server->uuid}/backups?sort=size")
         ->assertOk()
-        ->assertJsonPath('backupSize', 53 * 1024 ** 3);
+        ->assertJsonPath('meta.backup_size', 53 * 1024 ** 3);
 
-    expect($response->json('items.*.name'))->toBe(['second', 'first', 'unknown'])
-        ->and($response->json('items.*.addedSize'))->toBe([1024 ** 3, 12 * 1024 ** 3, null]);
+    expect($response->json('data.*.name'))->toBe(['second', 'first', 'unknown'])
+        ->and($response->json('data.*.addedSize'))->toBe([1024 ** 3, 12 * 1024 ** 3, null]);
 });

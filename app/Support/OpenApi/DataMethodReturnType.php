@@ -64,7 +64,6 @@ class DataMethodReturnType implements MethodReturnTypeExtension, StaticMethodRet
 
         if ($instance->name === DataCollection::class) {
             return match ($event->getName()) {
-                'withoutWrapping' => new ArrayType($instance->templateTypes[1]),
                 'include', 'exclude', 'only', 'except' => $instance,
                 default => null,
             };

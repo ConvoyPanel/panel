@@ -11,11 +11,13 @@ use App\Data\Node\NetworkInterfaceData;
 use App\Data\PaginationMeta;
 use App\Data\Server\ServerData;
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\AddressBlockGroups\AddressBlockGroupRequest;
 use App\Http\Requests\Admin\AddressBlockGroups\AttachNodeRequest;
 use App\Http\Requests\Admin\AddressBlockGroups\DetachNodeRequest;
 use App\Http\Requests\Admin\AddressBlockGroups\StoreAddressBlockGroupRequest;
+use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersAddressBlockGroupWildcard;
@@ -33,7 +35,6 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
 use Throwable;
@@ -208,9 +209,16 @@ class AddressBlockGroupController
 
     public function destroy(AddressBlockGroup $addressBlockGroup): Response
     {
-        Gate::authorize('delete', $addressBlockGroup);
+        $isInUse = Address::query()
+            ->whereNotNull('server_id')
+            ->whereIn('address_block_id', $addressBlockGroup->addressBlocks()->select('id'))
+            ->exists();
 
-        $addressBlockGroup->refuseIfNatPool('address_block_group', __('Delete the NAT network to remove it.'));
+        if ($isInUse) {
+            throw RefusedException::conflict('address_pool_in_use', __("This pool can't be deleted while servers use its addresses."));
+        }
+
+        $addressBlockGroup->refuseIfNatPool(__('Delete the NAT network to remove it.'));
 
         $name = $addressBlockGroup->name;
 
@@ -291,7 +299,7 @@ class AddressBlockGroupController
 
         $this->recordAttached($addressBlockGroup, $request->integer('network_interface_id'), $vlanTag);
 
-        return response()->json([], 201);
+        return response()->noContent();
     }
 
     private function recordAttached(AddressBlockGroup $pool, int $interfaceId, ?int $vlanTag): void
@@ -308,6 +316,8 @@ class AddressBlockGroupController
 
     public function detachNode(DetachNodeRequest $request, AddressBlockGroup $addressBlockGroup, Node $node): Response
     {
+        $addressBlockGroup->refuseIfNatPool(__('Delete the NAT network to remove it.'));
+
         // One bridge when the request names it, otherwise every bridge on the node.
         $one = $request->has('network_interface_id');
         $interfaces = $node->networkInterfaces()

@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 
-import { getItems } from './support/api'
+import { getData } from './support/api'
 import { LIMITS_SERVER, storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -17,7 +17,7 @@ const openServer = async (page: Page, patch: Record<string, unknown>) => {
         }
     )
 
-    const [server] = await getItems(
+    const [server] = await getData(
         page,
         `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
     )
@@ -109,7 +109,7 @@ test('an import without a node leads to adding one', async ({ page }) => {
         route =>
             route.fulfill({
                 json: {
-                    items: [],
+                    data: [],
                     pagination: {
                         total: 0,
                         count: 0,

@@ -73,7 +73,7 @@ it('says for each server whether its node has a storage for backups', function (
         $node->storages()->attach(Storage::factory()->create(['pve_content' => $contents]));
     }
 
-    $rows = $this->actingAs(admin())->getJson('/api/admin/servers')->assertOk()->json('items');
+    $rows = $this->actingAs(admin())->getJson('/api/admin/servers')->assertOk()->json('data');
 
     expect(collect($rows)->groupBy('name')->map(fn ($servers) => $servers->pluck('hasBackupStorage')->all())->all())
         ->toEqualCanonicalizing(['node-0' => [true, true], 'node-1' => [false, false]]);

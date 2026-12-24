@@ -61,7 +61,7 @@ export const getEnrollmentKeys = async (): Promise<PaginatedEnrollmentKeys> => {
         { params: { per_page: 100 } }
     )
 
-    return { items: response.items, pagination: response.pagination }
+    return { items: response.data, pagination: response.pagination }
 }
 
 export const enrollmentKeyQueries = {
@@ -147,7 +147,7 @@ export const getRelays = async (
         { params: withQueryBuilderParams(params) }
     )
 
-    return { items: response.items, pagination: response.pagination }
+    return { items: response.data, pagination: response.pagination }
 }
 
 export const relayQueries = {

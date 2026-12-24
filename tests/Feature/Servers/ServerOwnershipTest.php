@@ -98,13 +98,13 @@ it('starts the new owner\'s activity feed at the change', function () {
     $this->actingAs($this->newOwner)
         ->getJson("/api/client/servers/{$this->server->uuid}/audit-logs")
         ->assertSuccessful()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.actor.label', $this->newOwner->name);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.actor.label', $this->newOwner->name);
 
     // Staff still see the whole history, the owner change included.
     $this->actingAs(admin())
         ->getJson("/api/client/servers/{$this->server->uuid}/audit-logs")
         ->assertSuccessful()
-        ->assertJsonCount(4, 'items')
+        ->assertJsonCount(4, 'data')
         ->assertJsonFragment(['event' => AuditEvent::ADMIN_SERVER_OWNER_CHANGED->value]);
 });

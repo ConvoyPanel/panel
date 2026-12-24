@@ -84,7 +84,7 @@ class AdminRoleController
     public function destroy(DeleteAdminRoleRequest $request, AdminRole $adminRole)
     {
         if ($adminRole->is_system) {
-            throw RefusedException::badRequest('role_built_in', __('A built-in role cannot be deleted.'));
+            throw RefusedException::conflict('role_built_in', __('A built-in role cannot be deleted.'));
         }
 
         $adminRole->loadCount('users');
@@ -92,7 +92,7 @@ class AdminRoleController
         // Deleting a role in use would silently strip admin access from everyone holding it. The
         // operator reassigns them first, deliberately.
         if ($adminRole->users_count > 0) {
-            throw RefusedException::badRequest(
+            throw RefusedException::conflict(
                 'role_in_use',
                 __('This role cannot be deleted while accounts are assigned to it.'),
             );

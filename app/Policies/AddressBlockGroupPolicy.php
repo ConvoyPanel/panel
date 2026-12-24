@@ -28,19 +28,4 @@ class AddressBlockGroupPolicy
             ? $this->allow()
             : $this->deny(__('Your role cannot change address pools.'));
     }
-
-    public function delete(User|SystemActor $user, AddressBlockGroup $addressBlockGroup): Response
-    {
-        $isInUse = $addressBlockGroup->addressBlocks()
-            ->whereHas('addresses', function ($query) {
-                $query->whereNotNull('server_id');
-            })
-            ->exists();
-
-        if ($isInUse) {
-            return $this->deny(__("This pool can't be deleted while servers use its addresses."));
-        }
-
-        return $this->allow();
-    }
 }

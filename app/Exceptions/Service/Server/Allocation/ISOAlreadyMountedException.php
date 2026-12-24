@@ -3,9 +3,9 @@
 namespace App\Exceptions\Service\Server\Allocation;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
-class ISOAlreadyMountedException extends BadRequestHttpException implements HasErrorCode
+class ISOAlreadyMountedException extends ConflictHttpException implements HasErrorCode
 {
     public function __construct()
     {

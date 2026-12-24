@@ -11,11 +11,11 @@ beforeEach(function () {
     $this->address = fn () => $this->actingAs($this->owner)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->json('items.0.address');
+        ->json('data.0.address');
     $this->all = fn () => $this->actingAs(User::factory()->create(['is_root_admin' => true]))
         ->getJson('/api/admin/servers')
         ->assertOk()
-        ->json('items.0.addresses');
+        ->json('data.0.addresses');
     $this->forward = fn (array $forward) => PortForward::create([
         'server_id' => $this->server->id,
         'protocol' => 'tcp',
@@ -101,7 +101,7 @@ it('gives staff every address, the one from the customer\'s list first', functio
     $this->actingAs($this->owner)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonMissingPath('items.0.addresses');
+        ->assertJsonMissingPath('data.0.addresses');
 });
 
 it('lists the port forwards that work, the one to sign in through first', function () {

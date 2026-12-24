@@ -98,7 +98,7 @@ export const getWebhooks = async (
         params: withQueryBuilderParams(params),
     })
 
-    return { items: res.items, pagination: res.pagination }
+    return { items: res.data, pagination: res.pagination }
 }
 
 const getWebhook = async (uuid: string): Promise<Webhook> =>
@@ -113,7 +113,7 @@ const getWebhookDeliveries = async (
         { params: withQueryBuilderParams(params) }
     )
 
-    return { items: res.items, pagination: res.pagination }
+    return { items: res.data, pagination: res.pagination }
 }
 
 /** Creates a webhook and returns it with its signing secret, shown only this once. */

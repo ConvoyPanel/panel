@@ -193,12 +193,13 @@ it('answers what the reference says when something is created', function () {
         'POST /users/{user}/generate-sso-token' => ["/users/{$this->owner->id}/generate-sso-token", []],
         'POST /address-block-groups' => ['/address-block-groups', ['name' => 'Pool']],
         'POST /firewall-policies' => ['/firewall-policies', [
-            'name' => 'No mail', 'applies_to_all_nodes' => true, 'node_tags' => [], 'server_tags' => [], 'rules' => [],
+            'name' => 'No mail', 'applies_to_all_nodes' => true, 'node_tags' => [], 'server_tags' => [],
+            'rules' => [['direction' => 'out', 'action' => 'DROP', 'protocol' => 'tcp', 'destination_port' => '25']],
         ]],
     ];
 
     foreach ($requests as $operation => [$url, $body]) {
-        expect($document->problems($operation, $this->postJson('/api/application'.$url, $body)))->toBe([], $operation);
+        expect($document->problems($operation, $this->postJson('/api/application'.$url, $body)->assertSuccessful()))->toBe([], $operation);
     }
 
     // Without a password the answer also has the invite.

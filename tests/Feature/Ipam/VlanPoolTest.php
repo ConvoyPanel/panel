@@ -28,7 +28,7 @@ beforeEach(function () {
 
     $attach = fn (AddressBlockGroup $pool, ?int $tag) => $this->actingAs($this->admin)
         ->postJson("/api/admin/address-block-groups/{$pool->id}/nodes", ['network_interface_id' => $this->bridge->id, 'vlan_tag' => $tag])
-        ->assertCreated();
+        ->assertNoContent();
 
     $attach($this->vlan10, 10);
     $attach($this->vlan20, 20);
@@ -74,14 +74,14 @@ it('lists only the addresses a server on that VLAN can take', function () {
     $this->actingAs($this->admin)
         ->getJson("/api/admin/nodes/{$this->node->id}/addresses?filter[network_interface_id]={$this->bridge->id}&filter[vlan_tag]=20")
         ->assertOk()
-        ->assertJsonPath('items.*.ip', ['10.20.0.3']);
+        ->assertJsonPath('data.*.ip', ['10.20.0.3']);
 });
 
 it('says which VLAN a pool is kept to, and keeps a VLAN off a bridge that isn\'t VLAN-aware', function () {
     $this->actingAs($this->admin)
         ->getJson("/api/admin/address-block-groups/{$this->vlan10->id}/nodes")
         ->assertOk()
-        ->assertJsonPath('items.0.poolVlanTag', 10);
+        ->assertJsonPath('data.0.poolVlanTag', 10);
 
     $plain = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr1']);
 

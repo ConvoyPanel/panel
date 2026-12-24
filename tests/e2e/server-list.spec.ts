@@ -20,7 +20,7 @@ test('a server that is installing turns Running by itself', async ({
                 response,
                 json: {
                     ...body,
-                    items: body.items.map((server: { name: string }) =>
+                    data: body.data.map((server: { name: string }) =>
                         server.name === LIMITS_SERVER
                             ? { ...server, lifecycle, powerState: 'running' }
                             : { ...server, lifecycle: 'ready' }
@@ -51,13 +51,13 @@ const withAddresses = (page: Page, ...lists: object[][]) =>
 
             const response = await route.fetch()
             const body = await response.json()
-            const [server] = body.items
+            const [server] = body.data
 
             await route.fulfill({
                 response,
                 json: {
                     ...body,
-                    items: lists.map((addresses, index) => ({
+                    data: lists.map((addresses, index) => ({
                         ...server,
                         id: server.id + index,
                         uuid: crypto.randomUUID(),
@@ -210,7 +210,7 @@ test.describe('as the owner', () => {
             async route => {
                 const response = await route.fetch()
                 const body = await response.json()
-                const items = body.items.map((server: { name: string }) => ({
+                const data = body.data.map((server: { name: string }) => ({
                     ...server,
                     ...(server.name === LIMITS_SERVER && {
                         cpu: 1,
@@ -219,7 +219,7 @@ test.describe('as the owner', () => {
                     }),
                 }))
 
-                await route.fulfill({ response, json: { ...body, items } })
+                await route.fulfill({ response, json: { ...body, data } })
             }
         )
         await page.goto('/')

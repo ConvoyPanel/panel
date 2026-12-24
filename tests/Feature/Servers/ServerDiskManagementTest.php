@@ -25,9 +25,9 @@ it('lists a server\'s disks ordered by index', function () {
     $this->actingAs(admin())
         ->getJson("/api/admin/servers/{$server->uuid}/disks")
         ->assertOk()
-        ->assertJsonCount(2)
-        ->assertJsonPath('0.isPrimary', true)
-        ->assertJsonPath('1.isPrimary', false);
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.isPrimary', true)
+        ->assertJsonPath('data.1.isPrimary', false);
 });
 
 it('fills in the primary disk\'s slot from the guest for a server built before it was recorded', function () {
@@ -39,7 +39,7 @@ it('fills in the primary disk\'s slot from the guest for a server built before i
     $this->actingAs(admin())
         ->getJson("/api/admin/servers/{$server->uuid}/disks")
         ->assertOk()
-        ->assertJsonPath('0.interface', 'sata0');
+        ->assertJsonPath('data.0.interface', 'sata0');
 
     // Kept, so the next read doesn't ask the node again.
     $this->actingAs(admin())->getJson("/api/admin/servers/{$server->uuid}/disks")->assertOk();
@@ -54,7 +54,7 @@ it('leaves the primary disk\'s slot empty on a server with no operating system y
     $this->actingAs(admin())
         ->getJson("/api/admin/servers/{$server->uuid}/disks")
         ->assertOk()
-        ->assertJsonPath('0.interface', null);
+        ->assertJsonPath('data.0.interface', null);
 });
 
 it('adds a secondary disk and allocates it on Proxmox', function () {
@@ -136,7 +136,7 @@ it('rejects shrinking a disk', function () {
         ->patchJson("/api/admin/servers/{$server->uuid}/disks/{$disk->id}", [
             'size' => 10 * BYTES_PER_GIB,
         ])
-        ->assertStatus(400)
+        ->assertUnprocessable()
         ->assertJsonPath('code', 'cannot_shrink_disk');
 });
 
@@ -153,7 +153,7 @@ it('rejects resizing the primary disk', function () {
         ->patchJson("/api/admin/servers/{$server->uuid}/disks/{$disk->id}", [
             'size' => 40 * BYTES_PER_GIB,
         ])
-        ->assertStatus(400)
+        ->assertConflict()
         ->assertJsonPath('code', 'cannot_modify_primary_disk');
 });
 
@@ -224,7 +224,7 @@ it('rejects removing the primary disk', function () {
 
     $this->actingAs(admin())
         ->deleteJson("/api/admin/servers/{$server->uuid}/disks/{$disk->id}")
-        ->assertStatus(400)
+        ->assertConflict()
         ->assertJsonPath('code', 'cannot_modify_primary_disk');
 
     expect(ServerDisk::find($disk->id))->not->toBeNull();

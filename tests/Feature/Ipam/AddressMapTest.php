@@ -39,7 +39,7 @@ it('returns one cell per unit, in address order', function () {
     $map = $this->actingAs($this->admin)
         ->getJson(addressMapUrl($block))
         ->assertSuccessful()
-        ->json();
+        ->json('data');
 
     expect($map['window'])->toBeNull()
         ->and($map['match'])->toBeNull()
@@ -67,7 +67,7 @@ it('places an address by its address, not by its row order', function () {
     $map = $this->actingAs($this->admin)
         ->getJson(addressMapUrl($block))
         ->assertSuccessful()
-        ->json();
+        ->json('data');
 
     expect($map['units'][200]['ip'])->toBe('192.0.2.200')
         ->and($map['units'][200]['state'])->toBe('available')
@@ -97,7 +97,7 @@ it('names the server on an assigned cell', function () {
     $unit = $this->actingAs($this->admin)
         ->getJson(addressMapUrl($block))
         ->assertSuccessful()
-        ->json('units.42');
+        ->json('data.units.42');
 
     expect($unit['state'])->toBe('assigned')
         ->and($unit['serverName'])->toBe('web-fra-01');
@@ -123,7 +123,7 @@ function readMap(AddressBlock $block, array $query = []): TestResponse
 it('draws an on-demand block a part at a time, with addresses that have no row as free', function () {
     $block = onDemandMapBlock($this->group);
 
-    $map = readMap($block)->assertSuccessful()->json();
+    $map = readMap($block)->assertSuccessful()->json('data');
 
     expect($map['units'])->toHaveCount(256)
         ->and($map['units'][0])->toMatchArray(['ip' => '2001:db8::', 'state' => 'system', 'addressId' => null])
@@ -141,7 +141,7 @@ it('moves through a large block', function () {
     Address::factory()->for($block)->create(['ip' => '2001:db8::2', 'state' => AddressState::Reserved]);
     Address::factory()->for($block)->create(['ip' => '2001:db8::5010', 'state' => AddressState::Reserved, 'note' => 'Routers']);
 
-    $map = readMap($block, ['at' => '2001:db8::50ab'])->assertSuccessful()->json();
+    $map = readMap($block, ['at' => '2001:db8::50ab'])->assertSuccessful()->json('data');
 
     expect($map['units'][0]['ip'])->toBe('2001:db8::5000')
         ->and($map['units'][16])->toMatchArray(['ip' => '2001:db8::5010', 'state' => 'reserved', 'note' => 'Routers'])
@@ -152,7 +152,7 @@ it('moves through a large block', function () {
         ])
         ->and($map['nextFree'])->toBe('2001:db8::3');
 
-    expect(readMap($block, ['at' => '2001:db8::ffff:ffff:ffff:ffff'])->json('window.next'))->toBeNull();
+    expect(readMap($block, ['at' => '2001:db8::ffff:ffff:ffff:ffff'])->json('data.window.next'))->toBeNull();
     readMap($block, ['at' => '2001:db9::'])->assertJsonValidationErrors('at');
 });
 
@@ -160,7 +160,7 @@ it('draws a block that hands out /64s', function (int $from) {
     $block = onDemandMapBlock($this->group, ['prefix_length_from' => $from, 'prefix_length_to' => 64]);
     Address::factory()->for($block)->create(['ip' => '2001:db8:0:5::', 'state' => AddressState::Reserved]);
 
-    $map = readMap($block, ['find' => '102'])->assertSuccessful()->json();
+    $map = readMap($block, ['find' => '102'])->assertSuccessful()->json('data');
 
     expect($map['match'][0]['ip'])->toBe('2001:db8:0:102::')
         ->and($map['units'][0]['ip'])->toBe('2001:db8:0:100::')
@@ -173,7 +173,7 @@ it('draws a block that hands out /64s', function (int $from) {
 it('draws a /16 a part at a time', function () {
     $block = mapTestBlock($this->group, ['base_ip' => '10.0.0.0', 'gateway' => null, 'prefix_length_from' => 16]);
 
-    $map = readMap($block, ['at' => '10.0.3.7'])->assertSuccessful()->json();
+    $map = readMap($block, ['at' => '10.0.3.7'])->assertSuccessful()->json('data');
 
     expect($map['units'])->toHaveCount(256)
         ->and($map['units'][0])->toMatchArray(['ip' => '10.0.3.0', 'state' => 'ungenerated'])
@@ -188,7 +188,7 @@ it('finds addresses by address, range, server and note', function (string $find,
         Address::factory()->for($block)->create(['ip' => $ip, 'state' => AddressState::Reserved, 'note' => 'Acme Corp']);
     }
 
-    $map = readMap($block, ['find' => $find])->assertSuccessful()->json();
+    $map = readMap($block, ['find' => $find])->assertSuccessful()->json('data');
 
     expect(array_column($map['match'], 'ip'))->toBe($expected)
         // The part that holds the first of them.
@@ -206,8 +206,8 @@ it('finds addresses by address, range, server and note', function (string $find,
 it('finds an IPv4 address by its last octets', function () {
     $block = mapTestBlock($this->group);
 
-    expect(array_column(readMap($block, ['find' => '.50'])->json('match'), 'ip'))->toBe(['192.0.2.50'])
-        ->and(array_column(readMap($block, ['find' => '50-52'])->json('match'), 'ip'))->toBe(['192.0.2.50', '192.0.2.51', '192.0.2.52']);
+    expect(array_column(readMap($block, ['find' => '.50'])->json('data.match'), 'ip'))->toBe(['192.0.2.50'])
+        ->and(array_column(readMap($block, ['find' => '50-52'])->json('data.match'), 'ip'))->toBe(['192.0.2.50', '192.0.2.51', '192.0.2.52']);
 });
 
 it('says why a search found nothing', function (string $find, string $message) {
@@ -233,7 +233,7 @@ it('draws a block that delegates sub-blocks, one cell per delegated prefix', fun
     $map = $this->actingAs($this->admin)
         ->getJson(addressMapUrl($block))
         ->assertSuccessful()
-        ->json();
+        ->json('data');
 
     expect($map['units'])->toHaveCount(16)
         ->and($map['units'][0]['ip'])->toBe('192.0.2.0')
@@ -253,7 +253,7 @@ it('gives an ungenerated sub-block its own prefix, not the parent\'s', function 
     $units = $this->actingAs($this->admin)
         ->getJson(addressMapUrl($block))
         ->assertSuccessful()
-        ->json('units');
+        ->json('data.units');
 
     expect($units)->toHaveCount(16)
         ->and(collect($units)->pluck('state')->unique()->all())->toBe(['ungenerated'])
@@ -273,7 +273,7 @@ it('addresses an ungenerated v6 unit without overflowing an int', function () {
     $units = $this->actingAs($this->admin)
         ->getJson(addressMapUrl($block))
         ->assertSuccessful()
-        ->json('units');
+        ->json('data.units');
 
     expect($units)->toHaveCount(256)
         ->and($units[0]['ip'])->toBe('2001:db8::')

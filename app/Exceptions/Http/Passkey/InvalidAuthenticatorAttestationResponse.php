@@ -3,10 +3,10 @@
 namespace App\Exceptions\Http\Passkey;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Throwable;
 
-class InvalidAuthenticatorAttestationResponse extends BadRequestHttpException implements HasErrorCode
+class InvalidAuthenticatorAttestationResponse extends UnprocessableEntityHttpException implements HasErrorCode
 {
     public function __construct(Throwable $exception)
     {

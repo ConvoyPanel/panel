@@ -26,8 +26,8 @@ it('returns cached guest power state in the admin server list', function () {
     $this->actingAs($admin)
         ->getJson('/api/admin/servers')
         ->assertOk()
-        ->assertJsonPath('items.0.id', $server->id)
-        ->assertJsonPath('items.0.powerState', PowerState::RUNNING->value);
+        ->assertJsonPath('data.0.id', $server->id)
+        ->assertJsonPath('data.0.powerState', PowerState::RUNNING->value);
 });
 
 it('names each server\'s owner in the admin server list only', function () {
@@ -37,14 +37,14 @@ it('names each server\'s owner in the admin server list only', function () {
     $this->actingAs($admin)
         ->getJson('/api/admin/servers')
         ->assertOk()
-        ->assertJsonPath('items.0.id', $server->id)
-        ->assertJsonPath('items.0.owner.id', $owner->id)
-        ->assertJsonPath('items.0.owner.name', $owner->name);
+        ->assertJsonPath('data.0.id', $server->id)
+        ->assertJsonPath('data.0.owner.id', $owner->id)
+        ->assertJsonPath('data.0.owner.name', $owner->name);
 
     $this->actingAs($owner)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonMissingPath('items.0.owner');
+        ->assertJsonMissingPath('data.0.owner');
 });
 
 it('names each server\'s image in the server lists', function () {
@@ -56,13 +56,13 @@ it('names each server\'s image in the server lists', function () {
     $this->actingAs($admin)
         ->getJson('/api/admin/servers')
         ->assertOk()
-        ->assertJsonPath('items.0.image.uuid', $image->uuid)
-        ->assertJsonPath('items.0.image.name', $image->name);
+        ->assertJsonPath('data.0.image.uuid', $image->uuid)
+        ->assertJsonPath('data.0.image.name', $image->name);
 
     $this->actingAs($owner)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonPath('items.0.image.uuid', $image->uuid);
+        ->assertJsonPath('data.0.image.uuid', $image->uuid);
 });
 
 it('sends the server\'s image and its logo on the server\'s own page', function () {
@@ -436,7 +436,7 @@ it('filters the admin server list by status', function () {
 
     $admin = User::factory()->create(['is_root_admin' => true]);
     $ids = fn (string $query) => collect(
-        $this->actingAs($admin)->getJson('/api/admin/servers?'.$query)->assertOk()->json('items'),
+        $this->actingAs($admin)->getJson('/api/admin/servers?'.$query)->assertOk()->json('data'),
     )->pluck('id')->sort()->values()->all();
 
     expect($ids('filter[status]=failed'))->toBe([$failed->id])

@@ -15,7 +15,6 @@ use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ConnectAddressService;
 use App\Services\Servers\OveragePenaltyResolver;
-use App\Support\OpenApi\Unwrapped;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
@@ -119,7 +118,6 @@ class ServerData extends Data
          *
          * @var DataCollection<int, PendingChangeData>
          */
-        #[Unwrapped]
         public DataCollection $pendingChanges,
         public ?int $vlanTag,
         public CarbonImmutable $createdAt,
@@ -179,7 +177,6 @@ class ServerData extends Data
          * caller loaded `addresses`.
          */
         #[DataCollectionOf(ConnectAddressData::class)]
-        #[Unwrapped]
         public Lazy|DataCollection|null $addresses = null,
     ) {}
 
@@ -264,7 +261,7 @@ class ServerData extends Data
                 fn () => ConnectAddressData::collect(
                     app(ConnectAddressService::class)->all($server),
                     DataCollection::class,
-                )->withoutWrapping(),
+                ),
             ),
         );
     }

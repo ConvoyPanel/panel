@@ -39,7 +39,7 @@ class QueryBuilder extends SpatieQueryBuilder
         parent::__construct($subject, $request);
 
         if (TokenRequest::is($this->request) && ($unknown = array_diff(array_keys($this->request->query->all()), self::PARAMETERS)) !== []) {
-            throw new UnknownParameterException(array_values(array_map(strval(...), $unknown)));
+            throw UnknownParameterException::named(array_values(array_map(strval(...), $unknown)));
         }
     }
 

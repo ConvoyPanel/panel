@@ -62,9 +62,11 @@ class BackupController
         // page, so they are aggregated separately from the paginator.
         return [
             ...PaginationMeta::paginate($backups, BackupEloquentData::class),
-            'backupCount' => $server->backups()->nonFailed()->count(),
-            'backupSize' => $server->nonFailedBackupSize(),
-            'canCompress' => $server->backupStorage()?->compressesBackups() ?? true,
+            'meta' => [
+                'backup_count' => $server->backups()->nonFailed()->count(),
+                'backup_size' => $server->nonFailedBackupSize(),
+                'can_compress' => $server->backupStorage()?->compressesBackups() ?? true,
+            ],
         ];
     }
 

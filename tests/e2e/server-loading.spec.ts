@@ -57,10 +57,10 @@ const answers: [RegExp, unknown][] = [
 
 /** Opens a server page with every answer held back, each a little longer. */
 const openSlowly = async (page: Page, path: string) => {
-    const { items } = await (
+    const { data } = await (
         await page.request.get('/api/client/servers')
     ).json()
-    const server = items.find(
+    const server = data.find(
         (item: { name: string }) => item.name === LIMITS_SERVER
     )
 
@@ -162,10 +162,10 @@ for (const [name, path, title] of [
 test('another range keeps the old graphs until it has its own', async ({
     page,
 }) => {
-    const { items } = await (
+    const { data } = await (
         await page.request.get('/api/client/servers')
     ).json()
-    const { uuid } = items.find(
+    const { uuid } = data.find(
         (item: { name: string }) => item.name === LIMITS_SERVER
     )
 

@@ -239,7 +239,7 @@ test.describe('backups', () => {
         page.route(/\/api\/client\/servers\/[\w-]+\/backups(\?|$)/, route =>
             route.fulfill({
                 json: {
-                    items: [backup],
+                    data: [backup],
                     pagination: {
                         total: 1,
                         count: 1,
@@ -247,8 +247,7 @@ test.describe('backups', () => {
                         currentPage: 1,
                         totalPages: 1,
                     },
-                    backupCount: 1,
-                    backupSize: GIB,
+                    meta: { backup_count: 1, backup_size: GIB },
                 },
             })
         )

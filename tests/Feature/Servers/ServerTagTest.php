@@ -111,7 +111,7 @@ describe('one server', function () {
         $this->actingAs($this->owner)
             ->getJson("/api/client/servers/{$this->server->uuid}/audit-logs")
             ->assertOk()
-            ->assertJsonCount(0, 'items');
+            ->assertJsonCount(0, 'data');
     });
 
     it("never shows a server's tags to its owner", function () {
@@ -188,19 +188,19 @@ describe('several servers', function () {
 
         $line = $this->getJson('/api/admin/audit-logs?collapse_batches=1')
             ->assertOk()
-            ->assertJsonCount(1, 'items')
-            ->assertJsonPath('items.0.batchSize', 3)
-            ->assertJsonPath('items.0.actor.id', $admin->id)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.batchSize', 3)
+            ->assertJsonPath('data.0.actor.id', $admin->id)
             // Of the server that changed most.
-            ->assertJsonPath('items.0.properties', ['added' => ['nomail'], 'removed' => ['old']])
-            ->json('items.0');
+            ->assertJsonPath('data.0.properties', ['added' => ['nomail'], 'removed' => ['old']])
+            ->json('data.0');
 
         $this->getJson("/api/admin/audit-logs?filter[batch]={$line['batch']}")
-            ->assertJsonCount(3, 'items')
-            ->assertJsonPath('items.0.batchSize', null);
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.batchSize', null);
         // Asked about one server, its own entry shows.
         $this->getJson("/api/admin/audit-logs?collapse_batches=1&filter[subject_id]={$servers[1]->id}")
-            ->assertJsonCount(1, 'items');
+            ->assertJsonCount(1, 'data');
 
         expect($webhook->deliveries()->count())->toBe(0);
         Queue::assertPushed(SendBatchWebhooksJob::class, function (SendBatchWebhooksJob $job) {
@@ -251,11 +251,11 @@ it('lists the tags in use and filters servers by them', function () {
             ['tag' => 'nomail', 'serverCount' => 2],
         ]]);
 
-    $this->getJson('/api/admin/servers?filter[tags]=nomail')->assertOk()->assertJsonCount(2, 'items');
+    $this->getJson('/api/admin/servers?filter[tags]=nomail')->assertOk()->assertJsonCount(2, 'data');
     $this->getJson('/api/admin/servers?filter[tags]=nomail,managed')
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.uuid', $this->server->uuid);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.uuid', $this->server->uuid);
 });
 
 describe('the copy in Proxmox', function () {

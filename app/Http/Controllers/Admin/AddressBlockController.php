@@ -6,6 +6,7 @@ use App\Actions\Ipam\GenerateAddressesAction;
 use App\Data\Ipam\AddressBlockData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\AddressBlocks\MoveAddressBlockRequest;
 use App\Http\Requests\Admin\AddressBlocks\StoreAddressBlockRequest;
@@ -20,7 +21,6 @@ use App\Services\Addresses\AddressAllocationService;
 use App\Support\Api\QueryBuilder;
 use App\Support\IpAddress;
 use App\Support\PerPage;
-use Gate;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -171,9 +171,14 @@ class AddressBlockController
 
     public function destroy(AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock): Response
     {
-        Gate::authorize('delete', $addressBlock);
+        if ($addressBlock->addresses()->whereNotNull('server_id')->exists()) {
+            throw RefusedException::conflict(
+                'address_block_in_use',
+                __('This address block cannot be deleted because it contains IP addresses currently assigned to servers.'),
+            );
+        }
 
-        $addressBlockGroup->refuseIfNatPool('address_block', AddressBlockGroup::natBlocksFixed());
+        $addressBlockGroup->refuseIfNatPool(AddressBlockGroup::natBlocksFixed());
 
         $baseIp = $addressBlock->base_ip;
 

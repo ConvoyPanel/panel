@@ -50,7 +50,7 @@ class ConvoyBilling
             'email' => $email,
             'external_id' => $customerId,
         ], "customer-{$customerId}");
-        $invite = $answer['invite']['link'] ?? null;
+        $invite = $answer['meta']['invite']['link'] ?? null;
 
         return $answer['data'];
     }
@@ -162,7 +162,7 @@ class ConvoyBilling
             $answer = $this->request('GET', '/servers?'.http_build_query(['per_page' => 100, 'page' => $page, 'sort' => 'id']));
             $pages = $answer['pagination']['totalPages'];
 
-            foreach ($answer['items'] as $server) {
+            foreach ($answer['data'] as $server) {
                 if ($server['externalId'] !== null) {
                     yield $server['externalId'] => [
                         'used' => $server['bandwidthUsage'],
@@ -177,7 +177,7 @@ class ConvoyBilling
 
     private function first(string $path, array $filter): ?array
     {
-        return $this->request('GET', $path.'?'.http_build_query(['filter' => $filter]))['items'][0] ?? null;
+        return $this->request('GET', $path.'?'.http_build_query(['filter' => $filter]))['data'][0] ?? null;
     }
 
     /** Sends a request, and sends it again when it was lost or the panel says to try later. */

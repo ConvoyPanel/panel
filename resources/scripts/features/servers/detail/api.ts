@@ -166,31 +166,27 @@ export const rawDataToDeployment = (
 
     const data = raw.data
 
-    const steps: DeploymentStep[] = (data.steps?.data ?? data.steps ?? []).map(
-        (step: any) => ({
-            id: step.id,
-            name: step.name,
-            status: step.status,
-            // DeploymentStepData sends both of these; dropping them here is
-            // what kept `progressMode === 'determinate'` from ever being true,
-            // so the one step that reports real byte progress (clone) drew no
-            // bar at all. `sequence` is the step order the backend assigned.
-            progressMode: step.progressMode,
-            sequence: step.sequence,
-            progressCurrent: step.progressCurrent,
-            progressTotal: step.progressTotal,
-            startedAt: step.startedAt ? new Date(step.startedAt) : null,
-            completedAt: step.completedAt ? new Date(step.completedAt) : null,
-            errorCode: step.errorCode,
-            errorReason: step.errorReason,
-            errorMessage: step.errorMessage,
-            wait: step.wait
-                ? { ...step.wait, since: new Date(step.wait.since) }
-                : null,
-        })
-    )
-
-    const imageData = data.image?.data ?? data.image
+    const steps: DeploymentStep[] = (data.steps ?? []).map((step: any) => ({
+        id: step.id,
+        name: step.name,
+        status: step.status,
+        // DeploymentStepData sends both of these; dropping them here is
+        // what kept `progressMode === 'determinate'` from ever being true,
+        // so the one step that reports real byte progress (clone) drew no
+        // bar at all. `sequence` is the step order the backend assigned.
+        progressMode: step.progressMode,
+        sequence: step.sequence,
+        progressCurrent: step.progressCurrent,
+        progressTotal: step.progressTotal,
+        startedAt: step.startedAt ? new Date(step.startedAt) : null,
+        completedAt: step.completedAt ? new Date(step.completedAt) : null,
+        errorCode: step.errorCode,
+        errorReason: step.errorReason,
+        errorMessage: step.errorMessage,
+        wait: step.wait
+            ? { ...step.wait, since: new Date(step.wait.since) }
+            : null,
+    }))
 
     return {
         id: data.id,
@@ -204,7 +200,7 @@ export const rawDataToDeployment = (
         completedAt: data.completedAt ? new Date(data.completedAt) : null,
         isCancelable: data.isCancelable ?? false,
         isCanceling: data.isCanceling ?? false,
-        image: imageData ? (imageData as ImageDefinition) : undefined,
+        image: data.image ? (data.image as ImageDefinition) : undefined,
         steps,
         settings: data.settings ?? null,
         backupName: data.backupName ?? null,

@@ -25,9 +25,9 @@ it('returns the audit feed for a server the caller owns', function () {
     $this->actingAs($user)
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
-        ->assertJsonPath('items.0.event', 'server.power.sent')
-        ->assertJsonPath('items.0.actor.label', $user->name)
-        ->assertJsonPath('items.0.actor.type', 'user');
+        ->assertJsonPath('data.0.event', 'server.power.sent')
+        ->assertJsonPath('data.0.actor.label', $user->name)
+        ->assertJsonPath('data.0.actor.type', 'user');
 });
 
 it('hides admin-only events from the owner', function () {
@@ -38,8 +38,8 @@ it('hides admin-only events from the owner', function () {
     $this->actingAs($user)
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.event', 'server.power.sent');
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.event', 'server.power.sent');
 });
 
 it('masks the admin who acted on a customer server by default', function () {
@@ -53,10 +53,10 @@ it('masks the admin who acted on a customer server by default', function () {
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
         // The action is visible; the individual is not.
-        ->assertJsonPath('items.0.event', 'admin.server.suspended')
-        ->assertJsonPath('items.0.actor.type', 'staff')
-        ->assertJsonPath('items.0.actor.label', 'Staff')
-        ->assertJsonPath('items.0.actor.id', null);
+        ->assertJsonPath('data.0.event', 'admin.server.suspended')
+        ->assertJsonPath('data.0.actor.type', 'staff')
+        ->assertJsonPath('data.0.actor.label', 'Staff')
+        ->assertJsonPath('data.0.actor.id', null);
 });
 
 it('keeps the admin masked after they lose their role or their account', function () {
@@ -67,7 +67,7 @@ it('keeps the admin masked after they lose their role or their account', functio
     recordFor($server, AuditEvent::ADMIN_SERVER_SUSPENDED, $staff);
     $feed = fn () => $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
-        ->assertJsonPath('items.0.actor', ['type' => 'staff', 'label' => 'Staff', 'id' => null]);
+        ->assertJsonPath('data.0.actor', ['type' => 'staff', 'label' => 'Staff', 'id' => null]);
 
     $staff->forceFill(['admin_role_id' => null])->save();
     $feed();
@@ -87,8 +87,8 @@ it('names the admin once the operator turns identity reveal on', function () {
     $this->actingAs($user)
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
-        ->assertJsonPath('items.0.actor.type', 'user')
-        ->assertJsonPath('items.0.actor.label', 'Alex Staffer');
+        ->assertJsonPath('data.0.actor.type', 'user')
+        ->assertJsonPath('data.0.actor.label', 'Alex Staffer');
 });
 
 it('never masks anything from an admin viewer', function () {
@@ -102,7 +102,7 @@ it('never masks anything from an admin viewer', function () {
     $this->actingAs(admin())
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
-        ->assertJsonPath('items.0.actor.label', 'Alex Staffer');
+        ->assertJsonPath('data.0.actor.label', 'Alex Staffer');
 });
 
 it('shows a viewer their own address but not anyone else\'s', function () {
@@ -118,7 +118,7 @@ it('shows a viewer their own address but not anyone else\'s', function () {
     $items = collect($this->actingAs($user)
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
-        ->json('items'))
+        ->json('data'))
         ->keyBy('event');
 
     expect($items['server.power.sent']['ip'])->toBe('198.51.100.7')
@@ -135,7 +135,7 @@ it('keeps one server\'s feed out of another\'s', function () {
     $this->actingAs($user)
         ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
-        ->assertJsonCount(1, 'items');
+        ->assertJsonCount(1, 'data');
 });
 
 it('serves the panel-wide feed to admins, filterable by area', function () {
@@ -148,14 +148,14 @@ it('serves the panel-wide feed to admins, filterable by area', function () {
     $this->actingAs($staff)
         ->getJson('/api/admin/audit-logs')
         ->assertSuccessful()
-        ->assertJsonCount(2, 'items');
+        ->assertJsonCount(2, 'data');
 
     $this->actingAs($staff)
         ->getJson('/api/admin/audit-logs?filter[area]=admin.node')
         ->assertSuccessful()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.event', 'admin.node.updated')
-        ->assertJsonPath('items.0.subject.type', 'node');
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.event', 'admin.node.updated')
+        ->assertJsonPath('data.0.subject.type', 'node');
 });
 
 it('refuses the panel-wide feed to a non-admin', function () {

@@ -58,7 +58,7 @@ export type AuditListParams = QueryBuilderParams<
 const toPaginated = (
     res: PaginatedResponse<App.Data.Audit.AuditLogData>
 ): PaginatedAuditEntries => ({
-    items: res.items.map(rawDataToAuditEntry),
+    items: res.data.map(rawDataToAuditEntry),
     pagination: res.pagination,
 })
 

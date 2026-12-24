@@ -249,7 +249,7 @@ class UserCredentialController
     private function denySelf(Request $request, User $user): void
     {
         if ($user->is($request->user())) {
-            throw RefusedException::badRequest(
+            throw RefusedException::conflict(
                 'own_credentials',
                 __('Manage your own credentials from your account security page.'),
             );

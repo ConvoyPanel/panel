@@ -3,9 +3,9 @@
 namespace App\Exceptions\Http\Passkey;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
-class InvalidPasskeyJson extends BadRequestHttpException implements HasErrorCode
+class InvalidPasskeyJson extends UnprocessableEntityHttpException implements HasErrorCode
 {
     public function __construct()
     {

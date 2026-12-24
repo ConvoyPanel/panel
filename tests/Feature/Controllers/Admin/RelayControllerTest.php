@@ -32,11 +32,11 @@ it('counts the nodes without a relay of their own for the default one, and keeps
     // Without Anchor there is no console.
     Node::factory()->create(['relay_id' => null, 'agent_uuid' => null, 'agent_secret' => null]);
 
-    $counts = collect($this->actingAs(admin())->getJson('/api/admin/relays')->assertOk()->json('items'))->pluck('nodesCount', 'id');
+    $counts = collect($this->actingAs(admin())->getJson('/api/admin/relays')->assertOk()->json('data'))->pluck('nodesCount', 'id');
     expect($counts->all())->toEqual([$default->id => 2, $other->id => 1]);
 
     $default->nodes()->delete();
-    $this->deleteJson("/api/admin/relays/{$default->id}")->assertStatus(400)->assertJsonPath('code', 'relay_in_use');
+    $this->deleteJson("/api/admin/relays/{$default->id}")->assertConflict()->assertJsonPath('code', 'relay_in_use');
 
     $node->delete();
     $this->deleteJson("/api/admin/relays/{$default->id}")->assertNoContent();

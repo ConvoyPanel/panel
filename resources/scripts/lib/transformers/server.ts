@@ -12,7 +12,7 @@ export const rawDataToServer = (data: any): Server => ({
     tags: data.tags ?? [],
     nodeId: data.nodeId,
     networkInterfaceId: data.networkInterfaceId,
-    node: data.node ? rawDataToNode(data.node.data ?? data.node) : undefined,
+    node: data.node ? rawDataToNode(data.node) : undefined,
     userId: data.userId,
     owner: data.owner ?? undefined,
     image: data.image,
@@ -54,13 +54,7 @@ export const rawDataToServer = (data: any): Server => ({
     },
     pendingChanges: data.pendingChanges ?? [],
     vlanTag: data.vlanTag,
-    // laravel-data wraps a list inside another object in a `data` key.
-    addressChange: data.addressChange && {
-        ...data.addressChange,
-        addresses:
-            data.addressChange.addresses.data ?? data.addressChange.addresses,
-        ports: data.addressChange.ports.data ?? data.addressChange.ports,
-    },
+    addressChange: data.addressChange,
     createdAt: new Date(data.createdAt),
 })
 

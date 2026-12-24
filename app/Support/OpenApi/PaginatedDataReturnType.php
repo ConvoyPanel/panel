@@ -15,10 +15,10 @@ use Dedoc\Scramble\Support\Type\ObjectType;
 use Dedoc\Scramble\Support\Type\Type;
 
 /**
- * `PaginationMeta::paginate($paginator, ServerData::class)` is `{items: ServerData[], pagination}`.
+ * `PaginationMeta::paginate($paginator, ServerData::class)` is `{data: ServerData[], pagination}`.
  *
  * The class is a runtime argument, which inference cannot follow on its own, so every list
- * endpoint came out as `items: string`.
+ * endpoint came out as `data: string`.
  */
 class PaginatedDataReturnType implements StaticMethodReturnTypeExtension
 {
@@ -43,7 +43,7 @@ class PaginatedDataReturnType implements StaticMethodReturnTypeExtension
         $item = is_string($name) && class_exists($name) ? new ObjectType($name) : new MixedType;
 
         return new KeyedArrayType([
-            new ArrayItemType_('items', new ArrayType($item)),
+            new ArrayItemType_('data', new ArrayType($item)),
             new ArrayItemType_('pagination', new ObjectType(PaginationMeta::class)),
         ]);
     }

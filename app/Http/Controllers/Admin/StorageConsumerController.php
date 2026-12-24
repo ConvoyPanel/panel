@@ -44,8 +44,7 @@ class StorageConsumerController extends Controller
      */
     private function collect(array $rows): DataCollection
     {
-        return StorageConsumerData::collect($rows, DataCollection::class)
-            ->withoutWrapping();
+        return StorageConsumerData::collect($rows, DataCollection::class);
     }
 
     /** @return DataCollection<int, StorageConsumerData> */

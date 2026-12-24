@@ -64,7 +64,7 @@ class FiltersServerWildcard implements Filter
      * that isn't its name.
      *
      * @param  LengthAwarePaginator<int, Server>  $servers
-     * @return array{items: DataCollection<int, ServerData>, pagination: PaginationMeta}
+     * @return array{data: DataCollection<int, ServerData>, pagination: PaginationMeta}
      */
     public function paginate(LengthAwarePaginator $servers, Request $request): array
     {
@@ -74,7 +74,7 @@ class FiltersServerWildcard implements Filter
         $matches = $term === '' ? [] : $this->matches($servers->items(), $term);
         $page = PaginationMeta::paginate($servers, ServerData::class);
 
-        foreach ($page['items'] as $server) {
+        foreach ($page['data'] as $server) {
             if (isset($matches[$server->id])) {
                 $server->match = $matches[$server->id];
             }

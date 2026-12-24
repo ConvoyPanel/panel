@@ -105,7 +105,7 @@ it('says when an ISO waits for a restart, because the running server has no driv
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertOk()->assertJsonPath('data.state', 'at_restart');
 
     expect($node->writes)->toBe([['ide1' => DEBIAN.',media=cdrom', 'digest' => 'abc']]);
-    $this->getJson("{$this->base}/isos")->assertJsonPath('0.state', 'at_restart')->assertJsonPath('0.mounted', true);
+    $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.state', 'at_restart')->assertJsonPath('data.0.mounted', true);
     $this->getJson("{$this->base}/media")
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.drive', 'ide1')
@@ -122,9 +122,9 @@ it('empties the drive when it ejects, and mounts the next ISO in there', functio
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertOk()->assertJsonPath('data.state', 'mounted');
     expect($node->writes[1])->toBe(['ide2' => DEBIAN.',media=cdrom', 'digest' => 'abc']);
 
-    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertStatus(400)->assertJsonPath('code', 'iso_already_mounted');
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertConflict()->assertJsonPath('code', 'iso_already_mounted');
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/unmount")->assertNoContent();
-    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/unmount")->assertStatus(400)->assertJsonPath('code', 'iso_already_unmounted');
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/unmount")->assertConflict()->assertJsonPath('code', 'iso_already_unmounted');
 });
 
 describe('mount and restart', function () {
@@ -190,7 +190,7 @@ describe('mount and restart', function () {
         $node = fakeDrives([...$this->disk, 'boot' => ['value' => 'order=scsi0']], files: [], task: null);
 
         ($this->mount)()->assertAccepted()->assertJsonPath('data.state', 'copying');
-        $this->getJson("{$this->base}/isos")->assertJsonPath('0.isRestartPending', true);
+        $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.isRestartPending', true);
 
         $node->files = ['debian-13.iso'];
         $node->task = 'OK';
@@ -203,7 +203,7 @@ describe('mount and restart', function () {
 
         expect($node->commands)->toBe(['reboot'])
             ->and($node->rows['boot'])->toBe(['value' => 'order=ide0;scsi0']);
-        $this->getJson("{$this->base}/isos")->assertJsonPath('0.isRestartPending', false)->assertJsonPath('0.mounted', true);
+        $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.isRestartPending', false)->assertJsonPath('data.0.mounted', true);
     });
 
     it('mounts nothing while another power action runs', function () {
@@ -256,7 +256,7 @@ it('lists every mounted ISO, also one that left the library', function () {
         ['drive' => 'ide0', 'name' => 'gone.iso', 'size' => 68 * 1048576, 'state' => 'mounted'],
         ['drive' => 'ide2', 'name' => 'Debian 13', 'size' => 0, 'state' => 'mounted'],
     ]);
-    $this->deleteJson("{$this->base}/media/ide1")->assertStatus(400)->assertJsonPath('code', 'iso_already_unmounted');
+    $this->deleteJson("{$this->base}/media/ide1")->assertConflict()->assertJsonPath('code', 'iso_already_unmounted');
 });
 
 it('copies an ISO to the node first, and mounts it when that is done', function () {
@@ -265,7 +265,7 @@ it('copies an ISO to the node first, and mounts it when that is done', function 
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted()->assertJsonPath('data.state', 'copying');
     // A second press waits for the same copy.
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted()->assertJsonPath('data.state', 'copying');
-    $this->getJson("{$this->base}/isos")->assertJsonPath('0.state', 'copying')->assertJsonPath('0.mounted', false);
+    $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.state', 'copying')->assertJsonPath('data.0.mounted', false);
     Queue::assertPushedTimes(MountCopiedISOJob::class, 1);
 
     ($this->runCopyJob)();
@@ -276,7 +276,7 @@ it('copies an ISO to the node first, and mounts it when that is done', function 
     ($this->runCopyJob)();
 
     expect($node->writes)->toBe([['ide0' => DEBIAN.',media=cdrom', 'digest' => 'abc']]);
-    $this->getJson("{$this->base}/isos")->assertJsonPath('0.state', 'at_restart');
+    $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.state', 'at_restart');
 });
 
 it('has the node copy an ISO once for two servers', function () {
@@ -305,9 +305,9 @@ it('says why the copy failed, the details only to an administrator', function (a
 
     expect($node->writes)->toBe([])
         ->and(Http::recorded(fn ($request) => $request->method() === 'DELETE'))->toHaveCount(count($files));
-    $this->getJson("{$this->base}/isos")->assertJsonPath('0.state', 'failed')->assertJsonPath('0.error', null);
+    $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.state', 'failed')->assertJsonPath('data.0.error', null);
     $this->actingAs(User::factory()->create(['is_root_admin' => true]))
-        ->getJson("{$this->base}/isos")->assertJsonPath('0.error', $reason);
+        ->getJson("{$this->base}/isos")->assertJsonPath('data.0.error', $reason);
 })->with([
     'the task failed' => [[], 'storage is full', [], 'storage is full'],
     'it saved something else' => [['debian-13.iso'], 'OK', [], 'The download was no ISO. Its link may have expired.'],

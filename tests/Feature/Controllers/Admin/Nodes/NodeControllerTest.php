@@ -276,8 +276,8 @@ it('filters nodes by every tag given, and lists the tags in use', function () {
     $this->actingAs($this->user)
         ->getJson('/api/admin/nodes?filter[tags]=fra,nvme')
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.id', $fra->id);
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $fra->id);
 
     $this->actingAs($this->user)
         ->getJson('/api/admin/nodes/tags')
@@ -388,7 +388,7 @@ it("can't delete a node with servers", function () {
 
     $response = $this->actingAs($this->user)->deleteJson("/api/admin/nodes/{$this->node->id}");
 
-    $response->assertForbidden();
+    $response->assertConflict();
 });
 
 function nodeMigrationDeployment(Server $server)

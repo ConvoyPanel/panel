@@ -367,8 +367,8 @@ it('says which NAT network a pool belongs to', function () {
     $this->actingAs($this->user)
         ->getJson('/api/admin/address-block-groups')
         ->assertOk()
-        ->assertJsonPath('items.0.natNetwork', null)
-        ->assertJsonPath('items.1.natNetwork.name', 'natnet');
+        ->assertJsonPath('data.0.natNetwork', null)
+        ->assertJsonPath('data.1.natNetwork.name', 'natnet');
 
     expect($other->fresh()->nat_network_id)->toBeNull();
 });
@@ -402,13 +402,13 @@ it('does not detach or delete a NAT network\'s pool', function () {
 
     $this->actingAs($this->user)
         ->deleteJson("/api/admin/address-block-groups/{$pool->id}/nodes/{$this->node->id}")
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['node' => 'Delete the NAT network to remove it.']);
+        ->assertConflict()
+        ->assertJsonPath('code', 'nat_network_pool');
 
     $this->actingAs($this->user)
         ->deleteJson("/api/admin/address-block-groups/{$pool->id}")
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['address_block_group' => 'Delete the NAT network to remove it.']);
+        ->assertConflict()
+        ->assertJsonPath('code', 'nat_network_pool');
 
     expect($pool->fresh())->not->toBeNull()
         ->and($pool->networkInterfaces()->count())->toBe(1);
@@ -434,8 +434,8 @@ it('does not add, delete or move a NAT network\'s block', function () {
 
     $this->actingAs($this->user)
         ->deleteJson("{$blocks}/{$block->id}")
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('address_block');
+        ->assertConflict()
+        ->assertJsonPath('code', 'nat_network_pool');
 
     $this->actingAs($this->user)
         ->putJson("{$blocks}/{$block->id}", [...$payload, 'gateway' => '10.98.0.254'])

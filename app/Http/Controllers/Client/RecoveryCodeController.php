@@ -29,20 +29,18 @@ class RecoveryCodeController
      */
     public function status(Request $request)
     {
-        return response()->json([
-            'enabled' => filled($request->user()->two_factor_recovery_codes),
-        ]);
+        return ['data' => ['enabled' => filled($request->user()->two_factor_recovery_codes)]];
     }
 
     public function index(Request $request)
     {
         if (! $request->user()->two_factor_recovery_codes) {
-            return [];
+            return ['data' => []];
         }
 
-        return response()->json(json_decode(Fortify::currentEncrypter()->decrypt(
+        return ['data' => json_decode(Fortify::currentEncrypter()->decrypt(
             $request->user()->two_factor_recovery_codes,
-        ), true));
+        ), true)];
     }
 
     public function store(Request $request, GenerateNewRecoveryCodes $generate)

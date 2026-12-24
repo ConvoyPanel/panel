@@ -7,8 +7,6 @@ use App\Http\Middleware\RequireIdentityConfirmation;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\ConfirmedTwoFactorAuthenticationController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticationController;
-use Laravel\Fortify\Http\Controllers\TwoFactorQrCodeController;
-use Laravel\Fortify\Http\Controllers\TwoFactorSecretKeyController;
 
 Route::get('/user', Client\SessionController::class);
 
@@ -101,7 +99,7 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
             });
         });
 
-    Route::get('/authenticator/status', Client\AuthenticatorStatusController::class);
+    Route::get('/authenticator/status', [Client\AuthenticatorController::class, 'status']);
     Route::prefix('/authenticator')
         ->middleware(RequireIdentityConfirmation::class)
         ->group(function () {
@@ -110,8 +108,8 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
             // Proves the user actually scanned the secret. `enable` only mints
             // it; nothing is enabled until a generated code lands here.
             Route::post('/confirm', [ConfirmedTwoFactorAuthenticationController::class, 'store']);
-            Route::get('/qr-code', [TwoFactorQrCodeController::class, 'show']);
-            Route::get('/secret-key', [TwoFactorSecretKeyController::class, 'show']);
+            Route::get('/qr-code', [Client\AuthenticatorController::class, 'qrCode']);
+            Route::get('/secret-key', [Client\AuthenticatorController::class, 'secretKey']);
         });
 
     // Not nested under /authenticator: one set of codes backs every second

@@ -46,7 +46,7 @@ export interface UnenforcedCluster {
 }
 
 interface IndexResponse extends DataResponse<RawPolicy[]> {
-    unenforced: UnenforcedCluster[]
+    meta: { unenforced: UnenforcedCluster[] }
 }
 
 interface PolicyList {
@@ -78,7 +78,7 @@ export const firewallPolicyQueries = {
 
                 return {
                     policies: res.data.map(toPolicy),
-                    unenforced: res.unenforced,
+                    unenforced: res.meta.unenforced,
                 }
             },
         }),

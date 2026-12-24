@@ -39,7 +39,7 @@ it('suspends the account, signs it out and suspends its servers', function () {
 
     suspendAccount($this->admin, $this->owner)
         ->assertOk()
-        ->assertJsonPath('failed_servers', [])
+        ->assertJsonPath('meta.failed_servers', [])
         ->assertJsonPath('data.suspendedAt', fn ($value) => $value !== null);
 
     $server = $this->server->fresh();
@@ -70,7 +70,7 @@ it('reports a server whose node did not take the suspension', function () {
 
     suspendAccount($this->admin, $this->owner)
         ->assertOk()
-        ->assertJsonPath('failed_servers.0.uuid', $this->server->uuid);
+        ->assertJsonPath('meta.failed_servers.0.uuid', $this->server->uuid);
 
     expect($this->owner->fresh()->isSuspended())->toBeTrue()
         ->and($this->server->fresh()->isSuspended())->toBeFalse();
@@ -82,7 +82,7 @@ it('suspends a server with no guest without asking its node', function () {
 
     suspendAccount($this->admin, $this->owner)
         ->assertOk()
-        ->assertJsonPath('failed_servers', []);
+        ->assertJsonPath('meta.failed_servers', []);
 
     expect($this->server->fresh()->isSuspended())->toBeTrue();
 });
@@ -130,7 +130,7 @@ it('will not give a server to a suspended account', function () {
 });
 
 it('refuses to suspend the signed-in admin', function () {
-    suspendAccount($this->admin, $this->admin)->assertBadRequest();
+    suspendAccount($this->admin, $this->admin)->assertConflict();
 });
 
 it('lists and revokes an account sessions', function () {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\Http\RefusedException;
 use App\Models\Concerns\CountsAddressStates;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +10,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Collection;
-use Illuminate\Validation\ValidationException;
 use Staudenmeir\EloquentHasManyDeep\HasManyDeep;
 use Staudenmeir\EloquentHasManyDeep\HasRelationships;
 
@@ -148,17 +148,13 @@ class AddressBlockGroup extends Model
         return __('This pool belongs to the NAT network :network on :node. :then', ['network' => $network->name, 'node' => $network->node->name, 'then' => $then]);
     }
 
-    /**
-     * @param  string  $field  the request field the message is filed under
-     *
-     * @throws ValidationException when this is a NAT network's pool
-     */
-    public function refuseIfNatPool(string $field, string $then): void
+    /** @throws RefusedException when this is a NAT network's pool */
+    public function refuseIfNatPool(string $then): void
     {
         $message = $this->natPoolRefusal($then);
 
         if ($message !== null) {
-            throw ValidationException::withMessages([$field => $message]);
+            throw RefusedException::conflict('nat_network_pool', $message);
         }
     }
 

@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 
-import { getItems } from './support/api'
+import { getData } from './support/api'
 import {
     customerServer,
     mockState,
@@ -121,11 +121,11 @@ test.describe('as a customer', () => {
         }))
         await page.route(/\/api\/client\/servers(\?.*)?$/, async route => {
             const response = await route.fetch()
-            const { items, ...rest } = await response.json()
+            const { data, ...rest } = await response.json()
             await route.fulfill({
                 json: {
                     ...rest,
-                    items: items.map((item: object) => ({
+                    data: data.map((item: object) => ({
                         ...item,
                         isNodeUnreachable: true,
                         powerState: null,
@@ -173,7 +173,7 @@ test.describe('as an admin', () => {
                 await route.fulfill({ json: { data: { ...data, ...patch() } } })
             }
         )
-        const [server] = await getItems(
+        const [server] = await getData(
             page,
             `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
         )

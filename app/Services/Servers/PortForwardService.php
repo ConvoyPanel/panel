@@ -45,7 +45,7 @@ class PortForwardService
             forwards: PortForwardData::collect(
                 $forwards->map(fn (PortForward $forward) => PortForwardData::fromModel($forward)),
                 DataCollection::class,
-            )->withoutWrapping(),
+            ),
         );
     }
 

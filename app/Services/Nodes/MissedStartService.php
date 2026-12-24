@@ -120,12 +120,12 @@ class MissedStartService
                     nodeId: $group->first()->node_id,
                     nodeName: $group->first()->node->display_name,
                     restartedAt: $group->max('restarted_at')->toImmutable(),
-                    servers: MissedStartData::collect($this->describe($group), DataCollection::class)->withoutWrapping(),
+                    servers: MissedStartData::collect($this->describe($group), DataCollection::class),
                 ))
                 ->sortBy('nodeName')
                 ->values(),
             DataCollection::class,
-        )->withoutWrapping();
+        );
     }
 
     /**

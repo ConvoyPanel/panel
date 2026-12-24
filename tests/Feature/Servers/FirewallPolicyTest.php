@@ -483,8 +483,8 @@ describe('the admin API', function () {
         $this->actingAs(admin())
             ->getJson('/api/admin/firewall-policies')
             ->assertOk()
-            ->assertJsonCount(1, 'unenforced')
-            ->assertJsonPath('unenforced.0.serverCount', 1);
+            ->assertJsonCount(1, 'meta.unenforced')
+            ->assertJsonPath('meta.unenforced.0.serverCount', 1);
     });
 
     it('updates a group left in a cluster the policy no longer reaches, without making new ones', function () {

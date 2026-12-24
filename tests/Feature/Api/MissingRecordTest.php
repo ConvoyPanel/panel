@@ -11,7 +11,7 @@ it('says that a record was not found without naming its class', function () {
     $this->actingAs(admin())
         ->getJson('/api/admin/servers/999999')
         ->assertNotFound()
-        ->assertExactJson(['message' => 'Not found']);
+        ->assertExactJson(['message' => 'Not found', 'code' => 'not_found']);
 });
 
 it('says it in the language of the person asking', function () {
@@ -20,7 +20,7 @@ it('says it in the language of the person asking', function () {
     $this->actingAs(User::factory()->create(['locale' => 'de']))
         ->getJson('/api/client/servers/00000000-0000-0000-0000-000000000000')
         ->assertNotFound()
-        ->assertExactJson(['message' => 'Nicht gefunden']);
+        ->assertExactJson(['message' => 'Nicht gefunden', 'code' => 'not_found']);
 });
 
 it('keeps the message of a not found that says something else', function () {

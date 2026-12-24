@@ -81,7 +81,7 @@ describe('client schedules', function () {
         $this->actingAs($this->owner);
 
         $this->getJson("{$this->base}/backup-schedules")->assertJsonPath('meta.canCompress', false);
-        $this->getJson("{$this->base}/backups")->assertJsonPath('canCompress', false);
+        $this->getJson("{$this->base}/backups")->assertJsonPath('meta.can_compress', false);
     });
 
     it('creates a weekly schedule and audits it', function () {

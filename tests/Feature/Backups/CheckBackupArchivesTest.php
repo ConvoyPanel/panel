@@ -74,8 +74,8 @@ it('marks a backup whose archive is gone, and stops counting it', function () {
 
     $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups?sort=createdAt")
         ->assertOk()
-        ->assertJsonPath('backupCount', 2)
-        ->assertJsonPath('items.1.isMissing', true);
+        ->assertJsonPath('meta.backup_count', 2)
+        ->assertJsonPath('data.1.isMissing', true);
 });
 
 it('takes the mark off when the archive is back', function () {

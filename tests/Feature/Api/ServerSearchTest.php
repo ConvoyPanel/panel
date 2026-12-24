@@ -29,7 +29,7 @@ function searchServers(string $area, string $term): array
 {
     return test()->getJson("/api/{$area}/servers?".http_build_query(['filter' => ['*' => $term]]))
         ->assertOk()
-        ->json('items');
+        ->json('data');
 }
 
 it('finds a server for staff by what a report names it by', function (string $term, ?array $match) {
@@ -57,7 +57,7 @@ it('explains a search, not the other filters', function () {
     $filter = ['node_id' => $this->node->id, 'user_id' => $this->owner->id];
     $list = fn (array $filter) => $this->getJson('/api/admin/servers?'.http_build_query(['filter' => $filter]))
         ->assertOk()
-        ->json('items.0');
+        ->json('data.0');
 
     expect($list($filter))->not->toHaveKey('match')
         ->and($list($filter + ['*' => 'wanda'])['match']['value'])->toBe('Wanda Maximoff');
@@ -92,11 +92,11 @@ it('finds an address in any pool, with its block and its server', function () {
 
     $find = fn (string $term) => $this->getJson('/api/admin/address-block-groups/addresses?filter[ip]='.urlencode($term))->assertOk();
 
-    expect($find('203.0.113.5')->json('items.*.ip'))->toBe(['203.0.113.5'])
-        ->and($find('203.0.113.')->json('items.*.ip'))->toBe(['203.0.113.5', '203.0.113.50'])
-        ->and($find('203.0.113.50')->json('items.0.server.name'))->toBe('web-1')
-        ->and($find('203.0.113.50')->json('items.0.addressBlock.addressBlockGroupId'))->toBeInt()
-        ->and($find('web')->json('items'))->toBe([]);
+    expect($find('203.0.113.5')->json('data.*.ip'))->toBe(['203.0.113.5'])
+        ->and($find('203.0.113.')->json('data.*.ip'))->toBe(['203.0.113.5', '203.0.113.50'])
+        ->and($find('203.0.113.50')->json('data.0.server.name'))->toBe('web-1')
+        ->and($find('203.0.113.50')->json('data.0.addressBlock.addressBlockGroupId'))->toBeInt()
+        ->and($find('web')->json('data'))->toBe([]);
 
     $this->actingAs(operator([AdminPermission::SERVERS_READ]))
         ->getJson('/api/admin/address-block-groups/addresses')

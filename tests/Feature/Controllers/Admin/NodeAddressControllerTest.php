@@ -33,8 +33,8 @@ it('searches a node\'s addresses by part of the IP', function () {
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}/addresses?filter[*]=2.10")
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.ip', '192.0.2.10');
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.ip', '192.0.2.10');
 });
 
 it('searches a node\'s addresses by their block\'s MAC in any form', function () {
@@ -43,7 +43,7 @@ it('searches a node\'s addresses by their block\'s MAC in any form', function ()
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}/addresses?filter[*]=bc-24-11-87-bf-59")
         ->assertOk()
-        ->assertJsonCount(2, 'items');
+        ->assertJsonCount(2, 'data');
 });
 
 it('searches a node\'s addresses by ID', function () {
@@ -53,7 +53,7 @@ it('searches a node\'s addresses by ID', function () {
     $ids = $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}/addresses?filter[*]={$first->id}")
         ->assertOk()
-        ->json('items.*.id');
+        ->json('data.*.id');
 
     expect($ids)->toContain($first->id);
 });
@@ -64,7 +64,7 @@ it('finds nothing, rather than failing, for text that is none of those', functio
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}/addresses?filter[*]=web")
         ->assertOk()
-        ->assertJsonCount(0, 'items');
+        ->assertJsonCount(0, 'data');
 });
 
 it('filters a node\'s addresses by server, or to the unassigned ones', function () {
@@ -75,17 +75,17 @@ it('filters a node\'s addresses by server, or to the unassigned ones', function 
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}/addresses?filter[server_id]={$server->id}")
         ->assertOk()
-        ->assertJsonCount(1, 'items');
+        ->assertJsonCount(1, 'data');
 
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}/addresses?filter[server_id]=")
         ->assertOk()
-        ->assertJsonCount(1, 'items')
-        ->assertJsonPath('items.0.ip', '192.0.2.20');
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.ip', '192.0.2.20');
 
     // Postgres refused this as a bigint.
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}/addresses?filter[server_id]=abc")
         ->assertOk()
-        ->assertJsonCount(0, 'items');
+        ->assertJsonCount(0, 'data');
 });

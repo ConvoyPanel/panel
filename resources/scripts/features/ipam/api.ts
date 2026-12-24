@@ -114,7 +114,7 @@ export const getAddressBlockGroups = async (
         { params: withQueryBuilderParams(params) }
     )
 
-    return { items: res.items, pagination: res.pagination }
+    return { items: res.data, pagination: res.pagination }
 }
 
 /**
@@ -140,7 +140,7 @@ const getAttachedNodes = async (
         { params: withQueryBuilderParams(params) }
     )
 
-    return { items: res.items, pagination: res.pagination }
+    return { items: res.data, pagination: res.pagination }
 }
 
 export const getCompatibleServers = async (
@@ -159,7 +159,7 @@ export const getCompatibleServers = async (
     )
 
     return {
-        items: res.items.map(rawDataToServer),
+        items: res.data.map(rawDataToServer),
         pagination: res.pagination,
     }
 }

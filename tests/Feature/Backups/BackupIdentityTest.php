@@ -76,7 +76,7 @@ it('does not restore another VM\'s backup for a customer', function (array $body
     assertNothingRestored();
 
     $this->getJson("/api/client/servers/{$this->server->uuid}/backups")
-        ->assertJsonPath('items.0.isUnrecognized', true);
+        ->assertJsonPath('data.0.isUnrecognized', true);
 })->with([
     'asked' => [[]],
     'claiming it is theirs' => [['confirm_guest' => true]],

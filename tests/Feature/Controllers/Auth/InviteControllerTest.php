@@ -43,10 +43,10 @@ it('creates an account without a password and hands back a link', function () {
         ])
         ->assertCreated();
 
-    $link = $response->json('invite.link');
+    $link = $response->json('meta.invite.link');
 
     expect($link)->toStartWith(config('app.url').'/auth/invite/')
-        ->and($response->json('invite.emailed'))->toBeTrue();
+        ->and($response->json('meta.invite.emailed'))->toBeTrue();
 
     // The token lives in the URL and only its hash is stored, so a database read cannot
     // reconstruct a working link.
@@ -86,7 +86,7 @@ it('still creates with a password when one is given', function () {
             'is_root_admin' => false,
         ])
         ->assertSuccessful()
-        ->assertJsonMissingPath('invite');
+        ->assertJsonMissingPath('meta');
 
     expect(UserInvite::query()->count())->toBe(0);
     Notification::assertNothingSent();
@@ -108,7 +108,7 @@ it('returns the link but does not email it when mail is off', function () {
             'is_root_admin' => false,
         ])
         ->assertCreated()
-        ->assertJsonPath('invite.emailed', false);
+        ->assertJsonPath('meta.invite.emailed', false);
 
     expect(UserInvite::query()->count())->toBe(1);
     Notification::assertNothingSent();

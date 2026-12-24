@@ -28,15 +28,15 @@ class PaginationMeta extends Data
     }
 
     /**
-     * Wrap a paginator into the camelCase wire envelope.
+     * A page of a list, as every list answers: the entries under `data`, and the page beside them.
      *
      * @param  class-string<Data>  $dataClass
-     * @return array{items: DataCollection, pagination: self}
+     * @return array{data: DataCollection, pagination: self}
      */
     public static function paginate(LengthAwarePaginator $paginator, string $dataClass): array
     {
         return [
-            'items' => $dataClass::collect($paginator->items(), DataCollection::class),
+            'data' => $dataClass::collect($paginator->items(), DataCollection::class),
             'pagination' => self::fromPaginator($paginator),
         ];
     }

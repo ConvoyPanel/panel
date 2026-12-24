@@ -44,7 +44,7 @@ function customerActivity(): array
     return test()->actingAs(test()->customer)
         ->getJson('/api/client/servers/'.test()->server->uuid.'/audit-logs')
         ->assertOk()
-        ->json('items.0');
+        ->json('data.0');
 }
 
 function renameServer(): void
@@ -81,7 +81,7 @@ it('records who it was, and in whose account', function () {
         // Found under the customer too, whose account it was.
         ->getJson("/api/admin/audit-logs?filter[event]=server.renamed&filter[actor_id]={$this->customer->id}")
         ->assertOk()
-        ->json('items.0');
+        ->json('data.0');
 
     expect($entry['actor']['label'])->toBe('Anna Smith')
         ->and($entry['actedAs'])->toBe(['id' => $this->customer->id, 'label' => 'Wanda Weber']);

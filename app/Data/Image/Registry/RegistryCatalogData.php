@@ -18,14 +18,7 @@ class RegistryCatalogData extends Data
         public string $name,
         public ?string $description,
         public ?string $generatedAt,
-        /**
-         * A plain array rather than a DataCollection: the root of this
-         * response is wrapped in `data`, and a DataCollection one level down
-         * would be wrapped again while `templates` below it would not -- two
-         * shapes in one document for no reason the client can act on.
-         *
-         * @var array<int, RegistryGroupData>
-         */
+        /** @var array<int, RegistryGroupData> */
         public array $groups,
     ) {}
 }

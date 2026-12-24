@@ -53,6 +53,9 @@ final class OpenApiDocument
             return ['is not documented'];
         }
 
+        // Errors have one shape, so an operation doesn't list every status it can fail with.
+        $response->status() >= 400 && $documented['responses'] += [$status => $documented['responses']['default']];
+
         if (! isset($documented['responses'][$status])) {
             return ["answers {$status}, documented are ".implode(', ', array_keys($documented['responses'])).': '.substr((string) $response->getContent(), 0, 200)];
         }

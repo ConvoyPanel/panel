@@ -8,11 +8,11 @@ beforeEach(function () {
 });
 
 it('leaves the node out for a customer', function () {
-    foreach (['/api/client/servers', "/api/client/servers/{$this->server->uuid}"] as $url) {
+    foreach (['/api/client/servers' => 'data.0', "/api/client/servers/{$this->server->uuid}" => 'data'] as $url => $path) {
         $response = $this->actingAs($this->owner)->getJson($url)->assertOk();
 
         expect($response->getContent())->not->toContain('100.105.148.78')
-            ->and($response->json('data') ?? $response->json('items.0'))
+            ->and($response->json($path))
             ->toHaveKey('nodeId', $this->node->id)
             ->not->toHaveKey('node');
     }

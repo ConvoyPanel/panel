@@ -4,7 +4,6 @@ namespace App\Data\Server\Bandwidth;
 
 use App\Models\BandwidthPeriod;
 use App\Models\Server;
-use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 
@@ -18,7 +17,6 @@ class ServerBandwidthData extends Data
          *
          * @var DataCollection<int, BandwidthUsageData>
          */
-        #[Unwrapped]
         public DataCollection $past,
     ) {}
 
@@ -29,7 +27,7 @@ class ServerBandwidthData extends Data
             past: BandwidthUsageData::collect(
                 $server->bandwidthPeriods->map(fn (BandwidthPeriod $period) => BandwidthUsageData::finished($period)),
                 DataCollection::class,
-            )->withoutWrapping(),
+            ),
         );
     }
 }

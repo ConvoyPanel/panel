@@ -151,7 +151,7 @@ export const getNodes = async (
         params: withQueryBuilderParams(params),
     })
 
-    return { items: res.items, pagination: res.pagination }
+    return { items: res.data, pagination: res.pagination }
 }
 
 /**

@@ -116,7 +116,7 @@ it('attaches and detaches a node with an application token', function () {
         ->postJson("/api/application/address-block-groups/{$group->id}/nodes", [
             'network_interface_id' => $interface->id,
         ])
-        ->assertCreated();
+        ->assertNoContent();
 
     $this->withToken($token)
         ->deleteJson("/api/application/address-block-groups/{$group->id}/nodes/{$node->id}")
@@ -136,7 +136,7 @@ it('detaches a node whose servers use the pool, and they keep their addresses', 
 
     $this->withToken($token)
         ->getJson("/api/application/address-block-groups/{$group->id}/nodes")
-        ->assertJsonPath('items.0.poolServersCount', 1);
+        ->assertJsonPath('data.0.poolServersCount', 1);
 
     $this->withToken($token)
         ->deleteJson("/api/application/address-block-groups/{$group->id}/nodes/{$node->id}")

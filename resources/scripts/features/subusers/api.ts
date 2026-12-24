@@ -39,10 +39,10 @@ export const shareServer = async (
     { email, permissions }: ShareServerInput
 ): Promise<{ subuser: Subuser; invite: UserInvite | null }> => {
     const response = await apiFetch<
-        DataResponse<Subuser> & { invite?: UserInvite }
+        DataResponse<Subuser> & { meta?: { invite: UserInvite } }
     >(storeRoute(server), { body: { email, permissions } })
 
-    return { subuser: response.data, invite: response.invite ?? null }
+    return { subuser: response.data, invite: response.meta?.invite ?? null }
 }
 
 export const updateSubuser = async (

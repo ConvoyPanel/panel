@@ -180,7 +180,7 @@ test('a graph says its lowest and highest value', async ({ page }) => {
     const found = await api(page).get(
         `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
     )
-    const [{ uuid }] = (await found.json()).items
+    const [{ uuid }] = (await found.json()).data
     const now = Date.now()
     await page.route(
         url => url.pathname === `/api/client/servers/${uuid}/statistics`,

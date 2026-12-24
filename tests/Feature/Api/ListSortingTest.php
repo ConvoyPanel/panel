@@ -32,7 +32,7 @@ function sorted(string $url, string $sort, string $field, ?User $as = null): arr
     return test()->actingAs($as ?? admin())
         ->getJson("{$url}{$separator}sort={$sort}")
         ->assertOk()
-        ->json("items.*.{$field}");
+        ->json("data.*.{$field}");
 }
 
 describe('servers', function () {
@@ -71,7 +71,7 @@ describe('servers', function () {
     ]);
 
     it('refuses a sort the list does not have', function () {
-        $this->actingAs(admin())->getJson('/api/admin/servers?sort=user_id')->assertStatus(400);
+        $this->actingAs(admin())->getJson('/api/admin/servers?sort=user_id')->assertUnprocessable();
     });
 });
 
@@ -103,7 +103,7 @@ describe('users', function () {
         $names = [];
         $ids = [];
         foreach ([1, 2, 3, 4] as $page) {
-            $rows = $this->actingAs($viewer)->getJson("/api/admin/users?per_page=2&page={$page}")->json('items');
+            $rows = $this->actingAs($viewer)->getJson("/api/admin/users?per_page=2&page={$page}")->json('data');
             array_push($names, ...array_column($rows, 'name'));
             array_push($ids, ...array_column($rows, 'id'));
         }

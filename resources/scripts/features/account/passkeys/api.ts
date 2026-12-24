@@ -1,13 +1,12 @@
 import { rawDataToPasskey } from '@/features/account/transforms.ts'
 import { Passkey } from '@/features/account/types.ts'
+import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 import PasskeyController from '@/wayfinder/actions/App/Http/Controllers/Client/PasskeyController'
 import type {
     PublicKeyCredentialCreationOptionsJSON,
     RegistrationResponseJSON,
 } from '@simplewebauthn/browser'
 import { queryOptions, useQuery } from '@tanstack/react-query'
-
-import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
 
@@ -27,14 +26,16 @@ export const getRegistrationOptions =
 
 export const verifyRegistration = async (passkey: RegistrationResponseJSON) => {
     const response = await apiFetch<
-        DataResponse<unknown> & { recovery_codes: string[] | null }
+        DataResponse<unknown> & {
+            meta: { recovery_codes: string[] | null }
+        }
     >(PasskeyController.store(), {
         body: { ...passkey },
     })
 
     return {
         passkey: rawDataToPasskey(response.data),
-        recoveryCodes: response.recovery_codes,
+        recoveryCodes: response.meta.recovery_codes,
     }
 }
 

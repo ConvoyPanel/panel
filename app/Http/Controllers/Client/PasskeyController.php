@@ -43,7 +43,7 @@ class PasskeyController extends Controller
         $options = $request->session()->pull('passkeys.registration-options');
 
         if (! is_string($options)) {
-            throw RefusedException::badRequest('passkey_request_expired', __('This passkey request expired. Start adding the passkey again.'));
+            throw RefusedException::conflict('passkey_request_expired', __('This passkey request expired. Start adding the passkey again.'));
         }
 
         $recoveryCodesCreated = empty($request->user()->two_factor_recovery_codes);
@@ -71,11 +71,13 @@ class PasskeyController extends Controller
 
         return response()->json([
             'data' => PasskeyData::from($passkey),
-            'recovery_codes' => $recoveryCodesCreated
-                ? json_decode(Fortify::currentEncrypter()->decrypt(
-                    $request->user()->fresh()->two_factor_recovery_codes,
-                ), true)
-                : null,
+            'meta' => [
+                'recovery_codes' => $recoveryCodesCreated
+                    ? json_decode(Fortify::currentEncrypter()->decrypt(
+                        $request->user()->fresh()->two_factor_recovery_codes,
+                    ), true)
+                    : null,
+            ],
         ]);
     }
 

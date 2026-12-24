@@ -130,11 +130,11 @@ it('refuses to touch the signed-in admin own credentials', function () {
     // admin surface would be a way around that, so it is refused outright.
     $this->actingAs($admin)
         ->deleteJson("/api/admin/users/{$admin->id}/ssh-keys/{$key->id}")
-        ->assertStatus(400);
+        ->assertConflict();
 
     $this->actingAs($admin)
         ->deleteJson("/api/admin/users/{$admin->id}/two-factor")
-        ->assertStatus(400);
+        ->assertConflict();
 
     expect(SSHKey::query()->whereKey($key->id)->exists())->toBeTrue();
 });

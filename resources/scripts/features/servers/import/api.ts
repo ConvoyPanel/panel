@@ -29,45 +29,15 @@ const importRoute =
         '/api/admin/servers/import/guests/{node}/{vmid}'
     ]
 
-/** spatie/laravel-data wraps nested collections in their own `data` key. */
-const unwrap = <T>(value: unknown): T[] => {
-    if (Array.isArray(value)) return value as T[]
-    if (value && typeof value === 'object' && 'data' in value) {
-        return ((value as { data: T[] }).data ?? []) as T[]
-    }
-
-    return []
-}
-
-const getImportableGuests = async (): Promise<ImportableGuestList> => {
-    const { data } = await apiFetch<DataResponse<any>>(indexRoute())
-
-    return {
-        guests: unwrap<ImportableGuest>(data.guests),
-        unreachable: unwrap<UnreachableScope>(data.unreachable),
-        containerCount: data.containerCount ?? 0,
-    }
-}
+const getImportableGuests = async (): Promise<ImportableGuestList> =>
+    (await apiFetch<DataResponse<ImportableGuestList>>(indexRoute())).data
 
 const getImportPreview = async (
     nodeId: number,
     vmid: number
-): Promise<ImportPreview> => {
-    const { data } = await apiFetch<DataResponse<any>>(
-        previewRoute([nodeId, vmid])
-    )
-
-    return {
-        ...data,
-        pools: unwrap<ImportRef>(data.pools),
-        disks: unwrap<ImportDisk>(data.disks),
-        addresses: unwrap<ImportAddress>(data.addresses).map(address => ({
-            ...address,
-            candidates: unwrap<ImportRef>(address.candidates),
-        })),
-        extraInterfaces: unwrap<string>(data.extraInterfaces),
-    }
-}
+): Promise<ImportPreview> =>
+    (await apiFetch<DataResponse<ImportPreview>>(previewRoute([nodeId, vmid])))
+        .data
 
 export const importQueries = {
     all: () => ['admin', 'servers', 'import'] as const,

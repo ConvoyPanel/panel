@@ -125,7 +125,7 @@ class ServerPlacementResolver
             nodeId: $node->id,
             storageId: $storage,
             network: $network,
-            networks: ServerNetworkData::collect($networks->all(), DataCollection::class)->withoutWrapping(),
+            networks: ServerNetworkData::collect($networks->all(), DataCollection::class),
             problem: $problem,
             message: $problem === null ? null : $this->describe($problem, $node, $enough, $vlanTag),
         );
@@ -171,7 +171,7 @@ class ServerPlacementResolver
             nodeId: null,
             storageId: null,
             network: null,
-            networks: ServerNetworkData::collect([], DataCollection::class)->withoutWrapping(),
+            networks: ServerNetworkData::collect([], DataCollection::class),
             problem: $refused->first()?->problem,
             message: collect([
                 $tags === [] ? __('No node has room for this server.') : __('No node with these tags has room for this server.'),

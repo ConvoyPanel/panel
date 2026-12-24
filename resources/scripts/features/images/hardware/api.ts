@@ -2,7 +2,7 @@ import { HardwareSchema } from '@/types/image.ts'
 import ImageSchemaController from '@/wayfinder/actions/App/Http/Controllers/Admin/Images/ImageSchemaController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
-import { apiFetch } from '@/lib/api'
+import { type DataResponse, apiFetch } from '@/lib/api'
 
 const schemaRoute = ImageSchemaController['/api/admin/images/schema']
 
@@ -16,7 +16,7 @@ const schemaRoute = ImageSchemaController['/api/admin/images/schema']
 export const getHardwareSchema = async (
     nodeId?: number | null
 ): Promise<HardwareSchema> => {
-    const raw = await apiFetch<any>(schemaRoute(), {
+    const { data: raw } = await apiFetch<DataResponse<any>>(schemaRoute(), {
         params: nodeId ? { node_id: nodeId } : undefined,
     })
 

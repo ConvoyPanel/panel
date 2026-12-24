@@ -3,7 +3,6 @@
 namespace App\Data\Server\Placement;
 
 use App\Enums\Server\PlacementProblem;
-use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
@@ -23,7 +22,6 @@ class ServerPlacementData extends Data
          *
          * @var DataCollection<int, ServerNetworkData>
          */
-        #[Unwrapped]
         #[DataCollectionOf(ServerNetworkData::class)]
         public DataCollection $networks,
         public ?PlacementProblem $problem,

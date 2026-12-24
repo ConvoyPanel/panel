@@ -3,9 +3,9 @@
 namespace App\Exceptions\Service\Server\Allocation;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
-class CannotModifyPrimaryDiskException extends BadRequestHttpException implements HasErrorCode
+class CannotModifyPrimaryDiskException extends ConflictHttpException implements HasErrorCode
 {
     public function __construct()
     {

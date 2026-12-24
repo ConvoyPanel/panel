@@ -14,7 +14,7 @@ it('returns account recovery codes without requiring an authenticator secret', f
     $this->actingAs($user)
         ->withSession(confirmedSession())
         ->getJson('/api/client/account/recovery-codes')
-        ->assertExactJson(['passkey-code']);
+        ->assertExactJson(['data' => ['passkey-code']]);
 });
 
 it('refuses to hand out recovery codes without a confirmed identity', function () {
@@ -35,7 +35,7 @@ it('reports recovery-code status for a passkey-only account without confirmation
 
     $this->actingAs($user)
         ->getJson('/api/client/account/recovery-codes/status')
-        ->assertExactJson(['enabled' => false]);
+        ->assertExactJson(['data' => ['enabled' => false]]);
 
     $user->forceFill([
         'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode(['passkey-code'])),
@@ -43,7 +43,7 @@ it('reports recovery-code status for a passkey-only account without confirmation
 
     $this->actingAs($user)
         ->getJson('/api/client/account/recovery-codes/status')
-        ->assertExactJson(['enabled' => true]);
+        ->assertExactJson(['data' => ['enabled' => true]]);
 });
 
 it('preserves existing recovery codes when adding an authenticator', function () {

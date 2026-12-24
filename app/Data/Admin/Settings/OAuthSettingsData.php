@@ -11,8 +11,6 @@ class OAuthSettingsData extends Data
 {
     public function __construct(
         public bool $registration,
-        // One property per provider rather than a list: a nested list comes back wrapped in
-        // its own `data` key.
         public OAuthProviderSettingsData $google,
         public OAuthProviderSettingsData $github,
         public OAuthProviderSettingsData $gitlab,

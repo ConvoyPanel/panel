@@ -79,7 +79,7 @@ abstract class BaseApiRequest extends FormRequest
         // an item exists (or does not exist) to the user until they can prove
         // that they have permission to know about it.
         if ($this->attributes->get('is_missing_model', false)) {
-            throw RefusedException::notFound('resource_not_found', trans('exceptions.api.resource_not_found'));
+            throw RefusedException::notFound('not_found', trans('exceptions.api.resource_not_found'));
         }
 
         return true;

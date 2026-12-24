@@ -48,8 +48,8 @@ describe('filters', function () {
     });
 
     it('refuses filters and sorts a list never reads', function () {
-        $this->getJson('/api/application/webhooks?filter[url]=x')->assertBadRequest();
-        $this->getJson('/api/application/server-presets?sort=shoe_size')->assertBadRequest();
+        $this->getJson('/api/application/webhooks?filter[url]=x')->assertUnprocessable();
+        $this->getJson('/api/application/server-presets?sort=shoe_size')->assertUnprocessable();
     });
 });
 

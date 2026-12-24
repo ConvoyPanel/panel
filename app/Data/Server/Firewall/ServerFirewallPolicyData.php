@@ -3,7 +3,6 @@
 namespace App\Data\Server\Firewall;
 
 use App\Models\FirewallPolicy;
-use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
@@ -22,7 +21,6 @@ class ServerFirewallPolicyData extends Data
         public string $name,
         public ?string $note,
         #[DataCollectionOf(FirewallPolicyRuleData::class)]
-        #[Unwrapped]
         public DataCollection $rules,
         public bool $canTurnOff,
         public bool $isOn,
@@ -37,7 +35,7 @@ class ServerFirewallPolicyData extends Data
             rules: FirewallPolicyRuleData::collect(
                 array_map(fn (array $rule) => FirewallPolicyRuleData::fromRule($rule), $policy->rules),
                 DataCollection::class,
-            )->withoutWrapping(),
+            ),
             canTurnOff: $policy->clients_can_disable,
             isOn: $isOn,
         );

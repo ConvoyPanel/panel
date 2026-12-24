@@ -46,8 +46,7 @@ use Spatie\TypeScriptTransformer\Attributes\LiteralTypeScriptType;
  * - `array` takes its items from `#[DataCollectionOf]` or its `@var` docblock, where
  *   `array<string, T>` is an object.
  * - Nested Data objects and enums become `$ref`s to their own components.
- * - A Data object returned from a controller is wrapped in `data`, per `config/data.php`, and so
- *   is each list of Data objects directly in it. Lists further down aren't.
+ * - A Data object returned from a controller is wrapped in `data`, per `config/data.php`.
  */
 class LaravelDataToSchema extends TypeToSchemaExtension
 {
@@ -64,11 +63,6 @@ class LaravelDataToSchema extends TypeToSchemaExtension
     /** @param  ObjectType  $type */
     public function toSchema(Type $type): OpenApi\Type
     {
-        return $this->describe($type, isReturned: false);
-    }
-
-    private function describe(ObjectType $type, bool $isReturned): OpenApi\ObjectType
-    {
         $class = new ReflectionClass($type->name);
         $schema = new OpenApi\ObjectType;
         $snakeCase = $this->outputsSnakeCase($class);
@@ -79,7 +73,7 @@ class LaravelDataToSchema extends TypeToSchemaExtension
             }
 
             $property = $class->getProperty($parameter->getName());
-            [$propertySchema, $optional] = $this->propertySchema($property, $isReturned);
+            [$propertySchema, $optional] = $this->propertySchema($property);
             $name = $this->outputName($property, $snakeCase);
 
             $schema->addProperty($name, $propertySchema);
@@ -104,9 +98,7 @@ class LaravelDataToSchema extends TypeToSchemaExtension
             return Response::make(200)->setContent('application/json', Schema::fromType($this->openApiTransformer->transform($type)));
         }
 
-        $response = self::wrapped($this->holdsLists($type)
-            ? $this->describe($type, isReturned: true)
-            : $this->openApiTransformer->transform($type));
+        $response = self::wrapped($this->openApiTransformer->transform($type));
 
         if ($status = $type->getAttribute(DataMethodReturnType::STATUS)) {
             $response->setCode($status)->setAttribute(self::FROM_DATA, false);
@@ -126,20 +118,8 @@ class LaravelDataToSchema extends TypeToSchemaExtension
         return $response;
     }
 
-    /** Whether it has a list of Data objects itself, which comes wrapped when it is returned. */
-    private function holdsLists(ObjectType $type): bool
-    {
-        foreach ((new ReflectionClass($type->name))->getConstructor()?->getParameters() ?? [] as $parameter) {
-            if ($parameter->isPromoted() && $this->isWrappedList($parameter->getDeclaringClass()->getProperty($parameter->getName()))) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /** @return array{OpenApi\Type, bool} the schema, and whether the property may be absent */
-    private function propertySchema(ReflectionProperty $property, bool $isReturned): array
+    private function propertySchema(ReflectionProperty $property): array
     {
         $reflected = $property->getType();
         $members = $reflected instanceof ReflectionUnionType ? $reflected->getTypes() : [$reflected];
@@ -166,7 +146,7 @@ class LaravelDataToSchema extends TypeToSchemaExtension
                 continue;
             }
 
-            $schemas[] = $this->schemaFor($property, $name, $isReturned);
+            $schemas[] = $this->schemaFor($property, $name);
         }
 
         $schema = match (count($schemas)) {
@@ -186,48 +166,27 @@ class LaravelDataToSchema extends TypeToSchemaExtension
         return [$schema, $optional];
     }
 
-    private function schemaFor(ReflectionProperty $property, string $name, bool $isReturned): OpenApi\Type
+    private function schemaFor(ReflectionProperty $property, string $name): OpenApi\Type
     {
         return match (true) {
             $name === 'int' => new OpenApi\IntegerType,
             $name === 'float' => new OpenApi\NumberType,
             $name === 'string' => new OpenApi\StringType,
             $name === 'bool' => new OpenApi\BooleanType,
-            $name === 'array', is_a($name, DataCollection::class, true) => $this->listSchema($property, $isReturned),
+            $name === 'array', is_a($name, DataCollection::class, true) => $this->listSchema($property),
             is_a($name, DateTimeInterface::class, true) => (new OpenApi\StringType)->format('date-time'),
             class_exists($name) || enum_exists($name) => $this->openApiTransformer->transform(new ObjectType($name)),
             default => new OpenApi\MixedType,
         };
     }
 
-    private function listSchema(ReflectionProperty $property, bool $isReturned): OpenApi\Type
+    private function listSchema(ReflectionProperty $property): OpenApi\Type
     {
         $type = $this->documentedType($property);
 
-        if ($type === null) {
-            return (new OpenApi\ArrayType)->setItems(new OpenApi\MixedType);
-        }
-
-        $schema = $this->openApiTransformer->transform($type);
-
-        if ($isReturned && $this->isWrappedList($property)) {
-            $key = (string) config('data.wrap', 'data');
-
-            return (new OpenApi\ObjectType)->addProperty($key, $schema)->setRequired([$key]);
-        }
-
-        return $schema;
-    }
-
-    private function isWrappedList(ReflectionProperty $property): bool
-    {
-        $type = $this->documentedType($property);
-
-        return $property->getAttributes(Unwrapped::class) === []
-            && $property->getAttributes(LiteralTypeScriptType::class) === []
-            && $type instanceof ArrayType
-            && $type->value instanceof ObjectType
-            && is_a($type->value->name, Data::class, true);
+        return $type === null
+            ? (new OpenApi\ArrayType)->setItems(new OpenApi\MixedType)
+            : $this->openApiTransformer->transform($type);
     }
 
     /** What an array or a collection holds, from `#[DataCollectionOf]` or the `@var` docblock. */
@@ -237,8 +196,7 @@ class LaravelDataToSchema extends TypeToSchemaExtension
             return new ArrayType(new ObjectType($attribute->newInstance()->class));
         }
 
-        // A list that is a plain array on purpose, so that laravel-data doesn't wrap it, names its
-        // items for TypeScript only: `App.Data.Server.ServerHostKeyData[]`.
+        // A plain array may name its items for TypeScript only: `App.Data.Server.ServerHostKeyData[]`.
         foreach ($property->getAttributes(LiteralTypeScriptType::class) as $attribute) {
             $item = str_replace('.', '\\', Str::before((string) $attribute->getArguments()[0], '[]'));
 

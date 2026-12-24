@@ -87,7 +87,7 @@ it('refuses options issued for a different invite', function () {
     $this->withSession([
         'invites.passkey-registration' => ['user_id' => $other->id, 'options' => '{}'],
     ])->postJson("/api/auth/invite/{$this->token}/passkey", ['id' => 'credential'])
-        ->assertBadRequest()
+        ->assertUnprocessable()
         ->assertJsonPath('code', 'invalid_passkey');
 
     $this->assertGuest();
@@ -98,7 +98,7 @@ it('refuses a passkey that was never issued options', function () {
     $this->mock(StorePasskeyAction::class)->shouldNotReceive('execute');
 
     $this->postJson("/api/auth/invite/{$this->token}/passkey", ['id' => 'credential'])
-        ->assertBadRequest()
+        ->assertUnprocessable()
         ->assertJsonPath('code', 'invalid_passkey');
 });
 
@@ -135,12 +135,12 @@ it('refuses a passkey for an account that already has a second factor', function
     $this->mock(StorePasskeyAction::class)->shouldNotReceive('execute');
 
     $this->getJson("/api/auth/invite/{$this->token}/passkey-options")
-        ->assertForbidden()
+        ->assertConflict()
         ->assertJsonPath('message', 'This account already has two-factor authentication. Set a password instead.');
 
     $this->withSession([
         'invites.passkey-registration' => ['user_id' => $this->user->id, 'options' => '{}'],
-    ])->postJson("/api/auth/invite/{$this->token}/passkey", ['id' => 'credential'])->assertForbidden();
+    ])->postJson("/api/auth/invite/{$this->token}/passkey", ['id' => 'credential'])->assertConflict();
 
     $this->assertGuest();
     expect(UserInvite::query()->count())->toBe(1)

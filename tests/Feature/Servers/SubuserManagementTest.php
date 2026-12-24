@@ -71,7 +71,7 @@ it('creates and invites a guest when guest accounts are switched on', function (
         ->assertJsonPath('data.isPending', true)
         // The link comes back the once, the same way admin user creation returns it: mail is not
         // proof of delivery and plenty of installs have no SMTP.
-        ->assertJsonStructure(['invite' => ['link', 'expiresAt', 'emailed']]);
+        ->assertJsonStructure(['meta' => ['invite' => ['link', 'expiresAt', 'emailed']]]);
 
     $guest = User::query()->where('email', 'stranger@example.test')->firstOrFail();
 

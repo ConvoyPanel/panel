@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\Node\ConnectionErrorCode;
 use App\Exceptions\HasErrorCode;
 use App\Exceptions\Http\RefusedException;
+use App\Support\Api\ErrorCode;
+use App\Support\OpenApi\ErrorCatalog;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -57,6 +60,54 @@ it('gives every exception that answers a request a code', function () {
         ->all();
 
     expect($without)->toBe([]);
+});
+
+it('lists every code in the API reference', function () {
+    // These pick one of several codes.
+    $choosing = [
+        'app/Exceptions/Http/Api/MalformedRequestException.php',
+        'app/Exceptions/Http/Server/ServerUnavailableException.php',
+        'app/Exceptions/Service/Backup/BackupArchiveMissingException.php',
+    ];
+
+    $used = collect([...sourceFiles(), 'bootstrap/app.php'])
+        ->flatMap(function (string $path) use ($choosing) {
+            $source = File::get(base_path($path));
+
+            preg_match_all("/RefusedException::\\w+\\(\\s*'(\\w+)'|'code' => '(\\w+)'/", $source, $literals);
+            preg_match_all('/function errorCode\(\): string\s*\{(.*?)\n {4}\}/s', $source, $methods);
+            preg_match_all("/'([a-z]+(?:_[a-z]+)+)'/", implode(in_array($path, $choosing, true) ? [$source] : $methods[1]), $chosen);
+
+            return [...$literals[1], ...$literals[2], ...$chosen[1]];
+        })
+        ->merge(array_column(ConnectionErrorCode::cases(), 'value'))
+        ->merge(ErrorCode::BY_STATUS)
+        // What Proxmox and the database answered.
+        ->merge(['guest_missing', 'server_locked', 'node_error', 'database_unreachable', 'redis_unreachable'])
+        ->filter()
+        ->unique()
+        ->sort()
+        ->values();
+
+    $listed = collect([ErrorCatalog::COMMON, ErrorCatalog::APPLICATION, ErrorCatalog::CLIENT])
+        ->flatMap(fn (array $codes) => array_keys($codes))
+        ->merge(ErrorCatalog::PANEL_ONLY)
+        ->sort()
+        ->values();
+
+    expect($used->diff($listed)->values()->all())->toBe([])
+        ->and($listed->diff($used)->values()->all())->toBe([])
+        ->and($listed->duplicates()->all())->toBe([]);
+});
+
+it('gives an error without a code of its own the one of its status', function () {
+    Route::get('/api/client/__gone', fn () => abort(404));
+    Route::get('/api/client/__broken', fn () => throw new LogicException('secret'));
+    config(['app.debug' => false]);
+
+    getJson('/api/client/__gone')->assertNotFound()->assertJsonPath('code', 'not_found');
+    getJson('/api/client/__broken')->assertStatus(500)->assertExactJson(['message' => 'Server Error', 'code' => 'server_error']);
+    getJson('/api/client/servers')->assertUnauthorized()->assertExactJson(['message' => 'Unauthenticated.', 'code' => 'unauthenticated']);
 });
 
 it('answers with the status, the message and the code', function () {

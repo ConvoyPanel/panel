@@ -5,7 +5,6 @@ namespace App\Data\Server\Firewall;
 use App\Models\FirewallPolicy;
 use App\Models\FirewallPolicySync;
 use App\Models\Server;
-use App\Support\OpenApi\Unwrapped;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
 use Spatie\LaravelData\Data;
@@ -33,18 +32,15 @@ class FirewallPolicyData extends Data
         #[LiteralTypeScriptType('string[]')]
         public array $serverTags,
         #[DataCollectionOf(FirewallPolicyRuleData::class)]
-        #[Unwrapped]
         public DataCollection $rules,
         public bool $clientsCanDisable,
         public ?string $clientNote,
         public bool $isEnabled,
         public int $serverCount,
         #[DataCollectionOf(FirewallPolicyServerData::class)]
-        #[Unwrapped]
         public DataCollection $exemptServers,
         public int $turnedOffCount,
         #[DataCollectionOf(UnappliedNodeData::class)]
-        #[Unwrapped]
         public DataCollection $unappliedNodes,
         public CarbonImmutable $createdAt,
     ) {}
@@ -62,7 +58,7 @@ class FirewallPolicyData extends Data
             rules: FirewallPolicyRuleData::collect(
                 array_map(fn (array $rule) => FirewallPolicyRuleData::fromRule($rule), $policy->rules),
                 DataCollection::class,
-            )->withoutWrapping(),
+            ),
             clientsCanDisable: $policy->clients_can_disable,
             clientNote: $policy->client_note,
             isEnabled: $policy->is_enabled,
@@ -70,7 +66,7 @@ class FirewallPolicyData extends Data
             exemptServers: FirewallPolicyServerData::collect(
                 $exempt->map(fn (Server $server) => FirewallPolicyServerData::fromModel($server))->all(),
                 DataCollection::class,
-            )->withoutWrapping(),
+            ),
             turnedOffCount: $policy->clients_can_disable
                 ? $policy->servers()->wherePivot('is_turned_off', true)->wherePivot('is_exempt', false)->count()
                 : 0,
@@ -81,7 +77,7 @@ class FirewallPolicyData extends Data
                     ->values()
                     ->all(),
                 DataCollection::class,
-            )->withoutWrapping(),
+            ),
             createdAt: $policy->created_at,
         );
     }

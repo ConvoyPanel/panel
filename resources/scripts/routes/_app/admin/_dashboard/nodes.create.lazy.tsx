@@ -156,11 +156,11 @@ const EnrollNodePage = () => {
             refusedTags.current = next
         },
     })
-    // 400 once it is used, revoked or expired, and 404 when it's gone as well.
+    // 409 once it is used, revoked or expired, and 404 when it's gone as well.
     const keyStatus = isAxiosError(saveTags.error)
         ? saveTags.error.response?.status
         : undefined
-    const isKeyEnded = keyStatus === 400 || keyStatus === 404
+    const isKeyEnded = keyStatus === 409 || keyStatus === 404
 
     // Tags typed before the key exists go out with it; later edits are saved
     // onto it one at a time.

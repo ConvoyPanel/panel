@@ -1,7 +1,7 @@
 import RecoveryCodeController from '@/wayfinder/actions/App/Http/Controllers/Client/RecoveryCodeController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
-import { apiFetch } from '@/lib/api'
+import { type DataResponse, apiFetch } from '@/lib/api'
 
 /**
  * Recovery codes belong to the account, not to the authenticator. One set backs
@@ -11,15 +11,16 @@ import { apiFetch } from '@/lib/api'
  * UI ended up presenting one set as if it were two.
  */
 export const hasRecoveryCodes = async (): Promise<boolean> => {
-    const data = await apiFetch<{ enabled: boolean }>(
+    const { data } = await apiFetch<DataResponse<{ enabled: boolean }>>(
         RecoveryCodeController.status()
     )
 
     return data.enabled
 }
 
-export const getRecoveryCodes = (): Promise<string[]> =>
-    apiFetch<string[]>(RecoveryCodeController.index())
+export const getRecoveryCodes = async (): Promise<string[]> =>
+    (await apiFetch<DataResponse<string[]>>(RecoveryCodeController.index()))
+        .data
 
 export const regenerateRecoveryCodes = async (): Promise<void> => {
     await apiFetch(RecoveryCodeController.store())

@@ -212,7 +212,7 @@ it('lists the free addresses on one bridge of a node', function () {
     $ips = $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$server->node_id}/addresses?filter[network_interface_id]={$interface->id}&filter[state]=available&sort=ip")
         ->assertOk()
-        ->json('items.*.ip');
+        ->json('data.*.ip');
 
     expect($ips)->toBe(['203.0.113.10', '203.0.113.12']);
 });

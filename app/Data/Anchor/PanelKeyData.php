@@ -5,7 +5,6 @@ namespace App\Data\Anchor;
 use App\Services\Anchor\PanelIdentity;
 use App\Services\Anchor\PanelKeyInstallations;
 use App\Services\Anchor\VouchedCertificates;
-use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 
@@ -23,7 +22,6 @@ class PanelKeyData extends Data
         public ?string $previousFingerprint,
         public ?string $rotationStartedAt,
         /** @var DataCollection<int, PanelKeyInstallationData> Every enrolled node, then every enrolled relay. */
-        #[Unwrapped]
         public DataCollection $installations,
     ) {}
 
@@ -45,7 +43,7 @@ class PanelKeyData extends Data
             installations: PanelKeyInstallationData::collect(
                 $installations->all()->map(PanelKeyInstallationData::fromInstallation(...))->values(),
                 DataCollection::class,
-            )->withoutWrapping(),
+            ),
         );
     }
 }

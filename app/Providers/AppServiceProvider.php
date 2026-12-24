@@ -19,6 +19,7 @@ use App\Services\Nodes\NodeChangePause;
 use App\Services\Nodes\NodeReachability;
 use App\Services\Servers\ConsoleCloser;
 use App\Services\Servers\RecognizedGuests;
+use App\Support\Api\DataAnswer;
 use App\Support\Api\TokenRequest;
 use App\Support\Api\UnknownFields;
 use App\Support\Locales;
@@ -39,6 +40,7 @@ use Illuminate\Support\Str;
 use Illuminate\Translation\Translator;
 use Laravel\Sanctum\Sanctum;
 use Laravel\Socialite\Contracts\Factory as Socialite;
+use Spatie\LaravelData\Resolvers\TransformedDataResolver;
 use Spatie\QueryBuilder\QueryBuilderRequest as BaseQueryBuilderRequest;
 
 class AppServiceProvider extends ServiceProvider
@@ -62,6 +64,9 @@ class AppServiceProvider extends ServiceProvider
             BaseQueryBuilderRequest::class,
             fn ($app) => QueryBuilderRequest::fromRequest($app['request']),
         );
+
+        // How a Data object becomes an answer.
+        $this->app->bind(TransformedDataResolver::class, DataAnswer::class);
 
         // Reads the key files once per request or job, and again after a
         // rotation changes them.

@@ -2,13 +2,20 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Tests\Support\AnswerContract;
 
 abstract class TestCase extends BaseTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->app['events']->listen(
+            RequestHandled::class,
+            fn (RequestHandled $event) => AnswerContract::check($event->request, $event->response),
+        );
 
         config([
             // Each test process keeps its panel key outside the checkout. A test
