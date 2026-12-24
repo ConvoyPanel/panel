@@ -125,12 +125,14 @@ describe('IPAM', function () {
         AddressBlock::factory()->ipv6()->for($sparse)
             ->create(['base_ip' => '2001:db9::', 'gateway' => null, 'prefix_length_from' => 32, 'prefix_length_to' => 64]);
         $sparse->networkInterfaces()->attach(NetworkInterface::factory()->create());
+        // Nothing generated: not 0% in use.
+        $block($empty, '10.0.3.0', 30);
 
         expect(sorted('/api/admin/address-block-groups', $sort, 'name'))->toBe($expected);
     })->with([
         'name' => ['name', ['empty', 'full', 'Half', 'sparse']],
         'name, descending' => ['-name', ['sparse', 'Half', 'full', 'empty']],
-        'blocks' => ['addressBlocksCount', ['empty', 'full', 'sparse', 'Half']],
+        'blocks' => ['addressBlocksCount', ['full', 'sparse', 'empty', 'Half']],
         'nodes, descending' => ['-nodesCount', ['sparse', 'empty', 'full', 'Half']],
         'in use' => ['inUse', ['Half', 'full', 'sparse', 'empty']],
         'in use, descending' => ['-inUse', ['full', 'Half', 'empty', 'sparse']],
