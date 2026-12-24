@@ -299,10 +299,14 @@ const collapseTarget = (from: string) => {
     return null
 }
 
+/** The collapsed sidebar is over the page, or a click on it is opening it. */
 const isRailOpen = () => {
     const { collapsed, railHovered } = useSidebarStore.getState()
 
-    return collapsed && railHovered
+    return (
+        collapsed &&
+        (railHovered || !!document.querySelector('[data-main-nav]:hover'))
+    )
 }
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
