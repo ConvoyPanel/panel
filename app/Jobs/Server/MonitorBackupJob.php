@@ -133,9 +133,13 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
 
     private function recordFailure(string $message, bool $isMissing): void
     {
+        $code = $isMissing ? BackupErrorCode::ARCHIVE_MISSING : BackupErrorCode::classify($message);
+
         $this->backup->update([
-            'error_code' => $isMissing ? BackupErrorCode::ARCHIVE_MISSING : BackupErrorCode::classify($message),
-            'error_message' => $message,
+            'error_code' => $code,
+            'error_message' => $code === BackupErrorCode::STORAGE_UNREACHABLE
+                ? "{$this->backup->server->node->display_name} couldn't reach the storage {$this->backup->storage->name}: {$message}"
+                : $message,
             'completed_at' => Carbon::now(),
         ]);
     }

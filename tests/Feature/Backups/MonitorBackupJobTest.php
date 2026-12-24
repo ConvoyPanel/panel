@@ -118,6 +118,31 @@ it('tells that another node uses the namespace, from what a backup server says',
     'different users' => ['backup owner check failed (qa4@pbs != qa3@pbs)'],
 ]);
 
+it('says that the storage couldn\'t be reached, and which one, to an administrator', function (array $lines, string $exitStatus) {
+    fakeBackupTask('stopped', $lines, $exitStatus);
+
+    app()->call([(new MonitorBackupJob($this->backup, 'UPID:node:1'))->withFakeQueueInteractions(), 'handle']);
+
+    $server = $this->backup->server;
+    expect($this->backup->fresh())
+        ->error_code->toBe(BackupErrorCode::STORAGE_UNREACHABLE)
+        ->error_message->toStartWith("{$server->node->display_name} couldn't reach the storage {$this->backup->storage->name}: ");
+
+    $this->actingAs($server->user)->getJson("/api/client/servers/{$server->uuid}/backups")
+        ->assertJsonPath('items.0.errorCode', 'storage_unreachable')
+        ->assertJsonPath('items.0.errorMessage', null);
+})->with([
+    'a backup server that\'s down' => [
+        ['INFO: starting new backup job: vzdump 100 --storage pbs-test'],
+        "could not activate storage 'pbs-test': pbs-test: error fetching datastores - 500 Can't connect to 10.0.0.9:8007 (Connection timed out)",
+    ],
+    'one that went down before the upload' => [
+        ['ERROR: VM 100 qmp command \'backup\' failed - backup connect failed: error trying to connect: tcp connect error: deadline has elapsed'],
+        'job errors',
+    ],
+    'a network share that\'s down' => [[], "could not activate storage 'share': storage 'share' is not online"],
+]);
+
 it('finds the error line past the first hundred lines of a long log', function () {
     $lines = ["INFO: creating vzdump archive '/mnt/dump/vzdump-qemu-100-2026_12_17-03_00_00.vma.zst'"];
     foreach (range(0, 150) as $i) {

@@ -119,6 +119,7 @@ export enum BackupErrorCode {
     LimitReached = 'limit_reached',
     ArchiveMissing = 'archive_missing',
     NamespaceShared = 'namespace_shared',
+    StorageUnreachable = 'storage_unreachable',
     Other = 'other',
 }
 

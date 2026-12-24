@@ -16,6 +16,8 @@ enum BackupErrorCode: string
     // Another node or cluster backs up a guest with the same VMID to the same namespace of a
     // backup server: at the same moment, or as another user.
     case NAMESPACE_SHARED = 'namespace_shared';
+    // The node couldn't connect to the storage: a backup server or a network share that's down.
+    case STORAGE_UNREACHABLE = 'storage_unreachable';
     case OTHER = 'other';
 
     /**
@@ -33,6 +35,14 @@ enum BackupErrorCode: string
         /** Two nodes in one namespace of a backup server */
         'unable to acquire backup group lock' => self::NAMESPACE_SHARED,
         'backup owner check failed' => self::NAMESPACE_SHARED,
+
+        /**
+         * A storage that doesn't answer, before the timeouts: this is often one too. The words are
+         * the ones Proxmox and its backup client use for a storage, not cURL's for a node.
+         */
+        "can't connect to" => self::STORAGE_UNREACHABLE,
+        'error trying to connect' => self::STORAGE_UNREACHABLE,
+        'is not online' => self::STORAGE_UNREACHABLE,
 
         /** Timeouts (incl. the orphan-prune message) */
         'timed out' => self::TIMEOUT,

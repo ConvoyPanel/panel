@@ -14,6 +14,7 @@ const ERROR_LABELS: Record<BackupErrorCode, MessageDescriptor | null> = {
     [BackupErrorCode.LimitReached]: msg`Backup limit reached`,
     [BackupErrorCode.ArchiveMissing]: msg`No file on the storage`,
     [BackupErrorCode.NamespaceShared]: msg`Refused by the backup server`,
+    [BackupErrorCode.StorageUnreachable]: msg`The backup storage couldn’t be reached`,
     [BackupErrorCode.Other]: null,
 }
 
@@ -29,6 +30,14 @@ export const failureReason = (backup: Backup) => {
         return i18n._(
             msg`Another node uses this VMID in the backup server’s namespace. Give each node its own namespace.`
         )
+    }
+
+    // Names the storage, and what the node was told.
+    if (
+        backup.errorCode === BackupErrorCode.StorageUnreachable &&
+        backup.errorMessage !== null
+    ) {
+        return backup.errorMessage
     }
 
     const label = ERROR_LABELS[backup.errorCode]
