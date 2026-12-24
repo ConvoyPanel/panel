@@ -40,10 +40,21 @@ class MigrateVmJob implements ShouldQueue
 {
     use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels;
 
-    /** Storage migration of a large local disk is slow; a shared-storage move is seconds. */
+    /**
+     * Declared here so that a job queued by an older version of the panel has it.
+     *
+     * @var array<string, string> the storages whose disks go to one of another name
+     */
+    public array $storageMap = [];
+
+    /**
+     * Terabytes of local disk take most of a day at 1 Gbit/s. Giving up while
+     * Proxmox still copies would release the addresses the server is about to
+     * need. A node that stops answering is given up on much sooner, below.
+     */
     public function retryUntil(): Carbon
     {
-        return now()->addHours(6);
+        return now()->addDay();
     }
 
     public function middleware(): array
@@ -62,9 +73,10 @@ class MigrateVmJob implements ShouldQueue
         public DeploymentStep $step,
         public int $targetNodeId,
         public bool $online,
-        /** @var array<string, string> the storages whose disks go to one of another name */
-        public array $storageMap = [],
-    ) {}
+        array $storageMap = [],
+    ) {
+        $this->storageMap = $storageMap;
+    }
 
     /**
      * @throws RequestException

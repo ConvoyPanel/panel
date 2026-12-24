@@ -327,6 +327,7 @@ it('frees the reservation when the rebind fails for good', function () {
     [, $free] = reallocatingDestination($this->target);
     $deployment = $this->action->execute($this->server, $this->target, true);
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
+    $deployment->fail();
 
     (new CommitServerMigrationJob($step, $this->target->id, null, MigrationDisposition::Reallocate, [$free->id], [$this->held->id]))
         ->failed(new RuntimeException('the node went away'));
@@ -346,6 +347,27 @@ it('refuses to stack a migration on a server that is already busy', function () 
     $this->actingAs($admin)
         ->postJson("/api/admin/servers/{$this->server->uuid}/migration", ['node_id' => $this->target->id])
         ->assertStatus(409);
+});
+
+it('refuses a server that got busy while the nodes were asked', function () {
+    preservingDestination($this->target, $this->pool);
+    Http::fake([
+        '*/qemu/*/migrate*' => function () {
+            $this->server->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
+
+            return Http::response(migratePreconditions());
+        },
+        ...answeringNode(),
+        '*' => Http::response(['data' => 'dummy-upid']),
+    ]);
+
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]))
+        ->postJson("/api/admin/servers/{$this->server->uuid}/migration", ['node_id' => $this->target->id])
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'server_busy');
+
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
+        ->and($this->server->deployments()->count())->toBe(0);
 });
 
 it('refuses to migrate a server whose placement is flagged', function () {

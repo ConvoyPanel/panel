@@ -142,6 +142,10 @@ it for an admin, with the source node and VMID. The flag clears once that node
 answers a poll without the VMID. The panel doesn't delete the leftover copy
 later on its own: someone may have started it while the node was out of reach.
 
+A chain that fails or is lost past that point isn't undone either. The panel runs
+what is left of it once more, right away or, when Redis lost the queue, after
+about 15 minutes.
+
 ## Between members of one cluster
 
 The panel offers this transport between members of one PVE cluster too, next to

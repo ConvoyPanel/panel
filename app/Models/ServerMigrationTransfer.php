@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\ServerFlagReason;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,6 +25,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $source_vmid
  * @property int $destination_vmid
  * @property string $destination_storage
+ * @property ?MigrationDisposition $disposition null when an older version of the panel started it
+ * @property ?int $destination_interface_id
  * @property ?string $export_job_id
  * @property ?string $install_job_id
  * @property ?string $artifact
@@ -55,6 +58,8 @@ class ServerMigrationTransfer extends Model
         'source_vmid' => 'required|integer|min:100',
         'destination_vmid' => 'required|integer|min:100',
         'destination_storage' => 'required|string|max:191',
+        'disposition' => 'nullable|string|max:191',
+        'destination_interface_id' => 'nullable|integer|exists:network_interfaces,id',
         'export_job_id' => 'nullable|string|max:191',
         'install_job_id' => 'nullable|string|max:191',
         'artifact' => 'nullable|string|max:191',
@@ -75,6 +80,8 @@ class ServerMigrationTransfer extends Model
         return [
             'source_vmid' => 'integer',
             'destination_vmid' => 'integer',
+            'disposition' => MigrationDisposition::class,
+            'destination_interface_id' => 'integer',
             'size' => 'integer',
             'export_attempts' => 'integer',
             'install_attempts' => 'integer',
@@ -134,6 +141,14 @@ class ServerMigrationTransfer extends Model
     public function isPastPointOfNoReturn(): bool
     {
         return $this->source_destroy_requested_at !== null || $this->isCommitted();
+    }
+
+    /** What the step that deletes the source copy ends with when nobody saw the copy go. */
+    public function unconfirmedDelete(): string
+    {
+        $node = $this->sourceNode->name;
+
+        return sprintf("Couldn't confirm that %s deleted VMID %d. If it's still on %s, delete it there.", $node, $this->source_vmid, $node);
     }
 
     /**

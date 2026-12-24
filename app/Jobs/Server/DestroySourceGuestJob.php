@@ -273,7 +273,7 @@ class DestroySourceGuestJob implements ShouldQueue
 
         $this->step->markFailed(new RuntimeException($failure !== null && $this->isFinal($failure)
             ? sprintf("%s didn't delete VMID %d: %s. Delete it there.", $node, $transfer->source_vmid, rtrim($failure->getMessage(), ". \n"))
-            : sprintf("Couldn't confirm that %s deleted VMID %d. If it's still on %s, delete it there.", $node, $transfer->source_vmid, $node)));
+            : $transfer->unconfirmedDelete()));
 
         $transfer->flagSourceForReview($isRunning);
     }
