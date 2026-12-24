@@ -28,6 +28,7 @@ export const importFormDefaults: ImportFormInput = {
     userId: '',
     name: '',
     hostname: '',
+    tags: [],
     bandwidth: -1,
     speedLimit: -1,
     backupCount: 0,
@@ -47,6 +48,7 @@ export const importSteps = [
             'userId',
             'name',
             'hostname',
+            'tags',
             'bandwidth',
             'speedLimit',
             'backupCount',
@@ -129,6 +131,7 @@ export const toImportPayload = (
     userId: Number(values.userId),
     name: values.name,
     hostname: values.hostname,
+    tags: values.tags,
     bandwidth: limitToBytes(values.bandwidth),
     // -1 (uncapped) is stored as a null column.
     speedLimit:
@@ -160,6 +163,7 @@ export const detailsErrorMapping: Record<string, keyof ImportFormInput> = {
     'user_id': 'userId',
     'name': 'name',
     'hostname': 'hostname',
+    'tags': 'tags',
     'limits.bandwidth': 'bandwidth',
     'limits.speed_limit': 'speedLimit',
     'limits.backups.count': 'backupCount',

@@ -1,5 +1,6 @@
 import { formatGib } from '@/features/servers/components/admin/Create/form.ts'
 import { useUser } from '@/features/users/api.ts'
+import { listSeparator } from '@/utils/list.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 import { useWatch } from 'react-hook-form'
@@ -143,6 +144,11 @@ const ReviewStep = ({
                 </CardDetail>
                 <CardDetail label={t`Name`}>{values.name}</CardDetail>
                 <CardDetail label={t`Hostname`}>{values.hostname}</CardDetail>
+                <CardDetail label={t`Tags`}>
+                    {values.tags.length > 0
+                        ? values.tags.join(listSeparator())
+                        : t`None`}
+                </CardDetail>
                 <CardDetail label={t`Bandwidth`}>
                     {limit(values.bandwidth, t`Unmetered`, formatGib)}
                 </CardDetail>

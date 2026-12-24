@@ -165,6 +165,7 @@ class GuestImportService
                 ->map(fn (NetworkDeviceData $device) => 'net'.$device->id)
                 ->values()
                 ->all(),
+            tags: ServerTagService::usableTags($config->tags),
             blockReason: $blockReason,
             blockProperties: $blockProperties,
         );

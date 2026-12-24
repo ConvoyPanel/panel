@@ -101,6 +101,7 @@ export interface ImportPayload {
     userId: number
     name: string
     hostname: string
+    tags: string[]
     /** Bytes, or -1 for unmetered. */
     bandwidth: number
     /** Bytes per second, or null for uncapped. */
@@ -130,6 +131,7 @@ export const importGuest = async (
                 user_id: payload.userId,
                 name: payload.name,
                 hostname: payload.hostname,
+                tags: payload.tags,
                 limits: {
                     bandwidth: payload.bandwidth,
                     speed_limit: payload.speedLimit,

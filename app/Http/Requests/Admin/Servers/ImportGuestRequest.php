@@ -8,6 +8,7 @@ use App\Models\Server;
 use App\Rules\NoBidiControls;
 use App\Rules\OwnerIsNotAGuest;
 use App\Rules\OwnerIsNotSuspended;
+use App\Support\NodeTags;
 use Illuminate\Validation\Rule;
 
 /**
@@ -19,6 +20,15 @@ use Illuminate\Validation\Rule;
  */
 class ImportGuestRequest extends BaseApiRequest
 {
+    protected function prepareForValidation(): void
+    {
+        parent::prepareForValidation();
+
+        if ($this->has('tags')) {
+            $this->merge(['tags' => NodeTags::normalize($this->input('tags'))]);
+        }
+    }
+
     public function rules(): array
     {
         $rules = Server::getRules();
@@ -27,6 +37,7 @@ class ImportGuestRequest extends BaseApiRequest
             'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest, new OwnerIsNotSuspended],
             'name' => [...$rules['name'], new NoBidiControls],
             'hostname' => [...$rules['hostname'], new NoBidiControls],
+            ...NodeTags::rules(),
 
             'limits' => 'required|array',
             'limits.bandwidth' => $rules['bandwidth_limit'],

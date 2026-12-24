@@ -50,6 +50,12 @@ class GuestImportPreviewData extends Data
          * @var array<int, string>
          */
         public readonly array $extraInterfaces,
+        /**
+         * The guest's tags in Proxmox that a server can have too, to offer on import.
+         *
+         * @var list<string>
+         */
+        public readonly array $tags,
         public readonly ?ImportBlockReason $blockReason,
         /** @var array<string, mixed>|null */
         public readonly ?array $blockProperties,

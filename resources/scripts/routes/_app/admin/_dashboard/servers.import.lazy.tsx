@@ -131,6 +131,7 @@ const ImportServerPage = () => {
         setDecisions(noDecisions)
         setNetworkError(null)
         setDone(new Set())
+        form.setValue('tags', [])
         form.setValue('name', nameFromGuest(next.name, next.vmid))
     }
 

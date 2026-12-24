@@ -246,6 +246,20 @@ class ServerTagService
             ->update(['proxmox_tags_pending' => false]);
     }
 
+    /**
+     * The tags of a guest's config that a server can have too. Proxmox also
+     * allows characters that Convoy's tags don't have.
+     *
+     * @return list<string>
+     */
+    public static function usableTags(?string $tags): array
+    {
+        return array_slice(array_values(array_filter(
+            NodeTags::normalize(self::parse($tags)),
+            fn (string $tag) => preg_match('/^[a-z0-9][a-z0-9-]*$/', $tag) === 1 && strlen($tag) <= NodeTags::MAX_LENGTH,
+        )), 0, NodeTags::MAX_COUNT);
+    }
+
     /** @return list<string> */
     private static function parse(?string $tags): array
     {
