@@ -41,6 +41,7 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
+import { FieldError } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { CheckboxForm, InputForm } from '@/components/ui/Forms'
 import { Input } from '@/components/ui/Input'
@@ -78,7 +79,7 @@ type DiskDraft = {
     sha256: string
     size: number
     virtualSize: number
-    format: string
+    format: 'qcow2' | 'raw'
 }
 
 const emptySystemDisk = (): DiskDraft => ({
@@ -110,12 +111,26 @@ const ImageVersionsSheet = ({
     const { name } = image
     const queryClient = useQueryClient()
     const { data: versions } = useImageVersions(imageGroup.uuid, image.uuid)
-    const [disks, setDisks] = useState<DiskDraft[]>([emptySystemDisk()])
 
-    const form = useForm<z.input<typeof imageVersionSchema>>({
+    const form = useForm<
+        z.input<typeof imageVersionSchema>,
+        unknown,
+        z.output<typeof imageVersionSchema>
+    >({
         resolver: zodResolver(imageVersionSchema),
-        defaultValues: { version: '', isActive: true, disks: [] },
+        defaultValues: {
+            version: '',
+            isActive: true,
+            disks: [emptySystemDisk()],
+        },
     })
+    const disks = form.watch('disks') as DiskDraft[]
+    const setDisks = (update: (current: DiskDraft[]) => DiskDraft[]) =>
+        form.setValue('disks', update(form.getValues('disks') as DiskDraft[]), {
+            // Only once it was submitted: nobody wants errors on fields they
+            // are still filling in.
+            shouldValidate: form.formState.isSubmitted,
+        })
 
     // The group's image list carries each image's current version, so it is
     // refreshed with the versions (whose key sits under it).
@@ -142,19 +157,15 @@ const ImageVersionsSheet = ({
             sha256: uploaded.sha256,
             size: uploaded.size,
             virtualSize: uploaded.virtualSize,
-            format: uploaded.format,
+            format: uploaded.format as DiskDraft['format'],
         })
 
-    const submit = async (data: z.input<typeof imageVersionSchema>) => {
+    const submit = async (data: z.output<typeof imageVersionSchema>) => {
         try {
-            await createImageVersion(imageGroup.uuid, image.uuid, {
-                ...(data as z.infer<typeof imageVersionSchema>),
-                disks: disks as any,
-            })
+            await createImageVersion(imageGroup.uuid, image.uuid, data)
 
             await refresh()
             form.reset()
-            setDisks([emptySystemDisk()])
             toast.add({ title: t`Version published`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
@@ -265,6 +276,9 @@ const ImageVersionsSheet = ({
                                 <DiskRow
                                     key={index}
                                     disk={disk}
+                                    errors={
+                                        form.formState.errors.disks?.[index]
+                                    }
                                     onChange={values => patch(index, values)}
                                     onUploaded={uploaded =>
                                         adopt(index, uploaded)
@@ -439,11 +453,13 @@ const VersionRow = ({
 
 const DiskRow = ({
     disk,
+    errors,
     onChange,
     onUploaded,
     onRemove,
 }: {
     disk: DiskDraft
+    errors?: Partial<Record<keyof DiskDraft, { message?: string }>>
     onChange: (values: Partial<DiskDraft>) => void
     onUploaded: (uploaded: UploadedDisk) => void
     onRemove?: () => void
@@ -503,6 +519,7 @@ const DiskRow = ({
                                     })
                                 }
                             />
+                            <FieldError errors={[errors?.url]} />
                         </div>
                         <div className={'flex flex-col gap-2'}>
                             <Label>
@@ -526,15 +543,18 @@ const DiskRow = ({
                                     })
                                 }
                             />
+                            <FieldError errors={[errors?.sha256]} />
                         </div>
                         <ByteField
                             label={t`File size`}
                             value={disk.size}
+                            error={errors?.size}
                             onChange={size => onChange({ size })}
                         />
                         <ByteField
                             label={t`Provisioned size`}
                             value={disk.virtualSize}
+                            error={errors?.virtualSize}
                             onChange={virtualSize => onChange({ virtualSize })}
                         />
                     </div>
@@ -547,10 +567,12 @@ const DiskRow = ({
 const ByteField = ({
     label,
     value,
+    error,
     onChange,
 }: {
     label: string
     value: number
+    error?: { message?: string }
     onChange: (value: number) => void
 }) => (
     <div className={'flex min-w-0 flex-col gap-2'}>
@@ -567,6 +589,7 @@ const ByteField = ({
                 </InputGroupText>
             </InputGroupAddon>
         </InputGroup>
+        <FieldError errors={[error]} />
     </div>
 )
 

@@ -398,6 +398,8 @@ Route::prefix('/servers')->group(function () {
                     Route::get('/hardware/display-console', [Admin\Servers\SettingsController::class, 'getDisplayConsole']);
                     Route::post('/hardware/display-console', [Admin\Servers\SettingsController::class, 'enableDisplayConsole']);
                     Route::get('/hardware/isos', [Admin\Servers\SettingsController::class, 'getMedia']);
+                    Route::get('/hardware/media', [Admin\Servers\SettingsController::class, 'getMountedMedia']);
+                    Route::delete('/hardware/media/{drive}', [Admin\Servers\SettingsController::class, 'ejectMedia']);
                     // The ISO library is panel-wide; see the client route for why this
                     // cannot scope through the server.
                     Route::post('/hardware/isos/{iso}/mount', [Admin\Servers\SettingsController::class, 'mountMedia'])
@@ -464,6 +466,12 @@ Route::prefix('/address-block-groups')->group(function () {
 // A POST, so it takes `isos.manage`: it has a node fetch the link.
 Route::post('/isos/query-remote-file', [Admin\ISOs\ISOController::class, 'queryLink']);
 Route::post('/isos/uploads', [Admin\ISOs\ISOUploadController::class, 'store']);
+Route::prefix('/isos/uploads/{image_upload}')->group(function () {
+    Route::get('/', [Admin\ISOs\ISOUploadController::class, 'show']);
+    Route::put('/', [Admin\ISOs\ISOUploadController::class, 'append']);
+    Route::post('/finalize', [Admin\ISOs\ISOUploadController::class, 'finalize']);
+    Route::delete('/', [Admin\ISOs\ISOUploadController::class, 'destroy']);
+});
 Route::resource('/isos', Admin\ISOs\ISOController::class)
     ->only(['index', 'store', 'show', 'update', 'destroy']);
 

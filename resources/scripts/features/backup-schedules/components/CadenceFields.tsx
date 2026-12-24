@@ -191,7 +191,12 @@ const compressionItems = [
 ]
 
 /** Mode and compression, folded away: the defaults suit almost everyone. */
-export const AdvancedFields = () => {
+export const AdvancedFields = ({
+    canCompress = true,
+}: {
+    /** False when the backups go to a Proxmox Backup Server. */
+    canCompress?: boolean
+}) => {
     const { t, i18n } = useLingui()
     const mode = useWatch({ name: 'mode' }) as string
 
@@ -211,14 +216,16 @@ export const AdvancedFields = () => {
                         }))}
                         description={modeHints[mode] && i18n._(modeHints[mode])}
                     />
-                    <SelectForm
-                        name={'compressionType'}
-                        label={t`Compression`}
-                        items={[
-                            ...compressionItems,
-                            { value: 'none', label: t`None` },
-                        ]}
-                    />
+                    {canCompress && (
+                        <SelectForm
+                            name={'compressionType'}
+                            label={t`Compression`}
+                            items={[
+                                ...compressionItems,
+                                { value: 'none', label: t`None` },
+                            ]}
+                        />
+                    )}
                 </div>
             </CollapsiblePanel>
         </Collapsible>

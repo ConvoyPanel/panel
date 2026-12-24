@@ -4,6 +4,8 @@ use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
 use App\Models\Cluster;
 use App\Models\Node;
+use App\Models\Server;
+use App\Models\ServerDisk;
 use App\Models\Storage;
 use App\Models\StorageToNode;
 use App\Models\User;
@@ -248,6 +250,36 @@ it('deletes a storage outright when only one node reaches it', function () {
         ->assertNoContent();
 
     expect(Storage::find($this->storage->id))->toBeNull();
+});
+
+it('keeps a storage that holds a server\'s disk', function () {
+    $server = Server::factory()->create(['node_id' => $this->node->id, 'name' => 'web-1', 'storage_id' => $this->storage->id]);
+    $url = "/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}";
+
+    $this->actingAs($this->user)->deleteJson($url)
+        ->assertConflict()
+        ->assertJsonPath('code', 'storage_in_use')
+        ->assertJsonPath('message', 'Servers have a disk on this storage: web-1. Move or delete them first.');
+
+    // A second disk counts just as much as the one it boots from.
+    $server->update(['storage_id' => Storage::factory()->create()->id]);
+    $disk = ServerDisk::factory()->create(['server_id' => $server->id, 'storage_id' => $this->storage->id]);
+    $this->deleteJson($url)->assertConflict();
+
+    $disk->delete();
+    $this->deleteJson($url)->assertNoContent();
+});
+
+it('takes a shared storage off a node when only another node\'s servers use it', function () {
+    $other = Node::factory()->create();
+    $other->storages()->attach($this->storage);
+    Server::factory()->create(['node_id' => $other->id, 'storage_id' => $this->storage->id]);
+
+    $this->actingAs($this->user)
+        ->deleteJson("/api/admin/nodes/{$other->id}/storages/{$this->storage->id}")
+        ->assertConflict();
+    $this->deleteJson("/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}")
+        ->assertNoContent();
 });
 
 it('orders backups per node rather than across all of them', function () {

@@ -6,6 +6,7 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
+use App\Models\Backup;
 use App\Models\Cluster;
 use App\Models\NetworkInterface;
 use App\Models\Node;
@@ -13,6 +14,7 @@ use App\Models\Server;
 use App\Models\ServerDisk;
 use App\Models\Storage;
 use App\Models\StorageToNode;
+use App\Models\User;
 use App\Rules\NetworkInterfaceExistsOnNode;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Nodes\NodeResourceSnapshotCache;
@@ -394,6 +396,44 @@ it('sums the datastores into one storage figure for the dashboard', function () 
         ->and($snapshot->storage->percent)->toBe(25.0)
         ->and($snapshot->datastoreCount)->toBe(3)
         ->and($snapshot->unreadableDatastores)->toBe(1);
+});
+
+it('says since when a storage is offline, on the storage pages and the dashboard', function () {
+    $storage = Storage::factory()->create(['name' => 'nas', 'pve_content' => 'images', 'cluster_id' => $this->node->cluster_id]);
+    $this->node->storages()->attach($storage);
+    $server = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $storage->id]);
+    ServerDisk::factory()->create(['server_id' => $server->id, 'storage_id' => $storage->id]);
+    $status = 'available';
+    Http::fake(['*/api2/json/cluster/resources' => function () use (&$status) {
+        return Http::response(['data' => pollStatusPayload(
+            nodes: [nodeResourceRow($this->node->name)],
+            storages: [storageRow('nas', $this->node->name, used: 10, total: 100, status: $status)],
+        )]);
+    }, "*/qemu/{$server->vmid}/config" => Http::response(['data' => ['name' => $server->hostname]])]);
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]));
+    $poll = function (string $next) use (&$status) {
+        $status = $next;
+        $this->travel(1)->minutes();
+        $this->service->handle($this->node->refresh());
+    };
+
+    $poll('available');
+    $this->getJson('/api/admin/storages')->assertJsonPath('data.0.offlineOn', []);
+    $this->getJson('/api/admin/overview')->assertJsonPath('data.offlineStorages', []);
+
+    $poll('unknown');
+    $since = linkFor($this->node, $storage)->offline_since;
+    $poll('unknown');
+
+    expect(linkFor($this->node, $storage)->offline_since->equalTo($since))->toBeTrue();
+    $this->getJson('/api/admin/storages')->assertJsonPath('data.0.offlineOn.0.id', $this->node->id);
+    $this->getJson('/api/admin/overview')
+        ->assertJsonPath('data.offlineStorages.0.name', $storage->display_name ?? 'nas')
+        ->assertJsonPath('data.offlineStorages.0.nodes', [$this->node->display_name])
+        ->assertJsonPath('data.offlineStorages.0.servers', 1);
+
+    $poll('available');
+    expect(linkFor($this->node, $storage)->offline_since)->toBeNull();
 });
 
 it('reports zero storage rather than dividing by zero when nothing is readable', function () {
@@ -1228,6 +1268,42 @@ it('keeps the local storages of a node that leaves its cluster', function () {
         ->and($disk->refresh()->storage_id)->toBe($own->id)
         ->and($theirs->refresh()->storage_id)->toBe($local->id)
         ->and($peer->storages()->count())->toBe(2);
+});
+
+it('keeps a shared storage a node still reaches after it leaves its cluster, with its backups', function () {
+    $cluster = Cluster::factory()->create(['name' => 'prod', 'fingerprint' => 'FF:AA', 'member_names' => [$this->node->name, 'pve-2']]);
+    $peer = Node::factory()->create(['name' => 'pve-2', 'cluster_id' => $cluster->id]);
+    $this->node->forceFill(['cluster_id' => $cluster->id])->save();
+
+    $make = fn (string $name) => Storage::factory()->create(['name' => $name, 'cluster_id' => $cluster->id, 'is_pve_shared' => true]);
+    [$nas, $pbs, $ceph] = [$make('nas'), $make('pbs'), $make('ceph-vm')];
+
+    foreach ([$this->node, $peer] as $node) {
+        $node->storages()->attach([$nas->id, $pbs->id, $ceph->id]);
+    }
+
+    $mine = Server::factory()->create(['node_id' => $this->node->id]);
+    $theirs = Server::factory()->create(['node_id' => $peer->id]);
+    $myBackup = Backup::factory()->for($mine)->create(['storage_id' => $nas->id]);
+    $theirBackup = Backup::factory()->for($theirs)->create(['storage_id' => $nas->id]);
+
+    // No cluster row any more. The share is mounted, the backup server doesn't answer, and the
+    // pool isn't in the node's config.
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
+        nodes: [nodeResourceRow($this->node->name)],
+        storages: [
+            storageRow('nas', $this->node->name, shared: true, pluginType: 'nfs', content: 'backup'),
+            storageRow('pbs', $this->node->name, status: 'unknown', shared: true, pluginType: 'pbs', content: 'backup'),
+        ],
+    )], 200), "*/qemu/{$mine->vmid}/config" => Http::response(['data' => ['name' => $mine->hostname]])]);
+    $this->service->handle($this->node);
+
+    $own = $this->node->refresh()->storages()->sole();
+
+    expect($own)->id->not->toBe($nas->id)->name->toBe('nas')->cluster_id->toBe($this->node->cluster_id)
+        ->and($myBackup->refresh()->storage_id)->toBe($own->id)
+        ->and($theirBackup->refresh()->storage_id)->toBe($nas->id)
+        ->and($peer->storages()->count())->toBe(3);
 });
 
 it('keeps a joining node its own limits for a local storage, and counts only its own servers against them', function () {

@@ -3,6 +3,7 @@
 namespace App\Support\Backups;
 
 use App\Data\Server\Backup\BackupScheduleData;
+use App\Models\Backup;
 use App\Models\BackupPolicy;
 use App\Models\BackupPolicyOverride;
 use App\Models\BackupSchedule;
@@ -23,6 +24,9 @@ final class ServerBackupSchedules
 
     /** @var Collection<int, EffectiveBackupPolicy>|null */
     private ?Collection $policies = null;
+
+    /** @var Collection<int, Backup>|null */
+    private ?Collection $existing = null;
 
     public function __construct(public readonly Server $server) {}
 
@@ -67,9 +71,31 @@ final class ServerBackupSchedules
     public function rows(): array
     {
         return [
-            ...$this->policies()->map(fn (EffectiveBackupPolicy $effective) => BackupScheduleData::fromPolicy($effective)),
-            ...$this->schedules()->map(fn (BackupSchedule $schedule) => BackupScheduleData::fromSchedule($schedule)),
+            ...$this->policies()->map($this->row(...)),
+            ...$this->schedules()->map($this->row(...)),
         ];
+    }
+
+    public function row(BackupSchedule|EffectiveBackupPolicy $source): BackupScheduleData
+    {
+        return $source instanceof BackupSchedule
+            ? BackupScheduleData::fromSchedule($source, (int) $this->existing()->where('backup_schedule_id', $source->id)->sum('total'))
+            : BackupScheduleData::fromPolicy($source, (int) $this->existing()->where('backup_policy_id', $source->policy->id)->sum('total'));
+    }
+
+    /**
+     * How many backups of this server each schedule and policy has made that still count.
+     *
+     * @return Collection<int, Backup>
+     */
+    private function existing(): Collection
+    {
+        return $this->existing ??= $this->server->backups()
+            ->nonFailed()
+            ->select('backup_schedule_id', 'backup_policy_id')
+            ->selectRaw('count(*) as total')
+            ->groupBy('backup_schedule_id', 'backup_policy_id')
+            ->get();
     }
 
     /**

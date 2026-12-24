@@ -1,11 +1,9 @@
 import ISOController from '@/wayfinder/actions/App/Http/Controllers/Admin/ISOs/ISOController'
-import ISOUploadController from '@/wayfinder/actions/App/Http/Controllers/Admin/ISOs/ISOUploadController'
 import { t } from '@lingui/core/macro'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
-import axios from '@/lib/axios'
 
 export interface ISO {
     uuid: string
@@ -36,7 +34,16 @@ export const isoSchema = z
             .endsWith('.iso', {
                 error: () => t`The file name must end in .iso`,
             }),
-        url: z.string().url().nullable(),
+        url: z
+            .string()
+            .trim()
+            .transform(url => url || null)
+            .pipe(
+                z
+                    .string()
+                    .url({ error: () => t`Enter a full link, with https://` })
+                    .nullable()
+            ),
         path: z.string().nullable(),
         sha256: z
             .string()
@@ -46,7 +53,7 @@ export const isoSchema = z
         isAdminOnly: z.boolean(),
     })
     .refine(iso => !!iso.url !== !!iso.path, {
-        error: () => t`Give the ISO a URL or upload a file, not both.`,
+        error: () => t`Enter a link or upload a file.`,
         path: ['url'],
     })
 
@@ -56,7 +63,6 @@ const updateRoute = ISOController.update['/api/admin/isos/{iso}']
 const destroyRoute = ISOController.destroy['/api/admin/isos/{iso}']
 const queryLinkRoute =
     ISOController.queryLink['/api/admin/isos/query-remote-file']
-const uploadRoute = ISOUploadController.store['/api/admin/isos/uploads']
 
 interface Paginated {
     items: ISO[]
@@ -137,45 +143,10 @@ export const deleteISO = async (uuid: string): Promise<void> => {
 /** Asks Proxmox what a URL points at, so the form can fill its own blanks. */
 export const queryRemoteFile = async (
     link: string
-): Promise<{ fileName: string; size: number | null }> => {
-    const data = await apiFetch<any>(queryLinkRoute(), { body: { link } })
-
-    return {
-        fileName: data.data?.fileName ?? data.fileName,
-        size: data.data?.size ?? data.size,
-    }
-}
-
-export interface UploadedISO {
-    path: string
-    sha256: string
-    size: number
-    fileName: string
-}
-
-export const uploadISO = async (
-    file: File,
-    onProgress?: (fraction: number) => void
-): Promise<UploadedISO> => {
-    const body = new FormData()
-    body.append('file', file)
-
-    const { data } = await axios.request<any>({
-        url: uploadRoute().url,
-        method: uploadRoute().method,
-        data: body,
-        headers: { 'Content-Type': 'multipart/form-data' },
-        onUploadProgress: event => {
-            if (onProgress && event.total) {
-                onProgress(event.loaded / event.total)
-            }
-        },
-    })
-
-    return {
-        path: data.path,
-        sha256: data.sha256,
-        size: data.size,
-        fileName: data.file_name,
-    }
-}
+): Promise<App.Data.Node.Storage.FileMetaData> =>
+    (
+        await apiFetch<DataResponse<App.Data.Node.Storage.FileMetaData>>(
+            queryLinkRoute(),
+            { body: { link } }
+        )
+    ).data

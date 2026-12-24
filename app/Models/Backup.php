@@ -6,8 +6,10 @@ use App\Enums\Server\Backup\BackupErrorCode;
 use App\Enums\Server\Backup\BackupTrigger;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -27,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?BackupErrorCode $error_code
  * @property ?string $error_message
  * @property ?CarbonImmutable $completed_at
+ * @property ?CarbonImmutable $missing_since When its archive was first found gone from its storage
  * @property CarbonImmutable $created_at
  * @property Server $server
  * @property Storage $storage
@@ -60,12 +63,20 @@ class Backup extends Model
         'size' => 'nullable|numeric|min:0',
         'progress' => 'nullable|integer|min:0|max:100',
         'completed_at' => 'nullable|date',
+        'missing_since' => 'nullable|date',
     ];
+
+    /** Proxmox's words can run longer than the column, and a failure that isn't saved never ends. */
+    protected function errorMessage(): Attribute
+    {
+        return Attribute::set(fn (?string $message) => $message === null ? null : Str::limit($message, 254, '…'));
+    }
 
     protected function casts(): array
     {
         return [
             'completed_at' => 'datetime',
+            'missing_since' => 'immutable_datetime',
             'size' => 'integer',
             'progress' => 'integer',
             'error_code' => BackupErrorCode::class,
@@ -113,7 +124,8 @@ class Backup extends Model
     public function scopeSuccessful(Builder $query): void
     {
         $query->whereNull('error_code')
-            ->whereNotNull('completed_at');
+            ->whereNotNull('completed_at')
+            ->whereNull('missing_since');
     }
 
     public function scopeFailed(Builder $query): void
@@ -128,7 +140,8 @@ class Backup extends Model
     }
 
     /**
-     * Backups that have not failed: still running, or finished without an error.
+     * Backups that count toward a limit: still running, or finished with an archive to show
+     * for it.
      *
      * Grouped so the OR cannot leak out and widen a caller's other constraints.
      */
@@ -136,7 +149,7 @@ class Backup extends Model
     {
         $query->where(function (Builder $query) {
             $query->whereNull('completed_at')
-                ->orWhereNull('error_code');
+                ->orWhere(fn (Builder $query) => $query->whereNull('error_code')->whereNull('missing_since'));
         });
     }
 

@@ -2,6 +2,7 @@
 
 use App\Console\Commands\Anchor\CheckInAnchorsCommand;
 use App\Console\Commands\Anchor\PollAnchorLivenessCommand;
+use App\Console\Commands\Backup\CheckBackupArchivesCommand;
 use App\Console\Commands\Backup\RunDueBackupSchedulesCommand;
 use App\Console\Commands\Maintenance\CheckForUpdatesCommand;
 use App\Console\Commands\Maintenance\PruneAuditLogsCommand;
@@ -64,6 +65,10 @@ Schedule::command(ResumeLostBackupsCommand::class)->everyFiveMinutes()->withoutO
 // schedule names a minute; the command only reads rows whose next run has come,
 // so a quiet minute is one indexed query.
 Schedule::command(RunDueBackupSchedulesCommand::class)->everyMinute()->withoutOverlapping(5);
+
+// Whether finished backups still have an archive: a retention rule of the storage or somebody at
+// the node can delete one.
+Schedule::command(CheckBackupArchivesCommand::class)->hourly()->withoutOverlapping(5);
 
 if (config('backups.prune_age')) {
     // Every 30 minutes, run the backup pruning command so that any abandoned backups can be deleted.

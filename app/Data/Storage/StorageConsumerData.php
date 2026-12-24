@@ -21,8 +21,8 @@ class StorageConsumerData extends Data
          * this is for the API.
          */
         public string $routeKey,
-        /** The node to address an ISO through; its delete route is node-scoped. */
-        public ?int $nodeId,
+        /** The node its server is on, which on a shared storage can be any of several. */
+        public int $nodeId,
         public string $name,
         /** Bytes. */
         public int $size,

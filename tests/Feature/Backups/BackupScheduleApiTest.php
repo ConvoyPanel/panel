@@ -9,6 +9,7 @@ use App\Models\BackupPolicy;
 use App\Models\BackupPolicyOverride;
 use App\Models\BackupSchedule;
 use App\Models\Node;
+use App\Models\Storage;
 use App\Support\Backups\ServerBackupSchedules;
 use Carbon\CarbonImmutable;
 
@@ -57,6 +58,30 @@ describe('client schedules', function () {
             // 2 + 3 kept by the schedule and the policy, and the manual backup.
             ->assertJsonPath('meta.committed', 6)
             ->assertJsonPath('meta.canManage', true);
+    });
+
+    it('counts the backups each row has made, for a meter that agrees with saving', function () {
+        $paused = BackupSchedule::factory()->for($this->server)->create(['name' => 'Paused', 'keep' => 5, 'is_enabled' => false]);
+        $policy = BackupPolicy::factory()->create(['name' => 'Floor', 'keep' => 3]);
+        $at = ['storage_id' => $this->server->storage_id];
+        Backup::factory()->for($this->server)->count(2)->create([...$at, 'backup_schedule_id' => $paused->id]);
+        Backup::factory()->for($this->server)->create([...$at, 'backup_policy_id' => $policy->id]);
+
+        $this->actingAs($this->owner)->getJson("{$this->base}/backup-schedules")
+            ->assertJsonPath('data.0.existing', 1)
+            ->assertJsonPath('data.1.existing', 2)
+            // 3 kept by the policy, and the 2 the paused schedule left. Turning that one on takes
+            // 5 instead of those 2.
+            ->assertJsonPath('meta.committed', 5);
+        expect((new ServerBackupSchedules($this->server))->committed($paused))->toBe(3);
+    });
+
+    it('offers no compression when the backups go to a backup server', function () {
+        $this->server->node->storages()->sync(Storage::factory()->create(['pve_type' => 'pbs', 'pve_content' => 'backup']));
+        $this->actingAs($this->owner);
+
+        $this->getJson("{$this->base}/backup-schedules")->assertJsonPath('meta.canCompress', false);
+        $this->getJson("{$this->base}/backups")->assertJsonPath('canCompress', false);
     });
 
     it('creates a weekly schedule and audits it', function () {

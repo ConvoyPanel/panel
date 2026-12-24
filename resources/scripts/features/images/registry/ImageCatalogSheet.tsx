@@ -14,11 +14,12 @@ import {
     RegistryTemplate,
 } from '@/types/image.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck, IconRefresh } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { format, isThisYear } from 'date-fns'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 
 import { formatDay } from '@/lib/dates.ts'
 
@@ -92,9 +93,17 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
     const { mutate: refresh, isPending: refreshing } =
         useRefreshRegistryCatalog()
 
-    const { mutateAsync, isPending, variables } = useMutation({
+    // Several can run at once, and each has its own button.
+    const [importing, setImporting] = useState<string[]>([])
+    const { mutateAsync } = useMutation({
         mutationFn: (template: RegistryTemplate) =>
             importRegistryTemplates([template.slug]),
+        onMutate: template =>
+            setImporting(current => [...current, template.slug]),
+        onSettled: (_data, _error, template) =>
+            setImporting(current =>
+                current.filter(slug => slug !== template.slug)
+            ),
         onSuccess: async (results, template) => {
             await Promise.all([
                 queryClient.invalidateQueries({
@@ -115,15 +124,19 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
             // and the panel's own build count means nothing outside it.
             toast.add({
                 title: !result?.created
-                    ? t`This build is already here`
+                    ? t`This build of ${name} is already here`
                     : date
-                      ? t`Imported the build from ${date}`
+                      ? t`Imported ${name}, built on ${date}`
                       : t`Imported ${name}`,
                 type: 'success',
             })
         },
-        onError: () => {
-            toast.add({ title: t`Couldn’t import the image.`, type: 'error' })
+        onError: (error, template) => {
+            const name = isolate(template.display)
+            toast.add({
+                title: getApiErrorMessage(error, t`Couldn’t import ${name}.`),
+                type: 'error',
+            })
         },
     })
 
@@ -239,15 +252,13 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                                                 <CatalogRow
                                                     key={template.slug}
                                                     template={template}
-                                                    busy={
-                                                        isPending &&
-                                                        variables?.slug ===
-                                                            template.slug
-                                                    }
+                                                    busy={importing.includes(
+                                                        template.slug
+                                                    )}
                                                     onImport={() =>
                                                         void mutateAsync(
                                                             template
-                                                        )
+                                                        ).catch(() => undefined)
                                                     }
                                                 />
                                             )

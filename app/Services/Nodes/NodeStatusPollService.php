@@ -93,7 +93,7 @@ class NodeStatusPollService
         // moved, re-homed) before anything storage-shaped is written: both
         // steps below read the node's scope back out of the database.
         try {
-            $cluster = $this->clusterIdentity->resolve($node);
+            $cluster = $this->clusterIdentity->resolve($node, $storages);
         } catch (ConnectionException $e) {
             return $this->markUnreachable($node, $e, ConnectionErrorCode::PROXMOX_UNREACHABLE);
         }

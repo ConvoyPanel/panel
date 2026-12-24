@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Client\Servers;
 use App\Actions\Server\RebuildServerAction;
 use App\Data\Image\ImageGroupData;
 use App\Data\Server\Deployments\InstallSettingsData;
+use App\Data\Server\LibraryISOData;
+use App\Data\Server\MediaMountData;
+use App\Data\Server\MountedMediaData;
 use App\Data\Server\Proxmox\Config\DiskData;
 use App\Data\Server\RenamedServerData;
 use App\Data\Server\ServerNetworkSettingsData;
@@ -16,6 +19,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\AuthenticationType;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\MediaMountState;
 use App\Facades\Audit;
 use App\Http\Requests\Client\Servers\Settings\MediaRequest;
 use App\Http\Requests\Client\Servers\Settings\ReinstallServerRequest;
@@ -27,11 +31,14 @@ use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\ISO;
 use App\Models\Server;
+use App\Services\ISOs\ISOResidencyService;
+use App\Services\ISOs\PendingMounts;
 use App\Services\Servers\AllocationService;
 use App\Services\Servers\CloudinitService;
 use App\Services\Servers\DisplayConsoleService;
 use App\Services\Servers\SerialConsoleService;
 use App\Services\Servers\ServerAuthService;
+use App\Services\Servers\ServerMediaService;
 use App\Services\Servers\ServerNetworkService;
 use App\Support\Api\QueryBuilder;
 use Illuminate\Database\ConnectionInterface;
@@ -49,6 +56,9 @@ class SettingsController
         private SerialConsoleService $serialConsoleService,
         private DisplayConsoleService $displayConsoleService,
         private ServerNetworkService $networkService,
+        private ServerMediaService $mediaService,
+        private ISOResidencyService $isoResidency,
+        private PendingMounts $pendingMounts,
     ) {}
 
     public function rename(RenameServerRequest $request, Server $server)
@@ -219,26 +229,51 @@ class SettingsController
 
     public function getMedia(Request $request, Server $server)
     {
-        $disks = $this->allocationService->getDisks($server);
+        $isAdmin = $request->user()->isAdmin();
+        $mounted = $this->mediaService->mounted($server)->keyBy('volume');
 
         // Every ISO in the library is offerable on every node: whether this
         // node happens to hold the file yet is settled at mount time, not here.
         $query = ISO::query();
 
-        if (! $request->user()->isAdmin()) {
+        if (! $isAdmin) {
             $query->where('is_admin_only', '=', false);
         }
 
-        return $query->get()->map(fn (ISO $iso) => [
-            'uuid' => $iso->uuid,
-            'name' => $iso->name,
-            'size' => $iso->size,
-            'isAdminOnly' => $iso->is_admin_only,
-            // Matched on the backing volume, the same way mount and unmount
-            // locate it. The previous check compared a `media_name` property
-            // DiskData has never had, so every ISO reported itself unmounted.
-            'mounted' => $this->allocationService->findMountedISODisk($disks, $iso, $server->node) !== null,
-        ])->all();
+        return $query->get()->map(function (ISO $iso) use ($server, $isAdmin, $mounted) {
+            // Matched on the backing volume, the same way mount and unmount locate it.
+            $state = $mounted->get($this->isoResidency->volume($server->node, $iso))?->state;
+            $pending = $state === null ? $this->pendingMounts->find($server, $iso) : null;
+
+            return LibraryISOData::fromModel(
+                $iso,
+                match (true) {
+                    $pending === null => $state,
+                    $pending['error'] === null => MediaMountState::COPYING,
+                    default => MediaMountState::FAILED,
+                },
+                $isAdmin ? $pending['error'] ?? null : null,
+            )->toArray();
+        })->all();
+    }
+
+    /** The ISOs in the server's drives, also ones the library doesn't have any more. */
+    public function getMountedMedia(Server $server)
+    {
+        return MountedMediaData::collect($this->mediaService->mounted($server), DataCollection::class);
+    }
+
+    public function ejectMedia(Server $server, string $drive)
+    {
+        $name = $this->mediaService->eject($server, $drive);
+
+        Audit::record(
+            AuditEvent::SERVER_MEDIA_UNMOUNTED,
+            subject: $server,
+            properties: ['iso' => $name, 'drive' => $drive],
+        );
+
+        return response()->noContent();
     }
 
     /*
@@ -254,7 +289,7 @@ class SettingsController
     {
         // The node may never have seen this ISO. Fetching it is part of
         // mounting rather than something an admin has to arrange in advance.
-        $this->allocationService->mountISO($server, $iso);
+        $state = $this->mediaService->mount($server, $iso);
 
         Audit::record(
             AuditEvent::SERVER_MEDIA_MOUNTED,
@@ -262,12 +297,12 @@ class SettingsController
             properties: ['iso' => $iso->name, 'iso_uuid' => $iso->uuid],
         );
 
-        return response()->noContent();
+        return new MediaMountData($state);
     }
 
     public function unmountMedia(MediaRequest $request, Server $server, ISO $iso)
     {
-        $this->allocationService->unmountISO($server, $iso);
+        $this->mediaService->unmount($server, $iso);
 
         Audit::record(
             AuditEvent::SERVER_MEDIA_UNMOUNTED,

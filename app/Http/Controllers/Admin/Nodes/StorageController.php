@@ -7,17 +7,21 @@ use App\Data\Storage\StorageEloquentData;
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Node\StorageInUseException;
 use App\Facades\Audit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Nodes\Storages\StorageRequest;
 use App\Http\Requests\Admin\Nodes\Storages\UpdateBackupOrderRequest;
 use App\Models\Node;
+use App\Models\Server;
 use App\Models\Storage;
 use App\Models\StorageToNode;
+use App\Services\Backups\BackupStorageConfigService;
 use App\Services\Nodes\ClusterIdentityService;
 use App\Services\Nodes\LiveStorageService;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Spatie\LaravelData\DataCollection;
 use Throwable;
@@ -28,6 +32,7 @@ class StorageController extends Controller
         private ProxmoxStorageClient $client,
         private LiveStorageService $liveStorage,
         private ClusterIdentityService $clusterIdentity,
+        private BackupStorageConfigService $backupStorageConfig,
         private ConnectionInterface $connection,
     ) {}
 
@@ -89,6 +94,7 @@ class StorageController extends Controller
                     // is read off it, so there is one place for the answer to
                     // live and no way for a projection of it to drift.
                     'pve_content' => $reported?->content,
+                    'pve_type' => $reported?->type,
                 ],
             );
 
@@ -105,6 +111,10 @@ class StorageController extends Controller
 
             return $storage;
         });
+
+        if ($storage->pve_type === 'pbs') {
+            $this->backupStorageConfig->record($storage);
+        }
 
         Audit::record(
             AuditEvent::ADMIN_NODE_STORAGE_CREATED,
@@ -202,6 +212,20 @@ class StorageController extends Controller
          * node that was using it.
          */
         $detachedOnly = $storage->nodes()->count() > 1;
+
+        // Convoy finds a server's disk through this record. Without it a move, a resize or a
+        // delete would act on the wrong storage or on none.
+        $servers = Server::query()
+            ->where(fn (Builder $query) => $query
+                ->where('storage_id', $storage->id)
+                ->orWhereHas('disks', fn (Builder $disks) => $disks->where('storage_id', $storage->id)))
+            ->when($detachedOnly, fn (Builder $query) => $query->where('node_id', $node->id))
+            ->orderBy('name')
+            ->get();
+
+        if ($servers->isNotEmpty()) {
+            throw new StorageInUseException($servers);
+        }
 
         if ($detachedOnly) {
             $storage->nodes()->detach($node->id);

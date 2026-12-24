@@ -90,6 +90,8 @@ export interface Backup {
     size: number
     /** Percent written so far, while it runs. Null before the first report. */
     progress: number | null
+    /** Its file was deleted outside Convoy, so it can't be restored. */
+    isMissing: boolean
     completedAt: Date | null
     createdAt: Date
 }
@@ -100,6 +102,8 @@ export enum BackupErrorCode {
     StorageExceeded = 'storage_exceeded',
     Timeout = 'timeout',
     LimitReached = 'limit_reached',
+    ArchiveMissing = 'archive_missing',
+    NamespaceShared = 'namespace_shared',
     Other = 'other',
 }
 
@@ -107,4 +111,6 @@ export type PaginatedBackups = PaginatedResult<Backup> & {
     // Quota figures spanning every non-failed backup, not just the current page.
     backupCount: number
     backupSize: number
+    /** False when backups go to a Proxmox Backup Server, which has no such option. */
+    canCompress: boolean
 }

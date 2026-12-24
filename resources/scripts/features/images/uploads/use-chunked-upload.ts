@@ -1,10 +1,11 @@
 import {
+    UploadKind,
     UploadedDisk,
-    appendImageChunk,
-    cancelImageUpload,
-    finalizeImageUpload,
-    getImageUpload,
-    openImageUpload,
+    appendChunk,
+    cancelUpload,
+    finalizeUpload,
+    getUpload,
+    openUpload,
 } from '@/features/images/uploads/api'
 import { t } from '@lingui/core/macro'
 import { useCallback, useRef, useState } from 'react'
@@ -19,18 +20,19 @@ export type UploadStatus =
     | 'error'
 
 interface Options {
-    onComplete: (disk: UploadedDisk) => void
+    kind: UploadKind
+    onComplete: (file: UploadedDisk) => void
 }
 
 /**
- * Drives one disk image from a file input to a hashed, stored artifact.
+ * Drives one disk image or ISO from a file input to a hashed, stored artifact.
  *
  * The server's offset is the authoritative one, so this never has to remember
  * how far it got: after a dropped connection it asks, and carries on from the
  * answer. That is why an interruption costs one chunk rather than the whole
  * transfer, and why closing the dialog does not lose the gigabytes already sent.
  */
-const useImageDiskUpload = ({ onComplete }: Options) => {
+const useChunkedUpload = ({ kind, onComplete }: Options) => {
     const [status, setStatus] = useState<UploadStatus>('idle')
     const [sent, setSent] = useState(0)
     const [total, setTotal] = useState(0)
@@ -53,7 +55,7 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
                 )
                 const base = offset
 
-                const state = await appendImageChunk(id, chunk, offset, {
+                const state = await appendChunk(kind, id, chunk, offset, {
                     signal: aborter.current?.signal,
                     onProgress: inChunk => setSent(base + inChunk),
                 })
@@ -64,14 +66,24 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
 
             setStatus('finalizing')
 
-            const disk = await finalizeImageUpload(id)
+            const disk = await finalizeUpload(kind, id, file.current!.name)
 
             uuid.current = null
             setStatus('done')
             onComplete(disk)
         },
-        [onComplete]
+        [kind, onComplete]
     )
+
+    const fail = useCallback((e: any) => {
+        if (canceled.current) return
+
+        // The file itself was refused, so there is nothing to resume.
+        if (e?.response?.status === 422) uuid.current = null
+
+        setError(e?.response?.data?.message ?? t`The upload stopped.`)
+        setStatus(uuid.current ? 'interrupted' : 'error')
+    }, [])
 
     const start = useCallback(
         async (chosen: File) => {
@@ -85,18 +97,15 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
             setStatus('uploading')
 
             try {
-                const opened = await openImageUpload(chosen)
+                const opened = await openUpload(kind, chosen)
                 uuid.current = opened.uuid
 
                 await send(0, opened.size, opened.chunkSize, opened.uuid)
             } catch (e: any) {
-                if (canceled.current) return
-
-                setError(e?.response?.data?.message ?? t`The upload stopped.`)
-                setStatus(uuid.current ? 'interrupted' : 'error')
+                fail(e)
             }
         },
-        [send]
+        [kind, send, fail]
     )
 
     const resume = useCallback(async () => {
@@ -112,18 +121,15 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
             // Asked rather than assumed: a chunk that arrived incomplete was
             // rolled back, so the client's idea of where it got to can be ahead
             // of the file that actually exists.
-            const state = await getImageUpload(uuid.current)
+            const state = await getUpload(kind, uuid.current)
 
             setSent(state.offset)
 
             await send(state.offset, state.size, state.chunkSize, state.uuid)
         } catch (e: any) {
-            if (canceled.current) return
-
-            setError(e?.response?.data?.message ?? t`The upload stopped.`)
-            setStatus('interrupted')
+            fail(e)
         }
-    }, [send])
+    }, [kind, send, fail])
 
     const cancel = useCallback(async () => {
         canceled.current = true
@@ -140,12 +146,13 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
 
         if (id) {
             // Best effort: the sweep reclaims anything this misses.
-            await cancelImageUpload(id).catch(() => undefined)
+            await cancelUpload(kind, id).catch(() => undefined)
         }
-    }, [])
+    }, [kind])
 
     return {
         status,
+        fileName: file.current?.name ?? null,
         sent,
         total,
         error,
@@ -157,4 +164,6 @@ const useImageDiskUpload = ({ onComplete }: Options) => {
     }
 }
 
-export default useImageDiskUpload
+export type ChunkedUpload = ReturnType<typeof useChunkedUpload>
+
+export default useChunkedUpload

@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\Server\Backup\BackupErrorCode;
+use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\MonitorBackupJob;
 use App\Models\Backup;
 use Illuminate\Bus\UniqueLock;
@@ -7,11 +9,19 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 
-/** @param  list<string>  $lines */
-function fakeBackupTask(string $status, array $lines, string $exitStatus = 'OK'): void
+const FILE_ARCHIVE = 'vzdump-qemu-100-2026_12_17-03_00_00.vma.zst';
+
+const PBS_ARCHIVE = 'vm/100/2026-12-17T03:00:05Z';
+
+/**
+ * @param  list<string>  $lines
+ * @param  list<array<string, mixed>>  $archives  what the storage lists
+ */
+function fakeBackupTask(string $status, array $lines, string $exitStatus = 'OK', array $archives = [], array $overrides = []): void
 {
-    fakeProxmox([
+    fakeProxmox($overrides + [
         '*/tasks/*/status' => Http::response(taskStatusFixture([
             'type' => 'vzdump',
             'status' => $status,
@@ -28,16 +38,32 @@ function fakeBackupTask(string $status, array $lines, string $exitStatus = 'OK')
                 ->all(),
             ], 200);
         },
-        '*/content?*' => Http::response(['data' => []], 200),
+        '*/content?*' => Http::response(['data' => $archives], 200),
     ]);
 }
 
+/** One entry of a storage's content, named after the test's storage. */
+function archive(string $filename, array $extra = []): array
+{
+    return [
+        'volid' => test()->backup->storage->name.":backup/{$filename}",
+        'format' => str_contains($filename, '/') ? 'pbs-vm' : 'vma.zst',
+        'content' => 'backup',
+        'size' => 32 * 1024 ** 3,
+        'ctime' => now()->timestamp,
+        'vmid' => 100,
+        ...$extra,
+    ];
+}
+
 beforeEach(function () {
+    Sleep::fake();
     [, , $server] = createServerModel();
     $this->backup = Backup::factory()->for($server)->create([
         'storage_id' => $server->storage_id,
         'file_name' => null,
         'size' => 0,
+        'is_locked' => false,
         'completed_at' => null,
     ]);
 });
@@ -46,6 +72,8 @@ function monitor(Backup $backup): void
 {
     app()->call([new MonitorBackupJob($backup, 'dummy-upid'), 'handle']);
 }
+
+afterEach(fn () => Sleep::fake(false));
 
 it('records the last percent vzdump reported while the backup runs', function () {
     fakeBackupTask('running', [
@@ -70,6 +98,25 @@ it('leaves progress empty until vzdump writes a progress line', function () {
 
     expect($this->backup->fresh()->progress)->toBeNull();
 });
+
+it('tells that another node uses the namespace, from what a backup server says', function (string $error) {
+    fakeBackupTask('stopped', [
+        "INFO: creating Proxmox Backup Server archive 'vm/100/2026-12-24T05:06:01Z'",
+        "ERROR: VM 100 qmp command 'backup' failed - backup connect failed: command error: {$error}",
+        'INFO: aborting backup job',
+        "ERROR: Backup of VM 100 failed - VM 100 qmp command 'backup' failed - backup connect failed: command error: {$error}",
+    ], exitStatus: 'job errors');
+
+    app()->call([(new MonitorBackupJob($this->backup, 'UPID:node:1'))->withFakeQueueInteractions(), 'handle']);
+
+    expect($this->backup->fresh())
+        ->error_code->toBe(BackupErrorCode::NAMESPACE_SHARED)
+        ->completed_at->not->toBeNull()
+        ->and(mb_strlen($this->backup->fresh()->error_message))->toBeLessThanOrEqual(255);
+})->with([
+    'both at once, on a datastore with a long path' => ['unable to acquire backup group lock "/run/proxmox-backup/locks/a-datastore-with-a-long-name/shared/vm-100" while creating locked backup group "/mnt/datastore/a-datastore-with-a-long-name/ns/shared/vm/100"'],
+    'different users' => ['backup owner check failed (qa4@pbs != qa3@pbs)'],
+]);
 
 it('finds the error line past the first hundred lines of a long log', function () {
     $lines = ["INFO: creating vzdump archive '/mnt/dump/vzdump-qemu-100-2026_12_17-03_00_00.vma.zst'"];
@@ -104,4 +151,113 @@ it('follows a backup again once its job is gone, and only then', function () {
     $loseLock();
     $this->artisan('maintenance:resume-lost-backups');
     Queue::assertPushedTimes(MonitorBackupJob::class, 2);
+});
+
+describe('the archive', function () {
+    it('is named after the file on an ordinary storage', function () {
+        fakeBackupTask('stopped', ["INFO: creating vzdump archive '/mnt/dump/".FILE_ARCHIVE."'"], archives: [
+            archive('vzdump-qemu-100-2026_12_16-03_00_00.vma.zst', ['size' => 5]),
+            archive(FILE_ARCHIVE, ['size' => 1234]),
+        ]);
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh())
+            ->file_name->toBe(FILE_ARCHIVE)
+            ->size->toBe(1234)
+            ->error_code->toBeNull()
+            ->completed_at->not->toBeNull();
+    });
+
+    it('keeps the whole path on a backup server, and takes the size from the storage', function (string $line) {
+        fakeBackupTask('stopped', [$line, 'INFO: 100% (32.0 GiB of 32.0 GiB) in 40s'], archives: [
+            // Another node's VM 100, on the same datastore.
+            archive('vm/100/2026-12-17T03:00:04Z', ['size' => 5]),
+            archive(PBS_ARCHIVE),
+        ]);
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh())
+            ->file_name->toBe(PBS_ARCHIVE)
+            ->size->toBe(32 * 1024 ** 3)
+            ->error_code->toBeNull();
+    })->with([
+        'a Proxmox Backup Server' => "INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'",
+        'a storage plugin' => "INFO: creating Example Vault archive '".PBS_ARCHIVE."'",
+    ]);
+
+    it('counts a backup that ended with warnings', function () {
+        fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], 'WARNINGS: 1', [archive(PBS_ARCHIVE)]);
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh())->file_name->toBe(PBS_ARCHIVE)->error_code->toBeNull();
+    });
+
+    it('fails a backup whose archive is not on the storage', function (array $archives) {
+        fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], archives: array_map(
+            fn (array $archive) => archive(...$archive),
+            $archives,
+        ));
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh())
+            ->error_code->toBe(BackupErrorCode::ARCHIVE_MISSING)
+            ->file_name->toBeNull()
+            ->completed_at->not->toBeNull();
+    })->with([
+        'nothing there' => [[]],
+        // What a backup server lists for a snapshot that broke off.
+        'an unfinished snapshot' => [[[PBS_ARCHIVE, ['size' => 1]]]],
+        'another guest with the same VMID' => [[['vm/100/2026-12-17T03:00:04Z']]],
+    ]);
+
+    it('waits for the storage to answer before it calls the backup finished', function () {
+        fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], overrides: [
+            '*/content?*' => Http::response(['message' => "error listing snapshots - 500 Can't connect"], 500),
+        ]);
+
+        expect(fn () => monitor($this->backup))->toThrow(RequestException::class)
+            ->and($this->backup->fresh()->completed_at)->toBeNull();
+    });
+
+    it('keeps a good archive when the task fails after writing it', function () {
+        fakeBackupTask('stopped', [
+            "INFO: creating vzdump archive '/mnt/dump/".FILE_ARCHIVE."'",
+            'INFO: archive file size: 1.20GB',
+            'ERROR: prune: permission denied',
+        ], 'job errors', [archive(FILE_ARCHIVE, ['size' => 1234])]);
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh())->file_name->toBe(FILE_ARCHIVE)->size->toBe(1234)->error_code->toBeNull();
+    });
+
+    it('goes by the time and the guest when the log does not name it', function () {
+        $this->backup->server->update(['vmid' => 100, 'smbios_uuid' => '11fe2c20-4b5e-48b5-bc59-83a7ce139fbd']);
+        fakeBackupTask('stopped', ['INFO: something new'], archives: [
+            archive('vm/100/2026-12-10T03:00:05Z', ['ctime' => now()->subWeek()->timestamp]),
+            archive(PBS_ARCHIVE),
+        ], overrides: [
+            '*/extractconfig*' => Http::response(['data' => "smbios1: uuid=11fe2c20-4b5e-48b5-bc59-83a7ce139fbd\n"]),
+        ]);
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh())->file_name->toBe(PBS_ARCHIVE)->error_code->toBeNull();
+    });
+
+    it('is protected in Proxmox when the backup is locked', function () {
+        $this->backup->update(['is_locked' => true]);
+        fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], archives: [archive(PBS_ARCHIVE)]);
+
+        monitor($this->backup);
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && str_ends_with(rawurldecode($request->url()), ':backup/'.PBS_ARCHIVE)
+            && $request['protected'] === 1);
+        expect($this->backup->fresh()->error_code)->toBeNull();
+    });
 });

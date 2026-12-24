@@ -2,6 +2,7 @@
 
 namespace App\Services\Backups;
 
+use App\Data\Server\Proxmox\Backup\BackupData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\FailureCause;
@@ -9,10 +10,11 @@ use App\Enums\Server\PowerState;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
-use App\Enums\Server\VmidOwner;
 use App\Exceptions\Http\RefusedException;
-use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Backup\BackupArchiveMissingException;
+use App\Exceptions\Service\Backup\BackupKeyMissingException;
+use App\Exceptions\Service\Backup\BackupStorageUnavailableException;
 use App\Jobs\Server\ApplyRestoredSettingsJob;
 use App\Jobs\Server\MonitorBackupRestorationJob;
 use App\Models\Backup;
@@ -40,6 +42,7 @@ class RestoreFromBackupService
         private ProxmoxServerClient $serverClient,
         private ProxmoxBackupClient $proxmoxClient,
         private ProxmoxConfigClient $configClient,
+        private BackupArchiveService $archives,
         private RestorePlanner $planner,
         private RestoredGuestService $guest,
         private FirewallSnapshotService $firewall,
@@ -57,17 +60,13 @@ class RestoreFromBackupService
             );
         }
 
-        if (! $server->node->storages()->whereKey($backup->storage_id)->exists()) {
-            throw $this->backupElsewhere();
-        }
+        // Before the server has to be shut down, in case the archive is gone or its key is missing.
+        $archive = $this->archive($server, $backup);
+        $contents = $this->contents($server, $archive);
 
-        // A failed install may have left no guest, and then the backup makes a new one.
-        $hasFailedInstall = $server->lifecycle === ServerLifecycle::INSTALL_FAILED;
+        // The server's own guest, or none: it was deleted in Proxmox, the node was reinstalled, or
+        // the install failed before it made one. The backup then makes a new one.
         $hasGuest = $this->identity->assertReplaceable($server);
-
-        if (! $hasGuest && ! $hasFailedInstall) {
-            throw new GuestIdentityException(VmidOwner::NO_GUEST, $server->vmid);
-        }
 
         if ($hasGuest && $this->serverClient->setServer($server)->getState()->powerState !== PowerState::STOPPED) {
             throw RefusedException::badRequest(
@@ -76,7 +75,6 @@ class RestoreFromBackupService
             );
         }
 
-        $contents = $this->contents($server, $backup);
         $unfinished = $this->unfinished($server);
         $plan = $this->planner->plan(
             $server,
@@ -87,11 +85,13 @@ class RestoreFromBackupService
         );
         $this->planner->assertFits($server, $plan);
         // After an unfinished restore the guest can have a backup's firewall, so the one saved
-        // before it is the server's. A failed install has none, and the backup's stays.
-        $firewall = $unfinished->firewall ?? ($hasFailedInstall ? null : $this->firewall->capture($server));
+        // before it is the server's. One without a guest has lost its own, and the backup's stays.
+        $firewall = $unfinished->firewall ?? ($hasGuest ? $this->firewall->capture($server) : null);
         $plan = $firewall === null ? $plan : $plan->withFirewall($firewall);
 
-        $this->connection->transaction(function () use ($server, $backup, $plan, $hasFailedInstall) {
+        $this->connection->transaction(function () use ($server, $backup, $archive, $plan, $hasGuest) {
+            $hasFailedInstall = $server->lifecycle === ServerLifecycle::INSTALL_FAILED;
+
             // Two requests can both have come this far.
             $this->assertRestorable(Server::query()->lockForUpdate()->findOrFail($server->id));
 
@@ -126,7 +126,7 @@ class RestoreFromBackupService
                 ],
             ])->first();
 
-            $step->kickOnce(fn () => $this->start($server, $backup, $plan));
+            $step->kickOnce(fn () => $hasGuest ? $this->start($server, $archive, $plan) : $this->startNew($server, $archive));
 
             MonitorBackupRestorationJob::dispatch($server, $step->task_upid, $backup->id)->afterCommit();
         });
@@ -174,20 +174,42 @@ class RestoreFromBackupService
         }
     }
 
+    /** The archive as the server's own node reads it, which is where Proxmox restores from. */
+    private function archive(Server $server, Backup $backup): BackupData
+    {
+        $location = $this->archives->locateOn($server->node, $backup);
+
+        if ($location !== null) {
+            return $location->archive;
+        }
+
+        try {
+            $isElsewhere = $this->archives->locate($backup) !== null;
+        } catch (BackupStorageUnavailableException) {
+            // Not on this node either way.
+            $isElsewhere = true;
+        }
+
+        throw $isElsewhere ? BackupArchiveMissingException::elsewhere() : BackupArchiveMissingException::gone();
+    }
+
     /**
      * @throws RequestException
      * @throws ConnectionException
      */
-    private function contents(Server $server, Backup $backup): BackupContents
+    private function contents(Server $server, BackupData $archive): BackupContents
     {
         try {
-            $contents = BackupContents::fromConfig($this->proxmoxClient->setServer($server)->getArchivedConfig($backup));
+            $contents = BackupContents::fromConfig($this->proxmoxClient->setServer($server)->getArchivedConfig($archive->volumeId));
         } catch (RequestException $e) {
-            // Members of a cluster share a storage's name, not what a local one holds, so a
-            // backup taken before a migration can be on the node the server left.
+            // missing key - manifest was created with key e3:34:f9:28:d2:b0:5f:bb
+            if (preg_match($archive->encrypted === null ? '/missing key/i' : '/\bkey\b/i', $e->getMessage()) === 1) {
+                throw new BackupKeyMissingException;
+            }
+
             if (FailureCause::classify($e->getMessage()) === FailureCause::VolumeMissing
                 || preg_match('/no such (volume|file)|unable to (open|find)|does not exist/i', $e->getMessage()) === 1) {
-                throw $this->backupElsewhere();
+                throw BackupArchiveMissingException::gone();
             }
 
             throw $e;
@@ -200,14 +222,6 @@ class RestoreFromBackupService
         return $contents;
     }
 
-    private function backupElsewhere(): RefusedException
-    {
-        return RefusedException::conflict(
-            'backup_on_other_node',
-            __("This backup's file isn't on the server's node, so it can't be restored. That happens when the server has moved to another node since the backup."),
-        );
-    }
-
     /**
      * Detaches what the restore would delete, then starts it. If it doesn't start, the disks go
      * straight back.
@@ -215,12 +229,12 @@ class RestoreFromBackupService
      * @throws RequestException
      * @throws ConnectionException
      */
-    private function start(Server $server, Backup $backup, RestorePlan $plan): string
+    private function start(Server $server, BackupData $archive, RestorePlan $plan): string
     {
         try {
             $this->guest->detach($server, $plan);
 
-            return $this->proxmoxClient->setServer($server)->restore($backup);
+            return $this->proxmoxClient->setServer($server)->restore($archive->volumeId);
         } catch (Throwable $e) {
             if ($plan->slotsToDetach() !== []) {
                 try {
@@ -228,6 +242,29 @@ class RestoreFromBackupService
                 } catch (Throwable $reattach) {
                     report($reattach);
                 }
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Starts a restore for a server whose guest is gone.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function startNew(Server $server, BackupData $archive): string
+    {
+        try {
+            return $this->proxmoxClient->setServer($server)->restore($archive->volumeId, isReplacing: false);
+        } catch (RequestException $e) {
+            // unable to restore VM 100 - VM 100 already exists on node 'pve'
+            if (preg_match('/\b(?:VM|CT) \d+ already exists\b/', $e->getMessage()) === 1) {
+                throw RefusedException::conflict(
+                    'vmid_in_use',
+                    __("Something else in Proxmox has this server's VM number (:vmid), so the backup wasn't restored. An administrator has to look at it.", ['vmid' => $server->vmid]),
+                );
             }
 
             throw $e;

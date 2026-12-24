@@ -53,7 +53,7 @@ class StoreBackupScheduleRequest extends BaseApiRequest
 
                 if ($free !== null && $keep > $free) {
                     $validator->errors()->add('keep', $free === 0
-                        ? __('This server has no backup slots left to keep these in.')
+                        ? __('This server has no backup slots left to keep these in. Delete a backup or ask your provider for more.')
                         : trans_choice('This server has :count backup slot left to keep these in.|This server has :count backup slots left to keep these in.', $free));
                 }
             },

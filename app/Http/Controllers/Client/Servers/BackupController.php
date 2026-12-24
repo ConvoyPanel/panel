@@ -17,6 +17,7 @@ use App\Models\Server;
 use App\Models\Sorts\SortsByExpression;
 use App\Services\Backups\BackupCreationService;
 use App\Services\Backups\BackupDeletionService;
+use App\Services\Backups\BackupLockService;
 use App\Services\Backups\RestoreFromBackupService;
 use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
@@ -27,6 +28,7 @@ class BackupController
     public function __construct(
         private BackupCreationService $backupCreationService,
         private BackupDeletionService $backupDeletionService,
+        private BackupLockService $backupLockService,
         protected RestoreFromBackupService $restoreFromBackupService,
     ) {}
 
@@ -55,6 +57,7 @@ class BackupController
             ...PaginationMeta::paginate($backups, BackupEloquentData::class),
             'backupCount' => $server->backups()->nonFailed()->count(),
             'backupSize' => $server->nonFailedBackupSize(),
+            'canCompress' => $server->node->backupStorage()?->compressesBackups() ?? true,
         ];
     }
 
@@ -106,11 +109,7 @@ class BackupController
     /** Locks a backup against deletion, or unlocks it. */
     public function update(UpdateBackupRequest $request, Server $server, Backup $backup)
     {
-        $backup->is_locked = $request->boolean('is_locked');
-
-        if ($backup->isDirty('is_locked')) {
-            $backup->save();
-
+        if ($this->backupLockService->handle($backup, $request->boolean('is_locked'))) {
             Audit::record(
                 $backup->is_locked ? AuditEvent::SERVER_BACKUP_LOCKED : AuditEvent::SERVER_BACKUP_UNLOCKED,
                 subject: $server,

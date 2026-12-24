@@ -29,8 +29,7 @@ class DeleteServerAction
                 'progress_mode' => ProgressMode::DETERMINATE,
                 'progress_total' => $deployment->server->backups()
                     ->whereNull('error_code')
-                    ->whereNotNull('completed_at')
-                    ->count() * 2, // 2 jobs for each backup: purge and monitor
+                    ->count() * 2, // 2 jobs for each backup: purge or stop, and monitor
             ],
         ])[0];
 

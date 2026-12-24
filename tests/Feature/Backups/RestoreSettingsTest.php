@@ -12,6 +12,8 @@ use App\Models\NetworkInterface;
 use App\Models\Server;
 use App\Models\ServerDisk;
 use App\Support\Backups\BackupContents;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Tests\Support\FakeGuest;
@@ -427,6 +429,47 @@ describe('when the settings cannot be applied', function () {
         expect($this->server->fresh())
             ->lifecycle->toBe(ServerLifecycle::READY)
             ->flag_reason->toBe(ServerFlagReason::RESTORE_INCOMPLETE);
+    });
+});
+
+describe('a server whose VM is gone', function () {
+    beforeEach(function () {
+        $this->data = secondaryDisk($this->server, 'scsi1', 30, now()->subWeek());
+        $this->lost = secondaryDisk($this->server, 'scsi2', 5, now()->subHour());
+        $this->guest = (new FakeGuest(
+            config: [],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=10G'],
+        ))->fake();
+        $this->guest->exists = false;
+        $this->guest->backupFirewall['rules'] = [['type' => 'in', 'action' => 'ACCEPT', 'comment' => 'from the backup']];
+    });
+
+    it('is made again from the backup', function () {
+        restoreToTheEnd();
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+            && str_ends_with($request->url(), '/qemu')
+            // Nothing is there to overwrite, so Proxmox may refuse a VMID that isn't free.
+            && array_keys($request->data()) === ['vmid', 'archive']);
+        expect($this->server->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::COMPLETED)
+            ->and($this->guest->disks())->toBe([
+                'scsi0' => 'local-lvm:vm-100-disk-0,size=20G',
+                // It had grown since the backup.
+                'scsi1' => 'local-lvm:vm-100-disk-1,size=30G',
+            ])
+            ->and($this->data->fresh()->interface)->toBe('scsi1')
+            ->and($this->lost->fresh())->toBeNull()
+            ->and($this->guest->firewall['rules'])->toHaveCount(1);
+    });
+
+    it('is left alone when something else has its VMID', function () {
+        $this->guest->refuse = ['POST /qemu' => "unable to restore VM 100 - VM 100 already exists on node 'other'"];
+
+        requestRestore()->assertConflict()->assertJsonPath('code', 'vmid_in_use');
+
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and($this->server->deployments()->count())->toBe(0);
     });
 });
 

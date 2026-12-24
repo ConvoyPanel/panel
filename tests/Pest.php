@@ -4,6 +4,7 @@ use App\Enums\Admin\AdminPermission;
 use App\Enums\Server\ServerPermission;
 use App\Http\Middleware\SignAnchorResponse;
 use App\Models\AdminRole;
+use App\Models\Backup;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\Node;
@@ -244,8 +245,35 @@ function fakeProxmox(array $overrides = []): void
         '*/config' => Http::response(serverConfigFixture(), 200),
         '*/tasks/*/status' => Http::response(taskStatusFixture(), 200),
         '*/cluster/status' => Http::response(['data' => []], 200),
+        '*/content?content=backup*' => backupListing(),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
+}
+
+/**
+ * Answers a storage's list of backups with an archive for each one the panel has on record there,
+ * the way a node does that lost none of them.
+ */
+function backupListing(): Closure
+{
+    return function (Request $request) {
+        preg_match('#/storage/([^/]+)/content#', $request->url(), $matches);
+
+        return Http::response(['data' => Backup::query()
+            ->whereNotNull('file_name')
+            ->whereRelation('storage', 'name', rawurldecode($matches[1]))
+            ->get()
+            ->map(fn (Backup $backup) => [
+                'volid' => "{$backup->storage->name}:backup/{$backup->file_name}",
+                'format' => 'vma.zst',
+                'content' => 'backup',
+                'size' => (int) $backup->size,
+                'ctime' => $backup->created_at->timestamp,
+                'vmid' => 100,
+            ])
+            ->all(),
+        ]);
+    };
 }
 
 /**
@@ -259,6 +287,7 @@ function fakeRestorePreflight(): array
     $disk = fn () => Storage::query()->orderBy('id')->value('name').':vm-100-disk-0,size=20G';
 
     return [
+        '*/content?content=backup*' => backupListing(),
         '*/vzdump/extractconfig*' => fn () => Http::response(['data' => "boot: order=scsi0\nscsi0: {$disk()}\n"]),
         '*/config' => fn () => Http::response(['data' => ['boot' => 'order=scsi0', 'scsi0' => $disk(), 'digest' => 'abc', 'smbios1' => 'uuid='.FIXTURE_GUEST_UUID]]),
         '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),

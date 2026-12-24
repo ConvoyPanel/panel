@@ -24,6 +24,8 @@ class StorageData extends Data
         public bool $storesImport,
         /** PVE's own content list, verbatim -- the fact the flags above derive from. */
         public ?string $content,
+        /** The plugin behind it: `lvmthin`, `zfspool`, `pbs`. */
+        public ?string $type = null,
     ) {}
 
     public static function fromRaw(array $raw): self
@@ -50,6 +52,7 @@ class StorageData extends Data
             storesSnippets    : $flags['stores_snippets'],
             storesImport      : $flags['stores_import'],
             content           : $raw['content'] ?? null,
+            type              : $raw['type'] ?? null,
         );
     }
 }

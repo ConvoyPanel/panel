@@ -2,31 +2,44 @@
 
 namespace App\Services\Backups;
 
+use App\Exceptions\Service\Backup\BackupInProgressException;
 use App\Exceptions\Service\Backup\BackupLockedException;
+use App\Jobs\Backup\WaitUntilBackupIsDeletedJob;
 use App\Models\Backup;
-use App\Services\Proxmox\Server\ProxmoxBackupClient;
-use Illuminate\Database\ConnectionInterface;
+use App\Support\Backups\BackupThrottle;
 
+/**
+ * Deletes a backup: the archive first, and the panel's record of it once the archive is gone.
+ * A record deleted ahead of a refusal would leave a file nobody can see or delete.
+ */
 class BackupDeletionService
 {
-    public function __construct(
-        private ConnectionInterface $connection,
-        private ProxmoxBackupClient $proxmoxClient,
-    ) {}
+    public function __construct(private BackupArchiveService $archives) {}
 
-    public function handle(Backup $backup)
+    public function handle(Backup $backup): void
     {
-        if ($backup->is_locked && is_null($backup->error_code) && ! is_null($backup->completed_at)) {
+        if ($backup->completed_at === null) {
+            throw new BackupInProgressException;
+        }
+
+        if ($backup->is_locked && $backup->error_code === null) {
             throw new BackupLockedException;
         }
 
-        $this->connection->transaction(function () use ($backup) {
-            // One that failed before Proxmox wrote anything has no file.
-            if ($backup->file_name !== null) {
-                $this->proxmoxClient->setServer($backup->server)->delete($backup);
-            }
+        // One that failed before Proxmox wrote anything has no archive.
+        $location = $backup->file_name === null && $backup->error_code !== null
+            ? null
+            : $this->archives->locateToDelete($backup);
 
-            $backup->delete();
-        });
+        $upid = $location === null ? null : $this->archives->delete($backup, $location);
+
+        if ($upid !== null) {
+            WaitUntilBackupIsDeletedJob::dispatch($backup, $upid, $location->node->id);
+
+            return;
+        }
+
+        BackupThrottle::remember($backup);
+        $backup->delete();
     }
 }

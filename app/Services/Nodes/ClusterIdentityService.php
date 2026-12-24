@@ -2,6 +2,7 @@
 
 namespace App\Services\Nodes;
 
+use App\Data\Cluster\StorageResourceData;
 use App\Enums\Cluster\ClusterFlagReason;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
 use App\Models\Backup;
@@ -17,6 +18,7 @@ use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -38,9 +40,11 @@ use Illuminate\Support\Facades\Cache;
  *
  * Re-homing fails toward under-offering. A node that joins a scope brings its
  * singleton storages with it (that is also how v4's per-node rows converge
- * into one definition after the upgrade); a node that *leaves* a cluster
- * takes nothing and keeps no links -- the pools belong to the cluster, and a
- * node that cannot prove it reaches them must not be offered them.
+ * into one definition after the upgrade). A node that *leaves* a cluster takes
+ * its own disks, and a shared storage only when Proxmox still lists it there as
+ * available, such as an NFS share or a backup server. The other pools belong to
+ * the cluster, and a node that cannot prove it reaches them must not be offered
+ * them.
  *
  * The one identity even a certificate can fake -- a dirty-separated node
  * re-clustered without regenerating certs shares its old cluster's CA -- is
@@ -62,10 +66,13 @@ class ClusterIdentityService
      * previously known scope when the host refuses to say, which is a failure
      * of this lookup and not of the node.
      *
+     * @param  ?Collection<int, StorageResourceData>  $storages  what the node itself lists right
+     *                                                           now, when the caller knows
+     *
      * @throws ConnectionException when Proxmox doesn't answer. The call goes through pvedaemon,
      *                             like everything that changes a server, so then nothing works.
      */
-    public function resolve(Node $node): ?Cluster
+    public function resolve(Node $node, ?Collection $storages = null): ?Cluster
     {
         try {
             $status = $this->clusterStatus->setNode($node)->getStatus();
@@ -83,11 +90,12 @@ class ClusterIdentityService
         $this->quorum->record($node, $status);
 
         return $status->clusterName === null
-            ? $this->resolveStandalone($node)
+            ? $this->resolveStandalone($node, $storages ?? collect())
             : $this->resolveClustered($node, $status->clusterName, $status->memberNames);
     }
 
-    private function resolveStandalone(Node $node): Cluster
+    /** @param  Collection<int, StorageResourceData>  $storages */
+    private function resolveStandalone(Node $node, Collection $storages): Cluster
     {
         $current = $node->cluster;
 
@@ -106,7 +114,11 @@ class ClusterIdentityService
             'fingerprint' => null,
             'name' => null,
             'member_names' => [$node->name],
-        ]));
+        ]), $storages
+            ->filter(fn (StorageResourceData $storage) => $storage->shared && $storage->status === 'available')
+            ->map(fn (StorageResourceData $storage) => $storage->name)
+            ->values()
+            ->all());
     }
 
     /**
@@ -288,14 +300,17 @@ class ClusterIdentityService
      * scope, so its registrations are its own to carry (this is what folds
      * v4's per-node rows into one definition per cluster on the first poll
      * after upgrading). Leaving a *cluster* carries its local storages, which
-     * are the node's own disks. The shared ones belong to the cluster, so the
-     * node's links to them are severed. An emptied singleton row is deleted.
+     * are the node's own disks, and the shared ones it is known to still reach.
+     * The node's links to the rest are severed. An emptied singleton row is
+     * deleted.
+     *
+     * @param  list<string>  $stillReached  names of shared storages the node has after leaving
      */
-    private function rehome(Node $node, Cluster $cluster): Cluster
+    private function rehome(Node $node, Cluster $cluster, array $stillReached = []): Cluster
     {
         $previous = $node->cluster;
 
-        $this->connection->transaction(function () use ($node, $cluster, $previous) {
+        $this->connection->transaction(function () use ($node, $cluster, $previous, $stillReached) {
             $node->forceFill(['cluster_id' => $cluster->id])->save();
 
             if ($previous === null) {
@@ -308,10 +323,12 @@ class ClusterIdentityService
                     ->each(fn (Storage $storage) => $this->mergeIntoScope($storage, $cluster));
             } else {
                 $previous->storages()
-                    ->where('is_pve_shared', false)
+                    ->where(fn (Builder $query) => $query
+                        ->where('is_pve_shared', false)
+                        ->orWhereIn('name', $stillReached))
                     ->whereHas('nodes', fn (Builder $query) => $query->whereKey($node->id))
                     ->get()
-                    ->each(fn (Storage $storage) => $this->takeLocalStorage($storage, $node, $cluster));
+                    ->each(fn (Storage $storage) => $this->takeStorage($storage, $node, $cluster));
 
                 StorageToNode::query()
                     ->where('node_id', $node->id)
@@ -332,11 +349,11 @@ class ClusterIdentityService
     }
 
     /**
-     * Give a node that left its cluster its own copy of a local storage: the
+     * Give a node that left its cluster its own record of a storage: the
      * settings it had there, the last reading of it, and everything on it that
      * belongs to the node's servers.
      */
-    private function takeLocalStorage(Storage $storage, Node $node, Cluster $cluster): void
+    private function takeStorage(Storage $storage, Node $node, Cluster $cluster): void
     {
         $settings = $storage->settingsOn($node);
 

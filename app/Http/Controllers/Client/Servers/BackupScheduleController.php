@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Client\Servers;
 
-use App\Data\Server\Backup\BackupScheduleData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Client\Servers\BackupSchedules\StoreBackupScheduleRequest;
@@ -20,7 +19,7 @@ use Illuminate\Http\Response;
  */
 class BackupScheduleController
 {
-    /** @response array{data: list<BackupScheduleData>, meta: array{limit: int, committed: int, canManage: bool}} */
+    /** @response array{data: list<BackupScheduleData>, meta: array{limit: int, committed: int, canCompress: bool, canManage: bool}} */
     public function index(Request $request, Server $server)
     {
         $schedules = new ServerBackupSchedules($server);
@@ -31,6 +30,7 @@ class BackupScheduleController
                 // -1 is "no limit", the same as on the server itself.
                 'limit' => $server->backup_count_limit,
                 'committed' => $schedules->committed(),
+                'canCompress' => $server->node->backupStorage()?->compressesBackups() ?? true,
                 'canManage' => $request->user()->can('manageBackupSchedules', $server),
             ],
         ];
@@ -50,7 +50,7 @@ class BackupScheduleController
             properties: ['schedule' => $schedule->name, 'schedule_uuid' => $schedule->uuid],
         );
 
-        return BackupScheduleData::fromSchedule($schedule);
+        return (new ServerBackupSchedules($server))->row($schedule);
     }
 
     public function update(UpdateBackupScheduleRequest $request, Server $server, BackupSchedule $backupSchedule)
@@ -73,7 +73,7 @@ class BackupScheduleController
             ],
         );
 
-        return BackupScheduleData::fromSchedule($backupSchedule);
+        return (new ServerBackupSchedules($server))->row($backupSchedule);
     }
 
     /**

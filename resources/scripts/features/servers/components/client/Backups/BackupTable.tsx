@@ -64,9 +64,11 @@ const scheduleLabel = (backup: Backup) =>
               ? t`Removed policy`
               : t`Removed schedule`))
 
-// A failed or unfinished backup has no file to measure.
+// A failed, unfinished or missing backup has no file to measure.
 const hasFile = (backup: Backup) =>
-    backup.errorCode === null && backup.completedAt !== null
+    backup.errorCode === null &&
+    backup.completedAt !== null &&
+    !backup.isMissing
 
 // The board's columns plus each cell's 16px of padding, summing to the tray's
 // 1120px so they land where the board puts them (Server backups board). With a

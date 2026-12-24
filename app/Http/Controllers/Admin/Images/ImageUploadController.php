@@ -29,7 +29,7 @@ use Illuminate\Http\Response;
  */
 class ImageUploadController
 {
-    public function __construct(private ChunkedUploadService $uploads) {}
+    public function __construct(protected ChunkedUploadService $uploads) {}
 
     /**
      * Open an upload and say how to feed it.
@@ -48,7 +48,7 @@ class ImageUploadController
         /** @var User|SystemActor|null $actor */
         $actor = $request->user();
 
-        $upload = $this->uploads->begin(
+        $upload = $this->begin(
             $validated['file_name'],
             (int) $validated['size'],
             $validated['sha256'] ?? null,
@@ -105,14 +105,15 @@ class ImageUploadController
     {
         $this->authorizeUpload($request, $imageUpload);
 
+        $fileName = $imageUpload->file_name;
         $described = $this->uploads->finish($imageUpload);
 
         Audit::record(
-            AuditEvent::ADMIN_IMAGE_UPLOADED,
+            $this->auditEvent(),
             properties: ['sha256' => $described['sha256'], 'size' => $described['size']],
         );
 
-        return $described;
+        return $this->describe($described, $fileName);
     }
 
     /**
@@ -127,6 +128,30 @@ class ImageUploadController
         return response()->noContent();
     }
 
+    protected function begin(string $fileName, int $size, ?string $sha256, ?User $user): ImageUpload
+    {
+        return $this->uploads->begin($fileName, $size, $sha256, $user);
+    }
+
+    protected function accepts(ImageUpload $upload): bool
+    {
+        return $upload->format !== ChunkedUploadService::ISO;
+    }
+
+    protected function auditEvent(): AuditEvent
+    {
+        return AuditEvent::ADMIN_IMAGE_UPLOADED;
+    }
+
+    /**
+     * @param  array{path: string, sha256: string, size: int, virtual_size: int, format: string}  $described
+     * @return array<string, int|string>
+     */
+    protected function describe(array $described, string $fileName): array
+    {
+        return $described;
+    }
+
     /**
      * An upload is resumable by the account that opened it and nobody else.
      *
@@ -136,6 +161,9 @@ class ImageUploadController
      */
     private function authorizeUpload(Request $request, ImageUpload $upload): void
     {
+        // Disk images and ISOs share a table, and each has its own permission.
+        abort_unless($this->accepts($upload), 404);
+
         if (filled($upload->user_id) && $upload->user_id !== $request->user()?->id) {
             throw RefusedException::forbidden('upload_not_yours', __('This upload belongs to someone else.'));
         }

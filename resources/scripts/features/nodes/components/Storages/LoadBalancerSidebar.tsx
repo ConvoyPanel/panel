@@ -164,14 +164,14 @@ const LoadBalancerSidebar = () => {
             <SheetTrigger
                 render={
                     <Button variant={'outline'}>
-                        <Trans>Load balancer</Trans>
+                        <Trans>Backup order</Trans>
                     </Button>
                 }
             />
             <SheetContent side={'right'} className='flex flex-col'>
                 <SheetHeader>
                     <SheetTitle>
-                        <Trans>Load balancer</Trans>
+                        <Trans>Backup order</Trans>
                     </SheetTitle>
                     <SheetDescription>
                         <Trans>

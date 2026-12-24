@@ -13,6 +13,7 @@ use App\Services\Proxmox\ProxmoxClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Spatie\LaravelData\DataCollection;
 use Webmozart\Assert\Assert;
@@ -51,6 +52,23 @@ class ProxmoxStorageClient extends ProxmoxClient
         $response['storage'] = $name; // Ensure the storage name is included in the response
 
         return StorageData::fromRaw($response);
+    }
+
+    /**
+     * The storage's definition, which its cluster shares.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getStorageConfig(string $name): array
+    {
+        $response = $this->getHttpClientWithParams(['storage' => $name])
+            ->get('/api2/json/storage/{storage}')
+            ->json();
+
+        return (array) $this->getData($response);
     }
 
     public function download(
@@ -101,6 +119,20 @@ class ProxmoxStorageClient extends ProxmoxClient
      */
     public function getFileNames(StorageContentType $contentType, string $storage): array
     {
+        // Strings also for a file whose whole name is a number.
+        return $this->getFileSizes($contentType, $storage)->keys()->map(strval(...))->all();
+    }
+
+    /**
+     * The files on a storage and how large they are, in bytes.
+     *
+     * @return Collection<string, int>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getFileSizes(StorageContentType $contentType, string $storage): Collection
+    {
         $response = $this->getHttpClientWithParams([
             'storage' => $storage,
         ])
@@ -110,12 +142,9 @@ class ProxmoxStorageClient extends ProxmoxClient
             ->json();
 
         return collect($this->getData($response))
-            ->pluck('volid')
-            ->filter()
+            ->filter(fn (array $file) => filled($file['volid'] ?? null))
             // A volid is `storage:content/name`; only the name is comparable.
-            ->map(fn (string $volid) => Str::afterLast($volid, '/'))
-            ->values()
-            ->all();
+            ->mapWithKeys(fn (array $file) => [Str::afterLast($file['volid'], '/') => (int) ($file['size'] ?? 0)]);
     }
 
     /**

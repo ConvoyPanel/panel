@@ -31,6 +31,9 @@ class OverviewData extends Data
         /** @var DataCollection<int, UnappliedPolicyData> $unappliedPolicies */
         #[Unwrapped]
         public DataCollection $unappliedPolicies,
+        /** @var DataCollection<int, OfflineStorageData> $offlineStorages */
+        #[Unwrapped]
+        public DataCollection $offlineStorages,
         /** Week-over-week deltas + sparkline series for the KPI tiles (from VictoriaMetrics). */
         public OverviewTrendsData $trends,
         /** Checked for each request, unlike the rest, which is cached. */

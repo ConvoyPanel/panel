@@ -22,6 +22,7 @@ export const rawDataToBackup = (data: any): Backup => ({
     fileName: data.fileName,
     size: data.size,
     progress: data.progress ?? null,
+    isMissing: data.isMissing ?? false,
     completedAt: data.completedAt ? new Date(data.completedAt) : null,
     createdAt: new Date(data.createdAt),
 })

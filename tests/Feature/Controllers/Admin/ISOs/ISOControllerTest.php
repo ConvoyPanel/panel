@@ -8,6 +8,8 @@ use App\Models\Node;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Images\ImageSourceResolver;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage as Filesystem;
 
@@ -171,6 +173,35 @@ it('inspects a link through whichever node can answer', function () {
     $this->actingAs($this->user)
         ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/virtio-win.iso'])
         ->assertOk();
+});
+
+it('asks another node about a link when the first is down', function () {
+    $other = Node::factory()->create(['name' => 'second']);
+    $other->storages()->attach(Storage::factory()->create(['pve_content' => 'iso']));
+    $isDown = true;
+    Http::fake(function (Request $request) use (&$isDown, $other) {
+        if ($isDown || ! str_contains($request->url(), "/nodes/{$other->name}/")) {
+            throw new ConnectionException('No route to host');
+        }
+
+        return Http::response(['data' => ['filename' => 'os.iso', 'mimetype' => 'application/octet-stream', 'size' => 5]]);
+    });
+    $ask = fn () => $this->actingAs($this->user)
+        ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/os.iso']);
+
+    // A 500 before: the form said nothing and the ISO couldn't be added.
+    $ask()->assertBadRequest()->assertJsonPath('code', 'invalid_iso_link');
+    $isDown = false;
+    $ask()->assertOk()->assertJsonPath('data.fileName', 'os.iso');
+});
+
+it('adds a link nobody could check, whose size is unknown', function () {
+    $this->actingAs($this->user)
+        ->postJson('/api/admin/isos', [
+            'name' => 'OS', 'file_name' => 'os.iso', 'url' => 'https://example.invalid/os.iso',
+            'path' => null, 'sha256' => null, 'size' => null, 'is_admin_only' => false,
+        ])
+        ->assertCreated();
 });
 
 it('says so when no node can inspect a link', function () {

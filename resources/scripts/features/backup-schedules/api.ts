@@ -24,6 +24,8 @@ export interface ServerSchedules {
      * plus the backups none of them will rotate.
      */
     committed: number
+    /** False when backups go to a Proxmox Backup Server, which has no such option. */
+    canCompress: boolean
     /** Whether this user may add, change and remove schedules. */
     canManage: boolean
 }
@@ -58,11 +60,15 @@ export const isPolicy = (row: ScheduleRow) => row.kind === 'policy'
 export const isLocked = (row: ScheduleRow) =>
     isPolicy(row) && !row.canChange && !row.canDisable
 
-/** Slots the rest of the server holds, with this row's own keep set aside. */
+/**
+ * Slots the rest of the server holds, with this row's own share set aside: what
+ * it keeps, or, while it's off, the backups it made earlier.
+ */
 export const committedWithout = (
     schedules: ServerSchedules,
     row?: ScheduleRow
-): number => schedules.committed - (row && row.isEnabled ? row.keep : 0)
+): number =>
+    schedules.committed - (row ? (row.isEnabled ? row.keep : row.existing) : 0)
 
 /**
  * The API's own words where it has them: a full server says how many slots

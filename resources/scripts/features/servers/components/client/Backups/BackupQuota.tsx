@@ -4,6 +4,7 @@ import {
 } from '@/features/servers/backups/api.ts'
 import { cn } from '@/utils'
 import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import byteSize from 'byte-size'
 
 import { LinearProgressBar } from '@/components/ui/Progress'
@@ -110,6 +111,11 @@ const BackupQuota = ({ isLoading }: { isLoading: boolean }) => {
 
     if (!quota && !isLoading) return null
 
+    const isFull =
+        !!quota &&
+        ((quota.isAtCountLimit && quota.countLimit > 0) ||
+            (quota.isAtSizeLimit && quota.hasSizeLimit))
+
     return (
         <div className='flex w-full flex-col gap-3 sm:h-[34px] sm:w-auto sm:flex-row sm:items-center sm:gap-5'>
             {quota ? (
@@ -125,6 +131,12 @@ const BackupQuota = ({ isLoading }: { isLoading: boolean }) => {
                         className='h-[30px] w-full sm:w-[150px]'
                     />
                 ))
+            )}
+            {/* The button says it in a tooltip, which a finger can't open. */}
+            {isFull && (
+                <p className='text-hint text-muted-foreground'>
+                    <Trans>Delete a backup to make room.</Trans>
+                </p>
             )}
         </div>
     )

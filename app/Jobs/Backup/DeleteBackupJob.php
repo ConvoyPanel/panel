@@ -3,8 +3,9 @@
 namespace App\Jobs\Backup;
 
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Backup\BackupStorageUnavailableException;
 use App\Models\Backup;
-use App\Services\Proxmox\Server\ProxmoxBackupClient;
+use App\Services\Backups\BackupArchiveService;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -19,9 +20,12 @@ class DeleteBackupJob implements ShouldQueue
 {
     use Batchable, Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    /** Nothing is left to delete for a backup a retry of this has already dropped. */
+    public bool $deleteWhenMissingModels = true;
+
     public int $tries = 3;
 
-    public int $timeout = 20;
+    public int $timeout = 60;
 
     public function __construct(
         #[WithoutRelations]
@@ -36,11 +40,21 @@ class DeleteBackupJob implements ShouldQueue
     /**
      * @throws RequestException
      * @throws ConnectionException
+     * @throws BackupStorageUnavailableException
      */
-    public function handle(ProxmoxBackupClient $client): void
+    public function handle(BackupArchiveService $archives): void
     {
-        $client->setServer($this->backup->server)->delete($this->backup);
+        $location = $archives->locateToDelete($this->backup);
 
-        $this->batch()->add(new WaitUntilBackupIsDeletedJob($this->backup));
+        // Deleted outside Convoy, or on a storage that no longer exists.
+        if ($location === null) {
+            $this->backup->delete();
+
+            return;
+        }
+
+        $upid = $archives->startDeletion($this->backup, $location);
+
+        $this->batch()->add(new WaitUntilBackupIsDeletedJob($this->backup, $upid, $location->node->id));
     }
 }

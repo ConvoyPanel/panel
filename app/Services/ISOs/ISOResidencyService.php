@@ -12,6 +12,7 @@ use App\Models\Node;
 use App\Models\Storage;
 use App\Services\Images\ImageSourceResolver;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Storage as Filesystem;
 
@@ -30,9 +31,16 @@ use Illuminate\Support\Facades\Storage as Filesystem;
  */
 class ISOResidencyService
 {
+    /** Smaller than this it holds no file system. */
+    private const MIN_BYTES = 64 * 1024;
+
+    /** Larger than this it is no web page, and may be an ISO somebody else put there. */
+    private const MAX_PAGE_BYTES = 1024 * 1024;
+
     public function __construct(
         private ProxmoxStorageClient $client,
         private ImageSourceResolver $resolver,
+        private ProxmoxTaskWatcher $tasks,
     ) {}
 
     /**
@@ -41,12 +49,9 @@ class ISOResidencyService
      */
     public function isResident(Node $node, ISO $iso): bool
     {
-        $names = $this->client->setNode($node)->getFileNames(
-            StorageContentType::ISO,
-            $this->storageFor($node)->name,
-        );
+        $size = $this->sizeOn($node, $iso);
 
-        return in_array($iso->file_name, $names, true);
+        return $size !== null && $this->canBeISO($size, $iso);
     }
 
     /**
@@ -63,6 +68,9 @@ class ISOResidencyService
             return null;
         }
 
+        // Proxmox doesn't download over a file it has.
+        $this->removeBrokenCopy($node, $iso);
+
         return $this->client->setNode($node)->download(
             contentType: StorageContentType::ISO,
             storage: $this->storageFor($node)->name,
@@ -72,6 +80,48 @@ class ISOResidencyService
                 ? new ChecksumData(checksum: $iso->sha256, algorithm: ChecksumAlgorithm::SHA256)
                 : null,
         );
+    }
+
+    /**
+     * Deletes what the node has under the ISO's name when that can't be the ISO.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function removeBrokenCopy(Node $node, ISO $iso): void
+    {
+        $size = $this->sizeOn($node, $iso);
+
+        if ($size === null || $this->canBeISO($size, $iso)) {
+            return;
+        }
+
+        $upid = $this->client->setNode($node)->deleteFile(
+            StorageContentType::ISO,
+            $this->storageFor($node)->name,
+            $iso->file_name,
+        );
+
+        is_string($upid) && $this->tasks->await($node, $upid);
+    }
+
+    /** The size of the node's copy, or null when it has none. */
+    private function sizeOn(Node $node, ISO $iso): ?int
+    {
+        return $this->client->setNode($node)->getFileSizes(
+            StorageContentType::ISO,
+            $this->storageFor($node)->name,
+        )->get($iso->file_name);
+    }
+
+    /**
+     * Whether a copy of this size can be the ISO. A link that has expired often answers with a
+     * page that says so, which Proxmox saves under the ISO's name.
+     */
+    private function canBeISO(int $size, ISO $iso): bool
+    {
+        return $size > self::MAX_PAGE_BYTES
+            || ($size >= self::MIN_BYTES && $size * 2 >= (int) $iso->size);
     }
 
     /**

@@ -67,7 +67,7 @@ class StorageConsumerController extends Controller
                 return new StorageConsumerData(
                     id: $server->id,
                     routeKey: $server->uuid,
-                    nodeId: null,
+                    nodeId: $server->node_id,
                     name: $server->name,
                     size: (int) $group->sum('size'),
                     owner: $server->user->email,
@@ -94,14 +94,14 @@ class StorageConsumerController extends Controller
             ->map(fn (Backup $backup) => new StorageConsumerData(
                 id: $backup->id,
                 routeKey: $backup->uuid,
-                nodeId: null,
+                nodeId: $backup->server->node_id,
                 name: $backup->name,
                 size: (int) ($backup->size ?? 0),
                 owner: $backup->server->name,
                 detail: $backup->completed_at?->diffForHumans(),
-                // A locked backup is locked for a reason; saying so on the row
-                // beats offering a button that fails.
-                deletable: ! $backup->is_locked,
+                // A locked backup is locked for a reason, and one that runs has no
+                // file yet; saying so on the row beats offering a button that fails.
+                deletable: ! $backup->is_locked && $backup->completed_at !== null,
             ))
             ->sortByDesc(fn (StorageConsumerData $row) => $row->size)
             ->values()

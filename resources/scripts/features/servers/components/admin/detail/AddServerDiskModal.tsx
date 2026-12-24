@@ -87,6 +87,7 @@ const AddServerDiskModal = ({
                             <StoragePicker
                                 nodeId={nodeId}
                                 requiredContentTypes={['storesKvm']}
+                                sizeName={'size'}
                             />
                             <InputForm
                                 name={'size'}

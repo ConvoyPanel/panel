@@ -30,6 +30,7 @@ use Spatie\EloquentSortable\SortableTrait;
  * @property ?int $discovered_total
  * @property ?int $discovered_used
  * @property ?CarbonImmutable $discovered_at
+ * @property ?CarbonImmutable $offline_since Since when Proxmox can't read it there.
  * @property bool $has_own_settings Whether the three below apply here instead of the storage's.
  * @property ?int $reserved_bytes
  * @property ?int $overallocate
@@ -62,6 +63,7 @@ class StorageToNode extends Pivot implements Sortable
         'discovered_total',
         'discovered_used',
         'discovered_at',
+        'offline_since',
         'has_own_settings',
         ...self::SETTINGS,
     ];
@@ -76,6 +78,7 @@ class StorageToNode extends Pivot implements Sortable
         'discovered_total',
         'discovered_used',
         'discovered_at',
+        'offline_since',
         'has_own_settings',
         ...self::SETTINGS,
     ];
@@ -84,6 +87,7 @@ class StorageToNode extends Pivot implements Sortable
     {
         return [
             'discovered_at' => 'immutable_datetime',
+            'offline_since' => 'immutable_datetime',
             'has_own_settings' => 'boolean',
             'reserved_bytes' => 'integer',
             'overallocate' => 'integer',

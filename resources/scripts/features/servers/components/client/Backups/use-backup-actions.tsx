@@ -7,7 +7,7 @@ import {
 import { serverQueries, useServer } from '@/features/servers/detail/api.ts'
 import type { Backup } from '@/features/servers/types.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { getApiErrorMessage } from '@/utils/http.ts'
+import { getApiErrorCode, getApiErrorMessage } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
@@ -21,6 +21,8 @@ import { toast } from '@/components/ui/Toast'
 
 const isFinished = (backup: Backup) =>
     backup.errorCode === null && backup.completedAt !== null
+
+const isRestorable = (backup: Backup) => isFinished(backup) && !backup.isMissing
 
 /**
  * Restore and Delete for a row of the Backups tab, each behind its own
@@ -78,35 +80,54 @@ const useBackupActions = () => {
     const confirmRestore = async (backup: Backup) => {
         // Read when asked rather than subscribed to: the state polls, and the
         // tab doesn't need to re-render with it.
-        const state = await queryClient
-            .fetchQuery(serverQueries.state(serverUuid))
-            .catch(() => undefined)
         // A failed install has nothing running, and its state can't be read.
-        const stopped =
-            state?.powerState === 'stopped' ||
-            server.lifecycle === 'install_failed'
+        let stopped = server.lifecycle === 'install_failed'
+        let isGone = false
+        try {
+            const state = await queryClient.fetchQuery(
+                serverQueries.state(serverUuid)
+            )
+            stopped ||= state.powerState === 'stopped'
+        } catch (e) {
+            isGone = getApiErrorCode(e) === 'guest_missing'
+        }
         const serverName = isolate(server.name)
         const backupName = isolate(backup.name)
         const createdAt = format(backup.createdAt, 'PPp')
 
+        const restore = {
+            action: () => restoreBackup(serverUuid, backup.uuid),
+            actionError: t`Couldn't restore the backup`,
+        }
+
         const confirmed = await confirm(
-            stopped
+            isGone
                 ? {
                       title: t`Restore ${serverName} from ${backupName}?`,
-                      description: t`Restoring replaces everything on the server's disks with this backup from ${createdAt}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
+                      description: t`The server's VM is gone from its node. It's created again from this backup from ${createdAt}, with the current plan and network. The firewall rules are those in the backup. Disks that aren't in it can't be recovered.`,
                       confirmText: t`Restore`,
                       confirmButton: { variant: 'destructive' },
-                      action: () => restoreBackup(serverUuid, backup.uuid),
-                      actionError: t`Couldn't restore the backup`,
+                      ...restore,
                   }
-                : {
-                      title: t`Shut down ${serverName} first`,
-                      description: t`A backup can only be restored while the server is stopped.`,
-                      confirmText: t`Restore`,
-                      cancelText: t`Close`,
-                      confirmButton: { variant: 'destructive', disabled: true },
-                      placement: 'center',
-                  }
+                : stopped
+                  ? {
+                        title: t`Restore ${serverName} from ${backupName}?`,
+                        description: t`Restoring replaces everything on the server's disks with this backup from ${createdAt}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
+                        confirmText: t`Restore`,
+                        confirmButton: { variant: 'destructive' },
+                        ...restore,
+                    }
+                  : {
+                        title: t`Shut down ${serverName} first`,
+                        description: t`A backup can only be restored while the server is stopped.`,
+                        confirmText: t`Restore`,
+                        cancelText: t`Close`,
+                        confirmButton: {
+                            variant: 'destructive',
+                            disabled: true,
+                        },
+                        placement: 'center',
+                    }
         )
 
         if (!confirmed) return
@@ -136,7 +157,9 @@ const useBackupActions = () => {
                   }
                 : {
                       title: t`Delete ${name}?`,
-                      description: t`Deleting this backup removes its file from the backup storage. This can't be undone.`,
+                      description: backup.isMissing
+                          ? t`Its file was already deleted outside Convoy. This takes it off the list.`
+                          : t`Deleting this backup removes its file from the backup storage. This can't be undone.`,
                       confirmText: t`Delete`,
                       confirmButton: { variant: 'destructive' },
                       action: () => deleteBackup(serverUuid, backup.uuid),
@@ -154,9 +177,9 @@ const useBackupActions = () => {
         <>
             {canRestore && (
                 <DropdownMenuItem
-                    // A failed backup has nothing to restore, and one still
-                    // being written isn't whole yet.
-                    disabled={!isFinished(backup)}
+                    // A failed or missing backup has nothing to restore, and
+                    // one still being written isn't whole yet.
+                    disabled={!isRestorable(backup)}
                     onClick={() => confirmRestore(backup)}
                 >
                     <Trans>Restore</Trans>

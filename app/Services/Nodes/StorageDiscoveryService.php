@@ -83,7 +83,13 @@ class StorageDiscoveryService
                         'discovered_total' => $live->total,
                         'discovered_used' => $live->used,
                         'discovered_at' => now(),
+                        'offline_since' => null,
                     ]);
+            } elseif ($storage->pivot->offline_since === null) {
+                StorageToNode::query()
+                    ->where('storage_id', $storage->id)
+                    ->where('node_id', $node->id)
+                    ->update(['offline_since' => now()]);
             }
         });
     }

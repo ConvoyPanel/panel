@@ -41,15 +41,21 @@ const wholeFrom = (min: number, max = Number.MAX_SAFE_INTEGER) =>
                 : t`Must be a whole number from ${min} to ${max}`
     )
 
-/** A limit: -1 is off (LimitField), anything else 0 or more. */
-const limit = blankOr(
-    value => value === -1 || value >= 0,
+/** A limit: -1 is off (LimitField). One that is on needs its number. */
+const limitWhere = (check: (value: number) => boolean, message: () => string) =>
+    blankOr(value => value === -1 || check(value), message).refine(
+        value => value !== '',
+        { error: () => t`Enter a number, or turn this limit off` }
+    )
+
+const limit = limitWhere(
+    value => value >= 0,
     () => t`Must be 0 or more`
 )
 
 /**
- * The preset editor. Every setting may be left blank, which leaves that field
- * of the New server form alone when the preset is applied. Sizes are in GiB,
+ * The preset editor. Every setting but a limit may be left blank, which leaves
+ * that field of the New server form alone when the preset is applied. Sizes are in GiB,
  * as the create form holds them.
  */
 export const presetEditorSchema = z
@@ -83,12 +89,12 @@ export const presetEditorSchema = z
             })
         ),
         bandwidth: limit,
-        speedLimit: blankOr(
-            value => value === -1 || value >= 1,
+        speedLimit: limitWhere(
+            value => value >= 1,
             () => t`Must be at least 1 MB/s`
         ),
-        backupCount: blankOr(
-            value => Number.isInteger(value) && value >= -1,
+        backupCount: limitWhere(
+            value => Number.isInteger(value) && value >= 0,
             () => t`Must be a whole number, 0 or more`
         ),
         backupSize: limit,

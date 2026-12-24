@@ -16,6 +16,9 @@ return [
     'App\\Jobs\\Backup\\BatchPurgeServerBackupsJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Backup\\CheckBackupArchivesJob' => [
+        ['name' => 'storageId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Backup\\DeleteBackupJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
@@ -28,8 +31,13 @@ return [
         ['name' => 'sourceId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'scheduledFor', 'type' => 'Carbon\\CarbonImmutable', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Backup\\StopRunningBackupJob' => [
+        ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Backup\\WaitUntilBackupIsDeletedJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'upid', 'type' => '?string', 'optional' => true, 'promoted' => false, 'variadic' => false],
+        ['name' => 'nodeId', 'type' => '?int', 'optional' => true, 'promoted' => false, 'variadic' => false],
     ],
     'App\\Jobs\\Node\\CheckInAnchorJob' => [
         ['name' => 'installation', 'type' => 'App\\Models\\Node|App\\Models\\Relay', 'optional' => false, 'promoted' => true, 'variadic' => false],
@@ -149,6 +157,12 @@ return [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'upid', 'type' => 'string', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'backupId', 'type' => '?int', 'optional' => true, 'promoted' => false, 'variadic' => false],
+    ],
+    'App\\Jobs\\Server\\MountCopiedISOJob' => [
+        ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'iso', 'type' => 'App\\Models\\ISO', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'upid', 'type' => 'string', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\PrepareProvisionersJob' => [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],

@@ -36,7 +36,7 @@ export const storageSchema = z.object({
     displayName: z.string().max(40).optional(),
     description: z.string().max(191),
     name: z.string().min(1).max(191),
-    size: z.coerce.number().min(1),
+    size: z.coerce.number().gt(0),
     reservedBytes: z.coerce.number().min(0).nullable().optional(),
     // Null is no limit. Both left out when registering, which takes the defaults.
     overallocate: z.coerce.number().int().min(0).nullable().optional(),
@@ -125,11 +125,17 @@ export const storageQueries = {
         }),
 }
 
-export const useStorages = (nodeId?: number) => {
+/** The status poll writes new figures every minute, which a page left open shows. */
+export const STORAGE_REFRESH = 30_000
+
+export const useStorages = (
+    nodeId?: number,
+    { refetchInterval }: { refetchInterval?: number } = {}
+) => {
     const params = useParams({ strict: false })
     const id = nodeId ?? Number(params.nodeId)
 
-    return useQuery(storageQueries.list(id))
+    return useQuery({ ...storageQueries.list(id), refetchInterval })
 }
 
 export const createStorage = async (

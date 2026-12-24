@@ -107,6 +107,8 @@ class BackupPolicyOverrideController
 
     private function row(Server $server, BackupPolicy $policy): BackupScheduleData
     {
-        return BackupScheduleData::fromPolicy((new ServerBackupSchedules($server))->policy($policy));
+        $schedules = new ServerBackupSchedules($server);
+
+        return $schedules->row($schedules->policy($policy));
     }
 }

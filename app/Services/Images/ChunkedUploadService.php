@@ -4,12 +4,13 @@ namespace App\Services\Images;
 
 use App\Exceptions\Http\RefusedException;
 use App\Models\ImageUpload;
+use App\Models\ISO;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Storage as Filesystem;
 
 /**
- * Assembles a disk image from the pieces it arrives in.
+ * Assembles a disk image or an ISO from the pieces it arrives in.
  *
  * Three constraints shape all of this and none of them are negotiable: the file
  * is measured in gigabytes, so it never exists in memory; the connection
@@ -26,6 +27,9 @@ class ChunkedUploadService
 {
     /** Extensions a disk image may arrive under, and the format each means. */
     private const FORMATS = ['qcow2' => 'qcow2', 'img' => 'raw', 'raw' => 'raw'];
+
+    /** The format of an upload for the ISO library. */
+    public const ISO = 'iso';
 
     public function __construct(
         private ImageInspector $inspector,
@@ -89,6 +93,20 @@ class ChunkedUploadService
             __('A disk image must be a .qcow2, .img or .raw file.'),
         );
 
+        return $this->open($fileName, $format, $size, $sha256, $user);
+    }
+
+    public function beginIso(string $fileName, int $size, ?string $sha256, ?User $user): ImageUpload
+    {
+        if (strtolower(pathinfo($fileName, PATHINFO_EXTENSION)) !== self::ISO) {
+            throw RefusedException::unprocessable('not_an_iso', __('The file must be an .iso file.'));
+        }
+
+        return $this->open($fileName, self::ISO, $size, $sha256, $user);
+    }
+
+    private function open(string $fileName, string $format, int $size, ?string $sha256, ?User $user): ImageUpload
+    {
         $upload = ImageUpload::create([
             'user_id' => $user?->id,
             'file_name' => basename($fileName),
@@ -164,6 +182,11 @@ class ChunkedUploadService
             );
         }
 
+        // Said on the first chunk, not after gigabytes of something else.
+        if ($upload->format === self::ISO && $offset === 0) {
+            $this->assertDiscImage($upload, $path);
+        }
+
         $upload->update(['received_bytes' => $offset + $written]);
 
         return $upload->received_bytes;
@@ -188,6 +211,10 @@ class ChunkedUploadService
             throw RefusedException::conflict('upload_incomplete', __('The upload is :size bytes and was started as :expected_size. Resume it before finishing.', ['size' => $size, 'expected_size' => $upload->expected_size]));
         }
 
+        if ($upload->format === self::ISO) {
+            $this->assertDiscImage($upload, $path, isWhole: true);
+        }
+
         // Streamed, not read: `hash_file` walks the file in blocks, so a 10 GB
         // image costs no more memory than a 10 MB one.
         $sha256 = $this->inspector->sha256OfFile($path);
@@ -204,10 +231,16 @@ class ChunkedUploadService
         // Named after the hash, like the copy that lands on a node: uploading
         // the same image twice costs one file, and a re-upload after a failed
         // version cannot leave an orphan under a different name.
-        $stored = "image-{$sha256}.{$upload->format}";
+        $stored = $upload->format === self::ISO
+            ? ISO::uploadPath($sha256)
+            : "image-{$sha256}.{$upload->format}";
         $artifacts = Filesystem::disk($this->resolver->diskName());
 
-        if (! $artifacts->exists($stored)) {
+        // An ISO that isn't in the library is written again, so an old upload of it isn't pruned
+        // while it's being added.
+        $isUnused = $upload->format === self::ISO && ISO::query()->where('path', $stored)->doesntExist();
+
+        if ($isUnused || ! $artifacts->exists($stored)) {
             $handle = fopen($path, 'rb');
 
             try {
@@ -230,6 +263,17 @@ class ChunkedUploadService
             'virtual_size' => $virtualSize,
             'format' => $upload->format,
         ];
+    }
+
+    private function assertDiscImage(ImageUpload $upload, string $path, bool $isWhole = false): void
+    {
+        if ($this->inspector->isDiscImage($path) ?? ! $isWhole) {
+            return;
+        }
+
+        $this->discard($upload);
+
+        throw RefusedException::unprocessable('not_an_iso', __('This file isn’t an ISO image.'));
     }
 
     public function discard(ImageUpload $upload): void

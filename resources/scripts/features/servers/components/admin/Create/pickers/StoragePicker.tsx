@@ -29,6 +29,35 @@ interface StoragePickerProps {
     // such as `disks.0.storageId`.
     name?: string
     label?: string
+    /**
+     * The field with the disk's size in GiB, or its size in bytes when it
+     * exists already. A storage it doesn't fit on can't be picked.
+     */
+    sizeName?: string
+    bytes?: number
+}
+
+/**
+ * What the panel would still put on the storage: what is free there now, and
+ * no more than its overallocation leaves. The API checks a new disk against
+ * the same two (StorageCapacityService). Null when the node hasn't said.
+ */
+const room = (storage: Storage): number | null => {
+    const left =
+        storage.overallocate === null || storage.physicalTotal === null
+            ? null
+            : Math.max(
+                  0,
+                  Math.floor(
+                      storage.physicalTotal * (1 + storage.overallocate / 100)
+                  ) - storage.committedByConvoy
+              )
+
+    if (storage.freeForConvoy === null) return left
+
+    return left === null
+        ? storage.freeForConvoy
+        : Math.min(left, storage.freeForConvoy)
 }
 
 const iec = (bytes: number) => byteSize(bytes, { units: 'iec' }).toString()
@@ -38,10 +67,16 @@ const StoragePicker = ({
     requiredContentTypes,
     name = 'storageId',
     label,
+    sizeName = name === 'storageId'
+        ? 'disk'
+        : name.replace(/storageId$/, 'size'),
+    bytes,
 }: StoragePickerProps) => {
     const { t } = useLingui()
     const { control, setValue } = useFormContext()
     const value = useWatch({ name })
+    const entered = Number(useWatch({ name: sizeName })) || 0
+    const size = bytes ?? entered * 1024 ** 3
     const { data: storages, isLoading } = useStorages(nodeId ?? undefined)
 
     const filteredStorages = storages?.filter(storage => {
@@ -91,17 +126,18 @@ const StoragePicker = ({
                         </FormControl>
                         <SelectContent alignItemWithTrigger={false}>
                             {(filteredStorages ?? []).map(storage => {
-                                const used =
-                                    storage.usages.server +
-                                    storage.usages.backup +
-                                    storage.usages.iso
-                                const free = iec(storage.size - used)
-                                const total = iec(storage.size)
+                                const left = room(storage)
+                                const free = left === null ? null : iec(left)
+                                const given = iec(storage.committedByConvoy)
+                                const total = iec(
+                                    storage.physicalTotal ?? storage.size
+                                )
 
                                 return (
                                     <SelectItem
                                         key={storage.id}
                                         value={storage.id.toString()}
+                                        disabled={left !== null && size > left}
                                     >
                                         <span
                                             className={'flex min-w-0 flex-col'}
@@ -118,8 +154,22 @@ const StoragePicker = ({
                                                     'text-hint text-muted-foreground tabular-nums'
                                                 }
                                             >
+                                                {free === null ? (
+                                                    <Trans>
+                                                        Free space unknown
+                                                    </Trans>
+                                                ) : (
+                                                    <Trans>{free} free</Trans>
+                                                )}
+                                            </span>
+                                            <span
+                                                className={
+                                                    'text-hint text-muted-foreground tabular-nums'
+                                                }
+                                            >
                                                 <Trans>
-                                                    {free} free of {total}
+                                                    {given} of {total} handed
+                                                    out
                                                 </Trans>
                                             </span>
                                         </span>

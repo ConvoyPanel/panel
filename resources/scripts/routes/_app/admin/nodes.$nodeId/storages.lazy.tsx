@@ -3,7 +3,7 @@ import DeleteStorageModal from '@/features/nodes/components/Storages/DeleteStora
 import EditStorageModal from '@/features/nodes/components/Storages/EditStorageModal.tsx'
 import LoadBalancerSidebar from '@/features/nodes/components/Storages/LoadBalancerSidebar.tsx'
 import StorageList from '@/features/nodes/components/Storages/StorageList.tsx'
-import { useStorages } from '@/features/nodes/storages/api.ts'
+import { STORAGE_REFRESH, useStorages } from '@/features/nodes/storages/api.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
@@ -18,7 +18,12 @@ import { Heading } from '@/components/ui/Typography'
 
 const NodeStorages = () => {
     const { t } = useLingui()
-    const { data: storages, isLoading, isError, refetch } = useStorages()
+    const {
+        data: storages,
+        isLoading,
+        isError,
+        refetch,
+    } = useStorages(undefined, { refetchInterval: STORAGE_REFRESH })
 
     const dialogs = (
         <>

@@ -1,0 +1,203 @@
+<?php
+
+use App\Jobs\Server\MountCopiedISOJob;
+use App\Models\ISO;
+use App\Models\Storage;
+use App\Models\User;
+use App\Services\ISOs\PendingMounts;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+
+const DEBIAN = 'local:iso/debian-13.iso';
+
+/**
+ * A node that answers for one VM: its drives as `/pending` lists them, the ISOs on its storage and
+ * how its tasks ended. A write to a drive the VM has takes effect at once, one to another waits.
+ */
+function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $size = 700 * 1048576, ?string $task = 'OK'): object
+{
+    $node = (object) ['rows' => $rows, 'files' => $files, 'size' => $size, 'task' => $task, 'writes' => []];
+
+    Http::fake([
+        '*/pending' => fn () => Http::response(['data' => collect($node->rows)
+            ->map(fn (array $row, string $key) => ['key' => $key, ...$row])->values()->all()]),
+        '*/config' => function ($request) use ($node) {
+            if ($request->method() === 'GET') {
+                $config = Arr::except(serverConfigFixture()['data'], ['ide2', 'ide0', 'scsi0']);
+
+                return Http::response(['data' => [
+                    ...$config,
+                    'digest' => 'abc',
+                    ...collect($node->rows)->map(fn (array $row) => $row['pending'] ?? $row['value'])->all(),
+                ]]);
+            }
+
+            $write = $request->data();
+            $node->writes[] = $write;
+
+            foreach ($write as $key => $value) {
+                if ($key === 'delete') {
+                    unset($node->rows[$value]);
+                } elseif ($key !== 'digest') {
+                    $node->rows[$key] = isset($node->rows[$key]) ? ['value' => $value] : ['pending' => $value];
+                }
+            }
+
+            return Http::response(['data' => null]);
+        },
+        '*/storage/*/content*' => fn ($request) => Http::response(['data' => $request->method() === 'DELETE' ? null
+            : array_map(fn (string $file) => ['volid' => "local:iso/$file", 'size' => $node->size], $node->files)]),
+        '*/download-url' => Http::response(['data' => 'UPID:download']),
+        '*/tasks/*/status' => fn () => Http::response(['data' => [
+            'upid' => 'UPID:download', 'type' => 'download', 'id' => '', 'user' => 'root@pam', 'node' => 'pve',
+            'pid' => 1, 'pstart' => 1, 'starttime' => 1,
+            'status' => $node->task === null ? 'running' : 'stopped',
+            ...($node->task === null ? [] : ['exitstatus' => $node->task]),
+        ]]),
+    ]);
+
+    return $node;
+}
+
+beforeEach(function () {
+    Cache::flush();
+    Queue::fake();
+    [$this->owner, $this->node, $this->server] = createServerModel();
+    $this->node->storages()->update(['pve_content' => 'images']);
+    $this->node->storages()->attach(Storage::factory()->create(['name' => 'local', 'pve_content' => 'images,iso']));
+    $this->iso = ISO::factory()->create(['name' => 'Debian 13', 'file_name' => 'debian-13.iso', 'size' => 700 * 1048576, 'is_admin_only' => false]);
+    $this->base = "/api/client/servers/{$this->server->uuid}/settings/hardware";
+    $this->actingAs($this->owner);
+
+    $this->runCopyJob = fn () => app()->call([
+        (new MountCopiedISOJob($this->server, $this->iso, $this->node->id, 'UPID:download'))->withFakeQueueInteractions(),
+        'handle',
+    ]);
+});
+
+it('says when an ISO waits for a restart, because the running server has no drive for it', function () {
+    $node = fakeDrives(['scsi0' => ['value' => 'local-lvm:vm-1-disk-0,size=8G'], 'ide0' => ['value' => 'local-lvm:vm-1-cloudinit,media=cdrom']]);
+
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertOk()->assertJsonPath('data.state', 'at_restart');
+
+    expect($node->writes)->toBe([['ide1' => DEBIAN.',media=cdrom', 'digest' => 'abc']]);
+    $this->getJson("{$this->base}/isos")->assertJsonPath('0.state', 'at_restart')->assertJsonPath('0.mounted', true);
+    $this->getJson("{$this->base}/media")
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.drive', 'ide1')
+        ->assertJsonPath('data.0.state', 'at_restart');
+});
+
+it('empties the drive when it ejects, and mounts the next ISO in there', function () {
+    $node = fakeDrives(['ide2' => ['value' => DEBIAN.',media=cdrom,size=700M']]);
+
+    $this->deleteJson("{$this->base}/media/ide2")->assertNoContent();
+    expect($node->writes)->toBe([['ide2' => 'none,media=cdrom']]);
+    $this->getJson("{$this->base}/media")->assertJsonCount(0, 'data');
+
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertOk()->assertJsonPath('data.state', 'mounted');
+    expect($node->writes[1])->toBe(['ide2' => DEBIAN.',media=cdrom', 'digest' => 'abc']);
+
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertStatus(400)->assertJsonPath('code', 'iso_already_mounted');
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/unmount")->assertNoContent();
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/unmount")->assertStatus(400)->assertJsonPath('code', 'iso_already_unmounted');
+});
+
+it('takes back a drive the server never got', function () {
+    $node = fakeDrives(['ide2' => ['pending' => DEBIAN.',media=cdrom']]);
+
+    $this->deleteJson("{$this->base}/media/ide2")->assertNoContent();
+
+    expect($node->writes)->toBe([['delete' => 'ide2']]);
+});
+
+it('lists every mounted ISO, also one that left the library', function () {
+    fakeDrives([
+        'ide0' => ['value' => 'local:iso/gone.iso,media=cdrom,size=68M'],
+        'ide1' => ['value' => 'none,media=cdrom'],
+        // Unmounted by an earlier version while the server ran: it still has it.
+        'ide2' => ['value' => DEBIAN.',media=cdrom', 'delete' => 1],
+    ]);
+
+    $this->getJson("{$this->base}/media")->assertJsonPath('data', [
+        ['drive' => 'ide0', 'name' => 'gone.iso', 'size' => 68 * 1048576, 'state' => 'mounted'],
+        ['drive' => 'ide2', 'name' => 'Debian 13', 'size' => 0, 'state' => 'mounted'],
+    ]);
+    $this->deleteJson("{$this->base}/media/ide1")->assertStatus(400)->assertJsonPath('code', 'iso_already_unmounted');
+});
+
+it('copies an ISO to the node first, and mounts it when that is done', function () {
+    $node = fakeDrives(files: [], task: null);
+
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted()->assertJsonPath('data.state', 'copying');
+    // A second press waits for the same copy.
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted()->assertJsonPath('data.state', 'copying');
+    $this->getJson("{$this->base}/isos")->assertJsonPath('0.state', 'copying')->assertJsonPath('0.mounted', false);
+    Queue::assertPushedTimes(MountCopiedISOJob::class, 1);
+
+    ($this->runCopyJob)();
+    expect($node->writes)->toBe([]);
+
+    $node->files = ['debian-13.iso'];
+    $node->task = 'OK';
+    ($this->runCopyJob)();
+
+    expect($node->writes)->toBe([['ide0' => DEBIAN.',media=cdrom', 'digest' => 'abc']]);
+    $this->getJson("{$this->base}/isos")->assertJsonPath('0.state', 'at_restart');
+});
+
+it('has the node copy an ISO once for two servers', function () {
+    fakeDrives(files: [], task: null);
+    [, , $other] = createServerModel();
+    $other->update(['node_id' => $this->node->id, 'user_id' => $this->owner->id]);
+
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted();
+    $this->postJson("/api/client/servers/{$other->uuid}/settings/hardware/isos/{$this->iso->uuid}/mount")
+        ->assertJsonPath('data.state', 'copying');
+
+    Queue::assertPushedTimes(MountCopiedISOJob::class, 2);
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'download-url')))->toHaveCount(1);
+});
+
+it('says why the copy failed, the details only to an administrator', function (array $files, string $task, string $reason) {
+    $node = fakeDrives(files: [], task: null);
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted();
+    $node->files = $files;
+    $node->size = 2048;
+    $node->task = $task;
+
+    ($this->runCopyJob)();
+
+    expect($node->writes)->toBe([])
+        ->and(Http::recorded(fn ($request) => $request->method() === 'DELETE'))->toHaveCount(count($files));
+    $this->getJson("{$this->base}/isos")->assertJsonPath('0.state', 'failed')->assertJsonPath('0.error', null);
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]))
+        ->getJson("{$this->base}/isos")->assertJsonPath('0.error', $reason);
+})->with([
+    'the task failed' => [[], 'download failed: 404 Not Found', 'download failed: 404 Not Found'],
+    'it saved a web page' => [['debian-13.iso'], 'OK', 'The download was no ISO. Its link may have expired.'],
+]);
+
+it('gives up on a copy that is canceled', function () {
+    $node = fakeDrives(files: [], task: null);
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted();
+
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/unmount")->assertNoContent();
+    $node->files = ['debian-13.iso'];
+    $node->task = 'OK';
+    ($this->runCopyJob)();
+
+    expect($node->writes)->toBe([])
+        ->and(app(PendingMounts::class)->find($this->server, $this->iso))->toBeNull();
+});
+
+it('says so when the config changed while it mounted', function () {
+    Http::fake(['*/config' => Http::sequence()
+        ->push(serverConfigFixture())
+        ->push(['data' => null, 'errors' => ['detected modified configuration - file changed by other user? Try again.']], 500)]);
+    fakeDrives();
+
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertStatus(409);
+});

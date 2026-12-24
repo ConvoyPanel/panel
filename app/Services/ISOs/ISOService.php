@@ -30,6 +30,9 @@ class ISOService
      */
     public function create(array $attributes): ISO
     {
+        // Null is a link nobody could measure, which the library stores as 0.
+        $attributes['size'] ??= 0;
+
         return ISO::create($attributes);
     }
 

@@ -186,7 +186,14 @@ export const applyPresetSettings = (
     set('bandwidth', toGib(settings.bandwidth))
     set('speedLimit', settings.speedLimit)
     set('backupCount', settings.backupCount)
-    set('backupSize', toGib(settings.backupSize))
+    // Backups without a size said nothing about one. The form's own default is
+    // 0, on which no backup fits.
+    set(
+        'backupSize',
+        settings.backupSize == null && settings.backupCount
+            ? -1
+            : toGib(settings.backupSize)
+    )
 
     set(
         'disks',
@@ -266,6 +273,10 @@ export const presetFormValues = (
     const settings = preset?.settings
     const text = (value: number | null | undefined) =>
         value == null ? '' : String(value)
+    // A limit nobody set is off, except that a saved preset without a number
+    // of backups gives none.
+    const limit = (value: number | null | undefined, unset = '-1') =>
+        value == null ? unset : String(value)
 
     return {
         name: preset?.name ?? '',
@@ -288,10 +299,10 @@ export const presetFormValues = (
                 storageId: String(disk.storageId),
                 size: String(disk.size),
             })) ?? [],
-        bandwidth: text(toGib(settings?.bandwidth ?? null)),
-        speedLimit: text(settings?.speedLimit),
-        backupCount: text(settings?.backupCount),
-        backupSize: text(toGib(settings?.backupSize ?? null)),
+        bandwidth: limit(toGib(settings?.bandwidth ?? null)),
+        speedLimit: limit(settings?.speedLimit),
+        backupCount: limit(settings?.backupCount, settings ? '0' : '-1'),
+        backupSize: limit(toGib(settings?.backupSize ?? null)),
         networkInterfaceId: text(settings?.networkInterfaceId),
         vlanTag: text(settings?.vlanTag),
         addressesIpv4Count: text(settings?.addressesIpv4Count),

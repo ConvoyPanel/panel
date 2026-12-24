@@ -15,6 +15,7 @@ import {
     IconCertificate,
     IconCheck,
     IconDatabase,
+    IconDatabaseOff,
     IconDisc,
     IconKey,
     IconLockOpen,
@@ -421,6 +422,34 @@ const deriveAttention = (
             action: { label: t`Review`, link: serversWith('flagged') },
         })
     }
+
+    data.offlineStorages.forEach(storage => {
+        const name = isolate(storage.name)
+        const nodes = new Intl.ListFormat(i18n.locale).format(
+            storage.nodes.map(node => isolate(node))
+        )
+
+        items.push({
+            id: `storage-offline-${storage.id}`,
+            tone: 'danger',
+            icon: IconDatabaseOff,
+            title: t`Storage ${name} is offline on ${nodes}`,
+            detail:
+                storage.servers > 0
+                    ? plural(storage.servers, {
+                          one: '# server has a disk on it.',
+                          other: '# servers have a disk on it.',
+                      })
+                    : undefined,
+            action: {
+                label: t`View`,
+                link: {
+                    to: '/admin/storage/$storageId',
+                    params: { storageId: String(storage.id) },
+                } as LinkProps,
+            },
+        })
+    })
 
     if (failedBackups > 0) {
         items.push({

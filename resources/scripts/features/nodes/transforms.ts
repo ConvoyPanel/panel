@@ -28,6 +28,9 @@ export const rawDataToStorage = (raw: any): Storage => ({
     pveContent: raw.pveContent ?? null,
     isThin: raw.isThin ?? false,
     sharedWith: raw.sharedWith ?? [],
+    offlineOn: raw.offlineOn ?? [],
+    sameDatastoreOn: raw.sameDatastoreOn ?? [],
+    retention: raw.retention ?? null,
     online: raw.online ?? false,
     capacitySource: raw.capacitySource ?? 'unknown',
     observedAt: raw.observedAt ?? null,
@@ -45,6 +48,7 @@ export const rawDataToNodeStorage = (raw: any): NodeStorage => ({
 
 export const rawDataToStorageProxmox = (raw: any): StorageProxmox => ({
     name: raw.name,
+    type: raw.type ?? null,
     used: raw.used,
     free: raw.free,
     total: raw.total,
