@@ -3,22 +3,25 @@
 namespace App\Jobs\Server;
 
 use App\Data\Server\Proxmox\Backup\BackupData;
-use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
 use App\Enums\Server\Backup\BackupErrorCode;
 use App\Enums\Server\Backup\BackupTrigger;
+use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Backup\PruneScheduledBackupsJob;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Models\Backup;
+use App\Services\Backups\BackupArchiveService;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
-use App\Services\Proxmox\Server\ProxmoxBackupClient;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\Attributes\WithoutRelations;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Sleep;
 
 class MonitorBackupJob implements ShouldQueue
 {
@@ -33,6 +36,8 @@ class MonitorBackupJob implements ShouldQueue
     public bool $deleteWhenMissingModels = true;
 
     private const LOG_LINES = 5000;
+
+    private const LISTING_ATTEMPTS = 3;
 
     public function retryUntil(): Carbon
     {
@@ -50,7 +55,7 @@ class MonitorBackupJob implements ShouldQueue
         return [new ExpiringWithoutOverlapping((string) $this->backup->id, $this->timeout)];
     }
 
-    public function handle(ProxmoxActivityClient $client, ProxmoxBackupClient $backupClient): void
+    public function handle(ProxmoxActivityClient $client, ProxmoxTaskWatcher $tasks, BackupArchiveService $archives): void
     {
         $task = $client->setServer($this->backup->server)->getStatus($this->upid);
 
@@ -70,40 +75,95 @@ class MonitorBackupJob implements ShouldQueue
             return;
         }
 
-        // get the filename of the backup (e.g. vzdump-qemu-101-2021_01_01-00_00_00.vma.zstd)
-        $fileName = null;
+        $failure = $tasks->failureReason($task);
+
+        try {
+            $archive = $this->findArchive($archives, $this->extractArchiveName($logs), $failure === null ? self::LISTING_ATTEMPTS : 1);
+        } catch (RequestException|ConnectionException $e) {
+            // Whether a finished backup worked depends on this, so it is asked again.
+            if ($failure === null) {
+                throw $e;
+            }
+
+            $archive = null;
+        }
+
+        // The task can also fail after the archive is written, while Proxmox prunes older ones
+        // for example. That backup is as good as any.
+        if ($archive === null) {
+            $this->recordFailure($failure === null
+                ? "Proxmox reported a finished backup, but there is no archive of it on {$this->backup->storage->name}."
+                : ($this->extractErrorMessage($logs) ?? $failure), isMissing: $failure === null);
+
+            return;
+        }
+
+        $this->backup->update([
+            'file_name' => $archive->filename,
+            'size' => $archive->size,
+            'completed_at' => Carbon::now(),
+        ]);
+
+        if ($this->backup->trigger !== BackupTrigger::MANUAL) {
+            PruneScheduledBackupsJob::dispatch($this->backup);
+        }
+    }
+
+    private function recordFailure(string $message, bool $isMissing): void
+    {
+        $this->backup->update([
+            'error_code' => $isMissing ? BackupErrorCode::ARCHIVE_MISSING : BackupErrorCode::classify($message),
+            'error_message' => $message,
+            'completed_at' => Carbon::now(),
+        ]);
+    }
+
+    /**
+     * What Proxmox lists for the backup, which is also the only place its size is: a backup
+     * server's log doesn't give it.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function findArchive(BackupArchiveService $archives, ?string $name, int $attempts): ?BackupData
+    {
+        $server = $this->backup->server;
+
+        for ($attempt = 1; ; $attempt++) {
+            $listed = $archives->archivesOn($server->node, $this->backup->storage, $server->vmid);
+            $archive = $name === null
+                ? $archives->identify($server->node, $this->backup, $listed)
+                : $listed->first(fn (BackupData $archive) => $archive->filename === $name && $archive->isComplete());
+
+            if ($archive !== null || $attempt >= $attempts) {
+                return $archive;
+            }
+
+            // A network share can take a moment to list a new file.
+            Sleep::for(2)->seconds();
+        }
+    }
+
+    /**
+     * The archive's name as vzdump logged it. It names the kind of storage in the same line:
+     *
+     *     INFO: creating vzdump archive '/mnt/dump/vzdump-qemu-100-2026_12_24-03_00_05.vma.zst'
+     *     INFO: creating Proxmox Backup Server archive 'vm/100/2026-12-24T03:00:05Z'
+     *
+     * A storage plugin puts its own name there. Only a file has a directory to leave out: on a
+     * backup server the whole path is the name.
+     *
+     * @param  iterable<object{text: string}>  $logs
+     */
+    private function extractArchiveName(iterable $logs): ?string
+    {
         foreach ($logs as $log) {
-            if (preg_match("/INFO: creating vzdump archive '(.+)'/s", $log->text, $matches)) {
-                $fileName = basename($matches[1]);
+            if (preg_match("/^INFO: creating (.+) archive '(.+)'$/", trim($log->text), $matches) === 1) {
+                return $matches[1] === 'vzdump' ? basename($matches[2]) : $matches[2];
             }
         }
 
-        if ($task->exitStatus === TaskExitStatus::OK) {
-            $archives = $backupClient->setServer($this->backup->server)->getBackups($this->backup->storage);
-            $archive = collect($archives)->firstWhere(
-                'volumeId',
-                "{$this->backup->storage->name}:backup/{$fileName}",
-            );
-            $archiveSize = $archive instanceof BackupData ? $archive->size : 0;
-
-            $this->backup->update([
-                'file_name' => $fileName,
-                'size' => $archiveSize,
-                'completed_at' => Carbon::now(),
-            ]);
-
-            if ($this->backup->trigger !== BackupTrigger::MANUAL) {
-                PruneScheduledBackupsJob::dispatch($this->backup);
-            }
-        } else {
-            $errorMessage = $this->extractErrorMessage($logs) ?? $task->exitStatus->value;
-
-            $this->backup->update([
-                'error_code' => BackupErrorCode::classify($errorMessage),
-                'error_message' => $errorMessage,
-                'completed_at' => Carbon::now(),
-            ]);
-        }
+        return null;
     }
 
     /**

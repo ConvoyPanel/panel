@@ -11,6 +11,8 @@ enum BackupErrorCode: string
     // A schedule came due on a server already holding as many backups as it
     // may, none of them the schedule's own to rotate out.
     case LIMIT_REACHED = 'limit_reached';
+    // Proxmox reported a finished backup, but its storage has no archive of it.
+    case ARCHIVE_MISSING = 'archive_missing';
     case OTHER = 'other';
 
     /**

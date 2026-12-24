@@ -30,6 +30,8 @@ return [
     ],
     'App\\Jobs\\Backup\\WaitUntilBackupIsDeletedJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'upid', 'type' => '?string', 'optional' => true, 'promoted' => false, 'variadic' => false],
+        ['name' => 'nodeId', 'type' => '?int', 'optional' => true, 'promoted' => false, 'variadic' => false],
     ],
     'App\\Jobs\\Node\\CloseConsolesJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],

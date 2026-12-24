@@ -11,8 +11,10 @@ use App\Models\BackupPolicyOverride;
 use App\Models\BackupSchedule;
 use App\Services\Backups\BackupRetentionService;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     // The task log and storage listing are what MonitorBackupJob reads once a vzdump task ends.
@@ -20,7 +22,13 @@ beforeEach(function () {
         '*/tasks/*/log*' => Http::response(['data' => [
             ['n' => 1, 't' => "INFO: creating vzdump archive '/mnt/dump/vzdump-qemu-100-2026_12_07-03_00_00.vma.zst'"],
         ]], 200),
-        '*/content?*' => Http::response(['data' => []], 200),
+        '*/content?*' => fn (Request $request) => Http::response(['data' => [[
+            'volid' => Str::match('#/storage/([^/]+)/content#', $request->url()).':backup/vzdump-qemu-100-2026_12_07-03_00_00.vma.zst',
+            'format' => 'vma.zst',
+            'size' => 1024,
+            'ctime' => 1796612400,
+            'vmid' => 100,
+        ]]], 200),
     ]);
     CarbonImmutable::setTestNow('2026-12-07 03:00:20');
 

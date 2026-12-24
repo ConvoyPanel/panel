@@ -86,6 +86,7 @@ export enum BackupErrorCode {
     StorageExceeded = 'storage_exceeded',
     Timeout = 'timeout',
     LimitReached = 'limit_reached',
+    ArchiveMissing = 'archive_missing',
     Other = 'other',
 }
 

@@ -86,6 +86,10 @@ class FakeGuest
             $this->calls[] = $request->method().' '.Str::afterLast(preg_replace('#/qemu/\d+#', '/guest', $path), '/guest/');
         }
 
+        if (preg_match('#/storage/[^/]+/content$#', $path) === 1) {
+            return backupListing()($request);
+        }
+
         $data = match (true) {
             str_ends_with($path, '/status/current') => json_decode((string) file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json')), true)['data'],
             str_ends_with($path, '/vzdump/extractconfig') => $this->archivedConfig(),

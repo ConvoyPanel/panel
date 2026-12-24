@@ -6,7 +6,6 @@ use App\Data\Server\Proxmox\Backup\BackupData;
 use App\Enums\Server\BackupCompressionType;
 use App\Enums\Server\BackupMode;
 use App\Exceptions\Proxmox\RequestException;
-use App\Models\Backup;
 use App\Models\Storage;
 use App\Services\Proxmox\ProxmoxClient;
 use Illuminate\Http\Client\ConnectionException;
@@ -17,26 +16,28 @@ class ProxmoxBackupClient extends ProxmoxClient
     private const ALLOW_IDENTITY_MISMATCH = 'allow-identity-mismatch';
 
     /**
+     * The archives of one guest on a storage: the server's own VMID unless another is given.
+     *
+     * Guests of other nodes are in it too when they share the storage and the VMID, which nodes
+     * outside a cluster can. An archive is only the server's when its name says so.
+     *
      * @return Collection<int, BackupData>
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function getBackups(Storage $storage): Collection
+    public function getBackups(Storage $storage, ?int $vmid = null): Collection
     {
         $response = $this->getHttpClientWithParams([
             'storage' => $storage->name,
         ])
             ->get('/api2/json/nodes/{node}/storage/{storage}/content', [
                 'content' => 'backup',
-                'vmid' => $this->getServer()->vmid,
+                'vmid' => $vmid ?? $this->getServer()->vmid,
             ])
             ->json();
 
-        return BackupData::collect(
-            array_map(fn (array $backup) => BackupData::fromRaw($backup), $this->getData($response)),
-            Collection::class
-        );
+        return collect($this->getData($response))->map(fn (array $backup) => BackupData::fromRaw($backup))->values();
     }
 
     /**
@@ -71,20 +72,15 @@ class ProxmoxBackupClient extends ProxmoxClient
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function getArchivedConfig(Backup $backup): string
+    public function getArchivedConfig(string $volumeId): string
     {
         $response = $this->getHttpClientWithParams()
             ->get('/api2/json/nodes/{node}/vzdump/extractconfig', [
-                'volume' => $this->archive($backup),
+                'volume' => $volumeId,
             ])
             ->json();
 
         return (string) $this->getData($response);
-    }
-
-    private function archive(Backup $backup): string
-    {
-        return "{$backup->storage->name}:backup/{$backup->file_name}";
     }
 
     /**
@@ -93,12 +89,12 @@ class ProxmoxBackupClient extends ProxmoxClient
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function restore(Backup $backup): string
+    public function restore(string $volumeId): string
     {
         $params = [
             'vmid' => $this->getServer()->vmid,
             'force' => true,
-            'archive' => $this->archive($backup),
+            'archive' => $volumeId,
             // A rebuild deletes the guest and creates it again, and Proxmox VE
             // 9.3 gives the new one a new uid. Without this it refuses every
             // backup taken before the rebuild as another guest's.
@@ -121,16 +117,19 @@ class ProxmoxBackupClient extends ProxmoxClient
     }
 
     /**
+     * Asks for an archive to be deleted. Proxmox does it in a task, so an archive it refuses to
+     * delete, such as a protected one, only shows in how that task ends.
+     *
      * @return string UPID
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function delete(Backup $backup): string
+    public function delete(BackupData $archive): string
     {
         $response = $this->getHttpClientWithParams([
-            'storage' => $backup->storage->name,
-            'backup' => $this->archive($backup),
+            'storage' => $archive->storage(),
+            'backup' => $archive->volumeId,
         ])
             ->delete('/api2/json/nodes/{node}/storage/{storage}/content/{backup}')
             ->json();

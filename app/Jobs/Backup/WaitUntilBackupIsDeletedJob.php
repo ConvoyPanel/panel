@@ -2,14 +2,16 @@
 
 namespace App\Jobs\Backup;
 
-use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Backup\BackupDeletionRefusedException;
+use App\Exceptions\Service\Backup\BackupStorageUnavailableException;
 use App\Models\Backup;
-use App\Services\Proxmox\Server\ProxmoxBackupClient;
+use App\Models\Node;
+use App\Services\Backups\BackupArchiveService;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\Attributes\WithoutRelations;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
@@ -17,9 +19,21 @@ use Illuminate\Support\Carbon;
 
 use function now;
 
+/** Drops the panel's record of a backup once Proxmox has deleted its archive. */
 class WaitUntilBackupIsDeletedJob implements ShouldQueue
 {
     use Batchable, Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    /** Nothing is left to do for a backup that went another way meanwhile. */
+    public bool $deleteWhenMissingModels = true;
+
+    /**
+     * The task that deletes it and the node it runs on. Not promoted, so a payload queued before
+     * these existed reads null (see QueuedJobSignatures).
+     */
+    public ?string $upid = null;
+
+    public ?int $nodeId = null;
 
     public function retryUntil(): Carbon
     {
@@ -29,20 +43,35 @@ class WaitUntilBackupIsDeletedJob implements ShouldQueue
     public function __construct(
         #[WithoutRelations]
         public Backup $backup,
-    ) {}
+        ?string $upid = null,
+        ?int $nodeId = null,
+    ) {
+        $this->upid = $upid;
+        $this->nodeId = $nodeId;
+    }
 
     /**
-     * @throws RequestException
-     * @throws ConnectionException
+     * @throws BackupStorageUnavailableException
      */
-    public function handle(ProxmoxBackupClient $client): void
+    public function handle(BackupArchiveService $archives, ProxmoxTaskWatcher $tasks): void
     {
-        $backups = $client->setServer($this->backup->server)->getBackups($this->backup->storage);
+        $node = $this->nodeId === null ? null : Node::query()->find($this->nodeId);
+        $task = $node === null || $this->upid === null ? null : $tasks->finished($node, $this->upid);
 
-        if (filled($backups->where('filename', $this->backup->file_name)->first())) {
-            $this->release(3);
-        } else {
+        if ($archives->locate($this->backup) === null) {
             $this->backup->delete();
+
+            return;
         }
+
+        $reason = $task === null ? null : $tasks->failureReason($task);
+
+        if ($reason !== null) {
+            $this->fail(new BackupDeletionRefusedException($reason));
+
+            return;
+        }
+
+        $this->release(3);
     }
 }

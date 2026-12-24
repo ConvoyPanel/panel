@@ -2,6 +2,7 @@
 
 namespace App\Services\Backups;
 
+use App\Data\Server\Proxmox\Backup\BackupData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\FailureCause;
@@ -10,6 +11,9 @@ use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Backup\BackupArchiveMissingException;
+use App\Exceptions\Service\Backup\BackupKeyMissingException;
+use App\Exceptions\Service\Backup\BackupStorageUnavailableException;
 use App\Jobs\Server\ApplyRestoredSettingsJob;
 use App\Jobs\Server\MonitorBackupRestorationJob;
 use App\Models\Backup;
@@ -38,6 +42,7 @@ class RestoreFromBackupService
         private ProxmoxServerClient $serverClient,
         private ProxmoxBackupClient $proxmoxClient,
         private ProxmoxConfigClient $configClient,
+        private BackupArchiveService $archives,
         private RestorePlanner $planner,
         private RestoredGuestService $guest,
         private FirewallSnapshotService $firewall,
@@ -53,10 +58,6 @@ class RestoreFromBackupService
             );
         }
 
-        if (! $server->node->storages()->whereKey($backup->storage_id)->exists()) {
-            throw $this->backupElsewhere();
-        }
-
         $stateData = $this->serverClient->setServer($server)->getState();
         if ($stateData->powerState !== PowerState::STOPPED) {
             throw new BadRequestHttpException(
@@ -64,7 +65,8 @@ class RestoreFromBackupService
             );
         }
 
-        $contents = $this->contents($server, $backup);
+        $archive = $this->archive($server, $backup);
+        $contents = $this->contents($server, $archive);
         $unfinished = $this->unfinished($server);
         $plan = $this->planner->plan(
             $server,
@@ -78,7 +80,7 @@ class RestoreFromBackupService
         // before it is the server's.
         $plan = $plan->withFirewall($unfinished->firewall ?? $this->firewall->capture($server));
 
-        $this->connection->transaction(function () use ($server, $backup, $plan) {
+        $this->connection->transaction(function () use ($server, $backup, $archive, $plan) {
             // Two requests can both have come this far.
             $this->assertRestorable(Server::query()->lockForUpdate()->findOrFail($server->id));
 
@@ -113,7 +115,7 @@ class RestoreFromBackupService
                 ],
             ])->first();
 
-            $step->kickOnce(fn () => $this->start($server, $backup, $plan));
+            $step->kickOnce(fn () => $this->start($server, $archive, $plan));
 
             MonitorBackupRestorationJob::dispatch($server, $step->task_upid, $backup->id)->afterCommit();
         });
@@ -158,20 +160,41 @@ class RestoreFromBackupService
         }
     }
 
+    /** The archive as the server's own node reads it, which is where Proxmox restores from. */
+    private function archive(Server $server, Backup $backup): BackupData
+    {
+        $location = $this->archives->locateOn($server->node, $backup);
+
+        if ($location !== null) {
+            return $location->archive;
+        }
+
+        try {
+            $isElsewhere = $this->archives->locate($backup) !== null;
+        } catch (BackupStorageUnavailableException) {
+            // Not on this node either way.
+            $isElsewhere = true;
+        }
+
+        throw $isElsewhere ? BackupArchiveMissingException::elsewhere() : BackupArchiveMissingException::gone();
+    }
+
     /**
      * @throws RequestException
      * @throws ConnectionException
      */
-    private function contents(Server $server, Backup $backup): BackupContents
+    private function contents(Server $server, BackupData $archive): BackupContents
     {
         try {
-            $contents = BackupContents::fromConfig($this->proxmoxClient->setServer($server)->getArchivedConfig($backup));
+            $contents = BackupContents::fromConfig($this->proxmoxClient->setServer($server)->getArchivedConfig($archive->volumeId));
         } catch (RequestException $e) {
-            // Members of a cluster share a storage's name, not what a local one holds, so a
-            // backup taken before a migration can be on the node the server left.
+            if ($archive->encrypted !== null && preg_match('/\bkey\b/i', $e->getMessage()) === 1) {
+                throw new BackupKeyMissingException;
+            }
+
             if (FailureCause::classify($e->getMessage()) === FailureCause::VolumeMissing
                 || preg_match('/no such (volume|file)|unable to (open|find)|does not exist/i', $e->getMessage()) === 1) {
-                throw $this->backupElsewhere();
+                throw BackupArchiveMissingException::gone();
             }
 
             throw $e;
@@ -184,13 +207,6 @@ class RestoreFromBackupService
         return $contents;
     }
 
-    private function backupElsewhere(): ConflictHttpException
-    {
-        return new ConflictHttpException(
-            __("This backup's file isn't on the server's node, so it can't be restored. That happens when the server has moved to another node since the backup."),
-        );
-    }
-
     /**
      * Detaches what the restore would delete, then starts it. If it doesn't start, the disks go
      * straight back.
@@ -198,12 +214,12 @@ class RestoreFromBackupService
      * @throws RequestException
      * @throws ConnectionException
      */
-    private function start(Server $server, Backup $backup, RestorePlan $plan): string
+    private function start(Server $server, BackupData $archive, RestorePlan $plan): string
     {
         try {
             $this->guest->detach($server, $plan);
 
-            return $this->proxmoxClient->setServer($server)->restore($backup);
+            return $this->proxmoxClient->setServer($server)->restore($archive->volumeId);
         } catch (Throwable $e) {
             if ($plan->slotsToDetach() !== []) {
                 try {

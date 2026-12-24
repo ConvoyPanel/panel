@@ -12,6 +12,7 @@ const ERROR_LABELS: Record<BackupErrorCode, MessageDescriptor | null> = {
     [BackupErrorCode.StorageExceeded]: msg`Storage quota exceeded`,
     [BackupErrorCode.Timeout]: msg`Timed out`,
     [BackupErrorCode.LimitReached]: msg`Backup limit reached`,
+    [BackupErrorCode.ArchiveMissing]: msg`No file on the storage`,
     [BackupErrorCode.Other]: null,
 }
 

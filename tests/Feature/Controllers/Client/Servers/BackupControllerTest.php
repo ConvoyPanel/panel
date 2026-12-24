@@ -108,9 +108,7 @@ function testDeleteBackups(
     bool $secondUserIsAdmin = false,
 ): Closure {
     return function () use ($useSecondUser, $secondUserIsAdmin) {
-        Http::fake([
-            '*' => Http::response(['data' => 'dummy-upid'], 200),
-        ]);
+        fakeProxmox();
 
         [$user, $_, $server] = createServerModel();
 
@@ -381,7 +379,7 @@ describe('limits', function () {
 
 describe('locking', function () {
     beforeEach(function () {
-        Http::fake(['*' => Http::response(['data' => 'upid'], 200)]);
+        fakeProxmox();
         [$this->user, , $this->server] = createServerModel();
         $this->backup = Backup::factory()->for($this->server)->create(['is_locked' => true]);
         $this->url = "/api/client/servers/{$this->server->uuid}/backups/{$this->backup->uuid}";
