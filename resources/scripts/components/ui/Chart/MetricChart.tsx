@@ -314,7 +314,10 @@ const MetricChart = ({
             className={cn('@container/chart min-w-0 pt-3 pl-4', className)}
         >
             <div
-                className={'flex h-7 items-baseline justify-between gap-3 pr-4'}
+                // The figure goes under a label that has no room beside it.
+                className={
+                    'flex min-h-7 flex-wrap items-baseline justify-between gap-x-3 pr-4'
+                }
             >
                 <div className={'flex min-w-0 items-baseline gap-3'}>
                     <span className={'text-muted-foreground truncate'}>
@@ -343,7 +346,7 @@ const MetricChart = ({
                 </div>
                 <span
                     className={
-                        'flex shrink-0 items-baseline gap-1.5 tabular-nums'
+                        'ml-auto flex shrink-0 items-baseline gap-1.5 tabular-nums'
                     }
                 >
                     {value === undefined ? (
