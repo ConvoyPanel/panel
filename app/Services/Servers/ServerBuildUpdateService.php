@@ -8,6 +8,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\DiskResizeFailedException;
 use App\Exceptions\Service\Server\Allocation\DiskUpdateFailedException;
 use App\Exceptions\Service\Server\ServerBuildNotSavedException;
+use App\Jobs\Server\SyncServerRateLimitJob;
 use App\Models\Server;
 use App\Traits\HandlesProxmoxErrors;
 use Illuminate\Database\ConnectionInterface;
@@ -29,6 +30,11 @@ class ServerBuildUpdateService
     /** The settings that are also in the guest's config. The rest only the panel reads. */
     private const GUEST_ATTRIBUTES = ['cpu', 'memory', 'disk', 'network_interface_id', 'vlan_tag'];
 
+    /** What the speed of the guest's network card follows from. */
+    private const RATE_ATTRIBUTES = [
+        'speed_limit', 'bandwidth_limit', 'bandwidth_reset_day', 'overage_penalty', 'network_interface_id', 'vlan_tag',
+    ];
+
     public function __construct(
         private ConnectionInterface $connection,
         private ServerNetworkService $networkService,
@@ -47,7 +53,7 @@ class ServerBuildUpdateService
         $isGuestAffected = false;
 
         try {
-            return $this->connection->transaction(function () use ($server, $attributes, $addressIds, &$isGuestAffected) {
+            $changed = $this->connection->transaction(function () use ($server, $attributes, $addressIds, &$isGuestAffected) {
                 $server->update($attributes);
 
                 // Read now: the sync below can save the server again (it stamps a missing
@@ -69,6 +75,13 @@ class ServerBuildUpdateService
 
                 return $changed;
             });
+
+            // Otherwise a new speed limit or quota only counts from the next scheduled sync.
+            if ($server->hasGuest() && array_intersect($changed, self::RATE_ATTRIBUTES) !== []) {
+                SyncServerRateLimitJob::dispatch($server)->afterCommit();
+            }
+
+            return $changed;
         } catch (RequestException|ConnectionException|ConfigModifiedException|DiskResizeFailedException|DiskUpdateFailedException $e) {
             $server->refresh();
 

@@ -1,11 +1,13 @@
 <?php
 
 use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Server\SyncServerRateLimitJob;
 use App\Models\Server;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     [, $this->node, $this->server] = createServerModel();
@@ -70,6 +72,41 @@ it('saves the limits of a server with no guest without asking the node', functio
     Http::assertNothingSent();
     expect($this->server->fresh()->cpu)->toBe($this->server->cpu + 1);
 });
+
+it('takes no more vCPUs than the node has threads', function () {
+    fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []])]);
+    $this->node->update(['cpu_count' => 4, 'cpu_overallocate' => null, 'display_name' => 'us-west']);
+
+    ($this->save)(['cpu' => 5])->assertJsonValidationErrors([
+        'cpu' => 'us-west has 4 CPU threads, so a server there can have at most 4 vCPUs.',
+    ]);
+
+    // One that already has more can still change, and shrink.
+    $this->server->update(['cpu' => 8]);
+    ($this->save)(['cpu' => 8, 'bandwidth_limit' => 5])->assertOk();
+    ($this->save)(['cpu' => 6])->assertOk();
+});
+
+it('gives a server at least 128 MiB of memory', function () {
+    fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []])]);
+
+    ($this->save)(['memory' => 127 * 1024 ** 2])->assertJsonValidationErrors([
+        'memory' => 'A server needs at least 128 MiB of memory.',
+    ]);
+    ($this->save)(['memory' => 128 * 1024 ** 2])->assertOk();
+});
+
+it('applies a new speed limit or quota right away', function (array $changes, bool $isApplied) {
+    fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []])]);
+
+    ($this->save)($changes)->assertOk();
+
+    $isApplied ? Queue::assertPushed(SyncServerRateLimitJob::class) : Queue::assertNotPushed(SyncServerRateLimitJob::class);
+})->with([
+    'speed limit' => [['speed_limit' => 5_000_000], true],
+    'quota' => [['bandwidth_limit' => 5 * 1024 ** 4], true],
+    'backups' => [['backup_count_limit' => 9], false],
+]);
 
 it('checks the node\'s memory only when a server is given more', function () {
     fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []])]);

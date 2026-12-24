@@ -31,7 +31,7 @@ class HasSufficientCPU implements DataAwareRule, ValidationRule
         }
 
         if ($value > $node->cpu_count) {
-            $fail(__('The node does not have enough CPU cores available.'));
+            $fail(self::tooManyFor($node));
 
             return;
         }
@@ -40,5 +40,14 @@ class HasSufficientCPU implements DataAwareRule, ValidationRule
         if ($ceiling !== null && $node->servers()->sum('cpu') + (int) $value > $ceiling) {
             $fail(__('The node has handed out all the vCPUs its overallocation allows.'));
         }
+    }
+
+    /** Proxmox doesn't start a guest with more vCPUs than its node has threads. */
+    public static function tooManyFor(Node $node): string
+    {
+        return __(':node has :count CPU threads, so a server there can have at most :count vCPUs.', [
+            'node' => $node->display_name,
+            'count' => $node->cpu_count,
+        ]);
     }
 }

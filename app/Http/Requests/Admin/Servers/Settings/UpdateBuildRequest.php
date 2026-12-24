@@ -7,6 +7,7 @@ use App\Models\Address;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Rules\HasSufficientCPU;
 use App\Rules\NetworkInterfaceBelongsToNode;
 use App\Rules\NetworkInterfaceExistsOnNode;
 use App\Rules\VlanIsDeclaredOnInterface;
@@ -66,6 +67,9 @@ class UpdateBuildRequest extends BaseApiRequest
             'overage_penalty.rate' => $rules['overage_penalty.rate'],
         ];
     }
+
+    /** Less than this doesn't boot any system Convoy installs. */
+    private const MINIMUM_MEMORY = 128 * 1024 ** 2;
 
     public function after(): array
     {
@@ -142,14 +146,19 @@ class UpdateBuildRequest extends BaseApiRequest
                 // Only an increase needs room, the same as the vCPUs and the disk below: on a node
                 // that is already over its limit, every other change would be refused too.
                 $memory = intval($this->input('memory'));
-                if ($memory > $server->memory
+                if ($memory !== $server->memory && $memory < self::MINIMUM_MEMORY) {
+                    $validator->errors()->add('memory', __('A server needs at least 128 MiB of memory.'));
+                } elseif ($memory > $server->memory
                     && $node->memory_allocated - $server->memory + $memory > $node->memoryCeiling()) {
                     $validator->errors()->add('memory', __('The node has handed out all the memory its overallocation allows.'));
                 }
 
                 $cpu = intval($this->input('cpu'));
                 $cpuCeiling = $node->cpuCeiling();
-                if ($cpuCeiling !== null && $cpu > $server->cpu
+                if ($cpu > $server->cpu && $cpu > $node->cpu_count) {
+                    // Proxmox takes the number, and then refuses to start the guest.
+                    $validator->errors()->add('cpu', HasSufficientCPU::tooManyFor($node));
+                } elseif ($cpuCeiling !== null && $cpu > $server->cpu
                     && $node->cpu_allocated - $server->cpu + $cpu > $cpuCeiling) {
                     $validator->errors()->add('cpu', __('The node has handed out all the vCPUs its overallocation allows.'));
                 }
