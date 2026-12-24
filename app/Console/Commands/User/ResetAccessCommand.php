@@ -57,7 +57,7 @@ class ResetAccessCommand extends Command
         $password = $this->option('keep-password') ? null : TemporaryPassword::generate();
         $previousRole = $user->adminRole?->name;
 
-        DB::transaction(function () use ($user, $password, $sessions, $disableAuthenticator, $invites, $previousRole) {
+        DB::transaction(function () use ($user, $password, $disableAuthenticator, $invites, $previousRole) {
             $changed = ['via' => 'cli'];
 
             if ($password !== null) {
