@@ -44,6 +44,9 @@ const Command = forwardRef<ElementRef<typeof CommandPrimitive>, CommandProps>(
         const [root, setRoot] = useState<HTMLElement | null>(null)
         const mergedRef = useMergedRefs(ref, setRoot)
         const { value, setValue, activeId, results } = useActiveRow(root)
+        // cmdk has moved the highlight by the time it reports it, and only
+        // puts it back for another value. It trims a value, so a space is one.
+        const [isRetold, setIsRetold] = useState(false)
 
         const count =
             typeof results === 'number' ? Math.max(total ?? 0, results) : 0
@@ -59,8 +62,16 @@ const Command = forwardRef<ElementRef<typeof CommandPrimitive>, CommandProps>(
                 <CommandPrimitive
                     ref={mergedRef}
                     data-slot={'command'}
-                    value={controlled ?? value ?? defaultValue ?? ''}
-                    onValueChange={onValueChange ?? setValue}
+                    value={
+                        controlled === undefined
+                            ? (value ?? defaultValue ?? '')
+                            : controlled + (isRetold ? ' ' : '')
+                    }
+                    onValueChange={next => {
+                        if (controlled === undefined) setValue(next)
+                        else setIsRetold(current => !current)
+                        onValueChange?.(next)
+                    }}
                     className={cn(
                         'text-popover-foreground flex size-full min-h-0 flex-col overflow-hidden',
                         className
