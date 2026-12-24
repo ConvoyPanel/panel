@@ -5,6 +5,7 @@ namespace App\Services\Servers;
 use App\Data\Server\Proxmox\Firewall\FirewallRuleData;
 use App\Enums\Node\NodeStatus;
 use App\Exceptions\Http\Server\FirewallBusyException;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Models\Cluster;
@@ -43,6 +44,7 @@ class FirewallPolicyService
      * apply to it, at the top and in order, and removes unfinished rules.
      *
      * @throws FirewallBusyException
+     * @throws GuestIdentityException
      * @throws RequestException
      * @throws ConnectionException
      */
