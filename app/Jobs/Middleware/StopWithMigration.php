@@ -41,7 +41,7 @@ class StopWithMigration
         DeploymentPulse::beat($deployment->id);
 
         if ($deployment->isCancelRequested() && app(MigrationCancellationService::class)->canStopBefore($step)) {
-            $job->fail(new MigrationCanceledException);
+            $job->fail(new MigrationCanceledException('The migration was canceled.'));
 
             return;
         }
