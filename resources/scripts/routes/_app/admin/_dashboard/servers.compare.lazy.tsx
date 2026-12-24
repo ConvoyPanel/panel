@@ -24,7 +24,6 @@ import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import { CollectionErrorState } from '@/components/ui/EmptyStates'
 import { NoticeLine } from '@/components/ui/Notice'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 import { StatusDot } from '@/components/ui/Status'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
@@ -89,7 +88,7 @@ const MissingTable = ({
     servers,
     empty,
 }: {
-    servers: ComparedServer[]
+    servers: ComparedServer[] | undefined
     empty: string
 }) => {
     const { t } = useLingui()
@@ -165,7 +164,7 @@ const UnmanagedTable = ({
     guests,
     empty,
 }: {
-    guests: ComparedGuest[]
+    guests: ComparedGuest[] | undefined
     empty: string
 }) => {
     const { t } = useLingui()
@@ -355,10 +354,10 @@ const CompareServersPage = () => {
                     error={error}
                     onRetry={() => void refetch()}
                 />
-            ) : comparison ? (
+            ) : (
                 <>
                     <MissingTable
-                        servers={comparison.missing}
+                        servers={comparison?.missing}
                         empty={
                             isComplete
                                 ? t`Every server has its VM.`
@@ -366,19 +365,14 @@ const CompareServersPage = () => {
                         }
                     />
                     <UnmanagedTable
-                        guests={comparison.unmanaged}
+                        guests={comparison?.unmanaged}
                         empty={
                             isComplete
                                 ? t`Every VM has a server.`
                                 : t`Nothing found so far.`
                         }
                     />
-                    <ChangingTable servers={comparison.changing} />
-                </>
-            ) : (
-                <>
-                    <Skeleton className={'h-36 rounded-xl'} />
-                    <Skeleton className={'h-36 rounded-xl'} />
+                    <ChangingTable servers={comparison?.changing ?? []} />
                 </>
             )}
         </>

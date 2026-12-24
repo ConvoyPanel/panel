@@ -1,3 +1,4 @@
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import { type ServerMedia, useMedia } from '@/features/servers/media/api.ts'
 import useMediaActions from '@/features/servers/media/use-media-actions.tsx'
 import { formatBytes } from '@/features/servers/storage/api.ts'
@@ -6,15 +7,15 @@ import { useState } from 'react'
 
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent, CardRow } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
 import { SearchInput } from '@/components/ui/Input'
+import ListPage from '@/components/ui/ListPage'
 import { PageToolbar } from '@/components/ui/PageToolbar'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 
 /** A list this short is read, not searched. */
 const SEARCH_FROM = 9
@@ -75,7 +76,7 @@ const CopyStatus = ({ iso }: { iso: ServerMedia }) => {
     return null
 }
 
-/** Every ISO this server can mount: the mounted ones first, then by name. */
+/** The ISO library: every ISO this server can mount, the mounted ones first, then by name. */
 const ISOLibraryList = ({ uuid }: Props) => {
     const { t } = useLingui()
     const { data: media, isError, error, refetch } = useMedia(uuid)
@@ -83,8 +84,8 @@ const ISOLibraryList = ({ uuid }: Props) => {
     const [search, setSearch] = useState('')
 
     const query = search.trim().toLowerCase()
-    const rows = (media ?? [])
-        .filter(iso => iso.name.toLowerCase().includes(query))
+    const rows = media
+        ?.filter(iso => iso.name.toLowerCase().includes(query))
         .sort(
             (a, b) =>
                 Number(b.mounted) - Number(a.mounted) ||
@@ -168,7 +169,17 @@ const ISOLibraryList = ({ uuid }: Props) => {
     ]
 
     return (
-        <>
+        <ListPage
+            title={<Trans>ISO library</Trans>}
+            count={media?.length}
+            isLoading={!media && !isError}
+            empty={{
+                illustration: 'disc',
+                title: t`No ISOs`,
+                description: t`Your provider hasn't added any yet.`,
+            }}
+            notices={<ServerNotices />}
+        >
             {(media?.length ?? 0) >= SEARCH_FROM && (
                 <PageToolbar>
                     <SearchInput
@@ -184,14 +195,6 @@ const ISOLibraryList = ({ uuid }: Props) => {
                     <CardContent>
                         <CollectionErrorState error={error} onRetry={refetch} />
                     </CardContent>
-                ) : !media ? (
-                    <CardContent variant={'rows'}>
-                        {[0, 1, 2].map(index => (
-                            <CardRow key={index} className={'min-h-12'}>
-                                <Skeleton className={'h-4 w-40'} />
-                            </CardRow>
-                        ))}
-                    </CardContent>
                 ) : (
                     <CardTable
                         caption={t`ISO library`}
@@ -200,24 +203,17 @@ const ISOLibraryList = ({ uuid }: Props) => {
                         rows={rows}
                         rowKey={iso => iso.uuid}
                         columns={columns}
+                        filter={query}
                         empty={
-                            query ? (
-                                <SimpleEmptyState
-                                    illustration={'search'}
-                                    title={t`No ISOs match`}
-                                />
-                            ) : (
-                                <SimpleEmptyState
-                                    illustration={'disc'}
-                                    title={t`No ISOs`}
-                                    description={t`Your provider hasn't added any yet.`}
-                                />
-                            )
+                            <SimpleEmptyState
+                                illustration={'search'}
+                                title={t`No ISOs match`}
+                            />
                         }
                     />
                 )}
             </Card>
-        </>
+        </ListPage>
     )
 }
 
