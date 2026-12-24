@@ -35,10 +35,19 @@ final class FailureReason
             return null;
         }
 
-        $message = self::unwrapJson(self::redact($message));
+        $message = self::unwrapJson(self::redact(self::withoutCurl($message)));
         $message = trim((string) preg_replace('/\s+/u', ' ', $message));
 
         return $message === '' ? null : Str::limit($message, self::MAX_LENGTH - 1, '…');
+    }
+
+    /**
+     * cURL's own sentence names the cause (refused, timed out, certificate).
+     * The error number, the link and the URL around it are for a log.
+     */
+    public static function withoutCurl(string $message): string
+    {
+        return (string) preg_replace('~cURL error \d+: (.+?)(?: \(see https?://[^\s)]+\)(?: for https?://\S+)?)?(?=$|\R)~i', '$1', $message);
     }
 
     /**

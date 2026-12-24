@@ -275,8 +275,10 @@ class NodeStatusPollService
 
         // A connection that was made and never answered isn't counted by the
         // calls themselves. Two polls in a row is more than one slow answer.
+        // One that failed is, and there the next call that gets through ends it.
         if ($exception instanceof ConnectionException
             && ! $exception instanceof AgentUnavailableException
+            && ! NodeReachability::isFailedConnection($exception)
             && $node->consecutive_failures >= NodeReachability::FAILED_CONNECTIONS) {
             $this->reachability->markDown($node, $code, $message);
         }

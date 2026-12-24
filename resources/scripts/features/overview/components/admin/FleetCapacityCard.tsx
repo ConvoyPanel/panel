@@ -88,9 +88,9 @@ const FleetCapacityCard = ({ data }: { data: OverviewData }) => {
     const storageAllocated = bytes(storage.allocated)
     const storageTotal = bytes(storage.total)
     const { pools } = addresses
-    const assigned = num(addresses.assigned)
+    const inUse = num(addresses.inUse)
     const total = num(addresses.total)
-    const available = num(addresses.available)
+    const free = num(addresses.available)
 
     return (
         <Card>
@@ -139,9 +139,9 @@ const FleetCapacityCard = ({ data }: { data: OverviewData }) => {
                         addresses.total > 0 ? (
                             <Trans>
                                 <Used>
-                                    {assigned} / {total}
+                                    {inUse} / {total}
                                 </Used>{' '}
-                                <Rest>assigned</Rest>
+                                <Rest>in use</Rest>
                             </Trans>
                         ) : undefined
                     }
@@ -153,7 +153,7 @@ const FleetCapacityCard = ({ data }: { data: OverviewData }) => {
                                 one: '# pool',
                                 other: '# pools',
                             }),
-                            t`${available} available`,
+                            t`${free} free`,
                         ].join(' · ')
                     }
                 />

@@ -93,6 +93,11 @@ class RelayController
             throw RefusedException::badRequest('relay_in_use', __('Move these nodes off this relay before deleting it.'));
         }
 
+        // Without a relay the browser would go to the node, whose certificate it refuses.
+        if ($relay->usedByCount() > 0) {
+            throw RefusedException::badRequest('relay_in_use', __('Nodes without a relay of their own use this one. Choose another default relay in Settings first.'));
+        }
+
         $name = $relay->name;
 
         $relay->delete();

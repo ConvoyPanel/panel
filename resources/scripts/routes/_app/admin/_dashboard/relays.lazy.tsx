@@ -65,10 +65,12 @@ const Relays = () => {
         if (count > 0) {
             toast.add({
                 title: t`Couldn't delete ${name}`,
-                description: plural(count, {
-                    one: '# node still uses it. Move the node to another relay first.',
-                    other: '# nodes still use it. Move them to another relay first.',
-                }),
+                description: relay.isDefault
+                    ? t`Nodes without a relay of their own use it. Choose another default relay in Settings first.`
+                    : plural(count, {
+                          one: '# node still uses it. Move the node to another relay first.',
+                          other: '# nodes still use it. Move them to another relay first.',
+                      }),
                 type: 'error',
             })
 

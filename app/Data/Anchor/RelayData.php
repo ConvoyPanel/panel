@@ -6,7 +6,6 @@ use App\Enums\Anchor\AnchorCompatibility;
 use App\Enums\Anchor\PanelKeyStatus;
 use App\Enums\Anchor\PanelTlsMode;
 use App\Models\Relay;
-use App\Settings\AnchorSettings;
 use App\Support\Anchor\AnchorProtocol;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -24,6 +23,7 @@ class RelayData extends Data
         public ?string $panelUrlOverride,
         /** The override cascade already resolved -- what the relay is actually told to call. */
         public string $panelUrl,
+        /** The nodes whose consoles go through it, which for the default one are also those without a relay of their own. */
         public int $nodesCount,
         public ?string $enrollmentExpiresAt,
         public ?string $enrolledAt,
@@ -59,7 +59,7 @@ class RelayData extends Data
             publicUrl: $relay->anchorPublicUrl(),
             panelUrlOverride: $relay->anchorPanelUrlOverride(),
             panelUrl: $relay->anchorPanelUrl(),
-            nodesCount: (int) ($relay->nodes_count ?? 0),
+            nodesCount: $relay->usedByCount(),
             enrollmentExpiresAt: $relay->enrollment_expires_at?->toIso8601String(),
             enrolledAt: $relay->enrolled_at?->toIso8601String(),
             lastSeenAt: $relay->last_seen_at?->toIso8601String(),
@@ -70,7 +70,7 @@ class RelayData extends Data
             capabilities: $relay->capabilities ?? [],
             compatibility: $relay->anchorCompatibility(),
             bundled: $relay->bundled,
-            isDefault: app(AnchorSettings::class)->default_relay_id === $relay->id,
+            isDefault: $relay->isDefault(),
             settingsApplied: $relay->anchorSettingsApplied(),
             configError: $relay->anchorConfigError(),
             panelKeyStatus: $relay->anchorPanelKeyStatus(),

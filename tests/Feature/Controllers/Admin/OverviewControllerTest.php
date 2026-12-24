@@ -107,11 +107,20 @@ it('returns overview metrics for admins', function () {
     $block = AddressBlock::factory()->create([
         'base_ip' => '10.0.0.0',
         'gateway' => '10.0.0.1',
-        'prefix_length_from' => 24,
-        'prefix_length_to' => 24,
+        'prefix_length_from' => 29,
+        'prefix_length_to' => 32,
     ]);
-    Address::factory()->for($block)->create(['ip' => '10.0.0.5', 'prefix_length' => 24, 'server_id' => $ready->id]);
-    Address::factory()->for($block)->create(['ip' => '10.0.0.6', 'prefix_length' => 24]);
+    // Three that nobody can have, one assigned, one an admin holds and three free.
+    foreach (['10.0.0.0', '10.0.0.1', '10.0.0.7'] as $ip) {
+        Address::factory()->for($block)->systemReserved()->create(['ip' => $ip]);
+    }
+    Address::factory()->for($block)->create(['ip' => '10.0.0.2', 'server_id' => $ready->id]);
+    Address::factory()->for($block)->create(['ip' => '10.0.0.3', 'state' => AddressState::Reserved]);
+    foreach (['10.0.0.4', '10.0.0.5', '10.0.0.6'] as $ip) {
+        Address::factory()->for($block)->create(['ip' => $ip]);
+    }
+    // Addresses are made as needed here, so there is no total to count them against.
+    Address::factory()->for(AddressBlock::factory()->ipv6())->create(['ip' => '2001:db8::5', 'server_id' => $ready->id]);
 
     Backup::factory()->for($ready)->create(['completed_at' => now(), 'error_code' => null]);
     Backup::factory()->for($ready)->create(['completed_at' => now(), 'error_code' => BackupErrorCode::OTHER, 'error_message' => 'boom']);
@@ -131,10 +140,11 @@ it('returns overview metrics for admins', function () {
         ->assertJsonPath('data.memory.total', 64 * 1024 * 1024 * 1024)
         ->assertJsonPath('data.storage.allocated', 48 * 1024 * 1024 * 1024)
         ->assertJsonPath('data.storage.total', 500 * 1024 * 1024 * 1024)
-        ->assertJsonPath('data.addresses.pools', 1)
-        ->assertJsonPath('data.addresses.total', 2)
+        ->assertJsonPath('data.addresses.pools', 2)
+        ->assertJsonPath('data.addresses.total', 5)
+        ->assertJsonPath('data.addresses.inUse', 2)
         ->assertJsonPath('data.addresses.assigned', 1)
-        ->assertJsonPath('data.addresses.available', 1)
+        ->assertJsonPath('data.addresses.available', 3)
         ->assertJsonPath('data.backups.total', 2)
         ->assertJsonPath('data.backups.successful', 1)
         ->assertJsonPath('data.backups.failed', 1)

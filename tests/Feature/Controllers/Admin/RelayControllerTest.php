@@ -2,7 +2,9 @@
 
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
+use App\Models\Node;
 use App\Models\Relay;
+use App\Settings\AnchorSettings;
 
 it('records only the fields a relay update changed', function () {
     $relay = Relay::factory()->create(['name' => 'Before']);
@@ -19,4 +21,23 @@ it('records only the fields a relay update changed', function () {
 
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_RELAY_UPDATED)->sole()->properties['changed'])
         ->toBe(['name']);
+});
+
+it('counts the nodes without a relay of their own for the default one, and keeps it while they use it', function () {
+    [$default, $other] = Relay::factory()->count(2)->create();
+    app(AnchorSettings::class)->fill(['default_relay_id' => $default->id])->save();
+    Node::factory()->create(['relay_id' => $default->id]);
+    Node::factory()->create(['relay_id' => $other->id]);
+    $node = Node::factory()->create(['relay_id' => null]);
+    // Without Anchor there is no console.
+    Node::factory()->create(['relay_id' => null, 'agent_uuid' => null, 'agent_secret' => null]);
+
+    $counts = collect($this->actingAs(admin())->getJson('/api/admin/relays')->assertOk()->json('items'))->pluck('nodesCount', 'id');
+    expect($counts->all())->toEqual([$default->id => 2, $other->id => 1]);
+
+    $default->nodes()->delete();
+    $this->deleteJson("/api/admin/relays/{$default->id}")->assertStatus(400)->assertJsonPath('code', 'relay_in_use');
+
+    $node->delete();
+    $this->deleteJson("/api/admin/relays/{$default->id}")->assertNoContent();
 });

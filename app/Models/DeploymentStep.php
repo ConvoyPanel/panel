@@ -117,7 +117,7 @@ class DeploymentStep extends Model
         $this->update([
             'status' => DeploymentStatus::FAILED,
             'completed_at' => now(),
-            'error_code' => FailureCause::of($exception, $message)->value,
+            'error_code' => FailureCause::of($exception, $exception?->getMessage())->value,
             'error_message' => $message,
         ]);
     }

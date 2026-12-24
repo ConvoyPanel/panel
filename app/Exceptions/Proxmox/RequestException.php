@@ -55,7 +55,9 @@ class RequestException extends \Exception
         $cause = FailureCause::classify($this->getMessage());
         $server = $request->route('server');
 
+        // A 401 of Proxmox's own is about the token Anchor uses, so nothing on the node works.
         $isUnreachable = $this->isAgentFailure()
+            || $this->response->status() === 401
             || $cause === FailureCause::NodeUnreachable
             || in_array($this->response->status(), self::UNANSWERED, true);
 

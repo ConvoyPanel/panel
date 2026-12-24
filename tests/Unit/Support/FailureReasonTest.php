@@ -18,6 +18,17 @@ describe('cleaning', function () {
             ->toBe("Configuration file 'nodes/us-west/qemu-server/109.conf' does not exist");
     });
 
+    it('keeps cURL’s sentence and drops what is around it', function (string $raw, string $clean) {
+        expect(FailureReason::clean($raw))->toBe($clean);
+    })->with([
+        [
+            'cURL error 7: Failed to connect to pve.example.com port 2115 after 3 ms: Could not connect to server (see https://curl.haxx.se/libcurl/c/libcurl-errors.html) for https://pve.example.com:2115/api/v1/pve/nodes/us-west/status',
+            'Failed to connect to pve.example.com port 2115 after 3 ms: Could not connect to server',
+        ],
+        ['cURL error 28: Operation timed out after 15001 milliseconds', 'Operation timed out after 15001 milliseconds'],
+        ["The copy stopped. cURL error 6: Could not resolve host: pve.example.com\nMore.", 'The copy stopped. Could not resolve host: pve.example.com More.'],
+    ]);
+
     it('reads parameter errors out of the body', function () {
         $raw = "Parameter verification failed.:\n{\"errors\":{\"net0\":\"invalid format - missing bridge\\n\"},\"data\":null}\n";
 

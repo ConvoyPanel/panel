@@ -6,6 +6,7 @@ use App\Enums\Anchor\AnchorMode;
 use App\Enums\Anchor\PanelTlsMode;
 use App\Models\Concerns\AnchorInstallation;
 use App\Services\Anchor\BundledRelayService;
+use App\Settings\AnchorSettings;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -102,6 +103,22 @@ class Relay extends Model
     public function nodes(): HasMany
     {
         return $this->hasMany(Node::class, 'relay_id');
+    }
+
+    /** Whether consoles for nodes without a relay of their own go through this one. */
+    public function isDefault(): bool
+    {
+        return app(AnchorSettings::class)->default_relay_id === $this->id;
+    }
+
+    /** How many nodes use it for their consoles. */
+    public function usedByCount(): int
+    {
+        $ownNodes = (int) ($this->nodes_count ?? $this->nodes()->count());
+
+        return $this->isDefault()
+            ? $ownNodes + Node::query()->whereNull('relay_id')->whereNotNull('agent_uuid')->count()
+            : $ownNodes;
     }
 
     /** @return BelongsTo<AnchorEnrollmentKey, $this> */

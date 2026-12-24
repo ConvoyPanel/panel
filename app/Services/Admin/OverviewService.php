@@ -25,7 +25,7 @@ use App\Enums\Node\Storage\StorageContentType;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\User\UserType;
-use App\Models\Address;
+use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Backup;
 use App\Models\Cluster;
@@ -51,7 +51,7 @@ class OverviewService
 {
     // Versioned with the shape of OverviewData, so a panel just upgraded doesn't read a cached
     // copy that lacks a property.
-    private const CACHE_KEY = 'admin:overview:7';
+    private const CACHE_KEY = 'admin:overview:8';
 
     private const CACHE_SECONDS = 15;
 
@@ -447,10 +447,14 @@ class OverviewService
             ->get()
             ->map(function (AddressBlockGroup $pool) {
                 $capacity = AddressCapacityData::forGroup($pool);
-                $total = (int) $capacity->totalUnits - $capacity->systemCount;
-                $left = $total - $capacity->assignedCount - $capacity->reservedCount;
+                $total = $capacity->usable() ?? 0;
 
-                return new LowAddressPoolData(id: $pool->id, name: $pool->name, left: max($left, 0), total: $total);
+                return new LowAddressPoolData(
+                    id: $pool->id,
+                    name: $pool->name,
+                    left: max($total - $capacity->inUse(), 0),
+                    total: $total,
+                );
             })
             ->filter(fn (LowAddressPoolData $pool) => $pool->total > 0
                 && $pool->left * 100 < $pool->total * self::LOW_POOL_PERCENT)
@@ -460,17 +464,19 @@ class OverviewService
         return LowAddressPoolData::collect($pools, DataCollection::class)->withoutWrapping();
     }
 
+    /** Counted as on the IPAM page. */
     private function addresses(): AddressUsageData
     {
-        $total = Address::query()->count();
-        $assigned = Address::query()->whereNotNull('server_id')->count();
+        $capacity = AddressCapacityData::forBlocks(AddressBlock::query()->withAddressStateCounts()->get());
+        $total = $capacity->usable() ?? 0;
 
         return new AddressUsageData(
             pools: AddressBlockGroup::query()->count(),
             total: $total,
-            assigned: $assigned,
-            available: max($total - $assigned, 0),
-            percent: $this->percentage($assigned, $total),
+            inUse: $capacity->inUse(),
+            assigned: $capacity->assignedCount,
+            available: $capacity->availableCount,
+            percent: $this->percentage($capacity->inUse(), $total),
         );
     }
 
