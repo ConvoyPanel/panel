@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Nodes;
 
 use App\Data\Node\NodeData;
 use App\Data\PaginationMeta;
+use App\Enums\Admin\AdminPermission;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\NodeUpdateKind;
@@ -22,6 +23,7 @@ use App\Services\Anchor\ClusterCaService;
 use App\Services\Nodes\NodeAddressMemory;
 use App\Services\Nodes\NodeDeletionService;
 use App\Services\Servers\FirewallPolicyService;
+use App\Support\Admin\AdminPermissions;
 use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
@@ -204,13 +206,21 @@ class NodeController
 
     /**
      * `force` deletes the node's servers with it, from Convoy only. It is for a node that is
-     * gone, and the dialog that sends it lists what can end up out of sync.
+     * gone, and the dialog that sends it lists what can end up out of sync. Deleting the servers
+     * takes the permission that deleting them one by one takes.
      */
     public function destroy(Request $request, Node $node, NodeDeletionService $deletion)
     {
         $request->validate(['force' => ['sometimes', 'boolean']]);
 
-        $deletion->handle($node, $request->boolean('force'));
+        $force = $request->boolean('force');
+
+        if ($force && $node->servers()->exists()) {
+            AdminPermissions::require($request, AdminPermission::SERVERS_MANAGE);
+        }
+
+        // A server that was added since is refused below, not deleted.
+        $deletion->handle($node, $force && AdminPermissions::heldBy($request, AdminPermission::SERVERS_MANAGE));
 
         return response()->noContent();
     }

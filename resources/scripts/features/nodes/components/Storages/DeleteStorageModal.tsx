@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import useStoragesModalStore from '@/features/nodes/hooks/use-storages-modal-store.ts'
 import {
     storageConsumersQuery,
@@ -59,6 +60,8 @@ const DeleteStorageModal = () => {
     const backups = isShared ? 0 : (consumers?.restorableBackups ?? 0)
     const backupServers = consumers?.restorableBackupServers ?? 0
 
+    // Which is what deleting them with the storage does.
+    const canDeleteBackups = useAdminPermission('servers.manage')
     const [typedName, setTypedName] = useState('')
 
     useEffect(() => {
@@ -67,7 +70,9 @@ const DeleteStorageModal = () => {
 
     const hasToConfirm = backups > 0 && !servers
     const canDelete =
-        !!consumers && !servers && (!hasToConfirm || typedName.trim() === name)
+        !!consumers &&
+        !servers &&
+        (!hasToConfirm || (canDeleteBackups && typedName.trim() === name))
 
     const [state, submit] = useAsyncFunction(
         async (currentStorage: NodeStorage) => {
@@ -144,6 +149,13 @@ const DeleteStorageModal = () => {
                                             '# servers have a disk on it. Move or delete them first.'
                                         }
                                     />
+                                </NoticeLine>
+                            ) : !canDeleteBackups ? (
+                                <NoticeLine>
+                                    <Trans>
+                                        Your role can't delete backups, so it
+                                        can't delete this storage.
+                                    </Trans>
                                 </NoticeLine>
                             ) : (
                                 <div className={'flex flex-col gap-2'}>

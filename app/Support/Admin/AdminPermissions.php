@@ -3,6 +3,10 @@
 namespace App\Support\Admin;
 
 use App\Enums\Admin\AdminPermission;
+use App\Exceptions\Http\RefusedException;
+use App\Models\PersonalAccessToken;
+use App\Models\SystemActor;
+use App\Models\User;
 use App\Support\Api\Area;
 use App\Support\Api\ScopedTokenAbilities;
 use App\Support\Api\TokenAbilities;
@@ -145,6 +149,49 @@ final class AdminPermissions
 
         // A permission no route requires is checked somewhere this can't see.
         return $segments !== [];
+    }
+
+    /**
+     * Whether the caller holds `$permission`, for what a request does or shows beyond the resource
+     * it is on.
+     *
+     * The panel owns the application tokens and may do anything, so a token also has to have the
+     * ability itself, for the permission's own resource.
+     */
+    public static function heldBy(Request $request, AdminPermission $permission): bool
+    {
+        /** @var User|SystemActor|null $actor */
+        $actor = $request->user();
+
+        return $actor !== null && self::tokenAllows($request, $permission) && $actor->hasAdminPermission($permission);
+    }
+
+    /** Refuses a request whose caller doesn't hold `$permission`, the way the middleware does. */
+    public static function require(Request $request, AdminPermission $permission): void
+    {
+        if (! self::tokenAllows($request, $permission)) {
+            throw RefusedException::forbidden('token_ability_missing', __('This token is missing the required ability: :required.', ['required' => self::abilityFor($permission)]));
+        }
+
+        if (! self::heldBy($request, $permission)) {
+            throw RefusedException::forbidden('permission_missing', __('Your role is missing the required permission: :required.', ['required' => $permission->value]));
+        }
+    }
+
+    /** Whether the request's token has the ability, if it came with one. */
+    private static function tokenAllows(Request $request, AdminPermission $permission): bool
+    {
+        $token = $request->user()?->currentAccessToken();
+
+        return ! $token instanceof PersonalAccessToken
+            || TokenAbilities::grants($token->abilities ?? [], self::abilityFor($permission));
+    }
+
+    private static function abilityFor(AdminPermission $permission): string
+    {
+        $resource = Str::before($permission->value, '.');
+
+        return $resource.(Str::endsWith($permission->value, '.read') ? ':read' : ':write');
     }
 
     /**

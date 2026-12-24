@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Admin\AdminPermission;
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
 use App\Models\Backup;
@@ -313,6 +314,21 @@ it('asks before it deletes a storage with backups', function () {
     expect($this->storage->fresh())->toBeNull()
         ->and(Backup::query()->count())->toBe(0)
         ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_NODE_STORAGE_DELETED)->sole()->properties['backups'])->toBe(2);
+});
+
+it('takes the permission to delete backups when a storage has some', function () {
+    $server = Server::factory()->create(['node_id' => $this->node->id]);
+    $backup = Backup::factory()->create(['server_id' => $server->id, 'storage_id' => $this->storage->id, 'completed_at' => now()]);
+    $url = "/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}";
+
+    $this->actingAs(operator([AdminPermission::NODES_MANAGE]))
+        ->deleteJson($url, ['delete_backups' => true])
+        ->assertForbidden()
+        ->assertJsonPath('code', 'permission_missing');
+    expect($backup->fresh())->not->toBeNull();
+
+    $backup->delete();
+    $this->deleteJson($url, ['delete_backups' => true])->assertNoContent();
 });
 
 it('keeps a storage while a backup to it is running', function () {

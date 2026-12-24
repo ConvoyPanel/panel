@@ -82,6 +82,10 @@ A token can be limited to some resources, each with `read` or `write`: `servers:
 or `*` for everything. `write` includes `read`. The resource is the first part of the path after the API's base path,
 so `servers:write` covers `/api/application/v1/servers/{server}/backups`.
 
+Some requests act on another resource too, and take its ability as well: deleting a node with its servers, or a storage
+with its backups, takes `servers:write`. Some answers leave out what belongs to a resource the token can't read. The
+reference says where.
+
 An application token without full access can give out an admin role, or change, suspend, delete, invite or sign in
 as an account that holds one, only when its abilities cover everything the role can do. For each permission in the
 role, it needs `write` on every resource the permission covers, or `read` for a read permission: `nodes.manage` takes
