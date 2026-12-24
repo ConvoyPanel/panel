@@ -5,9 +5,11 @@ namespace App\Services\Servers\Power;
 use App\Data\Server\Power\PendingPowerActionData;
 use App\Data\Server\Power\PowerActionResultData;
 use App\Data\Server\Proxmox\Activity\TaskData;
+use App\Data\Server\Proxmox\ServerStateData;
 use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
 use App\Enums\Server\PowerCommand;
+use App\Enums\Server\PowerState;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
@@ -44,6 +46,9 @@ class ServerPowerLockService
      * short enough that a stale result never resurfaces on a later visit.
      */
     public const RESULT_TTL_SECONDS = 30;
+
+    /** How long a guest that shut down for a restart has to come back. */
+    private const START_AGAIN_SECONDS = 30;
 
     public function __construct(private ProxmoxActivityClient $activity) {}
 
@@ -123,8 +128,12 @@ class ServerPowerLockService
      * releases the lock whether it succeeded or failed: either way the attempt
      * is over, and a failed one (a shutdown the guest refused) should stop
      * reading as "in progress".
+     *
+     * A restart is the exception: Proxmox ends its task when the guest is off
+     * and starts it again afterwards. With the guest's $state it stays in
+     * flight until the guest runs again, so nobody is offered Start halfway.
      */
-    public function resolve(Server $server): ?PendingPowerActionData
+    public function resolve(Server $server, ?ServerStateData $state = null): ?PendingPowerActionData
     {
         $record = Cache::get($this->key($server));
 
@@ -155,12 +164,55 @@ class ServerPowerLockService
             return $pending;
         }
 
+        if ($state !== null && $this->isStartingAgain($server, $record, $pending, $task, $state)) {
+            return $pending;
+        }
+
         // Finished (succeeded or failed): record the outcome for the UI to pick
         // up, then release so the controls unlock on the next poll.
         $this->recordResult($server, $pending, $task);
         $this->release($server);
 
         return null;
+    }
+
+    /**
+     * Whether a restart's guest has shut down and isn't back yet. Given up after
+     * a while: Proxmox can refuse the start, and then Start has to be offered.
+     *
+     * @param  array<string, mixed>  $record
+     */
+    private function isStartingAgain(
+        Server $server,
+        array $record,
+        PendingPowerActionData $pending,
+        TaskData $task,
+        ServerStateData $state,
+    ): bool {
+        if ($pending->command !== PowerCommand::RESTART || ! $this->succeeded($task)) {
+            return false;
+        }
+
+        // The state is read before the task, so "running" can still be the guest from
+        // before. That one has been up for longer than the restart has been going on.
+        $isRunningAgain = $state->powerState === PowerState::RUNNING
+            && $state->uptime <= now()->diffInSeconds($pending->requestedAt, absolute: true) + 5;
+
+        if ($isRunningAgain) {
+            return false;
+        }
+
+        if (! isset($record['finished_at'])) {
+            Cache::put(
+                $this->key($server),
+                [...$record, 'finished_at' => now()->getTimestamp()],
+                self::START_AGAIN_SECONDS + self::RESULT_TTL_SECONDS,
+            );
+
+            return true;
+        }
+
+        return now()->getTimestamp() - $record['finished_at'] < self::START_AGAIN_SECONDS;
     }
 
     /**
@@ -188,20 +240,21 @@ class ServerPowerLockService
     {
         $exit = $task->exitStatus;
 
-        $ok = $exit === null
-            || $exit === TaskExitStatus::OK
-            || $exit === TaskExitStatus::WARNINGS;
-
         $exitStatus = $exit instanceof TaskExitStatus ? $exit->value : $exit;
 
         $result = new PowerActionResultData(
             command: $pending->command,
             requestedAt: $pending->requestedAt,
-            ok: $ok,
+            ok: $this->succeeded($task),
             exitStatus: $exitStatus,
         );
 
         Cache::put($this->resultKey($server), $result->toArray(), self::RESULT_TTL_SECONDS);
+    }
+
+    private function succeeded(TaskData $task): bool
+    {
+        return in_array($task->exitStatus, [null, TaskExitStatus::OK, TaskExitStatus::WARNINGS], true);
     }
 
     /**

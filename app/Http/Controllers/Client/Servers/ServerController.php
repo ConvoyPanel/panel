@@ -107,7 +107,7 @@ class ServerController
     public function getState(Server $server)
     {
         $state = $this->serverClient->setServer($server)->getState();
-        $state->pendingPowerAction = $this->powerLock->resolve($server);
+        $state->pendingPowerAction = $this->powerLock->resolve($server, $state);
         $state->lastPowerAction = $this->powerLock->result($server);
 
         return $state;

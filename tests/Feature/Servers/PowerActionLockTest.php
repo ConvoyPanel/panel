@@ -22,13 +22,13 @@ beforeEach(function () {
  * the way the dashboard's polling would see it. 'running' means the task is
  * still working; 'stopped' means it has finished.
  *
- * The guest `status/current` read (which the state endpoint still makes to build
- * its response) is held at a constant 'running' on purpose: the lock no longer
- * looks at guest state at all, and pinning it lets the fast-reboot case assert
- * exactly that.
+ * The guest itself reads running all along, unless the first argument is a
+ * callback that says otherwise.
  */
-function fakeProxmoxTask(string ...$statuses): void
+function fakeProxmoxTask(string|Closure ...$statuses): void
 {
+    $guest = $statuses[0] instanceof Closure ? array_shift($statuses) : fn () => [];
+
     // The power request itself watches the task for a refusal first, which sees it running.
     $reads = -POWER_REFUSAL_READS;
 
@@ -49,12 +49,13 @@ function fakeProxmoxTask(string ...$statuses): void
                 'exitstatus' => $status === 'stopped' ? 'OK' : null,
             ]], 200);
         },
-        '*/status/current' => Http::response(['data' => [
+        '*/status/current' => fn () => Http::response(['data' => [
             'status' => 'running',
             'uptime' => 60,
             'cpu' => 0,
             'maxmem' => 2147483648,
             'mem' => 0,
+            ...$guest(),
         ]], 200),
     ]);
 }
@@ -229,13 +230,10 @@ it('surfaces a failed outcome with the Proxmox exit string', function () {
         ->assertJsonPath('data.lastPowerAction.exitStatus', "command 'qm shutdown 100' failed: got timeout");
 });
 
-it('clears a reboot as soon as its task finishes, even if the guest never appears to leave running', function () {
-    // The whole point of tracking the task instead of guest state: a reboot
-    // begins and ends on 'running', and here the guest is pinned to 'running'
-    // for every poll — the cycle is never visible in guest state. State-based
-    // resolution could only clear this on the TTL; task-based resolution clears
-    // it the instant Proxmox reports the reboot task done.
-    fakeProxmoxTask('running', 'stopped');
+it('clears a reboot as soon as its task finishes and the guest has started again', function () {
+    // A reboot begins and ends on 'running', and a fast one is never seen off:
+    // the guest's uptime is what tells the new start from the old one.
+    fakeProxmoxTask(fn () => ['status' => 'running', 'uptime' => 2], 'running', 'stopped');
 
     [$_owner, $_, $server] = createServerModel();
     $admin = User::factory()->create(['is_root_admin' => true]);
@@ -253,6 +251,45 @@ it('clears a reboot as soon as its task finishes, even if the guest never appear
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
         ->assertJsonPath('data.pendingPowerAction', null);
+});
+
+it('keeps a restart pending until the guest runs again', function (string $url) {
+    // Proxmox's task ends with the guest off, and the guest starts after that.
+    $guest = ['status' => 'running', 'uptime' => 3600];
+    fakeProxmoxTask(function () use (&$guest) {
+        return $guest;
+    }, 'stopped');
+    [$owner, , $server] = createServerModel();
+    $url = sprintf($url, $server->uuid);
+    $this->actingAs(str_contains($url, '/admin/') ? admin() : $owner);
+    $state = fn () => $this->getJson("{$url}/state")->assertOk();
+
+    $this->postJson("{$url}/power", ['command' => 'restart'])->assertNoContent();
+
+    // Still the guest from before: it has been up for an hour.
+    $state()->assertJsonPath('data.pendingPowerAction.command', 'restart');
+
+    $guest = ['status' => 'stopped', 'uptime' => 0];
+    $state()->assertJsonPath('data.pendingPowerAction.command', 'restart')
+        ->assertJsonPath('data.lastPowerAction', null);
+
+    $guest = ['status' => 'running', 'uptime' => 1];
+    $state()->assertJsonPath('data.pendingPowerAction', null)
+        ->assertJsonPath('data.lastPowerAction.ok', true);
+})->with(['/api/admin/servers/%s', '/api/client/servers/%s']);
+
+it('stops waiting for a guest that does not come back from a restart', function () {
+    fakeProxmoxTask(fn () => ['status' => 'stopped', 'uptime' => 0], 'stopped');
+    [, , $server] = createServerModel();
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'restart'])
+        ->assertNoContent();
+    $state = fn () => $this->getJson("/api/admin/servers/{$server->uuid}/state")->assertOk();
+
+    $state()->assertJsonPath('data.pendingPowerAction.command', 'restart');
+    $this->travel(31)->seconds();
+
+    $state()->assertJsonPath('data.pendingPowerAction', null);
 });
 
 it('keeps the lock in place when Proxmox cannot report on the task', function () {

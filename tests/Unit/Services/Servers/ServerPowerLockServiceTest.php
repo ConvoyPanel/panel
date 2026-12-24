@@ -3,10 +3,13 @@
 use App\Data\Server\Power\PowerActionResultData;
 use App\Enums\Server\PowerCommand;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
+use App\Models\Node;
 use App\Models\Server;
+use App\Services\Nodes\NodeQuorumService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
 use Illuminate\Support\Facades\Cache;
@@ -75,7 +78,14 @@ it('releases the lock when the Proxmox command fails, so it can be retried', fun
     $client->shouldReceive('setServer')->andReturnSelf();
     $client->shouldReceive('send')->once()->andThrow(new RuntimeException('proxmox down'));
 
-    $action = new SendServerPowerCommand($client, $this->lock, app(ProxmoxTaskWatcher::class));
+    $this->server->setRelation('node', new Node);
+    $action = new SendServerPowerCommand(
+        $client,
+        $this->lock,
+        app(ProxmoxTaskWatcher::class),
+        Mockery::mock(GuestIdentityService::class)->shouldIgnoreMissing(),
+        Mockery::mock(NodeQuorumService::class)->shouldIgnoreMissing(),
+    );
 
     expect(fn () => $action->handle($this->server, PowerCommand::START))
         ->toThrow(RuntimeException::class);
