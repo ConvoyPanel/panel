@@ -9,6 +9,8 @@ use App\Enums\Server\AddressImportVerdict;
 use App\Enums\Server\ImportBlockReason;
 use App\Exceptions\Service\Server\GuestImportRefusedException;
 use App\Exceptions\Service\Server\GuestImportStaleException;
+use App\Jobs\Node\ReconcileFirewallPoliciesJob;
+use App\Jobs\Node\SyncPortForwardsJob;
 use App\Jobs\Server\FinishGuestImportJob;
 use App\Jobs\Server\SyncServerProxmoxTagsJob;
 use App\Models\Address;
@@ -21,6 +23,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
+use App\Services\Nodes\NodeChangePause;
 use App\Services\Servers\GuestImportService;
 use App\Services\Servers\ServerNetworkService;
 use Illuminate\Support\Facades\Bus;
@@ -551,4 +554,22 @@ it('offers the tags the guest has in Proxmox, and imports with the ones chosen',
     expect($server->tags)->toBe(['managed', 'web'])
         ->and($server->proxmox_tags_pending)->toBeTrue();
     Bus::assertDispatched(SyncServerProxmoxTagsJob::class);
+});
+
+it('leaves the VM alone while changes to nodes are paused, and finishes after', function () {
+    Bus::fake([FinishGuestImportJob::class, SyncServerProxmoxTagsJob::class, SyncPortForwardsJob::class, ReconcileFirewallPoliciesJob::class]);
+    fakeImportReads([importGuest(101, 'pve1')]);
+    app(NodeChangePause::class)->begin();
+
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/import/guests/{$this->node->id}/101", ($this->input)(['tags' => ['web']]))
+        ->assertSuccessful();
+
+    Bus::assertNotDispatched(FinishGuestImportJob::class);
+    Bus::assertNotDispatched(SyncServerProxmoxTagsJob::class);
+
+    app(NodeChangePause::class)->end();
+
+    Bus::assertDispatchedTimes(FinishGuestImportJob::class, 1);
+    Bus::assertDispatchedTimes(SyncServerProxmoxTagsJob::class, 1);
 });

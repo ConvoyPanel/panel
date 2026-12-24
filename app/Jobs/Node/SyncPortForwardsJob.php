@@ -4,6 +4,7 @@ namespace App\Jobs\Node;
 
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Jobs\Middleware\SkipIfNodeIsDown;
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\Node;
 use App\Services\Nodes\PortForwardSyncService;
 use DateTimeInterface;
@@ -44,6 +45,7 @@ class SyncPortForwardsJob implements ShouldQueue
     public function middleware(): array
     {
         return [
+            new SkipWhileNodeChangesPaused,
             new SkipIfNodeIsDown(Node::find($this->nodeId)),
             new ExpiringWithoutOverlapping("port-forwards:{$this->nodeId}", $this->timeout),
         ];

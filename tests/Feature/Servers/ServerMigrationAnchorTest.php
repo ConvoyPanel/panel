@@ -1356,6 +1356,19 @@ it('keeps trying to remove a copy Proxmox could not delete', function () {
     app()->call([new RemoveMigrationCopyJob($transfer->id), 'handle']);
 })->throws(RuntimeException::class, 'VM is locked (create)');
 
+it("doesn't remove the copy when the server has no VM on its own node", function () {
+    // The panel was restored from a backup made during the move, which has finished since.
+    fakeAnchorMigration(['https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(
+        ['message' => "Configuration file 'nodes/pve1/qemu-server/150.conf' does not exist"], 500,
+    )]);
+    [, $transfer] = destroyStep($this);
+    $transfer->forceFill(['rolled_back_at' => now()])->save();
+
+    app()->call([new RemoveMigrationCopyJob($transfer->id), 'handle']);
+
+    expect(anchorCallSequence())->not->toContain('destroy-destination');
+});
+
 it("doesn't remove the copy of a later move that got the same VMID", function () {
     Http::fake();
     [, $first] = destroyStep($this);

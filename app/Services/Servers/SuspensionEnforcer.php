@@ -7,6 +7,7 @@ use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Models\Node;
 use App\Models\Server;
+use App\Services\Nodes\NodeChangePause;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -25,6 +26,7 @@ class SuspensionEnforcer
     public function __construct(
         private ProxmoxPowerClient $power,
         private GuestIdentityService $identity,
+        private NodeChangePause $pause,
     ) {}
 
     /**
@@ -32,6 +34,10 @@ class SuspensionEnforcer
      */
     public function handle(Node $node, Collection $guests): void
     {
+        if ($this->pause->isActive()) {
+            return;
+        }
+
         $running = $guests
             // A locked guest refuses the stop. The next poll sees it unlocked.
             ->filter(fn (ServerResourceData $guest) => $guest->nodeName === $node->name
