@@ -2072,6 +2072,29 @@ describe('an export that was cut off', function () {
         'another guest has one' => [fn (object $guest) => $guest->others = [151]],
     ])->throws(RuntimeException::class, 'Anchor on pve1 was restarted while it exported the guest.');
 
+    it('says that the server is still locked, and what to do, until it no longer is', function () {
+        $this->guest->others = [151];
+        $this->step->markFailed(new RuntimeException('Anchor on pve1 was restarted while it exported the guest.'));
+        $message = fn () => $this->step->fresh()->error_message;
+
+        ($this->putBack)();
+        expect($message())->toBe('Anchor on pve1 was restarted while it exported the guest.');
+
+        $this->travel(61)->seconds();
+        ($this->putBack)();
+        ($this->putBack)();
+        expect($message())->toBe('Anchor on pve1 was restarted while it exported the guest. VM 150 is still locked by the export. Start the server to resume it, then run `qm unlock 150` on pve1.')
+            ->and(($this->sent)())->toBe([]);
+
+        $this->guest->qmpstatus = 'running';
+        ($this->putBack)();
+        expect($message())->toBe('Anchor on pve1 was restarted while it exported the guest. VM 150 is still locked by the export. Run `qm unlock 150` on pve1.');
+
+        $this->guest->lock = null;
+        ($this->putBack)();
+        expect($message())->toBe('Anchor on pve1 was restarted while it exported the guest.');
+    });
+
     it('puts the server back the way it was when the move is undone', function (bool $wasRunning, array $sent) {
         $this->transfer->forceFill(['was_running' => $wasRunning, 'export_attempts' => 2, 'export_lost_at' => null])->save();
         Queue::fake();

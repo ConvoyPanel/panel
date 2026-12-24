@@ -5,6 +5,7 @@ namespace App\Services\Servers;
 use App\Data\Cluster\ServerResourceData;
 use App\Data\Server\Proxmox\Activity\TaskData;
 use App\Enums\Activity\TaskStatus;
+use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ProxmoxLock;
 use App\Exceptions\Proxmox\RequestException;
@@ -13,7 +14,9 @@ use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
+use App\Support\FailureReason;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Str;
 
 /**
  * Puts the source guest right after an export that was cut off.
@@ -54,7 +57,11 @@ class CutOffExportService
         $status = $this->guests->getGuestStatus($node, $transfer->source_vmid);
         $isLocked = ($status['lock'] ?? null) === ProxmoxLock::BACKUP->value;
 
-        if (! $isLocked && ($status['qmpstatus'] ?? null) !== 'prelaunch') {
+        $isHeldPaused = ($status['qmpstatus'] ?? null) === 'prelaunch';
+
+        if (! $isLocked && ! $isHeldPaused) {
+            $this->explain($transfer, null);
+
             return true;
         }
 
@@ -62,7 +69,19 @@ class CutOffExportService
             $transfer->forceFill(['export_lost_at' => now()])->save();
         }
 
-        if ($transfer->export_lost_at->gt(now()->subSeconds(self::ANCHOR_SECONDS)) || $this->isInUse($transfer)) {
+        if ($transfer->export_lost_at->gt(now()->subSeconds(self::ANCHOR_SECONDS))) {
+            return false;
+        }
+
+        if ($this->isInUse($transfer)) {
+            $this->explain($transfer, $isLocked ? sprintf(
+                $isHeldPaused && $transfer->was_running
+                    ? 'Start the server to resume it, then run `qm unlock %d` on %s.'
+                    : 'Run `qm unlock %d` on %s.',
+                $transfer->source_vmid,
+                $node->name,
+            ) : null);
+
             return false;
         }
 
@@ -78,6 +97,29 @@ class CutOffExportService
         $this->power->setServer($transfer->server)->send(PowerCommand::KILL);
 
         return false;
+    }
+
+    /**
+     * Says at the step that failed the move that the guest is still locked, and what an
+     * administrator can do. Null takes that away again.
+     */
+    private function explain(ServerMigrationTransfer $transfer, ?string $remedy): void
+    {
+        $step = $transfer->deployment->steps()->firstWhere('status', DeploymentStatus::FAILED);
+
+        if ($step === null) {
+            return;
+        }
+
+        $locked = sprintf('VM %d is still locked by the export.', $transfer->source_vmid);
+        $reason = trim(Str::before((string) $step->error_message, $locked));
+
+        if ($remedy !== null) {
+            $added = "{$locked} {$remedy}";
+            $reason = trim(Str::limit($reason, FailureReason::MAX_LENGTH - mb_strlen($added) - 2, '…')." {$added}");
+        }
+
+        $step->update(['error_message' => $reason === '' ? null : $reason]);
     }
 
     /**
