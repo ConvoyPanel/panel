@@ -144,3 +144,22 @@ export class VncServer {
         ])
     }
 }
+
+/** Answers every VNC connection the page makes, the newest last. */
+export const serveDisplay = async (page: Page, width = 640, height = 400) => {
+    const servers: VncServer[] = []
+    await page.routeWebSocket(CONSOLE_URL, socket => {
+        servers.push(new VncServer(socket, width, height))
+    })
+    // noVNC only takes a socket whose own class has `send` and the rest, and
+    // the one Playwright puts in its place inherits them.
+    await page.addInitScript(() => {
+        const { constructor: _, ...inherited } =
+            Object.getOwnPropertyDescriptors(
+                Object.getPrototypeOf(WebSocket.prototype)
+            )
+        Object.defineProperties(WebSocket.prototype, inherited)
+    })
+
+    return servers
+}

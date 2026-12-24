@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 
-import { CONSOLE_URL, VncServer, mockSessions } from './support/console'
+import { CONSOLE_URL, mockSessions, serveDisplay } from './support/console'
 import {
     customerServer,
     mockState,
@@ -15,16 +15,6 @@ const openConsole = async (page: Page, type: 'novnc' | 'xtermjs') => {
     await page.goto(`/servers/${server.uuidShort}/console?type=${type}`)
 
     return server
-}
-
-/** Every VNC connection the page makes, the newest last. */
-const serveDisplay = async (page: Page, width = 640, height = 400) => {
-    const servers: VncServer[] = []
-    await page.routeWebSocket(CONSOLE_URL, socket => {
-        servers.push(new VncServer(socket, width, height))
-    })
-
-    return servers
 }
 
 const shareClipboard = (page: Page, text: string) =>

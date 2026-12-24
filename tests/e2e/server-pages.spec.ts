@@ -15,12 +15,13 @@ test('a stopped server starts without a question, and says so', async ({
     page,
 }) => {
     let command: string | undefined
+    let isUp = false
     await mockState(page, () =>
         command
             ? {
                   // As a node answers right after: the task is done, and the
                   // reading is from before it.
-                  powerState: 'stopped',
+                  powerState: isUp ? 'running' : 'stopped',
                   lastPowerAction: {
                       command: 'start',
                       requestedAt: new Date().toISOString(),
@@ -43,6 +44,11 @@ test('a stopped server starts without a question, and says so', async ({
     await expect.poll(() => command).toBe('start')
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     // Not back to Stopped while the node's reading catches up.
+    const starting = page.getByRole('button', { name: 'Starting' })
+    await expect(starting).toBeVisible()
+    await page.waitForTimeout(3_000)
+    await expect(starting).toBeVisible()
+    isUp = true
     await expect(page.getByText('Running', { exact: true })).toBeVisible()
 })
 
@@ -50,7 +56,9 @@ test('a nearly full disk is red on Overview', async ({ page }) => {
     await mockState(page, () => ({}))
     await page.route('**/api/client/servers/*/resources', route =>
         route.fulfill({
-            json: { data: { usedBytes: 7.3 * GIB, totalBytes: 7.4 * GIB } },
+            json: {
+                data: { used_bytes: 7.3 * GIB, total_bytes: 7.4 * GIB },
+            },
         })
     )
 
@@ -147,7 +155,11 @@ test('a port forward the firewall blocks says so before it is added', async ({
 
     const server = await customerServer(page)
     await page.goto(`/servers/${server.uuidShort}/networking`)
-    await page.getByRole('button', { name: 'Add port forward' }).first().click()
+    await page
+        .locator('[data-slot=card]')
+        .filter({ hasText: 'Port forwards' })
+        .getByRole('button', { name: 'Add' })
+        .click()
 
     const dialog = page.getByRole('dialog', { name: 'Add port forward' })
     const warning = dialog.getByText("The server's firewall blocks")
@@ -245,6 +257,7 @@ test.describe('backups', () => {
     })
 
     test('a new backup has a name already', async ({ page }) => {
+        await patchServer(page, () => ({ backupCountLimit: 5 }))
         await mockState(page, () => ({}))
 
         const server = await customerServer(page)
