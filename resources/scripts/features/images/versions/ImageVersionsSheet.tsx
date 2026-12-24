@@ -59,6 +59,7 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/Sheet'
+import Spinner from '@/components/ui/Spinner.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -412,8 +413,16 @@ const VersionRow = ({
                     ].join(' · ')}
                 </span>
             </div>
+            {busy && <Spinner className={'size-4'} />}
             <Actions name={label}>
-                <DropdownMenuItem onClick={() => void onToggle()}>
+                <DropdownMenuItem
+                    disabled={busy}
+                    onClick={async () => {
+                        setBusy(true)
+                        await onToggle()
+                        setBusy(false)
+                    }}
+                >
                     {version.isActive ? t`Retire` : t`Restore`}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />

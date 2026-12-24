@@ -86,7 +86,9 @@ const CreateImageCard = ({ imageGroup, onClose }: Props) => {
                 className={'flex flex-col gap-4 p-4'}
                 onSubmit={form.handleSubmit(submit as any)}
             >
-                <InputForm name={'name'} label={t`Name`} />
+                {/* It replaces the list in the same sheet, and focus stayed
+                    on the sheet. */}
+                <InputForm name={'name'} label={t`Name`} autoFocus />
                 <TextareaForm
                     name={'description'}
                     label={t`Description`}
