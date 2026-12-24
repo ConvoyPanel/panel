@@ -22,7 +22,10 @@ const Header = ({ nav }: Props) => {
     // up a pixel or two of its height whenever the content below it cannot
     // shrink, leaving a sliver between it and any sticky bar pinned under it.
     return (
-        <header className='bg-background short:pl-4 sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b px-4 sm:static sm:h-13 sm:border-0 sm:pr-2 sm:pl-3'>
+        <header
+            data-vt-bar
+            className='bg-background short:pl-4 sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b px-4 sm:static sm:h-13 sm:border-0 sm:pr-2 sm:pl-3'
+        >
             <SidebarToggle nav={nav} />
             <Breadcrumbs nav={nav} />
             <div className='ml-auto flex items-center gap-3'>
