@@ -87,6 +87,19 @@ function portForwardClaims(Request $request): array
     return json_decode(base64_decode(strtr(explode('.', $token)[1], '-_', '+/')), true);
 }
 
+it('sends the forwards again to a node that enrolled again', function () {
+    PortForward::create(['server_id' => $this->server->id, 'protocol' => 'tcp', 'public_port' => 20000, 'private_port' => 22]);
+    $sync = fn () => app(PortForwardSyncService::class)->sync($this->node->refresh());
+
+    $sync();
+    $sync();
+    expect($this->pushes)->toHaveCount(1);
+
+    $this->node->forceFill(['agent_enrolled_at' => now()->addMinute()])->save();
+    $sync();
+    expect($this->pushes)->toHaveCount(2);
+});
+
 it('shows what this server can forward', function () {
     $this->actingAs($this->owner)
         ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
