@@ -24,6 +24,7 @@ class ResizeServerDiskRequest extends BaseApiRequest
                 'bail',
                 'required',
                 new WholeGibibytes,
+                'integer',
                 // Only the *growth* consumes new space; live free already
                 // reflects the disk's current allocation. Shrink is handled by
                 // the service (CannotShrinkDiskException). Fails open offline.

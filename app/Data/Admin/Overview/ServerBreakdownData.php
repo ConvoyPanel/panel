@@ -2,6 +2,8 @@
 
 namespace App\Data\Admin\Overview;
 
+use App\Data\Transformers\JsonObjectTransformer;
+use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 
 /**
@@ -31,6 +33,7 @@ class ServerBreakdownData extends Data
          * not a lifecycle slice.
          */
         public int $flagged,
+        #[WithTransformer(JsonObjectTransformer::class)]
         public array $lifecycles,
     ) {}
 }

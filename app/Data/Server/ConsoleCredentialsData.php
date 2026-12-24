@@ -11,6 +11,7 @@ class ConsoleCredentialsData extends Data
         public int $nodePort,
         public ?string $nodePveName,
         public int $vmid,
+        /** @var array<string, mixed> */
         public array $credentials,
     ) {}
 }

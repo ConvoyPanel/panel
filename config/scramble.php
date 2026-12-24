@@ -1,7 +1,11 @@
 <?php
 
 use App\Http\Middleware\RestrictApiDocs;
+use App\Support\OpenApi\CreatedStatus;
+use App\Support\OpenApi\DataCollectionToSchema;
+use App\Support\OpenApi\DataMethodReturnType;
 use App\Support\OpenApi\LaravelDataToSchema;
+use App\Support\OpenApi\ListParameters;
 use App\Support\OpenApi\PaginatedDataReturnType;
 use Dedoc\Scramble\OpenApiVersion;
 
@@ -179,7 +183,11 @@ return [
     ],
 
     'extensions' => [
+        CreatedStatus::class,
+        DataMethodReturnType::class,
+        DataCollectionToSchema::class,
         LaravelDataToSchema::class,
+        ListParameters::class,
         PaginatedDataReturnType::class,
     ],
 

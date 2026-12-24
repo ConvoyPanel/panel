@@ -7,6 +7,7 @@ use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Models\Vlan;
+use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Attributes\LoadRelation;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -57,6 +58,7 @@ class NetworkInterfaceData extends Data
          *
          * @var DataCollection<int, VlanData>
          */
+        #[Unwrapped]
         public DataCollection $vlans,
         #[LoadRelation]
         public Lazy|NodeData $node,

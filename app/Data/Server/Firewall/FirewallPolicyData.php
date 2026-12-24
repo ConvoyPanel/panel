@@ -4,6 +4,7 @@ namespace App\Data\Server\Firewall;
 
 use App\Models\FirewallPolicy;
 use App\Models\Server;
+use App\Support\OpenApi\Unwrapped;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
 use Spatie\LaravelData\Data;
@@ -30,12 +31,14 @@ class FirewallPolicyData extends Data
         #[LiteralTypeScriptType('string[]')]
         public array $serverTags,
         #[DataCollectionOf(FirewallPolicyRuleData::class)]
+        #[Unwrapped]
         public DataCollection $rules,
         public bool $clientsCanDisable,
         public ?string $clientNote,
         public bool $isEnabled,
         public int $serverCount,
         #[DataCollectionOf(FirewallPolicyServerData::class)]
+        #[Unwrapped]
         public DataCollection $exemptServers,
         public int $turnedOffCount,
         public CarbonImmutable $createdAt,

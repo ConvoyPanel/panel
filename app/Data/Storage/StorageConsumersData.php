@@ -2,6 +2,7 @@
 
 namespace App\Data\Storage;
 
+use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 
@@ -17,8 +18,10 @@ class StorageConsumersData extends Data
 {
     public function __construct(
         /** @var DataCollection<int, StorageConsumerData> */
+        #[Unwrapped]
         public DataCollection $servers,
         /** @var DataCollection<int, StorageConsumerData> */
+        #[Unwrapped]
         public DataCollection $backups,
     ) {}
 }

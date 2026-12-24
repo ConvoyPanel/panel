@@ -94,6 +94,8 @@ class NodeController
 
     /**
      * Every tag in use, for suggesting one while tagging a node.
+     *
+     * @response array{data: list<string>}
      */
     public function tags()
     {
@@ -108,6 +110,7 @@ class NodeController
     /**
      * How many nodes have an update, by what it is for.
      */
+    /** @response array{data: array<string, int>} */
     public function updates()
     {
         return [

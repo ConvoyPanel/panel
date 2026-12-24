@@ -20,6 +20,7 @@ use Illuminate\Http\Response;
  */
 class BackupScheduleController
 {
+    /** @response array{data: list<BackupScheduleData>, meta: array{limit: int, committed: int, canManage: bool}} */
     public function index(Request $request, Server $server)
     {
         $schedules = new ServerBackupSchedules($server);

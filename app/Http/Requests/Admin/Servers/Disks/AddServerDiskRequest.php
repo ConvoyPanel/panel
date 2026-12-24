@@ -32,6 +32,7 @@ class AddServerDiskRequest extends BaseApiRequest
                 'bail',
                 'required',
                 new WholeGibibytes,
+                'integer',
                 // Reject a disk that won't fit the target storage: its free space less the
                 // reserve, and its overallocation if it has one. See StorageCapacityService.
                 function (string $attribute, mixed $value, Closure $fail) use ($server) {

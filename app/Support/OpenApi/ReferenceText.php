@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Support\OpenApi;
+
+use Dedoc\Scramble\Support\Generator\Combined\AllOf;
+use Dedoc\Scramble\Support\Generator\Combined\AnyOf;
+use Dedoc\Scramble\Support\Generator\OpenApi;
+use Dedoc\Scramble\Support\Generator\Operation;
+use Dedoc\Scramble\Support\Generator\Parameter;
+use Dedoc\Scramble\Support\Generator\Reference;
+use Dedoc\Scramble\Support\Generator\Response;
+use Dedoc\Scramble\Support\Generator\Schema;
+use Dedoc\Scramble\Support\Generator\Types\ArrayType;
+use Dedoc\Scramble\Support\Generator\Types\ObjectType;
+use Dedoc\Scramble\Support\Generator\Types\Type;
+
+/**
+ * Gives every endpoint a name, and every description a text for whoever calls the API instead of
+ * the comment it came from. See PublicText for what is kept and ReferenceCatalog for the rest.
+ */
+final class ReferenceText
+{
+    public function __invoke(OpenApi $document): void
+    {
+        foreach ($document->components->schemas as $name => $schema) {
+            $this->describe($schema, class_basename(str_replace('.', '\\', (string) $name)));
+        }
+
+        foreach ($document->components->responses as $response) {
+            $this->describeResponse($response);
+        }
+
+        foreach ($document->paths as $path) {
+            foreach ($path->operations as $operation) {
+                $this->describeOperation($operation);
+            }
+        }
+    }
+
+    private function describeOperation(Operation $operation): void
+    {
+        $method = strtoupper($operation->method);
+        $path = '/'.ltrim($operation->path, '/');
+        [$summary, $description] = array_pad(ReferenceCatalog::OPERATIONS["{$method} {$path}"] ?? [], 2, null);
+
+        $operation->summary($summary ?? OperationName::for($method, $path));
+        $operation->description($description ?? '');
+
+        foreach ($operation->parameters as $parameter) {
+            if ($parameter instanceof Parameter) {
+                $parameter->description = PublicText::from($parameter->description);
+                $this->describe($parameter->schema, null);
+            }
+        }
+
+        if ($operation->requestBodyObject !== null && ! $operation->requestBodyObject instanceof Reference) {
+            foreach ($operation->requestBodyObject->content as $schema) {
+                $this->describe($schema, null);
+            }
+        }
+
+        foreach ($operation->responses ?? [] as $response) {
+            $this->describeResponse($response);
+        }
+    }
+
+    private function describeResponse(mixed $response): void
+    {
+        if (! $response instanceof Response) {
+            return;
+        }
+
+        foreach ($response->content as $content) {
+            $this->describe($content->schema ?? $content, null);
+        }
+    }
+
+    /** @param  ?string  $at  The schema and the property in it, for one that has a name. */
+    private function describe(mixed $node, ?string $at, bool $isItem = false): void
+    {
+        $type = $node instanceof Schema ? $node->type : $node;
+
+        if (! $type instanceof Type) {
+            return;
+        }
+
+        $type->description = ! $isItem && isset(ReferenceCatalog::FIELDS[$at])
+            ? ReferenceCatalog::FIELDS[$at]
+            : PublicText::from($type->description);
+
+        // A reference is described by its own component.
+        if ($type instanceof Reference) {
+            return;
+        }
+
+        if ($type instanceof ArrayType) {
+            $this->describe($type->items, $at, isItem: true);
+            array_map(fn (mixed $item) => $this->describe($item, null), $type->prefixItems);
+        }
+
+        if ($type instanceof AnyOf || $type instanceof AllOf) {
+            array_map(fn (mixed $item) => $this->describe($item, null), $type->items);
+        }
+
+        if ($type instanceof ObjectType) {
+            foreach ($type->properties as $name => $property) {
+                $this->describe($property, $at === null ? null : "{$at}.{$name}");
+            }
+
+            $this->describe($type->additionalProperties, null);
+        }
+    }
+}

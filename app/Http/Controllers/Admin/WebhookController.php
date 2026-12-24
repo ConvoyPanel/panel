@@ -25,6 +25,7 @@ class WebhookController
     public function __construct(private WebhookDispatcher $dispatcher) {}
 
     /** Every event name a webhook can subscribe to. */
+    /** @response array{data: list<string>} */
     public function events()
     {
         return ['data' => WebhookEvents::all()];

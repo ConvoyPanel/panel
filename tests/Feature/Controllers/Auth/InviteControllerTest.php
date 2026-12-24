@@ -41,7 +41,7 @@ it('creates an account without a password and hands back a link', function () {
             'email' => 'ada@example.com',
             'is_root_admin' => false,
         ])
-        ->assertOk();
+        ->assertCreated();
 
     $link = $response->json('invite.link');
 
@@ -107,7 +107,7 @@ it('returns the link but does not email it when mail is off', function () {
             'email' => 'ada@example.com',
             'is_root_admin' => false,
         ])
-        ->assertOk()
+        ->assertCreated()
         ->assertJsonPath('invite.emailed', false);
 
     expect(UserInvite::query()->count())->toBe(1);

@@ -114,7 +114,7 @@ class StoreServerRequest extends BaseApiRequest
                 new StorageAllows(StorageContentType::KVM),
                 new StorageBelongsToNode($this->input('node_id')),
             ],
-            'limits.disks.*.size' => ['bail', 'required', new WholeGibibytes],
+            'limits.disks.*.size' => ['bail', 'required', new WholeGibibytes, 'integer'],
 
             // Backup limits
             'limits.backups' => 'required|array',

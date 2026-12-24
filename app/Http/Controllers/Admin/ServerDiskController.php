@@ -13,6 +13,7 @@ use App\Models\ServerDisk;
 use App\Models\Storage;
 use App\Services\Servers\AllocationService;
 use App\Services\Servers\DiskMoveService;
+use Dedoc\Scramble\Attributes\Response as DocumentedResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 
@@ -78,6 +79,8 @@ class ServerDiskController
      * Moves the disk to another storage on the node. Proxmox copies it in the background, so the
      * response says where it's going and the disk changes storage once the copy is done.
      */
+    #[DocumentedResponse(200, type: 'array{data: ServerDiskData}')]
+    #[DocumentedResponse(202, type: 'array{data: ServerDiskData}')]
     public function move(MoveServerDiskRequest $request, Server $server, ServerDisk $disk, DiskMoveService $moves)
     {
         $from = $disk->storage->name;

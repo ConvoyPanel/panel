@@ -11,6 +11,7 @@ class NodeStatusData extends Data
         public KernelInfoData $kernel,
         public CpuInfoData $cpu,
         public float $cpuUsage,
+        /** @var list<float> Over 1, 5 and 15 minutes. */
         public array $loadAverage,
         public MemoryUsageData $memory,
         public MemoryUsageData $swap,

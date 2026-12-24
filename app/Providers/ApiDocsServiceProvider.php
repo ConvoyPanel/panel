@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\DenyApiTokenAccess;
+use App\Support\OpenApi\ReferenceText;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
@@ -22,11 +24,15 @@ class ApiDocsServiceProvider extends ServiceProvider
     {
         Scramble::ignoreDefaultRoutes();
 
+        // Both APIs also have endpoints that only a signed-in browser can use, such as creating tokens.
+        $tokenRoutes = fn (string $prefix) => fn (Route $route) => Str::startsWith($route->uri, $prefix)
+            && ! in_array(DenyApiTokenAccess::class, $route->gatherMiddleware(), true);
+
         $bearer = fn (OpenApi $openApi) => $openApi->secure(SecurityScheme::http('bearer'));
 
         Scramble::configure()
-            ->routes(fn (Route $route) => Str::startsWith($route->uri, 'api/application/'))
-            ->withDocumentTransformers($bearer)
+            ->routes($tokenRoutes('api/application/'))
+            ->withDocumentTransformers([$bearer, new ReferenceText])
             ->expose(ui: 'api/docs', document: 'api/docs/application.json');
 
         Scramble::registerApi('client', [
@@ -38,8 +44,8 @@ class ApiDocsServiceProvider extends ServiceProvider
             ],
             'ui' => ['title' => 'Convoy Client API'],
         ])
-            ->routes(fn (Route $route) => Str::startsWith($route->uri, 'api/client/'))
-            ->withDocumentTransformers($bearer)
+            ->routes($tokenRoutes('api/client/'))
+            ->withDocumentTransformers([$bearer, new ReferenceText])
             ->expose(ui: 'api/docs/client', document: 'api/docs/client.json');
     }
 }

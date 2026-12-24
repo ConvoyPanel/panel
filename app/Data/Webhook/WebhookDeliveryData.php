@@ -2,9 +2,11 @@
 
 namespace App\Data\Webhook;
 
+use App\Data\Transformers\JsonObjectTransformer;
 use App\Enums\Webhook\WebhookDeliveryStatus;
 use App\Models\WebhookDelivery;
 use Carbon\CarbonImmutable;
+use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 
 class WebhookDeliveryData extends Data
@@ -20,6 +22,7 @@ class WebhookDeliveryData extends Data
         public ?string $responseBody,
         public ?string $error,
         /** @var array<string, mixed> */
+        #[WithTransformer(JsonObjectTransformer::class)]
         public array $payload,
         public ?CarbonImmutable $deliveredAt,
         public CarbonImmutable $createdAt,

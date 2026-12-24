@@ -2,6 +2,7 @@
 
 namespace App\Data\Admin\Overview;
 
+use App\Support\OpenApi\Unwrapped;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
@@ -22,8 +23,10 @@ class OverviewData extends Data
         /** Enabled webhooks whose receiver has stopped accepting deliveries. */
         public int $failingWebhooks,
         /** @var DataCollection<int, NodeSummaryData> $nodes */
+        #[Unwrapped]
         public DataCollection $nodes,
         /** @var DataCollection<int, RelaySummaryData> $relays */
+        #[Unwrapped]
         public DataCollection $relays,
         /** Week-over-week deltas + sparkline series for the KPI tiles (from VictoriaMetrics). */
         public OverviewTrendsData $trends,

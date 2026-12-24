@@ -134,7 +134,7 @@ class UserController
         $data = UserData::from($user);
 
         return $invited
-            ? ['data' => $data, 'invite' => $this->sendInvite($user)]
+            ? response()->json(['data' => $data, 'invite' => $this->sendInvite($user)], 201)
             : $data;
     }
 
@@ -329,6 +329,8 @@ class UserController
     /**
      * Suspend the account and the servers it owns. Answers with the account and the servers
      * whose node didn't take the suspension, which are still running.
+     *
+     * @response array{data: UserData, failed_servers: list<array{id: int, uuid: string, name: string}>}
      */
     public function suspend(Request $request, User $user)
     {
@@ -347,6 +349,7 @@ class UserController
         return $this->suspensionResult($user, $failed);
     }
 
+    /** @response array{data: UserData, failed_servers: list<array{id: int, uuid: string, name: string}>} */
     public function unsuspend(User $user)
     {
         $failed = $this->suspension->unsuspend($user);

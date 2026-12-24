@@ -3,10 +3,13 @@
 namespace App\Data\Image;
 
 use App\Data\Provisioner\ProvisionerFieldData;
+use App\Data\Transformers\JsonObjectTransformer;
 use App\Models\ImageDefinition;
 use App\Models\Provisioner;
+use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Attributes\LoadRelation;
 use Spatie\LaravelData\Attributes\MapInputName;
+use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 use Spatie\LaravelData\Lazy;
@@ -30,9 +33,13 @@ class ImageDefinitionData extends Data
          * What the admin has actually overridden. Sent alongside the effective
          * map so the form can show which fields are inherited and which are
          * theirs -- clearing one has to mean "inherit again", not "set empty".
+         *
+         * @var array<string, mixed>
          */
+        #[WithTransformer(JsonObjectTransformer::class)]
         public array $hardware,
-        /** The overlay resolved over the OS default: what `qm create` receives. */
+        /** @var array<string, mixed> The overlay resolved over the OS default: what `qm create` receives. */
+        #[WithTransformer(JsonObjectTransformer::class)]
         public array $effectiveHardware,
         /**
          * The provisioners a server built from this image runs, in order.
@@ -45,6 +52,7 @@ class ImageDefinitionData extends Data
          *
          * @var DataCollection<int, ProvisionerFieldData>
          */
+        #[Unwrapped]
         public DataCollection $provisionerFields,
         /** The newest active version, or null when none has been added yet. */
         public ?ImageVersionData $latestVersion,

@@ -2,8 +2,10 @@
 
 namespace App\Data\Image;
 
+use App\Data\Transformers\JsonObjectTransformer;
 use App\Enums\Image\ImageDiskRole;
 use Spatie\LaravelData\Attributes\MapInputName;
+use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
@@ -55,6 +57,7 @@ class ImageDiskData extends Data
          *
          * @var array<string, string|int>
          */
+        #[WithTransformer(JsonObjectTransformer::class)]
         public array $options = [],
     ) {}
 

@@ -2,6 +2,7 @@
 
 namespace App\Data\Node\Connectivity;
 
+use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 
@@ -17,6 +18,7 @@ class NodeConnectivityData extends Data
     public function __construct(
         public bool $hasAgent,
         /** @var DataCollection<int, ConnectivityRowData> */
+        #[Unwrapped]
         public DataCollection $rows,
         /** The relay consoles go through, or null when browsers reach the agent directly. */
         public ?int $relayId,

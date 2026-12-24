@@ -3,6 +3,7 @@
 namespace App\Data\Provisioner;
 
 use App\Models\Provisioner;
+use App\Support\OpenApi\Unwrapped;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
@@ -15,6 +16,7 @@ class ProvisionerData extends Data
         public ?string $description,
         public string $script,
         /** @var DataCollection<int, ProvisionerFieldData> */
+        #[Unwrapped]
         public DataCollection $fields,
         /** How many images run it. */
         public int $imageCount,
