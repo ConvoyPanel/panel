@@ -21,7 +21,9 @@ class UnknownFields
 
     public function refuse(FormRequest $request): void
     {
-        $unknown = $this->in($this->sent($request), $this->container->call([$request, 'rules']));
+        // A request that takes no fields has no rules, as Laravel allows.
+        $rules = method_exists($request, 'rules') ? $this->container->call([$request, 'rules']) : [];
+        $unknown = $this->in($this->sent($request), $rules);
 
         if ($unknown !== []) {
             throw new UnknownParameterException($unknown);
