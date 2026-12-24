@@ -351,14 +351,20 @@ const PlacementCard = () => {
                         )}
                     </div>
                     {problem && !formState.errors.nodeId && !networkError ? (
-                        <p className={'text-hint text-danger-text'}>
+                        <p
+                            role={'alert'}
+                            className={'text-hint text-danger-text'}
+                        >
                             {problem}
                         </p>
                     ) : (
                         <FormMessage />
                     )}
                     {networkError && (
-                        <p className={'text-hint text-danger-text'}>
+                        <p
+                            role={'alert'}
+                            className={'text-hint text-danger-text'}
+                        >
                             {String(networkError)}
                         </p>
                     )}

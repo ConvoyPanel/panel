@@ -348,7 +348,7 @@ test.describe('steps', () => {
 
 /** The dialog filled in, with an image that signs in as root, up to Create server. */
 const fillDialog = async (page: Page, name: string) => {
-    await giveImagesABuild(page, { hardware: { ciuser: 'root' } })
+    await giveImagesABuild(page, { effectiveHardware: { ciuser: 'root' } })
     await page.goto('/admin/servers')
     await page.getByRole('button', { name: 'New server' }).click()
 

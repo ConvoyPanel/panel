@@ -11,7 +11,11 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 const CreateError = ({ reason }: { reason?: string }) => {
     const ref = useRef<HTMLDivElement>(null)
 
-    useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), [])
+    useEffect(() => {
+        // Not returned: Chrome answers with a promise, and an effect may only
+        // return its cleanup.
+        void ref.current?.scrollIntoView({ block: 'nearest' })
+    }, [])
 
     return (
         <Alert ref={ref} variant={'destructive'}>

@@ -511,7 +511,9 @@ test.describe('on a phone', () => {
         const boxes = await Promise.all(buttons.map(b => b.boundingBox()))
         expect(new Set(boxes.map(box => Math.round(box!.width))).size).toBe(1)
         expect(boxes[0]!.height).toBeGreaterThanOrEqual(56)
-        const usage = (await main.getByText('Usage').boundingBox())!
+        const usage = (await main
+            .getByRole('heading', { name: 'Usage' })
+            .boundingBox())!
         expect(usage.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height)
 
         await main.getByRole('button', { name: 'Copy 203.0.113.24' }).tap()

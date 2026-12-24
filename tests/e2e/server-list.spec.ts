@@ -154,10 +154,9 @@ test('the list is narrowed to an owner and a node', async ({ page }) => {
         ['Owner', 'owner'],
         ['Node', 'node'],
     ] as const) {
+        const filter = param === 'owner' ? 'user_id' : 'node_id'
         const asked = page.waitForRequest(request =>
-            new URL(request.url()).searchParams.has(
-                param === 'owner' ? 'filter[user_id]' : 'filter[node_id]'
-            )
+            new URL(request.url()).searchParams.has(`filter[${filter}][]`)
         )
         await page
             .getByRole('button', { name: label, exact: true })
@@ -166,6 +165,7 @@ test('the list is narrowed to an owner and a node', async ({ page }) => {
         await page.getByRole('option').first().click()
         await asked
         await page.keyboard.press('Escape')
+        await expect(page.getByRole('option')).toHaveCount(0)
         await expect(page).toHaveURL(new RegExp(`${param}=`))
     }
 })
@@ -193,7 +193,7 @@ test('suspending several servers names them', async ({ page }) => {
     const question = page.getByRole('alertdialog', {
         name: 'Suspend 2 servers?',
     })
-    await expect(question).toContainText('list-0 and list-1')
+    await expect(question).toContainText(/list-0\W+and\W+list-1/)
     await question.getByRole('button', { name: 'Suspend' }).click()
     await expect(page.getByText('Suspended 2 servers')).toBeVisible()
     expect(suspended).toHaveLength(2)

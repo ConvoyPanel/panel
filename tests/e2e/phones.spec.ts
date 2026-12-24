@@ -48,6 +48,7 @@ test('Back closes a sheet and stays on the page', async ({ page }) => {
 test('a tap anywhere on a row opens the record', async ({ page }) => {
     await page.goto('/admin/servers')
     const row = page.getByRole('listitem').filter({ hasText: LIMITS_SERVER })
+    await row.scrollIntoViewIfNeeded()
     const box = (await row.boundingBox())!
 
     // Beside the name, clear of the checkbox and the ⋯ button.
