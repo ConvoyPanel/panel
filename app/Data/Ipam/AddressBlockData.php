@@ -7,6 +7,7 @@ use App\Models\AddressBlock;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
+use Spatie\LaravelData\Optional;
 
 #[MapInputName(SnakeCaseMapper::class)]
 class AddressBlockData extends Data
@@ -22,7 +23,8 @@ class AddressBlockData extends Data
         public ?string $macAddress,
         public int $prefixLengthFrom,
         public int $prefixLengthTo,
-        public AddressCapacityData $capacity,
+        /** Left out inside an address, where the block's aren't counted. */
+        public AddressCapacityData|Optional $capacity,
     ) {}
 
     public static function fromModel(AddressBlock $block): self
@@ -38,7 +40,7 @@ class AddressBlockData extends Data
             macAddress: $block->mac_address,
             prefixLengthFrom: $block->prefix_length_from,
             prefixLengthTo: $block->prefix_length_to,
-            capacity: AddressCapacityData::forBlock($block),
+            capacity: isset($block->addresses_count) ? AddressCapacityData::forBlock($block) : Optional::create(),
         );
     }
 }

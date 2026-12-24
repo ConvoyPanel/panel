@@ -13,6 +13,7 @@ use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 use Spatie\LaravelData\Lazy;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
+use Spatie\LaravelData\Optional;
 
 #[MapInputName(SnakeCaseMapper::class)]
 class NetworkInterfaceData extends Data
@@ -41,8 +42,9 @@ class NetworkInterfaceData extends Data
         public ?int $portForwardEnd,
         public ?int $portForwardLimit,
         public ?string $publicAddress,
-        public int $serversCount,
-        public int $addressPoolsCount,
+        /** Left out, like the next one, in the list of an address pool, where `pool_servers_count` is. */
+        public int|Optional $serversCount,
+        public int|Optional $addressPoolsCount,
         /**
          * The blocks of every address pool attached to this bridge, as CIDRs:
          * IPv4 first, then IPv6. Always present, for the same reason as
@@ -91,8 +93,10 @@ class NetworkInterfaceData extends Data
             portForwardEnd: $interface->port_forward_end,
             portForwardLimit: $interface->port_forward_limit,
             publicAddress: $interface->public_address,
-            serversCount: (int) ($interface->servers_count ?? 0),
-            addressPoolsCount: (int) ($interface->address_block_groups_count ?? 0),
+            serversCount: isset($interface->servers_count) ? (int) $interface->servers_count : Optional::create(),
+            addressPoolsCount: isset($interface->address_block_groups_count)
+                ? (int) $interface->address_block_groups_count
+                : Optional::create(),
             ipRanges: self::ipRangesFor($interface),
             vlans: VlanData::collect(self::vlansFor($interface), DataCollection::class),
             node: Lazy::whenLoaded(

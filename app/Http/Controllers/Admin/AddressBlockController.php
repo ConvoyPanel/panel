@@ -137,6 +137,8 @@ class AddressBlockController
         );
 
         return AddressBlockData::from($addressBlock);
+        $addressBlock->loadCount(AddressBlock::addressStateCounts());
+
     }
 
     /**

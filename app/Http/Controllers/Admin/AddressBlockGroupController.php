@@ -206,6 +206,8 @@ class AddressBlockGroupController
             ],
         );
 
+        $this->loadForShow($addressBlockGroup);
+
         return AddressBlockGroupData::from($addressBlockGroup);
     }
 

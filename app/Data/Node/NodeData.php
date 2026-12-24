@@ -20,6 +20,7 @@ use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
+use Spatie\LaravelData\Optional;
 
 #[MapInputName(SnakeCaseMapper::class)]
 class NodeData extends Data
@@ -117,7 +118,8 @@ class NodeData extends Data
         public ?string $pveVersion,
         /** What there is to do about this host's Proxmox VE, kernel and QEMU. Null when nothing. */
         public ?PveUpdateData $pveUpdate,
-        public int $serversCount,
+        /** Left out inside other records, where it isn't counted. */
+        public int|Optional $serversCount,
         /**
          * Reachability as of {@see $statusCheckedAt}, written by `nodes:poll`
          * and degraded to `unknown` once too stale to trust. Never read live
@@ -194,7 +196,7 @@ class NodeData extends Data
             agentPanelKeyCommand: $node->anchorPanelKeyCommand(),
             pveVersion: $node->pve_version,
             pveUpdate: PveUpdateData::fromNode($node),
-            serversCount: (int) ($node->servers_count ?? 0),
+            serversCount: isset($node->servers_count) ? (int) $node->servers_count : Optional::create(),
             status: $node->currentStatus(),
             // Only meaningful alongside a live `unreachable`; a stale row keeps
             // its last code in the database, but sending it with an `unknown`
