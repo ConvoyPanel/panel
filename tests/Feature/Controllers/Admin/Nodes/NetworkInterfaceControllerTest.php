@@ -48,6 +48,16 @@ it('counts the servers attached to each interface', function () {
         ]);
 });
 
+it('lists the interfaces in the order they were added', function () {
+    $second = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr1']);
+    // Postgres writes a changed row to a new place in the table.
+    $this->interface->update(['description' => 'Uplink']);
+
+    $this->actingAs($this->user)
+        ->getJson("/api/admin/nodes/{$this->node->id}/network-interfaces")
+        ->assertJsonPath('data.*.id', [$this->interface->id, $second->id]);
+});
+
 it('returns a zero count for a freshly created interface', function () {
     $response = $this->actingAs($this->user)->postJson(
         "/api/admin/nodes/{$this->node->id}/network-interfaces",

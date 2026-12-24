@@ -32,6 +32,8 @@ class NetworkInterfaceController
         $interfaces = $node->networkInterfaces()
             ->withCount(['servers', 'addressBlockGroups'])
             ->with(['vlans', 'addressBlockGroups.addressBlocks'])
+            // The order placement considers them in.
+            ->orderBy('id')
             ->get();
 
         return NetworkInterfaceData::collect(
