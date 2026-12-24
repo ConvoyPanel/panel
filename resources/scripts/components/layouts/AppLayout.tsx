@@ -45,7 +45,10 @@ const AppLayout = ({ routes, children }: Props) => {
              * never scrolls, sticky silently does nothing. `clip` leaves
              * overflow-y `visible`, so sticky headers work.
              */}
-            <div className='flex min-w-0 grow flex-col overflow-x-clip'>
+            <div
+                data-vt-column
+                className='bg-background flex min-w-0 grow flex-col overflow-x-clip'
+            >
                 <Header nav={nav} />
                 <div className='bg-panel shadow-panel rounded-panel short:ml-2 mx-2 mt-2 mb-2 flex min-w-0 grow flex-col has-data-[slot=page-footer-bar]:mb-0 has-data-[slot=page-footer-bar]:rounded-b-none sm:mt-0 sm:ml-0'>
                     {/*

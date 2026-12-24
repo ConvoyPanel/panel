@@ -27,25 +27,16 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
-import {
-    CollectionErrorState,
-    SimpleEmptyState,
-} from '@/components/ui/EmptyStates'
+import { CollectionErrorState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import PageToolbar from '@/components/ui/PageToolbar'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
-import { Heading } from '@/components/ui/Typography'
 
 const Provisioners = () => {
     const { t } = useLingui()
-    const {
-        data: provisioners,
-        isLoading,
-        isError,
-        refetch,
-    } = useProvisioners()
+    const { data: provisioners, isError, refetch } = useProvisioners()
     const [target, setTarget] = useState<ProvisionerDialogTarget | null>(null)
     const [imagesOf, setImagesOf] = useState<Provisioner | null>(null)
     const { sorting, setSorting } = useUrlSort()
@@ -195,27 +186,19 @@ const Provisioners = () => {
         </>
     )
 
-    // None at all: the empty state is the page (Empty board).
-    if (provisioners && provisioners.length === 0) {
-        return (
-            <>
-                <SimpleEmptyState
-                    page
-                    illustration={'terminal'}
-                    title={t`No provisioners`}
-                    description={t`Add a script, then attach it to an image.`}
-                    action={addButton}
-                />
-                {dialog}
-            </>
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>Provisioners</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Provisioners</Trans>}
+            count={provisioners?.length}
+            isLoading={!provisioners && !isError}
+            empty={{
+                illustration: 'terminal',
+                title: t`No provisioners`,
+                description: t`Add a script, then attach it to an image.`,
+                action: addButton,
+            }}
+            dialogs={dialog}
+        >
             <PageToolbar actions={addButton} />
             {isError && !provisioners ? (
                 <Card>
@@ -223,8 +206,6 @@ const Provisioners = () => {
                         <CollectionErrorState onRetry={refetch} />
                     </CardContent>
                 </Card>
-            ) : isLoading || !provisioners ? (
-                <Skeleton className={'h-48 rounded-[12px]'} />
             ) : (
                 <Card>
                     <CardTable
@@ -238,8 +219,7 @@ const Provisioners = () => {
                     />
                 </Card>
             )}
-            {dialog}
-        </>
+        </ListPage>
     )
 }
 

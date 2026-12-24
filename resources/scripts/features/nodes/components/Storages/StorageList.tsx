@@ -28,7 +28,8 @@ import {
 import Actions from '@/components/ui/Table/Actions.tsx'
 
 interface Props {
-    storages: NodeStorage[]
+    /** Undefined while they load. */
+    storages: NodeStorage[] | undefined
 }
 
 /** A node's storages, fullest first, unreadable last. */
@@ -120,7 +121,7 @@ const StorageList = ({ storages }: Props) => {
             <CardTable
                 stackOnPhone
                 caption={t`Storages on this node`}
-                rows={[...storages].sort(byFullness)}
+                rows={storages && [...storages].sort(byFullness)}
                 rowKey={storage => storage.id}
                 columns={columns}
                 sorting={sorting}

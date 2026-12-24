@@ -14,12 +14,9 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
-import {
-    CollectionErrorState,
-    SimpleEmptyState,
-} from '@/components/ui/EmptyStates'
+import { CollectionErrorState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import PageToolbar from '@/components/ui/PageToolbar'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 import {
     SegmentedControl,
     SegmentedControlItem,
@@ -29,7 +26,7 @@ type Scope = 'every' | PolicyTargetKind
 
 const BackupPolicies = () => {
     const { t } = useLingui()
-    const { data: policies, isLoading, isError, refetch } = useBackupPolicies()
+    const { data: policies, isError, refetch } = useBackupPolicies()
     const [target, setTarget] = useState<PolicyDialogTarget | null>(null)
     const [scope, setScope] = useState<Scope>('every')
 
@@ -44,26 +41,22 @@ const BackupPolicies = () => {
         <PolicyDialog target={target} close={() => setTarget(null)} />
     )
 
-    if (policies && policies.length === 0) {
-        return (
-            <>
-                <SimpleEmptyState
-                    illustration='backup'
-                    title={t`No backup policies`}
-                    description={t`Back up every server on the panel, or only tagged ones.`}
-                    action={addButton}
-                />
-                {dialog}
-            </>
-        )
-    }
-
     const inScope = (kind: PolicyTargetKind) =>
         policies?.filter(policy => targetKind(policy) === kind)
     const shown = scope === 'every' ? policies : inScope(scope)
 
     return (
-        <>
+        <ListPage
+            count={policies?.length}
+            isLoading={!policies && !isError}
+            empty={{
+                illustration: 'backup',
+                title: t`No backup policies`,
+                description: t`Back up every server on the panel, or only tagged ones.`,
+                action: addButton,
+            }}
+            dialogs={dialog}
+        >
             <PageToolbar actions={addButton}>
                 <SegmentedControl
                     value={scope}
@@ -102,18 +95,16 @@ const BackupPolicies = () => {
                         <CollectionErrorState onRetry={refetch} />
                     </CardContent>
                 </Card>
-            ) : isLoading || !shown ? (
-                <Skeleton className='rounded-tray h-48' />
             ) : (
                 <Card>
                     <PolicyTable
                         policies={shown}
+                        filter={scope === 'every' ? undefined : scope}
                         onEdit={policy => setTarget({ mode: 'edit', policy })}
                     />
                 </Card>
             )}
-            {dialog}
-        </>
+        </ListPage>
     )
 }
 

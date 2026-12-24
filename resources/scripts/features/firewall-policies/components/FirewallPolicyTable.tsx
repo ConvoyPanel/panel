@@ -158,8 +158,8 @@ const Unapplied = ({ policy }: { policy: FirewallPolicy }) => {
 }
 
 interface Props {
-    /** In the order their rules are checked. */
-    policies: FirewallPolicy[]
+    /** In the order their rules are checked. Undefined while they load. */
+    policies: FirewallPolicy[] | undefined
     onEdit: (policy: FirewallPolicy) => void
     /**
      * On a node's page, a policy that isn't about nodes is only shown: it belongs to
@@ -223,7 +223,7 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
     }
 
     const columns: CardTableColumn<FirewallPolicy>[] = [
-        ...(policies.length > 1
+        ...(policies && policies.length > 1
             ? [
                   {
                       key: 'order',

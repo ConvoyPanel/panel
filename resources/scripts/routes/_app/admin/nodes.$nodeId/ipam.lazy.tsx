@@ -15,8 +15,7 @@ import { ColumnDef } from '@tanstack/react-table'
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
-import { Heading } from '@/components/ui/Typography'
+import ListPage from '@/components/ui/ListPage'
 
 const columns: ColumnDef<AddressBlockGroup>[] = [
     {
@@ -84,7 +83,7 @@ const columns: ColumnDef<AddressBlockGroup>[] = [
 const NodeIpam = () => {
     const { t } = useLingui()
     const { nodeId } = Route.useParams()
-    const { queryParams, tableProps } = useDataTable()
+    const { queryParams, tableProps, isUnfiltered } = useDataTable()
     const scopedQueryParams: AddressBlockGroupQueryParams = {
         ...queryParams,
         filters: {
@@ -95,34 +94,29 @@ const NodeIpam = () => {
     const { data, isPlaceholderData, isError, refetch } =
         useAddressBlockGroups(scopedQueryParams)
 
-    const isUnfiltered =
-        !tableProps.query && tableProps.columnFilters.length === 0
-
-    // No block group reaches this node: the empty state is the page.
-    if (data && data.pagination.total === 0 && isUnfiltered) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'network'}
-                title={t`No pools`}
-                description={t`Attach a pool to this node in IPAM.`}
-                action={
+    return (
+        <ListPage
+            title={<Trans>IPAM</Trans>}
+            count={
+                isUnfiltered && !isPlaceholderData
+                    ? data?.pagination.total
+                    : undefined
+            }
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'network',
+                title: t`No pools`,
+                description: t`Attach a pool to this node in IPAM.`,
+                action: (
                     <Link
                         className={buttonVariants({ variant: 'outline' })}
                         to={'/admin/ipam'}
                     >
                         <Trans>Open IPAM</Trans>
                     </Link>
-                }
-            />
-        )
-    }
-
-    return (
-        <>
-            <Heading>
-                <Trans>IPAM</Trans>
-            </Heading>
+                ),
+            }}
+        >
             <DataTable
                 paginated
                 searchable
@@ -163,7 +157,7 @@ const NodeIpam = () => {
                 }}
                 {...tableProps}
             />
-        </>
+        </ListPage>
     )
 }
 

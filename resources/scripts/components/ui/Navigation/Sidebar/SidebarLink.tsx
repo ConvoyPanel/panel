@@ -1,6 +1,6 @@
 import { cn } from '@/utils'
 import { IconChevronRight } from '@tabler/icons-react'
-import { Link, LinkOptions, useRouterState } from '@tanstack/react-router'
+import { Link, LinkOptions } from '@tanstack/react-router'
 
 import { TablerIcon } from '@/lib/tabler.ts'
 
@@ -16,13 +16,10 @@ interface Props {
     onNavigate?: () => void
 }
 
-const trimSlash = (path: string) =>
-    path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
-
 /**
- * A 34px nav link: 17px icon, 10px gap, label. Active is the hover gray with
- * ink 500 text; at rest it is the secondary color, and hover only darkens the
- * text.
+ * A 34px nav link: 17px icon, 10px gap, label. Active is ink 500 text over the
+ * hover gray, which SidebarContent draws; at rest it is the secondary color,
+ * and hover only darkens the text.
  *
  * Collapsing to the 52px rail leaves a 32px column, so the padding steps from 8
  * to 7.5 to center the icon, animating with the width; the label fades in
@@ -39,22 +36,6 @@ const SidebarLink = ({
     className,
     onNavigate,
 }: Props) => {
-    // The slab marks the page that is on screen, so it follows the committed
-    // route. The link's own active state follows the URL, which changes as
-    // soon as a navigation starts: the label darkens at the click, and the
-    // slab moves when the page does (lib/view-transitions.ts animates it).
-    const page = useRouterState({
-        select: state =>
-            trimSlash(
-                state.matches[state.matches.length - 1]?.pathname ??
-                    state.location.pathname
-            ),
-    })
-    const path = trimSlash(to)
-    const current =
-        page === path ||
-        (!activeOptions?.exact && (path === '/' || page.startsWith(`${path}/`)))
-
     const fade = cn(
         'transition-opacity duration-140 motion-reduce:transition-none',
         collapsed && 'opacity-0'
@@ -63,6 +44,7 @@ const SidebarLink = ({
     return (
         <Link
             to={to}
+            data-nav-path={to}
             activeOptions={activeOptions}
             onClick={onNavigate}
             title={collapsed ? label : undefined}
@@ -78,14 +60,6 @@ const SidebarLink = ({
                 className: 'text-foreground font-medium',
             }}
         >
-            {/* Its own element behind the content, so it can travel. */}
-            {current ? (
-                <span
-                    aria-hidden
-                    data-nav-highlight
-                    className='bg-hover absolute inset-0 -z-10 rounded-[7px]'
-                />
-            ) : null}
             <Icon
                 aria-hidden
                 className={'size-[17px] shrink-0'}

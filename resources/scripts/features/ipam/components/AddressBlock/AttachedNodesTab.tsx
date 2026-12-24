@@ -147,6 +147,7 @@ const AttachedNodesTab = () => {
     return (
         <TabsContent value={'nodes'}>
             <DataTable
+                listName='nodes'
                 paginated
                 searchable
                 searchPlaceholder={t`Search nodes`}

@@ -503,78 +503,83 @@
     }
 
     /*
-     * Vercel-style subtle nav swap: when drilling between nav depths the old
-     * links fade out while the new links fade in, each translating a *tiny*
-     * amount. Intentionally small + fast so it reads as a polish detail, never a
-     * big slide.
+     * The menu of another part of the panel comes in from the side it is on:
+     * the right going into a record, the left coming back. The menu it takes
+     * the place of is gone at once, so two are never on screen.
      */
     @keyframes nav-in {
         from {
             opacity: 0;
             transform: translateX(16px);
         }
-        to {
-            opacity: 1;
-            transform: translateX(0);
-        }
     }
 
     .animate-nav-in {
-        animation: nav-in 300ms cubic-bezier(0.32, 0.72, 0, 1);
+        animation: nav-in 200ms cubic-bezier(0.32, 0.72, 0, 1);
     }
 
-    /* Going back up a level: new links come in from the LEFT instead. */
     @keyframes nav-in-back {
         from {
             opacity: 0;
             transform: translateX(-16px);
         }
-        to {
-            opacity: 1;
-            transform: translateX(0);
-        }
     }
 
     .animate-nav-in-back {
-        animation: nav-in-back 300ms cubic-bezier(0.32, 0.72, 0, 1);
-    }
-
-    @keyframes nav-out {
-        from {
-            opacity: 1;
-            transform: translateX(0);
-        }
-        to {
-            opacity: 0;
-            transform: translateX(-16px);
-        }
-    }
-
-    .animate-nav-out {
-        animation: nav-out 300ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
-    }
-
-    @keyframes nav-out-back {
-        from {
-            opacity: 1;
-            transform: translateX(0);
-        }
-        to {
-            opacity: 0;
-            transform: translateX(16px);
-        }
-    }
-
-    .animate-nav-out-back {
-        animation: nav-out-back 300ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+        animation: nav-in-back 200ms cubic-bezier(0.32, 0.72, 0, 1);
     }
 
     @media (prefers-reduced-motion: reduce) {
         .animate-nav-in,
-        .animate-nav-in-back,
-        .animate-nav-out,
-        .animate-nav-out-back {
+        .animate-nav-in-back {
             animation: none;
+        }
+    }
+
+    /*
+     * The line along the top of the window while a page opens
+     * (Navigation/PageLine.tsx). It slows down as it goes, and the page's
+     * arrival takes it the rest of the way from wherever it is.
+     */
+    @keyframes page-line {
+        from {
+            transform: scaleX(0);
+        }
+        to {
+            transform: scaleX(0.94);
+        }
+    }
+
+    @keyframes page-line-done {
+        from {
+            transform: scaleX(var(--reached));
+        }
+        50% {
+            opacity: 1;
+            transform: scaleX(1);
+        }
+        to {
+            opacity: 0;
+            transform: scaleX(1);
+        }
+    }
+
+    .animate-page-line {
+        animation: page-line 6s cubic-bezier(0.06, 0.7, 0.12, 1) both;
+    }
+
+    .animate-page-line-done {
+        animation: page-line-done 260ms ease-out both;
+    }
+
+    /* The whole width at once, there for as long as the page takes. */
+    @media (prefers-reduced-motion: reduce) {
+        .animate-page-line {
+            animation: none;
+        }
+
+        .animate-page-line-done {
+            animation-duration: 1ms;
         }
     }
 
@@ -615,23 +620,66 @@
     }
 }
 
+/* The row whose page is on its way (lib/view-transitions.ts). */
+tr[data-row-opening] > td,
+[role='list'] > [data-row-opening] {
+    background-color: var(--hover) !important;
+}
+
 /*
  * View transitions. Which elements take part, and which kind runs, is decided
  * in lib/view-transitions.ts: it sets <html data-vt> and the `data-vt-name`
  * attributes below around each snapshot. Nothing here is named permanently.
  *
- * Durations stay short on purpose. The page takes no clicks while a
- * transition runs.
+ * Only a theme change takes a picture of the whole window. In every other kind
+ * the page under the pictures is live and takes clicks.
  */
+html[data-vt]:not([data-vt='theme']) {
+    view-transition-name: none;
+}
+
+html[data-vt]:not([data-vt='theme'])::view-transition {
+    pointer-events: none;
+}
+
+/* The top bar and the panel, beside the sidebar. */
+[data-vt-name='column'] {
+    view-transition-name: column;
+}
+
+/* What is in the panel, or the row it opens from. */
 [data-vt-name='page'] {
     view-transition-name: page;
 }
 
-[data-vt-name='nav-highlight'] {
-    view-transition-name: nav-highlight;
+/*
+ * What stays above the pictures, or they would cover it: toasts, the line of a
+ * page that is opening, the bar that says whose account staff are in, and a
+ * phone's top bar, which rows scroll under. Each toast has its own: the box
+ * they are in has no height, so it has no picture.
+ */
+html[data-vt]:not([data-vt='theme']) [data-slot='toast'],
+html[data-vt]:not([data-vt='theme']) [data-page-line],
+html[data-vt]:not([data-vt='theme']) [data-slot='staff-session-bar'],
+html:is([data-vt='rows'], [data-vt='rows-fade']) header[data-vt-bar] {
+    view-transition-name: match-element;
+    view-transition-class: vt-above;
 }
 
-/* A table whose rows are about to move (hooks/use-row-transition.ts). */
+html[data-vt]::view-transition-group(.vt-above),
+html[data-vt]::view-transition-new(.vt-above) {
+    animation: none;
+}
+
+html[data-vt]::view-transition-old(.vt-above) {
+    display: none;
+}
+
+/* A list whose rows are about to glide or fade (lib/row-transitions.ts). */
+[data-vt-name='rows'] {
+    view-transition-name: rows;
+}
+
 [data-vt-rows] tbody > tr,
 [data-vt-rows] [role='list'] > * {
     view-transition-name: match-element;
@@ -650,179 +698,80 @@
     }
 }
 
-@keyframes vt-rise-in {
-    from {
-        opacity: 0;
-        transform: translateY(6px);
-    }
-}
-
-@keyframes vt-in-below {
-    from {
-        opacity: 0;
-        transform: translateY(14px);
-    }
-}
-
-@keyframes vt-in-above {
-    from {
-        opacity: 0;
-        transform: translateY(-14px);
-    }
-}
-
-@keyframes vt-out-up {
+/* Changes nothing: a transition lasts as long as its longest animation. */
+@keyframes vt-hold {
     to {
-        opacity: 0;
-        transform: translateY(-14px);
-    }
-}
-
-@keyframes vt-out-down {
-    to {
-        opacity: 0;
-        transform: translateY(14px);
+        visibility: visible;
     }
 }
 
 /*
- * The surface a row grows into. Its outline is the row's, and it is gone
- * within the first few frames: an outline that travelled with the box would
- * read as a second border closing in on the panel's own. What is left is a
- * plain fill in the panel's colour, which covers the list while that fades
- * and then clears, so the panel's outline is never sat on when the box
- * reaches it.
+ * A page change. The old page goes in the first 60ms, where it is on screen,
+ * and the new one comes in right behind it (`fadeIn`).
  */
-@keyframes vt-surface-open {
-    from {
-        border-radius: var(--radius-card);
-        background-color: var(--card);
-        box-shadow: var(--elevation-card);
-    }
-    15% {
-        box-shadow:
-            0 0 0 1px transparent,
-            0 1px 2px transparent;
-    }
-    25% {
-        background-color: var(--panel);
-    }
-    55% {
-        background-color: var(--panel);
-    }
-    to {
-        border-radius: var(--radius-panel);
-        background-color: transparent;
-        box-shadow:
-            0 0 0 1px transparent,
-            0 1px 2px transparent;
-    }
+html[data-vt='fade']::view-transition-group(page) {
+    animation: vt-hold 150ms;
 }
 
-@keyframes vt-surface-close {
-    from {
-        border-radius: var(--radius-panel);
-        background-color: transparent;
-        box-shadow:
-            0 0 0 1px transparent,
-            0 1px 2px transparent;
-    }
-    35% {
-        background-color: var(--panel);
-    }
-    75% {
-        background-color: var(--panel);
-    }
-    85% {
-        box-shadow:
-            0 0 0 1px transparent,
-            0 1px 2px transparent;
-    }
-    to {
-        border-radius: var(--radius-card);
-        background-color: var(--card);
-        box-shadow: var(--elevation-card);
-    }
-}
-
-/* Everything that is not named crossfades in place. */
-html[data-vt]::view-transition-group(root) {
-    animation-duration: 160ms;
-}
-
-/*
- * The sidebar's active slab travels to the new link. The slab is opaque and
- * is drawn over the snapshot of the sidebar, so it is blended rather than
- * painted: the labels it passes stay readable.
- */
-::view-transition-group(nav-highlight) {
-    animation-duration: 260ms;
-    animation-timing-function: var(--ease-drawer);
-    mix-blend-mode: darken;
-}
-
-.dark::view-transition-group(nav-highlight) {
-    mix-blend-mode: lighten;
-}
-
-/*
- * Route change. The group is held at the new page's box: a page that is a
- * different height, or a window that scrolled back up, must not make the
- * column travel.
- */
-html:is(
-        [data-vt='slide-fwd'],
-        [data-vt='slide-back'],
-        [data-vt='rise'],
-        [data-vt='tab']
-    )::view-transition-group(page) {
-    animation: none;
-}
-
-html:is([data-vt='rise'], [data-vt='tab'])::view-transition-old(page) {
-    animation: vt-fade-out 90ms ease-out both;
-}
-
-html:is([data-vt='rise'], [data-vt='tab'])::view-transition-new(page) {
-    animation: vt-rise-in 220ms cubic-bezier(0.23, 1, 0.32, 1) 60ms both;
-}
-
-/*
- * Tabs: nothing outside the panel changes but the tab bar's slab, which slides
- * by itself. A crossfade would leave a second slab behind at the old tab.
- */
-html[data-vt='tab']::view-transition-old(root) {
-    display: none;
-}
-
-html[data-vt='tab']::view-transition-new(root) {
-    animation: none;
-}
-
-html[data-vt='slide-fwd']::view-transition-old(page) {
-    animation: vt-out-up 140ms ease-in both;
-}
-
-html[data-vt='slide-fwd']::view-transition-new(page) {
-    animation: vt-in-below 240ms cubic-bezier(0.23, 1, 0.32, 1) 90ms both;
-}
-
-html[data-vt='slide-back']::view-transition-old(page) {
-    animation: vt-out-down 140ms ease-in both;
-}
-
-html[data-vt='slide-back']::view-transition-new(page) {
-    animation: vt-in-above 240ms cubic-bezier(0.23, 1, 0.32, 1) 90ms both;
+html[data-vt='fade']::view-transition-old(page),
+html:is([data-vt='fade'], [data-vt='collapse'])::view-transition-old(column) {
+    animation: vt-fade-out 60ms ease-out both;
 }
 
 /*
  * A table row opening into its page, and the page closing back into the row.
  * One box grows from the row to the page column. Both snapshots keep their own
  * size inside it and are clipped by it, so nothing is stretched: the page is
- * uncovered as the box opens.
+ * uncovered as the box opens. The box is solid from its first frame, so the
+ * list never shows through it.
  */
+@keyframes vt-box-open {
+    from {
+        border-radius: 0;
+        background-color: var(--card);
+    }
+    30% {
+        border-radius: var(--radius-card);
+        background-color: var(--panel);
+    }
+    /* It clears at the end, or it would sit on the panel's outline. */
+    80% {
+        background-color: var(--panel);
+    }
+    to {
+        border-radius: var(--radius-panel);
+        background-color: transparent;
+    }
+}
+
+@keyframes vt-box-close {
+    from {
+        border-radius: var(--radius-panel);
+        background-color: var(--panel);
+    }
+    50% {
+        border-radius: var(--radius-card);
+        background-color: var(--panel);
+    }
+    to {
+        border-radius: 0;
+        background-color: var(--card);
+    }
+}
+
+/* The list stays under the box until the box covers it. */
+@keyframes vt-column-behind {
+    45% {
+        opacity: 1;
+    }
+    75%,
+    to {
+        opacity: 0;
+    }
+}
+
 html:is([data-vt='expand'], [data-vt='collapse'])::view-transition-group(page) {
-    animation-duration: 320ms;
+    animation-duration: 250ms;
     animation-timing-function: var(--ease-drawer);
 }
 
@@ -838,44 +787,92 @@ html:is([data-vt='expand'], [data-vt='collapse'])::view-transition-new(page) {
     height: 100%;
     object-fit: none;
     object-position: left top;
+    mix-blend-mode: normal;
+}
+
+html[data-vt='expand']::view-transition-old(column) {
+    animation: vt-column-behind 250ms linear both;
 }
 
 html[data-vt='expand']::view-transition-image-pair(page) {
-    animation: vt-surface-open 320ms linear both;
+    animation: vt-box-open 250ms linear both;
 }
 
 html[data-vt='expand']::view-transition-old(page) {
-    animation: vt-fade-out 120ms ease-out both;
+    animation: vt-fade-out 60ms ease-out both;
 }
 
 html[data-vt='expand']::view-transition-new(page) {
-    animation: vt-fade-in 200ms ease-out 80ms both;
+    animation: vt-fade-in 130ms ease-out 50ms both;
 }
 
 html[data-vt='collapse']::view-transition-image-pair(page) {
-    animation: vt-surface-close 320ms linear both;
+    animation: vt-box-close 250ms linear both;
 }
 
 html[data-vt='collapse']::view-transition-old(page) {
-    animation: vt-fade-out 140ms ease-out both;
+    animation: vt-fade-out 100ms ease-out both;
 }
 
 html[data-vt='collapse']::view-transition-new(page) {
-    animation: vt-fade-in 180ms ease-out 140ms both;
+    animation: vt-fade-in 130ms ease-out 80ms both;
 }
 
-/* Table rows: the ones that stay move, the rest fade. */
+/*
+ * Rows that stay glide to their new places, each as it now is, and the rest
+ * fade.
+ */
 html[data-vt='rows']::view-transition-group(.vt-row) {
     animation-duration: 300ms;
     animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+html[data-vt='rows']::view-transition-old(.vt-row) {
+    animation: none;
+    opacity: 0;
+}
+
+html[data-vt='rows']::view-transition-new(.vt-row) {
+    animation: none;
+}
+
 html[data-vt='rows']::view-transition-old(.vt-row):only-child {
+    opacity: 1;
     animation: vt-fade-out 120ms ease-out both;
 }
 
 html[data-vt='rows']::view-transition-new(.vt-row):only-child {
     animation: vt-fade-in 200ms ease-out 100ms both;
+}
+
+/* The white card behind the rows draws its edge, or it would glide along. */
+[data-vt-rows] tbody > tr > td {
+    background-clip: padding-box;
+}
+
+[data-vt-rows] tbody > tr:first-child > td {
+    border-top-color: transparent !important;
+}
+
+[data-vt-rows] tbody > tr:last-child > td {
+    border-bottom-color: transparent !important;
+}
+
+[data-vt-rows] tbody > tr > td:first-child {
+    border-left-color: transparent !important;
+}
+
+[data-vt-rows] tbody > tr > td:last-child {
+    border-right-color: transparent !important;
+}
+
+/* The rows a search left behind go, over the ones it found. */
+html[data-vt='rows-fade']::view-transition-group(rows) {
+    animation: vt-hold 150ms;
+}
+
+html[data-vt='rows-fade']::view-transition-old(rows) {
+    animation: vt-fade-out 90ms ease-out both;
 }
 
 /*

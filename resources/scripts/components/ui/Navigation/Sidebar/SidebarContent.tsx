@@ -1,9 +1,9 @@
 import { cn } from '@/utils'
 import { useLingui } from '@lingui/react'
 import { IconChevronLeft } from '@tabler/icons-react'
-import { Link } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import { clsx } from 'clsx'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import {
     SidebarNav,
@@ -18,15 +18,79 @@ interface Props {
     onNavigate?: () => void
 }
 
-interface ExitingNav {
-    nav: SidebarNav
-    goingBack: boolean
-}
-
 // Session-scoped: false until the sidebar has rendered once, so a direct page
 // load / hard navigation to a deep URL doesn't play the drill animation. Resets
 // naturally on a full page reload (module re-init); survives in-app remounts.
 let navHasRendered = false
+
+const trimSlash = (path: string) =>
+    path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
+
+/**
+ * The link of the page that is open, or on its way: the menu answers a click
+ * at once, however long the page takes. A page on its way that has no link
+ * here changes nothing until it's open.
+ */
+const useCurrentPath = (nav: SidebarNav) =>
+    useRouterState({
+        select: ({ location, matches }) => {
+            const links = nav.groups.flatMap(group => group.items)
+            const linkOf = (page: string) =>
+                links.find(({ path, activeOptions }) => {
+                    const to = trimSlash(path)
+
+                    return (
+                        page === to ||
+                        (!activeOptions?.exact &&
+                            (to === '/' || page.startsWith(`${to}/`)))
+                    )
+                })?.path
+
+            return (
+                linkOf(trimSlash(location.pathname)) ??
+                linkOf(trimSlash(matches.at(-1)?.pathname ?? '/'))
+            )
+        },
+    })
+
+/**
+ * Where the highlight is: one slab behind the links that slides to the link
+ * of the page that opens. It moves only for another link, and jumps when the
+ * links themselves have moved.
+ */
+const useHighlight = (
+    listRef: RefObject<HTMLElement | null>,
+    path: string | undefined
+) => {
+    const [highlight, setHighlight] = useState<{
+        path?: string
+        top: number
+        moves: boolean
+    } | null>(null)
+
+    // After every render: a record's name and mark come in above the links.
+    useLayoutEffect(() => {
+        const link = [
+            ...(listRef.current?.querySelectorAll<HTMLElement>(
+                '[data-nav-path]'
+            ) ?? []),
+        ].find(element => element.dataset.navPath === path)
+
+        setHighlight(current => {
+            if (!link) return null
+            if (current?.path === path && current?.top === link.offsetTop)
+                return current
+
+            return {
+                path,
+                top: link.offsetTop,
+                moves: !!current && current.path !== path,
+            }
+        })
+    })
+
+    return highlight
+}
 
 /**
  * The scrollable body of the sidebar: for a drilled-in nav, a context block (a
@@ -38,7 +102,6 @@ let navHasRendered = false
 const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
     const { i18n } = useLingui()
     const depth = nav.back ? 1 : 0
-    const [exitingNav, setExitingNav] = useState<ExitingNav | null>(null)
 
     // Freeze the drill direction for the lifetime of this nav.key. Read the
     // previous depth NON-reactively (getState) so updating it doesn't re-render
@@ -46,8 +109,6 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
     const keyRef = useRef<string | null>(null)
     const goingBackRef = useRef(false)
     const animateRef = useRef(false)
-    const previousNavRef = useRef<SidebarNav | null>(null)
-    const exitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     if (keyRef.current !== nav.key) {
         goingBackRef.current = depth < useSidebarStore.getState().lastDepth
         animateRef.current = navHasRendered
@@ -61,32 +122,9 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
         useSidebarStore.getState().setLastDepth(depth)
     }, [nav.key, depth])
 
-    useLayoutEffect(() => {
-        const previousNav = previousNavRef.current
-
-        if (previousNav && previousNav.key !== nav.key && animate) {
-            if (exitTimeoutRef.current) {
-                clearTimeout(exitTimeoutRef.current)
-            }
-
-            setExitingNav({ nav: previousNav, goingBack })
-            exitTimeoutRef.current = setTimeout(() => {
-                setExitingNav(null)
-                exitTimeoutRef.current = null
-            }, 300)
-        }
-
-        previousNavRef.current = nav
-    }, [animate, goingBack, nav])
-
-    useEffect(
-        () => () => {
-            if (exitTimeoutRef.current) {
-                clearTimeout(exitTimeoutRef.current)
-            }
-        },
-        []
-    )
+    const listRef = useRef<HTMLDivElement>(null)
+    const currentPath = useCurrentPath(nav)
+    const highlight = useHighlight(listRef, currentPath)
 
     // Collapsed (and not hover-expanded): labels fade out and the rail clips
     // them; icons and tiles keep their place. Classes carrying `text-hint` are
@@ -97,18 +135,36 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
         collapsed && 'opacity-0'
     )
 
-    const content = (contentNav: SidebarNav) => (
-        <>
-            {contentNav.back || contentNav.context ? (
+    return (
+        <div
+            ref={listRef}
+            key={nav.key}
+            className={cn(
+                'relative flex flex-col gap-4',
+                animate &&
+                    (goingBack ? 'animate-nav-in-back' : 'animate-nav-in')
+            )}
+        >
+            {highlight ? (
+                <span
+                    aria-hidden
+                    data-nav-highlight
+                    className={cn(
+                        'bg-hover absolute inset-x-0 top-0 h-[34px] rounded-[7px]',
+                        highlight.moves &&
+                            'ease-drawer transition-[translate] duration-260 motion-reduce:transition-none'
+                    )}
+                    style={{ translate: `0 ${highlight.top}px` }}
+                />
+            ) : null}
+            {nav.back || nav.context ? (
                 <div className='flex flex-col gap-1.5'>
-                    {contentNav.back ? (
+                    {nav.back ? (
                         <Link
-                            to={contentNav.back.to}
+                            to={nav.back.to}
                             onClick={onNavigate}
                             title={
-                                collapsed
-                                    ? i18n._(contentNav.back.label)
-                                    : undefined
+                                collapsed ? i18n._(nav.back.label) : undefined
                             }
                             className={clsx(
                                 'text-hint text-muted-foreground hover:text-foreground ease-drawer focus-visible:shadow-focus flex h-[26px] items-center gap-1.5 self-start rounded-[7px] whitespace-nowrap transition-[padding] duration-240 outline-none motion-reduce:transition-none',
@@ -123,17 +179,17 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                                 stroke={2}
                             />
                             <span className={fade}>
-                                {i18n._(contentNav.back.label)}
+                                {i18n._(nav.back.label)}
                             </span>
                         </Link>
                     ) : null}
 
-                    {contentNav.context ? (
+                    {nav.context ? (
                         <div className='flex min-w-0 items-center gap-2.5 pr-2'>
-                            {contentNav.context.mark ?? (
+                            {nav.context.mark ?? (
                                 <span className='bg-hover text-muted-foreground grid size-8 shrink-0 place-items-center rounded-[7px]'>
-                                    {contentNav.context.icon ? (
-                                        <contentNav.context.icon
+                                    {nav.context.icon ? (
+                                        <nav.context.icon
                                             aria-hidden
                                             className='size-[21px]'
                                             stroke={1.75}
@@ -149,15 +205,12 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                             >
                                 <span className='text-foreground truncate font-medium'>
                                     <bdi>
-                                        {navText(
-                                            i18n,
-                                            contentNav.context.title
-                                        )}
+                                        {navText(i18n, nav.context.title)}
                                     </bdi>
                                 </span>
-                                {contentNav.context.subtitle ? (
+                                {nav.context.subtitle ? (
                                     <span className='text-hint text-muted-foreground truncate tabular-nums'>
-                                        <bdi>{contentNav.context.subtitle}</bdi>
+                                        <bdi>{nav.context.subtitle}</bdi>
                                     </span>
                                 ) : null}
                             </span>
@@ -166,7 +219,7 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                 </div>
             ) : null}
 
-            {contentNav.groups.map((group, index) => (
+            {nav.groups.map((group, index) => (
                 <div
                     key={group.label?.id ?? `group-${index}`}
                     role={group.label ? 'group' : undefined}
@@ -222,35 +275,6 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                     ))}
                 </div>
             ))}
-        </>
-    )
-
-    return (
-        <div className='relative flex flex-col'>
-            {exitingNav ? (
-                <div
-                    aria-hidden='true'
-                    className={cn(
-                        'pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-4',
-                        exitingNav.goingBack
-                            ? 'animate-nav-out-back'
-                            : 'animate-nav-out'
-                    )}
-                >
-                    {content(exitingNav.nav)}
-                </div>
-            ) : null}
-
-            <div
-                key={nav.key}
-                className={cn(
-                    'flex flex-col gap-4',
-                    animate &&
-                        (goingBack ? 'animate-nav-in-back' : 'animate-nav-in')
-                )}
-            >
-                {content(nav)}
-            </div>
         </div>
     )
 }

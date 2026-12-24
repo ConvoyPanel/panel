@@ -107,7 +107,10 @@ const LastRun = ({ policy }: { policy: BackupPolicy }) => {
 }
 
 interface Props {
-    policies: BackupPolicy[]
+    /** Undefined while they load. */
+    policies: BackupPolicy[] | undefined
+    /** What the page filters them by (`CardTable`). */
+    filter?: string
     onEdit: (policy: BackupPolicy) => void
     /**
      * On a node's page, a policy that isn't about nodes is only shown: it belongs to
@@ -117,7 +120,7 @@ interface Props {
 }
 
 /** Backup policies as a tray (Backup policies board). */
-const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
+const PolicyTable = ({ policies, filter, onEdit, readOnly }: Props) => {
     const confirm = useConfirmationStore(state => state.confirm)
 
     const toggle = async (policy: BackupPolicy, isEnabled: boolean) => {
@@ -276,6 +279,7 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
             stackOnPhone
             caption={t`Backup policies`}
             rows={policies}
+            filter={filter}
             rowKey={policy => policy.uuid}
             columns={columns}
         />

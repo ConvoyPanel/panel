@@ -7,8 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
-import { Heading } from '@/components/ui/Typography'
+import ListPage from '@/components/ui/ListPage'
 
 /** Everything done to this server, with who did it: no name is masked here. */
 const ServerActivity = () => {
@@ -26,33 +25,25 @@ const ServerActivity = () => {
         })
     )
 
-    // Nothing recorded on this server yet: the empty state is the page
-    // (Empty board).
-    if (data && data.pagination.total === 0) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'log'}
-                title={t`No activity`}
-            />
-        )
-    }
-
     // The same column and rows as the audit log (Audit board).
     return (
         <div className={'mx-auto flex w-full max-w-[880px] flex-col gap-5'}>
-            <Heading>
-                <Trans>Activity</Trans>
-            </Heading>
-            <ServerNotices serverId={Number(serverId)} />
-            <AuditFeed
-                data={data}
-                isLoading={isLoading}
-                isError={isError}
-                onRetry={refetch}
-                page={page}
-                onPageChange={setPage}
-            />
+            <ListPage
+                title={<Trans>Activity</Trans>}
+                count={data?.pagination.total}
+                isLoading={!data && !isError}
+                empty={{ illustration: 'log', title: t`No activity` }}
+                notices={<ServerNotices serverId={Number(serverId)} />}
+            >
+                <AuditFeed
+                    data={data}
+                    isLoading={isLoading}
+                    isError={isError}
+                    onRetry={refetch}
+                    page={page}
+                    onPageChange={setPage}
+                />
+            </ListPage>
         </div>
     )
 }

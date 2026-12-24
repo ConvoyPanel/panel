@@ -13,14 +13,10 @@ import { createLazyFileRoute } from '@tanstack/react-router'
 import { formatDayTime } from '@/lib/dates.ts'
 
 import { Card, CardContent } from '@/components/ui/Card'
-import {
-    CollectionErrorState,
-    SimpleEmptyState,
-} from '@/components/ui/EmptyStates'
+import { CollectionErrorState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import { NoticeLine, NoticeList } from '@/components/ui/Notice'
 import { PageToolbar } from '@/components/ui/PageToolbar'
-import Skeleton from '@/components/ui/Skeleton.tsx'
-import { Heading } from '@/components/ui/Typography'
 
 /**
  * The figures are the ones the status poll recorded. When it can't get new
@@ -68,7 +64,6 @@ const NodeStorages = () => {
     const { t } = useLingui()
     const {
         data: storages,
-        isLoading,
         isError,
         refetch,
     } = useStorages(undefined, { refetchInterval: STORAGE_REFRESH })
@@ -80,27 +75,19 @@ const NodeStorages = () => {
         </>
     )
 
-    // No storages on the node: the empty state is the page (Empty board).
-    if (storages?.length === 0) {
-        return (
-            <>
-                <SimpleEmptyState
-                    page
-                    illustration={'storage'}
-                    title={t`No storages`}
-                    description={t`Add a storage on this node.`}
-                    action={<CreateStorageModal />}
-                />
-                {dialogs}
-            </>
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>Storages</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Storages</Trans>}
+            count={storages?.length}
+            isLoading={!storages && !isError}
+            empty={{
+                illustration: 'storage',
+                title: t`No storages`,
+                description: t`Add a storage on this node.`,
+                action: <CreateStorageModal />,
+            }}
+            dialogs={dialogs}
+        >
             <PageToolbar
                 actions={
                     <>
@@ -113,19 +100,16 @@ const NodeStorages = () => {
                     <StaleFiguresNotice storages={storages ?? []} />
                 </NoticeList>
             </PageToolbar>
-            {dialogs}
             {isError && !storages ? (
                 <Card>
                     <CardContent>
                         <CollectionErrorState onRetry={refetch} />
                     </CardContent>
                 </Card>
-            ) : isLoading ? (
-                <Skeleton className={'rounded-tray h-40'} />
             ) : (
-                <StorageList storages={storages ?? []} />
+                <StorageList storages={storages} />
             )}
-        </>
+        </ListPage>
     )
 }
 

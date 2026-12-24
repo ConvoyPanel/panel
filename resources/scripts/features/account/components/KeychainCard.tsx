@@ -24,7 +24,6 @@ import {
     CardAction,
     CardContent,
     CardHeader,
-    CardRow,
     CardTitle,
 } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
@@ -37,7 +36,6 @@ import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -58,7 +56,7 @@ const KeychainCard = () => {
     const removingName = isolate(removing.current?.name ?? t`SSH key`)
     const { copy } = useClipboard({ successMessage: t`Copied the public key` })
 
-    const { data: keys, isLoading, isError, refetch } = useSSHKeys()
+    const { data: keys, isError, refetch } = useSSHKeys()
 
     const { mutateAsync: remove } = useMutation({
         mutationFn: (key: SSHKey) => deleteSSHKey(key.id),
@@ -151,12 +149,6 @@ const KeychainCard = () => {
                 {isError && !keys ? (
                     <CardContent>
                         <CollectionErrorState onRetry={refetch} />
-                    </CardContent>
-                ) : isLoading || !keys ? (
-                    <CardContent variant={'rows'}>
-                        <CardRow className={'min-h-12'}>
-                            <Skeleton className={'h-5 w-full'} />
-                        </CardRow>
                     </CardContent>
                 ) : (
                     <CardTable

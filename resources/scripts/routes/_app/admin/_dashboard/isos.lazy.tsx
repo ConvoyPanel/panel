@@ -30,12 +30,11 @@ import {
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
 import { SearchInput } from '@/components/ui/Input'
+import ListPage from '@/components/ui/ListPage'
 import { PageToolbar } from '@/components/ui/PageToolbar'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
-import { Heading } from '@/components/ui/Typography'
 
 export const Route = createLazyFileRoute('/_app/admin/_dashboard/isos')({
     component: IsoLibrary,
@@ -55,7 +54,7 @@ function IsoLibrary() {
         'fileName',
         'size',
     ])
-    const { data, isLoading, isError, refetch } = useISOs(
+    const { data, isError, refetch } = useISOs(
         search || undefined,
         sortToken(sorting)
     )
@@ -66,7 +65,7 @@ function IsoLibrary() {
     const refresh = () =>
         queryClient.invalidateQueries({ queryKey: isoQueries.all() })
 
-    const isos = data?.items ?? []
+    const isos = data?.items
 
     const setAdminOnly = async (iso: ISO, isAdminOnly: boolean) => {
         try {
@@ -180,26 +179,21 @@ function IsoLibrary() {
         },
     ]
 
-    // None at all, and no search narrowing them: the empty state is the page
-    // (Empty board).
-    if (!search && data && isos.length === 0) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'disc'}
-                title={t`No ISOs`}
-                description={t`Add an ISO to mount on servers.`}
-                action={<CreateISOModal />}
-            />
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>ISOs</Trans>
-            </Heading>
-
+        <ListPage
+            title={<Trans>ISOs</Trans>}
+            count={search ? undefined : isos?.length}
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'disc',
+                title: t`No ISOs`,
+                description: t`Add an ISO to mount on servers.`,
+                action: <CreateISOModal />,
+            }}
+            dialogs={
+                <EditISOModal iso={editing} onClose={() => setEditing(null)} />
+            }
+        >
             <PageToolbar actions={<CreateISOModal />}>
                 <SearchInput
                     className={'w-full sm:w-[260px]'}
@@ -215,14 +209,13 @@ function IsoLibrary() {
                         <CollectionErrorState onRetry={refetch} />
                     </CardContent>
                 </Card>
-            ) : isLoading ? (
-                <Skeleton className={'h-48 rounded-[12px]'} />
             ) : (
                 <Card>
                     <CardTable
                         stackOnPhone
                         caption={t`ISOs`}
                         rows={isos}
+                        filter={search}
                         rowKey={iso => iso.uuid}
                         columns={columns}
                         sorting={sorting}
@@ -245,8 +238,6 @@ function IsoLibrary() {
                     />
                 </Card>
             )}
-
-            <EditISOModal iso={editing} onClose={() => setEditing(null)} />
-        </>
+        </ListPage>
     )
 }

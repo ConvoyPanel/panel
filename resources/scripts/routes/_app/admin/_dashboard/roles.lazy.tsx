@@ -27,19 +27,18 @@ import { queryClient } from '@/lib/query-client.ts'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Tag } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import { CollectionErrorState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import PageToolbar from '@/components/ui/PageToolbar'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
-import { Heading } from '@/components/ui/Typography'
 
 /** Two named permissions and a count. The dialog is where the full list lives. */
 const summarize = (role: AdminRole): string => {
@@ -63,7 +62,7 @@ const summarize = (role: AdminRole): string => {
 }
 
 const Roles = () => {
-    const { data: roles, isLoading } = useAdminRoles()
+    const { data: roles, isError, refetch } = useAdminRoles()
     const { sorting, setSorting } = useUrlSort()
     const { data: currentUser } = useUser()
     const [target, setTarget] = useState<RoleDialogTarget | null>(null)
@@ -199,35 +198,29 @@ const Roles = () => {
         <RoleFormDialog target={target} close={() => setTarget(null)} />
     )
 
-    // No roles at all: the empty state is the page (Empty board). The
-    // built-in roles make this rare.
-    if (roles && roles.length === 0) {
-        return (
-            <>
-                <SimpleEmptyState
-                    page
-                    illustration={'shield'}
-                    title={t`No roles`}
-                    description={
-                        canAuthor
-                            ? t`Add a role to give an account admin access.`
-                            : undefined
-                    }
-                    action={addButton ?? undefined}
-                />
-                {dialog}
-            </>
-        )
-    }
-
+    // The built-in roles make an empty list rare.
     return (
-        <>
-            <Heading>
-                <Trans>Roles</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Roles</Trans>}
+            count={roles?.length}
+            isLoading={!roles && !isError}
+            empty={{
+                illustration: 'shield',
+                title: t`No roles`,
+                description: canAuthor
+                    ? t`Add a role to give an account admin access.`
+                    : undefined,
+                action: addButton,
+            }}
+            dialogs={dialog}
+        >
             {addButton && <PageToolbar actions={addButton} />}
-            {isLoading || !roles ? (
-                <Skeleton className={'rounded-tray h-64'} />
+            {isError && !roles ? (
+                <Card>
+                    <CardContent>
+                        <CollectionErrorState onRetry={refetch} />
+                    </CardContent>
+                </Card>
             ) : (
                 <Card>
                     <CardTable
@@ -241,8 +234,7 @@ const Roles = () => {
                     />
                 </Card>
             )}
-            {dialog}
-        </>
+        </ListPage>
     )
 }
 

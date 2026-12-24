@@ -26,10 +26,9 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
-import { Heading } from '@/components/ui/Typography'
 
 /**
  * The open group, in the address so it can be linked to. Opening one is a step in
@@ -149,32 +148,24 @@ const ImagesIndex = () => {
         </>
     )
 
-    // No groups at all: the empty state is the page (Empty board).
-    if (groups && groups.length === 0) {
-        return (
-            <>
-                <SimpleEmptyState
-                    page
-                    illustration={'disc'}
-                    title={t`No images`}
-                    description={t`Import images from the catalog or add an image group.`}
-                    action={
-                        <>
-                            <CreateImageGroupModal />
-                            {browse}
-                        </>
-                    }
-                />
-                {overlays}
-            </>
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>Images</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Images</Trans>}
+            count={groups?.length}
+            isLoading={!groups && !isError}
+            empty={{
+                illustration: 'disc',
+                title: t`No images`,
+                description: t`Import images from the catalog or add an image group.`,
+                action: (
+                    <>
+                        <CreateImageGroupModal />
+                        {browse}
+                    </>
+                ),
+            }}
+            dialogs={overlays}
+        >
             <DataTable
                 searchable
                 searchPlaceholder={t`Search images`}
@@ -217,8 +208,7 @@ const ImagesIndex = () => {
                     )
                 }}
             />
-            {overlays}
-        </>
+        </ListPage>
     )
 }
 

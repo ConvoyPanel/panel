@@ -19,7 +19,7 @@ interface Props {
 
 const SSHKeysCard = ({ userId }: Props) => {
     const { t } = useLingui()
-    const { data: keys, isLoading, isError, refetch } = useUserSSHKeys(userId)
+    const { data: keys, isError, refetch } = useUserSSHKeys(userId)
 
     const canManage = useCanManageUser(userId)
 
@@ -41,7 +41,6 @@ const SSHKeysCard = ({ userId }: Props) => {
         <CredentialCard
             title={t`SSH keys`}
             icon={IconKey}
-            isLoading={isLoading}
             isError={isError}
             onRetry={refetch}
             emptyTitle={t`No SSH keys`}

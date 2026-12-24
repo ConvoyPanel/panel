@@ -8,18 +8,13 @@ import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Card, CardContent } from '@/components/ui/Card'
-import {
-    CollectionErrorState,
-    SimpleEmptyState,
-} from '@/components/ui/EmptyStates'
-import Skeleton from '@/components/ui/Skeleton.tsx'
-import { Heading } from '@/components/ui/Typography'
+import { CollectionErrorState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 
 const StorageInventoryPage = () => {
     const { t } = useLingui()
     const {
         data: storages,
-        isLoading,
         isError,
         refetch,
     } = useQuery({
@@ -27,37 +22,28 @@ const StorageInventoryPage = () => {
         refetchInterval: STORAGE_REFRESH,
     })
 
-    // No storage on any node: the empty state is the page (Empty board).
     // Storage is added on a node, so the next step names where.
-    if (storages?.length === 0) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'storage'}
-                title={t`No storages`}
-                description={t`Add a storage on one of your nodes.`}
-            />
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>Storage</Trans>
-            </Heading>
-
+        <ListPage
+            title={<Trans>Storage</Trans>}
+            count={storages?.length}
+            isLoading={!storages && !isError}
+            empty={{
+                illustration: 'storage',
+                title: t`No storages`,
+                description: t`Add a storage on one of your nodes.`,
+            }}
+        >
             {isError && !storages ? (
                 <Card>
                     <CardContent>
                         <CollectionErrorState onRetry={refetch} />
                     </CardContent>
                 </Card>
-            ) : isLoading ? (
-                <Skeleton className={'rounded-tray h-40'} />
             ) : (
-                <StorageInventory storages={storages ?? []} />
+                <StorageInventory storages={storages} />
             )}
-        </>
+        </ListPage>
     )
 }
 

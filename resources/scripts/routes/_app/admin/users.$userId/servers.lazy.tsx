@@ -12,10 +12,9 @@ import byteSize from 'byte-size'
 
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
-import { Heading } from '@/components/ui/Typography'
 
 const format = (bytes: number) => {
     const size = byteSize(bytes, { units: 'iec', precision: 0 })
@@ -88,7 +87,7 @@ const columns: ColumnDef<Server>[] = [
 const UserServers = () => {
     const { userId } = Route.useParams()
     const numericUserId = Number(userId)
-    const { queryParams, tableProps } = useDataTable()
+    const { queryParams, tableProps, isUnfiltered } = useDataTable()
 
     // The owner filter is fixed by the route and merged over whatever the
     // toolbar contributes, the same shape the node's own servers tab uses for
@@ -104,25 +103,17 @@ const UserServers = () => {
     const { data, isPlaceholderData, isError, refetch } =
         useServers(scopedQueryParams)
 
-    const isUnfiltered =
-        !tableProps.query && tableProps.columnFilters.length === 0
-
-    // The account owns nothing: the empty state is the page (Empty board).
-    if (data && data.pagination.total === 0 && isUnfiltered) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'server'}
-                title={t`No servers`}
-            />
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>Servers</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Servers</Trans>}
+            count={
+                isUnfiltered && !isPlaceholderData
+                    ? data?.pagination.total
+                    : undefined
+            }
+            isLoading={!data && !isError}
+            empty={{ illustration: 'server', title: t`No servers` }}
+        >
             <DataTable
                 paginated
                 searchable
@@ -158,7 +149,7 @@ const UserServers = () => {
                 }}
                 {...tableProps}
             />
-        </>
+        </ListPage>
     )
 }
 

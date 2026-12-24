@@ -21,7 +21,8 @@ import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
 
 interface Props {
-    storages: NodeStorage[]
+    /** Undefined while they load. */
+    storages: NodeStorage[] | undefined
 }
 
 /**
@@ -130,7 +131,7 @@ const StorageInventory = ({ storages }: Props) => {
             <CardTable
                 stackOnPhone
                 caption={t`Storages across all nodes`}
-                rows={[...storages].sort(byFullness)}
+                rows={storages && [...storages].sort(byFullness)}
                 rowKey={storage => storage.id}
                 columns={columns}
                 sorting={sorting}

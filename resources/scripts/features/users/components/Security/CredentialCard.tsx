@@ -7,7 +7,6 @@ import {
     CardAction,
     CardContent,
     CardHeader,
-    CardRow,
     CardTitle,
 } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
@@ -16,7 +15,6 @@ import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 
 /** The credential's mark: its glyph on a neutral tile, like the node glyph. */
@@ -41,7 +39,6 @@ interface Props<T> {
      */
     labels?: string[]
     icon: TablerIcon
-    isLoading: boolean
     isError: boolean
     onRetry: () => void
     emptyTitle: string
@@ -74,7 +71,6 @@ const CredentialCard = <T,>({
     title,
     labels,
     icon,
-    isLoading,
     isError,
     onRetry,
     emptyTitle,
@@ -155,12 +151,6 @@ const CredentialCard = <T,>({
             {isError && !items ? (
                 <CardContent>
                     <CollectionErrorState onRetry={onRetry} />
-                </CardContent>
-            ) : isLoading || !items ? (
-                <CardContent variant={'rows'}>
-                    <CardRow className={'min-h-12'}>
-                        <Skeleton className={'h-5 w-full'} />
-                    </CardRow>
                 </CardContent>
             ) : (
                 <CardTable

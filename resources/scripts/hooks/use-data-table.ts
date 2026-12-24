@@ -67,6 +67,7 @@ export const initialTableParams = ({
  *  - `queryParams` — a `QueryBuilderParams` object to feed the page's own query
  *    hook (page, perPage, `filter[*]` search + per-column filters, sort).
  *  - `tableProps` — the controllable state bundle to spread into `<DataTable>`.
+ *  - `isUnfiltered` — for `ListPage`: a count of 0 then means there are none.
  *
  * Changing search / perPage / sort / filters resets to page 1. The selection
  * holds until the search or a filter changes which rows there are.
@@ -209,7 +210,10 @@ const useDataTable = ({
         setColumnVisibility,
     }
 
-    return { queryParams, tableProps }
+    /** Neither what is typed nor what was last asked for narrows the list. */
+    const isUnfiltered = !query && !debouncedQuery && columnFilters.length === 0
+
+    return { queryParams, tableProps, isUnfiltered }
 }
 
 export default useDataTable

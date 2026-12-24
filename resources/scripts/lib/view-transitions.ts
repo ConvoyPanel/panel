@@ -3,6 +3,8 @@ import { AnyRouter } from '@tanstack/react-router'
 
 import { overlayState } from '@/lib/overlays.ts'
 
+import useSidebarStore from '@/components/ui/Navigation/Sidebar/use-sidebar-store.ts'
+
 /*
  * View transitions (the CSS half is at the end of app.css).
  *
@@ -12,36 +14,33 @@ import { overlayState } from '@/lib/overlays.ts'
  * two elements sharing a `view-transition-name` cancel the whole transition,
  * and picking the elements at the last moment is what guarantees one of each.
  *
+ * The window itself is not part of a route change. Only the page being left
+ * is a picture, held where it was scrolled to, and it goes away over the new
+ * page, which is live from the start. So the sidebar takes clicks while a page
+ * comes in, and nothing in it is drawn twice.
+ *
  * Route changes:
- * - `slide-fwd` / `slide-back`: both pages are links in the sidebar that is on
- *   screen. The page column follows the direction the highlight travels.
  * - `expand`: the link that was clicked is the first link of a table row. The
  *   row grows into the page it opens.
  * - `collapse`: the page being left is the one a row of the new page opens.
  *   The page shrinks back into that row.
- * - `tab`: both pages are tabs of the tab bar that is on screen. Only what is
- *   under the bar changes; the bar, the heading and the sidebar hold still.
- * - `rise`: everything else.
+ * - `fade`: everything else. The old page fades out and the new one in, in
+ *   place. When both are tabs of the tab bar that is on screen, only what is
+ *   under the bar does.
  *
  * A back or forward swipe gets none of them: the browser has already slid the
  * other page in (see `installRouteTransitions`).
  *
- * `rows` and `theme` are started by `startViewTransition` below.
+ * `rows`, `rows-fade` and `theme` are started by `startViewTransition` below.
  *
  * Neither rows nor a page moves while a dialog, sheet, drawer or menu is on
- * screen, its closing included: the named elements are painted above the
- * snapshot that holds the popup, so they would cover it. A page then just
- * replaces the other one, and rows wait for the popup (`use-row-transition`).
+ * screen, its closing included: the named elements are painted above the rest
+ * of the page, so they would cover it. A page then just replaces the other
+ * one, and rows wait for the popup (`use-row-transition`).
  */
 
-export type RouteTransition =
-    | 'slide-fwd'
-    | 'slide-back'
-    | 'rise'
-    | 'expand'
-    | 'collapse'
-    | 'tab'
-export type StateTransition = 'rows' | 'theme'
+export type RouteTransition = 'fade' | 'expand' | 'collapse'
+export type StateTransition = 'rows' | 'rows-fade' | 'theme'
 
 /**
  * How long a route change may wait for the new page's first queries before it
@@ -59,6 +58,9 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const touchScreen = window.matchMedia('(pointer: coarse)')
 
 let active: ViewTransition | null = null
+// The browser is taking the pictures: nothing is painted, and every click goes
+// to <html>, wherever it lands.
+let holding = false
 let activeCleanup: (() => void) | null = null
 // The page a running route transition is opening.
 let activeRoute: string | null = null
@@ -83,8 +85,26 @@ const finishActive = () => {
     active = null
     activeCleanup = null
     activeRoute = null
+    holding = false
     clearNames()
     delete root.dataset.vt
+}
+
+/**
+ * The sidebar's highlight is on its way when a page change starts. Its clock
+ * runs on while nothing is painted, so without this it would skip ahead.
+ */
+const holdHighlight = () => {
+    const moves = document
+        .getAnimations()
+        .filter(
+            ({ effect }) =>
+                effect instanceof KeyframeEffect &&
+                effect.target?.matches('[data-nav-highlight]')
+        )
+    moves.forEach(move => move.pause())
+
+    return () => moves.forEach(move => move.play())
 }
 
 const run = (
@@ -97,6 +117,13 @@ const run = (
     const transition = document.startViewTransition(update)
     active = transition
     activeCleanup = cleanup ?? null
+    holding = true
+
+    const release = holdHighlight()
+    const shown = () => {
+        release()
+        if (active === transition) holding = false
+    }
 
     const done = () => {
         // A newer transition has already cleaned up after this one.
@@ -104,7 +131,7 @@ const run = (
     }
     transition.finished.then(done, done)
     // `ready` rejects when the transition is skipped. The update still ran.
-    transition.ready.catch(() => {})
+    transition.ready.then(shown, shown)
 
     return transition
 }
@@ -129,7 +156,7 @@ export const startViewTransition = (
 ) => {
     if (!canStartViewTransition()) return null
     // A theme change names nothing, so the menu it was picked in is part of it.
-    if (kind === 'rows' && overlayState() !== 'none') return null
+    if (kind !== 'theme' && overlayState() !== 'none') return null
 
     return run(kind, update, cleanup)
 }
@@ -168,49 +195,36 @@ const isWithin = (path: string, base: string) =>
 const name = (element: Element | null | undefined, value: string) =>
     element?.setAttribute('data-vt-name', value)
 
-/** The sidebar's active slab, if exactly one is on screen. */
-const nameHighlight = () => {
-    const highlights = [
-        ...document.querySelectorAll('[data-nav-highlight]'),
-    ].filter(isVisible)
+/** Brings in what a page change put on screen, after the old page's picture. */
+const fadeIn = (element: Element | null, delay = 50) =>
+    element?.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 100,
+        delay,
+        easing: 'ease-out',
+        fill: 'backwards',
+    })
 
-    if (highlights.length === 1) name(highlights[0], 'nav-highlight')
+interface MenuLink {
+    path: string
+    box: DOMRect
 }
 
-/**
- * Which way the sidebar highlight will travel, when the page being left and
- * the page being opened are both links of the sidebar on screen. A page
- * belongs to the link with the longest path it sits under.
- */
-const slideDirection = (from: string, to: string): RouteTransition | null => {
-    const paths = [
-        ...document.querySelectorAll<HTMLAnchorElement>(
-            '[data-main-nav] a[href]'
-        ),
-    ]
+const menuLinks = (): MenuLink[] =>
+    [...document.querySelectorAll<HTMLAnchorElement>('[data-main-nav] a[href]')]
         .filter(isVisible)
-        .map(pathOf)
+        .map(link => ({
+            path: pathOf(link),
+            box: link.getBoundingClientRect(),
+        }))
 
-    const indexOf = (page: string) => {
-        let best = -1
-        paths.forEach((path, index) => {
-            const matches =
-                path === page || (path !== '/' && page.startsWith(`${path}/`))
-            if (matches && (best < 0 || path.length > paths[best].length)) {
-                best = index
-            }
-        })
-
-        return best
-    }
-
-    const source = indexOf(from)
-    const target = indexOf(to)
-
-    if (source < 0 || target < 0 || source === target) return null
-
-    return target > source ? 'slide-fwd' : 'slide-back'
-}
+const linkAt = (links: MenuLink[], { clientX, clientY }: MouseEvent) =>
+    links.find(
+        ({ box }) =>
+            clientX >= box.left &&
+            clientX < box.right &&
+            clientY >= box.top &&
+            clientY < box.bottom
+    )
 
 /**
  * The panel under a bar of tabs that are links (`data-vt-tab-panel`), when the
@@ -260,6 +274,14 @@ const expandSource = (click: RowClick, to: string) =>
         ? click.row
         : null
 
+/** Marks the clicked row at once: its page may take a moment to load. */
+const markOpening = (row: Element | null) => {
+    document
+        .querySelectorAll('[data-row-opening]')
+        .forEach(marked => marked.removeAttribute('data-row-opening'))
+    row?.setAttribute('data-row-opening', '')
+}
+
 /** The row of the new page that opens the page being left, if it is in view. */
 const collapseTarget = (from: string) => {
     const rows = document.querySelector('main')?.querySelectorAll(ROW_SELECTOR)
@@ -275,6 +297,16 @@ const collapseTarget = (from: string) => {
     }
 
     return null
+}
+
+/** The collapsed sidebar is over the page, or a click on it is opening it. */
+const isRailOpen = () => {
+    const { collapsed, railHovered } = useSidebarStore.getState()
+
+    return (
+        collapsed &&
+        (railHovered || !!document.querySelector('[data-main-nav]:hover'))
+    )
 }
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -319,6 +351,8 @@ export const installRouteTransitions = (
     queryClient: QueryClient
 ) => {
     let clicked: RowClick | null = null
+    // The sidebar as it was when the running page change started.
+    let menu: MenuLink[] = []
 
     router.history.subscribe(({ action }: { action: { type: string } }) => {
         if (action.type === 'PUSH' || action.type === 'REPLACE') swiped = false
@@ -327,6 +361,13 @@ export const installRouteTransitions = (
     document.addEventListener(
         'click',
         event => {
+            if (holding && event.target === root) {
+                const link = linkAt(menu, event)
+                const go = () => void router.navigate({ to: link?.path })
+                if (link) active?.ready.then(go, go)
+                return
+            }
+
             // A click that opens the link somewhere else navigates nothing here.
             const opensHere =
                 event.button === 0 &&
@@ -341,10 +382,14 @@ export const installRouteTransitions = (
     )
 
     router.subscribe('onBeforeLoad', event => {
-        if (event.pathChanged) leaving = true
+        if (!event.pathChanged) return
+
+        leaving = true
+        markOpening(clicked && expandSource(clicked, event.toLocation.pathname))
     })
     router.subscribe('onResolved', () => {
         leaving = false
+        markOpening(null)
     })
 
     router.startViewTransition = commit => {
@@ -391,34 +436,50 @@ export const installRouteTransitions = (
 
         finishActive()
 
+        // The collapsed sidebar is open over the page. A picture of the page
+        // would cover it, so the new page only fades in.
+        if (isRailOpen()) {
+            queueMicrotask(async () => {
+                await commit()
+                fadeIn(document.querySelector('main'), 0)
+            })
+            return
+        }
+
+        menu = menuLinks()
+
         const panel = tabPanel(from, to)
         if (panel) {
             name(panel, 'page')
-            run('tab', async () => {
+            run('fade', async () => {
                 await commit()
                 await settled(queryClient)
+                clearNames()
+                fadeIn(panel)
             })
             activeRoute = to
             return
         }
 
         const source = click ? expandSource(click, to) : null
-        const kind = source ? 'expand' : (slideDirection(from, to) ?? 'rise')
 
+        name(document.querySelector('[data-vt-column]'), 'column')
         name(source ?? document.querySelector('main'), 'page')
-        nameHighlight()
 
-        run(kind, async () => {
+        run(source ? 'expand' : 'fade', async () => {
             await commit()
             await settled(queryClient)
 
             clearNames()
 
+            const main = document.querySelector('main')
             const target = source ? null : collapseTarget(from)
-            if (target) root.dataset.vt = 'collapse'
 
-            name(target ?? document.querySelector('main'), 'page')
-            nameHighlight()
+            if (source) name(main, 'page')
+            else if (target) {
+                root.dataset.vt = 'collapse'
+                name(target, 'page')
+            } else fadeIn(main)
         })
         activeRoute = to
     }

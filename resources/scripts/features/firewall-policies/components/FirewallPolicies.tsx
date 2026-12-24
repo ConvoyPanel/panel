@@ -6,12 +6,9 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
-import {
-    CollectionErrorState,
-    SimpleEmptyState,
-} from '@/components/ui/EmptyStates'
+import { CollectionErrorState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import PageToolbar from '@/components/ui/PageToolbar'
-import Skeleton from '@/components/ui/Skeleton.tsx'
 
 import { useFirewallPolicies } from '../api.ts'
 import FirewallOffNotice from './FirewallOffNotice.tsx'
@@ -27,7 +24,7 @@ import FirewallPolicyTable from './FirewallPolicyTable.tsx'
 const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
     const { t } = useLingui()
     const { data: node } = useNode(nodeId ?? null)
-    const { data, isLoading, isError, refetch } = useFirewallPolicies(nodeId)
+    const { data, isError, refetch } = useFirewallPolicies(nodeId)
     const [target, setTarget] = useState<FirewallPolicyDialogTarget | null>(
         null
     )
@@ -52,26 +49,20 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
         <FirewallPolicyDialog target={target} close={() => setTarget(null)} />
     )
 
-    if (policies && policies.length === 0) {
-        return (
-            <>
-                <SimpleEmptyState
-                    illustration='shield'
-                    title={t`No firewall policies`}
-                    description={
-                        nodeId
-                            ? t`Add firewall rules to every server on this node that customers can’t remove.`
-                            : t`Add firewall rules to servers that customers can’t remove.`
-                    }
-                    action={addButton}
-                />
-                {dialog}
-            </>
-        )
-    }
-
     return (
-        <>
+        <ListPage
+            count={policies?.length}
+            isLoading={!policies && !isError}
+            empty={{
+                illustration: 'shield',
+                title: t`No firewall policies`,
+                description: nodeId
+                    ? t`Add firewall rules to every server on this node that customers can’t remove.`
+                    : t`Add firewall rules to servers that customers can’t remove.`,
+                action: addButton,
+            }}
+            dialogs={dialog}
+        >
             <PageToolbar actions={addButton}>
                 {data && data.unenforced.length > 0 && (
                     <FirewallOffNotice clusters={data.unenforced} />
@@ -83,8 +74,6 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
                         <CollectionErrorState onRetry={refetch} />
                     </CardContent>
                 </Card>
-            ) : isLoading || !policies ? (
-                <Skeleton className='rounded-tray h-48' />
             ) : (
                 <Card>
                     <FirewallPolicyTable
@@ -98,8 +87,7 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
                     />
                 </Card>
             )}
-            {dialog}
-        </>
+        </ListPage>
     )
 }
 

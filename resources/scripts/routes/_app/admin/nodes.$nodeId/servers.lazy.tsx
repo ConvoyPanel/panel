@@ -12,10 +12,9 @@ import { ColumnDef } from '@tanstack/react-table'
 
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
-import { Heading } from '@/components/ui/Typography'
 
 const ServerName = ({ server }: { server: Server }) => (
     <span className='flex min-w-0 items-center gap-2.5'>
@@ -76,7 +75,7 @@ const columns: ColumnDef<Server>[] = [
 
 const NodeServers = () => {
     const { nodeId } = Route.useParams()
-    const { queryParams, tableProps } = useDataTable()
+    const { queryParams, tableProps, isUnfiltered } = useDataTable()
     const scopedQueryParams: ServerQueryParams = {
         ...queryParams,
         filters: {
@@ -87,27 +86,22 @@ const NodeServers = () => {
     const { data, isPlaceholderData, isError, refetch } =
         useServers(scopedQueryParams)
 
-    const isUnfiltered =
-        !tableProps.query && tableProps.columnFilters.length === 0
-
-    // No servers on the node: the empty state is the page (Empty board).
-    if (data && data.pagination.total === 0 && isUnfiltered) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'server'}
-                title={t`No servers`}
-                description={t`Create a server on this node.`}
-                action={<NewServerButton />}
-            />
-        )
-    }
-
     return (
-        <>
-            <Heading>
-                <Trans>Servers</Trans>
-            </Heading>
+        <ListPage
+            title={<Trans>Servers</Trans>}
+            count={
+                isUnfiltered && !isPlaceholderData
+                    ? data?.pagination.total
+                    : undefined
+            }
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'server',
+                title: t`No servers`,
+                description: t`Create a server on this node.`,
+                action: <NewServerButton />,
+            }}
+        >
             <DataTable
                 paginated
                 searchable
@@ -154,7 +148,7 @@ const NodeServers = () => {
                 }}
                 {...tableProps}
             />
-        </>
+        </ListPage>
     )
 }
 

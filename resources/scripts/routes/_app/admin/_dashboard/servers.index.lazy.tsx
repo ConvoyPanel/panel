@@ -45,7 +45,7 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
-import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import ListPage from '@/components/ui/ListPage'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
 import TagList from '@/components/ui/TagList.tsx'
@@ -55,7 +55,6 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
-import { Heading } from '@/components/ui/Typography'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
 /**
@@ -359,15 +358,17 @@ const withIds = (params: QueryBuilderParams): ServerQueryParams => {
 }
 
 const ServersIndex = () => {
-    const { queryParams: tableParams, tableProps } = useDataTable({
+    const {
+        queryParams: tableParams,
+        tableProps,
+        isUnfiltered,
+    } = useDataTable({
         urlFilters: ['status', 'tags', 'node', 'owner'],
     })
     const queryParams = withIds(tableParams)
     const { data, isPlaceholderData, isError, refetch } =
         useServers(queryParams)
     const totals = useStatusCounts(listRefetchInterval(data))
-    const isUnfiltered =
-        !tableProps.query && tableProps.columnFilters.length === 0
     const pickedStatus = tableProps.columnFilters.find(
         ({ id }) => id === 'status'
     )?.value
@@ -431,30 +432,40 @@ const ServersIndex = () => {
     // so a new one would remount an open row menu and close it.
     const tableColumns = useMemo(() => columns(renderActions), [renderActions])
 
-    // No servers at all: the empty state is the page, with no title over it
-    // (Empty board).
-    if (data && data.pagination.total === 0 && isUnfiltered) {
-        return (
-            <SimpleEmptyState
-                page
-                illustration={'server'}
-                title={t`No servers`}
-                description={t`Create a server on one of your nodes, or import a VM already on one.`}
-                action={
+    return (
+        <ListPage
+            title={<Trans>Servers</Trans>}
+            count={
+                isUnfiltered && !isPlaceholderData
+                    ? data?.pagination.total
+                    : undefined
+            }
+            isLoading={!data && !isError}
+            empty={{
+                illustration: 'server',
+                title: t`No servers`,
+                description: t`Create a server on one of your nodes, or import a VM already on one.`,
+                action: (
                     <>
                         <ImportServerButton />
                         <NewServerButton />
                     </>
-                }
-            />
-        )
-    }
-
-    return (
-        <>
-            <Heading>
-                <Trans>Servers</Trans>
-            </Heading>
+                ),
+            }}
+            dialogs={
+                <>
+                    {dialog}
+                    {suspendDialog}
+                    {migrating && (
+                        <MigrateServerModal
+                            server={migrating}
+                            open={isMigrateOpen}
+                            onOpenChange={setMigrateOpen}
+                        />
+                    )}
+                </>
+            }
+        >
             <DataTable
                 paginated
                 searchable
@@ -591,16 +602,7 @@ const ServersIndex = () => {
                 }}
                 {...tableProps}
             />
-            {dialog}
-            {suspendDialog}
-            {migrating && (
-                <MigrateServerModal
-                    server={migrating}
-                    open={isMigrateOpen}
-                    onOpenChange={setMigrateOpen}
-                />
-            )}
-        </>
+        </ListPage>
     )
 }
 
