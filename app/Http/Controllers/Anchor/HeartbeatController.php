@@ -10,13 +10,18 @@ use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\ClusterCaService;
+use App\Services\Anchor\GuestNetworkSettings;
 use App\Services\Anchor\PanelIdentity;
 use Illuminate\Validation\ValidationException;
 
 class HeartbeatController
 {
-    public function __invoke(HeartbeatRequest $request, ClusterCaService $clusterCa, PanelIdentity $identity)
-    {
+    public function __invoke(
+        HeartbeatRequest $request,
+        ClusterCaService $clusterCa,
+        GuestNetworkSettings $guests,
+        PanelIdentity $identity,
+    ) {
         /** @var Node|Relay $installation */
         $installation = $request->attributes->get('anchor');
 
@@ -40,6 +45,13 @@ class HeartbeatController
                     'message' => (string) $request->input('config.error.message'),
                 ] : null,
             ] : []),
+            // Left out until the panel has sent some, and after a new install.
+            'guest_networks' => $request->filled('guest_networks') ? [
+                'revision' => $request->input('guest_networks.revision'),
+                'refused' => $request->input('guest_networks.refused', []),
+                'allowed' => $request->input('guest_networks.allowed', []),
+                'error' => $request->input('guest_networks.error'),
+            ] : null,
             // An Anchor that doesn't send a key has none pinned. One that
             // couldn't check the panel's connection this time leaves out
             // panel_tls, and the last report stands.
@@ -68,10 +80,13 @@ class HeartbeatController
                 $request->filled('proxmox_ca') ? trim($request->string('proxmox_ca')->toString())."\n" : null,
             );
 
+        $guestNetworks = $installation instanceof Node ? $guests->for($installation) : null;
+
         // The reply is how settings reach an installation: the panel is where
         // they are edited, and a build that predates this ignores the body.
         return response()->json([
             'config' => $installation->anchorConfigPayload(),
+            ...($guestNetworks !== null ? ['guest_networks' => $guestNetworks] : []),
             ...($sendCa ? ['send_proxmox_ca' => true] : []),
             // Signed with the rest of the reply. Carries the certificates the
             // key vouches for and, to an installation on the old key, a

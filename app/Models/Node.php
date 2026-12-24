@@ -73,6 +73,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property array<string, mixed>|null $agent_reported_facts
  * @property string|null $agent_config_revision
  * @property array{revision: string, message: string}|null $agent_config_error
+ * @property array{revision: ?string, refused: list<array{bridge: string, reason: string}>, allowed: list<array{bridge: string, address: string}>, error: ?string}|null $agent_guest_networks What the agent says about the blocks it was sent.
  * @property string|null $pve_version
  * @property string|null $pve_update_version The newer Proxmox VE its repositories offer.
  * @property string|null $pve_kernel_update_version The newer kernel they offer.
@@ -166,6 +167,7 @@ class Node extends Model
             'tags' => 'array',
             'agent_reported_facts' => 'array',
             'agent_config_error' => 'array',
+            'agent_guest_networks' => 'array',
             'agent_panel_tls_mode' => PanelTlsMode::class,
             'memory' => 'integer',
             'is_accepting_servers' => 'boolean',
@@ -488,6 +490,7 @@ class Node extends Model
                 'agent_config_revision' => $payload['config_revision'],
                 'agent_config_error' => $payload['config_error'] ?? null,
             ] : []),
+            ...(array_key_exists('guest_networks', $payload) ? ['agent_guest_networks' => $payload['guest_networks']] : []),
             ...(array_key_exists('panel_key', $payload) ? ['agent_panel_key' => $payload['panel_key']] : []),
             ...(array_key_exists('panel_tls_mode', $payload) ? [
                 'agent_panel_tls_mode' => $payload['panel_tls_mode'],
