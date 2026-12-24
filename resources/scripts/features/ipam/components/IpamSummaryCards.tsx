@@ -61,8 +61,10 @@ const Tile = ({
  */
 const IpamSummaryCards = () => {
     const { t, i18n } = useLingui()
-    const { data: summary } = useIpamSummary()
+    const { data: summary, isError } = useIpamSummary()
     const view = summary ? addressCapacity(summary.capacity) : null
+    // The page below says what went wrong and offers to try again.
+    const missing = isError ? '—' : undefined
     const usable = i18n.number(view?.usable ?? 0)
     const ungenerated = i18n.number(view?.ungenerated ?? 0)
     const fullestBlock = summary?.fullestBlock?.label
@@ -82,7 +84,7 @@ const IpamSummaryCards = () => {
             >
                 <Tile
                     label={t`Addresses in use`}
-                    value={view ? i18n.number(view.inUse) : undefined}
+                    value={view ? i18n.number(view.inUse) : missing}
                     aside={
                         view?.usable !== null && view?.usable !== undefined
                             ? t`of ${usable}`
@@ -99,7 +101,7 @@ const IpamSummaryCards = () => {
                 />
                 <Tile
                     label={t`Free addresses`}
-                    value={view ? i18n.number(view.free) : undefined}
+                    value={view ? i18n.number(view.free) : missing}
                     aside={
                         view && view.free === 0 && view.ungenerated > 0
                             ? t`${ungenerated} not generated`
@@ -108,7 +110,7 @@ const IpamSummaryCards = () => {
                 />
                 <Tile
                     label={t`Blocks over 90%`}
-                    value={summary?.blocksNearlyFull}
+                    value={summary?.blocksNearlyFull ?? missing}
                     aside={
                         summary?.fullestBlock && (
                             <Link
