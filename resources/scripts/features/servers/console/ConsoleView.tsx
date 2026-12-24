@@ -110,8 +110,9 @@ const typeText = async (
     }
 }
 
-const quietButton =
-    'shrink-0 border-white/15 bg-transparent text-zinc-200 hover:bg-zinc-800 hover:text-white'
+/** The one action on the black stage. The page is dark whatever the theme is. */
+const stageButton =
+    'shrink-0 bg-zinc-100 text-zinc-950 shadow-none hover:bg-white hover:text-zinc-950'
 
 const ConsoleView = ({
     serverUuid,
@@ -516,7 +517,7 @@ const Notice = ({
                 action: server?.permissions.includes('power.start') && (
                     <Button
                         variant='outline'
-                        className={quietButton}
+                        className={stageButton}
                         loading={isSending}
                         icon={<IconPlayerPlay />}
                         onClick={() => send('start')}
@@ -546,7 +547,7 @@ const Notice = ({
                 action: !display.restartRequired && (
                     <Button
                         variant='outline'
-                        className={quietButton}
+                        className={stageButton}
                         loading={isEnabling}
                         icon={<IconDeviceDesktop />}
                         onClick={() => enableDisplay()}
@@ -566,7 +567,7 @@ const Notice = ({
             action: (
                 <Button
                     variant='outline'
-                    className={quietButton}
+                    className={stageButton}
                     onClick={onRetry}
                 >
                     <IconRefresh />
