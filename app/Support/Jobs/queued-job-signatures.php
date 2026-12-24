@@ -274,5 +274,6 @@ return [
     ],
     'App\\Jobs\\Webhooks\\SendBatchWebhooksJob' => [
         ['name' => 'auditLogIds', 'type' => 'array', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'recordedAt', 'type' => '?string', 'optional' => true, 'promoted' => false, 'variadic' => false],
     ],
 ];

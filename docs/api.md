@@ -460,9 +460,9 @@ them.
 
 ```json
 {
-  "id": "9a1c0e4e-8d0c-4b8e-9d55-0f3c2b1a7e21",
+  "id": "019aa665-f500-7c3e-9d55-0f3c2b1a7e21",
   "event": "server.ready",
-  "occurred_at": "2026-11-21T12:00:00Z",
+  "occurred_at": "2026-11-21T12:00:00.125+00:00",
   "data": {
     "server": { "id": 12, "uuid": "…", "external_id": "whmcs-42", "name": "web-1", "lifecycle": "ready", "…": "…" },
     "user": { "id": 7, "uuid": "…", "external_id": "client-9", "name": "Wanda Weber", "email": "wanda@example.com" },
@@ -534,8 +534,8 @@ attempts it took, the last response and, in `next_attempt_at`, when it's tried a
 `POST /api/application/v1/webhooks/{webhook}/deliveries/{delivery}/redeliver`. Disabling a webhook also stops the retries
 that are waiting.
 
-The panel sends at most two deliveries to a webhook at the same time, and doesn't keep them in order: sort by
-`occurred_at` if the order matters. After three failed attempts in a row, the webhook's `failing_since` is set and the
+The panel sends at most two deliveries to a webhook at the same time, and doesn't keep them in order. If the order
+matters, go by `occurred_at`, which has milliseconds, and by `id` for two of the same time. After three failed attempts in a row, the webhook's `failing_since` is set and the
 dashboard says so. The panel never disables a webhook itself.
 
 To check that your endpoint works, send a `webhook.ping` with `POST /api/application/v1/webhooks/{webhook}/test`.

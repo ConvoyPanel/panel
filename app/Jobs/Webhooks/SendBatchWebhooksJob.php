@@ -4,6 +4,7 @@ namespace App\Jobs\Webhooks;
 
 use App\Models\AuditLog;
 use App\Services\Webhooks\WebhookDispatcher;
+use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -24,17 +25,28 @@ class SendBatchWebhooksJob implements ShouldQueue
     public int $timeout = 280;
 
     /**
+     * When the entries were recorded. Not promoted, so a payload queued before this existed reads
+     * null rather than an uninitialized property (see QueuedJobSignatures).
+     */
+    protected ?string $recordedAt = null;
+
+    /**
      * @param  list<int>  $auditLogIds
      */
-    public function __construct(protected array $auditLogIds) {}
+    public function __construct(protected array $auditLogIds, ?string $recordedAt = null)
+    {
+        $this->recordedAt = $recordedAt;
+    }
 
     public function handle(WebhookDispatcher $webhooks): void
     {
+        $at = $this->recordedAt === null ? null : CarbonImmutable::parse($this->recordedAt);
+
         AuditLog::query()
             ->whereKey($this->auditLogIds)
             ->with(['actor', 'subject'])
             ->orderBy('id')
             ->get()
-            ->each(fn (AuditLog $log) => $webhooks->auditRecorded($log));
+            ->each(fn (AuditLog $log) => $webhooks->batchedAuditRecorded($log, $at));
     }
 }

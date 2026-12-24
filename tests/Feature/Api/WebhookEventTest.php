@@ -22,6 +22,7 @@ use App\Services\Servers\ServerBandwidthNotifier;
 use App\Services\Servers\ServerSuspensionService;
 use App\Services\Users\UserSuspensionService;
 use App\Support\Webhooks\WebhookEvents;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /*
@@ -246,6 +247,24 @@ it('follows a server from its creation to its deletion', function () {
         ->and($deliveries[2]->payload['data'])
         ->server->external_id->toBe('service-8')
         ->user->external_id->toBe('client-9');
+});
+
+it('says when an event happened to the millisecond, with IDs that sort the same way', function () {
+    listenTo('server.updated');
+
+    foreach (['12:00:00.900', '12:00:01.001', '12:00:01.001', '12:00:01.002'] as $i => $time) {
+        Carbon::setTestNow("2026-11-21 {$time}");
+        $this->server->update(['name' => "web-{$i}"]);
+    }
+
+    $payloads = WebhookDelivery::query()->orderBy('id')->get()->map->payload;
+
+    expect($payloads->pluck('occurred_at')->all())->toBe([
+        '2026-11-21T12:00:00.900+00:00', '2026-11-21T12:00:01.001+00:00',
+        '2026-11-21T12:00:01.001+00:00', '2026-11-21T12:00:01.002+00:00',
+    ])
+        ->and($payloads->sortBy('id')->pluck('data.server.name')->all())->toBe(['web-0', 'web-1', 'web-2', 'web-3'])
+        ->and(WebhookDelivery::query()->orderBy('id')->pluck('uuid')->all())->toBe($payloads->pluck('id')->all());
 });
 
 it('sends nothing for a change that was rolled back', function () {

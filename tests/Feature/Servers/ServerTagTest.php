@@ -11,6 +11,7 @@ use App\Models\FirewallPolicy;
 use App\Models\Server;
 use App\Models\Webhook;
 use App\Services\Servers\ServerTagService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -210,6 +211,24 @@ describe('several servers', function () {
         });
         expect($webhook->deliveries()->count())->toBe(3)
             ->and($webhook->deliveries()->first()->payload['data']['subject']['type'])->toBe('server');
+    });
+
+    it('tells webhooks which servers were updated, and when', function () {
+        $webhook = Webhook::create(['url' => 'https://hooks.example.com', 'secret' => 'whsec_test', 'events' => ['server.updated']]);
+        $untouched = sibling(['tags' => ['nomail']]);
+        CarbonImmutable::setTestNow('2026-12-24 15:52:37.250');
+
+        $this->actingAs(admin())
+            ->patchJson('/api/admin/servers/tags', ['servers' => [$this->server->uuid, $untouched->uuid], 'add' => ['nomail']])
+            ->assertNoContent();
+        // The queue took a moment to get to it.
+        CarbonImmutable::setTestNow('2026-12-24 15:52:40');
+        Queue::assertPushed(SendBatchWebhooksJob::class, fn (SendBatchWebhooksJob $job) => app()->call([$job, 'handle']) === null);
+
+        expect($webhook->deliveries()->sole()->payload)
+            ->occurred_at->toBe('2026-12-24T15:52:37.250+00:00')
+            ->data->server->id->toBe($this->server->id)
+            ->data->changed->toBe(['tags']);
     });
 
     it('changes nothing when one of the servers is gone', function () {

@@ -15,11 +15,14 @@ use App\Models\Server;
 use App\Models\User;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
+use App\Providers\WebhookServiceProvider;
 use App\Support\Webhooks\WebhookEvents;
+use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * Turns an event into one queued delivery per webhook subscribed to it.
@@ -32,27 +35,29 @@ class WebhookDispatcher
 {
     /**
      * @param  array<string, mixed>  $data
+     * @param  ?CarbonInterface  $at  when it happened, if not now
      * @return Collection<int, WebhookDelivery>
      */
-    public function dispatch(string $event, array $data, ?Webhook $only = null): Collection
+    public function dispatch(string $event, array $data, ?Webhook $only = null, ?CarbonInterface $at = null): Collection
     {
         $webhooks = $only !== null ? collect([$only]) : $this->subscribers($event);
+        $at ??= now();
 
-        return $webhooks->map(function (Webhook $webhook) use ($event, $data, $only) {
-            $delivery = $webhook->deliveries()->create([
+        return $webhooks->map(function (Webhook $webhook) use ($event, $data, $only, $at) {
+            // The ID starts with the time, so that events of the same millisecond have an order too.
+            $id = (string) Str::uuid7($at);
+
+            $delivery = $webhook->deliveries()->make([
                 'event' => $event,
-                'payload' => [],
+                'payload' => [
+                    'id' => $id,
+                    'event' => $event,
+                    'occurred_at' => $at->copy()->utc()->format('Y-m-d\TH:i:s.vP'),
+                    'data' => $data,
+                ],
                 'status' => WebhookDeliveryStatus::PENDING,
             ]);
-
-            // Written after the row exists so the body carries the delivery's own id, the one
-            // a receiver de-duplicates on.
-            $delivery->update(['payload' => [
-                'id' => $delivery->uuid,
-                'event' => $event,
-                'occurred_at' => now()->toIso8601ZuluString(),
-                'data' => $data,
-            ]]);
+            $delivery->forceFill(['uuid' => $id])->save();
 
             // One webhook in particular is a test somebody asked for.
             $job = new DeliverWebhookJob($delivery);
@@ -67,20 +72,20 @@ class WebhookDispatcher
      *
      * @param  array<string, mixed>  $details
      */
-    public function notify(WebhookEvent $event, Server|Node $about, array $details = []): void
+    public function notify(WebhookEvent $event, Server|Node $about, array $details = [], ?CarbonInterface $at = null): void
     {
         if ($this->subscribers($event->value)->isEmpty()) {
             return;
         }
 
-        $this->dispatch($event->value, [...self::about($about), ...$details]);
+        $this->dispatch($event->value, [...self::about($about), ...$details], at: $at);
     }
 
     /**
      * An audit entry, as the audit API shows it to an administrator, and the server or the account
      * it's about.
      */
-    public function auditRecorded(AuditLog $log): void
+    public function auditRecorded(AuditLog $log, ?CarbonInterface $at = null): void
     {
         if ($this->subscribers($log->event->value)->isNotEmpty()) {
             $subject = $log->subject;
@@ -88,7 +93,7 @@ class WebhookDispatcher
             $this->dispatch($log->event->value, [
                 ...AuditLogData::forStaff($log)->toArray(),
                 ...($subject instanceof Server || $subject instanceof User ? self::about($subject) : []),
-            ]);
+            ], at: $at);
         }
 
         $this->announce($log);
@@ -137,9 +142,38 @@ class WebhookDispatcher
      */
     public function auditBatchRecorded(AuditEvent $event, Closure $ids): void
     {
-        if ($this->subscribers($event->value)->isNotEmpty()) {
-            SendBatchWebhooksJob::dispatch($ids())->afterCommit();
+        $common = self::commonEventOfBatch($event);
+
+        if ($this->subscribers($event->value)->isNotEmpty()
+            || ($common !== null && $this->subscribers($common[0]->value)->isNotEmpty())) {
+            SendBatchWebhooksJob::dispatch($ids(), now()->toIso8601ZuluString('microsecond'))->afterCommit();
         }
+    }
+
+    /** One entry of {@see auditBatchRecorded()}. */
+    public function batchedAuditRecorded(AuditLog $log, ?CarbonInterface $at): void
+    {
+        $this->auditRecorded($log, $at);
+
+        $common = self::commonEventOfBatch($log->event);
+
+        if ($common !== null && $log->subject instanceof Server) {
+            $this->notify($common[0], $log->subject, $common[1], $at);
+        }
+    }
+
+    /**
+     * What a change to many servers is besides the audit event. It's made with one query, so none of
+     * them says it was saved, as {@see WebhookServiceProvider} hears of a single one.
+     *
+     * @return ?array{WebhookEvent, array<string, mixed>}
+     */
+    private static function commonEventOfBatch(AuditEvent $event): ?array
+    {
+        return match ($event) {
+            AuditEvent::ADMIN_SERVER_TAGS_UPDATED => [WebhookEvent::SERVER_UPDATED, ['changed' => ['tags']]],
+            default => null,
+        };
     }
 
     /** @return array<string, mixed> */
