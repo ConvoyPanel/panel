@@ -3,6 +3,7 @@ import { serverQueries } from '@/features/servers/api.ts'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import ServerMatch from '@/features/servers/components/ServerMatch.tsx'
 import ServerStatus from '@/features/servers/components/ServerStatus.tsx'
+import { isUnavailable } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { sortToken } from '@/hooks/use-url-sort.ts'
 import { t } from '@lingui/core/macro'
@@ -55,13 +56,22 @@ const Status = ({ server }: { server: Server }) => (
 const ServerName = ({ server }: { server: Server }) => (
     <span className='flex min-w-0 items-center gap-2.5'>
         <ServerImageMark image={server.image} />
-        <Link
-            className='text-foreground truncate font-medium underline-offset-4 hover:underline'
-            to='/servers/$serverUuid'
-            params={{ serverUuid: server.uuidShort }}
-        >
-            <LongText>{server.name}</LongText>
-        </Link>
+        <span className='flex min-w-0 flex-col'>
+            <Link
+                className='text-foreground truncate font-medium underline-offset-4 hover:underline'
+                to='/servers/$serverUuid'
+                params={{ serverUuid: server.uuidShort }}
+            >
+                <LongText>{server.name}</LongText>
+            </Link>
+            {isUnavailable(server) && (
+                <span className='text-hint text-muted-foreground'>
+                    <Trans>
+                        This server isn't available. Contact your provider.
+                    </Trans>
+                </span>
+            )}
+        </span>
         <ServerMatch match={server.match ?? null} />
     </span>
 )

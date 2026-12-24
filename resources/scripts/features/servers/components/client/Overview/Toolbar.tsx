@@ -88,12 +88,16 @@ const Toolbar = () => {
         },
     })
 
-    const powerState = isUnknown ? undefined : state?.powerState
+    const isUnavailable = !!server?.isGuestUnrecognized
+    const powerState =
+        isUnknown || isUnavailable ? undefined : state?.powerState
     const isOff = powerState === 'stopped'
     const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
-    const isRestartNeeded = (server?.pendingChanges.length ?? 0) > 0
+    const isRestartNeeded =
+        (server?.pendingChanges.length ?? 0) > 0 && !isUnavailable
     const canConsole = can('console.session') && !!server
-    const isConsoleDown = isUnknown && !!server?.isNodeUnreachable
+    const isConsoleDown =
+        isUnavailable || (isUnknown && !!server?.isNodeUnreachable)
     const canKill = allowed('kill')
     const canRename = can('settings.rename') && !!server
     const hasMenu = canRename || canConsole || canKill

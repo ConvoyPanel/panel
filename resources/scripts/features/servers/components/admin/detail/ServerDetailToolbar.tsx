@@ -92,7 +92,8 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
         busy,
         allowed: () => true,
         onAction,
-        isRestartNeeded: server.pendingChanges.length > 0,
+        isRestartNeeded:
+            server.pendingChanges.length > 0 && !server.isGuestUnrecognized,
     }
     const suspend = {
         icon: suspended ? IconLockOpen : IconLock,
