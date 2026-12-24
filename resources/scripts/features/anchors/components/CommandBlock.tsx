@@ -3,6 +3,9 @@ import { useLingui } from '@lingui/react/macro'
 
 import { CopyButton } from '@/components/ui/CopyValue.tsx'
 
+/** Characters that fit on a phone's line. A longer word, such as a token, is broken. */
+const LONGEST_WORD = 28
+
 interface Props {
     command: string
     /** Names it in the copy button's label: `Copy {label}`. */
@@ -29,7 +32,15 @@ const CommandBlock = ({ command, label, className }: Props) => {
                     'text-hint text-foreground min-w-0 flex-1 py-1 font-mono wrap-anywhere whitespace-pre-wrap'
                 }
             >
-                {command}
+                {command.split(/(\s+)/).map((word, index) =>
+                    word.trim() !== '' && word.length <= LONGEST_WORD ? (
+                        <span key={index} className={'whitespace-nowrap'}>
+                            {word}
+                        </span>
+                    ) : (
+                        word
+                    )
+                )}
             </code>
             <CopyButton value={command} label={label ?? t`command`} />
         </div>

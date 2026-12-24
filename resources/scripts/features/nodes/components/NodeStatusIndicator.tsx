@@ -1,5 +1,6 @@
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import { Node } from '@/types/node.ts'
+import { cn } from '@/utils'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
@@ -57,7 +58,13 @@ const reasonFor = (node: Subject): string => {
         .title
 }
 
-const NodeStatusIndicator = ({ node }: { node: Subject }) => {
+interface Props {
+    node: Subject
+    /** The time under the status, for a column of a table. */
+    stacked?: boolean
+}
+
+const NodeStatusIndicator = ({ node, stacked = false }: Props) => {
     const { i18n, t } = useLingui()
     // How old the last answer is, once it no longer counts.
     const checked =
@@ -71,17 +78,29 @@ const NodeStatusIndicator = ({ node }: { node: Subject }) => {
         <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger className='flex cursor-default items-center'>
-                    <StatusDot
-                        tone={TONE[node.status]}
-                        strong={node.status === 'unreachable'}
+                    <span
+                        className={cn(
+                            'inline-flex',
+                            stacked ? 'flex-col' : 'items-center gap-1.5'
+                        )}
                     >
-                        {i18n._(LABEL[node.status])}
+                        <StatusDot
+                            tone={TONE[node.status]}
+                            strong={node.status === 'unreachable'}
+                        >
+                            {i18n._(LABEL[node.status])}
+                        </StatusDot>
                         {checked && (
-                            <span className='text-hint text-faint'>
+                            <span
+                                className={cn(
+                                    'text-hint text-faint whitespace-nowrap',
+                                    stacked && 'pl-3.5'
+                                )}
+                            >
                                 {t`since ${checked}`}
                             </span>
                         )}
-                    </StatusDot>
+                    </span>
                 </TooltipTrigger>
                 <TooltipContent className='max-w-64'>
                     {reasonFor(node)}

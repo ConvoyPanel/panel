@@ -162,7 +162,7 @@ const NodesIndex = () => {
         options: [
             { label: 'Anchor', value: 'anchor', count: updateCounts?.anchor },
             {
-                label: t`Anchor, for security`,
+                label: t`Anchor security`,
                 value: 'anchor_security',
                 count: updateCounts?.anchor_security,
             },
@@ -185,7 +185,7 @@ const NodesIndex = () => {
     const isWide = useMediaQuery('(min-width: 1200px)', true, {
         getInitialValueInEffect: false,
     })
-    const isMedium = useMediaQuery('(min-width: 900px)', true, {
+    const isMedium = useMediaQuery('(min-width: 1000px)', true, {
         getInitialValueInEffect: false,
     })
 
@@ -225,7 +225,7 @@ const NodesIndex = () => {
             },
             cell: ({ row }) => (
                 // Cut, so a long name doesn't push the versions' marks out of view.
-                <span className='flex max-w-32 min-w-0 items-center gap-2.5 min-[900px]:max-w-64'>
+                <span className='flex max-w-24 min-w-0 items-center gap-2.5 min-[820px]:max-w-32 min-[900px]:max-w-52 min-[1000px]:max-w-40 min-[1200px]:max-w-64'>
                     <NodeMark size='md' />
                     <NodeName node={row.original} />
                 </span>
@@ -270,7 +270,7 @@ const NodesIndex = () => {
             },
             cell: ({ row }) => (
                 <span className='text-muted-foreground'>
-                    <NodeStatusIndicator node={row.original} />
+                    <NodeStatusIndicator node={row.original} stacked />
                 </span>
             ),
         },

@@ -164,17 +164,14 @@ const UpdateSection = ({
     children?: ReactNode
 }) => (
     <div className={'flex flex-col gap-2.5 p-3 max-md:p-4'}>
-        <div className={'flex items-center justify-between gap-3'}>
-            <div className={'flex min-w-0 flex-col'}>
-                <span className={'text-foreground flex flex-col font-medium'}>
-                    {title}
-                </span>
-                {detail && (
-                    <span className={'text-hint text-muted-foreground'}>
-                        {detail}
-                    </span>
-                )}
-            </div>
+        {/* The versions on the whole width, so a kernel's two stay on a line. */}
+        <span className={'text-foreground flex flex-col font-medium'}>
+            {title}
+        </span>
+        <div className={'-mt-2.5 flex items-center justify-between gap-3'}>
+            <span className={'text-hint text-muted-foreground min-w-0'}>
+                {detail}
+            </span>
             {link && (
                 <Button asChild variant={'outline'} size={'sm'}>
                     <a href={link.href} target={'_blank'} rel={'noreferrer'}>
