@@ -463,7 +463,13 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   before. This works with older Anchor versions too, unless a backup has also locked another VM on the node. The server
   then runs again, and its page says how to unlock it.
 - **A migration that stopped after the old VM was deleted ended as failed**, with the server still pointing at the old
-  node. It's now finished on the new one.
+  node. It's now finished on the new one. While that node doesn't answer, Convoy keeps trying for an hour. After that,
+  the server's page says what is missing and has Try again. In the API: `POST /servers/{server}/migration/resume`, and
+  `is_resumable` on a deployment. The same goes for a migration inside a cluster.
+- **A server could start with the network of the node it was migrated from** when a migration stopped before its new
+  bridge and addresses were written. It now stays off until they are, also after Dismiss or when its node restarts.
+  Start and Unsuspend say so. The API returns `is_network_pending` on a server, and refuses what would start it with
+  `network_pending`.
 - **The old VM could start with its node during a migration** and run beside the copy.
 - **A full disk or a lost connection could leave the panel down.** Redis refused its own file after the disk had been
   full. `convoy up` now cuts out only the damaged bytes. An upgrade whose terminal closed left the worker and scheduler
