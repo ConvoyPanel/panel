@@ -5,11 +5,16 @@
 
 {!! __('Open in Convoy') !!}: {!! $link !!}
 
+{!! __("Don't have the password? Set a new one on the server's Security page.") !!}
+
 @if ($ipv4)
 {!! __('IPv4 address') !!}: {!! $ipv4 !!}
 @endif
 @if ($ipv6)
 {!! __('IPv6 address') !!}: {!! $ipv6 !!}
+@endif
+@if ($user)
+{!! __('User') !!}: {!! $user !!}
 @endif
 {!! __('Hostname') !!}: {!! $hostname !!}
 

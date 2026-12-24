@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Data\Provisioner\ProvisionerFieldData;
+use App\Rules\WindowsPassword;
 use App\Services\Images\OsProfiles;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -180,6 +181,21 @@ class ImageDefinition extends Model
     public function effectiveHardware(): array
     {
         return OsProfiles::merge($this->ostype, $this->hardware ?? []);
+    }
+
+    /**
+     * The account a server built from this image gives its password and SSH keys to. Null leaves it
+     * to the default user of the image's distribution (`debian`, `ubuntu`), which only the guest knows.
+     */
+    public function loginAccount(): ?string
+    {
+        if (OsProfiles::isWindows($this->ostype)) {
+            return WindowsPassword::ACCOUNT;
+        }
+
+        $user = $this->effectiveHardware()['ciuser'] ?? null;
+
+        return is_string($user) && $user !== '' ? $user : null;
     }
 
     /** The slot a server built from this image boots from, and has its system disk in. */

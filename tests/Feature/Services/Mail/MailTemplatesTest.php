@@ -172,6 +172,23 @@ it('renders the server notice with where to reach it', function () {
         ->toContain(config('app.url').'/servers/'.$server->uuid_short);
 });
 
+it('says who to sign in as and where to set a password', function (string $ostype, array $hardware, ?string $user) {
+    [$owner, , $server] = createServerModel();
+    $image = installableImage();
+    $image->update(['ostype' => $ostype, 'hardware' => $hardware]);
+    $server->update(['image_definition_id' => $image->id]);
+
+    $html = (new ServerReady($server->fresh()))->toMail($owner)->render();
+
+    expect($html)->toContain('Set a new one on the server&#039;s Security page.')
+        ->and(str_contains($html, '>User</td>'))->toBe($user !== null)
+        ->and($html)->toContain($user ?? 'Hostname');
+})->with([
+    'the image names one' => ['l26', ['ciuser' => 'root'], 'root'],
+    'Windows' => ['win11', [], 'Administrator'],
+    'up to the distribution' => ['l26', [], null],
+]);
+
 it('leaves out the address rows a server does not have', function () {
     [$owner, , $server] = createServerModel();
 
