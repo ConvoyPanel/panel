@@ -87,7 +87,7 @@ class NodeData extends Data
         /** Off while the node is being drained: nothing new is created on it or moved to it. */
         public bool $isAcceptingServers,
         /**
-         * Nameservers for servers built here whose pool sets none; null leaves the node's own.
+         * Nameservers for servers built here whose pool sets none; null leaves the panel's.
          *
          * @var list<string>|null
          */

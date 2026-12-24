@@ -770,6 +770,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         sentence: msg`${actor} sent a test email`,
         detail: p => pick(p, 'host'),
     },
+    'admin.settings.nameservers-updated': {
+        sentence: msg`${actor} changed the default nameservers`,
+        detail: p => names(p, 'nameservers'),
+    },
     'admin.settings.oauth-updated': {
         sentence: msg`${actor} changed the single sign-on settings`,
         detail: p => changedFields(p),

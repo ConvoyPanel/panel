@@ -35,7 +35,7 @@ export type ServerInclude = 'node'
 export const addressBlockGroupSchema = z.object({
     name: z.string().min(1).max(40),
     description: z.string().max(191),
-    // Spaces or commas between them; blank leaves it to the node.
+    // Spaces or commas between them; blank uses the node's or the panel's.
     nameservers: z.string(),
 })
 

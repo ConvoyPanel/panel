@@ -180,6 +180,8 @@ final class ReferenceCatalog
         // The panel.
         'GET /settings/anchor' => ['Get the Anchor settings'],
         'PUT /settings/anchor' => ['Change the Anchor settings'],
+        'GET /settings/nameservers' => ['Get the default nameservers'],
+        'PUT /settings/nameservers' => ['Change the default nameservers'],
         'GET /settings/oauth' => ['Get the sign-in provider settings'],
         'PUT /settings/oauth' => ['Change the sign-in provider settings'],
         'GET /settings/permissions' => ['Get the permission settings'],

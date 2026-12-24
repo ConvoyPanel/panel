@@ -114,7 +114,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                                     label={t`Nameservers`}
                                     placeholder={'1.1.1.1 1.0.0.1'}
                                     className={'font-mono'}
-                                    description={t`For servers whose first address comes from this pool. Up to 3, separated by spaces. Blank leaves it to the node.`}
+                                    description={t`For servers whose first address comes from this pool. Up to 3, separated by spaces. Blank uses the node’s, or the ones in Settings.`}
                                 />
                             </FieldGroup>
                         </ResponsiveDialogBody>

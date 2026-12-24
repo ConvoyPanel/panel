@@ -10,6 +10,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Models\Address;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Settings\NameserverSettings;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use IPLib\Address\AddressInterface;
@@ -24,7 +25,10 @@ use function str_contains;
  */
 class CloudinitService
 {
-    public function __construct(private ProxmoxConfigClient $configClient) {}
+    public function __construct(
+        private ProxmoxConfigClient $configClient,
+        private NameserverSettings $settings,
+    ) {}
 
     /**
      * Sets the guest's name, and the search domain it goes with.
@@ -73,22 +77,48 @@ class CloudinitService
 
     /**
      * The nameservers a server is built with: those of the pool its primary address comes from
-     * (IPv4 first), else its node's. Empty when neither sets any, which leaves Proxmox to give
-     * the guest the node's own resolvers. Those can be ones only the node reaches.
+     * (IPv4 first), else its node's, else the panel's. A list with none the server could reach
+     * is passed over.
      *
      * @return list<string>
      */
     public function defaultNameservers(Server $server, PrimaryAddressesData $primary): array
     {
-        foreach ([$primary->ipv4, $primary->ipv6] as $address) {
-            $pool = $address?->addressBlock?->addressBlockGroup;
+        $candidates = [
+            $primary->ipv4?->addressBlock?->addressBlockGroup?->nameservers,
+            $primary->ipv6?->addressBlock?->addressBlockGroup?->nameservers,
+            $server->node->nameservers,
+            // As many as a guest's resolver reads.
+            array_slice($this->reachable([...$this->settings->ipv4, ...$this->settings->ipv6], $primary), 0, 3),
+        ];
 
-            if ($pool !== null && ! empty($pool->nameservers)) {
-                return array_values($pool->nameservers);
+        foreach ($candidates as $nameservers) {
+            $reachable = $this->reachable($nameservers ?? [], $primary);
+
+            if ($reachable !== []) {
+                return $reachable;
             }
         }
 
-        return array_values($server->node->nameservers ?? []);
+        return [];
+    }
+
+    /**
+     * Those of an address family the server has. All of them for one without an address, which
+     * may get one another way.
+     *
+     * @param  array<array-key, string>  $nameservers
+     * @return list<string>
+     */
+    private function reachable(array $nameservers, PrimaryAddressesData $primary): array
+    {
+        $hasNone = $primary->ipv4 === null && $primary->ipv6 === null;
+
+        return array_values(array_filter(
+            $nameservers,
+            fn (string $nameserver) => $hasNone
+                || (str_contains($nameserver, ':') ? $primary->ipv6 : $primary->ipv4) !== null,
+        ));
     }
 
     public function setNameservers(Server $server, array $nameservers): void

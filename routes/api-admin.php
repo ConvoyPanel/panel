@@ -698,6 +698,15 @@ Route::prefix('/settings')->group(function () {
     );
 
     Route::get(
+        '/nameservers',
+        [Admin\Settings\NameserverSettingsController::class, 'show'],
+    );
+    Route::put(
+        '/nameservers',
+        [Admin\Settings\NameserverSettingsController::class, 'update'],
+    );
+
+    Route::get(
         '/anchor',
         [Admin\Settings\AnchorSettingsController::class, 'show'],
     );

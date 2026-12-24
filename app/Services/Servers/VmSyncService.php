@@ -72,8 +72,8 @@ readonly class VmSyncService
 
     /**
      * Gives a guest just built from an image the nameservers it had before the rebuild, or else
-     * the ones its pool or node sets. With none set, the image's own setting stays, and without
-     * one Proxmox hands out the node's resolvers.
+     * the default ones. Without any, Proxmox would hand out the node's own resolvers, which can
+     * be ones only the node should reach.
      *
      * @param  list<string>  $nameservers
      *

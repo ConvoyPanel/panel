@@ -3,10 +3,12 @@ import {
     overagePenaltyFields,
     refineOveragePenalty,
 } from '@/features/bandwidth/overage-penalty.ts'
+import { parseNameservers } from '@/utils/nameservers.ts'
 import AccountSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/AccountSettingsController'
 import AnchorSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/AnchorSettingsController'
 import BandwidthSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/BandwidthSettingsController'
 import MailSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/MailSettingsController'
+import NameserverSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/NameserverSettingsController'
 import OAuthSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/OAuthSettingsController'
 import PermissionSettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/PermissionSettingsController'
 import TelemetrySettingsController from '@/wayfinder/actions/App/Http/Controllers/Admin/Settings/TelemetrySettingsController'
@@ -73,6 +75,72 @@ export const updateBandwidthSettings = async (
 
     return res.data
 }
+
+// --- Nameservers ------------------------------------------------------------
+
+export type NameserverSettings = App.Data.Admin.Settings.NameserverSettingsData
+
+const nameserverShowRoute =
+    NameserverSettingsController.show['/api/admin/settings/nameservers']
+const nameserverUpdateRoute =
+    NameserverSettingsController.update['/api/admin/settings/nameservers']
+
+/** Up to three addresses of one family in a field, with spaces between them. */
+const nameserverList = (family: 'ipv4' | 'ipv6') =>
+    z.string().superRefine((value, context) => {
+        const list = parseNameservers(value) ?? []
+        const address = family === 'ipv4' ? z.ipv4() : z.ipv6()
+        const wrong = list.find(entry => !address.safeParse(entry).success)
+
+        if (list.length === 0) {
+            context.addIssue({ code: 'custom', message: t`Required` })
+        } else if (wrong) {
+            context.addIssue({
+                code: 'custom',
+                message:
+                    family === 'ipv4'
+                        ? t`${wrong} isn't an IPv4 address.`
+                        : t`${wrong} isn't an IPv6 address.`,
+            })
+        } else if (list.length > 3) {
+            context.addIssue({
+                code: 'custom',
+                message: t`Enter no more than 3.`,
+            })
+        }
+    })
+
+export const nameserverSettingsSchema = z.object({
+    ipv4: nameserverList('ipv4'),
+    ipv6: nameserverList('ipv6'),
+})
+
+const getNameserverSettings = async (): Promise<NameserverSettings> =>
+    (await apiFetch<DataResponse<NameserverSettings>>(nameserverShowRoute()))
+        .data
+
+export const nameserverSettingsQuery = () =>
+    queryOptions({
+        queryKey: [...settingsQueries.all(), 'nameservers'] as const,
+        queryFn: getNameserverSettings,
+    })
+
+export const useNameserverSettings = () => useQuery(nameserverSettingsQuery())
+
+export const updateNameserverSettings = async (
+    payload: z.infer<typeof nameserverSettingsSchema>
+): Promise<NameserverSettings> =>
+    (
+        await apiFetch<DataResponse<NameserverSettings>>(
+            nameserverUpdateRoute(),
+            {
+                body: {
+                    ipv4: parseNameservers(payload.ipv4),
+                    ipv6: parseNameservers(payload.ipv6),
+                },
+            }
+        )
+    ).data
 
 // --- Anchor -----------------------------------------------------------------
 
