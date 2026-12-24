@@ -601,16 +601,24 @@ export const useSuspendServer = () =>
             apiFetch(suspendRoute(uuid), {
                 body: { reason: reason || null, send_email: sendEmail },
             }),
-        onSuccess: () =>
-            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+        // Not awaited: the live state of a server on a node that doesn't answer
+        // takes as long as its timeout.
+        onSuccess: () => {
+            void queryClient.invalidateQueries({
+                queryKey: serverQueries.all(),
+            })
+        },
     })
 
 /** Gives a suspended server back to its owner, and starts it if it was running. */
 export const useUnsuspendServer = () =>
     useMutation({
         mutationFn: (uuid: string) => apiFetch(unsuspendRoute(uuid)),
-        onSuccess: () =>
-            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({
+                queryKey: serverQueries.all(),
+            })
+        },
     })
 
 const applySettingsRoute =
