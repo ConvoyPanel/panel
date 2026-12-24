@@ -257,13 +257,37 @@ ink.
 </Card>
 ```
 
-No page title above an empty page; the empty state's heading is the message. The page's
-own name is an `h1` for screen readers, which shows on a phone, where there are no breadcrumbs. The art is
-only for empty states, never beside live data. `CollectionErrorState` is the same shape
-with the `alert` scene and a Retry button.
+The art is only for empty states, never beside live data. `CollectionErrorState` is the
+same shape with the `alert` scene and a Retry button.
+
+A page that is one list goes in `ListPage` (`components/ui/ListPage`). The title stays
+in its place, the empty state is centered under it, and the search and filters show only
+when there is something to search. A page that is only a message (a server that can't be
+opened) uses `SimpleEmptyState page`, with no title over it: its name is an `h1` for
+screen readers, which shows on a phone, where there are no breadcrumbs.
 
 `IsoArt` and `buildIsoScene` draw other scenes from rounded slabs if a page needs its
 own; colors come from CSS variables on the `svg`, so dark mode follows the theme.
+
+## While it loads
+
+Gray shapes have the rows, columns and cards of what comes. `DataTable` and `CardTable`
+draw them when their rows are `undefined`, so don't put a gray block in place of a table.
+They remember on the device how many rows a list had and how wide its columns were
+(`hooks/use-list-memory.ts`), and `ListPage` shows only the title for one that was empty.
+
+## What moves
+
+- A page changes with a 150ms fade, in place. A row grows into the page it opens, and
+  Back shrinks it again, in 250ms (`lib/view-transitions.ts`). Only the page being left
+  is a picture; the new one is live and takes clicks from its first frame.
+- Rows glide when a list is sorted or a record comes or goes, in tables of up to 50 rows
+  that show all of them. For a search, a filter, another page or a longer table they fade
+  (`hooks/use-row-transition.ts`). Pass the table its `filter` when the page narrows the
+  rows, so it can tell the two apart; `DataTable` does this by itself.
+- The sidebar's highlight or the clicked row reacts at the click. A page that takes longer
+  than 150ms gets a thin line along the top of the window (`Navigation/PageLine.tsx`).
+- Nothing moves under `prefers-reduced-motion`, or while a dialog or menu is on screen.
 
 ## Forms in cards
 
