@@ -21,6 +21,7 @@ use App\Models\Storage;
 use App\Services\Addresses\AddressAllocationService;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Images\OsProfiles;
+use App\Services\Nodes\NodeReachability;
 use App\Services\Nodes\StorageCapacityService;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
@@ -73,6 +74,7 @@ class ServerMigrationService
         private AddressAllocationService $allocator,
         private ConnectionInterface $connection,
         private StorageCapacityService $capacity,
+        private NodeReachability $answering,
     ) {}
 
     /**
@@ -305,6 +307,16 @@ class ServerMigrationService
         // there.
         if (! $target->is_accepting_servers) {
             return $blocked(__("This node isn't taking new servers."));
+        }
+
+        if ($this->answering->isDown($target)) {
+            return $blocked(__("This node isn't answering."));
+        }
+
+        foreach ([$server->node, $target] as $node) {
+            if ($node->has_quorum === false) {
+                return $blocked(__(":node is cut off from most of its cluster, so Proxmox can't start servers there. Try again once the cluster has quorum.", ['node' => $node->name]));
+            }
         }
 
         if ($preconditions->localResources !== []) {

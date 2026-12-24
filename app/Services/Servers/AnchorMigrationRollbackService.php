@@ -2,11 +2,11 @@
 
 namespace App\Services\Servers;
 
+use App\Jobs\Server\RemoveMigrationCopyJob;
 use App\Jobs\Server\RestartSourceGuestJob;
 use App\Models\Address;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
-use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -33,10 +33,7 @@ use Throwable;
  */
 class AnchorMigrationRollbackService
 {
-    public function __construct(
-        private AnchorMigrationClient $anchor,
-        private ProxmoxMigrationClient $proxmox,
-    ) {}
+    public function __construct(private AnchorMigrationClient $anchor) {}
 
     /**
      * @param  array<int, int>  $reservedAddressIds  destination addresses taken out of the pool up front
@@ -89,12 +86,9 @@ class AnchorMigrationRollbackService
     }
 
     /**
-     * Remove anything the restore left at the destination VMID.
-     *
-     * Only ever attempted when an install was actually started: without that,
-     * the VMID is one the panel picked and never used, and issuing a destroy
-     * against it would be pointing a delete at a guest somebody else owns. Not
-     * doing this is what leaves a retry with two guests.
+     * Remove what the restore left at the destination VMID. Only when an
+     * install was started: without one, the panel picked that VMID and never
+     * used it.
      */
     private function removeDestinationGuest(ServerMigrationTransfer $transfer): void
     {
@@ -102,15 +96,11 @@ class AnchorMigrationRollbackService
             return;
         }
 
-        $this->attempt(function () use ($transfer) {
-            $config = $this->proxmox->getGuestConfig($transfer->destinationNode, $transfer->destination_vmid);
-
-            if ($config === []) {
-                return;
-            }
-
-            $this->proxmox->destroyGuest($transfer->destinationNode, $transfer->destination_vmid);
-        }, 'remove the partially restored guest', $transfer);
+        $this->attempt(
+            fn () => RemoveMigrationCopyJob::dispatch($transfer->id),
+            'remove the partially restored guest',
+            $transfer,
+        );
     }
 
     private function discardArtifact(ServerMigrationTransfer $transfer): void

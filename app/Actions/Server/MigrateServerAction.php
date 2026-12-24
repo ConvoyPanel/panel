@@ -12,6 +12,7 @@ use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\NextVMIDRetrievalException;
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Exceptions\Service\Server\Allocation\NoUniqueVmidException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\CommitServerMigrationJob;
@@ -32,10 +33,13 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
 use App\Models\Storage;
+use App\Services\Anchor\AnchorMigrationClient;
+use App\Services\Nodes\NodeQuorumService;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Node\ProxmoxAllocationClient;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerMigrationService;
 use App\Services\Servers\VmidAllocator;
@@ -87,6 +91,9 @@ class MigrateServerAction
         private ProvisioningService $provisioning,
         private ProxmoxStorageClient $storages,
         private VmidAllocator $vmids,
+        private AnchorMigrationClient $anchorClient,
+        private GuestIdentityService $identity,
+        private NodeQuorumService $quorum,
     ) {}
 
     /**
@@ -127,7 +134,25 @@ class MigrateServerAction
             if ($refusal !== null) {
                 throw new MigrationRefusedException($refusal);
             }
+
+            try {
+                $this->anchorClient->downloadCa($server->node);
+            } catch (AnchorRequestException $exception) {
+                throw new MigrationRefusedException(__(":target couldn't copy the server from :source: :reason", [
+                    'target' => $target->name,
+                    'source' => $server->node->name,
+                    'reason' => $exception->getMessage(),
+                ]));
+            }
+
+            // The copy replaces this VM, which is deleted at the end.
+            $this->identity->assertOwn($server);
+        } else {
+            $this->identity->assertNotReplaced($server);
         }
+
+        $this->quorum->assertPresent($server->node);
+        $this->quorum->assertPresent($target);
 
         // A guest still waiting on its provisioner scripts names a snippet in
         // `cicustom` that exists only on this node. Carried to another one, it

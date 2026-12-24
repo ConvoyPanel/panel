@@ -148,6 +148,9 @@ return [
     'App\\Jobs\\Server\\PurgeBackupsJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\RemoveMigrationCopyJob' => [
+        ['name' => 'transferId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\RestartSourceGuestJob' => [
         ['name' => 'deploymentId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'sourceNodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],

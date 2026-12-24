@@ -19,6 +19,7 @@ use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\PanelKey;
 use App\Support\Outbound\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -237,6 +238,7 @@ function fakeProxmox(array $overrides = []): void
     Http::fake($overrides + [
         '*/config' => Http::response(serverConfigFixture(), 200),
         '*/tasks/*/status' => Http::response(taskStatusFixture(), 200),
+        '*/cluster/status' => Http::response(['data' => []], 200),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
 }
@@ -335,8 +337,28 @@ function fakeMigrationPreflight(array $data = []): void
 {
     Http::fake([
         '*/qemu/*/migrate*' => Http::response(migratePreconditions($data), 200),
+        ...answeringNode(),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
+}
+
+/**
+ * What an operation asks a node before it touches a server: whose VM it is, and
+ * whether the cluster has quorum. For fakes that answer the rest with a task.
+ *
+ * @return array<string, Closure>
+ */
+function answeringNode(): array
+{
+    return [
+        '*/cluster/status' => fn () => Http::response(['data' => [
+            ['type' => 'cluster', 'name' => 'prod', 'nodes' => 2, 'quorate' => 1],
+        ]]),
+        // Any other method is a write, which the catch-all answers.
+        '*/config' => fn (Request $request) => $request->method() === 'GET'
+            ? Http::response(['data' => []])
+            : null,
+    ];
 }
 
 /**

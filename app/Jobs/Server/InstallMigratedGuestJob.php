@@ -82,10 +82,13 @@ class InstallMigratedGuestJob implements ShouldQueue
                 size: $transfer->size,
                 vmid: $transfer->destination_vmid,
                 storage: $transfer->destination_storage,
-                ca: $transfer->sourceNode->agentTrustedCa(),
+                ca: $anchor->downloadCa($transfer->sourceNode),
             );
 
-            $transfer->forceFill(['install_job_id' => $job->id])->save();
+            $transfer->forceFill([
+                'install_job_id' => $job->id,
+                'install_attempts' => $transfer->install_attempts + 1,
+            ])->save();
 
             return $job->id;
         });
@@ -96,7 +99,24 @@ class InstallMigratedGuestJob implements ShouldQueue
             throw new RuntimeException('Anchor accepted the install but returned no job to follow.');
         }
 
-        $job = $anchor->installStatus($destination, $jobId);
+        try {
+            $job = $anchor->installStatus($destination, $jobId);
+        } catch (AnchorRequestException $exception) {
+            // Anchor keeps its jobs in memory, so one that restarted has lost
+            // this restore, and removes what there was of it when it starts.
+            if ($exception->status !== 404) {
+                throw $exception;
+            }
+
+            if ($transfer->install_attempts >= ServerMigrationTransfer::MAX_INSTALL_ATTEMPTS) {
+                throw new RuntimeException(sprintf('Anchor on %s was restarted while it copied the guest.', $destination->name));
+            }
+
+            $this->step->update(['task_upid' => null]);
+            $this->release(now()->addSeconds(15));
+
+            return;
+        }
 
         $this->publishProgress($job);
 
@@ -173,6 +193,7 @@ class InstallMigratedGuestJob implements ShouldQueue
             'size' => null,
             'export_job_id' => null,
             'install_job_id' => null,
+            'install_attempts' => 0,
         ])->save();
 
         foreach ([$this->step, $export] as $step) {

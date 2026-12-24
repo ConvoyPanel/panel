@@ -2,11 +2,13 @@
 
 namespace App\Jobs\Server;
 
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\MigrationOnbootService;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
@@ -66,11 +68,11 @@ class VerifyMigratedGuestJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ProxmoxMigrationClient $client, MigrationOnbootService $onboot): void
+    public function handle(ProxmoxMigrationClient $client, MigrationOnbootService $onboot, GuestIdentityService $identity): void
     {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
 
-        $this->step->run(function () use ($client, $onboot, $transfer) {
+        $this->step->run(function () use ($client, $onboot, $identity, $transfer) {
             $destination = $client->getGuestConfig($transfer->destinationNode, $transfer->destination_vmid);
 
             if ($destination === []) {
@@ -78,6 +80,14 @@ class VerifyMigratedGuestJob implements ShouldQueue
                     '%s reports no guest at VMID %d after the restore.',
                     $transfer->destinationNode->name,
                     $transfer->destination_vmid,
+                ));
+            }
+
+            if ($identity->compare($transfer->server, $destination) === VmidOwner::ANOTHER_GUEST) {
+                throw new RuntimeException(sprintf(
+                    'The guest at VMID %d on %s belongs to another VM.',
+                    $transfer->destination_vmid,
+                    $transfer->destinationNode->name,
                 ));
             }
 

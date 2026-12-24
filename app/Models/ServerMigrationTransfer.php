@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?string $sha256
  * @property ?int $size
  * @property int $export_attempts
+ * @property int $install_attempts
  * @property bool $was_running
  * @property bool $holds_onboot
  * @property ?CarbonImmutable $verified_at
@@ -74,6 +75,7 @@ class ServerMigrationTransfer extends Model
             'destination_vmid' => 'integer',
             'size' => 'integer',
             'export_attempts' => 'integer',
+            'install_attempts' => 'integer',
             'was_running' => 'boolean',
             'holds_onboot' => 'boolean',
             'verified_at' => 'datetime',
@@ -97,6 +99,9 @@ class ServerMigrationTransfer extends Model
 
     /** How many dumps this transfer is allowed before it gives up. */
     public const MAX_EXPORT_ATTEMPTS = 2;
+
+    /** The same for the restore, which an Anchor that restarts loses. */
+    public const MAX_INSTALL_ATTEMPTS = 2;
 
     /**
      * Whether the destination guest has been checked and found good. The

@@ -98,8 +98,12 @@ class ExportGuestJob implements ShouldQueue
         } catch (AnchorRequestException $exception) {
             // Anchor keeps its jobs in memory, so one that restarted has lost
             // this export. The guest is untouched and can be dumped again.
-            if ($exception->status !== 404 || $transfer->export_attempts >= ServerMigrationTransfer::MAX_EXPORT_ATTEMPTS) {
+            if ($exception->status !== 404) {
                 throw $exception;
+            }
+
+            if ($transfer->export_attempts >= ServerMigrationTransfer::MAX_EXPORT_ATTEMPTS) {
+                throw new RuntimeException(sprintf('Anchor on %s was restarted while it exported the guest.', $source->name));
             }
 
             $this->step->update(['task_upid' => null]);

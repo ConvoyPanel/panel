@@ -2,15 +2,15 @@
 
 namespace App\Jobs\Server;
 
-use App\Enums\Activity\TaskExitStatus;
-use App\Enums\Activity\TaskStatus;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\DeploymentStep;
 use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
-use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\ServerBuildService;
 use App\Support\Jobs\TransientFailure;
 use App\Traits\HandlesProxmoxErrors;
@@ -88,8 +88,12 @@ class DestroySourceGuestJob implements ShouldQueue
         public int $transferId,
     ) {}
 
-    public function handle(ServerBuildService $service, ProxmoxServerClient $client, ProxmoxActivityClient $activity): void
-    {
+    public function handle(
+        ServerBuildService $service,
+        ProxmoxServerClient $client,
+        ProxmoxTaskWatcher $tasks,
+        GuestIdentityService $identity,
+    ): void {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
 
         if (! $transfer->isVerified()) {
@@ -109,7 +113,8 @@ class DestroySourceGuestJob implements ShouldQueue
         if ($transfer->source_destroy_requested_at === null) {
             // Started by hand, or by HA, since the copy was made: it has
             // writes the copy doesn't, so the copy is the one to give up.
-            if ($this->isRunning($client, $server) === true) {
+            if ($this->isRunning($client, $server) === true
+                && $identity->identify($server) === VmidOwner::THIS_SERVER) {
                 $this->fail(new RuntimeException(sprintf(
                     'The VM was started on %s while it was being moved, so its copy is out of date.',
                     $transfer->sourceNode->name,
@@ -127,31 +132,11 @@ class DestroySourceGuestJob implements ShouldQueue
         $failure = null;
 
         try {
-            // Leftover disks are kept here. Nodes outside one cluster can be
-            // handed the same VMID, so on a storage both nodes use, a disk
-            // named for the source's VMID may be the copy just restored.
-            //
-            // A delete that threw is sent again on the next attempt: kickOnce
-            // only remembers one that was accepted.
-            $this->step->kickOnce(fn () => $service->delete($server));
-
-            if ($service->isVmDeleted($server)) {
+            if ($this->remove($service, $tasks, $identity, $server)) {
                 $this->commit($transfer);
 
                 return;
             }
-
-            $failure = $this->endedDelete($activity, $server);
-        } catch (RequestException $e) {
-            if ($this->isNonexistentVMError($e)) {
-                $this->logSwallowedNonexistentVM($server, 'destroy-source');
-
-                $this->commit($transfer);
-
-                return;
-            }
-
-            $failure = $e;
         } catch (Throwable $e) {
             // The agent gone, the connection dropped, anything else: all of
             // it is waited out the same way, because failing here is what
@@ -170,6 +155,70 @@ class DestroySourceGuestJob implements ShouldQueue
         $this->release($failure === null ? 3 : 15);
     }
 
+    /**
+     * Whether the source guest is gone. False while its delete runs, and an
+     * exception when something is in the way.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function remove(
+        ServerBuildService $service,
+        ProxmoxTaskWatcher $tasks,
+        GuestIdentityService $identity,
+        Server $server,
+    ): bool {
+        if ($this->step->task_upid === null) {
+            $owner = $identity->identify($server);
+
+            // Deleted by hand, and its number may be someone else's by now.
+            if ($owner === VmidOwner::NO_GUEST || $owner === VmidOwner::ANOTHER_GUEST) {
+                return true;
+            }
+
+            if ($owner === VmidOwner::UNKNOWN) {
+                throw new RuntimeException("Convoy can't tell whether the VM there is this server's");
+            }
+        }
+
+        try {
+            // Leftover disks are kept here. Nodes outside one cluster can be
+            // handed the same VMID, so on a storage both nodes use, a disk
+            // named for the source's VMID may be the copy just restored.
+            //
+            // A delete that threw is sent again on the next attempt: kickOnce
+            // only remembers one that was accepted.
+            $this->step->kickOnce(fn () => $service->delete($server));
+
+            if ($service->isVmDeleted($server)) {
+                return true;
+            }
+        } catch (RequestException $e) {
+            if (! $this->isNonexistentVMError($e)) {
+                throw $e;
+            }
+
+            $this->logSwallowedNonexistentVM($server, 'destroy-source');
+
+            return true;
+        }
+
+        $upid = $this->step->task_upid;
+        $task = $upid === null ? null : $tasks->finished($server->node, $upid);
+        $reason = $task === null ? null : $tasks->failureReason($task);
+
+        if ($reason !== null) {
+            // A node that restarted has lost the task ("unexpected status"),
+            // and a busy disk or an offline storage fails it. Forgotten, so
+            // the next attempt sends another.
+            $this->step->update(['task_upid' => null]);
+
+            throw new RuntimeException($reason);
+        }
+
+        return false;
+    }
+
     /** Null when the node can't say. */
     private function isRunning(ProxmoxServerClient $client, Server $server): ?bool
     {
@@ -178,34 +227,6 @@ class DestroySourceGuestJob implements ShouldQueue
         } catch (Throwable) {
             return null;
         }
-    }
-
-    /**
-     * Why the delete Proxmox accepted ended without removing the guest, or
-     * null while it runs or once it worked. A node that restarted has lost the
-     * task ("unexpected status"), and a busy disk or an offline storage fails
-     * it, so it is forgotten and the next attempt sends another.
-     *
-     * @throws RequestException
-     * @throws ConnectionException
-     */
-    private function endedDelete(ProxmoxActivityClient $activity, Server $server): ?RuntimeException
-    {
-        $upid = $this->step->task_upid;
-
-        if ($upid === null) {
-            return null;
-        }
-
-        $task = $activity->setServer($server)->getStatus($upid);
-
-        if ($task->status === TaskStatus::RUNNING || $task->exitStatus instanceof TaskExitStatus) {
-            return null;
-        }
-
-        $this->step->update(['task_upid' => null]);
-
-        return new RuntimeException($task->exitStatus ?? 'the task ended without a reason');
     }
 
     /**

@@ -10,11 +10,15 @@ use App\Enums\Server\MigrationTransport;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\Node\NoQuorumException;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\DestroySourceGuestJob;
 use App\Jobs\Server\ExportGuestJob;
+use App\Jobs\Server\InstallMigratedGuestJob;
+use App\Jobs\Server\RemoveMigrationCopyJob;
 use App\Jobs\Server\StopVmJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
@@ -112,6 +116,7 @@ beforeEach(function () {
         'storage_id' => $this->sourceStorage->id,
         'vmid' => 150,
         'disk' => 34359738368,
+        'smbios_uuid' => GUEST_UUID,
     ]);
 
     $this->held = Address::factory()->for($this->block)->create([
@@ -124,6 +129,15 @@ beforeEach(function () {
     $this->action = app(MigrateServerAction::class);
     $this->service = app(ServerMigrationService::class);
 });
+
+/** The SMBIOS UUID that says a VM is the server's, on either node. */
+const GUEST_UUID = '8d5d6c0a-4b1f-4e0e-9a53-3b1f0f2b7c11';
+
+/** A VM's config with the server's UUID in it. */
+function guestConfig(array $config): array
+{
+    return ['data' => ['smbios1' => 'uuid='.GUEST_UUID, ...$config]];
+}
 
 /** The agent columns an enrolled, online, migration-capable node carries. */
 function anchorColumns(string $name): array
@@ -186,7 +200,7 @@ function fakeAnchorMigration(array $overrides = [], array $config = []): void
     Http::fake($overrides + [
         // Proxmox, source side.
         '*/qemu/*/migrate*' => Http::response(migratePreconditions(), 200),
-        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(['data' => ['scsi0' => $disk]], 200),
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(guestConfig(['scsi0' => $disk]), 200),
         // Proxmox, destination side. `cluster/nextid?vmid=N` is PVE's "is this
         // one free" -- an error means taken. 150 is taken on pve2, which is
         // the case this transport exists for, so the panel allocates 900.
@@ -195,12 +209,14 @@ function fakeAnchorMigration(array $overrides = [], array $config = []): void
                 ? Http::response(['errors' => ['vmid' => 'VM 150 already exists']], 400)
                 : Http::response(['data' => 900], 200);
         },
-        'https://anchor-pve2.example.com/api/v1/pve/*/qemu/*/config*' => Http::response(['data' => ['scsi0' => $disk]], 200),
+        'https://anchor-pve2.example.com/api/v1/pve/*/qemu/*/config*' => Http::response(guestConfig(['scsi0' => $disk]), 200),
         '*/tasks/*/status' => Http::response(taskStatusFixture(), 200),
         // The guest's power state, which the stop and start steps poll.
         '*/status/current*' => Http::response(['data' => [
             'status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
         ]], 200),
+
+        '*/cluster/status' => Http::response(['data' => []], 200),
 
         // Anchor, source side.
         '*/api/v1/templates/exports' => Http::response(anchorJob('job-export', 'pending'), 202),
@@ -334,7 +350,8 @@ it('copies the guest between members with Anchor when the operator picks it', fu
 
     // The same order as between clusters.
     expect(anchorCallSequence())->toBe([
-        // Whether it starts with its node, which it mustn't until this is over.
+        // Whose VM it is, then whether it starts with its node.
+        'read-source-config',
         'read-source-config',
         'export',
         'export-status',
@@ -343,6 +360,8 @@ it('copies the guest between members with Anchor when the operator picks it', fu
         'verify-destination',
         'read-source-config',
         'discard',
+        // Whose VM it is, once more, right before it's deleted.
+        'read-source-config',
         'destroy-source',
     ]);
 
@@ -468,7 +487,8 @@ it('runs export, install, verify and only then destroys the source', function ()
     // The ordering, not the membership. Everything else in this file exists to
     // defend the position of `destroy-source` in this list.
     expect(anchorCallSequence())->toBe([
-        // Whether it starts with its node, which it mustn't until this is over.
+        // Whose VM it is, then whether it starts with its node.
+        'read-source-config',
         'read-source-config',
         'export',
         'export-status',
@@ -477,6 +497,8 @@ it('runs export, install, verify and only then destroys the source', function ()
         'verify-destination',
         'read-source-config',
         'discard',
+        // Whose VM it is, once more, right before it's deleted.
+        'read-source-config',
         'destroy-source',
     ]);
 
@@ -1244,9 +1266,9 @@ function onbootWrites(): array
 
 it('keeps the source from starting with its node until the copy has taken over', function () {
     fakeAnchorMigration([
-        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(['data' => [
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(guestConfig([
             'onboot' => 1, 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G',
-        ]], 200),
+        ]), 200),
     ]);
 
     $this->action->execute($this->server, $this->target, false);
@@ -1256,9 +1278,9 @@ it('keeps the source from starting with its node until the copy has taken over',
 
 it('lets the source start with its node again when the migration is undone', function () {
     fakeAnchorMigration([
-        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(['data' => [
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(guestConfig([
             'onboot' => 1, 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G',
-        ]], 200),
+        ]), 200),
         '*/api/v1/templates/installs/*' => Http::response(anchorJob('job-install', 'failed', ['error' => 'qmrestore exited 2']), 200),
     ]);
 
@@ -1272,6 +1294,137 @@ it('lets the source start with its node again when the migration is undone', fun
         ->and(anchorCallSequence())->not->toContain('start')
         ->and(ServerMigrationTransfer::firstOrFail()->holds_onboot)->toBeFalse();
 });
+
+it("refuses to copy a VM that isn't the server's, before anything is stopped", function () {
+    fakeAnchorMigration(['https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(['data' => [
+        'smbios1' => 'uuid='.Str::uuid(), 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G',
+    ]], 200)]);
+
+    expect(fn () => $this->action->execute($this->server, $this->target, false))
+        ->toThrow(GuestIdentityException::class);
+
+    expect(anchorCallSequence())->toBe(['read-source-config'])
+        ->and($this->server->deployments()->count())->toBe(0);
+});
+
+it('refuses a move from or to a node without quorum before anything is stopped', function (string $node) {
+    fakeAnchorMigration(["https://anchor-{$node}.example.com/api/v1/pve/*/cluster/status" => Http::response(['data' => [
+        ['type' => 'cluster', 'name' => 'prod', 'nodes' => 2, 'quorate' => 0],
+    ]], 200)]);
+
+    expect(fn () => $this->action->execute($this->server, $this->target, false))
+        ->toThrow(NoQuorumException::class);
+
+    expect($this->server->deployments()->count())->toBe(0);
+
+    // The next look at the dialog already knows.
+    expect($this->service->plan($this->server->fresh())->candidates[0])
+        ->disposition->toBe(MigrationDisposition::Blocked)
+        ->blockedReason->toContain("{$node} is cut off from most of its cluster");
+})->with(['pve1', 'pve2']);
+
+it('leaves the VM at the destination VMID alone when it belongs to someone else', function () {
+    fakeAnchorMigration([
+        '*/api/v1/templates/installs/*' => Http::response(anchorJob('job-install', 'failed', ['error' => 'VM 900 already exists on node pve2']), 200),
+        'https://anchor-pve2.example.com/api/v1/pve/*/qemu/900/config*' => Http::response(['data' => [
+            'smbios1' => 'uuid='.Str::uuid(), 'name' => 'mail', 'scsi0' => 'local-lvm:vm-900-disk-0,size=8G',
+        ]], 200),
+    ]);
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+    } catch (Throwable) {
+    }
+
+    expect(anchorCallSequence())->toContain('verify-destination')->not->toContain('destroy-destination')
+        ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATION_FAILED);
+});
+
+it('keeps trying to remove a copy Proxmox could not delete', function () {
+    fakeAnchorMigration(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'VM is locked (create)']), 200)]);
+    [, $transfer] = destroyStep($this);
+    $transfer->forceFill(['rolled_back_at' => now()])->save();
+
+    app()->call([new RemoveMigrationCopyJob($transfer->id), 'handle']);
+})->throws(RuntimeException::class, 'VM is locked (create)');
+
+it("doesn't remove the copy of a later move that got the same VMID", function () {
+    Http::fake();
+    [, $first] = destroyStep($this);
+    $first->forceFill(['rolled_back_at' => now()])->save();
+    destroyStep($this);
+
+    app()->call([new RemoveMigrationCopyJob($first->id), 'handle']);
+
+    Http::assertNothingSent();
+});
+
+it('restores once more when Anchor restarted and lost the restore', function () {
+    $polls = 0;
+    fakeAnchorMigration(['*/api/v1/templates/installs/*' => function () use (&$polls) {
+        return ++$polls === 1
+            ? Http::response(['error' => 'no such template job'], 404)
+            : Http::response(anchorJob('job-install', 'completed'), 200);
+    }]);
+    [, $transfer] = destroyStep($this);
+    $transfer->forceFill(['artifact' => 'artifact-1', 'sha256' => str_repeat('a', 64), 'verified_at' => null])->save();
+    $step = $transfer->deployment->addSteps([[
+        'name' => 'install-guest', 'status' => DeploymentStatus::PENDING, 'progress_mode' => ProgressMode::DETERMINATE,
+    ]])->first();
+    $job = new InstallMigratedGuestJob($step, $transfer->id);
+
+    app()->call([$job, 'handle']);
+    expect($step->fresh()->task_upid)->toBeNull();
+
+    app()->call([$job, 'handle']);
+    expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+        ->and($transfer->fresh()->install_attempts)->toBe(2);
+
+    $polls = 0;
+    $step->update(['task_upid' => null]);
+    app()->call([$job, 'handle']);
+})->throws(RuntimeException::class, 'Anchor on pve2 was restarted while it copied the guest.');
+
+/** Reach the source at its own address, with the CA its cluster had when it was enrolled. */
+function sourceAtItsOwnAddress(object $test): void
+{
+    $test->source->forceFill(['agent_public_url' => null, 'tls_ca' => 'the cluster CA'])->save();
+    $test->target->forceFill(['agent_capabilities' => [
+        ...$test->target->agent_capabilities, AnchorMigrationProtocol::INSTALL_CA_CAPABILITY,
+    ]])->save();
+}
+
+it('has the destination trust the certificate the source serves now', function (bool $isPublic) {
+    sourceAtItsOwnAddress($this);
+    $tries = 0;
+    fakeAnchorMigration([
+        '*/health' => function () use (&$tries, $isPublic) {
+            // The system trust store is tried first.
+            if (! $isPublic && ++$tries % 2 === 1) {
+                throw new ConnectionException('cURL error 60: SSL certificate problem: unable to get local issuer certificate');
+            }
+
+            return Http::response(['status' => 'ok'], 200);
+        },
+        'https://pve1.example.com:2115/api/v1/pve/*/qemu/150/config*' => Http::response(guestConfig(['scsi0' => 'local-lvm:vm-150-disk-0,size=32G']), 200),
+    ]);
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false);
+
+    $install = collect(Http::recorded())->map(fn (array $pair) => $pair[0])
+        ->first(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/templates/installs'));
+    [, $claims] = explode('.', Str::after($install->header('Authorization')[0], 'Bearer '));
+
+    expect(json_decode(base64_decode(strtr($claims, '-_', '+/')), true)['template']['ca'] ?? null)
+        ->toBe($isPublic ? null : 'the cluster CA');
+})->with(['a public one' => [true], "the cluster's" => [false]]);
+
+it("refuses a move when the destination couldn't download from the source", function () {
+    sourceAtItsOwnAddress($this);
+    fakeAnchorMigration(['*/health' => fn () => throw new ConnectionException('cURL error 60: SSL certificate problem: certificate has expired')]);
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false);
+})->throws(MigrationRefusedException::class, "pve2 couldn't copy the server from pve1: pve1.example.com served a certificate Convoy doesn't trust");
 
 it('gives up the copy when the source was started after it was made', function () {
     fakeAnchorMigration([
