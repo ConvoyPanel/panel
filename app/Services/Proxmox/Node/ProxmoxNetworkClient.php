@@ -49,9 +49,10 @@ class ProxmoxNetworkClient extends ProxmoxClient
             ->get('/api2/json/nodes/{node}/network')
             ->json();
 
-        return collect((array) $this->getData($response))
-            ->filter(fn (mixed $raw) => is_array($raw) && is_string($raw['iface'] ?? null))
-            ->values();
+        /** @var list<array<string, mixed>> $interfaces */
+        $interfaces = (array) $this->getData($response);
+
+        return collect($interfaces);
     }
 
     /**
