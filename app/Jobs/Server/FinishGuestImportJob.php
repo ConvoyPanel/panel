@@ -38,6 +38,13 @@ class FinishGuestImportJob implements ShouldQueue
 
     public int $tries = 3;
 
+    /**
+     * Long enough for a node that restarts. A copy that never got a UUID of its own can't be used.
+     *
+     * @var list<int>
+     */
+    public array $backoff = [60, 300];
+
     public int $timeout = 60;
 
     /**

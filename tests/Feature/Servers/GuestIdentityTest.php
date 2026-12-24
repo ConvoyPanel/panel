@@ -182,30 +182,20 @@ it('takes the guest for the server\'s once an admin says it is', function () {
     expect($this->server->fresh())->smbios_uuid->toBe(FOREIGN_UUID)->flagged_at->toBeNull();
 });
 
-it('does not take another server\'s guest', function () {
-    Server::factory()->create(['smbios_uuid' => FOREIGN_UUID, 'node_id' => $this->server->node_id, 'vmid' => $this->server->vmid]);
+it("does not take another server's guest, also when that server moved here since a backup of the panel", function () {
+    $holder = Server::factory()->create(['name' => 'shop', 'smbios_uuid' => FOREIGN_UUID, 'vmid' => 104]);
+    $this->server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, ['vmid' => $this->server->vmid, 'node' => $this->server->node->name]);
     fakeGuestConfig(['smbios1' => 'uuid='.FOREIGN_UUID]);
 
-    expect(fn () => identities()->accept($this->server))->toThrow(GuestIdentityException::class);
-    expect($this->server->fresh()->smbios_uuid)->toBe(OWN_UUID);
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/{$this->server->uuid}/confirm-guest")
+        ->assertConflict()
+        ->assertJsonPath('code', 'guest_not_recognized')
+        ->assertJsonPath('message', "The VM with VMID {$this->server->vmid} has the UUID of shop, which Convoy has on {$holder->node->display_name}, VMID 104.");
+
+    expect($this->server->fresh())->smbios_uuid->toBe(OWN_UUID)->flag_reason->toBe(ServerFlagReason::IDENTITY_MISMATCH);
+    Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
 });
-
-it('gives a copy that has the first server\'s UUID its own once an admin says it is the server\'s', function (?string $recorded) {
-    // An imported copy whose new UUID was lost when it was moved, or never written.
-    Server::factory()->create(['smbios_uuid' => FOREIGN_UUID]);
-    $this->server->forceFill(['smbios_uuid' => $recorded])->save();
-    $this->server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, ['vmid' => $this->server->vmid, 'node' => $this->server->node->name]);
-    fakeGuestConfig(['name' => 'copy', 'smbios1' => 'uuid='.FOREIGN_UUID.',serial=abc']);
-
-    identities()->accept($this->server);
-
-    $server = $this->server->fresh();
-    expect($server)->flagged_at->toBeNull()
-        ->smbios_uuid->not->toBe(FOREIGN_UUID)
-        ->hasHadGuest(FOREIGN_UUID)->toBeTrue()
-        ->and($recorded ?? $server->smbios_uuid)->toBe($server->smbios_uuid);
-    Http::assertSent(fn (Request $request) => $request->method() === 'PUT' && $request['smbios1'] === "uuid={$server->smbios_uuid},serial=abc");
-})->with(['with one recorded' => OWN_UUID, 'without' => null]);
 
 it('passes on that the node did not answer', function () {
     Http::fake(['*' => fn () => throw new ConnectionException('timed out')]);
