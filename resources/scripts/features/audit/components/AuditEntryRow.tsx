@@ -58,8 +58,13 @@ const ActorMark = ({ actor }: { actor: AuditEntry['actor'] }) => {
 
 /** "4 minutes ago", "Yesterday", "5 days ago". The exact time is on hover. */
 const relativeTime = (date: Date): string => {
-    if (differenceInSeconds(new Date(), date) < 60) return t`Just now`
-    if (!isToday(date) && isYesterday(date)) return t`Yesterday`
+    const seconds = differenceInSeconds(new Date(), date)
+
+    if (seconds < 60) return t`Just now`
+    // Half an hour ago is not "Yesterday" just because midnight was between.
+    if (seconds > 12 * 3600 && !isToday(date) && isYesterday(date)) {
+        return t`Yesterday`
+    }
 
     return formatDistanceToNowStrict(date, { addSuffix: true })
 }
@@ -171,7 +176,10 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                             </Tooltip>
                         </TooltipProvider>,
                         subject && (
-                            <span key='subject' className='truncate'>
+                            <span
+                                key='subject'
+                                className='max-w-[60%] shrink-0 truncate'
+                            >
                                 <bdi>{subject}</bdi>
                             </span>
                         ),
@@ -200,7 +208,7 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                             </TooltipProvider>
                         ),
                         entry.ip && (
-                            <span key='ip' className='shrink-0'>
+                            <span key='ip' className='truncate'>
                                 {entry.ip}
                             </span>
                         ),

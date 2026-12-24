@@ -50,7 +50,7 @@ const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
 /**
  * The overview's actions, on the row under the heading: Open console (the
  * page's one primary), Restart and Shut down (Start once it has stopped), and
- * a ⋯ menu with Rename, the other ways into the console and Kill. On a phone Restart
+ * a ⋯ menu with Rename, the other ways into the console and Force off. On a phone Restart
  * and Shut down are in the ⋯ menu too, so the row fits. Anything the account
  * may not do on this server is left out rather than disabled.
  */
@@ -90,7 +90,7 @@ const Toolbar = () => {
     const canRename = can('settings.rename') && !!server
     const phonePower = phonePowerActions(powerState, allowed).length > 0
     // Wider than a phone the menu holds only Rename, the console links and
-    // Kill.
+    // Force off.
     const desktopMenu = canRename || canConsole || canKill
 
     return (

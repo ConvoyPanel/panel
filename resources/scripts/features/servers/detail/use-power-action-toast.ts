@@ -17,7 +17,7 @@ const progressLabel: Record<Command, MessageDescriptor> = {
     resume: msg`Resuming server…`,
     suspend: msg`Suspending server…`,
     shutdown: msg`Shutting down server…`,
-    kill: msg`Killing server…`,
+    kill: msg`Forcing the server off…`,
 }
 
 const successLabel: Record<Command, MessageDescriptor> = {
@@ -27,7 +27,7 @@ const successLabel: Record<Command, MessageDescriptor> = {
     resume: msg`Server resumed`,
     suspend: msg`Server suspended`,
     shutdown: msg`Server shut down`,
-    kill: msg`Server killed`,
+    kill: msg`Server forced off`,
 }
 
 const failureLabel: Record<Command, MessageDescriptor> = {
@@ -37,7 +37,7 @@ const failureLabel: Record<Command, MessageDescriptor> = {
     resume: msg`Couldn't resume the server`,
     suspend: msg`Couldn't suspend the server`,
     shutdown: msg`Couldn't shut down the server`,
-    kill: msg`Couldn't kill the server`,
+    kill: msg`Couldn't force the server off`,
 }
 
 // Proxmox error strings can be long; keep the toast description readable rather

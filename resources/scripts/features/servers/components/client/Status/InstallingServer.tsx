@@ -1,3 +1,4 @@
+import { imageLabel as labelImage } from '@/features/images/image-label.ts'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import {
     retryInstallation,
@@ -14,7 +15,6 @@ import {
 } from '@/features/servers/types'
 import { Server } from '@/types/server'
 import { cn } from '@/utils'
-import { isolate } from '@/utils/bidi.ts'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconChevronRight } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -172,12 +172,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
     const imageFamily = imageGroups?.find(group =>
         group.definitions?.some(image => image.uuid === deployment?.image?.uuid)
     )?.name
-    const imageLabel = imageName
-        ? [imageFamily, imageName]
-              .filter((part): part is string => Boolean(part))
-              .map(isolate)
-              .join(' ')
-        : null
+    const imageLabel = imageName ? labelImage(imageFamily, imageName) : null
 
     const title = () => {
         if (isDeleting) return t`Deleting server`

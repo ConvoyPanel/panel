@@ -42,7 +42,9 @@ const MigrationProgressCard = ({ server }: { server: Server }) => {
         (a, b) => a.sequence - b.sequence
     )
     const started = deployment
-        ? formatDistanceToNowStrict(deployment.requestedAt)
+        ? formatDistanceToNowStrict(deployment.requestedAt, {
+              addSuffix: true,
+          })
         : ''
 
     return (
@@ -57,7 +59,7 @@ const MigrationProgressCard = ({ server }: { server: Server }) => {
                             'text-hint text-muted-foreground tabular-nums'
                         }
                     >
-                        <Trans>Started {started} ago</Trans>
+                        <Trans>Started {started}</Trans>
                     </CardAction>
                 )}
             </CardHeader>

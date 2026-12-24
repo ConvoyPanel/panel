@@ -38,7 +38,7 @@ const actions: Record<
         toastText: msg`Server queued to shut down`,
     },
     kill: {
-        label: msg`Kill`,
+        label: msg`Force off`,
         pending: msg`Stopping…`,
         toastText: msg`Server queued to be killed`,
     },

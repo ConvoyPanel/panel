@@ -42,11 +42,11 @@ import {
 } from '@/components/ui/Tooltip'
 
 // Mode decides what happens to a running server, so each label says so:
-// "Kill" stops the VM for the duration of the backup.
+// "Stop" keeps the VM off for the duration of the backup.
 const modeItems = [
     { value: 'snapshot', label: msg`Snapshot (no downtime)` },
     { value: 'suspend', label: msg`Suspend (pauses the server)` },
-    { value: 'kill', label: msg`Kill (stops the server)` },
+    { value: 'kill', label: msg`Stop (server is off meanwhile)` },
 ]
 
 const compressionItems = [
@@ -162,7 +162,7 @@ const CreateBackupModal = ({
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className={'space-y-4'}>
                             {blockedReason && (
                                 <Alert variant={'destructive'}>
