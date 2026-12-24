@@ -2665,6 +2665,7 @@ msgstr "Fügen Sie mindestens eine Regel hinzu"
 msgid "Add at least one tag"
 msgstr "Fügen Sie mindestens ein Tag hinzu"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBlockTab.tsx
 #: resources/scripts/features/ipam/components/AddressBlock/CreateAddressBlockModal.tsx
 #: resources/scripts/features/servers/import/components/AddBlockDialog.tsx
 msgid "Add block"
@@ -2700,6 +2701,7 @@ msgid "Add image"
 msgstr "Image hinzufügen"
 
 #: resources/scripts/features/images/components/CreateImageGroupModal.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/images.lazy.tsx
 msgid "Add image group"
 msgstr "Image-Gruppe hinzufügen"
 
@@ -2709,6 +2711,7 @@ msgid "Add IP addresses"
 msgstr "IP-Adressen hinzufügen"
 
 #: resources/scripts/features/isos/components/CreateISOModal.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/isos.lazy.tsx
 msgid "Add ISO"
 msgstr "ISO hinzufügen"
 
@@ -2759,6 +2762,7 @@ msgid "Add permissions to <0>{name}</0>?"
 msgstr "Berechtigungen zu <0>{name}</0> hinzufügen?"
 
 #: resources/scripts/features/ipam/components/CreateBlockGroupModal.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/ipam/index.lazy.tsx
 msgid "Add pool"
 msgstr ""
 
@@ -2813,6 +2817,7 @@ msgid "Add SSH key"
 msgstr "SSH-Schlüssel hinzufügen"
 
 #: resources/scripts/features/nodes/components/Storages/CreateStorageModal.tsx
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/storages.lazy.tsx
 msgid "Add storage"
 msgstr "Storage hinzufügen"
 
@@ -3604,6 +3609,7 @@ msgstr "{pool} verbinden"
 msgid "Attach a pool to this node in IPAM."
 msgstr ""
 
+#: resources/scripts/features/ipam/components/AddressBlock/AttachedNodesTab.tsx
 #: resources/scripts/features/ipam/components/AddressBlock/AttachNodeModal.tsx
 msgid "Attach node"
 msgstr "Node verbinden"
@@ -6166,6 +6172,7 @@ msgstr "Server erstellen"
 #: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
 #: resources/scripts/features/account/components/ApiKeysCard.tsx
 #: resources/scripts/features/tokens/components/CreateTokenModal.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
 msgid "Create token"
 msgstr "Token erstellen"
 
@@ -9992,8 +9999,8 @@ msgid "New schedule"
 msgstr "Neuer Zeitplan"
 
 #: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-#: resources/scripts/features/servers/components/admin/Create/NewServerButton.tsx
 #: resources/scripts/features/servers/components/admin/Create/NewServerDialog.tsx
+#: resources/scripts/features/servers/components/admin/Create/use-new-server.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.create.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.create.tsx
 msgid "New server"
