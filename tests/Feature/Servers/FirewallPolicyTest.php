@@ -502,6 +502,29 @@ describe('the admin API', function () {
         Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/cluster/firewall/groups'));
     });
 
+    it('takes ports with spaces between them and refuses ones Proxmox would', function () {
+        $rule = ['direction' => 'out', 'action' => 'DROP', 'protocol' => 'tcp', 'destination_port' => '25, 465, 587'];
+
+        $this->actingAs(admin())
+            ->postJson('/api/admin/firewall-policies', policyBody(['applies_to_all_nodes' => true, 'rules' => [$rule]]))
+            ->assertCreated()
+            ->assertJsonPath('data.rules.0.destinationPort', '25,465,587');
+
+        $this->postJson('/api/admin/firewall-policies', policyBody(['rules' => [[...$rule, 'destination_port' => '25 465']]]))
+            ->assertJsonValidationErrors('rules.0.destination_port');
+    });
+
+    it('lists the policies in the order they are checked', function () {
+        $everywhere = FirewallPolicy::factory()->create(['name' => 'A']);
+        $second = FirewallPolicy::factory()->create(['name' => 'B']);
+        $nodes = FirewallPolicy::factory()->forTags(['fra'])->create(['name' => 'C']);
+        $servers = FirewallPolicy::factory()->forServerTags(['nomail'])->create(['name' => 'D']);
+
+        $this->actingAs(admin())
+            ->getJson('/api/admin/firewall-policies')
+            ->assertJsonPath('data.*.uuid', [$servers->uuid, $nodes->uuid, $everywhere->uuid, $second->uuid]);
+    });
+
     it('refuses a rule with a macro and a port', function () {
         $admin = User::factory()->create(['is_root_admin' => true]);
 
@@ -529,7 +552,7 @@ describe('the admin API', function () {
             ->assertNoContent();
 
         Queue::assertPushed(SyncFirewallPolicyJob::class, function (SyncFirewallPolicyJob $job) {
-            $job->handle(app(FirewallPolicyService::class));
+            app()->call([$job, 'handle']);
 
             return true;
         });

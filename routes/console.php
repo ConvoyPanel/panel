@@ -11,6 +11,7 @@ use App\Console\Commands\Maintenance\PruneUsersCommand;
 use App\Console\Commands\Node\CheckClusterFirewallsCommand;
 use App\Console\Commands\Node\CheckNodeVersionsCommand;
 use App\Console\Commands\Node\PollNodeStatusesCommand;
+use App\Console\Commands\Node\ReconcileFirewallPoliciesCommand;
 use App\Console\Commands\Node\SyncPortForwardsCommand;
 use App\Console\Commands\Server\ResetUsagesCommand;
 use App\Console\Commands\Server\SweepProvisioningRunsCommand;
@@ -77,6 +78,10 @@ Schedule::command(PollNodeStatusesCommand::class)->everyMinute()->withoutOverlap
 // Whether each scope's datacenter firewall is on, for the notice that asks an admin to turn it on.
 // It changes only when someone changes it, so a quarter-hour is soon enough.
 Schedule::command(CheckClusterFirewallsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
+
+// Compares every node with the firewall policies. Changes are applied as they are made; this
+// catches the ones that failed and anything changed in Proxmox by hand.
+Schedule::command(ReconcileFirewallPoliciesCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
 
 // Each node's Proxmox VE version and the updates its repositories have, for the nodes list.
 Schedule::command(CheckNodeVersionsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);

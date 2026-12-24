@@ -3,6 +3,7 @@
 namespace App\Data\Server\Firewall;
 
 use App\Models\FirewallPolicy;
+use App\Models\FirewallPolicySync;
 use App\Models\Server;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
@@ -20,6 +21,7 @@ class FirewallPolicyData extends Data
      * @param  list<string>  $serverTags  empty unless it covers tagged servers
      * @param  DataCollection<int, FirewallPolicyRuleData>  $rules
      * @param  DataCollection<int, FirewallPolicyServerData>  $exemptServers
+     * @param  DataCollection<int, UnappliedNodeData>  $unappliedNodes  nodes that couldn't be given the latest change
      */
     public function __construct(
         public string $uuid,
@@ -38,6 +40,8 @@ class FirewallPolicyData extends Data
         #[DataCollectionOf(FirewallPolicyServerData::class)]
         public DataCollection $exemptServers,
         public int $turnedOffCount,
+        #[DataCollectionOf(UnappliedNodeData::class)]
+        public DataCollection $unappliedNodes,
         public CarbonImmutable $createdAt,
     ) {}
 
@@ -66,6 +70,14 @@ class FirewallPolicyData extends Data
             turnedOffCount: $policy->clients_can_disable
                 ? $policy->servers()->wherePivot('is_turned_off', true)->wherePivot('is_exempt', false)->count()
                 : 0,
+            unappliedNodes: UnappliedNodeData::collect(
+                $policy->syncs()->failed()->with('node')->get()
+                    ->map(fn (FirewallPolicySync $sync) => UnappliedNodeData::fromModel($sync))
+                    ->sortBy('name')
+                    ->values()
+                    ->all(),
+                DataCollection::class,
+            )->withoutWrapping(),
             createdAt: $policy->created_at,
         );
     }

@@ -10,7 +10,6 @@ import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { IconChevronRight, IconLock } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Tag } from '@/components/ui/Badge'
@@ -28,7 +27,7 @@ import {
     type BackupPolicy,
     deletePolicy,
     refreshPolicies,
-    updatePolicy,
+    togglePolicy,
 } from '../api.ts'
 
 const ClientsCan = ({ policy }: { policy: BackupPolicy }) => {
@@ -119,14 +118,10 @@ interface Props {
 /** Backup policies as a tray (Backup policies board). */
 const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
     const confirm = useConfirmationStore(state => state.confirm)
-    const [pending, setPending] = useState<string | null>(null)
 
     const toggle = async (policy: BackupPolicy, isEnabled: boolean) => {
-        setPending(policy.uuid)
-
         try {
-            await updatePolicy(policy.uuid, { is_enabled: isEnabled })
-            await refreshPolicies()
+            await togglePolicy(policy.uuid, isEnabled)
         } catch {
             toast.add({
                 title: isEnabled
@@ -134,8 +129,6 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                     : t`Couldn’t pause the policy.`,
                 type: 'error',
             })
-        } finally {
-            setPending(null)
         }
     }
 
@@ -240,7 +233,6 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                 readOnly?.(policy) ? null : (
                     <Switch
                         checked={policy.isEnabled}
-                        disabled={pending === policy.uuid}
                         onCheckedChange={checked => toggle(policy, checked)}
                         aria-label={switchLabel(policy)}
                         className='align-middle'

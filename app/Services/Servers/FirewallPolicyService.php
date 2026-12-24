@@ -152,6 +152,21 @@ class FirewallPolicyService
      */
     public function syncGroup(FirewallPolicy $policy, Node $through, bool $create = true): void
     {
+        $this->lock->runForGroups($through, fn () => $this->writeGroup($policy, $through, $create));
+    }
+
+    /** The comment of a policy's group, which is all Proxmox shows of the policy's name. */
+    public static function groupComment(string $name): string
+    {
+        return 'Convoy: '.$name;
+    }
+
+    /**
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function writeGroup(FirewallPolicy $policy, Node $through, bool $create): void
+    {
         $this->clusterClient->setNode($through);
         $group = $policy->groupName();
 
@@ -160,7 +175,7 @@ class FirewallPolicyService
                 return;
             }
 
-            $this->clusterClient->createGroup($group, 'Convoy: '.$policy->name);
+            $this->clusterClient->createGroup($group, self::groupComment($policy->name));
         }
 
         $current = $this->clusterClient->getGroupRules($group);
@@ -201,17 +216,19 @@ class FirewallPolicyService
      */
     public function deleteGroup(string $group, Node $through): void
     {
-        $this->clusterClient->setNode($through);
+        $this->lock->runForGroups($through, function () use ($group, $through) {
+            $this->clusterClient->setNode($through);
 
-        if (! in_array($group, $this->clusterClient->getGroups(), true)) {
-            return;
-        }
+            if (! in_array($group, $this->clusterClient->getGroups(), true)) {
+                return;
+            }
 
-        foreach (array_reverse($this->clusterClient->getGroupRules($group)) as $rule) {
-            $this->clusterClient->deleteGroupRule($group, (int) $rule['pos']);
-        }
+            foreach (array_reverse($this->clusterClient->getGroupRules($group)) as $rule) {
+                $this->clusterClient->deleteGroupRule($group, (int) $rule['pos']);
+            }
 
-        $this->clusterClient->deleteGroup($group);
+            $this->clusterClient->deleteGroup($group);
+        });
     }
 
     /**

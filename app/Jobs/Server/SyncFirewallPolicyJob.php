@@ -2,8 +2,11 @@
 
 namespace App\Jobs\Server;
 
+use App\Jobs\Node\ReconcileFirewallPoliciesJob;
 use App\Models\FirewallPolicy;
 use App\Models\Node;
+use App\Models\Server;
+use App\Services\Servers\FirewallPolicyReconciler;
 use App\Services\Servers\FirewallPolicyService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -18,9 +21,10 @@ use Throwable;
  *
  * A saved policy's group is made in every cluster it reaches and updated in any
  * that still has it from before, so a server tagged there later doesn't get the
- * old rules. Then each server it can reach is synced. A deleted one's servers are synced first,
- * which takes its `GROUP` rows off them, and then its group is removed, so no
- * server is left pointing at a group that's gone.
+ * old rules. Then each node with servers it can reach is brought up to date
+ * ({@see ReconcileFirewallPoliciesJob}). A deleted one's servers are synced
+ * first, which takes its `GROUP` rows off them, and then its group is removed,
+ * so no server is left pointing at a group that's gone.
  *
  * `serverIds` are the servers the change can reach: those in the policy's
  * scope before the change and after it.
@@ -41,7 +45,7 @@ class SyncFirewallPolicyJob implements ShouldQueue
         protected array $serverIds,
     ) {}
 
-    public function handle(FirewallPolicyService $service): void
+    public function handle(FirewallPolicyService $service, FirewallPolicyReconciler $reconciler): void
     {
         $policy = FirewallPolicy::find($this->policyId);
 
@@ -55,12 +59,17 @@ class SyncFirewallPolicyJob implements ShouldQueue
             try {
                 $service->syncGroup($policy, $node, create: $service->reachesClusterOf($policy, $node));
             } catch (Throwable $e) {
-                // The servers on that cluster make the group themselves when they sync.
+                // Tried again, and its error kept, when the nodes are brought up to date.
                 Log::warning("Couldn't sync firewall policy {$policy->id} through node {$node->id}", ['error' => $e->getMessage()]);
             }
         });
 
-        $service->queueServers($this->serverIds);
+        $nodeIds = Server::query()->whereKey($this->serverIds)->distinct()->pluck('node_id')->all();
+        $reconciler->request($policy, $nodeIds);
+
+        foreach ($nodeIds as $nodeId) {
+            ReconcileFirewallPoliciesJob::dispatch($nodeId);
+        }
     }
 
     private function removeDeleted(FirewallPolicyService $service): void
@@ -69,7 +78,9 @@ class SyncFirewallPolicyJob implements ShouldQueue
 
         foreach ($this->serverIds as $id) {
             try {
-                (new SyncServerFirewallPoliciesJob($id))->handle($service);
+                if (($server = Server::query()->with('node')->find($id)) !== null) {
+                    $service->syncServer($server);
+                }
             } catch (Throwable $e) {
                 Log::warning("Couldn't take firewall policy {$this->policyId} off server {$id}", ['error' => $e->getMessage()]);
             }

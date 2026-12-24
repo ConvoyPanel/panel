@@ -1,5 +1,5 @@
 import { useNode } from '@/features/nodes/api.ts'
-import { narrowestFirst, targetKind } from '@/features/policies/target.ts'
+import { targetKind } from '@/features/policies/target.ts'
 import { useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -70,8 +70,6 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
         )
     }
 
-    const sorted = policies && narrowestFirst(policies)
-
     return (
         <>
             <PageToolbar actions={addButton} />
@@ -84,12 +82,12 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
                         <CollectionErrorState onRetry={refetch} />
                     </CardContent>
                 </Card>
-            ) : isLoading || !sorted ? (
+            ) : isLoading || !policies ? (
                 <Skeleton className='rounded-tray h-48' />
             ) : (
                 <Card>
                     <FirewallPolicyTable
-                        policies={sorted}
+                        policies={policies}
                         onEdit={policy => setTarget({ mode: 'edit', policy })}
                         readOnly={
                             nodeId

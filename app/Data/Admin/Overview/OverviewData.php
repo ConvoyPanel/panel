@@ -23,6 +23,8 @@ class OverviewData extends Data
         public DataCollection $nodes,
         /** @var DataCollection<int, RelaySummaryData> $relays */
         public DataCollection $relays,
+        /** @var DataCollection<int, UnappliedPolicyData> $unappliedPolicies */
+        public DataCollection $unappliedPolicies,
         /** Week-over-week deltas + sparkline series for the KPI tiles (from VictoriaMetrics). */
         public OverviewTrendsData $trends,
     ) {}

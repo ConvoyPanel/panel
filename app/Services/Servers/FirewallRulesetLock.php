@@ -3,6 +3,7 @@
 namespace App\Services\Servers;
 
 use App\Exceptions\Http\Server\FirewallBusyException;
+use App\Models\Node;
 use App\Models\Server;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -33,8 +34,37 @@ class FirewallRulesetLock
      */
     public function run(Server $server, Closure $change): mixed
     {
+        return $this->hold("server:{$server->id}:firewall-rules", $change);
+    }
+
+    /**
+     * The same for the security groups of a node's cluster, which its servers
+     * and the other nodes share.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $change
+     * @return T
+     *
+     * @throws FirewallBusyException
+     */
+    public function runForGroups(Node $node, Closure $change): mixed
+    {
+        return $this->hold("cluster:{$node->cluster_id}:firewall-groups", $change);
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $change
+     * @return T
+     *
+     * @throws FirewallBusyException
+     */
+    private function hold(string $key, Closure $change): mixed
+    {
         try {
-            return Cache::lock("server:{$server->id}:firewall-rules", self::EXPIRES_AFTER)->block(self::WAIT, $change);
+            return Cache::lock($key, self::EXPIRES_AFTER)->block(self::WAIT, $change);
         } catch (LockTimeoutException) {
             throw new FirewallBusyException;
         }

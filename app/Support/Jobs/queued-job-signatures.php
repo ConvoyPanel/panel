@@ -49,6 +49,9 @@ return [
     'App\\Jobs\\Node\\PruneUsersJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Node\\ReconcileFirewallPoliciesJob' => [
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Node\\RefreshClusterFirewallJob' => [
         ['name' => 'clusterId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

@@ -13,6 +13,8 @@ use App\Data\Admin\Overview\OverviewTrendsData;
 use App\Data\Admin\Overview\RelaySummaryData;
 use App\Data\Admin\Overview\ResourceAllocationData;
 use App\Data\Admin\Overview\ServerBreakdownData;
+use App\Data\Admin\Overview\UnappliedPolicyData;
+use App\Data\Server\Firewall\UnappliedNodeData;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\User\UserType;
@@ -20,6 +22,7 @@ use App\Models\Address;
 use App\Models\AddressBlockGroup;
 use App\Models\Backup;
 use App\Models\Cluster;
+use App\Models\FirewallPolicySync;
 use App\Models\ISO;
 use App\Models\Node;
 use App\Models\Relay;
@@ -37,7 +40,7 @@ class OverviewService
 {
     // Versioned with the shape of OverviewData, so a panel just upgraded doesn't read a cached
     // copy that lacks a property.
-    private const CACHE_KEY = 'admin:overview:2';
+    private const CACHE_KEY = 'admin:overview:3';
 
     private const CACHE_SECONDS = 15;
 
@@ -55,6 +58,8 @@ class OverviewService
         // endpoint contract so cached responses keep `nodes` as an array instead of `{ data: [] }`.
         $data->nodes->withoutWrapping();
         $data->relays->withoutWrapping();
+        $data->unappliedPolicies->withoutWrapping();
+        $data->unappliedPolicies->each(fn (UnappliedPolicyData $policy) => $policy->nodes->withoutWrapping());
 
         return $data;
     }
@@ -114,8 +119,33 @@ class OverviewService
                     ))->values(),
                 DataCollection::class,
             )->withoutWrapping(),
+            unappliedPolicies: $this->unappliedPolicies(),
             trends: $this->trends(),
         );
+    }
+
+    /** @return DataCollection<int, UnappliedPolicyData> */
+    private function unappliedPolicies(): DataCollection
+    {
+        $policies = FirewallPolicySync::query()
+            ->failed()
+            ->with(['policy', 'node'])
+            ->get()
+            ->groupBy('firewall_policy_id')
+            ->map(fn (Collection $syncs) => new UnappliedPolicyData(
+                uuid: $syncs->first()->policy->uuid,
+                name: $syncs->first()->policy->name,
+                nodes: UnappliedNodeData::collect(
+                    $syncs->map(fn (FirewallPolicySync $sync) => UnappliedNodeData::fromModel($sync))
+                        ->sortBy('name')
+                        ->values(),
+                    DataCollection::class,
+                )->withoutWrapping(),
+            ))
+            ->sortBy('name')
+            ->values();
+
+        return UnappliedPolicyData::collect($policies, DataCollection::class)->withoutWrapping();
     }
 
     private function trends(): OverviewTrendsData

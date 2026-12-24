@@ -145,11 +145,33 @@ to 63 characters, and capital letters are saved as lowercase. Customers can't se
 - `GET /api/application/servers?filter[tags]=nomail,managed` returns the servers that have every tag in the list.
 
 A firewall or backup policy covers all nodes, tagged nodes (`node_tags`) or tagged servers (`server_tags`). It covers the
-servers or nodes that have every tag in its list, and can't set both lists. When a server's tags change, its firewall
-rules are updated in the background.
+servers or nodes that have every tag in its list, and can't set both lists. To create one, send `applies_to_all_nodes`
+too: `true` for all nodes, or `false` with one of the lists. When a server's tags change, its firewall rules are updated
+in the background.
 
-The panel copies the tags to the VM in Proxmox and keeps any tags added there by hand. It doesn't read tags back from
-Proxmox.
+Firewall policies are checked in the order `GET /api/application/firewall-policies` lists them: tagged servers, then
+tagged nodes, then all nodes, and the oldest first within each. The first rule that matches a connection decides, and
+the customer's own rules come after all of them. So a policy for a few tagged servers can allow what a policy for all
+nodes blocks.
+
+For example, to block outbound mail for some servers, create a policy that customers can't turn off, then give each of
+those servers the tag:
+
+```json
+{
+  "name": "No outbound mail",
+  "applies_to_all_nodes": false,
+  "server_tags": ["nomail"],
+  "clients_can_disable": false,
+  "rules": [{ "direction": "out", "action": "DROP", "protocol": "tcp", "destination_port": "25,465,587" }]
+}
+```
+
+`unappliedNodes` on a policy lists the nodes that don't have its latest version, with what Proxmox answered as `error`,
+or `null` when the node didn't answer. The panel tries again when the node is back and every 15 minutes.
+
+The panel copies the tags to the VM in Proxmox and keeps any tags added there by hand, until a rebuild replaces the VM.
+It doesn't read tags back from Proxmox.
 
 ## Creating servers
 

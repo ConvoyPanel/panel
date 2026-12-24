@@ -2,7 +2,10 @@
 
 namespace App\Jobs\Server;
 
+use App\Enums\Node\NodeStatus;
+use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
+use App\Services\Servers\FirewallPolicyReconciler;
 use App\Services\Servers\FirewallPolicyService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -10,6 +13,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Throwable;
 
 /**
  * Gives one server the `GROUP` rows of the firewall policies that apply to it.
@@ -33,12 +37,34 @@ class SyncServerFirewallPoliciesJob implements ShouldBeUniqueUntilProcessing, Sh
         return (string) $this->serverId;
     }
 
-    public function handle(FirewallPolicyService $service): void
+    public function handle(FirewallPolicyService $service, FirewallPolicyReconciler $reconciler): void
+    {
+        $server = Server::query()->with('node')->find($this->serverId);
+
+        if ($server === null) {
+            return;
+        }
+
+        // Trying would only wait for the timeout. The node is brought up to date
+        // when it's back.
+        if ($server->node->currentStatus() === NodeStatus::UNREACHABLE) {
+            $reconciler->serverFailed($server, error: null);
+
+            return;
+        }
+
+        $service->syncServer($server);
+    }
+
+    public function failed(?Throwable $exception): void
     {
         $server = Server::query()->with('node')->find($this->serverId);
 
         if ($server !== null) {
-            $service->syncServer($server);
+            app(FirewallPolicyReconciler::class)->serverFailed(
+                $server,
+                $exception instanceof RequestException ? "{$server->name}: {$exception->getMessage()}" : null,
+            );
         }
     }
 }
