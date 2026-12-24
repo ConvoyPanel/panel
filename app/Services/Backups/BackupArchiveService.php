@@ -85,25 +85,33 @@ class BackupArchiveService
     }
 
     /**
-     * The archive to delete. One on a backup server that lists nothing is asked for by its name,
-     * and the server then says whether it has it.
+     * The archive to delete. One that a backup server doesn't list is asked for by its name, and
+     * the server then says whether it has it.
+     *
+     * @return ?BackupLocation null when there is nothing to delete
      *
      * @throws BackupStorageUnavailableException
      */
     public function locateToDelete(Backup $backup): ?BackupLocation
     {
-        try {
+        if (! $this->mayBeUnlisted($backup)) {
             return $this->locate($backup);
-        } catch (BackupStorageUnavailableException $e) {
-            if (! $e->listsNothing || $backup->file_name === null) {
-                throw $e;
-            }
-
-            return new BackupLocation(
-                $this->nodesOf($backup)->first(),
-                BackupData::named($backup->storage->name, $backup->file_name),
-            );
         }
+
+        try {
+            return $this->locate($backup) ?? $this->locateByName($backup);
+        } catch (BackupStorageUnavailableException $e) {
+            return $e->listsNothing ? $this->locateByName($backup) : throw $e;
+        }
+    }
+
+    /**
+     * Whether an archive can be there without being listed: a backup server leaves out the
+     * backups of other users.
+     */
+    public function mayBeUnlisted(Backup $backup): bool
+    {
+        return $backup->storage->pve_type === 'pbs' && $backup->file_name !== null;
     }
 
     /**
@@ -245,11 +253,8 @@ class BackupArchiveService
             return true;
         }
 
-        try {
-            return $this->locate($backup) === null;
-        } catch (BackupStorageUnavailableException $e) {
-            return $e->listsNothing ? false : throw $e;
-        }
+        // Not being listed says nothing there, so any other reason is a refusal.
+        return ! $this->mayBeUnlisted($backup) && $this->locate($backup) === null;
     }
 
     /**
@@ -387,6 +392,30 @@ class BackupArchiveService
         return $failure instanceof BackupStorageUnavailableException
             ? $failure
             : new BackupStorageUnavailableException($backup->storage->name, $failure);
+    }
+
+    /**
+     * The archive by its name, on the first node that still has the storage. Null when none has.
+     *
+     * @throws BackupStorageUnavailableException
+     */
+    private function locateByName(Backup $backup): ?BackupLocation
+    {
+        foreach ($this->nodesOf($backup) as $node) {
+            try {
+                $this->archivesOn($node, $backup->storage, $this->vmidOf($backup));
+            } catch (RequestException|ConnectionException $e) {
+                if ($this->isWithoutStorage($e)) {
+                    continue;
+                }
+
+                throw $this->unavailable($backup, $e);
+            }
+
+            return new BackupLocation($node, BackupData::named($backup->storage->name, (string) $backup->file_name));
+        }
+
+        return null;
     }
 
     /** Proxmox has no such storage on the node, as opposed to one it can't reach. */

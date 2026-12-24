@@ -169,8 +169,8 @@ Convoy backs up to it, restores and deletes there like on any other storage.
   shared namespace a backup fails with "unable to acquire backup group lock" when both nodes back up the same VMID at
   once, and with "backup owner check failed" when they sign in as different users.
 - **One user.** The backup server lists a user's own backups only, unless it may audit the datastore. After a change of
-  the storage's user or API token, Proxmox shows no backups made before it, and they can't be restored. Make the new one
-  their owner on the backup server.
+  the storage's user or API token, Proxmox doesn't show the backups made before it, and they can't be restored or
+  deleted. Make the new one their owner on the backup server.
 - **Encryption.** Proxmox keeps the key of an encrypted storage on the cluster it was made on. Keep a copy somewhere
   else. To restore on another node or cluster, add the storage there with the same key.
 - **Retention.** A storage with a retention rule in Proxmox deletes older backups after each new one, and so do prune

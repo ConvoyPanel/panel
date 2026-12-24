@@ -159,16 +159,23 @@ describe('deleting', function () {
             && $job->upid === 'UPID:delete' && $job->nodeId === $this->node->id);
     });
 
-    it('drops the record of one that is already gone', function (array|string $archives) {
-        $state = fakeArchives([$this->node->name => ['pbs' => $archives]]);
+    it('drops the record of one on a storage that no longer exists', function () {
+        $state = fakeArchives([$this->node->name => ['pbs' => "storage 'pbs' does not exist"]]);
 
         $this->actingAs($this->user)->deleteJson($this->url)->assertNoContent();
 
         expect($state->deleted)->toBe([])->and($this->backup->fresh())->toBeNull();
-    })->with([
-        'deleted outside Convoy' => [['vm/200/2026-12-17T03:00:05Z']],
-        'on a storage that no longer exists' => ["storage 'pbs' does not exist"],
-    ]);
+    });
+
+    it('drops the record of one that an ordinary storage no longer lists', function () {
+        $this->storage->update(['pve_type' => 'dir']);
+        $this->backup->update(['file_name' => 'vzdump-qemu-100-2026_12_17-03_00_05.vma.zst']);
+        $state = fakeArchives([$this->node->name => ['pbs' => ['vzdump-qemu-100-2026_12_16-03_00_05.vma.zst']]]);
+
+        $this->actingAs($this->user)->deleteJson($this->url)->assertNoContent();
+
+        expect($state->deleted)->toBe([])->and($this->backup->fresh())->toBeNull();
+    });
 
     it('takes it as deleted when it went first', function () {
         // The list still had it, and somebody pruned it a moment later.
@@ -179,20 +186,26 @@ describe('deleting', function () {
         expect($this->backup->fresh())->toBeNull();
     });
 
-    it('asks for it by name when the backup server lists nothing', function (string $exit, bool $isGone) {
-        // What a server answers to a user who doesn't own the backups, and when there are none.
-        $state = fakeArchives([$this->node->name => ['pbs' => []]], deleteExit: $exit);
+    it('asks for it by name when the backup server does not list it', function (array $listed, string $exit, bool $isGone) {
+        $this->backup->update(['missing_since' => now()]);
+        $state = fakeArchives([$this->node->name => ['pbs' => $listed]], deleteExit: $exit);
 
         $response = $this->actingAs($this->user)->deleteJson($this->url);
 
         $isGone
             ? $response->assertNoContent()
-            : $response->assertConflict()->assertJsonPath('code', 'backup_deletion_refused');
+            : $response->assertConflict()
+                ->assertJsonPath('code', 'backup_deletion_refused')
+                ->assertJsonPath('message', "Proxmox didn't delete the backup: {$exit}");
         expect($state->deleted)->toBe([$this->node->name.' pbs:backup/'.SNAPSHOT])
             ->and($this->backup->fresh() === null)->toBe($isGone);
     })->with([
-        'it was gone' => [GONE_REFUSAL, true],
-        "it's another user's" => ['proxmox-backup-client failed: Error: backup owner check failed (qa4@pbs != qa3@pbs)', false],
+        'nothing listed' => [[]],
+        // After a change of the storage's user, the list has only what the new one made.
+        'only the backups of another user' => [['vm/100/2026-12-18T03:00:05Z', 'vm/200/2026-12-17T03:00:05Z']],
+    ])->with([
+        'gone' => [GONE_REFUSAL, true],
+        'refused' => ['proxmox-backup-client failed: Error: backup owner check failed (qa4@pbs != qa3@pbs)', false],
     ]);
 
     it('refuses while the storage cannot be read', function () {
@@ -350,6 +363,18 @@ describe('deleting with the server', function () {
         expect($this->backup->fresh())->toBeNull();
     });
 
+    it('keeps the record of one the backup server does not list and refuses to delete', function () {
+        fakeArchives([$this->node->name => ['pbs' => ['vm/200/2026-12-17T03:00:05Z']]], deleteExit: 'proxmox-backup-client failed: Error: backup owner check failed (qa4@pbs != qa3@pbs)');
+
+        [$job, $batch] = (new DeleteBackupJob($this->backup))->withFakeBatch();
+        app()->call([$job, 'handle']);
+        $wait = $batch->added[0]->withFakeQueueInteractions();
+        app()->call([$wait, 'handle']);
+
+        $wait->assertFailedWith(BackupDeletionRefusedException::class);
+        expect($this->backup->fresh())->not->toBeNull();
+    });
+
     it('passes over a backup whose storage no longer exists', function () {
         $state = fakeArchives([$this->node->name => []]);
 
@@ -362,10 +387,9 @@ describe('deleting with the server', function () {
     });
 });
 
-describe('waiting for a deletion on a backup server that lists nothing', function () {
-    it('goes by the task', function (array $task, string $outcome) {
-        // Nothing listed is also what another user than the backups' owner sees.
-        fakeArchives([$this->node->name => ['pbs' => []]], overrides: [
+describe('waiting for a deletion on a backup server that does not list the backup', function () {
+    it('goes by the task', function (array $listed, array $task, string $outcome) {
+        fakeArchives([$this->node->name => ['pbs' => $listed]], overrides: [
             '*/tasks/*/status' => Http::response(taskStatusFixture(['type' => 'imgdel', ...$task])),
         ]);
         $job = (new WaitUntilBackupIsDeletedJob($this->backup, 'UPID:delete', $this->node->id))->withFakeQueueInteractions();
@@ -379,6 +403,9 @@ describe('waiting for a deletion on a backup server that lists nothing', functio
         };
         expect($this->backup->fresh() === null)->toBe($outcome === 'deleted');
     })->with([
+        'nothing listed' => [[]],
+        'other backups listed' => [['vm/100/2026-12-18T03:00:05Z']],
+    ])->with([
         'still running' => [['status' => 'running', 'exitstatus' => null], 'released'],
         'deleted' => [['exitstatus' => 'OK'], 'deleted'],
         'gone before' => [['exitstatus' => GONE_REFUSAL], 'deleted'],

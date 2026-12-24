@@ -62,7 +62,7 @@ class WaitUntilBackupIsDeletedJob implements ShouldQueue
         $reason = $task === null ? null : $tasks->failureReason($task);
 
         $isGone = match (true) {
-            $task === null => $this->isUnlisted($archives),
+            $task === null => $this->isUnlisted($archives, hasTask: $node !== null && $this->upid !== null),
             $reason === null => true,
             default => $archives->wasGone($this->backup, $reason),
         };
@@ -84,17 +84,18 @@ class WaitUntilBackupIsDeletedJob implements ShouldQueue
     }
 
     /**
-     * Whether the storage no longer lists it, all there is to go by without the task's answer.
+     * Whether the storage no longer lists it, which is all there is to go by without the task's
+     * answer.
      *
      * @throws BackupStorageUnavailableException
      */
-    private function isUnlisted(BackupArchiveService $archives): bool
+    private function isUnlisted(BackupArchiveService $archives, bool $hasTask): bool
     {
-        try {
-            return $archives->locate($this->backup) === null;
-        } catch (BackupStorageUnavailableException $e) {
-            // Nothing at all on the storage: the task has to tell.
-            return $e->listsNothing ? false : throw $e;
+        // It may never have been listed, so the task has to tell.
+        if ($hasTask && $archives->mayBeUnlisted($this->backup)) {
+            return false;
         }
+
+        return $archives->locate($this->backup) === null;
     }
 }
