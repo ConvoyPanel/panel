@@ -3,6 +3,7 @@ import { Outlet, createRootRouteWithContext } from '@tanstack/react-router'
 import { NuqsAdapter } from 'nuqs/adapters/tanstack-router'
 
 import ConfirmDialogProvider from '@/components/ui/AlertDialog/ConfirmDialogProvider.tsx'
+import PageLine from '@/components/ui/Navigation/PageLine.tsx'
 import { Toaster } from '@/components/ui/Toast'
 import { TooltipProvider } from '@/components/ui/Tooltip'
 
@@ -21,6 +22,7 @@ function RootComponent() {
                 <Toaster />
                 <ConfirmDialogProvider />
                 <Outlet />
+                <PageLine />
             </TooltipProvider>
         </NuqsAdapter>
     )

@@ -274,6 +274,14 @@ const expandSource = (click: RowClick, to: string) =>
         ? click.row
         : null
 
+/** Marks the clicked row at once: its page may take a moment to load. */
+const markOpening = (row: Element | null) => {
+    document
+        .querySelectorAll('[data-row-opening]')
+        .forEach(marked => marked.removeAttribute('data-row-opening'))
+    row?.setAttribute('data-row-opening', '')
+}
+
 /** The row of the new page that opens the page being left, if it is in view. */
 const collapseTarget = (from: string) => {
     const rows = document.querySelector('main')?.querySelectorAll(ROW_SELECTOR)
@@ -370,10 +378,14 @@ export const installRouteTransitions = (
     )
 
     router.subscribe('onBeforeLoad', event => {
-        if (event.pathChanged) leaving = true
+        if (!event.pathChanged) return
+
+        leaving = true
+        markOpening(clicked && expandSource(clicked, event.toLocation.pathname))
     })
     router.subscribe('onResolved', () => {
         leaving = false
+        markOpening(null)
     })
 
     router.startViewTransition = commit => {

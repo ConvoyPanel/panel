@@ -522,6 +522,53 @@
     }
 
     /*
+     * The line along the top of the window while a page opens
+     * (Navigation/PageLine.tsx). It slows down as it goes, and the page's
+     * arrival takes it the rest of the way from wherever it is.
+     */
+    @keyframes page-line {
+        from {
+            transform: scaleX(0);
+        }
+        to {
+            transform: scaleX(0.94);
+        }
+    }
+
+    @keyframes page-line-done {
+        from {
+            transform: scaleX(var(--reached));
+        }
+        50% {
+            opacity: 1;
+            transform: scaleX(1);
+        }
+        to {
+            opacity: 0;
+            transform: scaleX(1);
+        }
+    }
+
+    .animate-page-line {
+        animation: page-line 6s cubic-bezier(0.06, 0.7, 0.12, 1) both;
+    }
+
+    .animate-page-line-done {
+        animation: page-line-done 260ms ease-out both;
+    }
+
+    /* The whole width at once, there for as long as the page takes. */
+    @media (prefers-reduced-motion: reduce) {
+        .animate-page-line {
+            animation: none;
+        }
+
+        .animate-page-line-done {
+            animation-duration: 1ms;
+        }
+    }
+
+    /*
      * The install screen's indeterminate sweep. One sliver crosses the whole
      * segmented row — a sliver clipped inside each segment would shrink to
      * nothing at every boundary and swell again on the other side — but the
@@ -558,6 +605,12 @@
     }
 }
 
+/* The row whose page is on its way (lib/view-transitions.ts). */
+tr[data-row-opening] > td,
+[role='list'] > [data-row-opening] {
+    background-color: var(--hover) !important;
+}
+
 /*
  * View transitions. Which elements take part, and which kind runs, is decided
  * in lib/view-transitions.ts: it sets <html data-vt> and the `data-vt-name`
@@ -585,10 +638,11 @@ html[data-vt]:not([data-vt='theme'])::view-transition {
 }
 
 /*
- * What stays above the pictures, or they would cover it: toasts, and a phone's
- * top bar, which rows scroll under.
+ * What stays above the pictures, or they would cover it: toasts, the line of a
+ * page that is opening, and a phone's top bar, which rows scroll under.
  */
 html[data-vt]:not([data-vt='theme']) [data-slot='toast-viewport'],
+html[data-vt]:not([data-vt='theme']) [data-page-line],
 html:is([data-vt='rows'], [data-vt='rows-fade']) header[data-vt-bar] {
     view-transition-name: match-element;
     view-transition-class: vt-above;

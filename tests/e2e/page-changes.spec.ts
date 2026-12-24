@@ -104,6 +104,57 @@ test('Continue in New server goes to the first field of the step', async ({
     expect(await focused(page)).not.toBe('Continue')
 })
 
+/** Holds back a server answer until `answer` is called. */
+const hold = async (page: Page, url: RegExp) => {
+    let answer = () => {}
+    const held = new Promise<void>(resolve => (answer = resolve))
+    await page.route(url, async route => {
+        await held
+        await route.fallback()
+    })
+
+    return answer
+}
+
+test('a slow page marks the row that opens it, then draws a line', async ({
+    page,
+}) => {
+    await page.goto('/admin/users')
+    const answer = await hold(page, /\/api\/admin\/users\/\d+$/)
+
+    const row = page.getByRole('row', { name: new RegExp(users.user) })
+    const line = page.locator('[data-page-line]')
+    await row.getByRole('link').first().click()
+    await expect(row).toHaveAttribute('data-row-opening')
+    await expect(line).toBeVisible()
+
+    answer()
+    await expect(page).toHaveURL(/\/admin\/users\/\d+/)
+    await expect(line).toHaveCount(0)
+
+    await page.goBack()
+    await expect(row).toBeVisible()
+    await expect(row).not.toHaveAttribute('data-row-opening')
+})
+
+test('the sidebar marks the link at the click, before its page is there', async ({
+    page,
+}) => {
+    await page.goto('/admin/users')
+    const answer = await hold(page, /\/webhooks\.index\.lazy[^/]*$/)
+
+    const link = sidebar(page).getByRole('link', { name: 'Webhooks' })
+    const highlight = sidebar(page).locator('[data-nav-highlight]')
+    await link.click()
+    await expect(page).toHaveTitle(/Users/)
+    await expect
+        .poll(async () => (await highlight.boundingBox())?.y)
+        .toBeCloseTo((await link.boundingBox())!.y, 0)
+
+    answer()
+    await expect(page).toHaveTitle(/Webhooks/)
+})
+
 test.describe('with motion', () => {
     test.use({ contextOptions: { reducedMotion: 'no-preference' } })
 
