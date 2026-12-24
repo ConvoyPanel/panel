@@ -1978,8 +1978,8 @@ msgid "{stopped, plural, one {# suspended server is stopped.} other {# suspended
 msgstr "{stopped, plural, one {Se detiene # servidor suspendido.} other {Se detienen # servidores suspendidos.}}"
 
 #: resources/scripts/features/servers/components/admin/migration/MigrateServersDialog.tsx
-msgid "{stranded, plural, one {# backup stays on {node} and can’t be restored} other {# backups stay on {node} and can’t be restored}}"
-msgstr "{stranded, plural, one {# copia de seguridad se queda en {node} y no se puede restaurar} other {# copias de seguridad se quedan en {node} y no se pueden restaurar}}"
+msgid "{stranded, plural, one {# backup stays on {node} and can’t be restored.} other {# backups stay on {node} and can’t be restored.}}"
+msgstr "{stranded, plural, one {# copia de seguridad se queda en {node} y no se puede restaurar.} other {# copias de seguridad se quedan en {node} y no se pueden restaurar.}}"
 
 #: resources/scripts/features/servers/components/admin/migration/WhatChanges.tsx
 msgid "{stranded, plural, one {# of {total} stays on {node} and can’t be restored} other {# of {total} stay on {node} and can’t be restored}}"

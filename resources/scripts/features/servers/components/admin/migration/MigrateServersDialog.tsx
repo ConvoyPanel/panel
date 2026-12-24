@@ -446,8 +446,8 @@ const ServerRow = ({
                     verdict.warning,
                     stranded > 0 &&
                         plural(stranded, {
-                            one: `# backup stays on ${node} and can’t be restored`,
-                            other: `# backups stay on ${node} and can’t be restored`,
+                            one: `# backup stays on ${node} and can’t be restored.`,
+                            other: `# backups stay on ${node} and can’t be restored.`,
                         }),
                 ].filter(Boolean)
               : []
