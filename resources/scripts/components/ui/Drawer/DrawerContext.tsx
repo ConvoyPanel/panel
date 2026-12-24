@@ -77,9 +77,9 @@ const DrawerContent = ({
                             // form that wraps it). Base UI still closes on a swipe
                             // down once the body is scrolled to its top.
                             'short:max-h-[calc(100dvh-1.5rem-var(--keyboard))] max-h-[min(100dvh-6rem,100dvh-1.5rem-var(--keyboard))]',
-                            '[&>form]:flex [&>form]:min-h-0 [&>form]:flex-col',
-                            '[&>[data-slot=responsive-dialog-body]]:min-h-0 [&>[data-slot=responsive-dialog-body]]:overflow-y-auto [&>[data-slot=responsive-dialog-body]]:overscroll-contain',
-                            '[&>form>[data-slot=responsive-dialog-body]]:min-h-0 [&>form>[data-slot=responsive-dialog-body]]:overflow-y-auto [&>form>[data-slot=responsive-dialog-body]]:overscroll-contain',
+                            '[&>*>form]:flex [&>*>form]:min-h-0 [&>*>form]:flex-col',
+                            '[&>*>[data-slot=responsive-dialog-body]]:min-h-0 [&>*>[data-slot=responsive-dialog-body]]:overflow-y-auto [&>*>[data-slot=responsive-dialog-body]]:overscroll-contain',
+                            '[&>*>form>[data-slot=responsive-dialog-body]]:min-h-0 [&>*>form>[data-slot=responsive-dialog-body]]:overflow-y-auto [&>*>form>[data-slot=responsive-dialog-body]]:overscroll-contain',
                             // Depth cue for nested drawers, the drawer-side counterpart
                             // of DialogContent's offset/scale/tint. Base UI hides a
                             // nested drawer's backdrop exactly like a nested dialog's, so
@@ -122,9 +122,16 @@ const DrawerContent = ({
                             <div className='bg-edge mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full transition-opacity duration-200 group-data-nested-drawer-open/drawer:opacity-0' />
                         </DrawerPrimitive.SwipeArea>
                         <OverlayPresence />
-                        <OverSheetContext.Provider value={false}>
-                            <HoldWhileClosing>{children}</HoldWhileClosing>
-                        </OverSheetContext.Provider>
+                        {/* A mouse drags the sheet by the strip above. Without
+                            this it would drag it by everything that isn't a
+                            real button or field, and a checkbox, switch or
+                            slider would never get its click. Touch is told
+                            apart by how the finger moves. */}
+                        <DrawerPrimitive.Content className={'contents'}>
+                            <OverSheetContext.Provider value={false}>
+                                <HoldWhileClosing>{children}</HoldWhileClosing>
+                            </OverSheetContext.Provider>
+                        </DrawerPrimitive.Content>
                     </DrawerPrimitive.Popup>
                 </DrawerPrimitive.Viewport>
             </DrawerPrimitive.VirtualKeyboardProvider>

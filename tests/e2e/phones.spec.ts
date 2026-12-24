@@ -404,3 +404,38 @@ test('a sheet stays above the on-screen keyboard', async ({ page }) => {
         room!.y + room!.height + 1
     )
 })
+
+test.describe('with a mouse in a narrow window', () => {
+    test.use({ hasTouch: false, isMobile: false })
+
+    test('a sheet’s checkboxes can be clicked and its grabber dragged', async ({
+        page,
+    }) => {
+        await page.goto('/admin/roles')
+        await page.getByRole('button', { name: 'Add role' }).click()
+        const sheet = page.getByRole('dialog', { name: 'Add role' })
+        const checkbox = sheet.getByRole('checkbox').first()
+        await checkbox.click()
+        await expect(checkbox).toBeChecked()
+
+        const top = async () => Math.round((await sheet.boundingBox())!.y)
+        const x = page.viewportSize()!.width / 2
+        const rest = await top()
+        const drag = async (distance: number) => {
+            await page.mouse.move(x, rest + 14)
+            await page.mouse.down()
+            await page.mouse.move(x, rest + 14 + distance, { steps: 8 })
+        }
+
+        await drag(30)
+        expect(await top()).toBeGreaterThan(rest + 10)
+        await page.mouse.up()
+        await expect.poll(top).toBe(rest)
+
+        await drag(400)
+        await page.mouse.up()
+        await expect(
+            page.getByRole('dialog', { name: 'Discard your changes?' })
+        ).toBeVisible()
+    })
+})
