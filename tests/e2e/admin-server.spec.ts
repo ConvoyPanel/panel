@@ -55,7 +55,7 @@ test('a flag is explained above the graphs, with what to do', async ({
     })
 
     const notice = page
-        .getByRole('alert')
+        .getByRole('status')
         .filter({ hasText: 'which has no vmbr1' })
     await expect(notice).toBeVisible()
     await expect(

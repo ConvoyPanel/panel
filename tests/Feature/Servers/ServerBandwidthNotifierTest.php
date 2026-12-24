@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 
-const GIB = 1024 ** 3;
+const BANDWIDTH_GIB = 1024 ** 3;
 
 beforeEach(function () {
     Notification::fake();
@@ -28,13 +28,13 @@ beforeEach(function () {
     [$this->owner, , $this->server] = createServerModel();
     $this->server->update([
         'lifecycle' => ServerLifecycle::READY,
-        'bandwidth_limit' => 100 * GIB,
+        'bandwidth_limit' => 100 * BANDWIDTH_GIB,
         'bandwidth_usage' => 0,
         'bandwidth_reset_day' => 23,
     ]);
 
     $this->use = function (int $gib): void {
-        $this->server->update(['bandwidth_usage' => $gib * GIB]);
+        $this->server->update(['bandwidth_usage' => $gib * BANDWIDTH_GIB]);
         app(ServerBandwidthNotifier::class)->check($this->server);
     };
     $this->events = fn () => AuditLog::query()
@@ -63,8 +63,8 @@ it('records 80% and the limit once each, with what happens there', function () {
         ->and($events->last()->subject->is($this->server))->toBeTrue()
         ->and($events->last()->actor)->toBeNull()
         ->and($events->last()->properties)->toMatchArray([
-            'bandwidth_usage' => 100 * GIB,
-            'bandwidth_limit' => 100 * GIB,
+            'bandwidth_usage' => 100 * BANDWIDTH_GIB,
+            'bandwidth_limit' => 100 * BANDWIDTH_GIB,
             'action' => 'throttle',
             'rate' => 1_000_000,
             'resets_at' => '2027-01-23T00:00:00+00:00',
@@ -87,7 +87,7 @@ it('slows the server down at once, and back up after the limit is raised', funct
     ($this->use)(100);
     Queue::assertPushed(SyncServerRateLimitJob::class, 1);
 
-    app(ServerBuildUpdateService::class)->handle($this->server, ['bandwidth_limit' => 1000 * GIB]);
+    app(ServerBuildUpdateService::class)->handle($this->server, ['bandwidth_limit' => 1000 * BANDWIDTH_GIB]);
 
     expect($this->server->fresh()->bandwidth_level)->toBe(0);
 });
@@ -96,7 +96,7 @@ it('emails at most twice a month, however often the limit changes', function () 
     ($this->use)(80);
     ($this->use)(100);
 
-    $this->server->update(['bandwidth_limit' => 200 * GIB]);
+    $this->server->update(['bandwidth_limit' => 200 * BANDWIDTH_GIB]);
     ($this->use)(100);
     ($this->use)(200);
 
@@ -150,8 +150,8 @@ it('says in the email how fast it runs and until when', function (int $level, Ov
     $mail = (new ServerBandwidth(
         $this->server,
         $level,
-        (int) (1.6 * 1024 * GIB),
-        2048 * GIB,
+        (int) (1.6 * 1024 * BANDWIDTH_GIB),
+        2048 * BANDWIDTH_GIB,
         $penalty,
         CarbonImmutable::parse('2027-01-23'),
     ))->toMail($this->owner);
