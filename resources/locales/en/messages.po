@@ -4938,6 +4938,10 @@ msgstr "Convoy could not look up the node’s address, so it never reached the n
 msgid "Convoy doesn't recognize the VM with VMID {vmid} on {node} as this server's, so it leaves the VM alone. If it is this server's VM, for example because somebody changed its SMBIOS UUID, confirm it. If it isn't, delete this server and keep the VM."
 msgstr "Convoy doesn't recognize the VM with VMID {vmid} on {node} as this server's, so it leaves the VM alone. If it is this server's VM, for example because somebody changed its SMBIOS UUID, confirm it. If it isn't, delete this server and keep the VM."
 
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "Convoy has the server on {ownNode}, VMID {ownVmid}. Import the VM, then delete this server with \"Keep the VM on Proxmox\" ticked."
+msgstr "Convoy has the server on {ownNode}, VMID {ownVmid}. Import the VM, then delete this server with \"Keep the VM on Proxmox\" ticked."
+
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Convoy manages one interface per server"
 msgstr "Convoy manages one interface per server"
@@ -8311,6 +8315,7 @@ msgstr "Implicit TLS (port 465)"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 #: resources/scripts/features/servers/import/components/ImportServerButton.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Import"
@@ -8804,6 +8809,10 @@ msgstr "Its restore is finished"
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "Its versions go with it."
 msgstr "Its versions go with it."
+
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its VM is on {node}, VMID {vmid}"
+msgstr "Its VM is on {node}, VMID {vmid}"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Its VM isn't on {node} anymore. The server is removed from Convoy, and its backups stay on their storage."
@@ -12020,10 +12029,6 @@ msgstr "Proxmox copies the disk while the server runs, then removes it from its 
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 msgid "Proxmox deletes older backups on this storage by its own rule ({rule}). Locked backups are kept."
 msgstr "Proxmox deletes older backups on this storage by its own rule ({rule}). Locked backups are kept."
-
-#: resources/scripts/features/servers/import/components/GuestStep.tsx
-msgid "Proxmox didn't answer for {pickedNode}."
-msgstr "Proxmox didn't answer for {pickedNode}."
 
 #: resources/scripts/features/overview/components/admin/MissedStartRow.tsx
 msgid "Proxmox didn't start it"
@@ -15498,6 +15503,10 @@ msgstr "This invitation is no longer valid"
 msgid "This is its VM"
 msgstr "This is its VM"
 
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+msgid "This is the VM of {name}, which Convoy has on {node}, VMID {vmid}. After the import, delete that server with \"Keep the VM on Proxmox\" ticked."
+msgstr "This is the VM of {name}, which Convoy has on {node}, VMID {vmid}. After the import, delete that server with \"Keep the VM on Proxmox\" ticked."
+
 #: resources/scripts/features/users/components/Security/UserApiKeysCard.tsx
 msgid "This key will stop working immediately. Anything using it loses access to the API."
 msgstr "This key will stop working immediately. Anything using it loses access to the API."
@@ -15652,6 +15661,10 @@ msgstr "This server's UUID"
 #: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 msgid "This server's VM is gone"
 msgstr "This server's VM is gone"
+
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "This server's VM is on {node}, VMID {vmid}"
+msgstr "This server's VM is on {node}, VMID {vmid}"
 
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "This session will stop working immediately. The device has to sign in again."
@@ -15811,6 +15824,7 @@ msgid "Try again in a moment."
 msgstr "Try again in a moment."
 
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Try again. If the problem continues, check your connection."
 msgstr "Try again. If the problem continues, check your connection."
 

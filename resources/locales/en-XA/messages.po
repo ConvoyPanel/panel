@@ -4938,6 +4938,10 @@ msgstr ""
 msgid "Convoy doesn't recognize the VM with VMID {vmid} on {node} as this server's, so it leaves the VM alone. If it is this server's VM, for example because somebody changed its SMBIOS UUID, confirm it. If it isn't, delete this server and keep the VM."
 msgstr ""
 
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "Convoy has the server on {ownNode}, VMID {ownVmid}. Import the VM, then delete this server with \"Keep the VM on Proxmox\" ticked."
+msgstr ""
+
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Convoy manages one interface per server"
 msgstr ""
@@ -8311,6 +8315,7 @@ msgstr ""
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 #: resources/scripts/features/servers/import/components/ImportServerButton.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Import"
@@ -8803,6 +8808,10 @@ msgstr ""
 
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "Its versions go with it."
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its VM is on {node}, VMID {vmid}"
 msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
@@ -12019,10 +12028,6 @@ msgstr ""
 
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 msgid "Proxmox deletes older backups on this storage by its own rule ({rule}). Locked backups are kept."
-msgstr ""
-
-#: resources/scripts/features/servers/import/components/GuestStep.tsx
-msgid "Proxmox didn't answer for {pickedNode}."
 msgstr ""
 
 #: resources/scripts/features/overview/components/admin/MissedStartRow.tsx
@@ -15498,6 +15503,10 @@ msgstr ""
 msgid "This is its VM"
 msgstr ""
 
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+msgid "This is the VM of {name}, which Convoy has on {node}, VMID {vmid}. After the import, delete that server with \"Keep the VM on Proxmox\" ticked."
+msgstr ""
+
 #: resources/scripts/features/users/components/Security/UserApiKeysCard.tsx
 msgid "This key will stop working immediately. Anything using it loses access to the API."
 msgstr ""
@@ -15651,6 +15660,10 @@ msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 msgid "This server's VM is gone"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "This server's VM is on {node}, VMID {vmid}"
 msgstr ""
 
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
@@ -15811,6 +15824,7 @@ msgid "Try again in a moment."
 msgstr ""
 
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Try again. If the problem continues, check your connection."
 msgstr ""
 

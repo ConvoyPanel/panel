@@ -4938,6 +4938,10 @@ msgstr "Convoy 无法解析节点的地址，因此没有连接到节点。请�
 msgid "Convoy doesn't recognize the VM with VMID {vmid} on {node} as this server's, so it leaves the VM alone. If it is this server's VM, for example because somebody changed its SMBIOS UUID, confirm it. If it isn't, delete this server and keep the VM."
 msgstr "Convoy 无法确认 {node} 上 VMID 为 {vmid} 的虚拟机是否属于此服务器，因此不会对其进行任何操作。如果它确实是此服务器的虚拟机（例如有人更改了其 SMBIOS UUID），请进行确认。如果不是，请删除此服务器并保留该虚拟机。"
 
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "Convoy has the server on {ownNode}, VMID {ownVmid}. Import the VM, then delete this server with \"Keep the VM on Proxmox\" ticked."
+msgstr "Convoy 记录的服务器位置是 {ownNode}，VMID {ownVmid}。请先导入该虚拟机，然后勾选“在 Proxmox 上保留虚拟机”并删除此服务器。"
+
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Convoy manages one interface per server"
 msgstr "Convoy 为每台服务器管理一个接口"
@@ -8311,6 +8315,7 @@ msgstr "隐式 TLS（端口 465）"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 #: resources/scripts/features/servers/import/components/ImportServerButton.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Import"
@@ -8804,6 +8809,10 @@ msgstr "完成其恢复"
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "Its versions go with it."
 msgstr "其版本也会一并删除。"
+
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its VM is on {node}, VMID {vmid}"
+msgstr "其虚拟机位于 {node}，VMID {vmid}"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Its VM isn't on {node} anymore. The server is removed from Convoy, and its backups stay on their storage."
@@ -12020,10 +12029,6 @@ msgstr "Proxmox 会在服务器运行时复制磁盘，然后将其从原存储�
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 msgid "Proxmox deletes older backups on this storage by its own rule ({rule}). Locked backups are kept."
 msgstr "Proxmox 会按自身的规则（{rule}）删除此存储上的较早备份。已锁定的备份会保留。"
-
-#: resources/scripts/features/servers/import/components/GuestStep.tsx
-msgid "Proxmox didn't answer for {pickedNode}."
-msgstr "Proxmox 未返回 {pickedNode} 的响应。"
 
 #: resources/scripts/features/overview/components/admin/MissedStartRow.tsx
 msgid "Proxmox didn't start it"
@@ -15498,6 +15503,10 @@ msgstr "此邀请已失效"
 msgid "This is its VM"
 msgstr "这是它的虚拟机"
 
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+msgid "This is the VM of {name}, which Convoy has on {node}, VMID {vmid}. After the import, delete that server with \"Keep the VM on Proxmox\" ticked."
+msgstr "这是 {name} 的虚拟机，Convoy 记录的服务器位置是 {node}，VMID {vmid}。导入后，请勾选“在 Proxmox 上保留虚拟机”并删除该服务器。"
+
 #: resources/scripts/features/users/components/Security/UserApiKeysCard.tsx
 msgid "This key will stop working immediately. Anything using it loses access to the API."
 msgstr "此密钥将立即失效。使用它的程序将失去 API 访问权限。"
@@ -15652,6 +15661,10 @@ msgstr "此服务器的 UUID"
 #: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 msgid "This server's VM is gone"
 msgstr "此服务器的虚拟机已不存在"
+
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "This server's VM is on {node}, VMID {vmid}"
+msgstr "此服务器的虚拟机位于 {node}，VMID {vmid}"
 
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "This session will stop working immediately. The device has to sign in again."
@@ -15811,6 +15824,7 @@ msgid "Try again in a moment."
 msgstr "请稍后重试。"
 
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Try again. If the problem continues, check your connection."
 msgstr "请重试。如果问题仍然存在，请检查网络连接。"
 

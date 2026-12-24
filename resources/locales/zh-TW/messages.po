@@ -4938,6 +4938,10 @@ msgstr "Convoy 無法解析節點的位址，因此沒有連線到節點。請�
 msgid "Convoy doesn't recognize the VM with VMID {vmid} on {node} as this server's, so it leaves the VM alone. If it is this server's VM, for example because somebody changed its SMBIOS UUID, confirm it. If it isn't, delete this server and keep the VM."
 msgstr "Convoy 無法確認 {node} 上 VMID 為 {vmid} 的 VM 是否屬於此伺服器，因此不會對其進行任何操作。如果它確實是此伺服器的 VM（例如有人變更了其 SMBIOS UUID），請加以確認。如果不是，請刪除此伺服器並保留該 VM。"
 
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "Convoy has the server on {ownNode}, VMID {ownVmid}. Import the VM, then delete this server with \"Keep the VM on Proxmox\" ticked."
+msgstr "Convoy 記錄的伺服器位置是 {ownNode}，VMID {ownVmid}。請先匯入該 VM，然後勾選「在 Proxmox 上保留 VM」並刪除此伺服器。"
+
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Convoy manages one interface per server"
 msgstr "Convoy 只管理每台伺服器的一個介面"
@@ -6691,7 +6695,7 @@ msgstr "刪除此角色後無法復原。"
 
 #: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
 msgid "Deleting this server also deletes its VM on the node it was being moved to, with everything on its disks. This can’t be undone."
-msgstr "刪除此伺服器時，也會刪除遷移目標節點上屬於它的虛擬機器及其磁碟上的所有內容。此操作無法復原。"
+msgstr "刪除此伺服器時，也會刪除遷移目標節點上屬於它的 VM 及其磁碟上的所有內容。此操作無法復原。"
 
 #: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
 msgid "Deleting this server destroys it and everything on its disks. This can’t be undone."
@@ -8311,6 +8315,7 @@ msgstr "隱含式 TLS（連接埠 465）"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 #: resources/scripts/features/servers/import/components/ImportServerButton.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Import"
@@ -8804,6 +8809,10 @@ msgstr "完成其還原"
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "Its versions go with it."
 msgstr "所有版本會一併刪除。"
+
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its VM is on {node}, VMID {vmid}"
+msgstr "其 VM 位於 {node}，VMID {vmid}"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Its VM isn't on {node} anymore. The server is removed from Convoy, and its backups stay on their storage."
@@ -12021,10 +12030,6 @@ msgstr "Proxmox 會在伺服器運作期間複製磁碟，然後從原儲存空�
 msgid "Proxmox deletes older backups on this storage by its own rule ({rule}). Locked backups are kept."
 msgstr "Proxmox 會依自身的規則（{rule}）刪除此儲存空間上的較舊備份。已鎖定的備份會保留。"
 
-#: resources/scripts/features/servers/import/components/GuestStep.tsx
-msgid "Proxmox didn't answer for {pickedNode}."
-msgstr "Proxmox 沒有回應關於 {pickedNode} 的要求。"
-
 #: resources/scripts/features/overview/components/admin/MissedStartRow.tsx
 msgid "Proxmox didn't start it"
 msgstr "Proxmox 未將其開機"
@@ -15237,7 +15242,7 @@ msgstr "伺服器"
 
 #: resources/scripts/features/servers/flag-copy.ts
 msgid "The server is on {node} now, but its VM still has the network settings of the node it came from. It can't be started until Convoy has written the new ones."
-msgstr "伺服器現在位於 {node}，但其虛擬機器仍使用原節點的網路設定。Convoy 寫入新設定之前，無法啟動伺服器。"
+msgstr "伺服器現在位於 {node}，但其 VM 仍使用原節點的網路設定。Convoy 寫入新設定之前，無法啟動伺服器。"
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "The server is on {node} now. It only has to be started."
@@ -15357,7 +15362,7 @@ msgstr "VM 已不在其節點上，將從 {createdAt} 的此備份重新建立�
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "The VM is on the new node already, but Convoy couldn't switch the server over to it. It can't be started until that's done."
-msgstr "虛擬機器已在新節點上，但 Convoy 未能將伺服器切換到該節點。完成切換之前，無法啟動伺服器。"
+msgstr "VM 已在新節點上，但 Convoy 未能將伺服器切換到該節點。完成切換之前，無法啟動伺服器。"
 
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "The worker has stopped or can’t keep up, so builds and power actions wait. Run “convoy restart worker” on the panel’s server."
@@ -15497,6 +15502,10 @@ msgstr "此邀請已失效"
 #: resources/scripts/features/servers/components/admin/detail/ServerFlagNotice.tsx
 msgid "This is its VM"
 msgstr "這是它的 VM"
+
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+msgid "This is the VM of {name}, which Convoy has on {node}, VMID {vmid}. After the import, delete that server with \"Keep the VM on Proxmox\" ticked."
+msgstr "這是 {name} 的 VM，Convoy 記錄的伺服器位置是 {node}，VMID {vmid}。匯入後，請勾選「在 Proxmox 上保留 VM」並刪除該伺服器。"
 
 #: resources/scripts/features/users/components/Security/UserApiKeysCard.tsx
 msgid "This key will stop working immediately. Anything using it loses access to the API."
@@ -15652,6 +15661,10 @@ msgstr "此伺服器的 UUID"
 #: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 msgid "This server's VM is gone"
 msgstr "此伺服器的 VM 已不存在"
+
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "This server's VM is on {node}, VMID {vmid}"
+msgstr "此伺服器的 VM 位於 {node}，VMID {vmid}"
 
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "This session will stop working immediately. The device has to sign in again."
@@ -15811,6 +15824,7 @@ msgid "Try again in a moment."
 msgstr "請稍後再試。"
 
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Try again. If the problem continues, check your connection."
 msgstr "請重試。如果問題持續發生，請檢查網路連線。"
 

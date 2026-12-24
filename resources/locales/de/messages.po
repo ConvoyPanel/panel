@@ -4938,6 +4938,10 @@ msgstr "Convoy konnte die Adresse des Nodes nicht auflösen und hat den Node dah
 msgid "Convoy doesn't recognize the VM with VMID {vmid} on {node} as this server's, so it leaves the VM alone. If it is this server's VM, for example because somebody changed its SMBIOS UUID, confirm it. If it isn't, delete this server and keep the VM."
 msgstr "Convoy erkennt die VM mit der VMID {vmid} auf {node} nicht als die dieses Servers und lässt sie daher unangetastet. Falls es doch seine VM ist, zum Beispiel weil jemand ihre SMBIOS-UUID geändert hat, bestätigen Sie sie. Falls nicht, löschen Sie diesen Server und behalten Sie die VM."
 
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "Convoy has the server on {ownNode}, VMID {ownVmid}. Import the VM, then delete this server with \"Keep the VM on Proxmox\" ticked."
+msgstr "Convoy führt den Server auf {ownNode}, VMID {ownVmid}. Importieren Sie die VM und löschen Sie danach diesen Server mit aktivierter Option „VM auf Proxmox behalten“."
+
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Convoy manages one interface per server"
 msgstr "Convoy verwaltet eine Schnittstelle pro Server"
@@ -8311,6 +8315,7 @@ msgstr "Implizites TLS (Port 465)"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 #: resources/scripts/features/servers/import/components/ImportServerButton.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Import"
@@ -8804,6 +8809,10 @@ msgstr "Seine Wiederherstellung wird abgeschlossen"
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "Its versions go with it."
 msgstr "Die Versionen werden mitgelöscht."
+
+#: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
+msgid "Its VM is on {node}, VMID {vmid}"
+msgstr "Seine VM ist auf {node}, VMID {vmid}"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.compare.lazy.tsx
 msgid "Its VM isn't on {node} anymore. The server is removed from Convoy, and its backups stay on their storage."
@@ -12020,10 +12029,6 @@ msgstr "Proxmox kopiert die Festplatte im laufenden Betrieb und entfernt sie dan
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 msgid "Proxmox deletes older backups on this storage by its own rule ({rule}). Locked backups are kept."
 msgstr "Proxmox löscht ältere Backups auf diesem Storage nach einer eigenen Regel ({rule}). Geschützte Backups bleiben erhalten."
-
-#: resources/scripts/features/servers/import/components/GuestStep.tsx
-msgid "Proxmox didn't answer for {pickedNode}."
-msgstr "Proxmox hat für {pickedNode} nicht geantwortet."
 
 #: resources/scripts/features/overview/components/admin/MissedStartRow.tsx
 msgid "Proxmox didn't start it"
@@ -15498,6 +15503,10 @@ msgstr "Diese Einladung ist nicht mehr gültig"
 msgid "This is its VM"
 msgstr "Das ist seine VM"
 
+#: resources/scripts/features/servers/import/components/ReviewStep.tsx
+msgid "This is the VM of {name}, which Convoy has on {node}, VMID {vmid}. After the import, delete that server with \"Keep the VM on Proxmox\" ticked."
+msgstr "Das ist die VM von {name}. Convoy führt diesen Server auf {node}, VMID {vmid}. Löschen Sie ihn nach dem Import mit aktivierter Option „VM auf Proxmox behalten“."
+
 #: resources/scripts/features/users/components/Security/UserApiKeysCard.tsx
 msgid "This key will stop working immediately. Anything using it loses access to the API."
 msgstr "Dieser Schlüssel wird sofort ungültig. Alles, was ihn verwendet, verliert den Zugriff auf die API."
@@ -15652,6 +15661,10 @@ msgstr "UUID dieses Servers"
 #: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 msgid "This server's VM is gone"
 msgstr "Die VM dieses Servers ist nicht mehr vorhanden"
+
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "This server's VM is on {node}, VMID {vmid}"
+msgstr "Die VM dieses Servers ist auf {node}, VMID {vmid}"
 
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "This session will stop working immediately. The device has to sign in again."
@@ -15811,6 +15824,7 @@ msgid "Try again in a moment."
 msgstr "Versuchen Sie es gleich noch einmal."
 
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Try again. If the problem continues, check your connection."
 msgstr "Versuchen Sie es erneut. Falls das Problem bestehen bleibt, prüfen Sie Ihre Verbindung."
 
