@@ -6,9 +6,11 @@ use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
+use App\Exceptions\Http\RefusedException;
 use App\Jobs\Server\SendPowerCommandJob;
 use App\Models\Deployment;
 use App\Services\Nodes\NodeStatusPollService;
+use App\Services\Servers\SendServerPowerCommand;
 use App\Services\Servers\ServerSuspensionService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -59,6 +61,48 @@ it('starts a server that was suspended before this was recorded', function () {
 
     expect(sentPowerCommands())->toBe(['start']);
 });
+
+it('keeps a server suspended that would have to start in the middle of a move', function () {
+    fakeProxmox();
+    $this->server->update([
+        'lifecycle' => ServerLifecycle::MIGRATING, 'suspended_at' => now(), 'is_started_on_unsuspend' => true,
+    ]);
+
+    expect(fn () => ($this->unsuspend)())->toThrow(RefusedException::class, 'being migrated');
+
+    expect(sentPowerCommands())->toBe([])
+        ->and($this->server->fresh())
+        ->isSuspended()->toBeTrue()
+        ->is_started_on_unsuspend->toBeTrue();
+});
+
+it('lifts the suspension of a server in the middle of a move that stays off', function () {
+    fakeProxmox();
+    $this->server->update([
+        'lifecycle' => ServerLifecycle::MIGRATING, 'suspended_at' => now(), 'is_started_on_unsuspend' => false,
+    ]);
+
+    ($this->unsuspend)();
+
+    expect(sentPowerCommands())->toBe([])->and($this->server->fresh()->isSuspended())->toBeFalse();
+});
+
+it('refuses to start a server that is being moved, and still stops it', function (PowerCommand $command, bool $isRefused) {
+    fakeProxmox(guestIs('running'));
+    $this->server->update(['lifecycle' => ServerLifecycle::MIGRATING]);
+    $send = fn () => app(SendServerPowerCommand::class)->handle($this->server, $command);
+
+    $isRefused ? expect($send)->toThrow(RefusedException::class, 'being migrated') : $send();
+
+    expect(sentPowerCommands())->toHaveCount($isRefused ? 0 : 1);
+})->with([
+    'start' => [PowerCommand::START, true],
+    'restart' => [PowerCommand::RESTART, true],
+    'reset' => [PowerCommand::RESET, true],
+    'resume' => [PowerCommand::RESUME, true],
+    'shutdown' => [PowerCommand::SHUTDOWN, false],
+    'kill' => [PowerCommand::KILL, false],
+]);
 
 it('leaves the guest off when its install finishes during a suspension, and starts it after', function () {
     fakeProxmox(guestIs('stopped'));

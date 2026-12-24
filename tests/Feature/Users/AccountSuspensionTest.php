@@ -65,6 +65,20 @@ it('lifts only the server suspensions that came with the account', function () {
         ->and($other->fresh()->isSuspended())->toBeTrue();
 });
 
+it('reports a server that is being moved instead of starting it with the account', function () {
+    fakeRunningGuest();
+    suspendAccount($this->admin, $this->owner)->assertOk();
+    $this->server->refresh()->update(['lifecycle' => ServerLifecycle::MIGRATING]);
+
+    $this->actingAs($this->admin)
+        ->postJson("/api/admin/users/{$this->owner->id}/unsuspend")
+        ->assertOk()
+        ->assertJsonPath('failed_servers.0.uuid', $this->server->uuid);
+
+    expect($this->server->fresh())->isSuspended()->toBeTrue()->is_suspended_with_owner->toBeTrue();
+    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/status/start'));
+});
+
 it('reports a server whose node did not take the suspension', function () {
     Http::fake(['*' => Http::response(['errors' => 'down'], 500)]);
 

@@ -3,6 +3,7 @@
 namespace App\Jobs\Server;
 
 use App\Enums\Server\PowerState;
+use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Proxmox\RequestException;
@@ -55,6 +56,16 @@ class FinishPowerActionJob implements ShouldQueue
         $server = Server::query()->find($this->serverId);
 
         if (! $server) {
+            return;
+        }
+
+        // The move starts a guest it found running. One it found off, in the middle of the restart,
+        // is started here afterwards.
+        if ($server->lifecycle === ServerLifecycle::MIGRATING) {
+            if (($lock->unfinishedRestart($server)['requested_at'] ?? null) === $this->requestedAt) {
+                $this->release($this->patience());
+            }
+
             return;
         }
 
