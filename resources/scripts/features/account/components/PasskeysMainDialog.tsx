@@ -19,9 +19,9 @@ import { startRegistration } from '@simplewebauthn/browser'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import AuthDialog from '@/components/ui/Dialog/AuthDialog.tsx'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -124,21 +124,19 @@ const PasskeysMainDialog = () => {
                     {/* Inline, in the body it is about: the browser refuses
                         to register a passkey outside a secure context. */}
                     {!canAdd && (
-                        <Alert variant={'warning'}>
-                            <AlertDescription>
-                                {isOpenAtIpAddress() ? (
-                                    <Trans>
-                                        Passkeys need a domain name. This panel
-                                        is open at an IP address.
-                                    </Trans>
-                                ) : (
-                                    <Trans>
-                                        Passkeys need HTTPS. Open the panel over
-                                        HTTPS to add one.
-                                    </Trans>
-                                )}
-                            </AlertDescription>
-                        </Alert>
+                        <NoticeLine>
+                            {isOpenAtIpAddress() ? (
+                                <Trans>
+                                    Passkeys need a domain name. This panel is
+                                    open at an IP address.
+                                </Trans>
+                            ) : (
+                                <Trans>
+                                    Passkeys need HTTPS. Open the panel over
+                                    HTTPS to add one.
+                                </Trans>
+                            )}
+                        </NoticeLine>
                     )}
                     <PasskeyList />
                 </ResponsiveDialogBody>

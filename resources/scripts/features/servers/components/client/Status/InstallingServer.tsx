@@ -1,5 +1,6 @@
 import { imageLabel as labelImage } from '@/features/images/label.ts'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
+import NodeUnreachableNotice from '@/features/servers/components/notices/NodeUnreachableNotice.tsx'
 import {
     serverQueries,
     useImageGroups,
@@ -288,6 +289,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                     <Badge variant={condition[1]}>{condition[0]}</Badge>
                 }
             />
+            {server?.isNodeUnreachable && <NodeUnreachableNotice />}
             <Card>
                 <CardHeader>
                     <CardTitle>{title()}</CardTitle>

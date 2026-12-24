@@ -1,13 +1,8 @@
 import { Trans } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 
-import {
-    Alert,
-    AlertAction,
-    AlertDescription,
-    AlertTitle,
-} from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { NoticeLine } from '@/components/ui/Notice'
 
 interface Props {
     /** For an administrator, the node to open. */
@@ -15,24 +10,14 @@ interface Props {
 }
 
 /**
- * Above every page of a server whose node doesn't answer. The specifications,
+ * On every page of a server whose node doesn't answer. The specifications,
  * addresses, backups and activity are the panel's own records and still show;
  * the rest of the page has nothing to read.
  */
 const NodeUnreachableNotice = ({ nodeId }: Props) => (
-    <Alert variant={'warning'}>
-        <AlertTitle>
-            <Trans>This server's node can't be reached</Trans>
-        </AlertTitle>
-        <AlertDescription>
-            <Trans>
-                Convoy can't tell whether the server is running. Power actions,
-                the console, usage and firewall changes don't work until the
-                node is back.
-            </Trans>
-        </AlertDescription>
-        {nodeId !== undefined && (
-            <AlertAction>
+    <NoticeLine
+        action={
+            nodeId !== undefined && (
                 <Button variant={'outline'} size={'sm'} asChild>
                     <Link
                         to={'/admin/nodes/$nodeId'}
@@ -41,9 +26,14 @@ const NodeUnreachableNotice = ({ nodeId }: Props) => (
                         <Trans>Open node</Trans>
                     </Link>
                 </Button>
-            </AlertAction>
-        )}
-    </Alert>
+            )
+        }
+    >
+        <Trans>
+            This server's node can't be reached. Power, the console, usage and
+            the firewall don't work until it's back.
+        </Trans>
+    </NoticeLine>
 )
 
 export default NodeUnreachableNotice

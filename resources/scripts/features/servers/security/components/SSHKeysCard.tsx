@@ -106,7 +106,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
 
     const { mutate: save, isPending } = useMutation({
         mutationFn: () => updateServerSSHKeys(uuid, keys),
-        onSuccess: isRemovedFromGuest => {
+        onSuccess: ({ isAddedToGuest, isRemovedFromGuest }) => {
             queryClient.invalidateQueries({
                 queryKey: serverSSHKeyQueries.all(uuid),
             })
@@ -117,7 +117,13 @@ const SSHKeysCard = ({ uuid }: Props) => {
                           description: t`The guest agent couldn’t remove it. Delete its line from ~/.ssh/authorized_keys in the server.`,
                           type: 'warning',
                       }
-                    : { title: t`SSH keys updated`, type: 'success' }
+                    : isAddedToGuest === false
+                      ? {
+                            title: t`SSH keys saved`,
+                            description: t`New ones work after the next restart.`,
+                            type: 'success',
+                        }
+                      : { title: t`SSH keys updated`, type: 'success' }
             )
         },
         onError: e =>
@@ -261,8 +267,9 @@ const SSHKeysCard = ({ uuid }: Props) => {
                     <CardFooter>
                         <span>
                             <Trans>
-                                New keys are added on the next boot, which also
-                                gives the server new host keys
+                                Added now if the guest agent is running,
+                                otherwise on the next boot, which also gives the
+                                server new host keys
                             </Trans>
                         </span>
                         <div className={'flex items-center gap-2'}>

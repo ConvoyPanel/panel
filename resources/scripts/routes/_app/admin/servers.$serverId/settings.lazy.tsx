@@ -14,6 +14,7 @@ import {
 import ServerGeneralCard from '@/features/servers/components/admin/detail/ServerGeneralCard.tsx'
 import ServerHardwareCard from '@/features/servers/components/admin/detail/ServerHardwareCard.tsx'
 import ServerNetworkFields from '@/features/servers/components/admin/detail/ServerNetworkFields.tsx'
+import ServerNotices from '@/features/servers/components/admin/detail/ServerNotices.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
 import { keepEdits, pickDirty } from '@/utils/forms.ts'
@@ -198,6 +199,7 @@ const ServerBuildSettings = () => {
             <Heading>
                 <Trans>Build & limits</Trans>
             </Heading>
+            <ServerNotices serverId={server.id} />
 
             <ServerGeneralCard server={server} />
 

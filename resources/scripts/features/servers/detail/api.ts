@@ -280,6 +280,16 @@ export const serverQueries = {
         }),
 }
 
+/**
+ * Reads the server again after a change that may wait for a restart, so the
+ * notice about it shows right away.
+ */
+export const refreshServer = (uuid: string) =>
+    queryClient.invalidateQueries({
+        queryKey: serverQueries.detail(uuid).queryKey,
+        exact: true,
+    })
+
 /** Loads the server before its page renders, so a 404 can become the not-found page. */
 export const preloadServer = (uuid: string) =>
     queryClient.ensureQueryData(serverQueries.detail(uuid))

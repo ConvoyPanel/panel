@@ -135,8 +135,7 @@ const PasswordCard = ({ uuid }: Props) => {
                     </CardContent>
                     <CardFooter>
                         {/* When it takes effect, beside the button that sets
-                            it. A running Windows guest takes it at once through
-                            the guest agent, and the toast says which happened. */}
+                            it. The toast says which of the two happened. */}
                         <span>
                             {isWindows ? (
                                 <Trans>
@@ -145,7 +144,8 @@ const PasswordCard = ({ uuid }: Props) => {
                                 </Trans>
                             ) : (
                                 <Trans>
-                                    Applied on the next boot, which also gives
+                                    Applied now if the guest agent is running,
+                                    otherwise on the next boot, which also gives
                                     the server new host keys
                                 </Trans>
                             )}

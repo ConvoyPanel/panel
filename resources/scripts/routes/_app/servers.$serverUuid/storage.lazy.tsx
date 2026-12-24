@@ -1,3 +1,4 @@
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import AttachedMediaCard from '@/features/servers/storage/components/AttachedMediaCard.tsx'
 import DevicesCard from '@/features/servers/storage/components/DevicesCard.tsx'
 import StorageUsageCard from '@/features/servers/storage/components/StorageUsageCard.tsx'
@@ -25,6 +26,7 @@ function ServerStorage() {
             <Heading>
                 <Trans>Storage</Trans>
             </Heading>
+            <ServerNotices />
             <DevicesCard uuid={serverUuid} />
             <div className={'grid grid-cols-1 gap-2 @md:grid-cols-2 @md:gap-4'}>
                 <StorageUsageCard uuid={serverUuid} />

@@ -8,7 +8,6 @@ import DeploymentProgressCard, {
 } from '@/features/servers/components/admin/detail/DeploymentProgressCard.tsx'
 import GuestMissingNotice from '@/features/servers/components/admin/detail/GuestMissingNotice.tsx'
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
-import ServerFlagNotice from '@/features/servers/components/admin/detail/ServerFlagNotice.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import SpecificationsCard, {
@@ -176,11 +175,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 />
             )}
 
-            {server?.isGuestMissing ? (
-                <GuestMissingNotice server={server} />
-            ) : (
-                server && <ServerFlagNotice server={server} />
-            )}
+            {server?.isGuestMissing && <GuestMissingNotice server={server} />}
             {server && <DeploymentFailureNotice server={server} />}
             {server?.lifecycle === ServerLifecycle.DeferredOsSelection && (
                 <AwaitingOSNotice server={server} />

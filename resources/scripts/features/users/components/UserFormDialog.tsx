@@ -29,11 +29,11 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 
-import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import ConfirmWithAuthDialog from '@/components/ui/Dialog/ConfirmWithAuthDialog.tsx'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, SelectForm } from '@/components/ui/Forms'
+import { NoticeLine } from '@/components/ui/Notice'
 import PasswordStrengthIndicator from '@/components/ui/Password/PasswordStrengthIndicator.tsx'
 import {
     ResponsiveDialog,
@@ -313,16 +313,13 @@ const UserFormDialog = ({
                                     />
                                 )}
                                 {cannotChangeOwnRole && (
-                                    <Alert variant={'warning'}>
-                                        <AlertDescription>
-                                            <Trans>
-                                                You can't change the role of the
-                                                account you're signed in as.
-                                                Another administrator can do it
-                                                for you.
-                                            </Trans>
-                                        </AlertDescription>
-                                    </Alert>
+                                    <NoticeLine>
+                                        <Trans>
+                                            You can't change the role of the
+                                            account you're signed in as. Another
+                                            administrator can do it for you.
+                                        </Trans>
+                                    </NoticeLine>
                                 )}
                             </ResponsiveDialogBody>
                             <ResponsiveDialogFooter>

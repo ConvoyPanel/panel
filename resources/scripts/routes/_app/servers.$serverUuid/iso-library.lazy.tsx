@@ -1,3 +1,4 @@
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import ISOLibraryCard from '@/features/servers/media/components/ISOLibraryCard.tsx'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -13,6 +14,7 @@ const ServerISOLibrary = () => {
             <Heading>
                 <Trans>ISO library</Trans>
             </Heading>
+            <ServerNotices />
             <ISOLibraryCard uuid={serverUuid} />
         </>
     )

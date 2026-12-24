@@ -11,6 +11,8 @@ import PowerButtons, {
     powerConfirmation,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import RenameServerDialog from '@/features/servers/components/client/Overview/RenameServerDialog.tsx'
+import { useAfterRestart } from '@/features/servers/components/notices/RestartButton.tsx'
+import ServerNoticeLines from '@/features/servers/components/notices/ServerNoticeLines.tsx'
 import {
     sendPowerCommand,
     useServer,
@@ -62,8 +64,9 @@ const Toolbar = () => {
     // server; dismissed when the overview unmounts.
     usePowerActionToast()
 
-    const { data: server } = useServer()
+    const { data: server, refetch } = useServer()
     const { data: state, isUnknown } = useServerState()
+    useAfterRestart(server, state, refetch)
     const confirm = useConfirmationStore(store => store.confirm)
     const launcher = useConsoleLauncher(server)
     const [sending, setSending] = useState<PowerAction | null>(null)
@@ -98,6 +101,7 @@ const Toolbar = () => {
     const powerState = isUnknown ? undefined : state?.powerState
     const isOff = powerState === 'stopped'
     const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
+    const isRestartNeeded = (server?.pendingChanges.length ?? 0) > 0
     const canConsole = can('console.session') && !!server
     const canKill = allowed('kill')
     const canRename = can('settings.rename') && !!server
@@ -111,6 +115,7 @@ const Toolbar = () => {
             busy={busy}
             allowed={allowed}
             onAction={onAction}
+            isRestartNeeded={isRestartNeeded}
         />
     )
 
@@ -215,6 +220,7 @@ const Toolbar = () => {
                                         busy={busy}
                                         allowed={allowed}
                                         onAction={onAction}
+                                        isRestartNeeded={isRestartNeeded}
                                     />
                                     {canKill && (canConsole || phonePower) && (
                                         <DropdownMenuSeparator
@@ -235,7 +241,9 @@ const Toolbar = () => {
                         )}
                     </>
                 }
-            />
+            >
+                {server && <ServerNoticeLines server={server} />}
+            </PageToolbar>
             {server && canRename && (
                 <RenameServerDialog
                     server={server}

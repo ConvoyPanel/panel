@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/Alert'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
+import { NoticeLine } from '@/components/ui/Notice'
 import { toast } from '@/components/ui/Toast'
 
 /**
@@ -82,37 +83,42 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
         await refresh()
     }
 
+    const resendButton = (
+        <Button
+            variant={'outline'}
+            size={'sm'}
+            loading={resend.isPending}
+            onClick={() => resend.mutate()}
+        >
+            <Trans>Resend invite</Trans>
+        </Button>
+    )
+
     return (
         <>
-            {expiresAt && (
-                <Alert variant={expired ? 'warning' : 'info'}>
+            {expired && (
+                <NoticeLine action={canManage && resendButton}>
+                    <Trans>The invite expired on {expiresOn}.</Trans>
+                </NoticeLine>
+            )}
+            {expiresAt && !expired && (
+                <Alert variant={'info'}>
                     <AlertTitle>
-                        {expired ? t`Invite expired` : t`Invite pending`}
+                        <Trans>Invite pending</Trans>
                     </AlertTitle>
                     <AlertDescription>
-                        {expired
-                            ? t`The link expired on ${expiresOn}.`
-                            : t`The link expires on ${expiresOn}.`}
+                        <Trans>The link expires on {expiresOn}.</Trans>
                     </AlertDescription>
                     {canManage && (
                         <AlertAction>
-                            {!expired && (
-                                <Button
-                                    variant={'ghost'}
-                                    size={'sm'}
-                                    onClick={confirmRevoke}
-                                >
-                                    <Trans>Revoke</Trans>
-                                </Button>
-                            )}
                             <Button
-                                variant={'outline'}
+                                variant={'ghost'}
                                 size={'sm'}
-                                loading={resend.isPending}
-                                onClick={() => resend.mutate()}
+                                onClick={confirmRevoke}
                             >
-                                <Trans>Resend invite</Trans>
+                                <Trans>Revoke</Trans>
                             </Button>
+                            {resendButton}
                         </AlertAction>
                     )}
                 </Alert>

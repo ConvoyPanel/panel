@@ -13,7 +13,6 @@ import { formatDistanceToNowStrict } from 'date-fns'
 
 import { pollUntilNotFound } from '@/lib/query-client.ts'
 
-import { Alert, AlertDescription } from '@/components/ui/Alert'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
 import {
@@ -24,6 +23,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
+import { NoticeLine } from '@/components/ui/Notice'
 import Skeleton from '@/components/ui/Skeleton'
 import { toast } from '@/components/ui/Toast'
 
@@ -39,20 +39,18 @@ const NodeWaitNotice = ({
     const minutes = wait.undoneAfterMinutes
 
     return (
-        <Alert variant={'warning'}>
-            <AlertDescription>
-                <Trans>
-                    {node} hasn't answered for {duration}.
-                </Trans>{' '}
-                {minutes !== null && (
-                    <Plural
-                        value={minutes}
-                        one={'The migration is undone after # minute.'}
-                        other={'The migration is undone after # minutes.'}
-                    />
-                )}
-            </AlertDescription>
-        </Alert>
+        <NoticeLine>
+            <Trans>
+                {node} hasn't answered for {duration}.
+            </Trans>{' '}
+            {minutes !== null && (
+                <Plural
+                    value={minutes}
+                    one={'The migration is undone after # minute.'}
+                    other={'The migration is undone after # minutes.'}
+                />
+            )}
+        </NoticeLine>
     )
 }
 

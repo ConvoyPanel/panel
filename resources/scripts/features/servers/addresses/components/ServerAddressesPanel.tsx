@@ -6,6 +6,7 @@ import {
 } from '@/features/servers/addresses/api.ts'
 import AddServerAddressesModal from '@/features/servers/addresses/components/AddServerAddressesModal.tsx'
 import { useServer } from '@/features/servers/admin/api.ts'
+import ServerNotices from '@/features/servers/components/admin/detail/ServerNotices.tsx'
 import { versionLabels } from '@/features/servers/networking/address-labels.ts'
 import { AddressVersion } from '@/types/address.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -178,6 +179,7 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
             <Heading>
                 <Trans>IP addresses</Trans>
             </Heading>
+            <ServerNotices serverId={serverId} />
 
             <DataTable
                 toolbar

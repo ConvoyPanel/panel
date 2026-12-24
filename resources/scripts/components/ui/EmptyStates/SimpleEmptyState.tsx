@@ -49,7 +49,7 @@ interface Props extends ComponentProps<'div'> {
     /** The message, as a heading: "No backups". */
     title: string
     /** One line with the next action: "Create a backup of this server." */
-    description?: string
+    description?: ReactNode
     /** 34px buttons, primary first. */
     action?: ReactNode
     /**

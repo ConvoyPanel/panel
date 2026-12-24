@@ -1,5 +1,4 @@
 import { imageLabel } from '@/features/images/label.ts'
-import StepFailure from '@/features/servers/components/client/Status/StepFailure.tsx'
 import {
     useImageGroups,
     useServerDeployment,
@@ -8,9 +7,9 @@ import { hasRebuildJustFailed } from '@/features/servers/lifecycle.ts'
 import { DeploymentStatus } from '@/features/servers/types'
 import type { Server } from '@/types/server'
 import { isolate } from '@/utils/bidi.ts'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
+import { NoticeLine } from '@/components/ui/Notice'
 
 /**
  * A rebuild that failed before it touched the server, which goes on as it was.
@@ -43,18 +42,24 @@ const RebuildFailureNotice = ({ server }: { server: Server | undefined }) => {
         deployment.image && isolate(imageLabel(family, deployment.image.name))
 
     return (
-        <Alert variant={'warning'}>
-            <AlertTitle>
-                {!image
-                    ? t`The rebuild failed. Your server wasn't changed.`
-                    : step?.name === 'fetch-image'
-                      ? t`${image} couldn't be downloaded. Your server wasn't changed.`
-                      : t`${image} couldn't be installed. Your server wasn't changed.`}
-            </AlertTitle>
-            <AlertDescription>
-                <StepFailure step={step} />
-            </AlertDescription>
-        </Alert>
+        <NoticeLine>
+            {!image
+                ? t`The rebuild failed. Your server wasn't changed.`
+                : step?.name === 'fetch-image'
+                  ? t`${image} couldn't be downloaded. Your server wasn't changed.`
+                  : t`${image} couldn't be installed. Your server wasn't changed.`}{' '}
+            {step?.errorReason ?? <Trans>The node reported an error.</Trans>}
+            {/* What Proxmox or Anchor said, which only staff get. */}
+            {step?.errorMessage && (
+                <span
+                    className={
+                        'text-muted-foreground block font-mono text-xs break-words'
+                    }
+                >
+                    {step.errorMessage}
+                </span>
+            )}
+        </NoticeLine>
     )
 }
 

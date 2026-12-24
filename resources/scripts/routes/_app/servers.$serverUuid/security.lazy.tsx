@@ -1,3 +1,4 @@
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import HostKeysCard from '@/features/servers/security/components/HostKeysCard.tsx'
 import PasswordCard from '@/features/servers/security/components/PasswordCard.tsx'
 import SSHKeysCard from '@/features/servers/security/components/SSHKeysCard.tsx'
@@ -15,6 +16,7 @@ const ServerSecurity = () => {
             <Heading>
                 <Trans>Security</Trans>
             </Heading>
+            <ServerNotices />
             <div className={'grid grid-cols-1 gap-2 @md:grid-cols-2 @md:gap-4'}>
                 <SSHKeysCard uuid={serverUuid} />
                 <PasswordCard uuid={serverUuid} />

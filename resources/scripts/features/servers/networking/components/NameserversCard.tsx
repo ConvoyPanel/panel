@@ -1,3 +1,4 @@
+import { refreshServer } from '@/features/servers/detail/api.ts'
 import {
     nameserverQueries,
     updateNameservers,
@@ -69,6 +70,7 @@ const NameserversCard = ({ uuid }: Props) => {
             queryClient.invalidateQueries({
                 queryKey: nameserverQueries.all(uuid),
             })
+            void refreshServer(uuid)
             toast.add({
                 title: t`Nameservers updated`,
                 description: t`They apply the next time the server restarts.`,

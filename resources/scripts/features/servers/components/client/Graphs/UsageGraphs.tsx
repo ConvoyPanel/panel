@@ -1,4 +1,5 @@
 import UsageCard from '@/features/servers/components/client/Overview/UsageCard.tsx'
+import ServerNotices from '@/features/servers/components/client/Status/ServerNotices.tsx'
 import {
     type TimeRange,
     useServer,
@@ -23,6 +24,7 @@ const UsageGraphs = ({ uuid }: { uuid: string }) => {
             <Heading>
                 <Trans>Graphs</Trans>
             </Heading>
+            <ServerNotices />
             <UsageCard
                 uuid={uuid}
                 server={server}
