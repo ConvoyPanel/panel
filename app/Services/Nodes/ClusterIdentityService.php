@@ -54,6 +54,7 @@ class ClusterIdentityService
         private ProxmoxClusterStatusClient $clusterStatus,
         private ProxmoxCertificateClient $certificates,
         private ConnectionInterface $connection,
+        private NodeQuorumService $quorum,
     ) {}
 
     /**
@@ -69,6 +70,8 @@ class ClusterIdentityService
         } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException) {
             return $node->cluster;
         }
+
+        $this->quorum->record($node, $status);
 
         return $status->clusterName === null
             ? $this->resolveStandalone($node)

@@ -38,6 +38,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property Carbon|null $last_seen_at
  * @property Carbon|null $status_checked_at
  * @property int $consecutive_failures
+ * @property bool|null $has_quorum Whether its side of the cluster has quorum. Null outside a cluster.
  * @property string $fqdn
  * @property ?int $cluster_id
  * @property ?Cluster $cluster
@@ -174,6 +175,7 @@ class Node extends Model
             'last_seen_at' => 'datetime',
             'status_checked_at' => 'datetime',
             'consecutive_failures' => 'integer',
+            'has_quorum' => 'boolean',
             'pve_updates_count' => 'integer',
             'pending_tls_ca_at' => 'datetime',
         ];
