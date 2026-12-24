@@ -92,6 +92,62 @@ describe('the tokens:create command', function () {
     });
 });
 
+describe('the tokens:revoke command', function () {
+    beforeEach(function () {
+        $this->mint = function (string $name) {
+            Artisan::call('tokens:create', ['--name' => $name, '--plain' => true]);
+
+            return trim(Artisan::output());
+        };
+    });
+
+    it('revokes a token by its name', function () {
+        $revoked = ($this->mint)('terraform');
+        $kept = ($this->mint)('whmcs');
+
+        expect(Artisan::call('tokens:revoke', ['name' => 'terraform']))->toBe(0);
+
+        $this->withToken($revoked)->getJson('/api/application/v1/isos')->assertUnauthorized();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($kept)->getJson('/api/application/v1/isos')->assertOk();
+
+        $log = AuditLog::query()->where('event', AuditEvent::ADMIN_TOKEN_DELETED->value)->sole();
+        expect($log->actor)->toBeInstanceOf(SystemActor::class)
+            ->and($log->properties->toArray())->toBe(['name' => 'terraform', 'via' => 'cli']);
+    });
+
+    it('asks which one when several have the name', function () {
+        [$old, $new] = [($this->mint)('ci'), ($this->mint)('ci')];
+        $ids = PersonalAccessToken::query()->orderBy('id')->pluck('id');
+
+        expect(Artisan::call('tokens:revoke', ['name' => 'ci']))->toBe(1)
+            ->and(Artisan::output())->toContain('--id', (string) $ids[0], (string) $ids[1])
+            ->and(PersonalAccessToken::query()->count())->toBe(2)
+            ->and(Artisan::call('tokens:revoke', ['--id' => $ids[0]]))->toBe(0)
+            ->and(PersonalAccessToken::findToken($old))->toBeNull()
+            ->and(PersonalAccessToken::findToken($new))->not->toBeNull();
+    });
+
+    it('leaves the personal tokens of customers alone', function () {
+        $token = User::factory()->create()->createToken('cli', ApiKeyType::ACCOUNT)->accessToken;
+
+        expect(Artisan::call('tokens:revoke', ['name' => 'cli']))->toBe(1)
+            ->and(Artisan::call('tokens:revoke', ['--id' => $token->id]))->toBe(1)
+            ->and($token->fresh())->not->toBeNull();
+    });
+
+    it('needs a name or an ID', function (array $arguments) {
+        ($this->mint)('ci');
+
+        expect(Artisan::call('tokens:revoke', $arguments))->toBe(1)
+            ->and(PersonalAccessToken::query()->count())->toBe(1);
+    })->with([
+        'neither' => [[]],
+        'both' => [['name' => 'ci', '--id' => 1]],
+        'not an ID' => [['--id' => 'ci']],
+    ]);
+});
+
 describe('personal tokens on the client api', function () {
     it('lets a token scoped to servers ask who it belongs to', function () {
         $user = User::factory()->create();
