@@ -132,9 +132,6 @@ class ServerController
 
     public function createConsoleSession(CreateConsoleSessionRequest $request, Server $server)
     {
-        // The session opens the screen of whatever VM has the server's VMID.
-        $this->identity->assertNotReplaced($server);
-
         // The node is the agent now; only the relay it routes through is a
         // separate record to load.
         $server->node->loadMissing('relay');
@@ -147,6 +144,10 @@ class ServerController
             type: $type,
             sessionId: $request->hasSession() ? $request->session()->getId() : null,
         );
+
+        // The session opens the screen of whatever VM has the server's VMID. Asked last, so that
+        // what is wrong with the node's agent is said by the checks above.
+        $this->identity->assertNotReplaced($server);
 
         // Console access is the one client action that hands out an interactive shell, so it is
         // worth a line in the log even though it changes nothing.

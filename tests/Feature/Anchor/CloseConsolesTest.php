@@ -98,6 +98,7 @@ it('closes everything a suspended account has open', function () {
 it('closes a server\'s consoles when it is suspended or changes hands', function () {
     Http::fake([
         '*/status/current' => Http::response(file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json'))),
+        '*/config' => Http::response(serverConfigFixture()),
         '*' => Http::response(['data' => 'upid']),
     ]);
 

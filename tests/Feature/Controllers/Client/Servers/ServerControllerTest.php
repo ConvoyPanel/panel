@@ -130,6 +130,7 @@ it('does not let a non-owner send a power command', function () {
 });
 
 it('can generate noVNC authorization token', function () {
+    fakeProxmox();
     [$user, $node, $server] = createServerModel();
     $node->update([
         ...Node::factory()->withAgent()->raw(),
@@ -161,11 +162,10 @@ it('can generate noVNC authorization token', function () {
             'vm_id' => $server->vmid,
             'password' => $password,
         ]);
-
-    Http::assertNothingSent();
 });
 
 it('nests the agent session inside a relay session', function () {
+    fakeProxmox();
     [$user, $node, $server] = createServerModel();
     $relay = Relay::factory()->enrolled()->create([
         'public_url' => 'https://relay.example.com',
@@ -224,8 +224,8 @@ it('probes a stale Anchor before refusing the session', function () {
         'version' => '0.1.0-alpha.1',
         'mode' => 'agent',
         'protocol' => ['min' => AnchorProtocol::VERSION, 'max' => AnchorProtocol::VERSION],
-        'capabilities' => ['console.qemu.vnc'],
-    ])]);
+        'capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY],
+    ]), '*/config' => Http::response(serverConfigFixture())]);
 
     $this->actingAs($user)->postJson(
         "/api/client/servers/{$server->uuid}/create-console-session",
@@ -236,7 +236,7 @@ it('probes a stale Anchor before refusing the session', function () {
     // capabilities are refreshed too.
     $node->refresh();
     expect($node->agent_version)->toBe('0.1.0-alpha.1')
-        ->and($node->agent_capabilities)->toBe(['console.qemu.vnc'])
+        ->and($node->agent_capabilities)->toBe(['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY])
         ->and($node->agent_last_seen_at->isAfter(now()->subMinute()))->toBeTrue();
 });
 

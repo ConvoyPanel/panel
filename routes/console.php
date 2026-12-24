@@ -81,7 +81,7 @@ Schedule::command(CheckClusterFirewallsCommand::class)->everyFifteenMinutes()->w
 
 // The VM UUID of servers from before it was recorded. Only those are looked at, so on most
 // installs this finds nothing to do.
-Schedule::command(RecordGuestIdentitiesCommand::class)->hourly()->withoutOverlapping(30);
+Schedule::command(RecordGuestIdentitiesCommand::class)->hourly()->withoutOverlapping(5);
 
 // Each node's Proxmox VE version and the updates its repositories have, for the nodes list.
 Schedule::command(CheckNodeVersionsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
