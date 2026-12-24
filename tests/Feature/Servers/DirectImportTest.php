@@ -325,11 +325,15 @@ it('creates no NIC when the server has no bridge to attach one to', function () 
  */
 it('purges a deleted guest\'s VMID from Proxmox\'s jobs, through the query string', function () {
     [, , $server] = createServerModel();
-    Http::fake(['*' => Http::response(['data' => 'UPID:destroy'], 200)]);
+    Http::fake(['*/config' => Http::response(serverConfigFixture()), '*' => Http::response(['data' => 'UPID:destroy'], 200)]);
 
     app(ProxmoxServerClient::class)->setServer($server)->delete();
 
     Http::assertSent(function ($request) use ($server) {
+        if ($request->method() === 'GET') {
+            return false;
+        }
+
         // Not `destroy-unreferenced-disks`: on a storage two clusters share, a disk named for the
         // VMID can be another guest's.
         expect($request->method())->toBe('DELETE')

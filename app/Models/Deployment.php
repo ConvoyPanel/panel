@@ -6,6 +6,7 @@ use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Server\ReadGuestStateJob;
 use App\Services\Nodes\GuestStateCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -141,22 +142,32 @@ class Deployment extends Model
     {
         $this->end(DeploymentStatus::COMPLETED, ServerLifecycle::READY);
 
-        // The last step started the guest, or an install left it off. Without this a list says
-        // "Unknown", or what the old guest was, until the node is polled again.
+        // The last step started the guest, or an install or a restore left it off. Without this a
+        // list says "Unknown", or what the old guest was, until the node is polled again.
         $state = match (true) {
             $this->should_start_on_completion && ! $this->server->isSuspended() => PowerState::RUNNING,
-            in_array($this->type, [DeploymentType::INSTALL, DeploymentType::REINSTALL], true) => PowerState::STOPPED,
+            in_array($this->type, [DeploymentType::INSTALL, DeploymentType::REINSTALL, DeploymentType::RESTORE], true) => PowerState::STOPPED,
             default => null,
         };
 
         if ($state !== null) {
             app(GuestStateCache::class)->observe($this->server, $state);
         }
+
+        // After a move nothing of the kind is known, and a restored guest may not have started.
+        if (in_array($this->type, [DeploymentType::MIGRATE, DeploymentType::RESTORE], true)) {
+            ReadGuestStateJob::afterCommand($this->server, null);
+        }
     }
 
     /** Failed. Without a lifecycle, the server gets the one that follows from how far it got. */
     public function fail(?ServerLifecycle $lifecycle = null): void
     {
+        // A job of a canceled rebuild that was still running. Its server may be rebuilding again.
+        if ($this->isCancelRequested() && $this->status->isTerminal()) {
+            return;
+        }
+
         $this->end(DeploymentStatus::FAILED, $lifecycle ?? $this->lifecycleOnFailure());
     }
 
@@ -206,7 +217,7 @@ class Deployment extends Model
         });
     }
 
-    /** An admin canceled the migration, and its chain is to end. */
+    /** Somebody canceled the migration or the rebuild, and its chain is to end. */
     public function isCancelRequested(): bool
     {
         return (bool) ($this->context['cancel_requested'] ?? false);

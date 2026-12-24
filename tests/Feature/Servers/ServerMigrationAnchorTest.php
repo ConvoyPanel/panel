@@ -11,6 +11,7 @@ use App\Enums\Server\MigrationTransport;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Enums\Server\UncheckedGuest;
 use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\AgentUnavailableException;
@@ -358,7 +359,8 @@ it('copies the guest between members with Anchor when the operator picks it', fu
 
     // The same order as between clusters.
     expect(anchorCallSequence())->toBe([
-        // Whose VM it is, then whether it starts with its node.
+        // Whose VM it is, for its disk usage and for the move, then whether it starts with its node.
+        'read-source-config',
         'read-source-config',
         'read-source-config',
         'export',
@@ -495,7 +497,8 @@ it('runs export, install, verify and only then destroys the source', function ()
     // The ordering, not the membership. Everything else in this file exists to
     // defend the position of `destroy-source` in this list.
     expect(anchorCallSequence())->toBe([
-        // Whose VM it is, then whether it starts with its node.
+        // Whose VM it is, for its disk usage and for the move, then whether it starts with its node.
+        'read-source-config',
         'read-source-config',
         'read-source-config',
         'export',
@@ -1174,6 +1177,7 @@ it('purges a destroyed guest through the query string, never a body', function (
     Http::fake(['*' => Http::response(['data' => 'UPID:destroy'], 200)]);
 
     app(ProxmoxMigrationClient::class)
+        ->unchecked(UncheckedGuest::MIGRATION_COPY)
         ->destroyGuest($this->target, 900);
 
     Http::assertSent(function ($request) {
@@ -1311,7 +1315,8 @@ it("refuses to copy a VM that isn't the server's, before anything is stopped", f
     expect(fn () => $this->action->execute($this->server, $this->target, false))
         ->toThrow(GuestIdentityException::class);
 
-    expect(anchorCallSequence())->toBe(['read-source-config'])
+    // For its disk usage, and for the move.
+    expect(anchorCallSequence())->toBe(['read-source-config', 'read-source-config'])
         ->and($this->server->deployments()->count())->toBe(0);
 });
 

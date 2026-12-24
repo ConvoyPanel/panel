@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Image\ImageDownloadFailedException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithRebuild;
 use App\Models\DeploymentStep;
 use App\Services\Images\ImageResidencyService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
@@ -62,7 +63,7 @@ class FetchImageJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithRebuild, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(
@@ -76,12 +77,15 @@ class FetchImageJob implements ShouldQueue
      */
     public function handle(ImageResidencyService $residency, ServerBuildService $build, ProxmoxTaskWatcher $tasks): void
     {
+        // Before the node is asked, so that a node that doesn't answer shows as what it waits for.
+        $this->step->markRunning();
+
         $deployment = $this->step->deployment;
         $node = $deployment->server->node;
         $version = $deployment->imageVersion;
 
         if ($residency->isResident($node, $version)) {
-            $this->step->markCompleted();
+            $this->step->refresh()->markCompleted();
 
             return;
         }
@@ -99,6 +103,13 @@ class FetchImageJob implements ShouldQueue
             // the build fails now, with Proxmox's reason, and can be retried. One that succeeded
             // gets a few more looks first.
             if ($task !== null) {
+                // Canceled while Proxmox was asked, and that ended the download.
+                if ($deployment->refresh()->isCancelRequested()) {
+                    $this->chained = [];
+
+                    return;
+                }
+
                 $reason = $tasks->failureReason($task);
 
                 if ($reason === null && $this->isSettling()) {

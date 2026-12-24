@@ -3,7 +3,9 @@
 namespace App\Services\Nodes;
 
 use App\Data\Server\Proxmox\Usages\ServerTimepointData;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\StatisticTimeRange;
+use App\Enums\Server\UncheckedGuest;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Node;
 use App\Models\Server;
@@ -19,8 +21,13 @@ class ServerUsagesSyncService
         $servers = $node->servers;
 
         $servers->each(function (Server $server) {
+            // The traffic is another VM's.
+            if ($server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH) {
+                return;
+            }
+
             try {
-                $timepoints = $this->client->setServer($server)->getStatistics(
+                $timepoints = $this->client->setServer($server)->unchecked(UncheckedGuest::COMPARED_REGULARLY)->getStatistics(
                     StatisticTimeRange::HOUR_AGO,
                 );
 

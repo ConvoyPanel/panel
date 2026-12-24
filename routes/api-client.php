@@ -288,10 +288,18 @@ Route::prefix('/servers/{server}')->middleware(
             '/image-groups',
             [Client\Servers\SettingsController::class, 'getImageGroups'],
         )->name('servers.image-groups.index')->middleware('can:reinstall,server');
+        Route::get(
+            '/reinstall',
+            [Client\Servers\SettingsController::class, 'previewReinstall'],
+        )->name('servers.show.reinstall-preview')->middleware('can:reinstall,server');
         Route::post(
             '/reinstall',
             [Client\Servers\SettingsController::class, 'reinstall'],
         )->name('servers.show.reinstall');
+        Route::delete(
+            '/reinstall',
+            [Client\Servers\SettingsController::class, 'cancelReinstall'],
+        )->name('servers.show.reinstall-cancel')->middleware('can:reinstall,server');
 
         // Devices plus the boot ordering over them, from one config read.
         // Either permission opens it: the boot-order editor and the rebuild picker both start

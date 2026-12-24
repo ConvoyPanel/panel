@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Http;
  */
 
 beforeEach(function () {
-    $this->server = Server::factory()->create();
+    $this->server = Server::factory()->create(['smbios_uuid' => FIXTURE_GUEST_UUID]);
     $this->deployment = $this->server->deployments()->create([
         'type' => DeploymentType::MIGRATE,
         'status' => DeploymentStatus::RUNNING,
@@ -112,6 +112,7 @@ function fakePowerState(string $status): void
 {
     Http::fake([
         '*/status/current' => Http::response(['data' => ['status' => $status, 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0]]),
+        '*/config' => Http::response(serverConfigFixture()),
         '*' => Http::response(['data' => 'dummy-upid']),
     ]);
 }

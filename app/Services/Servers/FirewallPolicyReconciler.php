@@ -4,6 +4,7 @@ namespace App\Services\Servers;
 
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Http\Server\FirewallBusyException;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Models\AuditLog;
@@ -131,6 +132,8 @@ class FirewallPolicyReconciler
                 $this->policies->syncServer($server);
             } catch (FirewallBusyException) {
                 // Whoever holds it leaves the policies in place.
+            } catch (GuestIdentityException) {
+                // The VM there isn't the server's, which the server is flagged for.
             } catch (RequestException $e) {
                 // A guest that isn't built yet gets its policies when it is.
                 if (str_contains($e->getMessage(), 'does not exist')) {

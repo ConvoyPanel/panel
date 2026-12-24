@@ -17,13 +17,14 @@ export const isUsable = (lifecycle: App.Enums.Server.ServerLifecycle) =>
 /**
  * Whether the server's last deployment is a rebuild that failed in the last
  * day. On a server that still runs what it ran before, an older one is no
- * longer news.
+ * longer news, and neither is one that somebody canceled.
  */
 export const hasRebuildJustFailed = (
     deployment: Deployment | null | undefined
 ) =>
     deployment?.type === DeploymentType.Reinstall &&
     deployment.status === DeploymentStatus.Failed &&
+    !deployment.steps.some(step => step.errorCode === 'canceled') &&
     deployment.completedAt !== null &&
     differenceInHours(new Date(), deployment.completedAt) < 24
 

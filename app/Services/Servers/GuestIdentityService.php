@@ -5,6 +5,7 @@ namespace App\Services\Servers;
 use App\Enums\Server\ProxmoxLock;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Enums\Server\UncheckedGuest;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
@@ -25,15 +26,22 @@ use Illuminate\Support\Str;
  * Proxmox gives it to the next VM. So before the panel stops, starts, deletes or overwrites a
  * guest, it compares the guest's SMBIOS UUID with the one recorded for the server.
  *
- * A server from before UUIDs were recorded has none. Then the guest's name or an address in its
- * cloud-init config has to be the server's, and the UUID it has is recorded from there on. The
- * guest's own UUID is never changed for that: Windows ties its activation to it.
+ * A server from before UUIDs were recorded has none. Then an address or a MAC address in the
+ * guest's config has to be one the panel gave the server, and the UUID it has is recorded from
+ * there on. Its name says nothing: customers choose their server's, and one could choose that of
+ * the guest. The guest's own UUID is never changed for that: Windows ties its activation to it.
+ *
+ * A guest that can't be recognized is left alone and the server is flagged, until an
+ * administrator says that it is the server's.
  */
 class GuestIdentityService
 {
     use HandlesProxmoxErrors;
 
-    public function __construct(private ProxmoxConfigClient $configClient) {}
+    public function __construct(
+        private ProxmoxConfigClient $configClient,
+        private RecognizedGuests $recognized,
+    ) {}
 
     /**
      * Whose guest it is. Only reads. Without a node and VMID, the server's recorded ones.
@@ -44,8 +52,13 @@ class GuestIdentityService
     public function identify(Server $server, ?Node $node = null, ?int $vmid = null): VmidOwner
     {
         $config = $this->config($server, $node, $vmid);
+        $owner = $config === null ? VmidOwner::NO_GUEST : $this->compare($server, $config);
 
-        return $config === null ? VmidOwner::NO_GUEST : $this->compare($server, $config);
+        if ($owner === VmidOwner::THIS_SERVER && $node === null && $vmid === null) {
+            $this->recognized->remember($server);
+        }
+
+        return $owner;
     }
 
     /**
@@ -67,7 +80,7 @@ class GuestIdentityService
         }
 
         // A guest without a UUID is usually one that is still being created or restored, which
-        // has no name or address yet either.
+        // has no address yet either.
         return $this->resembles($server, $config) ? VmidOwner::THIS_SERVER : VmidOwner::UNKNOWN;
     }
 
@@ -93,6 +106,10 @@ class GuestIdentityService
 
         if ($owner !== VmidOwner::THIS_SERVER) {
             throw new GuestIdentityException($owner, $vmid ?? $server->vmid);
+        }
+
+        if ($node === null && $vmid === null) {
+            $this->recognized->remember($server);
         }
     }
 
@@ -122,20 +139,40 @@ class GuestIdentityService
 
     /**
      * Before something that uses the guest without destroying anything, such as a power command.
-     * A server without a recorded UUID gets the benefit of the doubt, and a missing guest is left
-     * for Proxmox to report.
+     * One without a UUID gets the benefit of the doubt, and a missing guest is left for Proxmox to
+     * report.
      *
-     * @throws GuestIdentityException when the guest has another UUID than the server's
+     * {@see GuestIdentityGuard} asks this before every request that reaches the guest, so a
+     * service only has to where it does something else first.
+     *
+     * @throws GuestIdentityException when the guest isn't recognized as the server's
      * @throws RequestException
      * @throws ConnectionException
      */
     public function assertNotReplaced(Server $server): void
     {
-        [$owner, $config] = $this->look($server);
+        $this->assertConfigNotReplaced($server, $this->config($server));
+    }
 
-        if ($this->isContradicted($server, $owner, $config)
+    /**
+     * The same, for the config of the guest at the server's VMID, or null when there is none.
+     *
+     * @param  ?array<string, mixed>  $config
+     *
+     * @throws GuestIdentityException
+     */
+    public function assertConfigNotReplaced(Server $server, ?array $config): void
+    {
+        $this->recognized->forget($server);
+        $owner = $this->settle($server, $config);
+
+        if ($this->isUnrecognized($server, $owner, $config)
             || ($owner === VmidOwner::UNKNOWN && $server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH)) {
             throw new GuestIdentityException($owner, $server->vmid);
+        }
+
+        if ($owner !== VmidOwner::NO_GUEST) {
+            $this->recognized->remember($server);
         }
     }
 
@@ -190,6 +227,7 @@ class GuestIdentityService
         if ($uuid === null) {
             // Nothing to recognize it by the next time, so it gets the server's.
             $this->configClient->setServer($server)->setNode($node ?? $server->node)
+                ->unchecked(UncheckedGuest::GETS_ITS_UUID)
                 ->update(['smbios1' => $server->smbiosConfig((string) ($config['smbios1'] ?? ''))]);
         } else {
             $server->forceFill(['smbios_uuid' => $uuid])->save();
@@ -233,15 +271,28 @@ class GuestIdentityService
     private function look(Server $server): array
     {
         $config = $this->config($server);
+
+        return [$this->settle($server, $config), $config];
+    }
+
+    /**
+     * Keeps what a guest's config says, see {@see check()}.
+     *
+     * @param  ?array<string, mixed>  $config
+     */
+    private function settle(Server $server, ?array $config): VmidOwner
+    {
         $owner = $config === null ? VmidOwner::NO_GUEST : $this->compare($server, $config);
 
-        if ($this->isContradicted($server, $owner, $config)) {
+        if ($this->isUnrecognized($server, $owner, $config)) {
             $this->flag($server);
         } elseif ($owner !== VmidOwner::UNKNOWN) {
             $uuid = self::uuidIn($config ?? []);
 
             if ($uuid !== null && $server->smbios_uuid === null) {
-                $server->forceFill(['smbios_uuid' => $uuid])->save();
+                // Only the UUID: the caller may be in the middle of changing the server.
+                $server->newQuery()->whereKey($server->getKey())->update(['smbios_uuid' => $uuid]);
+                $server->forceFill(['smbios_uuid' => $uuid])->syncOriginalAttribute('smbios_uuid');
             }
 
             if ($server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH) {
@@ -249,20 +300,24 @@ class GuestIdentityService
             }
         }
 
-        return [$owner, $config];
+        return $owner;
     }
 
     /**
-     * Whether the guest has another UUID than the one recorded for the server, rather than there
-     * being nothing to compare.
+     * Whether there is a guest that isn't the server's, or that nothing says is. Not one without
+     * a UUID, which has nothing to compare: Proxmox gives every VM one, so it is usually still
+     * being created or restored for the server.
      *
      * @param  ?array<string, mixed>  $config
      */
-    private function isContradicted(Server $server, VmidOwner $owner, ?array $config): bool
+    private function isUnrecognized(Server $server, VmidOwner $owner, ?array $config): bool
     {
-        return in_array($owner, [VmidOwner::ANOTHER_GUEST, VmidOwner::UNKNOWN], true)
-            && $server->smbios_uuid !== null
-            && self::uuidIn($config ?? []) !== null;
+        if (! in_array($owner, [VmidOwner::ANOTHER_GUEST, VmidOwner::UNKNOWN], true) || self::uuidIn($config ?? []) === null) {
+            return false;
+        }
+
+        return $server->smbios_uuid !== null
+            || (($config['lock'] ?? null) !== ProxmoxLock::CREATE->value && ! $this->hasBackupsConfig($server));
     }
 
     private function flag(Server $server): void
@@ -272,10 +327,14 @@ class GuestIdentityService
             return;
         }
 
-        $server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, [
-            'vmid' => $server->vmid,
-            'node' => $server->node->name,
-        ]);
+        $properties = ['vmid' => $server->vmid, 'node' => $server->node->name];
+        $server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, $properties);
+
+        // The request that found it out may roll back everything it did, and the flag is how an
+        // administrator hears of it.
+        $server->getConnection()->afterRollBack(
+            fn () => Server::query()->find($server->id)?->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, $properties),
+        );
     }
 
     /**
@@ -289,16 +348,12 @@ class GuestIdentityService
     }
 
     /**
-     * Whether the guest has the server's name, one of its addresses or its MAC address.
+     * Whether the guest has one of the addresses or MAC addresses the panel gave the server.
      *
      * @param  array<string, mixed>  $config
      */
     private function resembles(Server $server, array $config): bool
     {
-        if (Str::lower((string) ($config['name'] ?? '')) === Str::lower($server->hostname)) {
-            return true;
-        }
-
         $addresses = $server->addresses()->with('addressBlock')->get();
 
         foreach ($config as $key => $value) {
@@ -347,7 +402,7 @@ class GuestIdentityService
         }
 
         try {
-            return $this->configClient->setServer($target)->getRawConfig();
+            return $this->configClient->setServer($target)->unchecked(UncheckedGuest::COMPARED_BY_CALLER)->getRawConfig();
         } catch (RequestException $e) {
             if ($this->isNonexistentVMError($e)) {
                 return null;

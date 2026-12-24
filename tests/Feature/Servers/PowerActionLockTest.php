@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\PowerCommand;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Servers\Power\ServerPowerLockService;
@@ -100,7 +101,7 @@ function fakeProxmoxTaskFailing(string $exit, string ...$statuses): void
 }
 
 it('rejects a second power command while one is already in flight', function () {
-    fakeProxmox();
+    fakeProxmoxTask('running');
 
     [$_owner, $_, $server] = createServerModel();
     $admin = User::factory()->create(['is_root_admin' => true]);
@@ -118,7 +119,51 @@ it('rejects a second power command while one is already in flight', function () 
         ->assertJsonPath('code', 'power_action_in_progress');
 
     // Exactly one power request went out (the first). The shutdown was blocked.
-    expect(Http::recorded(fn ($request) => str_contains($request->url(), '/status/')))->toHaveCount(1);
+    expect(Http::recorded(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), '/status/')))->toHaveCount(1);
+});
+
+it('accepts the next command once the one before has ended, without the state being read', function (string $url) {
+    fakeProxmoxTask('running', 'stopped');
+    [$owner, , $server] = createServerModel();
+    $this->actingAs(str_contains($url, '/admin/') ? admin() : $owner);
+    $send = fn (string $command) => $this->postJson(sprintf($url, $server->uuid), ['command' => $command]);
+
+    $send('start')->assertNoContent();
+
+    // Its task still runs.
+    $send('kill')->assertConflict()->assertJsonPath('code', 'power_action_in_progress');
+
+    $send('kill')->assertNoContent();
+    expect(app(ServerPowerLockService::class)->pending($server)->command)->toBe(PowerCommand::KILL);
+})->with(['/api/admin/servers/%s/power', '/api/client/servers/%s/power']);
+
+it('marks the entry of a failed action that the next command found to have ended', function () {
+    fakeProxmoxTaskFailing("command 'qm shutdown 100' failed: got timeout", 'stopped');
+    [, , $server] = createServerModel();
+    $this->actingAs(admin());
+
+    $this->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'shutdown'])->assertNoContent();
+    $this->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'start']);
+
+    $entry = AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_POWER_SENT)->oldest('id')->first();
+    expect($entry->properties->all())->toMatchArray(['command' => 'shutdown', 'failed' => true]);
+});
+
+it('refuses the next command during a restart until the guest runs again', function () {
+    // Proxmox's task has ended, and the guest is off for a moment before it starts.
+    $guest = ['status' => 'stopped', 'uptime' => 0];
+    fakeProxmoxTask(function () use (&$guest) {
+        return $guest;
+    }, 'stopped');
+    [, , $server] = createServerModel();
+    $this->actingAs(admin());
+    $send = fn (string $command) => $this->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => $command]);
+
+    $send('restart')->assertNoContent();
+    $send('start')->assertConflict()->assertJsonPath('code', 'power_action_in_progress');
+
+    $guest = ['status' => 'running', 'uptime' => 1];
+    $send('shutdown')->assertNoContent();
 });
 
 it('surfaces the pending power action on the server state', function () {

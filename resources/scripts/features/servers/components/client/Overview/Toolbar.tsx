@@ -8,17 +8,16 @@ import PowerButtons, {
     type PowerAction,
     PowerMenuItems,
     phonePowerActions,
-    powerConfirmation,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import RenameServerDialog from '@/features/servers/components/client/Overview/RenameServerDialog.tsx'
+import PowerActionToast from '@/features/servers/components/power/PowerActionToast.tsx'
+import usePowerActions from '@/features/servers/components/power/use-power-actions.ts'
 import {
     sendPowerCommand,
     useServer,
     useServerState,
 } from '@/features/servers/detail/api.ts'
-import { usePowerActionToast } from '@/features/servers/detail/use-power-action-toast.ts'
 import { cn } from '@/utils'
-import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconDots,
@@ -30,7 +29,6 @@ import {
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
 import {
     DropdownMenu,
@@ -40,13 +38,13 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu'
 import { PageToolbar } from '@/components/ui/PageToolbar'
-import { toast } from '@/components/ui/Toast'
 
 const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
     start: 'power.start',
     restart: 'power.restart',
     shutdown: 'power.stop',
     kill: 'power.kill',
+    reset: 'power.kill',
 }
 
 /**
@@ -58,13 +56,8 @@ const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
  */
 const Toolbar = () => {
     const { t } = useLingui()
-    // The in-progress, success and failure toast for power actions on this
-    // server; dismissed when the overview unmounts.
-    usePowerActionToast()
-
     const { data: server } = useServer()
     const { data: state, isUnknown } = useServerState()
-    const confirm = useConfirmationStore(store => store.confirm)
     const launcher = useConsoleLauncher(server)
     const [sending, setSending] = useState<PowerAction | null>(null)
     const [renaming, setRenaming] = useState(false)
@@ -73,25 +66,16 @@ const Toolbar = () => {
         !server || server.permissions.includes(permission)
     const allowed = (action: PowerAction) => can(permissions[action])
 
+    const run = usePowerActions({
+        name: server?.name ?? '',
+        state,
+        send: action => sendPowerCommand(server?.uuid ?? '', action),
+    })
     const onAction = async (action: PowerAction) => {
         if (!server) return
 
         setSending(action)
-        if (action === 'start') {
-            await sendPowerCommand(server.uuid, action).catch(e =>
-                toast.add({
-                    title: t`Power action failed`,
-                    description: getApiErrorReason(e),
-                    type: 'error',
-                })
-            )
-        } else {
-            await confirm({
-                ...powerConfirmation(action, server.name),
-                action: () => sendPowerCommand(server.uuid, action),
-                actionError: t`Power action failed`,
-            })
-        }
+        await run(action)
         setSending(null)
     }
 
@@ -236,6 +220,14 @@ const Toolbar = () => {
                     </>
                 }
             />
+            {server && (
+                <PowerActionToast
+                    uuid={server.uuid}
+                    state={state}
+                    canForce={canKill}
+                    onForce={onAction}
+                />
+            )}
             {server && canRename && (
                 <RenameServerDialog
                     server={server}

@@ -2,12 +2,14 @@
 
 namespace App\Services\Proxmox;
 
+use App\Enums\Server\UncheckedGuest;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Node;
 use App\Models\Server;
 use App\Services\Api\JWTService;
 use App\Services\Nodes\NodeCertificateTrust;
+use App\Services\Servers\GuestIdentityGuard;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
 use GuzzleHttp\Psr7\Utils;
@@ -25,6 +27,8 @@ abstract class ProxmoxClient
 
     protected Node $node;
 
+    private ?UncheckedGuest $unchecked = null;
+
     public function setServer(Server $server): static
     {
         $this->server = $server;
@@ -38,6 +42,18 @@ abstract class ProxmoxClient
         $this->node = $node;
 
         return $this;
+    }
+
+    /**
+     * This client without the check that the VM is the server's, for a request that is meant for
+     * another VM. The original keeps checking.
+     */
+    public function unchecked(UncheckedGuest $reason): static
+    {
+        $client = clone $this;
+        $client->unchecked = $reason;
+
+        return $client;
     }
 
     protected function getServer(): Server
@@ -126,6 +142,9 @@ abstract class ProxmoxClient
      * exactly that request, its method, path, query and body, so each one is
      * signed as it is sent, once its final URL is known.
      *
+     * A request that concerns a VM is only sent when the VM is the server's,
+     * see {@see GuestIdentityGuard}.
+     *
      * Operations performed with the returned client throw a RequestException
      * on HTTP failures, whether Proxmox or the agent refused.
      *
@@ -146,6 +165,7 @@ abstract class ProxmoxClient
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',
             ])
+            ->withMiddleware(app(GuestIdentityGuard::class)->middleware($node, $this->server, $this->unchecked))
             ->withRequestMiddleware(fn (RequestInterface $request) => self::withObjectBody($request))
             ->withRequestMiddleware(fn (RequestInterface $request) => $request->withHeader(
                 'Authorization',

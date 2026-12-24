@@ -47,6 +47,7 @@ function fakeResizeRun(array $statuses): void
     }
 
     Http::fake([
+        '*/config' => Http::response(serverConfigFixture()),
         '*/tasks/*/status' => $sequence,
         '*/resize' => Http::response(['data' => RESIZE_UPID], 200),
     ]);
@@ -71,9 +72,10 @@ it('waits for the resize task instead of returning as soon as PVE accepts it', f
         && $request['disk'] === 'sata0'
         && $request['size'] === '52428800K');
 
-    // One resize, then polled until it stopped: the call did not return early.
+    // One look at whose VM it is, one resize, then polled until it stopped: the call did not
+    // return early.
     expect(resizeCallsSent())->toBe(1);
-    Http::assertSentCount(3);
+    Http::assertSentCount(4);
 });
 
 it('retries once when the node times out on qemu-img, and succeeds', function () {
@@ -126,6 +128,7 @@ it('does not retry a failure that is not the timeout race', function () {
 
 it('leaves a task that is still running when the window closes, rather than stacking a second one', function () {
     Http::fake([
+        '*/config' => Http::response(serverConfigFixture()),
         '*/tasks/*/status' => Http::response(taskStatusFixture(resizeRunning()), 200),
         '*/resize' => Http::response(['data' => RESIZE_UPID], 200),
     ]);
@@ -136,16 +139,16 @@ it('leaves a task that is still running when the window closes, rather than stac
     // Polled out its whole window, then returned without a second resize -- a
     // slow-but-working resize must not have a rival queued behind its own lock.
     expect(resizeCallsSent())->toBe(1);
-    Http::assertSentCount(62);
+    Http::assertSentCount(63);
 });
 
 it('treats a node that resized inline, returning no task, as done', function () {
-    Http::fake(['*/resize' => Http::response(['data' => null], 200)]);
+    Http::fake(['*/config' => Http::response(serverConfigFixture()), '*/resize' => Http::response(['data' => null], 200)]);
     [, , $server] = createServerModel();
 
     app(DiskResizeService::class)->resize($server, diskToGrow(), RESIZE_TARGET_BYTES);
 
     // Nothing to wait on: no task status was read, and nothing was retried.
     expect(resizeCallsSent())->toBe(1);
-    Http::assertSentCount(1);
+    Http::assertSentCount(2);
 });

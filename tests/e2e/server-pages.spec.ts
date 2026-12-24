@@ -454,9 +454,14 @@ test('a first install takes the SSH keys that are ticked', async ({ page }) => {
         })
     )
     await page.route('**/settings/reinstall', route => {
-        sent = route.request().postDataJSON()
+        const request = route.request()
 
-        return route.fulfill({ status: 204 })
+        if (request.method() === 'POST') sent = request.postDataJSON()
+
+        return route.fulfill({
+            status: request.method() === 'POST' ? 202 : 200,
+            json: { data: { erasedDisks: [] } },
+        })
     })
 
     const server = await customerServer(page)

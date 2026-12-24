@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Middleware\LeaveReplacedGuest;
 use App\Models\Deployment;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
@@ -50,6 +51,12 @@ class RestartSourceGuestJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
+    /** @return list<object> */
+    public function middleware(): array
+    {
+        return [new LeaveReplacedGuest];
+    }
+
     public function handle(ProxmoxServerClient $client, ProxmoxPowerClient $power, MigrationOnbootService $onboot): void
     {
         $deployment = Deployment::find($this->deploymentId);
@@ -82,7 +89,7 @@ class RestartSourceGuestJob implements ShouldQueue
                 return;
             }
 
-            $power->setServer($server)->send(PowerCommand::START);
+            ReadGuestStateJob::afterCommand($server, $power->setServer($server)->send(PowerCommand::START));
         } catch (RequestException $exception) {
             if (TransientFailure::is($exception)) {
                 throw $exception;

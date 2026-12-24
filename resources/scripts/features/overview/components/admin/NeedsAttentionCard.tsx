@@ -23,6 +23,7 @@ import {
     IconLockOpen,
     IconNetwork,
     IconPlugConnectedX,
+    IconPower,
     IconRouteOff,
     IconServer2,
     IconShieldOff,
@@ -54,10 +55,13 @@ import {
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
 import AttentionRow, { type AttentionItem } from './AttentionRow'
+import { missedStartReason } from './MissedStartRow'
+import MissedStartsDialog from './MissedStartsDialog'
 import { bytes, num } from './overview-helpers'
 
 type OverviewData = App.Data.Admin.Overview.OverviewData
 type ServerReference = App.Data.Admin.Overview.ServerReferenceData
+type NodeMissedStarts = App.Data.Admin.Overview.NodeMissedStartsData
 
 /** Rows shown in the card; the rest open in a sheet, so the card never grows. */
 const MAX_VISIBLE = 4
@@ -312,6 +316,57 @@ const outageItems = ({
     return items
 }
 
+/** Why they are off, when it's the same for all of them or was an offline storage. */
+const missedStartsDetail = ({ servers }: NodeMissedStarts) => {
+    const [first] = servers
+    const storages = [
+        ...new Set(servers.flatMap(({ storage }) => storage ?? [])),
+    ].sort()
+
+    if (servers.length === 1) return first && missedStartReason(first)
+
+    if (storages.length > 0) {
+        const names = new Intl.ListFormat(i18n.locale).format(
+            storages.map(name => isolate(name))
+        )
+
+        return plural(storages.length, {
+            one: `Storage ${names} was offline.`,
+            other: `Storages ${names} were offline.`,
+        })
+    }
+
+    return servers.every(({ cause }) => cause === 'start_on_boot_off')
+        ? t`Start on boot is off for them.`
+        : t`Proxmox didn't start them again.`
+}
+
+/** The servers that ran before a node restarted and are off now, a row per node. */
+const missedStartItems = (
+    groups: NodeMissedStarts[],
+    onView: (group: NodeMissedStarts) => void
+): AttentionItem[] =>
+    groups.map(group => {
+        const { servers } = group
+        const node = isolate(group.nodeName)
+        const name = isolate(servers[0]?.name ?? '')
+
+        return {
+            id: `missed-starts-${group.nodeId}`,
+            tone: 'danger',
+            icon: IconPower,
+            title:
+                servers.length === 1
+                    ? t`${name} didn't come back after ${node} restarted`
+                    : plural(servers.length, {
+                          one: `# server didn't come back after ${node} restarted`,
+                          other: `# servers didn't come back after ${node} restarted`,
+                      }),
+            detail: missedStartsDetail(group),
+            action: { label: t`View`, onClick: () => onView(group) },
+        }
+    })
+
 const DEPLOYMENT_DOCS_URL =
     'https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md'
 
@@ -399,14 +454,18 @@ const failedTitle = ({ name: server, lifecycle }: ServerReference) => {
 /** Real problems worth surfacing, most severe first. Empty when all is well. */
 const deriveAttention = (
     data: OverviewData,
-    updates: AttentionItem[]
+    updates: AttentionItem[],
+    onViewMissedStarts: (group: NodeMissedStarts) => void
 ): AttentionItem[] => {
     const { summary, servers, backups, nodes } = data
     const { failedServers, flaggedClusters } = summary
     const flaggedServers = servers.flagged
     const missingGuests = servers.missingGuests
     const failedBackups = backups.failed
-    const items = outageItems(data)
+    const items = [
+        ...outageItems(data),
+        ...missedStartItems(data.missedStarts, onViewMissedStarts),
+    ]
     const { onlyFailed, onlyFlagged } = servers
 
     if (failedServers > 0) {
@@ -779,6 +838,10 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
     const notices = useUpdateNotices()
     const { mutate: dismiss } = useDismissUpdateNotice()
     const [showAll, setShowAll] = useState(false)
+    const [missedStarts, setMissedStarts] = useState<NodeMissedStarts | null>(
+        null
+    )
+    const [showMissedStarts, setShowMissedStarts] = useState(false)
     const list = useRef<HTMLDivElement>(null)
 
     const updates: AttentionItem[] = (notices.data ?? []).map(notice => ({
@@ -806,7 +869,10 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
 
     const current = isFresh
         ? deriveSetup(data, updates)
-        : deriveAttention(data, updates)
+        : deriveAttention(data, updates, group => {
+              setMissedStarts(group)
+              setShowMissedStarts(true)
+          })
     const items = useRowTransition(
         current,
         current.map(item => item.id),
@@ -859,6 +925,12 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
                     </Button>
                 </CardFooter>
             )}
+
+            <MissedStartsDialog
+                group={missedStarts}
+                open={showMissedStarts}
+                onOpenChange={setShowMissedStarts}
+            />
 
             <Sheet open={showAll} onOpenChange={setShowAll}>
                 <SheetContent

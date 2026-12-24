@@ -36,6 +36,7 @@ use App\Services\ISOs\PendingMounts;
 use App\Services\Servers\AllocationService;
 use App\Services\Servers\CloudinitService;
 use App\Services\Servers\DisplayConsoleService;
+use App\Services\Servers\RebuildCancellationService;
 use App\Services\Servers\SerialConsoleService;
 use App\Services\Servers\ServerAuthService;
 use App\Services\Servers\ServerMediaService;
@@ -110,9 +111,16 @@ class SettingsController
             ->include('definitions');
     }
 
+    /** What a rebuild would erase, for whoever has to be told before it starts. */
+    public function previewReinstall(Server $server)
+    {
+        return $this->rebuildServerAction->preview($server);
+    }
+
     public function reinstall(ReinstallServerRequest $request, Server $server)
     {
         $kept = $this->rebuildServerAction->prepare($server);
+        $preview = $this->rebuildServerAction->preview($server);
 
         // Left out, the rebuilt server keeps the keys it has. An empty list clears them.
         $sshKeys = $request->validated('ssh_keys');
@@ -162,6 +170,20 @@ class SettingsController
                 ],
             );
         });
+
+        return $preview->toResponse($request)->setStatusCode(202);
+    }
+
+    /** Only while the image downloads. After that the old system is gone. */
+    public function cancelReinstall(Server $server, RebuildCancellationService $cancellation)
+    {
+        $deployment = $cancellation->cancel($server);
+
+        Audit::record(
+            AuditEvent::SERVER_REINSTALL_CANCELED,
+            subject: $server,
+            properties: ['image' => $deployment->imageDefinition?->name],
+        );
 
         return response()->noContent();
     }

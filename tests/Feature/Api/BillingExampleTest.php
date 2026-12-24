@@ -108,7 +108,7 @@ it('takes a service from order to cancellation', function () {
         ->toBe(['cpu' => 2, 'memory' => 4 * 1024 ** 3, 'disk' => 80 * 1024 ** 3, 'bandwidth_limit' => 20 * 1000 ** 4])
         ->and($convoy->installation($server['uuid']))->toBeNull();
 
-    Server::query()->update(['lifecycle' => 'ready', 'bandwidth_usage' => 512]);
+    Server::query()->update(['lifecycle' => 'ready', 'bandwidth_usage' => 512, 'smbios_uuid' => FIXTURE_GUEST_UUID]);
     Deployment::query()->update(['status' => DeploymentStatus::COMPLETED]);
 
     expect($convoy->installation($server['uuid']))->toBe('completed')

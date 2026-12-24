@@ -2,6 +2,7 @@
 
 namespace App\Services\Servers;
 
+use App\Enums\Server\UncheckedGuest;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\RestartSourceGuestJob;
 use App\Models\ServerMigrationTransfer;
@@ -33,7 +34,7 @@ class MigrationOnbootService
             return;
         }
 
-        $config = $this->client->getGuestConfig($transfer->sourceNode, $transfer->source_vmid);
+        $config = $this->client->setServer($transfer->server)->getGuestConfig($transfer->sourceNode, $transfer->source_vmid);
 
         if ((int) ($config['onboot'] ?? 0) !== 1) {
             // Off because an earlier migration of this server switched it off
@@ -64,7 +65,8 @@ class MigrationOnbootService
     public function giveToCopy(ServerMigrationTransfer $transfer): void
     {
         if ($transfer->holds_onboot) {
-            $this->client->updateGuestConfig($transfer->destinationNode, $transfer->destination_vmid, ['onboot' => 1]);
+            $this->client->unchecked(UncheckedGuest::MIGRATION_COPY)
+                ->updateGuestConfig($transfer->destinationNode, $transfer->destination_vmid, ['onboot' => 1]);
         }
     }
 
@@ -77,7 +79,7 @@ class MigrationOnbootService
     public function giveBack(ServerMigrationTransfer $transfer): void
     {
         if ($transfer->holds_onboot) {
-            $this->client->updateGuestConfig($transfer->sourceNode, $transfer->source_vmid, ['onboot' => 1]);
+            $this->client->setServer($transfer->server)->updateGuestConfig($transfer->sourceNode, $transfer->source_vmid, ['onboot' => 1]);
             $transfer->forceFill(['holds_onboot' => false])->save();
         }
     }

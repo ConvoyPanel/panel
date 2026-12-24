@@ -3,6 +3,7 @@
 namespace App\Jobs\Server;
 
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\LeaveReplacedGuest;
 use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Models\Server;
 use App\Services\Servers\ServerTagService;
@@ -42,7 +43,7 @@ class SyncServerProxmoxTagsJob implements ShouldBeUniqueUntilProcessing, ShouldQ
 
     public function middleware(): array
     {
-        return [new ExpiringWithoutOverlapping((string) $this->serverId, $this->timeout)];
+        return [new LeaveReplacedGuest, new ExpiringWithoutOverlapping((string) $this->serverId, $this->timeout)];
     }
 
     public function handle(ServerTagService $tags): void

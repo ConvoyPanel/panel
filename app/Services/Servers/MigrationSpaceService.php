@@ -4,6 +4,7 @@ namespace App\Services\Servers;
 
 use App\Data\Server\Migration\MigrationSpaceData;
 use App\Data\Server\Proxmox\GuestAgent\GuestAgentFsInfoData;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Http\Server\Proxmox\GuestAgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
@@ -67,7 +68,7 @@ class MigrationSpaceService
     {
         try {
             $filesystems = $this->agent->setServer($server)->getFsInfo();
-        } catch (GuestAgentUnavailableException|RequestException|ConnectionException) {
+        } catch (GuestIdentityException|GuestAgentUnavailableException|RequestException|ConnectionException) {
             return null;
         }
 

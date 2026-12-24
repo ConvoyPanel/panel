@@ -4,6 +4,7 @@ namespace App\Jobs\Server;
 
 use App\Exceptions\Http\Server\Proxmox\GuestAgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Middleware\LeaveReplacedGuest;
 use App\Models\Server;
 use App\Rules\WindowsPassword;
 use App\Services\Proxmox\Node\ProxmoxNetworkClient;
@@ -67,6 +68,12 @@ class PrepareWindowsGuestJob implements ShouldQueue
         public ?string $digest = null,
         public bool $isPasswordSet = false,
     ) {}
+
+    /** @return list<object> */
+    public function middleware(): array
+    {
+        return [new LeaveReplacedGuest];
+    }
 
     public function handle(ProxmoxConfigClient $configClient, ProxmoxGuestAgentClient $agent, ProxmoxNetworkClient $networkClient): void
     {

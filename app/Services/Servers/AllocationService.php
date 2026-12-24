@@ -6,6 +6,7 @@ use App\Data\Server\Proxmox\Config\DiskData;
 use App\Data\Server\Proxmox\Config\ServerConfigData;
 use App\Enums\Server\Disk\DiskMediaType;
 use App\Enums\Server\DiskInterface;
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\CannotModifyPrimaryDiskException;
@@ -233,7 +234,7 @@ class AllocationService
 
         try {
             $config = $this->configClient->setServer($server)->getConfig();
-        } catch (RequestException|ConnectionException|AgentUnavailableException) {
+        } catch (GuestIdentityException|RequestException|ConnectionException|AgentUnavailableException) {
             return;
         }
 

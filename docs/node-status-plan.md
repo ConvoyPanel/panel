@@ -89,6 +89,29 @@ admitting ignorance, because someone will click Start on a machine that is
 already up. `last_seen_at` plus the poll interval is what separates "we asked
 and it is off" from "we have not asked lately".
 
+## Servers that don't come back after a restart
+
+Proxmox starts the servers with "Start on boot" when a node boots, and gives up on
+any that it can't start then, usually because their storage isn't up yet. In the
+panel, such a server looks like one somebody turned off. So the poll keeps two
+more things on the node, and `MissedStartService` compares them:
+
+- `booted_at`, from the uptime in the same response. A later one means that the
+  node restarted. A node that was only out of reach has the same one as before.
+- `running_servers`: the servers that ran at the last poll, and the ones that went
+  off within the hour, with when. A node that shuts down in order stops its servers
+  while it still answers, so those that went off since its `stopall` task began
+  ran as well.
+
+After a restart each of them gets a row in `missed_starts`, which goes when the poll
+sees the server run. Once the node's `startall` task is over, what's left is
+settled: the cause comes from the failed `qmstart` task, or from the VM's `onboot`.
+That's when the dashboard lists it and `server.power.start-missed` is recorded.
+Those task reads are the only extra calls, and only in the minutes after a restart.
+
+Convoy starts none of them by itself. A row also goes when the server is suspended,
+flagged, moved or reinstalled, and after a week.
+
 ## Why not a ping test
 
 #104 proposes monitoring "via ping test". ICMP proves a NIC answered. It does

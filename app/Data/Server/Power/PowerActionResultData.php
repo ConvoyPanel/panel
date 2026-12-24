@@ -17,6 +17,9 @@ use Spatie\LaravelData\Data;
  * `exitStatus` is Proxmox's raw task exit string when the task failed (e.g. a
  * shutdown the guest refused) — kept verbatim so the UI can surface it as
  * detail — and normalized to the enum value ("OK"/"WARNINGS") on success.
+ *
+ * `timedOut` says that the guest was asked to shut down and hadn't when Proxmox stopped waiting.
+ * It can still stop later. If it was a restart, it's started again then.
  */
 class PowerActionResultData extends Data
 {
@@ -25,5 +28,6 @@ class PowerActionResultData extends Data
         public string $requestedAt,
         public bool $ok,
         public ?string $exitStatus,
+        public bool $timedOut = false,
     ) {}
 }

@@ -4,6 +4,8 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Server\DeleteVmJob;
+use App\Models\Address;
+use App\Models\AddressBlock;
 use App\Models\AuditLog;
 use App\Models\Backup;
 use App\Models\Cluster;
@@ -97,8 +99,9 @@ it('writes no settings to another guest', function () {
 
 it('records the UUID of a guest from before it was kept, instead of giving the guest a new one', function () {
     $this->server->forceFill(['smbios_uuid' => null])->save();
+    Address::factory()->create(['address_block_id' => AddressBlock::factory()->create()->id, 'ip' => '192.0.2.10', 'server_id' => $this->server->id]);
     fakeProxmox([
-        '*/config' => Http::response(serverConfigFixture(['name' => $this->server->hostname, 'smbios1' => 'uuid='.REPLACED_BY])),
+        '*/config' => Http::response(serverConfigFixture(['ipconfig0' => 'ip=192.0.2.10/24', 'smbios1' => 'uuid='.REPLACED_BY])),
         '*/firewall/ipset' => Http::response(['data' => []]),
     ]);
 
@@ -112,7 +115,8 @@ it('records the UUIDs of servers that have none every hour', function () {
     $this->node->update(['status' => 'online']);
     $this->server->forceFill(['smbios_uuid' => null])->save();
     $installing = Server::factory()->create(['node_id' => $this->node->id, 'lifecycle' => ServerLifecycle::INSTALLING]);
-    fakeProxmox(['*/config' => Http::response(serverConfigFixture(['name' => $this->server->hostname]))]);
+    Address::factory()->create(['address_block_id' => AddressBlock::factory()->create()->id, 'ip' => '192.0.2.10', 'server_id' => $this->server->id]);
+    fakeProxmox(['*/config' => Http::response(serverConfigFixture(['ipconfig0' => 'ip=192.0.2.10/24']))]);
 
     $this->artisan('servers:record-identities')->assertSuccessful();
 

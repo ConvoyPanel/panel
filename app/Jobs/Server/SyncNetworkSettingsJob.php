@@ -4,6 +4,7 @@ namespace App\Jobs\Server;
 
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\LeaveReplacedGuest;
 use App\Models\Server;
 use App\Services\Servers\ServerNetworkService;
 use Illuminate\Bus\Batchable;
@@ -32,6 +33,7 @@ class SyncNetworkSettingsJob implements ShouldQueue
     {
         return [
             new SkipIfBatchCancelled,
+            new LeaveReplacedGuest,
             new ExpiringWithoutOverlapping((string) $this->server->id, $this->timeout),
         ];
     }

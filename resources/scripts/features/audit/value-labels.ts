@@ -127,7 +127,7 @@ const valueLabels = {
     command: {
         start: msg`Start`,
         restart: msg`Restart`,
-        reset: msg`Reset`,
+        reset: msg`Force restart`,
         resume: msg`Resume`,
         shutdown: msg`Shut down`,
         kill: msg`Force off`,

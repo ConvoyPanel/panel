@@ -4,6 +4,7 @@ namespace App\Enums\Server;
 
 use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\GuestIdentityException;
+use App\Exceptions\Service\Server\MigrationCanceledException;
 use App\Support\FailureReason;
 use Illuminate\Http\Client\ConnectionException;
 use Throwable;
@@ -28,6 +29,7 @@ enum FailureCause: string
     case NodeUnreachable = 'node_unreachable';
     case NoQuorum = 'no_quorum';
     case Timeout = 'timeout';
+    case Canceled = 'canceled';
     case Other = 'other';
 
     /**
@@ -74,6 +76,7 @@ enum FailureCause: string
             $exception instanceof GuestIdentityException && $exception->owner !== VmidOwner::NO_GUEST => self::GuestNotRecognized,
             $exception instanceof NoQuorumException => self::NoQuorum,
             $exception instanceof ConnectionException => self::NodeUnreachable,
+            $exception instanceof MigrationCanceledException => self::Canceled,
             default => self::classify($message),
         };
     }
@@ -101,6 +104,7 @@ enum FailureCause: string
             self::NodeUnreachable => __("Convoy couldn't reach the server's node."),
             self::NoQuorum => __("The node can't change servers right now, because too many other nodes of its cluster are offline."),
             self::Timeout => __("The node didn't finish in time."),
+            self::Canceled => __('It was canceled.'),
             self::Other => __('The node reported an error.'),
         };
     }

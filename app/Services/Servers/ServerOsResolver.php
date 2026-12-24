@@ -2,6 +2,7 @@
 
 namespace App\Services\Servers;
 
+use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Services\Images\OsProfiles;
@@ -29,7 +30,7 @@ class ServerOsResolver
         if ($ostype === null) {
             try {
                 $ostype = $this->configClient->setServer($server)->getRawConfig()['ostype'] ?? null;
-            } catch (RequestException|ConnectionException) {
+            } catch (GuestIdentityException|RequestException|ConnectionException) {
                 return false;
             }
         }

@@ -442,7 +442,7 @@ it('answers a stale import with its own code', function () {
 });
 
 it('removes the extra NICs on the guest, then syncs its network', function () {
-    $server = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 101]);
+    $server = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 101, 'smbios_uuid' => FIXTURE_GUEST_UUID]);
     fakeImportReads([], ['net1' => 'virtio=52:54:00:91:3A:0C,bridge=vmbr2', 'ipconfig1' => 'ip=10.0.0.2/24']);
 
     $network = Mockery::mock(ServerNetworkService::class);
@@ -473,7 +473,7 @@ function finishImportOf(Server $server, array $options, bool $isNicFiltered): vo
 }
 
 it('keeps traffic flowing to a guest whose firewall the import turns on', function (array $options, bool $isNicFiltered, array $policies) {
-    $server = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 101]);
+    $server = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 101, 'smbios_uuid' => FIXTURE_GUEST_UUID]);
 
     finishImportOf($server, $options, $isNicFiltered);
 

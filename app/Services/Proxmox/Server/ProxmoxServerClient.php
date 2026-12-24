@@ -7,6 +7,7 @@ use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Data\Server\Proxmox\ServerStateData;
 use App\Enums\Image\ImageDiskRole;
 use App\Enums\Node\Access\RealmType;
+use App\Enums\Server\UncheckedGuest;
 use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ImageVersion;
@@ -140,7 +141,7 @@ class ProxmoxServerClient extends ProxmoxClient
             $payload[$cloudinitSlot] = "{$storage}:cloudinit";
         }
 
-        $response = $this->getHttpClientWithParams()
+        $response = $this->unchecked(UncheckedGuest::NEW)->getHttpClientWithParams()
             ->post('/api2/json/nodes/{node}/qemu', $payload)
             ->json();
 

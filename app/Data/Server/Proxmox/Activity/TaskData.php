@@ -32,8 +32,10 @@ class TaskData extends Data
     {
         $get = fn (string $key, $default = null) => Arr::get($raw, $key, $default);
 
+        // In a list of tasks, the outcome of one that ended is its `status`.
+        $outcome = $get('exitstatus') ?? ($get('endtime') ? $get('status') : null);
         // A task that ended with warnings says how many: `WARNINGS: 2`.
-        $exitStatus = preg_replace('/^WARNINGS: \d+$/', TaskExitStatus::WARNINGS->value, $get('exitstatus') ?? '') ?: null;
+        $exitStatus = preg_replace('/^WARNINGS: \d+$/', TaskExitStatus::WARNINGS->value, $outcome ?? '') ?: null;
 
         return new self(
             uniqueProcessId: $get('upid'),

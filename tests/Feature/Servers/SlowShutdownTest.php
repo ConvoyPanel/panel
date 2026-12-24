@@ -1,0 +1,330 @@
+<?php
+
+use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\DeploymentType;
+use App\Enums\Server\PowerCommand;
+use App\Enums\Server\ServerPermission;
+use App\Exceptions\Service\Server\ServerStillRunningException;
+use App\Jobs\Server\FinishPowerActionJob;
+use App\Jobs\Server\StopVmJob;
+use App\Models\AuditLog;
+use App\Services\Servers\Power\ServerPowerLockService;
+use App\Services\Servers\Power\ServerShutdown;
+use App\Services\Servers\ServerSuspensionService;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
+
+const SHUTDOWN_TIMED_OUT = 'VM quit/powerdown failed - got timeout';
+
+beforeEach(function () {
+    Cache::flush();
+    Sleep::fake();
+    Queue::fake();
+    $this->freezeSecond();
+
+    [$this->owner, $this->node, $this->server] = createServerModel();
+    $this->server->refresh();
+
+    // The guest, and the task of the last power command, as Proxmox has them.
+    $this->guest = ['status' => 'running', 'uptime' => 7200];
+    $this->task = ['status' => 'running'];
+    $this->calls = [];
+    $this->unreachable = false;
+    $this->isLocked = false;
+
+    fakeProxmox([
+        '*/pending' => fn () => Http::response(['data' => []]),
+        '*/config' => fn (Request $request) => $this->isLocked && $request->method() !== 'GET'
+            ? Http::response("can't lock file '/var/lock/qemu-server/lock-100.conf' - got timeout", 500)
+            : Http::response(serverConfigFixture()),
+        '*/tasks/*/status' => fn () => Http::response(['data' => [
+            'upid' => 'dummy-upid', 'node' => 'pve', 'pid' => 1, 'pstart' => 1, 'starttime' => 1700000000,
+            'type' => 'qmreboot', 'id' => '100', 'user' => 'root@pam', ...$this->task,
+        ]]),
+        '*/status/current' => fn () => Http::response(['data' => [
+            'cpu' => 0, 'maxmem' => 1024, 'mem' => 0, ...$this->guest,
+        ]]),
+        '*/tasks/*' => function (Request $request) {
+            // Every pattern that matches is asked, also when an earlier one answers.
+            if ($request->method() === 'DELETE') {
+                $this->calls[] = 'DELETE task';
+            }
+
+            return Http::response(['data' => null]);
+        },
+        '*/status/*' => function (Request $request) {
+            if ($request->method() !== 'POST') {
+                return null;
+            }
+
+            if ($this->unreachable) {
+                return Http::response('', 596);
+            }
+
+            $this->calls[] = basename($request->url());
+
+            return Http::response(['data' => 'dummy-upid']);
+        },
+    ]);
+
+    $this->url = "/api/client/servers/{$this->server->uuid}";
+    $this->send = fn (string $command) => $this->actingAs($this->owner)->postJson("{$this->url}/power", ['command' => $command]);
+    $this->state = fn () => $this->actingAs($this->owner)->getJson("{$this->url}/state")->assertOk();
+    $this->finish = function () {
+        $job = Queue::pushed(FinishPowerActionJob::class)->last()->withFakeQueueInteractions();
+        app()->call([$job, 'handle']);
+
+        return $job;
+    };
+});
+
+it('gives the guest five minutes to shut down', function (string $command, int $seconds) {
+    ($this->send)($command)->assertNoContent();
+
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/status/') && $request->method() === 'POST'
+        && $request['timeout'] === $seconds);
+})->with([['shutdown', 300], ['restart', 300], ['start', 30], ['kill', 30]]);
+
+it('says how long it has waited, by the clock of the panel', function () {
+    ($this->send)('restart');
+    $this->travel(45)->seconds();
+
+    ($this->state)()->assertJsonPath('data.pendingPowerAction.waitedSeconds', 45);
+
+    // The lock of any other command is gone by now.
+    $this->travel(240)->seconds();
+    ($this->state)()->assertJsonPath('data.pendingPowerAction.command', 'restart');
+});
+
+it('cuts the power of a guest that is still shutting down', function (string $command) {
+    ($this->send)($command);
+
+    ($this->send)('kill')->assertNoContent();
+
+    expect($this->calls)->toBe([$command === 'restart' ? 'reboot' : $command, 'DELETE task', 'stop']);
+    ($this->state)()->assertJsonPath('data.pendingPowerAction.command', 'kill');
+
+    // It was forced off, so nothing starts it again.
+    $this->guest = ['status' => 'stopped', 'uptime' => 0];
+    $this->task = ['status' => 'stopped', 'exitstatus' => 'OK'];
+    ($this->finish)();
+
+    expect($this->calls)->toHaveCount(3);
+})->with(['shutdown', 'restart']);
+
+it('starts a server again after it forced the restart', function () {
+    ($this->send)('restart');
+
+    ($this->send)('reset')->assertNoContent();
+    expect($this->calls)->toBe(['reboot', 'DELETE task', 'stop']);
+
+    // Still going down.
+    ($this->finish)()->assertReleased();
+    expect($this->calls)->toHaveCount(3);
+
+    $this->guest = ['status' => 'stopped', 'uptime' => 0];
+    $this->task = ['status' => 'stopped', 'exitstatus' => 'OK'];
+    ($this->state)()->assertJsonPath('data.pendingPowerAction.command', 'reset');
+    ($this->finish)()->assertReleased();
+    expect($this->calls)->toBe(['reboot', 'DELETE task', 'stop', 'start']);
+
+    // Once is enough.
+    ($this->finish)()->assertReleased();
+    expect($this->calls)->toHaveCount(4);
+
+    $this->travel(8)->seconds();
+    $this->guest = ['status' => 'running', 'uptime' => 2];
+    ($this->state)()->assertJsonPath('data.pendingPowerAction', null)
+        ->assertJsonPath('data.lastPowerAction.command', 'reset')
+        ->assertJsonPath('data.lastPowerAction.ok', true);
+    ($this->finish)()->assertNotReleased();
+});
+
+it('says why a server did not come back from a forced restart', function () {
+    ($this->send)('restart');
+    ($this->send)('reset');
+    $this->guest = ['status' => 'stopped', 'uptime' => 0];
+    $this->task = ['status' => 'stopped', 'exitstatus' => 'OK'];
+    ($this->finish)();
+
+    $this->task = ['status' => 'stopped', 'exitstatus' => "storage 'nas' is not online"];
+
+    ($this->state)()->assertJsonPath('data.pendingPowerAction', null)
+        ->assertJsonPath('data.lastPowerAction.ok', false)
+        ->assertJsonPath('data.lastPowerAction.exitStatus', "storage 'nas' is not online");
+    ($this->finish)()->assertNotReleased();
+    expect($this->calls)->toHaveCount(4);
+});
+
+it('resets a guest that nothing is waiting for', function () {
+    ($this->send)('reset')->assertNoContent();
+
+    expect($this->calls)->toBe(['reset']);
+    Queue::assertNotPushed(FinishPowerActionJob::class);
+});
+
+it('takes only a forced stop while a guest is shutting down', function () {
+    ($this->send)('shutdown');
+
+    ($this->send)('restart')->assertConflict()->assertJsonPath('code', 'power_action_in_progress');
+    ($this->send)('start')->assertConflict();
+
+    expect($this->calls)->toBe(['shutdown']);
+});
+
+it('asks for the permission to force a server off', function () {
+    $friend = subuser($this->server, [ServerPermission::POWER_RESTART, ServerPermission::POWER_STOP]);
+    ($this->send)('restart');
+
+    $this->actingAs($friend)->postJson("{$this->url}/power", ['command' => 'reset'])->assertForbidden();
+    $this->actingAs($friend)->postJson("{$this->url}/power", ['command' => 'kill'])->assertForbidden();
+});
+
+it('goes on waiting when the forced stop cannot be sent', function () {
+    ($this->send)('restart');
+    $this->unreachable = true;
+
+    ($this->send)('kill')->assertServiceUnavailable();
+
+    expect(app(ServerPowerLockService::class)->pending($this->server)->command)->toBe(PowerCommand::RESTART)
+        ->and(app(ServerPowerLockService::class)->unfinishedRestart($this->server))->not->toBeNull();
+});
+
+it('starts a guest that shuts down after Proxmox stopped waiting for it', function () {
+    ($this->send)('restart');
+    Queue::assertPushed(FinishPowerActionJob::class, fn ($job) => $job->delay === 303);
+
+    $this->travel(303)->seconds();
+    $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
+    ($this->finish)()->assertReleased(10);
+
+    ($this->state)()->assertJsonPath('data.pendingPowerAction', null)
+        ->assertJsonPath('data.lastPowerAction.ok', false)
+        ->assertJsonPath('data.lastPowerAction.timedOut', true);
+    $entry = AuditLog::query()->where('event', AuditEvent::SERVER_POWER_SENT)->sole();
+    expect($entry->properties->get('failed'))->toBeTrue()
+        ->and($this->calls)->toBe(['reboot']);
+
+    $this->travel(20)->minutes();
+    $this->guest = ['status' => 'stopped', 'uptime' => 0];
+    $this->task = ['status' => 'running'];
+    ($this->finish)();
+
+    expect($this->calls)->toBe(['reboot', 'start'])
+        ->and($entry->fresh()->properties->has('failed'))->toBeFalse();
+    ($this->finish)()->assertNotReleased();
+});
+
+it('leaves a guest off that was told something else after its restart', function (string $command) {
+    ($this->send)('restart');
+    $this->travel(303)->seconds();
+    $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
+    $restart = Queue::pushed(FinishPowerActionJob::class)->sole();
+    ($this->finish)();
+
+    $this->task = ['status' => 'running'];
+    ($this->send)($command)->assertNoContent();
+    $this->guest = ['status' => 'stopped', 'uptime' => 0];
+    app()->call([$restart->withFakeQueueInteractions(), 'handle']);
+
+    expect($this->calls)->not->toContain('start');
+})->with(['shutdown', 'kill']);
+
+it('does not start a guest again that came back and was shut down since', function () {
+    ($this->send)('restart');
+    $this->travel(20)->seconds();
+    $this->task = ['status' => 'stopped', 'exitstatus' => 'OK'];
+    $this->guest = ['status' => 'running', 'uptime' => 5];
+    ($this->state)();
+
+    $this->travel(283)->seconds();
+    $this->guest = ['status' => 'stopped', 'uptime' => 0];
+    ($this->finish)()->assertNotReleased();
+
+    expect($this->calls)->toBe(['reboot']);
+});
+
+it('does not start a suspended server again', function () {
+    ($this->send)('restart');
+    $this->travel(303)->seconds();
+    $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
+    ($this->finish)();
+    $this->server->update(['suspended_at' => now()]);
+    $this->guest = ['status' => 'stopped', 'uptime' => 0];
+
+    ($this->finish)()->assertNotReleased();
+
+    expect($this->calls)->toBe(['reboot']);
+});
+
+it('stops waiting for the guest of a server that is suspended', function () {
+    ($this->send)('shutdown');
+
+    app(ServerSuspensionService::class)->toggle($this->server);
+
+    expect($this->calls)->toBe(['shutdown', 'DELETE task', 'stop'])
+        ->and(app(ServerPowerLockService::class)->pending($this->server))->toBeNull();
+});
+
+it('stops waiting for the guest of a server that is deleted or rebuilt', function () {
+    ($this->send)('shutdown');
+    $step = $this->server->deployments()->create([
+        'type' => DeploymentType::DELETE,
+        'status' => DeploymentStatus::RUNNING,
+        'should_start_on_completion' => false,
+        'requested_at' => now(),
+    ])
+        ->steps()->create(['name' => 'stop-vm', 'status' => DeploymentStatus::PENDING]);
+
+    app()->call([(new StopVmJob($step))->withFakeQueueInteractions(), 'handle']);
+
+    expect($this->calls)->toBe(['shutdown', 'DELETE task', 'stop']);
+});
+
+it('says that the server is shutting down when Proxmox refuses a change for it', function () {
+    ($this->send)('shutdown');
+    $this->isLocked = true;
+    $change = fn () => $this->actingAs($this->owner)->postJson("{$this->url}/settings/hardware/serial-console")
+        ->assertConflict()
+        ->assertJsonPath('code', 'server_locked');
+
+    $change()->assertJsonPath('message', 'The server is still shutting down. Try again when it has.');
+
+    app(ServerPowerLockService::class)->release($this->server);
+    $change()->assertJsonPath('message', 'The server is busy with another task on its node, such as a backup. Try again when it finishes.');
+});
+
+it('shuts a server down for work that needs it off', function () {
+    $shutdown = app(ServerShutdown::class);
+
+    $shutdown->begin($this->server);
+    $shutdown->begin($this->server);
+
+    expect($this->calls)->toBe(['shutdown'])
+        ->and($shutdown->isOff($this->server))->toBeFalse();
+
+    // Its owner sees the wait and can force it.
+    ($this->state)()->assertJsonPath('data.pendingPowerAction.command', 'shutdown');
+
+    $this->guest = ['status' => 'stopped', 'uptime' => 0];
+    $this->task = ['status' => 'stopped', 'exitstatus' => 'OK'];
+    expect($shutdown->isOff($this->server))->toBeTrue();
+
+    $shutdown->begin($this->server);
+    expect($this->calls)->toBe(['shutdown']);
+});
+
+it('says that a server did not shut down for the work that needs it off', function () {
+    $shutdown = app(ServerShutdown::class);
+    $shutdown->begin($this->server);
+
+    $this->travel(301)->seconds();
+    $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
+
+    expect(fn () => $shutdown->isOff($this->server))
+        ->toThrow(ServerStillRunningException::class, "The server didn't shut down within 5 minutes.");
+});

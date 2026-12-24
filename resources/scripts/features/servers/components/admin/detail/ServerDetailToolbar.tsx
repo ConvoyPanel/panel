@@ -3,18 +3,17 @@ import MigrateServerModal from '@/features/servers/components/admin/detail/Migra
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import PowerButtons, {
     KillMenuItem,
-    type PowerAction,
     PowerMenuItems,
     phonePowerActions,
-    powerConfirmation,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
+import PowerActionToast from '@/features/servers/components/power/PowerActionToast.tsx'
+import usePowerActions from '@/features/servers/components/power/use-power-actions.ts'
 import {
     type ServerStateData,
     useSendPowerCommand,
 } from '@/features/servers/state/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import {
@@ -36,13 +35,6 @@ import {
 } from '@/components/ui/DropdownMenu'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import { toast } from '@/components/ui/Toast'
-
-const sentTitles: Record<PowerAction, (name: string) => string> = {
-    start: name => t`Starting ${name}`,
-    restart: name => t`Restarting ${name}`,
-    shutdown: name => t`Shutting down ${name}`,
-    kill: name => t`Stopping ${name}`,
-}
 
 interface Props {
     server: Server
@@ -68,31 +60,11 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
         onDeleted: () => navigate({ to: '/admin/servers' }),
     })
 
-    const onAction = async (action: PowerAction) => {
-        if (action === 'start') {
-            try {
-                await power.mutateAsync(action)
-            } catch (e) {
-                toast.add({
-                    title: t`Power action failed`,
-                    description: getApiErrorReason(e),
-                    type: 'error',
-                })
-
-                return
-            }
-        } else if (
-            !(await confirm({
-                ...powerConfirmation(action, server.name),
-                action: () => power.mutateAsync(action),
-                actionError: t`Power action failed`,
-            }))
-        ) {
-            return
-        }
-
-        toast.add({ title: sentTitles[action](name), type: 'success' })
-    }
+    const onAction = usePowerActions({
+        name: server.name,
+        state,
+        send: action => power.mutateAsync(action),
+    })
 
     const suspended = !!server.suspendedAt
 
@@ -220,6 +192,12 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                         </DropdownMenu>
                     </>
                 }
+            />
+            <PowerActionToast
+                uuid={server.uuid}
+                state={state}
+                canForce
+                onForce={onAction}
             />
             {deletion.dialog}
         </>

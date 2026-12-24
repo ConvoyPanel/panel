@@ -278,6 +278,17 @@ export const serverQueries = {
             },
             enabled: !!uuid,
         }),
+    /** What a rebuild would erase. Asks the node, so it takes a moment. */
+    rebuildPreview: (uuid: string) =>
+        queryOptions({
+            queryKey: [...serverQueries.all(uuid), 'rebuild-preview'] as const,
+            queryFn: async () =>
+                (
+                    await apiFetch<
+                        DataResponse<App.Data.Server.RebuildPreviewData>
+                    >(SettingsController.previewReinstall(uuid))
+                ).data,
+        }),
 }
 
 /** Loads the server before its page renders, so a 404 can become the not-found page. */
@@ -382,7 +393,7 @@ export const useServerDeployment = (
 
 export const sendPowerCommand = async (
     uuid: string,
-    command: PowerAction
+    command: PowerAction | 'reset'
 ): Promise<void> => {
     await apiFetch(ServerController.sendPowerCommand(uuid), {
         body: { command },
@@ -415,6 +426,11 @@ export const reinstallServer = async (
     queryClient.removeQueries({
         queryKey: serverQueries.deployment(uuid).queryKey,
     })
+}
+
+/** Only while its image downloads. The server keeps the system it has. */
+export const cancelReinstall = async (uuid: string): Promise<void> => {
+    await apiFetch(SettingsController.cancelReinstall(uuid))
 }
 
 export const renameServerSchema = z.object({

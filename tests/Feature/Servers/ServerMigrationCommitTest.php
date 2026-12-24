@@ -58,6 +58,7 @@ beforeEach(function () {
     $this->target->storages()->attach($storage);
 
     $this->server = Server::factory()->create([
+        'smbios_uuid' => FIXTURE_GUEST_UUID,
         'user_id' => User::factory(),
         'node_id' => $this->source->id,
         'network_interface_id' => $this->sourceBridge->id,
@@ -436,6 +437,7 @@ it('gives the addresses back and starts the guest again when Proxmox refuses the
         '*/status/current' => Http::response(['data' => [
             'status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
         ]], 200),
+        '*/tasks/*/status' => Http::response(taskStatusFixture()),
         ...answeringNode(),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);

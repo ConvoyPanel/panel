@@ -45,6 +45,8 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property Carbon|null $status_checked_at
  * @property int $consecutive_failures
  * @property bool|null $has_quorum Whether its side of the cluster has quorum. Null outside a cluster.
+ * @property Carbon|null $booted_at As of the last poll.
+ * @property array<int, ?int>|null $running_servers The servers that run, by ID, as of the last poll. One that went off within the hour has when that was seen, see {@see MissedStartService}.
  * @property string $fqdn
  * @property ?int $cluster_id
  * @property ?Cluster $cluster
@@ -195,6 +197,8 @@ class Node extends Model
             'consecutive_failures' => 'integer',
             'agent_settings_resent' => 'integer',
             'has_quorum' => 'boolean',
+            'booted_at' => 'datetime',
+            'running_servers' => 'array',
             'pve_updates_count' => 'integer',
             'pve_has_repository' => 'boolean',
             'pve_checked_at' => 'datetime',

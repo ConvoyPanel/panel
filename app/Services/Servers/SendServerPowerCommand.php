@@ -13,6 +13,8 @@ use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Http\Server\ServerSuspendedException;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Server\FinishPowerActionJob;
+use App\Jobs\Server\ReadGuestStateJob;
 use App\Models\ProvisioningRun;
 use App\Models\Server;
 use App\Services\Nodes\NodeQuorumService;
@@ -61,7 +63,17 @@ class SendServerPowerCommand
      */
     private const REFUSAL_WAIT_SECONDS = 1;
 
+    /** How long a guest whose power was cut takes to be off, about. */
+    private const STOP_SECONDS = 3;
+
+    /** The commands that cut the power, and so don't have to wait for a guest to shut down. */
+    private const FORCING_COMMANDS = [PowerCommand::KILL, PowerCommand::RESET];
+
     /**
+     * A shutdown and a restart give the guest five minutes. Meanwhile `kill` takes over from
+     * either and stops the guest at once, and `reset` does the same and starts it again. `reset`
+     * is a stop and a start then, so that a server restarted to apply its new settings gets them.
+     *
      * @throws GuestMissingException
      * @throws PowerActionInProgressException if another power action is in flight
      * @throws GuestIdentityException if the VM isn't the server's
@@ -72,6 +84,104 @@ class SendServerPowerCommand
      * @throws ConnectionException
      */
     public function handle(Server $server, PowerCommand $command): void
+    {
+        $this->assertAllowed($server, $command);
+
+        $isRestartKept = $this->lock->unfinishedRestart($server) !== null;
+        $replaced = null;
+
+        // Claim the per-server lock before touching Proxmox so two concurrent
+        // requests can't enqueue conflicting tasks. Throws 409 if held.
+        if (in_array($command, self::FORCING_COMMANDS, true) && $takeover = $this->lock->takeOver($server, $command)) {
+            [$pending, $replaced] = $takeover;
+        } else {
+            $pending = $this->lock->acquire($server, $command);
+        }
+
+        $isStartedAfter = $command === PowerCommand::RESET && ($replaced !== null || $isRestartKept);
+
+        try {
+            $this->identity->assertNotReplaced($server);
+
+            if ($isStartedAfter || in_array($command, self::QUORUM_COMMANDS, true)) {
+                $this->quorum->assertPresent($server->node);
+            }
+
+            if ($replaced !== null) {
+                $this->lock->endTask($server, $replaced);
+            }
+
+            $upid = $this->client->setServer($server)->send($isStartedAfter ? PowerCommand::KILL : $command);
+        } catch (Throwable $e) {
+            // The command never landed — free the lock so the user can retry
+            // immediately rather than waiting out the TTL.
+            $replaced !== null ? $this->lock->restore($server, $replaced) : $this->lock->release($server);
+
+            throw $e;
+        }
+
+        if ($isStartedAfter) {
+            $this->lock->keepRestart($server, $pending);
+        }
+
+        $this->watch($server, $upid, $isStartedAfter);
+
+        if ($isStartedAfter) {
+            FinishPowerActionJob::dispatch($server->id, $pending->requestedAt)->delay(self::STOP_SECONDS);
+        } elseif (in_array($command, [PowerCommand::SHUTDOWN, PowerCommand::RESTART], true)) {
+            FinishPowerActionJob::dispatch($server->id, $pending->requestedAt)
+                ->delay(ProxmoxPowerClient::SHUTDOWN_TIMEOUT + self::STOP_SECONDS);
+        }
+
+        // A guest that restarts is off for a moment and then runs again, as it did before.
+        if ($command !== PowerCommand::RESTART && ! $isStartedAfter) {
+            ReadGuestStateJob::afterCommand($server, $upid);
+        }
+
+        $this->startProvisioningClock($server, $command);
+    }
+
+    /**
+     * Start a guest that has stopped for a restart which Proxmox doesn't finish itself: one that
+     * was forced, or one whose guest took longer than Proxmox waited.
+     *
+     * @throws GuestMissingException
+     * @throws PowerActionInProgressException
+     * @throws GuestIdentityException
+     * @throws NoQuorumException
+     * @throws PowerActionRefusedException
+     * @throws ServerSuspendedException
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function startAgain(Server $server): void
+    {
+        // The guest stopped long after it was asked to, so this is a start like any other.
+        if ($this->lock->pending($server) === null) {
+            $entry = $this->lock->unfinishedRestart($server)['entry'] ?? null;
+
+            $this->handle($server, PowerCommand::START);
+            $this->lock->markSucceeded($entry);
+
+            return;
+        }
+
+        $this->assertAllowed($server, PowerCommand::START);
+        $this->identity->assertNotReplaced($server);
+        $this->quorum->assertPresent($server->node);
+
+        // Not watched for a refusal here. The lock is still the restart's, and what comes of this
+        // task is what comes of the restart.
+        $this->lock->attachTask($server, $this->client->setServer($server)->send(PowerCommand::START), isStartedAfter: true);
+        $this->lock->markStarting($server);
+    }
+
+    /**
+     * @throws GuestMissingException
+     * @throws RefusedException
+     * @throws ServerSuspendedException
+     */
+    private function assertAllowed(Server $server, PowerCommand $command): void
     {
         if ($server->isSuspended() && in_array($command, self::STARTING_COMMANDS, true)) {
             throw new ServerSuspendedException;
@@ -96,40 +206,31 @@ class SendServerPowerCommand
         if ($server->flag_reason === ServerFlagReason::GUEST_MISSING) {
             throw new GuestMissingException;
         }
+    }
 
-        // Claim the per-server lock before touching Proxmox so two concurrent
-        // requests can't enqueue conflicting tasks. Throws 409 if held.
-        $this->lock->acquire($server, $command);
-
-        try {
-            $this->identity->assertNotReplaced($server);
-
-            if (in_array($command, self::QUORUM_COMMANDS, true)) {
-                $this->quorum->assertPresent($server->node);
-            }
-
-            $upid = $this->client->setServer($server)->send($command);
-        } catch (Throwable $e) {
-            // The command never landed — free the lock so the user can retry
-            // immediately rather than waiting out the TTL.
-            $this->lock->release($server);
-
-            throw $e;
-        }
-
-        // Record the task the command spawned so the lock clears when Proxmox
-        // reports it finished, rather than only when the TTL fires.
-        $this->lock->attachTask($server, $upid);
+    /**
+     * Record the task the command spawned so the lock clears when Proxmox reports it finished,
+     * rather than only when the TTL fires.
+     *
+     * @throws PowerActionRefusedException
+     */
+    private function watch(Server $server, ?string $upid, bool $isStartedAfter): void
+    {
+        $this->lock->attachTask($server, $upid, $isStartedAfter);
 
         $task = $upid === null ? null : $this->tasks->await($server->node, $upid, self::REFUSAL_WAIT_SECONDS);
         $reason = $task === null ? null : $this->tasks->failureReason($task);
 
         if ($reason !== null) {
             $this->lock->release($server);
+            $this->lock->forgetRestart($server);
 
             throw new PowerActionRefusedException($reason);
         }
+    }
 
+    private function startProvisioningClock(Server $server, PowerCommand $command): void
+    {
         // A server built without being started has not run its provisioner
         // scripts yet, so their timeout starts here rather than at the build.
         if (in_array($command, [PowerCommand::START, PowerCommand::RESTART, PowerCommand::RESET], true)) {

@@ -1,3 +1,4 @@
+import { isWaitingCommand } from '@/features/servers/power-state.ts'
 import {
     type PowerAction,
     type ServerStateData,
@@ -41,7 +42,7 @@ const noneTitles: Record<PowerAction, MessageDescriptor> = {
     start: msg`None of these servers can be started`,
     restart: msg`None of these servers can be restarted`,
     shutdown: msg`None of these servers can be shut down`,
-    kill: msg`None of these servers can be killed`,
+    kill: msg`None of these servers can be forced off`,
 }
 
 /** What each action loses on a server that's running. */
@@ -63,7 +64,16 @@ const skipReason = (
     state: ServerStateData | undefined
 ): SkipReason | null => {
     if (!state) return 'unknown'
-    if (state.pendingPowerAction) return 'busy'
+    // A shutdown that takes long is what Force off is for.
+    if (
+        state.pendingPowerAction &&
+        !(
+            action === 'kill' &&
+            isWaitingCommand(state.pendingPowerAction.command)
+        )
+    ) {
+        return 'busy'
+    }
 
     const needed = action === 'start' ? 'stopped' : 'running'
 
@@ -239,10 +249,10 @@ const failedTitle = (action: PowerAction, failed: Server[], total: number) => {
         case 'kill':
             return name === null
                 ? plural(total, {
-                      one: `Couldn't kill ${count} of # server`,
-                      other: `Couldn't kill ${count} of # servers`,
+                      one: `Couldn't force off ${count} of # server`,
+                      other: `Couldn't force off ${count} of # servers`,
                   })
-                : t`Couldn't kill ${name}`
+                : t`Couldn't force off ${name}`
     }
 }
 

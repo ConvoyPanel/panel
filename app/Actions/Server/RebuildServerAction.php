@@ -2,7 +2,11 @@
 
 namespace App\Actions\Server;
 
+use App\Data\Server\ErasedDiskData;
 use App\Data\Server\KeptGuestSettings;
+use App\Data\Server\Proxmox\Config\DiskData;
+use App\Data\Server\RebuildPreviewData;
+use App\Enums\Server\Disk\DiskMediaType;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\RefusedException;
@@ -13,6 +17,7 @@ use App\Jobs\Server\CompleteDeploymentJob;
 use App\Jobs\Server\ReplaceImageJob;
 use App\Models\Deployment;
 use App\Models\Server;
+use App\Models\ServerDisk;
 use App\Services\Nodes\NodeQuorumService;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Services\Servers\GuestIdentityService;
@@ -85,6 +90,34 @@ class RebuildServerAction
         $this->quorum->assertPresent($server->node);
 
         return $this->keptSettings($server);
+    }
+
+    /**
+     * What a rebuild erases. The guest is deleted with every disk it has, so a disk that somebody
+     * added in Proxmox goes as well, and the guest's own config is what counts. The panel's record
+     * stands in for it while the node doesn't answer.
+     */
+    public function preview(Server $server): RebuildPreviewData
+    {
+        if (! $server->mayHaveGuest()) {
+            return RebuildPreviewData::of(collect());
+        }
+
+        $primary = $server->disks()->where('is_primary', true)->value('interface');
+
+        try {
+            $config = $this->configClient->setServer($server)->getConfig();
+            $primary ??= $config->bootOrder->first()?->interface->value;
+
+            $disks = $config->disks
+                ->filter(fn (DiskData $disk) => $disk->diskMediaType === DiskMediaType::DISK && $disk->size > 0)
+                ->map(fn (DiskData $disk) => new ErasedDiskData($disk->size, $disk->interface->value === $primary));
+        } catch (RequestException|ConnectionException) {
+            $disks = $server->disks()->orderBy('disk_index')->get()
+                ->map(fn (ServerDisk $disk) => new ErasedDiskData((int) $disk->size, $disk->is_primary));
+        }
+
+        return RebuildPreviewData::of($disks);
     }
 
     /**

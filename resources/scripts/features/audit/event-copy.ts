@@ -210,7 +210,14 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         sentence: msg`${actor} sent a power command`,
         detail: powerDetail,
     },
+    'server.power.start-missed': {
+        sentence: msg`${actor} found the server off after its node restarted`,
+        detail: () => null,
+    },
     'server.reinstalled': { sentence: msg`${actor} reinstalled the server` },
+    'server.reinstall-canceled': {
+        sentence: msg`${actor} canceled the rebuild of the server`,
+    },
     'server.installation.retried': {
         sentence: msg`${actor} retried the installation`,
         detail: () => null,

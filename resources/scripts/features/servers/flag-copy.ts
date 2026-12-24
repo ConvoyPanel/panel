@@ -60,7 +60,7 @@ const SERVER_FLAG_COPY: Record<
         const vmid = text(p, 'vmid')
         const node = text(p, 'node')
 
-        return t`Convoy doesn't recognize the VM with VMID ${vmid} on ${node} as this server's, so it won't start, stop, rebuild or delete it. If it's this server's VM and only its SMBIOS UUID was changed, confirm it. If it isn't, delete this server and keep the VM.`
+        return t`Convoy doesn't recognize the VM with VMID ${vmid} on ${node} as this server's, so it leaves the VM alone. If it is this server's VM, for example because somebody changed its SMBIOS UUID, confirm it. If it isn't, delete this server and keep the VM.`
     },
     missing_bridge: p => {
         const node = text(p, 'node')

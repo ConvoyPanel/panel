@@ -385,6 +385,7 @@ describe('console sessions', function () {
     {
         [, , $server] = createServerModel();
         $server->update(['node_id' => $node->id]);
+        Http::fake(['*/config' => Http::response(serverConfigFixture())]);
 
         return app(AnchorSessionService::class)->create($server->refresh(), admin(), ConsoleType::NOVNC);
     }

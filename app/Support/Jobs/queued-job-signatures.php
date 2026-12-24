@@ -139,6 +139,10 @@ return [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'removeInterfaces', 'type' => 'array', 'optional' => true, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\FinishPowerActionJob' => [
+        ['name' => 'serverId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'requestedAt', 'type' => 'string', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\ImportVmJob' => [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
@@ -179,6 +183,10 @@ return [
     ],
     'App\\Jobs\\Server\\PurgeBackupsJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
+    'App\\Jobs\\Server\\ReadGuestStateJob' => [
+        ['name' => 'serverId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'upid', 'type' => '?string', 'optional' => true, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\RemoveMigrationCopyJob' => [
         ['name' => 'transferId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],

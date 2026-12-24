@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Server;
 
+use App\Enums\Server\UncheckedGuest;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ServerMigrationTransfer;
@@ -86,7 +87,7 @@ class RemoveMigrationCopyJob implements ShouldQueue
             ));
         }
 
-        $upid = $client->destroyGuest($node, $transfer->destination_vmid);
+        $upid = $client->unchecked(UncheckedGuest::MIGRATION_COPY)->destroyGuest($node, $transfer->destination_vmid);
         $task = $upid === null ? null : $tasks->await($node, $upid);
         $reason = $task === null ? null : $tasks->failureReason($task);
 
