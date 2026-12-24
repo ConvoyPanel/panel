@@ -1,0 +1,142 @@
+<?php
+
+use App\Data\Cluster\ServerResourceData;
+use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\DeploymentType;
+use App\Enums\Server\MigrationDisposition;
+use App\Enums\Server\ProgressMode;
+use App\Enums\Server\ServerFlagReason;
+use App\Enums\Server\ServerLifecycle;
+use App\Models\Node;
+use App\Models\ServerMigrationTransfer;
+use App\Models\UnmanagedGuest;
+use App\Services\Nodes\GuestStateCache;
+use App\Services\Nodes\NodeChangePause;
+use App\Services\Nodes\UnmanagedGuestService;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
+beforeEach(function () {
+    Cache::flush();
+    $this->uuid = Str::uuid()->toString();
+    [$this->owner, $this->east, $this->server] = createServerModel();
+    $this->server->update(['name' => 'shop', 'vmid' => 161, 'smbios_uuid' => $this->uuid]);
+    $this->west = Node::factory()->create(['name' => 'us-west', 'display_name' => 'us-west']);
+});
+
+/** A poll of us-west that finds VM 161 with the UUID, or no VM, and the scan that follows it. */
+function pollWest(?string $uuid): void
+{
+    Http::fake(['*/qemu/161/config' => Http::response(['data' => ['smbios1' => 'uuid='.Str::upper((string) $uuid).',manufacturer=QEMU']])]);
+    $service = app(UnmanagedGuestService::class);
+
+    $service->record(test()->west, null, collect($uuid === null ? [] : [ServerResourceData::fromRaw([
+        'id' => 'qemu/161', 'name' => 'shop', 'status' => 'running', 'vmid' => 161, 'node' => 'us-west',
+    ])]));
+    $service->scan(test()->west);
+}
+
+/** A move to us-west that the panel was restored in the middle of. */
+function beginMove(array $transfer = []): void
+{
+    test()->server->update(['lifecycle' => ServerLifecycle::MIGRATING]);
+    ServerMigrationTransfer::create([
+        'deployment_id' => test()->server->deployments()->create([
+            'type' => DeploymentType::MIGRATE, 'status' => DeploymentStatus::RUNNING, 'should_start_on_completion' => true, 'requested_at' => now(),
+        ])->id,
+        'server_id' => test()->server->id,
+        'source_node_id' => test()->east->id,
+        'destination_node_id' => test()->west->id,
+        'source_vmid' => 161,
+        'destination_vmid' => 161,
+        'destination_storage' => 'local-lvm',
+        'disposition' => MigrationDisposition::Preserve,
+        'was_running' => true,
+        ...$transfer,
+    ]);
+}
+
+it("says where a missing server's VM is", function () {
+    $location = ['node_id' => $this->west->id, 'node_name' => 'us-west', 'vmid' => 161];
+    $path = "/api/admin/servers/{$this->server->uuid}";
+    $this->actingAs(admin());
+    pollWest($this->uuid);
+
+    // Another VM with the UUID, such as one restored from a backup of it, says nothing yet.
+    $this->getJson($path)->assertOk()->assertJsonPath('data.guest_location', null);
+
+    $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, []);
+
+    $this->getJson($path)->assertJsonPath('data.guest_location', $location);
+    $this->getJson('/api/admin/node-changes/comparison')
+        ->assertJsonPath('data.missing.0.name', 'shop')
+        ->assertJsonPath('data.missing.0.guest_location', $location);
+
+    pollWest(null);
+
+    $this->getJson($path)->assertJsonPath('data.guest_location', null);
+});
+
+it('goes by the UUID only', function () {
+    $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, []);
+    $this->actingAs(admin());
+    pollWest(Str::uuid()->toString());
+
+    $this->getJson("/api/admin/servers/{$this->server->uuid}")->assertJsonPath('data.guest_location', null);
+
+    $this->server->update(['smbios_uuid' => null]);
+    UnmanagedGuest::query()->update(['smbios_uuid' => null]);
+
+    $this->getJson("/api/admin/servers/{$this->server->uuid}")->assertJsonPath('data.guest_location', null);
+});
+
+it("doesn't tell the customer", function () {
+    $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, []);
+    pollWest($this->uuid);
+
+    $this->actingAs($this->owner)
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
+        ->assertOk()
+        ->assertJsonPath('data.is_guest_missing', true)
+        ->assertJsonMissingPath('data.guest_location');
+});
+
+it('finds the copy that an interrupted move left while changes are paused', function (array $transfer, array $onEast, ?int $foundOn) {
+    beginMove($transfer);
+    app(NodeChangePause::class)->begin();
+    app(GuestStateCache::class)->put($this->east, $onEast);
+    pollWest($this->uuid);
+
+    $data = $this->actingAs(admin())->getJson('/api/admin/node-changes/comparison')->assertOk()->json('data');
+
+    expect($data['changing'])->toHaveCount(1)
+        ->and($data['changing'][0]['guest_location']['vmid'] ?? null)->toBe($foundOn)
+        // A copy that may be half made isn't one to import.
+        ->and($data['unmanaged'])->toBe([]);
+})->with([
+    'the only VM' => [[], [100 => 'running'], 161],
+    'a second one' => [[], [161 => 'running'], null],
+    'one that the move goes on with' => [['source_destroy_requested_at' => '2026-12-24 09:00:00'], [], null],
+]);
+
+it('leaves a server alone whose failed move only has to go on', function () {
+    beginMove(['source_destroy_requested_at' => now()]);
+    $deployment = $this->server->deployments()->sole();
+    $deployment->update(['status' => DeploymentStatus::FAILED, 'completed_at' => now()]);
+    $deployment->steps()->create(['name' => 'rebind-network', 'position' => 1, 'status' => DeploymentStatus::FAILED, 'progress_mode' => ProgressMode::INDETERMINATE]);
+    $this->server->update(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
+    $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, []);
+    pollWest($this->uuid);
+
+    $this->actingAs(admin())
+        ->getJson("/api/admin/servers/{$this->server->uuid}")
+        ->assertJsonPath('data.guest_location', null);
+});
+
+it("leaves the copy of a move out of the VMs without a server when changes aren't paused", function () {
+    beginMove();
+    pollWest($this->uuid);
+
+    expect(UnmanagedGuest::query()->count())->toBe(0);
+});

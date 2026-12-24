@@ -25,6 +25,8 @@ class GuestImportPreviewData extends Data
         public readonly string $digest,
         /** What Convoy recognizes the guest by after the import. */
         public readonly ?string $smbiosUuid,
+        /** The server that this guest was the VM of, if that server has none anymore. */
+        public readonly ?ImportPreviousServerData $previousServer,
         /** `net0`'s bridge. */
         public readonly ?string $bridge,
         public readonly ?string $macAddress,

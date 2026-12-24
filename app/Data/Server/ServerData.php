@@ -174,6 +174,11 @@ class ServerData extends Data
          * and only where the caller loaded `queuedMigration.node`.
          */
         public Optional|string|null $waitsToMoveTo = new Optional,
+        /**
+         * Where the VM with its UUID is, while its own node doesn't have it. Staff only, and only on
+         * a single server.
+         */
+        public Optional|GuestLocationData|null $guestLocation = new Optional,
         /** The addresses and ports moves replaced. Null once dismissed. */
         public ?ServerAddressChangeData $addressChange = null,
         /**

@@ -6,6 +6,7 @@ use App\Data\Admin\NodeChanges\ComparedGuestData;
 use App\Data\Admin\NodeChanges\ComparedServerData;
 use App\Data\Admin\NodeChanges\NodeComparisonData;
 use App\Data\Admin\NodeChanges\UncheckedNodeData;
+use App\Data\Server\GuestLocationData;
 use App\Enums\Node\NodeChangeKind;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\DeploymentType;
@@ -16,9 +17,9 @@ use App\Jobs\Node\CompareNodeGuestsJob;
 use App\Models\Deployment;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerMigrationTransfer;
 use App\Models\UnmanagedGuest;
 use App\Services\Backups\RestoreFromBackupService;
-use App\Services\Servers\UnfinishedMigrationService;
 use App\Support\Jobs\JobQueue;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -42,6 +43,7 @@ class NodeComparisonService
         private NodeChangePause $pause,
         private GuestStateCache $guestStates,
         private RestoreFromBackupService $restores,
+        private LostGuestService $lostGuests,
     ) {}
 
     /** After a poll the node answered: compare its VMs, unless that's been done since the restore. */
@@ -95,13 +97,14 @@ class NodeComparisonService
     /** @return list<ComparedServerData> */
     private function missing(): array
     {
-        return Server::query()
+        $servers = Server::query()
             ->whereIn('flag_reason', [ServerFlagReason::GUEST_MISSING, ServerFlagReason::IDENTITY_MISMATCH])
             ->with(['node', 'user'])
             ->orderBy('name')
-            ->get()
-            ->map(fn (Server $server) => $this->describe($server))
-            ->all();
+            ->get();
+        $locations = $this->lostGuests->locate($servers);
+
+        return $servers->map(fn (Server $server) => $this->describe($server, location: $locations->get($server->id)))->all();
     }
 
     /**
@@ -110,13 +113,16 @@ class NodeComparisonService
      */
     private function unmanaged(Collection $nodes): array
     {
+        // The copy a move is making is listed with its server, if it's needed at all.
+        $copies = ServerMigrationTransfer::query()->unfinished()->get()
+            ->map(fn (ServerMigrationTransfer $transfer) => "{$transfer->destination_node_id}:{$transfer->destination_vmid}")
+            ->flip();
+
         return UnmanagedGuest::query()
-            // One imported since the last poll.
-            ->whereNotExists(fn ($query) => $query->from('servers')
-                ->whereColumn('servers.node_id', 'unmanaged_guests.node_id')
-                ->whereColumn('servers.vmid', 'unmanaged_guests.vmid'))
+            ->withoutServer()
             ->orderBy('vmid')
             ->get()
+            ->reject(fn (UnmanagedGuest $guest) => $copies->has("{$guest->node_id}:{$guest->vmid}"))
             ->map(fn (UnmanagedGuest $guest) => new ComparedGuestData(
                 nodeId: $guest->node_id,
                 nodeName: $nodes[$guest->node_id]->display_name,
@@ -145,13 +151,15 @@ class NodeComparisonService
         $migrating = Server::query()
             ->where('lifecycle', ServerLifecycle::MIGRATING)
             ->with(['node', 'user'])
-            ->get()
-            ->map(fn (Server $server) => $this->describe(
-                $server,
-                $this->isPastUndoing($server)
-                    ? NodeChangeKind::FINISH_MIGRATION
-                    : NodeChangeKind::UNDO_MIGRATION,
-            ));
+            ->get();
+        $locations = $this->lostGuests->locate($migrating);
+        $migrating = $migrating->map(fn (Server $server) => $this->describe(
+            $server,
+            $this->lostGuests->isPastUndoing($server)
+                ? NodeChangeKind::FINISH_MIGRATION
+                : NodeChangeKind::UNDO_MIGRATION,
+            $locations->get($server->id),
+        ));
 
         $restoring = Deployment::query()
             ->nonCompleted()
@@ -165,15 +173,7 @@ class NodeComparisonService
         return $suspended->concat($migrating)->concat($restoring)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
     }
 
-    /** Whether its migration can only end on its new node. */
-    private function isPastUndoing(Server $server): bool
-    {
-        $deployment = $server->deployments()->nonCompleted()->where('type', DeploymentType::MIGRATE)->latest('id')->first();
-
-        return $deployment !== null && UnfinishedMigrationService::isPastPointOfNoReturn($deployment);
-    }
-
-    private function describe(Server $server, ?NodeChangeKind $change = null): ComparedServerData
+    private function describe(Server $server, ?NodeChangeKind $change = null, ?GuestLocationData $location = null): ComparedServerData
     {
         return new ComparedServerData(
             id: $server->id,
@@ -185,6 +185,7 @@ class NodeComparisonService
             vmid: $server->vmid,
             isReplaced: $server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH,
             change: $change,
+            guestLocation: $location,
         );
     }
 

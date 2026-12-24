@@ -2,6 +2,7 @@
 
 namespace App\Data\Admin\NodeChanges;
 
+use App\Data\Server\GuestLocationData;
 use App\Enums\Node\NodeChangeKind;
 use Spatie\LaravelData\Data;
 
@@ -19,5 +20,7 @@ class ComparedServerData extends Data
         public bool $isReplaced,
         /** Set for a server that changes when the pause ends. */
         public ?NodeChangeKind $change,
+        /** Where its VM is, when Convoy finds it somewhere else. */
+        public ?GuestLocationData $guestLocation,
     ) {}
 }

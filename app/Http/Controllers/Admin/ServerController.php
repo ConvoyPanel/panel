@@ -28,6 +28,7 @@ use App\Models\Sorts\SortsByExpression;
 use App\Models\User;
 use App\Notifications\ServerSuspended;
 use App\Services\Mail\MailConfigurator;
+use App\Services\Nodes\LostGuestService;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\CloudinitService;
 use App\Services\Servers\GuestIdentityService;
@@ -62,6 +63,7 @@ class ServerController
         private ServerOwnershipService $ownership,
         private ServerTagService $tags,
         private GuestIdentityService $identity,
+        private LostGuestService $lostGuests,
     ) {}
 
     public function index(Request $request)
@@ -115,7 +117,10 @@ class ServerController
         // Where it's reached and whose it is, under its name on a phone.
         $server->load(['addresses', 'networkInterface', 'portForwards', 'user']);
 
-        return ServerData::from($server);
+        $data = ServerData::from($server);
+        $data->guestLocation = $this->lostGuests->locate(collect([$server]))->get($server->id);
+
+        return $data;
     }
 
     public function store(StoreServerRequest $request)

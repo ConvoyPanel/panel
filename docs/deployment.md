@@ -808,12 +808,14 @@ start it lists:
 
 1. **Missing on the node**: servers whose VM was deleted after the backup, or whose VMID
    belongs to another VM now. **Delete** takes such a server out of Convoy and leaves
-   the node alone.
+   the node alone. A server that was moved after the backup says which node its VM is
+   on, and has **Import** instead. Import the VM, then delete the old server.
 2. **Not in Convoy**: VMs created after the backup. **Import** makes a server of one.
    It comes back without its backups, port forwards and external ID, and its VM is
    changed only after the pause.
 3. **Changes when you continue**: servers that run although they're suspended in the
    backup, which would be stopped, and servers that were being migrated when it was made.
+   If the VM is only on the new node, the row says so and has **Import** too.
 
 Then press **Continue**. The panel sends the nodes the port forwards, firewall policies
 and speed limits it has, and backup schedules run again.

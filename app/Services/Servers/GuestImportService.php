@@ -8,6 +8,7 @@ use App\Data\Server\Import\ImportableGuestData;
 use App\Data\Server\Import\ImportableGuestListData;
 use App\Data\Server\Import\ImportAddressData;
 use App\Data\Server\Import\ImportDiskData;
+use App\Data\Server\Import\ImportPreviousServerData;
 use App\Data\Server\Import\ImportRefData;
 use App\Data\Server\Import\UnreachableScopeData;
 use App\Data\Server\Proxmox\Config\DiskData;
@@ -28,6 +29,7 @@ use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
 use App\Services\Nodes\BridgeSyncService;
+use App\Services\Nodes\LostGuestService;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use Illuminate\Http\Client\ConnectionException;
@@ -54,6 +56,7 @@ class GuestImportService
         private ProxmoxConfigClient $config,
         private BridgeSyncService $bridges,
         private ServerFirewallService $firewall,
+        private LostGuestService $lostGuests,
     ) {}
 
     /**
@@ -144,6 +147,9 @@ class GuestImportService
 
         [$blockReason, $blockProperties] = $this->blockReason($config, $disks, $ipconfig0, $node, $vmid);
 
+        $uuid = GuestIdentityService::uuidIn(['smbios1' => $config->smbiosConfig]);
+        $previous = $this->lostGuests->ownerOf($uuid);
+
         return new GuestImportPreviewData(
             nodeId: $node->id,
             nodeName: $node->name,
@@ -152,7 +158,8 @@ class GuestImportService
             cpuCount: max(1, $config->cpu->coreCount),
             memory: $config->memory,
             digest: $config->digest ?? '',
-            smbiosUuid: GuestIdentityService::uuidIn(['smbios1' => $config->smbiosConfig]),
+            smbiosUuid: $uuid,
+            previousServer: $previous === null ? null : ImportPreviousServerData::fromModel($previous),
             bridge: $net0?->bridge,
             macAddress: $net0?->macAddress,
             vlanTag: $net0?->vlanTag,
@@ -286,7 +293,7 @@ class GuestImportService
             version: $this->versionOf($ip),
             gateway: $gateway,
             verdict: $verdict,
-            block: $block === null ? null : new ImportRefData($block->id, $block->name),
+            block: $block === null ? null : new ImportRefData($block->id, $block->label()),
             pool: $block?->addressBlockGroup === null
                 ? null
                 : new ImportRefData($block->addressBlockGroup->id, $block->addressBlockGroup->name),
@@ -303,7 +310,7 @@ class GuestImportService
             return $make(
                 AddressImportVerdict::Ambiguous,
                 candidates: $covering
-                    ->map(fn (AddressBlock $block) => new ImportRefData($block->id, $block->name))
+                    ->map(fn (AddressBlock $block) => new ImportRefData($block->id, $block->label()))
                     ->all(),
             );
         }

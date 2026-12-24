@@ -43,7 +43,9 @@ const ContinueButton = ({ pause, onContinued }: Props) => {
                 .length ?? 0
         const open =
             (comparison?.missing.length ?? 0) +
-            (comparison?.unmanaged.length ?? 0)
+            (comparison?.unmanaged.length ?? 0) +
+            (comparison?.changing.filter(server => server.guestLocation)
+                .length ?? 0)
 
         const confirmed = await confirm({
             title: t`Let Convoy change the nodes again?`,

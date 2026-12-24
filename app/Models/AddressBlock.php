@@ -87,6 +87,12 @@ class AddressBlock extends Model
         return 'id';
     }
 
+    /** What it's called where only one thing is shown. Not every block has a name. */
+    public function label(): string
+    {
+        return $this->name ?: "{$this->base_ip}/{$this->prefix_length_from}";
+    }
+
     /**
      * Blocks with more allocatable units than this are stored *sparsely* — their addresses are
      * minted on demand by the allocator instead of being pre-materialized, since a large v4 block
