@@ -3,13 +3,8 @@ import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 
-import {
-    Alert,
-    AlertAction,
-    AlertDescription,
-    AlertTitle,
-} from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { NoticeLine } from '@/components/ui/Notice'
 
 import type { UnenforcedCluster } from '../api.ts'
 
@@ -18,7 +13,7 @@ import type { UnenforcedCluster } from '../api.ts'
  * isn't applying it there. One cluster links to its node, where the firewall
  * is turned on; several link to the node list.
  */
-const FirewallOffBanner = ({ clusters }: { clusters: UnenforcedCluster[] }) => {
+const FirewallOffNotice = ({ clusters }: { clusters: UnenforcedCluster[] }) => {
     const { t } = useLingui()
     const [first] = clusters
 
@@ -27,26 +22,24 @@ const FirewallOffBanner = ({ clusters }: { clusters: UnenforcedCluster[] }) => {
     const name = isolate(first.name)
     const servers = clusters.reduce((sum, c) => sum + c.serverCount, 0)
 
+    const where =
+        clusters.length === 1
+            ? t`The Proxmox firewall is off in ${name}.`
+            : plural(
+                  { count: clusters.length },
+                  {
+                      one: 'The Proxmox firewall is off in # cluster.',
+                      other: 'The Proxmox firewall is off in # clusters.',
+                  }
+              )
+    const effect = plural(servers, {
+        one: 'Until it’s on, policies don’t apply to # server.',
+        other: 'Until it’s on, policies don’t apply to # servers.',
+    })
+
     return (
-        <Alert variant='warning'>
-            <AlertTitle>
-                {clusters.length === 1
-                    ? t`Firewall off in ${name}`
-                    : plural(
-                          { count: clusters.length },
-                          {
-                              one: 'Firewall off in # cluster',
-                              other: 'Firewall off in # clusters',
-                          }
-                      )}
-            </AlertTitle>
-            <AlertDescription>
-                {plural(servers, {
-                    one: 'Policies don’t apply to # server until the Proxmox firewall is on.',
-                    other: 'Policies don’t apply to # servers until the Proxmox firewall is on.',
-                })}
-            </AlertDescription>
-            <AlertAction>
+        <NoticeLine
+            action={
                 <Button variant='outline' size='sm' asChild>
                     {clusters.length === 1 ? (
                         <Link
@@ -59,9 +52,11 @@ const FirewallOffBanner = ({ clusters }: { clusters: UnenforcedCluster[] }) => {
                         <Link to='/admin/nodes'>{t`Review`}</Link>
                     )}
                 </Button>
-            </AlertAction>
-        </Alert>
+            }
+        >
+            {where} {effect}
+        </NoticeLine>
     )
 }
 
-export default FirewallOffBanner
+export default FirewallOffNotice

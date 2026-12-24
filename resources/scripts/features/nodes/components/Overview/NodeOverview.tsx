@@ -1,3 +1,4 @@
+import PanelLinkAlerts from '@/features/anchors/components/PanelLinkAlerts.tsx'
 import PanelLinkNotices from '@/features/anchors/components/PanelLinkNotices.tsx'
 import {
     useCheckNode,
@@ -46,6 +47,7 @@ import {
     CardTitle,
     cardContentVariants,
 } from '@/components/ui/Card'
+import { NoticeLine, NoticeList } from '@/components/ui/Notice'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Skeleton from '@/components/ui/Skeleton.tsx'
@@ -541,37 +543,42 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                         disabled: !node,
                     },
                 ]}
-            />
+            >
+                {node && (
+                    <NoticeList>
+                        {node.pendingClusterCaFingerprint && (
+                            <ClusterCaNotice node={node} />
+                        )}
+                        {!node.clusterFirewallError && (
+                            <FirewallNotice node={node} />
+                        )}
+                        {node.addressInUse && (
+                            <NoticeLine>
+                                <Trans>
+                                    The panel can’t look up {node.fqdn} and uses
+                                    the last address that worked,{' '}
+                                    {node.addressInUse}. If the panel’s machine
+                                    has just restarted, run{' '}
+                                    <code>convoy restart</code> there.
+                                </Trans>
+                            </NoticeLine>
+                        )}
+                        <PanelLinkNotices
+                            kind={'node'}
+                            tlsMode={node.agentPanelTlsMode}
+                            keyStatus={node.agentPanelKeyStatus}
+                            pinCommand={node.agentPanelKeyCommand}
+                        />
+                    </NoticeList>
+                )}
+            </PageToolbar>
             {deleteDialog}
-
-            {/* Full width: the fingerprints are long, and every request to
-                the node depends on which CA it is checked against. */}
-            {node?.pendingClusterCaFingerprint && (
-                <ClusterCaNotice node={node} />
-            )}
 
             {node && <QuorumNotice node={node} />}
             {node && <MissingGuestsNotice nodeId={node.id} />}
-
-            {node && <FirewallNotice node={node} />}
-
-            {node?.addressInUse && (
-                <Alert variant={'warning'}>
-                    <AlertTitle>
-                        <Trans>The panel can’t look up {node.fqdn}</Trans>
-                    </AlertTitle>
-                    <AlertDescription>
-                        <Trans>
-                            It uses the last address that worked,{' '}
-                            {node.addressInUse}. If the panel’s machine has just
-                            restarted, run <code>convoy restart</code> there.
-                        </Trans>
-                    </AlertDescription>
-                </Alert>
-            )}
-
+            {node?.clusterFirewallError && <FirewallNotice node={node} />}
             {node && (
-                <PanelLinkNotices
+                <PanelLinkAlerts
                     kind={'node'}
                     tlsMode={node.agentPanelTlsMode}
                     keyStatus={node.agentPanelKeyStatus}

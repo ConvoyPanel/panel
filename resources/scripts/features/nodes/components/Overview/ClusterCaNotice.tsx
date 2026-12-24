@@ -4,14 +4,9 @@ import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { type ReactNode, useState } from 'react'
 
-import {
-    Alert,
-    AlertAction,
-    AlertDescription,
-    AlertTitle,
-} from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { CopyButton } from '@/components/ui/CopyValue.tsx'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -62,17 +57,8 @@ const ClusterCaNotice = ({ node }: { node: Node }) => {
 
     return (
         <>
-            <Alert variant={'warning'}>
-                <AlertTitle>
-                    <Trans>Cluster CA changed</Trans>
-                </AlertTitle>
-                <AlertDescription>
-                    <Trans>
-                        Convoy uses the current CA until you approve the new
-                        one.
-                    </Trans>
-                </AlertDescription>
-                <AlertAction>
+            <NoticeLine
+                action={
                     <Button
                         variant={'outline'}
                         size={'sm'}
@@ -80,8 +66,13 @@ const ClusterCaNotice = ({ node }: { node: Node }) => {
                     >
                         <Trans>Review</Trans>
                     </Button>
-                </AlertAction>
-            </Alert>
+                }
+            >
+                <Trans>
+                    The cluster CA changed. Convoy uses the old one until you
+                    approve the new one.
+                </Trans>
+            </NoticeLine>
 
             <ResponsiveDialog open={open} onOpenChange={setOpen}>
                 <ResponsiveDialogContent>

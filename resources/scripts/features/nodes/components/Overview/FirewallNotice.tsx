@@ -13,6 +13,7 @@ import {
     AlertTitle,
 } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -31,7 +32,8 @@ const POLL_MS = 3000
 /**
  * The datacenter firewall is off in this node's cluster, so no server firewall
  * rule, policy or address filter applies. Convoy turns it on only once an
- * admin approves what that changes.
+ * admin approves what that changes. A line for a `NoticeList`, or a red alert
+ * once turning it on failed.
  */
 const FirewallNotice = ({ node }: { node: Node }) => {
     const { t } = useLingui()
@@ -63,38 +65,38 @@ const FirewallNotice = ({ node }: { node: Node }) => {
 
     if (enabling) {
         return (
-            <Alert variant={'info'}>
-                <AlertTitle>
-                    <Trans>Turning on the firewall</Trans>
-                </AlertTitle>
-            </Alert>
+            <NoticeLine>
+                <Trans>The Proxmox firewall is being turned on.</Trans>
+            </NoticeLine>
         )
     }
 
+    const review = (
+        <Button variant={'outline'} size={'sm'} onClick={() => setOpen(true)}>
+            <Trans>Review</Trans>
+        </Button>
+    )
+
     return (
         <>
-            <Alert
-                variant={node.clusterFirewallError ? 'destructive' : 'warning'}
-            >
-                <AlertTitle>
-                    {node.clusterFirewallError
-                        ? t`Couldn't turn on the firewall`
-                        : t`Firewall not enforced`}
-                </AlertTitle>
-                <AlertDescription>
-                    {node.clusterFirewallError ??
-                        t`Server firewall rules and address filtering don't apply until the Proxmox firewall is on.`}
-                </AlertDescription>
-                <AlertAction>
-                    <Button
-                        variant={'outline'}
-                        size={'sm'}
-                        onClick={() => setOpen(true)}
-                    >
-                        <Trans>Review</Trans>
-                    </Button>
-                </AlertAction>
-            </Alert>
+            {node.clusterFirewallError ? (
+                <Alert variant={'destructive'}>
+                    <AlertTitle>
+                        <Trans>Couldn't turn on the firewall</Trans>
+                    </AlertTitle>
+                    <AlertDescription>
+                        {node.clusterFirewallError}
+                    </AlertDescription>
+                    <AlertAction>{review}</AlertAction>
+                </Alert>
+            ) : (
+                <NoticeLine action={review}>
+                    <Trans>
+                        Server firewall rules and address filtering don't apply
+                        until the Proxmox firewall is on.
+                    </Trans>
+                </NoticeLine>
+            )}
 
             <ResponsiveDialog open={open} onOpenChange={setOpen}>
                 <ResponsiveDialogContent>

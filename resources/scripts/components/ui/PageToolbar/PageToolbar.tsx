@@ -50,8 +50,9 @@ const PageToolbar = ({
         {/* On a phone the filters take a row of their own and the actions
             wrap under them, so a search field is never squeezed beside a
             button with its placeholder cut off. Either group is hidden when
-            empty, so it never wraps onto a blank line of its own. */}
-        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3 empty:hidden max-sm:basis-full'>
+            empty, or when all it has is a list of no notices, so it never
+            wraps onto a blank line of its own. */}
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3 empty:hidden has-[>[data-slot=notice-list]:empty:only-child]:hidden max-sm:basis-full'>
             {children}
         </div>
         <div className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden'>

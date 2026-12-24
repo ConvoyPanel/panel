@@ -13,8 +13,8 @@ import { getApiErrorMessage } from '@/utils/http.ts'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 
-import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     ResponsiveDialog,
     ResponsiveDialogClose,
@@ -109,19 +109,17 @@ const DeleteStorageModal = () => {
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 {!!servers && (
-                    <Alert variant={'warning'}>
-                        <AlertDescription>
-                            <Plural
-                                value={servers}
-                                one={
-                                    '# server has a disk on it. Move or delete the server first.'
-                                }
-                                other={
-                                    '# servers have a disk on it. Move or delete them first.'
-                                }
-                            />
-                        </AlertDescription>
-                    </Alert>
+                    <NoticeLine>
+                        <Plural
+                            value={servers}
+                            one={
+                                '# server has a disk on it. Move or delete the server first.'
+                            }
+                            other={
+                                '# servers have a disk on it. Move or delete them first.'
+                            }
+                        />
+                    </NoticeLine>
                 )}
                 <ResponsiveDialogFooter>
                     <ResponsiveDialogClose
