@@ -8,6 +8,7 @@ use App\Enums\Activity\TaskStatus;
 use App\Models\Node;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Servers\Power\ServerPowerLockService;
+use Illuminate\Support\Number;
 use Illuminate\Support\Sleep;
 use Throwable;
 
@@ -72,5 +73,38 @@ class ProxmoxTaskWatcher
     public function failureReason(TaskData $task): ?string
     {
         return $task->exitStatus instanceof TaskExitStatus ? null : $task->exitStatus;
+    }
+
+    /**
+     * What a node downloaded when it wasn't the file, or null when the task's log doesn't tell.
+     * Proxmox saves whatever comes and then only says that the checksum is wrong.
+     */
+    public function wrongDownload(Node $node, string $upid, ?int $expectedBytes = null): ?string
+    {
+        // What wget was answered is at the top, before its progress.
+        $log = rescue(fn () => $this->activity->setNode($node)->getLogsByTask($upid)->pluck('text'), collect(), report: false);
+        $bytes = $type = null;
+
+        foreach ($log as $line) {
+            if (preg_match('/\bERROR (\d{3}): ([^.]+)/', $line, $matches) === 1) {
+                return __('Got an error instead of the file: :error.', ['error' => "{$matches[1]} {$matches[2]}"]);
+            }
+
+            // After a redirect, the last one counts.
+            if (preg_match('/^Length:\s+(\d+|unspecified)(?:.*\[([^\]]+)\])?/', $line, $matches) === 1) {
+                $bytes = is_numeric($matches[1]) ? (int) $matches[1] : null;
+                $type = $matches[2] ?? null;
+            }
+        }
+
+        return match (true) {
+            $type === 'text/html' && $bytes === null => __('Got a web page instead of the file.'),
+            $type === 'text/html' => __('Got a web page of :got bytes instead of the file.', ['got' => Number::format($bytes)]),
+            $bytes !== null && $expectedBytes !== null && $bytes !== $expectedBytes => __('Got :got bytes, but the file has :expected.', [
+                'got' => Number::format($bytes),
+                'expected' => Number::format($expectedBytes),
+            ]),
+            default => null,
+        };
     }
 }

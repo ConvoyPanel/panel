@@ -26,7 +26,7 @@ function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $siz
 {
     $node = (object) [
         'rows' => $rows, 'files' => $files, 'size' => $size, 'task' => $task, 'writes' => [],
-        'power' => 'running', 'commands' => [],
+        'power' => 'running', 'commands' => [], 'log' => [],
     ];
 
     Http::fake([
@@ -71,6 +71,7 @@ function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $siz
             return Http::response(['data' => 'UPID:power']);
         },
         '*/download-url' => Http::response(['data' => 'UPID:download']),
+        '*/tasks/*/log*' => fn () => Http::response(['data' => array_map(fn (string $line) => ['n' => 1, 't' => $line], $node->log)]),
         '*/tasks/*/status' => fn () => Http::response(['data' => [
             'upid' => 'UPID:download', 'type' => 'download', 'id' => '', 'user' => 'root@pam', 'node' => 'pve',
             'pid' => 1, 'pstart' => 1, 'starttime' => 1,
@@ -291,12 +292,14 @@ it('has the node copy an ISO once for two servers', function () {
     expect(Http::recorded(fn ($request) => str_contains($request->url(), 'download-url')))->toHaveCount(1);
 });
 
-it('says why the copy failed, the details only to an administrator', function (array $files, string $task, string $reason) {
+it('says why the copy failed, the details only to an administrator', function (array $files, string $task, array $log, string $reason, ?string $path = null) {
     $node = fakeDrives(files: [], task: null);
+    $this->iso->update(['path' => $path, ...($path === null ? [] : ['url' => null])]);
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted();
     $node->files = $files;
     $node->size = 2048;
     $node->task = $task;
+    $node->log = $log;
 
     ($this->runCopyJob)();
 
@@ -306,8 +309,21 @@ it('says why the copy failed, the details only to an administrator', function (a
     $this->actingAs(User::factory()->create(['is_root_admin' => true]))
         ->getJson("{$this->base}/isos")->assertJsonPath('0.error', $reason);
 })->with([
-    'the task failed' => [[], 'download failed: 404 Not Found', 'download failed: 404 Not Found'],
-    'it saved a web page' => [['debian-13.iso'], 'OK', 'The download was no ISO. Its link may have expired.'],
+    'the task failed' => [[], 'storage is full', [], 'storage is full'],
+    'it saved something else' => [['debian-13.iso'], 'OK', [], 'The download was no ISO. Its link may have expired.'],
+    'it saved a web page' => [['debian-13.iso'], 'OK', ['Length: unspecified [text/html]'], 'Got a web page instead of the file.'],
+    'the panel sent a web page' => [[], 'checksum mismatch: got \'a\' != expect \'b\'', [
+        'HTTP request sent, awaiting response... 302 Found',
+        'Length: 0 [application/octet-stream]',
+        'HTTP request sent, awaiting response... 200 OK',
+        'Length: 2954 (2.9K) [text/html]',
+        "Saving to: '/var/lib/vz/template/iso/debian-13.iso.tmp'",
+    ], 'Got a web page of 2,954 bytes instead of the file.', 'iso/a.iso'],
+    'a proxy cut the file off' => [[], 'checksum mismatch: got \'a\' != expect \'b\'', ['Length: 104857600 (100M) [application/x-iso9660-image]'],
+        'Got 104,857,600 bytes, but the file has 734,003,200.', 'iso/a.iso'],
+    'the server refused' => [[], 'download failed: exit code 8', ['2026-12-24 09:12:01 ERROR 403: Forbidden.'], 'Got an error instead of the file: 403 Forbidden.', 'iso/a.iso'],
+    'only the content differs' => [[], 'checksum mismatch: got \'a\' != expect \'b\'', ['Length: 734003200 (700M) [application/octet-stream]'],
+        'checksum mismatch: got \'a\' != expect \'b\'', 'iso/a.iso'],
 ]);
 
 it('gives up on a copy that is canceled', function () {

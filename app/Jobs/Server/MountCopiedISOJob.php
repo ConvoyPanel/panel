@@ -89,6 +89,11 @@ class MountCopiedISOJob implements ShouldQueue
         }
 
         if ($reason !== null) {
+            $reason = $tasks->wrongDownload(
+                $this->server->node,
+                $this->upid,
+                $this->iso->isHosted() ? $this->iso->size : null,
+            ) ?? $reason;
             $pending->fail($this->server, $this->iso, $reason);
 
             return;
