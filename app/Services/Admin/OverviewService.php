@@ -8,11 +8,13 @@ use App\Data\Admin\Overview\FleetSummaryData;
 use App\Data\Admin\Overview\ISOSummaryData;
 use App\Data\Admin\Overview\MetricTrendData;
 use App\Data\Admin\Overview\NodeSummaryData;
+use App\Data\Admin\Overview\OfflineStorageData;
 use App\Data\Admin\Overview\OverviewData;
 use App\Data\Admin\Overview\OverviewTrendsData;
 use App\Data\Admin\Overview\RelaySummaryData;
 use App\Data\Admin\Overview\ResourceAllocationData;
 use App\Data\Admin\Overview\ServerBreakdownData;
+use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\User\UserType;
@@ -29,6 +31,8 @@ use App\Models\User;
 use App\Services\Metrics\VictoriaMetrics;
 use App\Services\Nodes\NodeResourceSnapshotCache;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Spatie\LaravelData\DataCollection;
@@ -37,7 +41,7 @@ class OverviewService
 {
     // Versioned with the shape of OverviewData, so a panel just upgraded doesn't read a cached
     // copy that lacks a property.
-    private const CACHE_KEY = 'admin:overview:2';
+    private const CACHE_KEY = 'admin:overview:3';
 
     private const CACHE_SECONDS = 15;
 
@@ -55,6 +59,7 @@ class OverviewService
         // endpoint contract so cached responses keep `nodes` as an array instead of `{ data: [] }`.
         $data->nodes->withoutWrapping();
         $data->relays->withoutWrapping();
+        $data->offlineStorages->withoutWrapping();
 
         return $data;
     }
@@ -114,6 +119,7 @@ class OverviewService
                     ))->values(),
                 DataCollection::class,
             )->withoutWrapping(),
+            offlineStorages: $this->offlineStorages(),
             trends: $this->trends(),
         );
     }
@@ -287,6 +293,33 @@ class OverviewService
             ->sum(fn (Storage $storage) => $storage->recordedCapacity()['total'] ?? $storage->size);
 
         return $this->allocation($allocated, $total);
+    }
+
+    /** @return DataCollection<int, OfflineStorageData> */
+    private function offlineStorages(): DataCollection
+    {
+        // A node that is down can't say anything about its storages, and is a problem of its own.
+        $isOffline = fn (Builder|BelongsToMany $nodes) => $nodes
+            ->where('nodes.status', NodeStatus::ONLINE)
+            ->whereNotNull('storage_to_node.offline_since');
+
+        return OfflineStorageData::collect(
+            Storage::query()
+                ->whereHas('nodes', $isOffline)
+                ->with(['nodes' => $isOffline])
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Storage $storage) => new OfflineStorageData(
+                    id: $storage->id,
+                    name: $storage->display_name ?? $storage->name,
+                    nodes: $storage->nodes->map(fn (Node $node) => $node->display_name)->values()->all(),
+                    servers: Server::query()
+                        ->whereIn('node_id', $storage->nodes->modelKeys())
+                        ->whereHas('disks', fn (Builder $disks) => $disks->where('storage_id', $storage->id))
+                        ->count(),
+                ))->all(),
+            DataCollection::class,
+        )->withoutWrapping();
     }
 
     private function addresses(): AddressUsageData

@@ -18,6 +18,7 @@ import { NodeStorage } from '@/features/nodes/types.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useUrlSort from '@/hooks/use-url-sort.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useParams } from '@tanstack/react-router'
 
 import { Card } from '@/components/ui/Card'
 import { CardTable, type CardTableColumn } from '@/components/ui/CardTable'
@@ -51,6 +52,7 @@ const Committed = ({ storage }: { storage: NodeStorage }) => {
 /** A node's storages, fullest first, unreadable last. */
 const StorageList = ({ storages }: Props) => {
     const { t } = useLingui()
+    const { nodeId } = useParams({ strict: false })
     const { sorting, setSorting } = useUrlSort()
     const openModal = useOpenModal(useStoragesModalStore)
 
@@ -59,7 +61,9 @@ const StorageList = ({ storages }: Props) => {
             key: 'name',
             sortBy: storageTitle,
             header: t`Name`,
-            cell: storage => <StorageName storage={storage} />,
+            cell: storage => (
+                <StorageName storage={storage} nodeId={Number(nodeId)} />
+            ),
         },
         {
             key: 'id',

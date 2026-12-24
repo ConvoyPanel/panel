@@ -54,6 +54,23 @@ class ProxmoxStorageClient extends ProxmoxClient
         return StorageData::fromRaw($response);
     }
 
+    /**
+     * The storage's definition, which its cluster shares.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getStorageConfig(string $name): array
+    {
+        $response = $this->getHttpClientWithParams(['storage' => $name])
+            ->get('/api2/json/storage/{storage}')
+            ->json();
+
+        return (array) $this->getData($response);
+    }
+
     public function download(
         StorageContentType $contentType,
         string $storage,

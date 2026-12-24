@@ -12,6 +12,7 @@ import byteSize from 'byte-size'
 
 import { Tag } from '@/components/ui/Badge'
 import { LinearProgressBar } from '@/components/ui/Progress'
+import { StatusDot } from '@/components/ui/Status'
 import {
     Tooltip,
     TooltipContent,
@@ -45,7 +46,44 @@ const StorageGlyph = () => (
 export const storageTitle = (storage: Storage) =>
     storage.displayName ?? storage.name
 
-export const StorageName = ({ storage }: { storage: Storage }) => (
+/**
+ * Says so when Proxmox can't read the storage: anywhere, or on some of its
+ * nodes, which it then names. On a node's own page only that node counts.
+ */
+export const StorageOffline = ({
+    storage,
+    nodeId,
+}: {
+    storage: Storage
+    nodeId?: number
+}) => {
+    const { t, i18n } = useLingui()
+    const offlineOn = storage.offlineOn.filter(
+        node => nodeId === undefined || node.id === nodeId
+    )
+
+    if (offlineOn.length === 0) return null
+
+    const names = new Intl.ListFormat(i18n.locale).format(
+        offlineOn.map(node => isolate(node.name))
+    )
+    const isEverywhere =
+        nodeId !== undefined || offlineOn.length >= storage.sharedWith.length
+
+    return (
+        <StatusDot tone={'danger'} strong className={'shrink-0'}>
+            {isEverywhere ? t`Offline` : t`Offline on ${names}`}
+        </StatusDot>
+    )
+}
+
+export const StorageName = ({
+    storage,
+    nodeId,
+}: {
+    storage: Storage
+    nodeId?: number
+}) => (
     <span className={'flex min-w-0 items-center gap-2.5'}>
         <StorageGlyph />
         <Link
@@ -57,6 +95,7 @@ export const StorageName = ({ storage }: { storage: Storage }) => (
         >
             {storageTitle(storage)}
         </Link>
+        <StorageOffline storage={storage} nodeId={nodeId} />
     </span>
 )
 

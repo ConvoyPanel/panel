@@ -39,6 +39,12 @@ export interface Storage {
      * node has it.
      */
     sharedWith: { id: number; name: string }[]
+    /** The nodes whose Proxmox can't read it, this one included. */
+    offlineOn: { id: number; name: string }[]
+    /** Nodes outside its cluster that use the same namespace of a backup server. */
+    sameDatastoreOn: string[]
+    /** Which backups Proxmox keeps there by its own rule. */
+    retention: string | null
     // Whether the physical figures below came from a live call this request.
     online: boolean
     /**
@@ -65,6 +71,7 @@ export interface NodeStorage extends Storage {
 
 export interface StorageProxmox {
     name: string
+    type: string | null
     used: number
     free: number
     total: number

@@ -102,6 +102,22 @@ class Storage extends Model
     }
 
     /**
+     * The nodes outside this storage's cluster that keep backups in the same place on the same
+     * backup server. They need a namespace each: a backup there goes by its VMID and time alone.
+     *
+     * @return Builder<Node>
+     */
+    public function nodesOnSameTarget(): Builder
+    {
+        return Node::query()
+            ->whereHas('storages', fn (Builder $storages) => $storages
+                ->whereNotNull('pbs_target')
+                ->where('pbs_target', $this->pbs_target)
+                ->whereKeyNot($this->id))
+            ->orderBy('display_name');
+    }
+
+    /**
      * @return BelongsTo<Cluster, $this>
      */
     public function cluster(): BelongsTo

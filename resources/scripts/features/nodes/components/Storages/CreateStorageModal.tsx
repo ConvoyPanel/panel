@@ -20,6 +20,7 @@ import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
+import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { CardContent } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
@@ -125,6 +126,9 @@ const CreateStorageModal = () => {
         storage => !registered?.some(existing => existing.name === storage.name)
     )
 
+    const isBackupServer =
+        candidates.find(candidate => candidate.name === picked)?.type === 'pbs'
+
     const form = useForm({
         resolver: zodResolver(registerStorageSchema),
         defaultValues: {
@@ -153,7 +157,7 @@ const CreateStorageModal = () => {
                 // one Proxmox reports cannot drift apart.
                 size: storage.total,
                 reservedBytes: reservedBytes
-                    ? reservedBytes * 1024 * 1024
+                    ? Math.round(reservedBytes * 1024 ** 3)
                     : null,
                 // Content types are not sent: the panel reads them off the node
                 // by name, so the browser cannot hand it a different answer than
@@ -275,6 +279,20 @@ const CreateStorageModal = () => {
 
                             {picked && (
                                 <FieldGroup>
+                                    {isBackupServer && (
+                                        <Alert>
+                                            <AlertDescription>
+                                                <Trans>
+                                                    Give each node or cluster
+                                                    that uses this backup server
+                                                    its own namespace. If the
+                                                    backups are encrypted, keep
+                                                    a copy of the key: without
+                                                    it they can’t be restored.
+                                                </Trans>
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
                                     <InputForm
                                         name={'displayName'}
                                         label={t`Display name`}
@@ -288,7 +306,7 @@ const CreateStorageModal = () => {
                                         <LimitField
                                             name={'reservedBytes'}
                                             label={t`Reserved headroom`}
-                                            suffix={'MiB'}
+                                            suffix={'GiB'}
                                             offLabel={t`None`}
                                             offValue={null}
                                             min={0}

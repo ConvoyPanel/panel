@@ -46,6 +46,20 @@ class StorageEloquentData extends Data
          * @var array<int, array{id: int, name: string}>
          */
         public array $sharedWith,
+        /**
+         * The nodes whose Proxmox can't read it, the one it is viewed from included.
+         *
+         * @var array<int, array{id: int, name: string}>
+         */
+        public array $offlineOn,
+        /**
+         * Nodes outside its cluster that keep backups in the same namespace of a backup server.
+         *
+         * @var array<int, string>
+         */
+        public array $sameDatastoreOn,
+        /** Which backups Proxmox keeps on it by a rule of its own, such as `keep-last=3`. */
+        public ?string $retention,
         // What Proxmox says this storage is, recorded by the poll. Null until a
         // node has reported it at least once.
         public ?string $pveType,
@@ -158,6 +172,17 @@ class StorageEloquentData extends Data
                     ->values()
                     ->all()
                 : [],
+            offlineOn: $storage->relationLoaded('nodes') || $viewedFrom !== null
+                ? $storage->nodes
+                    ->filter(fn (Node $node) => $node->pivot->offline_since !== null)
+                    ->map(fn (Node $node) => ['id' => $node->id, 'name' => $node->display_name ?? $node->name])
+                    ->values()
+                    ->all()
+                : [],
+            sameDatastoreOn: $storage->pbs_target === null
+                ? []
+                : $storage->nodesOnSameTarget()->pluck('display_name')->all(),
+            retention: $storage->pve_retention,
             pveType: $storage->pve_type,
             isPveShared: $storage->is_pve_shared,
             pveContent: $storage->pve_content,

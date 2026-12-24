@@ -15,6 +15,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\StorageToNode;
+use App\Services\Backups\BackupStorageConfigService;
 use App\Services\Nodes\ClusterIdentityService;
 use App\Services\Nodes\LiveStorageService;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
@@ -30,6 +31,7 @@ class StorageController extends Controller
         private ProxmoxStorageClient $client,
         private LiveStorageService $liveStorage,
         private ClusterIdentityService $clusterIdentity,
+        private BackupStorageConfigService $backupStorageConfig,
         private ConnectionInterface $connection,
     ) {}
 
@@ -90,6 +92,7 @@ class StorageController extends Controller
                     // is read off it, so there is one place for the answer to
                     // live and no way for a projection of it to drift.
                     'pve_content' => $reported?->content,
+                    'pve_type' => $reported?->type,
                 ],
             );
 
@@ -106,6 +109,10 @@ class StorageController extends Controller
 
             return $storage;
         });
+
+        if ($storage->pve_type === 'pbs') {
+            $this->backupStorageConfig->record($storage);
+        }
 
         Audit::record(
             AuditEvent::ADMIN_NODE_STORAGE_CREATED,

@@ -1,10 +1,12 @@
 import {
+    StorageOffline,
     StorageType,
     formatBytes,
     storageTitle,
 } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import StorageConsumerTable from '@/features/nodes/components/Storages/StorageConsumerTable.tsx'
 import {
+    STORAGE_REFRESH,
     type StorageConsumer,
     deleteBackup,
     storageConsumersQuery,
@@ -24,6 +26,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Fragment, ReactNode, useState } from 'react'
 
+import { Alert, AlertDescription } from '@/components/ui/Alert'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import {
     Card,
@@ -60,6 +63,7 @@ const IdentityLine = ({ storage }: { storage: NodeStorage }) => (
             </>
         )}
         <StorageType storage={storage} />
+        <StorageOffline storage={storage} />
         {storage.sharedWith.map(node => (
             <Fragment key={node.id}>
                 <Dot />
@@ -234,6 +238,42 @@ const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
     )
 }
 
+/** What Proxmox does to the backups on the storage that Convoy can't stop. */
+const BackupNotices = ({ storage }: { storage: NodeStorage }) => {
+    const { i18n } = useLingui()
+    const nodes = new Intl.ListFormat(i18n.locale).format(
+        storage.sameDatastoreOn.map(isolate)
+    )
+    const rule = storage.retention
+
+    return (
+        <>
+            {storage.sameDatastoreOn.length > 0 && (
+                <Alert variant={'destructive'}>
+                    <AlertDescription>
+                        <Trans>
+                            {nodes} uses the same namespace on this backup
+                            server. Give each node or cluster its own.
+                            Otherwise the backups of servers with the same VMID
+                            end up in one group and are pruned together.
+                        </Trans>
+                    </AlertDescription>
+                </Alert>
+            )}
+            {rule && storage.storesBackups && (
+                <Alert>
+                    <AlertDescription>
+                        <Trans>
+                            Proxmox deletes older backups on this storage by its
+                            own rule ({rule}). Locked backups are kept.
+                        </Trans>
+                    </AlertDescription>
+                </Alert>
+            )}
+        </>
+    )
+}
+
 /**
  * One storage, and what is filling it: a page rather than a dialog, because
  * the lists hold things an operator may delete, and a confirmation inside an
@@ -250,7 +290,10 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
 
     // The inventory is small and already cached by the list this page is
     // reached from, so it doubles as the lookup.
-    const { data: storages } = useQuery(storageInventoryQuery)
+    const { data: storages } = useQuery({
+        ...storageInventoryQuery,
+        refetchInterval: STORAGE_REFRESH,
+    })
     const storage = storages?.find(row => row.id === storageId)
 
     // "Storage > local-lvm", the name the heading uses.
@@ -304,6 +347,8 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
                 </Heading>
                 {storage && <IdentityLine storage={storage} />}
             </div>
+
+            {storage && <BackupNotices storage={storage} />}
 
             {storage ? (
                 <CapacityCard storage={storage} />

@@ -1,5 +1,8 @@
 import StorageInventory from '@/features/nodes/components/Storages/StorageInventory.tsx'
-import { storageInventoryQuery } from '@/features/nodes/storages/api.ts'
+import {
+    STORAGE_REFRESH,
+    storageInventoryQuery,
+} from '@/features/nodes/storages/api.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -19,7 +22,10 @@ const StorageInventoryPage = () => {
         isLoading,
         isError,
         refetch,
-    } = useQuery(storageInventoryQuery)
+    } = useQuery({
+        ...storageInventoryQuery,
+        refetchInterval: STORAGE_REFRESH,
+    })
 
     // No storage on any node: the empty state is the page (Empty board).
     // Storage is added on a node, so the next step names where.

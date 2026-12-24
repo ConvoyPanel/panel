@@ -20,7 +20,7 @@ class CheckBackupArchivesCommand extends Command
 
     public function handle(): int
     {
-        Storage::query()->whereHas('backups')->each(
+        Storage::query()->whereHas('backups')->orWhere('pve_type', 'pbs')->each(
             fn (Storage $storage) => CheckBackupArchivesJob::dispatch($storage->id),
         );
 

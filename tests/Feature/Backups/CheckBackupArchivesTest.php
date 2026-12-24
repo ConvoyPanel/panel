@@ -4,6 +4,7 @@ use App\Jobs\Backup\CheckBackupArchivesJob;
 use App\Models\Backup;
 use App\Models\Node;
 use App\Models\Storage;
+use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -102,7 +103,7 @@ it('asks one node about a shared storage', function () {
 
     checkArchives([$this->node->name => [['name' => 'vm/100/2026-12-17T03:00:05Z']], 'other' => 'not asked']);
 
-    Http::assertSentCount(1);
+    expect(Http::recorded(fn (Request $request) => str_contains($request->url(), 'content=backup')))->toHaveCount(1);
 });
 
 it('names a backup from before archive names were read', function () {
@@ -145,4 +146,36 @@ it('checks every storage with backups, each in its own job', function () {
     $this->artisan('backups:check-archives')->assertSuccessful();
 
     Queue::assertPushed(CheckBackupArchivesJob::class, 1);
+});
+
+it('records which backup server a storage points to, and that Proxmox deletes backups on it', function () {
+    $definition = ['storage' => 'pbs', 'type' => 'pbs', 'server' => 'PBS.example.com', 'datastore' => 'main', 'prune-backups' => 'keep-last=3'];
+    Http::fake([
+        '*/api2/json/storage/pbs' => function () use (&$definition) {
+            return Http::response(['data' => $definition]);
+        },
+        '*/content?content=backup*' => Http::response(['data' => []]),
+    ]);
+    $check = fn (Storage $storage) => app()->call([new CheckBackupArchivesJob($storage->id), 'handle']);
+
+    // A node on its own that was given the same namespace.
+    [, $other] = createServerModel();
+    $theirs = Storage::factory()->create(['name' => 'pbs', 'pve_type' => 'pbs', 'pve_content' => 'backup']);
+    $other->storages()->attach($theirs);
+    $check($this->storage);
+    $check($theirs);
+
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]));
+    $row = fn (Storage $storage) => collect($this->getJson('/api/admin/storages')->json('data'))->firstWhere('id', $storage->id);
+
+    expect($this->storage->fresh()->pbs_target)->toBe('pbs.example.com:8007/main')
+        ->and($row($this->storage))
+        ->sameDatastoreOn->toBe([$other->display_name])
+        ->retention->toBe('keep-last=3');
+
+    $definition = [...$definition, 'namespace' => 'node-2', 'prune-backups' => 'keep-all=1'];
+    $check($theirs);
+
+    expect($row($this->storage)['sameDatastoreOn'])->toBe([])
+        ->and($row($theirs)['retention'])->toBeNull();
 });

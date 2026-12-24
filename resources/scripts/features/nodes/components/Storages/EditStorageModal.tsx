@@ -1,3 +1,4 @@
+import { formatBytes } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import useStoragesModalStore from '@/features/nodes/hooks/use-storages-modal-store.ts'
 import {
     storageQueries,
@@ -17,7 +18,7 @@ import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
 import { CardContent } from '@/components/ui/Card'
-import { FieldGroup } from '@/components/ui/Field'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, LimitField, SwitchRow } from '@/components/ui/Forms'
 import {
@@ -30,6 +31,12 @@ import {
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
+
+const GIB = 1024 ** 3
+
+/** Bytes as the form's GiB, to about a mebibyte. */
+const toGib = (bytes: number) =>
+    (Math.round((bytes / GIB) * 1000) / 1000).toString()
 
 /**
  * Editing a registered storage.
@@ -50,6 +57,9 @@ const EditStorageModal = () => {
         data: storage,
         close,
     } = useModal(useStoragesModalStore, 'edit')
+
+    // Asked for only until Proxmox has said how large the storage is.
+    const reportedSize = storage?.physicalTotal
 
     const form = useForm({
         resolver: zodResolver(storageSchema),
@@ -72,10 +82,10 @@ const EditStorageModal = () => {
             displayName: storage.displayName ?? '',
             description: storage.description ?? '',
             name: storage.name,
-            size: (storage.size / 1024 / 1024).toString(),
+            size: toGib(storage.size),
             reservedBytes:
                 storage.reservedBytes != null
-                    ? (storage.reservedBytes / 1024 / 1024).toString()
+                    ? toGib(storage.reservedBytes)
                     : null,
             overallocate:
                 storage.overallocate != null
@@ -97,9 +107,9 @@ const EditStorageModal = () => {
                 Number(nodeId),
                 storage.id,
                 {
-                    size: size * 1024 * 1024,
+                    size: reportedSize ? storage.size : Math.round(size * GIB),
                     reservedBytes: reservedBytes
-                        ? reservedBytes * 1024 * 1024
+                        ? Math.round(reservedBytes * GIB)
                         : null,
                     ...data,
                 }
@@ -156,18 +166,34 @@ const EditStorageModal = () => {
                                         label={t`Proxmox ID`}
                                         autoComplete={'off'}
                                     />
-                                    <InputForm
-                                        name={'size'}
-                                        label={t`Size`}
-                                        type={'number'}
-                                        suffix={'MiB'}
-                                    />
+                                    {reportedSize ? (
+                                        <Field>
+                                            <FieldLabel>
+                                                <Trans>Size</Trans>
+                                            </FieldLabel>
+                                            <p
+                                                className={
+                                                    'flex h-[34px] items-center tabular-nums'
+                                                }
+                                            >
+                                                {formatBytes(reportedSize)}
+                                            </p>
+                                        </Field>
+                                    ) : (
+                                        <InputForm
+                                            name={'size'}
+                                            label={t`Size`}
+                                            type={'number'}
+                                            step={'any'}
+                                            suffix={'GiB'}
+                                        />
+                                    )}
                                 </div>
                                 <CardContent variant={'flush'}>
                                     <LimitField
                                         name={'reservedBytes'}
                                         label={t`Reserved headroom`}
-                                        suffix={'MiB'}
+                                        suffix={'GiB'}
                                         offLabel={t`None`}
                                         offValue={null}
                                         min={0}

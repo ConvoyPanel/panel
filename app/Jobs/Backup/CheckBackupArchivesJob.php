@@ -4,6 +4,7 @@ namespace App\Jobs\Backup;
 
 use App\Models\Storage;
 use App\Services\Backups\BackupArchiveCheckService;
+use App\Services\Backups\BackupStorageConfigService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -23,11 +24,12 @@ class CheckBackupArchivesJob implements ShouldQueue
 
     public function __construct(protected int $storageId) {}
 
-    public function handle(BackupArchiveCheckService $service): void
+    public function handle(BackupArchiveCheckService $service, BackupStorageConfigService $config): void
     {
         $storage = Storage::find($this->storageId);
 
         if ($storage !== null) {
+            $config->record($storage);
             $service->check($storage);
         }
     }
