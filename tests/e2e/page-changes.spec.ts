@@ -297,6 +297,9 @@ test.describe('with motion', () => {
         await sort()
         await expect.poll(kinds).toEqual(['rows'])
 
+        // Rows that change while others still move swap without motion.
+        await expect(page.locator('html')).not.toHaveAttribute('data-vt')
+
         // The list answers a search with the same rows, so it takes a page.
         await page.getByRole('button', { name: 'Next' }).click()
         await expect.poll(kinds).toEqual(['rows', 'rows-fade'])
