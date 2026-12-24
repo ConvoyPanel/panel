@@ -1,7 +1,7 @@
 import { Page, expect, test } from '@playwright/test'
 
 import { api } from './support/api'
-import { LIMITS_SERVER, storageState, users } from './support/users'
+import { BUILD_NODE, LIMITS_SERVER, storageState, users } from './support/users'
 
 const open = async (page: Page, path: string) => {
     await page.goto(path)
@@ -61,6 +61,17 @@ test.describe('as staff', () => {
         await again.input.fill(users.guest)
         await again.option(new RegExp(users.guest)).click()
         await expect(page).toHaveURL(/\/admin\/users\/\d+$/)
+    })
+
+    test('finds a node by its name', async ({ page }) => {
+        const { input, option } = await open(page, '/admin')
+
+        await input.fill(BUILD_NODE)
+        await option(new RegExp(`^${BUILD_NODE}`)).click()
+        await expect(page).toHaveURL(/\/admin\/nodes\/\d+/)
+        await expect(
+            page.getByRole('heading', { name: BUILD_NODE })
+        ).toBeVisible()
     })
 })
 

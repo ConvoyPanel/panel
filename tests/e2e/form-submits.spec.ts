@@ -152,16 +152,10 @@ test('a refused setting shows the field error without a toast', async ({
 test('empty and overlong fields say so in the panel’s words', async ({
     page,
 }) => {
-    await page.route('**/api/admin/isos/uploads', route =>
-        route.fulfill({
-            json: {
-                path: `iso-${'a'.repeat(64)}.iso`,
-                sha256: 'a'.repeat(64),
-                size: 1024,
-                file_name: 'debian-12.iso',
-            },
-        })
-    )
+    // The start of an ISO 9660 disc: its volume descriptor is in the 17th sector.
+    const disc = Buffer.alloc(40_000)
+    disc.write('CD001', 32_769)
+
     await page.goto('/admin/isos')
     await page.getByRole('button', { name: 'Add ISO' }).click()
 
@@ -177,7 +171,7 @@ test('empty and overlong fields say so in the panel’s words', async ({
     await dialog.locator('input[type=file]').setInputFiles({
         name: 'debian-12.iso',
         mimeType: 'application/octet-stream',
-        buffer: Buffer.from('iso'),
+        buffer: disc,
     })
     await expect(dialog.getByLabel('File name')).toHaveValue('debian-12.iso')
     await expect(dialog.getByText('Required')).toHaveCount(0)

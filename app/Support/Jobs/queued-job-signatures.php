@@ -39,10 +39,10 @@ return [
         ['name' => 'upid', 'type' => '?string', 'optional' => true, 'promoted' => false, 'variadic' => false],
         ['name' => 'nodeId', 'type' => '?int', 'optional' => true, 'promoted' => false, 'variadic' => false],
     ],
+    'App\\Jobs\\Maintenance\\RecordWorkerRunJob' => [
+    ],
     'App\\Jobs\\Node\\CheckInAnchorJob' => [
         ['name' => 'installation', 'type' => 'App\\Models\\Node|App\\Models\\Relay', 'optional' => false, 'promoted' => true, 'variadic' => false],
-    ],
-    'App\\Jobs\\Maintenance\\RecordWorkerRunJob' => [
     ],
     'App\\Jobs\\Node\\CloseConsolesJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],

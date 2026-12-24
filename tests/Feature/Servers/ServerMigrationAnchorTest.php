@@ -123,7 +123,7 @@ beforeEach(function () {
         'storage_id' => $this->sourceStorage->id,
         'vmid' => 150,
         'disk' => 34359738368,
-        'smbios_uuid' => GUEST_UUID,
+        'smbios_uuid' => MIGRATED_GUEST_UUID,
     ]);
 
     $this->held = Address::factory()->for($this->block)->create([
@@ -138,12 +138,12 @@ beforeEach(function () {
 });
 
 /** The SMBIOS UUID that says a VM is the server's, on either node. */
-const GUEST_UUID = '8d5d6c0a-4b1f-4e0e-9a53-3b1f0f2b7c11';
+const MIGRATED_GUEST_UUID = '8d5d6c0a-4b1f-4e0e-9a53-3b1f0f2b7c11';
 
 /** A VM's config with the server's UUID in it. */
 function guestConfig(array $config): array
 {
-    return ['data' => ['smbios1' => 'uuid='.GUEST_UUID, ...$config]];
+    return ['data' => ['smbios1' => 'uuid='.MIGRATED_GUEST_UUID, ...$config]];
 }
 
 /** The agent columns an enrolled, online, migration-capable node carries. */
@@ -1458,7 +1458,7 @@ it("refuses a move when the destination couldn't download from the source", func
     fakeAnchorMigration(['*/health' => fn () => throw new ConnectionException('cURL error 60: SSL certificate problem: certificate has expired')]);
 
     $this->action->execute($this->server->fresh(), $this->target->fresh(), false);
-})->throws(MigrationRefusedException::class, "pve2 couldn't copy the server from pve1: pve1.example.com served a certificate Convoy doesn't trust");
+})->throws(MigrationRefusedException::class, "pve2 couldn't copy the server from pve1: pve1.example.com served a certificate that has expired");
 
 it('ejects a mounted ISO before the copy, and says so before that', function () {
     fakeAnchorMigration(['*/pending' => Http::response(['data' => [
