@@ -97,6 +97,7 @@ const RangeDialog = ({
                 {/* The dialog renders in a portal, but React still bubbles its
                     submit to the settings form around this card. */}
                 <form
+                    noValidate
                     onSubmit={e => {
                         e.stopPropagation()
                         void form.handleSubmit(submit as never)(e)

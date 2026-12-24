@@ -133,7 +133,10 @@ const EditStorageModal = () => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm

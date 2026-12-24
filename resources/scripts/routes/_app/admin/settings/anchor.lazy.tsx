@@ -78,6 +78,7 @@ const AnchorSettingsPage = () => {
             ) : (
                 <Form {...form}>
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(submit)}
                         className={'flex flex-col gap-5'}
                     >
@@ -90,6 +91,7 @@ const AnchorSettingsPage = () => {
                             <CardContent>
                                 <InputForm
                                     name={'panelUrl'}
+                                    technical
                                     label={t`Panel URL`}
                                     placeholder={'https://panel.example.com'}
                                     description={t`Leave blank to use the panel's own address.`}

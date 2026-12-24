@@ -97,12 +97,13 @@ const EditISOModal = ({ iso, onClose }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={t`Name`} />
                                 <InputForm
                                     name={'fileName'}
+                                    technical
                                     label={t`File name`}
                                     className={'font-mono'}
                                     description={t`Nodes keep the copy they have under this name. Change it when the file changes, so they fetch the new one.`}
@@ -110,12 +111,14 @@ const EditISOModal = ({ iso, onClose }: Props) => {
                                 {!iso?.isHosted && (
                                     <InputForm
                                         name={'url'}
+                                        technical
                                         label={'URL'}
                                         className={'font-mono'}
                                     />
                                 )}
                                 <InputForm
                                     name={'sha256'}
+                                    technical
                                     label={'SHA-256'}
                                     className={'font-mono'}
                                     placeholder={t`Not checked`}

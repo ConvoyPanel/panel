@@ -201,6 +201,7 @@ const AuthenticatorEnableDialog = ({ onEnabled }: Props) => {
 
                 <Form {...form}>
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(data => confirm(data.code))}
                     >
                         <ResponsiveDialogBody className={'space-y-4'}>

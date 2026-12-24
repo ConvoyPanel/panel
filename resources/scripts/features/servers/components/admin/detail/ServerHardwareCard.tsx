@@ -138,7 +138,7 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                 </CardContent>
             ) : (
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <CardContent className={'space-y-4'}>
                             <FormField
                                 control={form.control}

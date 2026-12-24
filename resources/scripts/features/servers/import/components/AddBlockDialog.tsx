@@ -134,7 +134,7 @@ const AddBlockForm = ({
 
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(submit)}>
+            <form noValidate onSubmit={form.handleSubmit(submit)}>
                 <ResponsiveDialogBody>
                     <FieldGroup>
                         <div className={'flex flex-col gap-2'}>
@@ -193,8 +193,16 @@ const AddBlockForm = ({
                         </div>
                         <InputForm name={'name'} label={t`Name`} />
                         <div className={'grid gap-4 sm:grid-cols-2'}>
-                            <InputForm name={'baseIp'} label={t`Base IP`} />
-                            <InputForm name={'gateway'} label={t`Gateway`} />
+                            <InputForm
+                                name={'baseIp'}
+                                technical
+                                label={t`Base IP`}
+                            />
+                            <InputForm
+                                name={'gateway'}
+                                technical
+                                label={t`Gateway`}
+                            />
                         </div>
                         <div className={'grid grid-cols-2 gap-4'}>
                             <InputForm

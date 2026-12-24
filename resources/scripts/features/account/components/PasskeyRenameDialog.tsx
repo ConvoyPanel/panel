@@ -78,7 +78,7 @@ const PasskeyRenameDialog = () => {
                 </ResponsiveDialogHeader>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <InputForm name={'name'} label={t`Name`} />
                         </ResponsiveDialogBody>

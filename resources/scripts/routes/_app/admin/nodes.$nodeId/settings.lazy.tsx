@@ -139,7 +139,7 @@ const NodeSettings = () => {
 
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(submit as any)}>
+            <form noValidate onSubmit={form.handleSubmit(submit as any)}>
                 {/* Capped so the fields keep a readable measure: AppLayout gives
                     the page up to 1600px, and a form stretched that far pulls
                     each label away from its own control. */}
@@ -187,6 +187,7 @@ const NodeSettings = () => {
                             <CardContent className={'border-t'}>
                                 <InputForm
                                     name={'nameservers'}
+                                    technical
                                     label={t`Nameservers`}
                                     placeholder={'1.1.1.1 1.0.0.1'}
                                     className={'font-mono'}

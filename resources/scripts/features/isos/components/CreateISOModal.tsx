@@ -135,7 +135,7 @@ const CreateISOModal = () => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
                                 name={'name'}
@@ -214,6 +214,7 @@ const CreateISOModal = () => {
 
                             <InputForm
                                 name={'fileName'}
+                                technical
                                 label={t`File name`}
                                 description={t`The name on each node.`}
                             />

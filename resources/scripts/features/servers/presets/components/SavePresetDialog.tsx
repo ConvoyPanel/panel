@@ -109,6 +109,7 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
                         DOM but not in React, so its submit would bubble into
                         that form's handler and create the server. */}
                     <form
+                        noValidate
                         onSubmit={event => {
                             event.stopPropagation()
                             void form.handleSubmit(submit)(event)

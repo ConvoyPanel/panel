@@ -109,7 +109,7 @@ const MoveAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <SelectForm

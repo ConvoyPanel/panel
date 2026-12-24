@@ -189,160 +189,165 @@ const UserFormDialog = ({ user, currentUserId, close, refresh }: Props) => {
 
     const password = form.watch('password')
 
-    // The account exists and the link has been minted.
-    if (invite) {
-        return (
+    return (
+        <>
+            <ResponsiveDialog
+                // The link takes over once the account exists.
+                open={user !== null && invite === null}
+                onOpenChange={open => !open && dismiss()}
+            >
+                <ResponsiveDialogContent>
+                    <ResponsiveDialogHeader>
+                        <ResponsiveDialogTitle>
+                            {current ? (
+                                <Trans>
+                                    Edit <bdi>{currentName}</bdi>
+                                </Trans>
+                            ) : (
+                                <Trans>Add user</Trans>
+                            )}
+                        </ResponsiveDialogTitle>
+                    </ResponsiveDialogHeader>
+                    <Form {...form}>
+                        <form
+                            noValidate
+                            onSubmit={form.handleSubmit(submit)}
+                            className={'contents'}
+                        >
+                            <ResponsiveDialogBody
+                                className={'flex flex-col gap-4'}
+                            >
+                                {/* Only on create: an existing account's owner has
+                                already been told how to sign in, and the warning
+                                belongs where the cost is incurred rather than on
+                                every visit to this dialog. */}
+                                {current === null && (
+                                    <MailNotConfiguredAlert>
+                                        {t`Nothing will be emailed to this account.`}
+                                    </MailNotConfiguredAlert>
+                                )}
+                                <InputForm
+                                    name={'name'}
+                                    label={t`Name`}
+                                    autoComplete={'off'}
+                                />
+                                <InputForm
+                                    name={'email'}
+                                    label={t`Email`}
+                                    type={'email'}
+                                    autoComplete={'off'}
+                                />
+                                <InputForm
+                                    name={'externalId'}
+                                    technical
+                                    label={t`External ID`}
+                                    autoComplete={'off'}
+                                />
+                                <InputForm
+                                    name={'password'}
+                                    label={t`Password`}
+                                    type={'password'}
+                                    autoComplete={'new-password'}
+                                    description={
+                                        current
+                                            ? cannotChangeOwnRole
+                                                ? t`Leave blank to keep the current password.`
+                                                : t`Leave blank to keep the current password. A new one signs the account out everywhere and deletes its API keys.`
+                                            : t`Leave blank to send an invite instead.`
+                                    }
+                                />
+                                {/* Only once there is something to grade: on an edit
+                                the field is usually left alone, and a column of
+                                red crosses under an empty box reads as a
+                                failure rather than as guidance. */}
+                                {password !== '' && (
+                                    <PasswordStrengthIndicator
+                                        password={password}
+                                    />
+                                )}
+                                <SelectForm
+                                    name={'adminRoleId'}
+                                    label={t`Admin role`}
+                                    items={roleItems}
+                                    disabled={cannotChangeOwnRole || isGuest}
+                                    description={
+                                        isGuest
+                                            ? t`A guest account can't administer the panel.`
+                                            : undefined
+                                    }
+                                />
+                                {current !== null && (
+                                    <SelectForm
+                                        name={'type'}
+                                        label={t`Account`}
+                                        items={[
+                                            {
+                                                value: 'standard',
+                                                label: t`Customer`,
+                                            },
+                                            { value: 'guest', label: t`Guest` },
+                                        ]}
+                                        description={t`A guest only reaches servers shared with it and can't own one.`}
+                                    />
+                                )}
+                                {cannotChangeOwnRole && (
+                                    <Alert variant={'warning'}>
+                                        <AlertDescription>
+                                            <Trans>
+                                                You can't change the role of the
+                                                account you're signed in as.
+                                                Another administrator can do it
+                                                for you.
+                                            </Trans>
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
+                            </ResponsiveDialogBody>
+                            <ResponsiveDialogFooter>
+                                <ResponsiveDialogClose
+                                    render={
+                                        <Button
+                                            variant={'ghost'}
+                                            type={'button'}
+                                        >
+                                            <Trans>Cancel</Trans>
+                                        </Button>
+                                    }
+                                />
+                                <FormButton>
+                                    {current ? t`Save` : t`Add user`}
+                                </FormButton>
+                            </ResponsiveDialogFooter>
+                        </form>
+                    </Form>
+
+                    {/* Nested inside the form's popup so Base UI stacks it, and
+                    the identity prompt in turn stacks on top of it. A failed
+                    save reports into the form, so this closes either way. */}
+                    <ConfirmWithAuthDialog
+                        subject={grant}
+                        onClose={() => setGrant(null)}
+                        title={({
+                            data: { name: userName },
+                            role: { name: roleName },
+                        }) => (
+                            <Trans>
+                                Assign <bdi>{roleName}</bdi> to{' '}
+                                <bdi>{userName}</bdi>?
+                            </Trans>
+                        )}
+                        description={({ role }) => describeRole(role)}
+                        confirmText={t`Assign role`}
+                        onConfirm={({ data }) => persist(data)}
+                    />
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
             <InviteLinkDialog
                 invite={invite}
                 title={t`Account created`}
                 onClose={dismiss}
             />
-        )
-    }
-
-    return (
-        <ResponsiveDialog
-            open={user !== null}
-            onOpenChange={open => !open && dismiss()}
-        >
-            <ResponsiveDialogContent>
-                <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>
-                        {current ? (
-                            <Trans>
-                                Edit <bdi>{currentName}</bdi>
-                            </Trans>
-                        ) : (
-                            <Trans>Add user</Trans>
-                        )}
-                    </ResponsiveDialogTitle>
-                </ResponsiveDialogHeader>
-                <Form {...form}>
-                    <form
-                        onSubmit={form.handleSubmit(submit)}
-                        className={'contents'}
-                    >
-                        <ResponsiveDialogBody className={'flex flex-col gap-4'}>
-                            {/* Only on create: an existing account's owner has
-                                already been told how to sign in, and the warning
-                                belongs where the cost is incurred rather than on
-                                every visit to this dialog. */}
-                            {current === null && (
-                                <MailNotConfiguredAlert>
-                                    {t`Nothing will be emailed to this account.`}
-                                </MailNotConfiguredAlert>
-                            )}
-                            <InputForm
-                                name={'name'}
-                                label={t`Name`}
-                                autoComplete={'off'}
-                            />
-                            <InputForm
-                                name={'email'}
-                                label={t`Email`}
-                                type={'email'}
-                                autoComplete={'off'}
-                            />
-                            <InputForm
-                                name={'externalId'}
-                                label={t`External ID`}
-                                autoComplete={'off'}
-                            />
-                            <InputForm
-                                name={'password'}
-                                label={t`Password`}
-                                type={'password'}
-                                autoComplete={'new-password'}
-                                description={
-                                    current
-                                        ? cannotChangeOwnRole
-                                            ? t`Leave blank to keep the current password.`
-                                            : t`Leave blank to keep the current password. A new one signs the account out everywhere and deletes its API keys.`
-                                        : t`Leave blank to send an invite instead.`
-                                }
-                            />
-                            {/* Only once there is something to grade: on an edit
-                                the field is usually left alone, and a column of
-                                red crosses under an empty box reads as a
-                                failure rather than as guidance. */}
-                            {password !== '' && (
-                                <PasswordStrengthIndicator
-                                    password={password}
-                                />
-                            )}
-                            <SelectForm
-                                name={'adminRoleId'}
-                                label={t`Admin role`}
-                                items={roleItems}
-                                disabled={cannotChangeOwnRole || isGuest}
-                                description={
-                                    isGuest
-                                        ? t`A guest account can't administer the panel.`
-                                        : undefined
-                                }
-                            />
-                            {current !== null && (
-                                <SelectForm
-                                    name={'type'}
-                                    label={t`Account`}
-                                    items={[
-                                        {
-                                            value: 'standard',
-                                            label: t`Customer`,
-                                        },
-                                        { value: 'guest', label: t`Guest` },
-                                    ]}
-                                    description={t`A guest only reaches servers shared with it and can't own one.`}
-                                />
-                            )}
-                            {cannotChangeOwnRole && (
-                                <Alert variant={'warning'}>
-                                    <AlertDescription>
-                                        <Trans>
-                                            You can't change the role of the
-                                            account you're signed in as. Another
-                                            administrator can do it for you.
-                                        </Trans>
-                                    </AlertDescription>
-                                </Alert>
-                            )}
-                        </ResponsiveDialogBody>
-                        <ResponsiveDialogFooter>
-                            <ResponsiveDialogClose
-                                render={
-                                    <Button variant={'ghost'} type={'button'}>
-                                        <Trans>Cancel</Trans>
-                                    </Button>
-                                }
-                            />
-                            <FormButton>
-                                {current ? t`Save` : t`Add user`}
-                            </FormButton>
-                        </ResponsiveDialogFooter>
-                    </form>
-                </Form>
-
-                {/* Nested inside the form's popup so Base UI stacks it, and
-                    the identity prompt in turn stacks on top of it. A failed
-                    save reports into the form, so this closes either way. */}
-                <ConfirmWithAuthDialog
-                    subject={grant}
-                    onClose={() => setGrant(null)}
-                    title={({
-                        data: { name: userName },
-                        role: { name: roleName },
-                    }) => (
-                        <Trans>
-                            Assign <bdi>{roleName}</bdi> to{' '}
-                            <bdi>{userName}</bdi>?
-                        </Trans>
-                    )}
-                    description={({ role }) => describeRole(role)}
-                    confirmText={t`Assign role`}
-                    onConfirm={({ data }) => persist(data)}
-                />
-            </ResponsiveDialogContent>
-        </ResponsiveDialog>
+        </>
     )
 }
 

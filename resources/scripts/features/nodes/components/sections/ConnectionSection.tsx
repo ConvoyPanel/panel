@@ -57,6 +57,7 @@ const ConnectionSection = ({
                     <div className={'grid grid-cols-1 gap-3 @2xl:grid-cols-2'}>
                         <InputForm
                             name={'fqdn'}
+                            technical
                             label={'FQDN'}
                             placeholder={'pve.example.com'}
                             description={
@@ -67,6 +68,7 @@ const ConnectionSection = ({
                         />
                         <InputForm
                             name={'name'}
+                            technical
                             label={t`Node name`}
                             labelAction={
                                 <HintPopover>

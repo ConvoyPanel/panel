@@ -15,7 +15,7 @@ import { HTMLAttributes, forwardRef } from 'react'
  * stretches every tray to the tallest, and `CardContent` (`flex-1`) takes the
  * extra height instead of leaving it dead under the card.
  *
- * A `<form>` straight inside the tray (one that wraps a CardContent and its
+ * A `<form noValidate >` straight inside the tray (one that wraps a CardContent and its
  * CardFooter) is laid out as if it were not there (`display: contents`), so
  * its parts keep the tray's gap.
 

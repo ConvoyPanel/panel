@@ -149,7 +149,10 @@ const ShareServerDialog = ({ server }: Props) => {
                             </ResponsiveDialogTitle>
                         </ResponsiveDialogHeader>
                         <Form {...form}>
-                            <form onSubmit={form.handleSubmit(onSubmit)}>
+                            <form
+                                noValidate
+                                onSubmit={form.handleSubmit(onSubmit)}
+                            >
                                 <ResponsiveDialogBody
                                     className={'flex flex-col gap-5'}
                                 >

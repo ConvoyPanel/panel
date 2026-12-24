@@ -65,11 +65,13 @@ const DetailsStep = ({ preview }: { preview: ImportPreview }) => {
                     <div className={'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
                         <InputForm
                             name={'name'}
+                            technical
                             label={t`Name`}
                             autoComplete={'off'}
                         />
                         <InputForm
                             name={'hostname'}
+                            technical
                             label={t`Hostname`}
                             autoComplete={'off'}
                         />

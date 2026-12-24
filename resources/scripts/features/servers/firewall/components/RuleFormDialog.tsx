@@ -198,7 +198,7 @@ const RuleFormDialog = ({
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)}>
+                    <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
                         {/* Capped at every width, not just `max-sm:`.
                             DialogContent is `fixed -translate-y-1/2`, so an
                             uncapped body grew the popup past the viewport and
@@ -272,6 +272,7 @@ const RuleFormDialog = ({
                                             />
                                             <InputForm
                                                 name={'destinationPort'}
+                                                technical
                                                 label={t`Port`}
                                                 placeholder={t`443 or 80:85`}
                                             />
@@ -351,6 +352,7 @@ const RuleFormDialog = ({
                                                 {isOutbound ? (
                                                     <InputForm
                                                         name={'sourceAddress'}
+                                                        technical
                                                         label={t`Source`}
                                                         placeholder={t`Any`}
                                                     />
@@ -366,6 +368,7 @@ const RuleFormDialog = ({
 
                                                 <InputForm
                                                     name={'sourcePort'}
+                                                    technical
                                                     label={t`Source port`}
                                                     placeholder={t`Any`}
                                                 />
@@ -375,6 +378,7 @@ const RuleFormDialog = ({
                                                 {isIcmp && (
                                                     <InputForm
                                                         name={'icmpType'}
+                                                        technical
                                                         label={t`ICMP type`}
                                                         placeholder={
                                                             'echo-request'
@@ -383,6 +387,7 @@ const RuleFormDialog = ({
                                                 )}
                                                 <InputForm
                                                     name={'interface'}
+                                                    technical
                                                     label={t`Network interface`}
                                                     placeholder={t`All interfaces`}
                                                     description={t`Restrict to one device, e.g. net0.`}

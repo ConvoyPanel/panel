@@ -195,7 +195,7 @@ const GuestStep = ({
                     </CardTitle>
                     <CardAction>
                         <SearchInput
-                            className={'w-[220px]'}
+                            className={'h-7 w-[180px] max-sm:w-[150px]'}
                             placeholder={t`Search guests`}
                             value={query}
                             onChange={event => setQuery(event.target.value)}

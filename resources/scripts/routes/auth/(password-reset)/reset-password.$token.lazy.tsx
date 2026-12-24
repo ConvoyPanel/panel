@@ -109,7 +109,7 @@ const ResetPassword = () => {
                 <CardDescription>{email}</CardDescription>
             </CardHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     {/* Hidden email field so password managers save the new
                         password under the right account. */}
                     <input

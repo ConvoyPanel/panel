@@ -85,12 +85,14 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(submit)}
                         className={'contents'}
                     >
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
                                 name={'name'}
+                                technical
                                 label={t`Name`}
                                 autoComplete={'off'}
                                 data-1p-ignore
@@ -100,6 +102,7 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
                             />
                             <InputForm
                                 name={'hostname'}
+                                technical
                                 label={t`Hostname`}
                                 autoComplete={'off'}
                                 description={t`A new hostname applies inside the server the next time it restarts.`}

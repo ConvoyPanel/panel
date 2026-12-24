@@ -161,6 +161,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                         </ResponsiveDialogHeader>
                         <Form {...form}>
                             <form
+                                noValidate
                                 onSubmit={form.handleSubmit(submit)}
                                 className={'contents'}
                             >
@@ -169,6 +170,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                 >
                                     <InputForm
                                         name={'url'}
+                                        technical
                                         label={t`URL`}
                                         type={'url'}
                                         autoComplete={'off'}

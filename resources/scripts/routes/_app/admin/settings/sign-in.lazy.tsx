@@ -124,6 +124,7 @@ const ProviderCard = ({
                             <>
                                 <InputForm
                                     name={'oidcBaseUrl'}
+                                    technical
                                     label={t`Issuer URL`}
                                     placeholder={
                                         'https://sso.example.com/realms/main'
@@ -132,6 +133,7 @@ const ProviderCard = ({
                                 />
                                 <InputForm
                                     name={'oidcScopes'}
+                                    technical
                                     label={t`Scopes`}
                                     placeholder={'profile,email'}
                                     description={t`Separated by commas. openid is always asked for.`}
@@ -143,14 +145,17 @@ const ProviderCard = ({
                                 >
                                     <InputForm
                                         name={'oidcAuthUrl'}
+                                        technical
                                         label={t`Authorization endpoint`}
                                     />
                                     <InputForm
                                         name={'oidcTokenUrl'}
+                                        technical
                                         label={t`Token endpoint`}
                                     />
                                     <InputForm
                                         name={'oidcUserinfoUrl'}
+                                        technical
                                         label={t`Userinfo endpoint`}
                                     />
                                 </div>
@@ -245,6 +250,7 @@ const SignInSettingsPage = () => {
             ) : (
                 <Form {...form}>
                     <form
+                        noValidate
                         className={'flex flex-col gap-5'}
                         onSubmit={form.handleSubmit(submit)}
                     >

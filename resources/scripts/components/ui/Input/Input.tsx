@@ -23,6 +23,8 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
     ({ className, type, ...props }, ref) => (
         <input
             type={type}
+            // The number pad: without it iOS opens the punctuation keyboard.
+            inputMode={type === 'number' ? 'numeric' : undefined}
             data-slot={'input'}
             className={cn(
                 fieldSurface,

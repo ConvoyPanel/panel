@@ -97,7 +97,10 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
                     )}
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as never)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as never)}
+                    >
                         <ResponsiveDialogBody>
                             <InputForm
                                 name={'size'}

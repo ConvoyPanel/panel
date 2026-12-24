@@ -115,7 +115,10 @@ const CreateNatNetworkModal = () => {
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm
@@ -127,6 +130,7 @@ const CreateNatNetworkModal = () => {
                                 />
                                 <InputForm
                                     name={'cidr'}
+                                    technical
                                     label={t`Network`}
                                     placeholder={'10.10.0.0/24'}
                                     autoComplete={'off'}

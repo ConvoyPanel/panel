@@ -82,10 +82,11 @@ const RelayForm = ({
 
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(submit)}>
+            <form noValidate onSubmit={form.handleSubmit(submit)}>
                 <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                     <InputForm
                         name={'name'}
+                        technical
                         label={t`Name`}
                         autoComplete={'off'}
                     />
@@ -93,6 +94,7 @@ const RelayForm = ({
                         its addresses follow the panel's own. */}
                     <InputForm
                         name={'publicUrl'}
+                        technical
                         label={t`Public URL`}
                         placeholder={'https://relay.example.com:2115'}
                         description={
@@ -106,6 +108,7 @@ const RelayForm = ({
                     {!relay?.bundled && (
                         <InputForm
                             name={'panelUrlOverride'}
+                            technical
                             label={t`Panel URL`}
                             placeholder={t`Same as the panel setting`}
                             description={t`Only needed when the relay reaches the panel at a different address.`}

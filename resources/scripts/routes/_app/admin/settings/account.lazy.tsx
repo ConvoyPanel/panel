@@ -94,6 +94,7 @@ const AccountSettingsPage = () => {
                     {/* One form across both trays: a single save, on the page
                         under them (Settings board). */}
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(submit)}
                         className={'flex flex-col gap-5'}
                     >

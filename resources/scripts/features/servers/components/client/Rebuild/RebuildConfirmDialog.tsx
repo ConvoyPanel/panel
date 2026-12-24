@@ -5,6 +5,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { technicalInput } from '@/components/ui/Input/technical.ts'
 import { Label } from '@/components/ui/Label'
 import {
     ResponsiveDialog,
@@ -78,7 +79,7 @@ const RebuildConfirmDialog = ({
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
-                <form onSubmit={submit} className={'contents'}>
+                <form noValidate onSubmit={submit} className={'contents'}>
                     <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                         <ul
                             className={
@@ -126,6 +127,7 @@ const RebuildConfirmDialog = ({
                                 value={typedName}
                                 placeholder={serverName}
                                 autoComplete={'off'}
+                                {...technicalInput}
                                 onChange={e => setTypedName(e.target.value)}
                             />
                         </div>

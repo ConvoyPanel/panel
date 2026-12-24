@@ -140,12 +140,13 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                 </CardTitle>
             </CardHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     <CardContent
                         className={'grid grid-cols-1 gap-4 @md:grid-cols-2'}
                     >
                         <InputForm
                             name={'name'}
+                            technical
                             label={t`Name`}
                             autoComplete={'off'}
                             data-1p-ignore
@@ -155,12 +156,14 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                         />
                         <InputForm
                             name={'hostname'}
+                            technical
                             label={t`Hostname`}
                             autoComplete={'off'}
                         />
                         <UserPicker />
                         <InputForm
                             name={'externalId'}
+                            technical
                             label={t`External ID`}
                             autoComplete={'off'}
                         />

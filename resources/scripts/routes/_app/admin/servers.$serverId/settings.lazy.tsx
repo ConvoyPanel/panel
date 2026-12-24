@@ -197,7 +197,7 @@ const ServerBuildSettings = () => {
             <ServerHardwareCard server={server} />
 
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit as any)}>
+                <form noValidate onSubmit={form.handleSubmit(submit as any)}>
                     <div className={'grid grid-cols-1 gap-4 @xl:grid-cols-2'}>
                         <Card>
                             <CardHeader>

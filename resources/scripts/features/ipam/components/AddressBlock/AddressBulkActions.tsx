@@ -212,6 +212,7 @@ const AddressBulkActions = ({
             {free > 0 && (
                 // `display: contents`, so the field and its button wrap with the others.
                 <form
+                    noValidate
                     className={'contents'}
                     onSubmit={event => {
                         event.preventDefault()

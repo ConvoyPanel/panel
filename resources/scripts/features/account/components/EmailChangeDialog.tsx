@@ -71,6 +71,7 @@ const EmailChangeDialog = ({ trigger }: Props) => {
                     {/* The dialog renders in a portal, but React still bubbles
                         its submit to the profile form around the trigger. */}
                     <form
+                        noValidate
                         onSubmit={e => {
                             e.stopPropagation()
                             void form.handleSubmit(submit)(e)

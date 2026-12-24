@@ -94,6 +94,7 @@ const EditTokenNetworksModal = ({ token, onClose, mutate }: Props) => {
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(submit)}
                         className={'contents'}
                     >

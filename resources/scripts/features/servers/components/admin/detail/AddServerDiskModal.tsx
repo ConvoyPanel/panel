@@ -79,7 +79,10 @@ const AddServerDiskModal = ({
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as never)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as never)}
+                    >
                         <ResponsiveDialogBody className={'space-y-4'}>
                             <StoragePicker
                                 nodeId={nodeId}

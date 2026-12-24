@@ -111,7 +111,7 @@ const MoveServerDiskModal = ({
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <StoragePicker
                                 nodeId={nodeId}

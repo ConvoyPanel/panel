@@ -82,6 +82,7 @@ const CreateImageCard = ({ imageGroup, onClose }: Props) => {
     return (
         <Form {...form}>
             <form
+                noValidate
                 className={'flex flex-col gap-4 p-4'}
                 onSubmit={form.handleSubmit(submit as any)}
             >

@@ -218,7 +218,7 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
                     <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className='space-y-4'>
                             {!isPolicy && (
                                 // Password managers read "name" as a person's.

@@ -183,7 +183,7 @@ const Authenticator = () => {
                 </CardTitle>
             </CardHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     <CardContent className={'flex flex-col gap-5'}>
                         {type === 'code' ? (
                             <FormField
@@ -242,6 +242,7 @@ const Authenticator = () => {
                         ) : type === 'recovery' ? (
                             <InputForm
                                 name={'recoveryCode'}
+                                technical
                                 label={t`Recovery code`}
                                 autoComplete={'one-time-code'}
                                 autoFocus

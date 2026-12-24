@@ -115,7 +115,10 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={t`Name`} />
@@ -162,10 +165,12 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                 <div className={'grid gap-4 sm:grid-cols-2'}>
                                     <InputForm
                                         name={'baseIp'}
+                                        technical
                                         label={t`Base IP`}
                                     />
                                     <InputForm
                                         name={'gateway'}
+                                        technical
                                         label={t`Gateway`}
                                     />
                                 </div>
@@ -187,6 +192,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                 </div>
                                 <InputForm
                                     name={'macAddress'}
+                                    technical
                                     label={t`MAC address`}
                                 />
                             </FieldGroup>

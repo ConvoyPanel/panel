@@ -90,7 +90,10 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={t`Name`} />
@@ -100,6 +103,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                                 />
                                 <InputForm
                                     name={'nameservers'}
+                                    technical
                                     label={t`Nameservers`}
                                     placeholder={'1.1.1.1 1.0.0.1'}
                                     className={'font-mono'}

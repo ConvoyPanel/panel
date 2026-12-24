@@ -249,6 +249,7 @@ const RoleFormDialog = ({ target, close }: Props) => {
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(submit)}
                         className={'contents'}
                     >

@@ -71,7 +71,7 @@ const EditSubuserDialog = ({ server, subuser, close }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)}>
+                    <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
                         <ResponsiveDialogBody>
                             <PermissionPicker name={'permissions'} />
                         </ResponsiveDialogBody>

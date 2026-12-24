@@ -94,7 +94,10 @@ const AssignAddressModal = ({
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody>
                             {address === null ? (
                                 <Alert variant={'warning'}>
@@ -117,6 +120,7 @@ const AssignAddressModal = ({
                                     />
                                     <InputForm
                                         name={'address'}
+                                        technical
                                         label={t`Address`}
                                         autoComplete={'off'}
                                         autoCapitalize={'off'}

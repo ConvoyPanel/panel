@@ -76,6 +76,7 @@ const SSHKeyCreateDialog = ({ open, onOpenChange }: Props) => {
 
                 <Form {...form}>
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(data =>
                             // onError has shown the failure.
                             trigger(data).catch(() => {})

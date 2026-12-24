@@ -213,6 +213,7 @@ const EnrollNodePage = () => {
                     <Form {...form}>
                         <TagsForm
                             name={'tags'}
+                            aria-label={t`Tags`}
                             placeholder={'fra, nvme'}
                             suggestions={suggestions}
                             disabled={node !== undefined}
