@@ -2,7 +2,10 @@
 
 namespace App\Console\Commands\Server;
 
+use App\Jobs\Server\SyncServerRateLimitJob;
 use App\Models\Server;
+use App\Services\Servers\ServerBandwidthNotifier;
+use App\Support\Jobs\JobQueue;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Database\Query\Builder;
 
@@ -35,7 +38,7 @@ class ResetUsagesCommand extends Command
         // COALESCE(bandwidth_reset_day, day-of-created_at): the effective anchor.
         $anchor = 'COALESCE(bandwidth_reset_day, EXTRACT(DAY FROM created_at))';
 
-        $count = Server::query()
+        $due = Server::query()
             ->where(function (Builder $query) use ($anchor, $today, $daysInMonth) {
                 $query->whereRaw("{$anchor} = ?", [$today]);
 
@@ -44,8 +47,19 @@ class ResetUsagesCommand extends Command
                 if ($today === $daysInMonth) {
                     $query->orWhereRaw("{$anchor} > ?", [$daysInMonth]);
                 }
-            })
-            ->update(['bandwidth_usage' => 0]);
+            });
+
+        // Back to full speed now rather than at the next scheduled sync.
+        $slowed = (clone $due)->where('bandwidth_level', ServerBandwidthNotifier::REACHED)->get();
+
+        $count = $due->update([
+            'bandwidth_usage' => 0,
+            'bandwidth_level' => 0,
+            'bandwidth_emailed_level' => 0,
+        ]);
+
+        $slowed->filter(fn (Server $server) => $server->hasGuest())
+            ->each(fn (Server $server) => SyncServerRateLimitJob::dispatch($server)->onQueue(JobQueue::SYNC));
 
         $this->info("Reset bandwidth usage for {$count} server(s).");
     }

@@ -53,6 +53,8 @@ use Illuminate\Support\Str;
  * @property int $backup_count_limit
  * @property int $backup_size_limit
  * @property int $bandwidth_limit
+ * @property int $bandwidth_level The step its usage was in when last recorded: 0, 80 or 100. See ServerBandwidthNotifier.
+ * @property int $bandwidth_emailed_level The highest step its owner was emailed about this month.
  * @property ?int $speed_limit
  * @property ?OveragePenaltyData $overage_penalty
  * @property ?int $bandwidth_reset_day
@@ -85,6 +87,8 @@ class Server extends Model
     /** The column default, so a server made in this request reads it before a refresh. */
     protected $attributes = [
         'is_suspended_with_owner' => false,
+        'bandwidth_level' => 0,
+        'bandwidth_emailed_level' => 0,
         'tags' => '[]',
         'proxmox_tags' => '[]',
         'proxmox_tags_pending' => false,
@@ -140,6 +144,8 @@ class Server extends Model
             'disk' => 'integer',
             'bandwidth_usage' => 'integer',
             'bandwidth_limit' => 'integer',
+            'bandwidth_level' => 'integer',
+            'bandwidth_emailed_level' => 'integer',
             'backup_size_limit' => 'integer',
             'speed_limit' => 'integer',
             'overage_penalty' => OveragePenaltyCast::class,
@@ -451,6 +457,19 @@ class Server extends Model
     public function bandwidthResetDay(): int
     {
         return $this->bandwidth_reset_day ?? $this->created_at->day;
+    }
+
+    /**
+     * When the count starts over: the start of the next reset day, or of the month's last day when
+     * the month has no such day. ResetUsagesCommand goes by the same days.
+     */
+    public function bandwidthResetsAt(): CarbonImmutable
+    {
+        $today = CarbonImmutable::today();
+        $resetIn = fn (CarbonImmutable $month) => $month->setDay(min($this->bandwidthResetDay(), $month->daysInMonth));
+        $thisMonth = $resetIn($today->startOfMonth());
+
+        return $thisMonth->isAfter($today) ? $thisMonth : $resetIn($today->startOfMonth()->addMonth());
     }
 
     public function isInstalled(): bool

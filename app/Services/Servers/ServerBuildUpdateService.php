@@ -37,6 +37,7 @@ class ServerBuildUpdateService
         private ConnectionInterface $connection,
         private ServerNetworkService $networkService,
         private VmSyncService $vmSync,
+        private ServerBandwidthNotifier $bandwidth,
     ) {}
 
     /**
@@ -79,6 +80,10 @@ class ServerBuildUpdateService
             // Otherwise a new speed limit or quota only counts from the next scheduled sync.
             if ($server->hasGuest() && array_intersect($changed, self::RATE_ATTRIBUTES) !== []) {
                 SyncServerRateLimitJob::dispatch($server)->afterCommit();
+            }
+
+            if (array_intersect($changed, ['bandwidth_limit', 'bandwidth_usage']) !== []) {
+                $this->bandwidth->check($server);
             }
 
             return $changed;

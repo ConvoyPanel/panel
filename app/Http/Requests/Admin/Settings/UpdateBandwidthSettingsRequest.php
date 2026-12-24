@@ -16,6 +16,8 @@ class UpdateBandwidthSettingsRequest extends BaseApiRequest
             // A rate is only meaningful for a throttle; `disconnect` keeps the
             // stored rate untouched so toggling back doesn't lose it.
             'overage_penalty.rate' => 'required_if:overage_penalty.action,throttle|integer|min:1',
+            // Left out, it stays as it is.
+            'send_usage_emails' => 'sometimes|boolean',
         ];
     }
 }

@@ -103,6 +103,11 @@ enum AuditEvent: string
     case SERVER_MEDIA_MOUNTED = 'server.media.mounted';
     case SERVER_MEDIA_UNMOUNTED = 'server.media.unmounted';
 
+    // What happens to a server without anybody asking for it. No actor. Properties carry the usage,
+    // the limit, what happens at the limit and when the count starts over.
+    case SERVER_BANDWIDTH_NEAR_LIMIT = 'server.bandwidth.near-limit';
+    case SERVER_BANDWIDTH_LIMIT_REACHED = 'server.bandwidth.limit-reached';
+
     // Sharing a server. Subject is the Server, so the owner sees these in its activity feed --
     // which is the point: a grant handed out months ago should not be invisible.
     case SERVER_SUBUSER_ADDED = 'server.subuser.added';

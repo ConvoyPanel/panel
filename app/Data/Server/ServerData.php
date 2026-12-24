@@ -14,6 +14,7 @@ use App\Models\SystemActor;
 use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ConnectAddressService;
+use App\Services\Servers\OveragePenaltyResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\LoadRelation;
@@ -100,8 +101,13 @@ class ServerData extends Data
         public int $bandwidthLimit,
         /** The day of the month (1–31) the bandwidth quota starts over. */
         public int $bandwidthResetDay,
+        /** When it does so next. */
+        public CarbonImmutable $bandwidthResetsAt,
         public ?int $speedLimit,
+        /** What the server itself sets for when its bandwidth is used up. Null follows its node. */
         public ?OveragePenaltyData $overagePenalty,
+        /** What happens when its bandwidth is used up: its own setting, or else its node's or the panel's. */
+        public OveragePenaltyData $effectiveOveragePenalty,
         public ?int $vlanTag,
         public CarbonImmutable $createdAt,
         /**
@@ -173,8 +179,10 @@ class ServerData extends Data
             hasBackupStorage: $server->node->hasBackupStorage(),
             bandwidthLimit: (int) $server->bandwidth_limit,
             bandwidthResetDay: $server->bandwidthResetDay(),
+            bandwidthResetsAt: $server->bandwidthResetsAt(),
             speedLimit: $server->speed_limit,
             overagePenalty: $server->overage_penalty,
+            effectiveOveragePenalty: app(OveragePenaltyResolver::class)->for($server),
             vlanTag: $server->vlan_tag,
             createdAt: CarbonImmutable::parse($server->created_at),
             isOwner: $viewer !== null && $viewer->id === $server->user_id,

@@ -120,6 +120,54 @@ const EMAILS = [
             resetLink: 'https://convoy.example.com/auth/forgot-password',
         },
     },
+    {
+        file: 'email-confirmation.blade.php',
+        name: 'Confirm your new email',
+        trigger: 'Account → Email → Change',
+        sent_by: 'EmailConfirmation',
+        height: 520,
+        data: {
+            email: 'eric@example.com',
+            expiresOn: 'December 25, 2026',
+            link: 'https://convoy.example.com/auth/confirm-email/9f2c1ab4e77d40c8b1e5a0d3f6b84be2c1a77d40',
+        },
+    },
+    {
+        file: 'email-changed.blade.php',
+        name: 'Your email was changed',
+        trigger: 'The link to the new address is opened',
+        sent_by: 'EmailChanged',
+        height: 520,
+        data: { email: 'eric@example.com', ipAddress: '198.51.100.7' },
+    },
+    {
+        file: 'server-bandwidth.blade.php',
+        name: 'Bandwidth is running out',
+        trigger: 'A server uses 80% or all of its bandwidth',
+        sent_by: 'ServerBandwidth',
+        height: 520,
+        data: {
+            name: 'Eric',
+            title: 'web-01 used 80% of its bandwidth',
+            text: 'web-01 has used 1.6 TiB of its 2 TiB. When it reaches 2 TiB, it slows down to 1 MB/s until January 23.',
+            used: '1.6 TiB of 2 TiB',
+            resetsOn: 'January 23, 2027',
+            link: 'https://convoy.example.com/servers/94a3d5c3',
+        },
+    },
+    {
+        file: 'server-suspended.blade.php',
+        name: 'Your server is suspended',
+        trigger: 'An admin suspends a server',
+        sent_by: 'ServerSuspended',
+        height: 520,
+        data: {
+            name: 'Eric',
+            server: 'web-01',
+            reason: 'Invoice 1042 is unpaid.',
+            link: 'https://convoy.example.com/servers/94a3d5c3',
+        },
+    },
 ]
 
 /**

@@ -12,11 +12,9 @@ use App\Settings\BandwidthSettings;
 
 class BandwidthSettingsController
 {
-    public function show(OveragePenaltyResolver $resolver): BandwidthSettingsData
+    public function show(BandwidthSettings $settings, OveragePenaltyResolver $resolver): BandwidthSettingsData
     {
-        // Read through the resolver so the screen and the enforcement path agree
-        // on how the stored strings become a typed penalty.
-        return new BandwidthSettingsData($resolver->global());
+        return $this->present($settings, $resolver);
     }
 
     public function update(
@@ -35,6 +33,10 @@ class BandwidthSettingsController
             $settings->overage_rate = (int) $request->input('overage_penalty.rate');
         }
 
+        if ($request->has('send_usage_emails')) {
+            $settings->send_usage_emails = $request->boolean('send_usage_emails');
+        }
+
         $settings->save();
 
         // No subject: this is panel-wide configuration, not an action on a record.
@@ -43,9 +45,20 @@ class BandwidthSettingsController
             properties: [
                 'overage_action' => $settings->overage_action,
                 'overage_rate' => $settings->overage_rate,
+                'send_usage_emails' => $settings->send_usage_emails,
             ],
         );
 
-        return new BandwidthSettingsData($resolver->global());
+        return $this->present($settings, $resolver);
+    }
+
+    private function present(BandwidthSettings $settings, OveragePenaltyResolver $resolver): BandwidthSettingsData
+    {
+        return new BandwidthSettingsData(
+            // Read through the resolver so the screen and the enforcement path agree on how the
+            // stored strings become a typed penalty.
+            overagePenalty: $resolver->global(),
+            sendUsageEmails: $settings->send_usage_emails,
+        );
     }
 }

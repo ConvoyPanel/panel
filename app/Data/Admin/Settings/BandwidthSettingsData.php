@@ -15,5 +15,7 @@ class BandwidthSettingsData extends Data
 {
     public function __construct(
         public OveragePenaltyData $overagePenalty,
+        /** Whether a server's owner is emailed when it has used 80% and all of its bandwidth. */
+        public bool $sendUsageEmails,
     ) {}
 }
