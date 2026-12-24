@@ -58,7 +58,7 @@ afterEach(fn () => Sleep::fake(false));
  */
 function fakeArchives(array $nodes, string $deleteExit = 'OK', string $config = '', array $overrides = []): object
 {
-    $state = (object) ['nodes' => $nodes, 'deleted' => [], 'extracted' => []];
+    $state = (object) ['nodes' => $nodes, 'deleted' => [], 'extracted' => [], 'protected' => []];
 
     Http::fake($overrides + [
         ...fakeRestorePreflight(),
@@ -78,11 +78,20 @@ function fakeArchives(array $nodes, string $deleteExit = 'OK', string $config = 
                 'size' => 32 * 1024 ** 3,
                 'ctime' => strtotime(str_replace('vm/100/', '', $name)) ?: 0,
                 'vmid' => 100,
+                ...in_array("{$storage}:backup/{$name}", $state->protected, true) ? ['protected' => 1] : [],
             ], $archives)]);
         },
         '*/storage/*/content/*' => function (Request $request) use ($state, $deleteExit) {
             preg_match('#/nodes/([^/]+)/storage/([^/]+)/content/(.+)$#', $request->url(), $matches);
             [, $node, $storage, $volume] = array_map(rawurldecode(...), $matches);
+
+            if ($request->method() === 'PUT') {
+                $state->protected = $request['protected'] ? [...$state->protected, $volume] : array_values(array_diff($state->protected, [$volume]));
+
+                return Http::response(['data' => null]);
+            }
+
+            $deleteExit = in_array($volume, $state->protected, true) ? 'cannot remove protected snapshot' : $deleteExit;
             $state->deleted[] = "{$node} {$volume}";
 
             if ($deleteExit === 'OK') {
@@ -174,7 +183,56 @@ describe('deleting', function () {
     });
 });
 
+describe('locking', function () {
+    it('protects the archive in Proxmox, and unlocking takes that back', function () {
+        $state = fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]]);
+
+        $this->actingAs($this->user)->patchJson($this->url, ['is_locked' => true])->assertOk();
+        expect($state->protected)->toBe(['pbs:backup/'.SNAPSHOT])->and($this->backup->fresh()->is_locked)->toBeTrue();
+
+        $this->patchJson($this->url, ['is_locked' => false])->assertOk();
+        expect($state->protected)->toBe([])->and($this->backup->fresh()->is_locked)->toBeFalse();
+
+        $this->deleteJson($this->url)->assertNoContent();
+        expect($this->backup->fresh())->toBeNull();
+    });
+
+    it('does not say locked when Proxmox refused', function () {
+        fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], overrides: [
+            '*/storage/*/content/*' => Http::response(['data' => null, 'message' => 'permission check failed'], 500),
+        ]);
+
+        $this->actingAs($this->user)->patchJson($this->url, ['is_locked' => true])
+            ->assertConflict()
+            ->assertJsonPath('code', 'backup_protection_refused');
+
+        expect($this->backup->fresh()->is_locked)->toBeFalse();
+    });
+
+    it('still locks in Convoy on a storage that has no protection', function () {
+        fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], overrides: [
+            '*/storage/*/content/*' => Http::response(['data' => null, 'message' => "attribute 'protected' is not supported for storage type 'vault'"], 500),
+        ]);
+
+        $this->actingAs($this->user)->patchJson($this->url, ['is_locked' => true])->assertOk();
+
+        expect($this->backup->fresh()->is_locked)->toBeTrue();
+    });
+});
+
 describe('deleting with the server', function () {
+    it('takes locked backups along', function () {
+        $this->backup->update(['is_locked' => true]);
+        $state = fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]]);
+        $state->protected = ['pbs:backup/'.SNAPSHOT];
+
+        [$job, $batch] = (new DeleteBackupJob($this->backup))->withFakeBatch();
+        app()->call([$job, 'handle']);
+        app()->call([$batch->added[0], 'handle']);
+
+        expect($this->backup->fresh())->toBeNull()->and($state->nodes[$this->node->name]['pbs'])->toBe([]);
+    });
+
     it('fails with the reason when Proxmox refuses', function () {
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], deleteExit: 'cannot remove protected snapshot');
 

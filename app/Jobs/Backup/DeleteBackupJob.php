@@ -53,7 +53,7 @@ class DeleteBackupJob implements ShouldQueue
             return;
         }
 
-        $upid = $archives->startDeletion($location);
+        $upid = $archives->startDeletion($this->backup, $location);
 
         $this->batch()->add(new WaitUntilBackupIsDeletedJob($this->backup, $upid, $location->node->id));
     }

@@ -60,6 +60,7 @@ beforeEach(function () {
         'storage_id' => $server->storage_id,
         'file_name' => null,
         'size' => 0,
+        'is_locked' => false,
         'completed_at' => null,
     ]);
 });
@@ -204,5 +205,17 @@ describe('the archive', function () {
         monitor($this->backup);
 
         expect($this->backup->fresh())->file_name->toBe(PBS_ARCHIVE)->error_code->toBeNull();
+    });
+
+    it('is protected in Proxmox when the backup is locked', function () {
+        $this->backup->update(['is_locked' => true]);
+        fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], archives: [archive(PBS_ARCHIVE)]);
+
+        monitor($this->backup);
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && str_ends_with(rawurldecode($request->url()), ':backup/'.PBS_ARCHIVE)
+            && $request['protected'] === 1);
+        expect($this->backup->fresh()->error_code)->toBeNull();
     });
 });

@@ -13,6 +13,7 @@ use App\Models\Backup;
 use App\Services\Backups\BackupArchiveService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Support\Backups\BackupLocation;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -103,6 +104,11 @@ class MonitorBackupJob implements ShouldQueue
             'size' => $archive->size,
             'completed_at' => Carbon::now(),
         ]);
+
+        if ($this->backup->is_locked) {
+            // The hourly check tries again.
+            rescue(fn () => $archives->setProtected(new BackupLocation($this->backup->server->node, $archive), true));
+        }
 
         if ($this->backup->trigger !== BackupTrigger::MANUAL) {
             PruneScheduledBackupsJob::dispatch($this->backup);

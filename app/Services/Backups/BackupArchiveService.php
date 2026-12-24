@@ -126,15 +126,43 @@ class BackupArchiveService
     }
 
     /**
-     * Asks Proxmox to delete the archive.
+     * Protects the archive in Proxmox while its backup is locked, so that no retention rule of
+     * the storage or the backup server deletes it.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function setProtected(BackupLocation $location, bool $isProtected): void
+    {
+        if ($location->archive->isProtected === $isProtected) {
+            return;
+        }
+
+        try {
+            $this->client->setNode($location->node)->setProtected($location->archive, $isProtected);
+        } catch (RequestException $e) {
+            // A plugin's storage or an old backup server. The panel's own lock works without it.
+            if (preg_match("/attribute 'protected' is not supported|support feature 'protected'/i", $e->getMessage()) !== 1) {
+                throw $e;
+            }
+        }
+    }
+
+    /**
+     * Asks Proxmox to delete the archive. The panel's own protection of a locked backup goes
+     * first, which matters when a server is deleted with all of its backups.
      *
      * @return string UPID
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function startDeletion(BackupLocation $location): string
+    public function startDeletion(Backup $backup, BackupLocation $location): string
     {
+        if ($backup->is_locked) {
+            $this->setProtected($location, false);
+        }
+
         return $this->client->setNode($location->node)->delete($location->archive);
     }
 
@@ -149,7 +177,7 @@ class BackupArchiveService
     public function delete(Backup $backup, BackupLocation $location): ?string
     {
         try {
-            $upid = $this->startDeletion($location);
+            $upid = $this->startDeletion($backup, $location);
         } catch (RequestException $e) {
             throw new BackupDeletionRefusedException($e->getMessage());
         } catch (ConnectionException $e) {

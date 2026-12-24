@@ -136,4 +136,19 @@ class ProxmoxBackupClient extends ProxmoxClient
 
         return $this->getData($response);
     }
+
+    /**
+     * Protects an archive, or takes that back. Proxmox and a backup server delete no protected
+     * one, whether by hand or by a retention rule.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function setProtected(BackupData $archive, bool $isProtected): void
+    {
+        $this->getHttpClientWithParams([
+            'storage' => $archive->storage(),
+            'backup' => $archive->volumeId,
+        ])->put('/api2/json/nodes/{node}/storage/{storage}/content/{backup}', ['protected' => (int) $isProtected]);
+    }
 }
