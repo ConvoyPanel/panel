@@ -290,7 +290,7 @@ class NodeAccessService
 
         try {
             $nameservers = $this->cloudinit->setServer($server)->getNameservers();
-        } catch (RequestException|ConnectionException $e) {
+        } catch (Throwable $e) {
             Log::warning('Could not read a server\'s nameservers.', ['server_id' => $server->id, 'error' => $e->getMessage()]);
 
             // As good as one that does: the block takes its DNS away if it is one.
