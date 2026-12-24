@@ -1,3 +1,4 @@
+import { addressProblem } from '@/utils/firewall-rule.ts'
 import FirewallController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/FirewallController'
 import FirewallPolicyController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/FirewallPolicyController'
 import type { MessageDescriptor } from '@lingui/core'
@@ -193,18 +194,18 @@ export const ruleFormSchema = z
          */
         digest: z.string().nullable(),
     })
-    .refine(
-        v =>
-            v.macro !== CUSTOM_MACRO ||
-            v.protocol.trim() !== '' ||
-            v.destinationPort.trim() !== '',
-        {
-            // A custom rule matching nothing in particular is almost always a
-            // mistake, and Proxmox accepts it silently.
-            error: () => t`Set a protocol or a port, or choose a service above`,
-            path: ['destinationPort'],
+    .refine(v => v.macro !== CUSTOM_MACRO || v.protocol.trim() !== '', {
+        error: () => t`Enter a protocol`,
+        path: ['protocol'],
+    })
+    .superRefine((values, ctx) => {
+        for (const field of ['sourceAddress', 'destinationAddress'] as const) {
+            const message = addressProblem(values[field])
+
+            if (message)
+                ctx.addIssue({ code: 'custom', path: [field], message })
         }
-    )
+    })
 
 export type RuleFormValues = z.infer<typeof ruleFormSchema>
 
