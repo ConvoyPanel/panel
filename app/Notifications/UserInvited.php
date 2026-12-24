@@ -42,7 +42,7 @@ class UserInvited extends Notification implements ShouldQueue
         // emails/ for the Maizzle project that compiles this template.
         return (new MailMessage)
             ->subject(__('Set up your :app account', ['app' => config('app.name')]))
-            ->view('mail.user-invited', [
+            ->view(['html' => 'mail.user-invited', 'text' => 'mail-text.user-invited'], [
                 'name' => Bidi::isolate($notifiable->name),
                 'link' => $this->link,
                 'expiry' => trans_choice(':count day|:count days', $days),

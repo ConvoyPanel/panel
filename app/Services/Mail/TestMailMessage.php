@@ -50,6 +50,7 @@ class TestMailMessage extends Mailable
         // password gets to see which of the two the relay accepted.
         return new Content(
             view: 'mail.test',
+            text: 'mail-text.test',
             with: [
                 'host' => $this->host,
                 'port' => (string) $this->port,
