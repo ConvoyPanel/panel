@@ -287,6 +287,21 @@ const deriveAttention = (
         })
     }
 
+    nodes
+        .filter(node => node.hasQuorum === false)
+        .forEach(node => {
+            const name = isolate(node.displayName)
+
+            items.push({
+                id: `node-quorum-${node.id}`,
+                tone: 'danger',
+                icon: IconNetwork,
+                title: t`No quorum on ${name}`,
+                detail: t`Proxmox can't start or change servers there.`,
+                action: { label: t`Review`, link: nodeLink(node.id) },
+            })
+        })
+
     if (flaggedClusters > 0) {
         items.push({
             id: 'flagged-clusters',

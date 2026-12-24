@@ -76,6 +76,8 @@ export interface Node {
     clusterFirewallEnablingAt: string | null
     /** Why the last request to turn the firewall on failed. */
     clusterFirewallError: string | null
+    /** Whether this node's side of its cluster has quorum. Null outside a cluster. */
+    hasQuorum: boolean | null
     status: App.Enums.Node.NodeStatus
     /** Why it is unreachable. Only sent alongside an `unreachable` status. */
     statusCode: App.Enums.Node.ConnectionErrorCode | null

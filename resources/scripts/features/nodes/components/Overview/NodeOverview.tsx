@@ -9,6 +9,7 @@ import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator
 import ClusterCaNotice from '@/features/nodes/components/Overview/ClusterCaNotice.tsx'
 import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityCard.tsx'
 import FirewallNotice from '@/features/nodes/components/Overview/FirewallNotice.tsx'
+import QuorumNotice from '@/features/nodes/components/Overview/QuorumNotice.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
@@ -497,6 +498,7 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                 <ClusterCaNotice node={node} />
             )}
 
+            {node && <QuorumNotice node={node} />}
             {node && <FirewallNotice node={node} />}
 
             {node && (

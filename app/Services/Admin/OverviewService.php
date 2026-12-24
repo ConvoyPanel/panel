@@ -168,7 +168,7 @@ class OverviewService
         return Node::query()
             ->select([
                 'id', 'display_name', 'name', 'fqdn', 'memory', 'status', 'status_checked_at', 'cluster_id',
-                'agent_uuid', 'agent_enrolled_at', 'agent_panel_key', 'agent_panel_tls_mode',
+                'agent_uuid', 'agent_enrolled_at', 'agent_panel_key', 'agent_panel_tls_mode', 'has_quorum',
             ])
             ->with('cluster:id,firewall_enforced')
             ->withCount('servers')
@@ -344,6 +344,7 @@ class OverviewService
             firewallEnforced: $node->cluster?->firewall_enforced,
             panelTlsMode: $node->agent_panel_tls_mode,
             panelKeyStatus: $node->anchorPanelKeyStatus(),
+            hasQuorum: $node->has_quorum,
         );
     }
 

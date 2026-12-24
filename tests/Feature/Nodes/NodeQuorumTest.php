@@ -55,3 +55,12 @@ it('does not ask a node outside a cluster', function () {
     expect(app(NodeQuorumService::class)->isMissing($this->node))->toBeFalse();
     Http::assertNothingSent();
 });
+
+it('shows on the node and on the dashboard', function () {
+    Http::fake();
+    $this->node->update(['has_quorum' => false]);
+    $this->actingAs(admin());
+
+    $this->getJson("/api/admin/nodes/{$this->node->id}")->assertOk()->assertJsonPath('data.hasQuorum', false);
+    $this->getJson('/api/admin/overview')->assertOk()->assertJsonPath('data.nodes.0.hasQuorum', false);
+});

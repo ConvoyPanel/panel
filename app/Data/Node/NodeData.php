@@ -60,6 +60,8 @@ class NodeData extends Data
         public ?string $clusterFirewallEnablingAt,
         /** Why the last request to turn the firewall on failed. */
         public ?string $clusterFirewallError,
+        /** Whether this node's side of its cluster has quorum. Null outside a cluster, or before a check. */
+        public ?bool $hasQuorum,
         public bool $shouldVerifyTls,
         /** SHA-256 of the cluster CA the panel trusts for this node, as Proxmox writes it. */
         public ?string $clusterCaFingerprint,
@@ -153,6 +155,7 @@ class NodeData extends Data
             clusterFirewallEnforced: $node->cluster?->firewall_enforced,
             clusterFirewallEnablingAt: $node->cluster?->firewall_enabling_at?->toIso8601String(),
             clusterFirewallError: $node->cluster?->firewall_error,
+            hasQuorum: $node->has_quorum,
             shouldVerifyTls: $node->should_verify_tls,
             clusterCaFingerprint: ClusterCaService::fingerprint($node->tls_ca),
             pendingClusterCaFingerprint: ClusterCaService::fingerprint($node->pending_tls_ca),

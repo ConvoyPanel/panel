@@ -25,5 +25,7 @@ class NodeSummaryData extends Data
         public ?PanelTlsMode $panelTlsMode = null,
         /** Which of the panel's keys its agent has pinned. Null until it enrolls. */
         public ?PanelKeyStatus $panelKeyStatus = null,
+        /** Whether its side of its cluster has quorum. Null outside a cluster. */
+        public ?bool $hasQuorum = null,
     ) {}
 }
