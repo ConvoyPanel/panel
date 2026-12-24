@@ -10,7 +10,7 @@ import {
     groupEvents,
 } from '@/features/webhooks/types.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 
 import { Checkbox } from '@/components/ui/Checkbox'
 import {
@@ -75,6 +75,19 @@ const EventPicker = ({ value, onChange, disabled }: Props) => {
     const id = useId()
     const { data: catalog, isLoading, isError, refetch } = useWebhookEvents()
     const [search, setSearch] = useState('')
+    const auditLogRef = useRef<HTMLDivElement>(null)
+
+    // The search is the last thing in the dialog, so what it finds would be
+    // below the edge. Typing calls a running scroll off, so every change asks
+    // again.
+    const showResults = () =>
+        auditLogRef.current?.scrollIntoView({
+            block: 'start',
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
+                .matches
+                ? 'auto'
+                : 'smooth',
+        })
 
     const { groups, common, others } = useMemo(() => {
         const events = (catalog ?? []).map(name => ({
@@ -237,7 +250,10 @@ const EventPicker = ({ value, onChange, disabled }: Props) => {
                     </div>
                 ))}
             </div>
-            <Collapsible className={'rounded-card border'}>
+            <Collapsible
+                ref={auditLogRef}
+                className={'rounded-card scroll-mt-4 border'}
+            >
                 <div className={'flex items-center px-3 py-2'}>
                     <CollapsibleTrigger className={'text-foreground min-w-0'}>
                         <span className={'truncate'}>
@@ -250,8 +266,12 @@ const EventPicker = ({ value, onChange, disabled }: Props) => {
                     <div className={'border-t p-3'}>
                         <SearchInput
                             value={search}
-                            onChange={event => setSearch(event.target.value)}
+                            onChange={event => {
+                                setSearch(event.target.value)
+                                showResults()
+                            }}
                             placeholder={t`Search events`}
+                            onFocus={showResults}
                             // Enter would save the form around it.
                             onKeyDown={event =>
                                 event.key === 'Enter' && event.preventDefault()
