@@ -24,6 +24,7 @@ export const allowsPower = (
     server: {
         lifecycle: App.Enums.Server.ServerLifecycle
         isNetworkPending: boolean
+        isSwitchPending: boolean
     },
     action: PowerAction | 'reset'
 ) => {
@@ -31,7 +32,7 @@ export const allowsPower = (
         case 'ready':
         case 'migration_failed':
             return (
-                !server.isNetworkPending ||
+                !(server.isNetworkPending || server.isSwitchPending) ||
                 action === 'shutdown' ||
                 action === 'kill'
             )
