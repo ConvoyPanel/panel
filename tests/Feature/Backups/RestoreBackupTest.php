@@ -3,6 +3,7 @@
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Server\MonitorBackupRestorationJob;
 use App\Models\AuditLog;
@@ -258,6 +259,40 @@ describe('when the restore task ends', function () {
             ->status->toBe(DeploymentStatus::FAILED)
             ->error_code->toBe('timeout');
     });
+
+    it('reads how far the copy is', function (array $log, int $current, int $total) {
+        fakeProxmox([
+            '*/tasks/*/status' => Http::response(taskStatusFixture(['status' => 'running', 'exitstatus' => null]), 200),
+            '*/tasks/*/log*' => Http::response(['data' => collect($log)
+                ->map(fn (string $line, int $i) => ['n' => $i + 1, 't' => $line])
+                ->all()]),
+        ]);
+        [, $deployment, $job] = restoringServer();
+
+        app()->call([$job, 'handle']);
+
+        expect($deployment->steps()->sole())
+            ->progress_mode->toBe(ProgressMode::DETERMINATE)
+            ->progress_current->toBe($current)
+            ->progress_total->toBe($total);
+    })->with([
+        'a file, with every disk in it' => [[
+            "new volume ID is 'local-lvm:vm-100-disk-0'",
+            "new volume ID is 'local-lvm:vm-100-disk-1'",
+            'progress 1% (read 343670784 bytes, duration 0 sec)',
+            'progress 42% (read 14431092736 bytes, duration 31 sec)',
+        ], 42, 100],
+        'the second of two disks on a backup server' => [[
+            "new volume ID is 'local-lvm:vm-100-cloudinit'",
+            "new volume ID is 'local-lvm:vm-100-disk-0'",
+            "new volume ID is 'local-lvm:vm-100-disk-1'",
+            'restore proxmox backup image: /usr/bin/pbs-restore vm/100/2026-12-24T03:00:05Z drive-scsi0.img.fidx',
+            'progress 100% (read 8589934592 bytes, zeroes = 60% (5153960755 bytes), duration 12 sec)',
+            'restore image complete (bytes=8589934592, duration=12.10s, speed=677.01MB/s)',
+            'restore proxmox backup image: /usr/bin/pbs-restore vm/100/2026-12-24T03:00:05Z drive-scsi1.img.fidx',
+            'progress 25% (read 2147483648 bytes, zeroes = 0% (0 bytes), duration 4 sec)',
+        ], 125, 200],
+    ]);
 
     it('waits while the task runs', function () {
         fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['status' => 'running', 'exitstatus' => null]), 200)]);

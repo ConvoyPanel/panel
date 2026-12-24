@@ -7,6 +7,7 @@ use App\Enums\Activity\TaskStatus;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Facades\Audit;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
@@ -39,6 +40,9 @@ use Throwable;
 class MonitorBackupRestorationJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    /** One line per percent of every disk, below what Proxmox says about each. */
+    private const LOG_LINES = 2000;
 
     /** Long enough to put disks back after a restore that failed. */
     public int $timeout = 120;
@@ -74,6 +78,9 @@ class MonitorBackupRestorationJob implements ShouldQueue
         $task = $client->setServer($this->server)->getStatus($this->upid);
 
         if ($task->status === TaskStatus::RUNNING) {
+            // The restore goes on whether its log can be read or not.
+            rescue(fn () => $this->recordProgress($client));
+
             $this->release(3);
 
             return;
@@ -94,12 +101,7 @@ class MonitorBackupRestorationJob implements ShouldQueue
             ? null
             : new RuntimeException('Proxmox could not restore the backup: '.$this->reason($client, $task->exitStatus));
 
-        $step = DeploymentStep::query()
-            ->where('task_upid', $this->upid)
-            ->whereHas('deployment', fn ($query) => $query
-                ->where('server_id', $this->server->id)
-                ->where('type', DeploymentType::RESTORE))
-            ->first();
+        $step = $this->step();
 
         $context = $step?->deployment->context['restore'] ?? null;
         $plan = is_array($context) ? RestorePlan::fromArray($context) : null;
@@ -156,6 +158,53 @@ class MonitorBackupRestorationJob implements ShouldQueue
                 actor: SystemActor::instance(),
             );
         }
+    }
+
+    private function step(): ?DeploymentStep
+    {
+        return DeploymentStep::query()
+            ->where('task_upid', $this->upid)
+            ->whereHas('deployment', fn ($query) => $query
+                ->where('server_id', $this->server->id)
+                ->where('type', DeploymentType::RESTORE))
+            ->first();
+    }
+
+    /**
+     * How far the copy is, from the task's log. A file is read in one go:
+     *
+     *     new volume ID is 'local-lvm:vm-100-disk-0'
+     *     progress 42% (read 14431092736 bytes, duration 31 sec)
+     *
+     * From a backup server the disks come one after the other, each counting to 100 again after a
+     * line that starts with "restore proxmox backup image", so they share the bar.
+     */
+    private function recordProgress(ProxmoxActivityClient $client): void
+    {
+        $disks = 0;
+        $started = 0;
+        $percent = null;
+
+        foreach ($client->getLogsByTask($this->upid, limitLinesTo: self::LOG_LINES) as $line) {
+            if (str_starts_with($line->text, 'new volume ID is ') && ! str_contains($line->text, 'cloudinit')) {
+                $disks++;
+            } elseif (str_starts_with($line->text, 'restore proxmox backup image')) {
+                $started++;
+                $percent = 0;
+            } elseif (preg_match('/^progress (\d{1,3})% \(read /', $line->text, $matches) === 1) {
+                $percent = min((int) $matches[1], 100);
+            }
+        }
+
+        if ($percent === null) {
+            return;
+        }
+
+        $this->step()?->update([
+            'progress_mode' => ProgressMode::DETERMINATE,
+            'progress_current' => max($started - 1, 0) * 100 + $percent,
+            'progress_total' => ($started === 0 ? 1 : max($disks, $started)) * 100,
+        ]);
     }
 
     /** The step that never runs because the restore before it failed. */
