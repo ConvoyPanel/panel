@@ -1,8 +1,9 @@
+import { cacheUser, currentUserQueries } from '@/features/auth/api.ts'
+import SessionEnded from '@/features/auth/components/SessionEnded.tsx'
 import { AuthenticatedUser } from '@/types/user.ts'
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { Outlet, createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { cacheUser, currentUserQueries } from '@/features/auth/api.ts'
 import { queryClient } from '@/lib/query-client.ts'
 
 const searchSchema = z.object({
@@ -11,7 +12,15 @@ const searchSchema = z.object({
     perPage: z.number().optional(),
 })
 
+const AppLayout = () => (
+    <>
+        <Outlet />
+        <SessionEnded />
+    </>
+)
+
 export const Route = createFileRoute('/_app')({
+    component: AppLayout,
     validateSearch: searchSchema,
     beforeLoad: async ({ location }) => {
         // Only the first load waits for the user. After that a navigation
@@ -25,7 +34,9 @@ export const Route = createFileRoute('/_app')({
 
         await cacheUser().catch(_ => {})
 
-        const user = queryClient.getQueryData<AuthenticatedUser>(currentUserQueries.all())
+        const user = queryClient.getQueryData<AuthenticatedUser>(
+            currentUserQueries.all()
+        )
 
         if (!user) {
             throw redirect({

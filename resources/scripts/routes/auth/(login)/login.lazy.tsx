@@ -40,6 +40,7 @@ const Login = () => {
         oauth_error: oauthError,
         oauth_link: oauthLink,
         email,
+        ended,
     } = Route.useSearch()
     const navigate = Route.useNavigate()
 
@@ -114,6 +115,11 @@ const Login = () => {
                 <CardTitle as={'h1'}>
                     <Trans>Sign in</Trans>
                 </CardTitle>
+                {ended && (
+                    <CardDescription role={'status'}>
+                        <Trans>You&apos;ve been signed out.</Trans>
+                    </CardDescription>
+                )}
                 {linkingProvider && (
                     <CardDescription>
                         <Trans>

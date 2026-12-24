@@ -10,6 +10,8 @@ export const searchSchema = z.object({
     // to: the provider, and the account's email to sign in with. The sign-in links it.
     oauth_link: z.string().optional(),
     email: z.string().optional(),
+    // Set when a page found its sign-in had ended and sent the person here.
+    ended: z.boolean().optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/auth/(login)/login')({
