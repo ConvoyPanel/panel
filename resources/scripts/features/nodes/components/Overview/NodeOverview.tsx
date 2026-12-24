@@ -16,6 +16,7 @@ import { nodeGuestsQuery } from '@/features/nodes/guests.ts'
 import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
 import { cn } from '@/utils'
+import { formatNumber } from '@/utils/format.ts'
 import { getApiErrorCode } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -147,7 +148,9 @@ const LiveFigures = ({ status }: { status: NodeStatus }) => {
         >
             <Figure
                 label={'CPU'}
-                value={(status.cpuUsage * 100).toFixed(1)}
+                value={formatNumber(status.cpuUsage * 100, 1, {
+                    fixed: true,
+                })}
                 unit={'%'}
                 meter={
                     <LinearProgressBar
@@ -184,7 +187,9 @@ const LiveFigures = ({ status }: { status: NodeStatus }) => {
                         }
                     >
                         {status.loadAverage
-                            .map(value => value.toFixed(2))
+                            .map(value =>
+                                formatNumber(value, 2, { fixed: true })
+                            )
                             .join(' / ')}
                     </span>
                 }
@@ -504,15 +509,14 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
             )}
 
             <PageToolbar
-                actions={
-                    <Button
-                        variant={'destructiveOutline'}
-                        disabled={!node}
-                        onClick={() => node && confirmAndDelete(node)}
-                    >
-                        <Trans>Delete</Trans>
-                    </Button>
-                }
+                secondaryActions={[
+                    {
+                        label: t`Delete`,
+                        onClick: () => void (node && confirmAndDelete(node)),
+                        isDestructive: true,
+                        disabled: !node,
+                    },
+                ]}
             />
             {deleteDialog}
 

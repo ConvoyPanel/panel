@@ -29,6 +29,7 @@ const OwnerStep = () => {
                         <UserPicker />
                         <InputForm
                             name={'name'}
+                            technical
                             label={t`Server name`}
                             autoComplete={'off'}
                         />
@@ -36,6 +37,7 @@ const OwnerStep = () => {
                     <div className={'grid grid-cols-1 gap-4 @md:grid-cols-2'}>
                         <InputForm
                             name={'hostname'}
+                            technical
                             label={t`Hostname`}
                             autoComplete={'off'}
                         />

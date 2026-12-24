@@ -155,6 +155,7 @@ const OSSelectionForm = ({ server, initial }: OSSelectionFormProps) => {
     return (
         <Form {...form}>
             <form
+                noValidate
                 onSubmit={form.handleSubmit(submit)}
                 className={'flex flex-col gap-4'}
             >

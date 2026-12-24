@@ -7,7 +7,7 @@ import {
 } from '@/features/anchors/api.ts'
 import EnrollmentPanel from '@/features/anchors/components/EnrollmentPanel.tsx'
 import { type Relay, relaySchema } from '@/features/anchors/types.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
@@ -30,7 +30,6 @@ import {
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
-import { toast } from '@/components/ui/Toast'
 
 /**
  * `new` and `edit` open the form. `install` shows the install command for a
@@ -77,18 +76,17 @@ const RelayForm = ({
             await refreshRelays()
             onSaved(saved)
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn't save the relay`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn't save the relay`)
         }
     }
 
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(submit)}>
+            <form noValidate onSubmit={form.handleSubmit(submit)}>
                 <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                     <InputForm
                         name={'name'}
+                        technical
                         label={t`Name`}
                         autoComplete={'off'}
                     />
@@ -96,6 +94,7 @@ const RelayForm = ({
                         its addresses follow the panel's own. */}
                     <InputForm
                         name={'publicUrl'}
+                        technical
                         label={t`Public URL`}
                         placeholder={'https://relay.example.com:2115'}
                         description={
@@ -109,6 +108,7 @@ const RelayForm = ({
                     {!relay?.bundled && (
                         <InputForm
                             name={'panelUrlOverride'}
+                            technical
                             label={t`Panel URL`}
                             placeholder={t`Same as the panel setting`}
                             description={t`Only needed when the relay reaches the panel at a different address.`}

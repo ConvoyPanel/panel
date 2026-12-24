@@ -47,16 +47,24 @@ const LatestDelivery = ({ webhook }: { webhook: Webhook }) => {
     )
 }
 
+/** How much of a URL's end always shows. */
+const URL_TAIL = 14
+
 const WebhookLink = ({ webhook }: { webhook: Webhook }) => (
     <Link
         className={
-            'text-foreground block max-w-[24rem] truncate font-medium underline-offset-4 hover:underline'
+            'text-foreground flex max-w-[24rem] font-medium underline-offset-4 hover:underline'
         }
         to={'/admin/webhooks/$webhookUuid'}
         params={{ webhookUuid: webhook.uuid }}
         title={webhook.url}
     >
-        {webhook.url}
+        {/* Cut in the middle: a dozen webhooks on one host differ only at
+            the end. */}
+        <span className={'truncate'}>{webhook.url.slice(0, -URL_TAIL)}</span>
+        <span className={'shrink-0 whitespace-pre'}>
+            {webhook.url.slice(-URL_TAIL)}
+        </span>
     </Link>
 )
 

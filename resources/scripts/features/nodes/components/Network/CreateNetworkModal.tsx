@@ -12,7 +12,7 @@ import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network.tsx'
 import { NetworkInterface, NodeBridge } from '@/types/network-interface.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
@@ -174,12 +174,7 @@ const CreateNetworkModal = () => {
             changeOpen(false)
             toast.add({ title: t`Network interface added`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: t`Couldn’t add the network interface.`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn’t add the network interface.`)
         }
     }
 
@@ -204,7 +199,10 @@ const CreateNetworkModal = () => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody className={'space-y-4'}>
                             {isError && (
                                 <Alert variant={'warning'}>

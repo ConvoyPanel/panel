@@ -14,6 +14,7 @@ import LedgerRuleRow, {
     ruleRowId,
 } from '@/features/servers/firewall/components/LedgerRuleRow.tsx'
 import useDragAccessibility from '@/hooks/use-drag-accessibility.ts'
+import { cn } from '@/utils'
 import {
     DndContext,
     type DragEndEvent,
@@ -50,6 +51,7 @@ import {
     TableHead,
     TableHeader,
     TableRow,
+    foldedRows,
 } from '@/components/ui/Table'
 
 /**
@@ -244,13 +246,13 @@ const ChainSection = ({
                     'flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3'
                 }
             >
-                <h3 className={'flex items-center gap-1.5 font-medium'}>
+                <h2 className={'flex items-center gap-1.5 font-medium'}>
                     <DirectionIcon
                         className={'text-muted-foreground size-4'}
                         aria-hidden
                     />
                     {i18n._(directionLabels[direction])}
-                </h3>
+                </h2>
                 {/* "No rules" would contradict the provider's rows below. */}
                 {(rules.length > 0 || lockedRows.length === 0) && (
                     <span className={'text-muted-foreground text-xs'}>
@@ -259,7 +261,16 @@ const ChainSection = ({
                 )}
                 <span className={'flex-1'} />
                 {canEdit && (
-                    <Button variant={'outline'} size={'sm'} onClick={onAdd}>
+                    <Button
+                        variant={'outline'}
+                        size={'sm'}
+                        aria-label={
+                            direction === 'in'
+                                ? t`Add rule, inbound`
+                                : t`Add rule, outbound`
+                        }
+                        onClick={onAdd}
+                    >
                         <IconPlus className={'size-4'} />
                         <Trans>Add rule</Trans>
                     </Button>
@@ -304,7 +315,7 @@ const ChainSection = ({
                     }
                     onDragEnd={onDragEnd}
                 >
-                    <Table>
+                    <Table className={foldedRows}>
                         <TableHeader>
                             <TableRow>
                                 <TableHead className={'w-8 pl-5'}>
@@ -400,9 +411,10 @@ const ChainSection = ({
                     <DragOverlay>
                         {activeRule && (
                             <table
-                                className={
-                                    'bg-card ring-foreground/10 [table-layout:fixed] cursor-grabbing overflow-hidden rounded-lg text-sm shadow-lg ring-1'
-                                }
+                                className={cn(
+                                    'bg-card ring-foreground/10 [table-layout:fixed] cursor-grabbing overflow-hidden rounded-lg text-sm shadow-lg ring-1',
+                                    foldedRows
+                                )}
                             >
                                 <colgroup>
                                     {dragging.columns.map((width, index) => (
@@ -474,6 +486,11 @@ const ChainSection = ({
                 >
                     <Trans>Log unmatched traffic</Trans>
                     <Switch
+                        aria-label={
+                            direction === 'in'
+                                ? t`Log unmatched traffic, inbound`
+                                : t`Log unmatched traffic, outbound`
+                        }
                         checked={draftLogging ?? isLoggingUnmatched}
                         disabled={isSaving || !canEdit}
                         onCheckedChange={enabled => {

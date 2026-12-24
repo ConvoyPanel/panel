@@ -804,7 +804,7 @@ const ConsoleView = ({
                     // `pixelated` matters when scaling up: a text console is a
                     // tiny framebuffer, and interpolating it to a 4K viewport
                     // turns every glyph to mush. Blocky beats blurry for text.
-                    className='h-full w-full overflow-hidden [&_.xterm]:h-full [&_.xterm-viewport]:!overflow-y-auto [&_canvas]:mx-auto [&_canvas]:[image-rendering:pixelated]'
+                    className='h-full w-full overflow-hidden [&_.xterm]:h-full [&_.xterm]:p-2 [&_.xterm-viewport]:!overflow-y-auto [&_canvas]:mx-auto [&_canvas]:[image-rendering:pixelated]'
                 />
             </main>
         </div>
@@ -828,6 +828,7 @@ const ToolButton = ({
                 <Button
                     size='icon'
                     variant='ghost'
+                    aria-label={label}
                     className={cn(
                         'text-zinc-200 hover:bg-zinc-800 hover:text-white',
                         active && 'bg-zinc-800 text-white'

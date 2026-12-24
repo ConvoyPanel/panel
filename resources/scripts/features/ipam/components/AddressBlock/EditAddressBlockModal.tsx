@@ -8,7 +8,7 @@ import { useAddressBlockModal } from '@/features/ipam/hooks/use-address-block-mo
 import { useModal } from '@/hooks/create-modal-store.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -125,9 +125,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             close()
             toast.add({ title: t`Block updated`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn't save changes`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn't save changes`)
         }
     }
 
@@ -140,7 +138,10 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={t`Name`} />
@@ -151,11 +152,13 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                 <div className={'grid gap-4 sm:grid-cols-2'}>
                                     <InputForm
                                         name={'baseIp'}
+                                        technical
                                         label={t`Base IP`}
                                         disabled={!!natNetwork}
                                     />
                                     <InputForm
                                         name={'gateway'}
+                                        technical
                                         label={t`Gateway`}
                                         disabled={!!natNetwork}
                                     />
@@ -190,6 +193,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                 )}
                                 <InputForm
                                     name={'macAddress'}
+                                    technical
                                     label={t`MAC address`}
                                 />
                             </FieldGroup>

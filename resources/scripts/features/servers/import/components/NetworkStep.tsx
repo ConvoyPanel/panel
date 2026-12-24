@@ -177,22 +177,17 @@ const NetworkStep = ({
                 : t`The other server stops holding it in Convoy. If its guest still uses it, the two will clash.`,
             confirmText: t`Release`,
             confirmButton: { variant: 'destructive' },
-        })
-        if (!ok) return
-
-        await run(
-            address.ip,
-            async () => {
-                await updateAddress(
+            action: () =>
+                updateAddress(
                     address.pool!.id,
                     address.block!.id,
                     address.addressId!,
                     null
-                )
-                await changedIpam()
-            },
-            t`Couldn't release ${ip}`
-        )
+                ),
+            actionError: t`Couldn't release ${ip}`,
+        })
+
+        if (ok) await Promise.all([changedIpam(), refresh()])
     }
 
     const unreserve = (address: ImportAddress) => {

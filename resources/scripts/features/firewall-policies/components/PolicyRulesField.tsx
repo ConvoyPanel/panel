@@ -4,6 +4,7 @@ import { IconPlus, IconX } from '@tabler/icons-react'
 import { Controller, useFieldArray, useFormContext } from 'react-hook-form'
 
 import { Button } from '@/components/ui/Button'
+import { useShownField } from '@/components/ui/Form'
 import { Input } from '@/components/ui/Input'
 import {
     Select,
@@ -16,9 +17,9 @@ import {
 import { type FirewallPolicyForm, blankRule } from '../api.ts'
 
 const actionStyles = {
-    ACCEPT: 'text-success',
-    DROP: 'text-destructive',
-    REJECT: 'text-destructive/80',
+    ACCEPT: 'text-success-text',
+    DROP: 'text-danger-text',
+    REJECT: 'text-danger-text',
 } as const
 
 /**
@@ -32,6 +33,8 @@ const PolicyRulesField = () => {
     const { fields, append, remove } = useFieldArray({ control, name: 'rules' })
     const rules = watch('rules')
     const error = formState.errors.rules
+
+    useShownField('rules.*')
 
     const directions = [
         { value: 'in', label: t`Inbound` },

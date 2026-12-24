@@ -9,13 +9,14 @@ interface Props extends HTMLAttributes<HTMLDivElement> {
 /**
  * DialogFooter on a phone: the same actions as full-width buttons, the primary
  * on top where the thumb is, Cancel under it, and the secondary action last.
- * No bar or rule of its own, like the dialog's.
+ * No bar or rule of its own, like the dialog's. On a phone on its side they are
+ * the dialog's one line: stacked, they left the form a few pixels.
  */
 const DrawerFooter = ({ className, secondary, children, ...props }: Props) => (
     <div
         data-slot={'drawer-footer'}
         className={cn(
-            'mt-auto flex shrink-0 flex-col-reverse gap-2 p-4',
+            'short:flex-row short:flex-wrap short:justify-end short:mt-0 short:py-2 mt-auto flex shrink-0 flex-col-reverse gap-2 p-4',
             className
         )}
         {...props}
@@ -23,7 +24,7 @@ const DrawerFooter = ({ className, secondary, children, ...props }: Props) => (
         {secondary && (
             <div
                 data-slot={'drawer-footer-secondary'}
-                className={'flex flex-col'}
+                className={'short:mr-auto flex flex-col'}
             >
                 {secondary}
             </div>

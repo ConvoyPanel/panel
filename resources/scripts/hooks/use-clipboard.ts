@@ -39,6 +39,8 @@ const useClipboard = (
                 .then(() => {
                     if (options?.successMessage) {
                         toast.add({
+                            // One at a time, however often it is pressed.
+                            id: 'copied',
                             title: options.successMessage,
                             type: 'success',
                         })

@@ -2,10 +2,9 @@ import { deleteNode, nodeQueries } from '@/features/nodes/api.ts'
 import ForceDeleteNodeDialog from '@/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx'
 import type { Node } from '@/types/node.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { getApiErrorMessage, isConflictError } from '@/utils/http.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import { useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
-import type { AxiosError } from 'axios'
 import { useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -32,25 +31,22 @@ const useNodeDeletion = ({ onDeleted }: Options = {}) => {
     const confirm = useConfirmationStore(state => state.confirm)
     const [blocked, setBlocked] = useState<Node | null>(null)
 
+    const afterDelete = async () => {
+        toast.add({ title: t`Node deleted`, type: 'success' })
+        await queryClient.invalidateQueries({ queryKey: nodeQueries.all() })
+        onDeleted?.()
+    }
+
     const { mutate: remove, isPending } = useMutation({
         mutationFn: ({ node, force }: { node: Node; force: boolean }) =>
             deleteNode(node.id, { force }),
         onSuccess: async () => {
             setBlocked(null)
-            toast.add({ title: t`Node deleted`, type: 'success' })
-            await queryClient.invalidateQueries({
-                queryKey: nodeQueries.all(),
-            })
-            onDeleted?.()
+            await afterDelete()
         },
         onError: e =>
             toast.add({
                 title: getApiErrorMessage(e, t`Couldn't delete the node`),
-                // A migration to or from the node, which the page doesn't show.
-                description: isConflictError(e)
-                    ? (e as AxiosError<{ message: string }>).response?.data
-                          .message
-                    : undefined,
                 type: 'error',
             }),
     })
@@ -69,9 +65,11 @@ const useNodeDeletion = ({ onDeleted }: Options = {}) => {
             confirmText: t`Delete`,
             cancelText: t`Cancel`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteNode(node.id, { force: false }),
+            actionError: t`Couldn't delete the node`,
         })
 
-        if (confirmed) remove({ node, force: false })
+        if (confirmed) await afterDelete()
     }
 
     const dialog = (

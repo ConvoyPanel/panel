@@ -5,6 +5,7 @@ import type {
     ServerResources,
     ServerTimepointData,
 } from '@/types/server'
+import { formatNumber } from '@/utils/format.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
@@ -84,11 +85,11 @@ const formatters = Object.fromEntries(
     { time: (time: Date) => string; stamp: (time: Date) => string }
 >
 
-/** A byte count as a figure and its unit, one decimal, no trailing `.0`. */
+/** A byte count as a figure and its unit, at most one decimal. */
 export const byteFigure = (bytes: number) => {
     const size = byteSize(bytes, { units: 'iec', precision: 1 })
 
-    return { value: size.value.replace(/\.0$/, ''), unit: size.unit }
+    return { value: size.value, unit: size.unit }
 }
 
 export const formatBytes = (bytes: number) => {
@@ -100,7 +101,8 @@ export const formatBytes = (bytes: number) => {
 const formatRate = (bytes: number) => `${formatBytes(bytes)}/s`
 
 /* Always one decimal, so the figure keeps its width from one poll to the next. */
-const formatPercent = (value: number) => `${value.toFixed(1)}%`
+const formatPercent = (value: number) =>
+    `${formatNumber(value, 1, { fixed: true })}%`
 
 const peak = (...lists: number[][]) =>
     lists.reduce(

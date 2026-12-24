@@ -4,7 +4,6 @@ import { disableUserTwoFactor } from '@/features/users/credentials/api.ts'
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconShieldLock } from '@tabler/icons-react'
-import { useMutation } from '@tanstack/react-query'
 
 import { queryClient } from '@/lib/query-client.ts'
 
@@ -38,28 +37,20 @@ const TwoFactorCard = ({ userId }: Props) => {
     const { data: user } = useUser(userId)
     const canManage = useCanManageUser(userId)
 
-    const { mutate: disable, isPending } = useMutation({
-        mutationFn: () => disableUserTwoFactor(userId),
-        onSuccess: async () => {
-            toast.add({ title: t`Two-factor turned off`, type: 'success' })
-            await queryClient.invalidateQueries({ queryKey: userQueries.all() })
-        },
-        onError: () =>
-            toast.add({
-                title: t`Couldn't turn off two-factor`,
-                type: 'error',
-            }),
-    })
-
     const handleDisable = async () => {
         const confirmed = await confirm({
             title: t`Turn off two-factor?`,
             description: t`Recovery codes are cleared too, unless a passkey remains.`,
             confirmText: t`Turn off`,
             confirmButton: { variant: 'destructive' },
+            action: () => disableUserTwoFactor(userId),
+            actionError: t`Couldn't turn off two-factor`,
         })
 
-        if (confirmed) disable()
+        if (!confirmed) return
+
+        toast.add({ title: t`Two-factor turned off`, type: 'success' })
+        await queryClient.invalidateQueries({ queryKey: userQueries.all() })
     }
 
     return (
@@ -88,7 +79,6 @@ const TwoFactorCard = ({ userId }: Props) => {
                                 <Button
                                     size={'sm'}
                                     variant={'destructiveOutline'}
-                                    loading={isPending}
                                     onClick={handleDisable}
                                 >
                                     <Trans>Turn off</Trans>

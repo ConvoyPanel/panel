@@ -53,43 +53,26 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
             toast.add({ title: t`Couldn't send the test`, type: 'error' }),
     })
 
-    const { mutate: rotate } = useMutation({
-        mutationFn: (webhook: Webhook) => rotateWebhookSecret(webhook.uuid),
-        onSuccess: ({ secret: rotated }, webhook) => {
-            setSecret(rotated ?? null)
-            void refresh(webhook)
-        },
-        onError: () =>
-            toast.add({
-                title: t`Couldn't rotate the secret`,
-                type: 'error',
-            }),
-    })
-
-    const { mutate: remove } = useMutation({
-        mutationFn: (webhook: Webhook) => deleteWebhook(webhook.uuid),
-        onSuccess: (_, webhook) => {
-            queryClient.removeQueries({
-                queryKey: webhookQueries.detail(webhook.uuid).queryKey,
-            })
-            void mutateLists()
-            toast.add({ title: t`Webhook deleted`, type: 'success' })
-            onDeleted?.()
-        },
-        onError: () =>
-            toast.add({ title: t`Couldn't delete the webhook`, type: 'error' }),
-    })
-
     const confirmRotate = async (webhook: Webhook) => {
         const name = isolate(webhookName(webhook))
+        let rotated: string | null = null
+
         const confirmed = await confirm({
             title: t`Rotate the secret for ${name}?`,
             description: t`The current secret stops working immediately. Deliveries are signed with the new one from then on.`,
             confirmText: t`Rotate secret`,
             confirmButton: { variant: 'destructive' },
+            action: async () => {
+                rotated =
+                    (await rotateWebhookSecret(webhook.uuid)).secret ?? null
+            },
+            actionError: t`Couldn't rotate the secret`,
         })
 
-        if (confirmed) rotate(webhook)
+        if (!confirmed) return
+
+        setSecret(rotated)
+        await refresh(webhook)
     }
 
     const confirmDelete = async (webhook: Webhook) => {
@@ -99,9 +82,18 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
             description: t`Deleting this webhook stops all deliveries to it and deletes its delivery history. This can’t be undone.`,
             confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteWebhook(webhook.uuid),
+            actionError: t`Couldn't delete the webhook`,
         })
 
-        if (confirmed) remove(webhook)
+        if (!confirmed) return
+
+        toast.add({ title: t`Webhook deleted`, type: 'success' })
+        onDeleted?.()
+        queryClient.removeQueries({
+            queryKey: webhookQueries.detail(webhook.uuid).queryKey,
+        })
+        await mutateLists()
     }
 
     return {

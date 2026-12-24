@@ -100,7 +100,9 @@ const CopyButton = ({
  * Inline, the value itself is the control: no adjacent icon button. A copy
  * icon beside every UUID, MAC and address doubles the number of things in a
  * dense list without saying anything the hover state doesn't, and the values
- * these wrap are all things you copy rather than read.
+ * these wrap are all things you copy rather than read. Copied, a tick shows
+ * after it for a moment. Its text can still be selected, on its own or with
+ * what is around it.
  *
  * As a `field`, it is a read-only value field (radius 10, the field-group
  * radius) with a `CopyButton` 4px inside its trailing edge (Components board,
@@ -114,7 +116,7 @@ const CopyValue = ({
     variant = 'inline',
 }: Props) => {
     const { t } = useLingui()
-    const { copy } = useClipboard({ successMessage: t`Copied to clipboard` })
+    const { copy, copied } = useClipboard({ timeout: 1400 })
 
     if (variant === 'field') {
         return (
@@ -150,14 +152,31 @@ const CopyValue = ({
             role={'button'}
             tabIndex={0}
             aria-label={t`Click to copy ${label} ${value}`}
-            onClick={() => copy(value)}
+            onClick={() => {
+                // Selecting part of it ends in a click too.
+                if (!window.getSelection()?.toString()) copy(value)
+            }}
             onKeyDown={handleKeyDown}
             className={cn(
-                'hover:decoration-edge focus-visible:shadow-focus cursor-pointer rounded-sm tabular-nums outline-none select-none hover:underline hover:underline-offset-4',
+                'hover:decoration-edge focus-visible:shadow-focus cursor-pointer rounded-sm tabular-nums outline-none select-text hover:underline hover:underline-offset-4',
+                'relative transition-colors duration-150 motion-reduce:transition-none',
+                copied && 'text-success-text',
                 className
             )}
         >
             {children ?? value}
+            {copied && (
+                <IconCheck
+                    aria-hidden
+                    stroke={2.4}
+                    className={
+                        'motion-safe:animate-in motion-safe:zoom-in-50 absolute top-1/2 left-full ml-1 size-3.5 -translate-y-1/2'
+                    }
+                />
+            )}
+            <span className={'sr-only select-none'} aria-live={'polite'}>
+                {copied ? t`Copied` : ''}
+            </span>
         </span>
     )
 }

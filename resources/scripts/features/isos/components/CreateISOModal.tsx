@@ -6,7 +6,7 @@ import {
     uploadISO,
 } from '@/features/isos/api'
 import useAfterClose from '@/hooks/use-after-close.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
@@ -115,9 +115,7 @@ const CreateISOModal = () => {
             setOpen(false)
             toast.add({ title: t`ISO added`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn’t add the ISO.`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn’t add the ISO.`)
         }
     }
 
@@ -141,7 +139,7 @@ const CreateISOModal = () => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
                                 name={'name'}
@@ -220,6 +218,7 @@ const CreateISOModal = () => {
 
                             <InputForm
                                 name={'fileName'}
+                                technical
                                 label={t`File name`}
                                 description={t`The name on each node.`}
                             />

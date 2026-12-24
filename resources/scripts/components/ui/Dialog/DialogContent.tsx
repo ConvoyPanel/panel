@@ -21,21 +21,22 @@ import {
     HoldWhileClosing,
     OverlayPresence,
 } from '@/components/ui/Dialog/held-content.tsx'
+import { usePinnedTop } from '@/components/ui/Dialog/pinned-top.ts'
 import { pressedTrigger } from '@/components/ui/Dialog/pressed-trigger.ts'
 import { useTriggerMorph } from '@/components/ui/Dialog/trigger-morph.ts'
 
 type DialogPopupProps = ComponentProps<typeof DialogPrimitive.Popup>
-type ReportDialogHeight = (id: string, height: number | null) => void
+type ReportDialogBottom = (id: string, bottom: number | null) => void
 
-const DialogStackContext = createContext<ReportDialogHeight | null>(null)
+const DialogStackContext = createContext<ReportDialogBottom | null>(null)
 
 type DialogStackStyle = CSSProperties & {
-    '--dialog-height': string
-    '--frontmost-dialog-height': string
+    '--frontmost-dialog-bottom': string
 }
 
 /*
  * A centered dialog opens where it rests: it fades in and scales up from 96%.
+ * From then on it keeps its top edge (`pinned-top.ts`).
  * Opening takes 340ms on the shell's easing and closing is faster, with the
  * fade shorter than the scale so the popup is solid well before it settles.
  * `top` is in the list for the nested-dialog stack (app.css, `.dialog-popup`).
@@ -55,18 +56,17 @@ const motion = [
 
 const placements = {
     /*
-     * Centered. `dialog-popup` (app.css) owns `top` and `scale` so a nested
-     * dialog can push its parent back; nothing here may set either at rest.
+     * Centered when it opens. `dialog-popup` (app.css) owns `top` and `scale`
+     * so a nested dialog can push its parent back; nothing here may set either
+     * at rest.
      *
-     * The popup is centered by `-translate-y-1/2`, so without a height bound a
-     * tall form does not push the page down: it grows past both edges of the
-     * viewport at once and its title and submit button end up off-screen
-     * (measured on the firewall rule dialog: 1074px of popup in a 900px
-     * window). A dialog that expects to be tall should still scroll its own
-     * body, which keeps the header and footer pinned; this is the backstop.
+     * Without a height bound a tall form runs off the bottom of the viewport
+     * with its submit button. A dialog that expects to be tall should still
+     * scroll its own body, which keeps the header and footer in place; this is
+     * the backstop.
      */
     center: [
-        'dialog-popup left-1/2 max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2',
+        'dialog-pinned dialog-popup left-1/2 max-h-[calc(100dvh-2rem)] -translate-x-1/2',
     ],
     // Anchored near the top, for the command bar: its list grows downwards
     // as results arrive instead of the whole popup re-centering.
@@ -140,55 +140,39 @@ const DialogContent = ({
     const parentReporter = useContext(DialogStackContext)
     const dialogId = useId()
     const [popup, setPopup] = useState<HTMLDivElement | null>(null)
-    const [ownHeight, setOwnHeight] = useState(0)
-    const [frontmostDescendantHeight, setFrontmostDescendantHeight] = useState<
-        number | null
-    >(null)
-    const descendantHeights = useMemo(() => new Map<string, number>(), [])
+    const pinned = usePinnedTop(popup)
+    const [descendantBottom, setDescendantBottom] = useState<number | null>(
+        null
+    )
+    const descendantBottoms = useMemo(() => new Map<string, number>(), [])
     const mergedRef = useMergedRefs(ref, setPopup)
 
-    useLayoutEffect(() => {
-        if (!popup) return
+    const reportDescendantBottom = useCallback(
+        (id: string, bottom: number | null) => {
+            if (bottom === null) descendantBottoms.delete(id)
+            else descendantBottoms.set(id, bottom)
 
-        const measure = (entry?: ResizeObserverEntry) => {
-            const height = entry?.borderBoxSize[0]?.blockSize
+            const bottoms = Array.from(descendantBottoms.values())
 
-            setOwnHeight(height ?? popup.offsetHeight)
-        }
-
-        measure()
-
-        const observer = new ResizeObserver(entries => measure(entries[0]))
-        observer.observe(popup, { box: 'border-box' })
-
-        return () => observer.disconnect()
-    }, [popup])
-
-    const reportDescendantHeight = useCallback(
-        (id: string, height: number | null) => {
-            if (height === null) descendantHeights.delete(id)
-            else descendantHeights.set(id, height)
-
-            const heights = Array.from(descendantHeights.values())
-
-            setFrontmostDescendantHeight(heights[heights.length - 1] ?? null)
+            setDescendantBottom(bottoms[bottoms.length - 1] ?? null)
         },
-        [descendantHeights]
+        [descendantBottoms]
     )
 
-    const frontmostHeight = frontmostDescendantHeight ?? ownHeight
+    const frontmostBottom =
+        pinned.height === 0 ? null : (descendantBottom ?? pinned.bottom())
 
     useLayoutEffect(() => {
-        if (!parentReporter || frontmostHeight === 0) return
+        if (!parentReporter || frontmostBottom === null) return
 
-        parentReporter(dialogId, frontmostHeight)
+        parentReporter(dialogId, frontmostBottom)
 
         return () => parentReporter(dialogId, null)
-    }, [dialogId, frontmostHeight, parentReporter])
+    }, [dialogId, frontmostBottom, parentReporter])
 
     const stackStyle = {
-        '--dialog-height': `${ownHeight}px`,
-        '--frontmost-dialog-height': `${frontmostHeight}px`,
+        ...pinned.style,
+        '--frontmost-dialog-bottom': `${frontmostBottom ?? 0}px`,
         ...style,
     } as DialogStackStyle
 
@@ -204,7 +188,7 @@ const DialogContent = ({
                 {...props}
             >
                 <OverlayPresence />
-                <DialogStackContext.Provider value={reportDescendantHeight}>
+                <DialogStackContext.Provider value={reportDescendantBottom}>
                     <HoldWhileClosing>{children}</HoldWhileClosing>
                 </DialogStackContext.Provider>
                 {showCloseButton && (

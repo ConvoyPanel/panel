@@ -40,6 +40,8 @@ class ConfirmableIdentityController
         return response()->json([
             'confirmed' => $expiresIn > 0,
             'expires_in' => $expiresIn > 0 ? $expiresIn : null,
+            // Without one, the prompt asks for the password and offers nothing else.
+            'has_passkey' => (bool) $request->user()?->passkeys()->exists(),
         ]);
     }
 

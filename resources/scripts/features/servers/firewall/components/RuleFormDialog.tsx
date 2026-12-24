@@ -16,11 +16,7 @@ import {
 } from '@/features/servers/firewall/api.ts'
 import ServiceField from '@/features/servers/firewall/components/ServiceField.tsx'
 import SourceField from '@/features/servers/firewall/components/SourceField.tsx'
-import {
-    getApiErrorMessage,
-    handleFormErrors,
-    hasFieldErrorsOutside,
-} from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -191,30 +187,13 @@ const RuleFormDialog = ({
         try {
             await submit(submitted)
         } catch (e) {
-            // Advanced can be folded away, so a refusal there keeps the toast.
-            const shown = [
-                'action',
-                'macro',
-                'comment',
-                isOutbound ? 'destination_address' : 'source_address',
-                ...(isCustom
-                    ? ['protocol', isIcmp ? 'icmp_type' : 'destination_port']
-                    : []),
-            ]
-            if (
-                !handleFormErrors(e, form.setError) ||
-                hasFieldErrorsOutside(e, shown)
-            ) {
-                toast.add({
-                    title: getApiErrorMessage(
-                        e,
-                        isEditing
-                            ? t`Couldn't update the rule`
-                            : t`Couldn't add the rule`
-                    ),
-                    type: 'error',
-                })
-            }
+            setFormError(
+                form,
+                e,
+                isEditing
+                    ? t`Couldn't update the rule`
+                    : t`Couldn't add the rule`
+            )
         }
     }
 
@@ -240,7 +219,7 @@ const RuleFormDialog = ({
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)}>
+                    <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
                         {/* Capped at every width, not just `max-sm:`.
                             DialogContent is `fixed -translate-y-1/2`, so an
                             uncapped body grew the popup past the viewport and
@@ -346,12 +325,14 @@ const RuleFormDialog = ({
                                             {isIcmp ? (
                                                 <InputForm
                                                     name={'icmpType'}
+                                                    technical
                                                     label={t`ICMP type`}
                                                     description={t`Such as echo-request. Leave blank for any.`}
                                                 />
                                             ) : (
                                                 <InputForm
                                                     name={'destinationPort'}
+                                                    technical
                                                     label={t`Port`}
                                                     description={t`Such as 443 or 80:85. Leave blank for any.`}
                                                 />
@@ -359,6 +340,7 @@ const RuleFormDialog = ({
                                             {protocolChoice === OTHER && (
                                                 <InputForm
                                                     name={'protocol'}
+                                                    technical
                                                     label={t`Protocol name`}
                                                     description={t`As Proxmox knows it, such as sctp or gre.`}
                                                 />
@@ -439,6 +421,7 @@ const RuleFormDialog = ({
                                                 {isOutbound ? (
                                                     <InputForm
                                                         name={'sourceAddress'}
+                                                        technical
                                                         label={t`Source`}
                                                         placeholder={t`Any`}
                                                     />
@@ -454,11 +437,13 @@ const RuleFormDialog = ({
 
                                                 <InputForm
                                                     name={'sourcePort'}
+                                                    technical
                                                     label={t`Source port`}
                                                     placeholder={t`Any`}
                                                 />
                                                 <InputForm
                                                     name={'interface'}
+                                                    technical
                                                     label={t`Network interface`}
                                                     placeholder={t`All interfaces`}
                                                     description={t`Restrict to one device, e.g. net0.`}

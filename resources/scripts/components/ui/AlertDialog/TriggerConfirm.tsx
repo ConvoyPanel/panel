@@ -46,6 +46,9 @@ export interface TriggerConfirmProps {
     confirmText?: string
     /** `variant: 'destructive'` turns the confirming label red. */
     confirmButton?: ConfirmDialogButtonProps
+    isPending?: boolean
+    /** Why the confirmed action failed. */
+    error?: string | null
     onConfirm: () => void
     onCancel: () => void
 }
@@ -57,6 +60,8 @@ const TriggerConfirm = ({
     description,
     confirmText,
     confirmButton,
+    isPending = false,
+    error,
     onConfirm,
     onCancel,
 }: TriggerConfirmProps) => {
@@ -206,6 +211,16 @@ const TriggerConfirm = ({
                                 {description}
                             </div>
                         )}
+                        {error && (
+                            <p
+                                role={'alert'}
+                                className={
+                                    'text-hint text-danger-text mt-1 text-pretty'
+                                }
+                            >
+                                {error}
+                            </p>
+                        )}
                     </div>
                     <Button
                         ref={confirmRef}
@@ -219,6 +234,7 @@ const TriggerConfirm = ({
                                 : 'text-foreground hover:text-foreground',
                             confirmClassName
                         )}
+                        loading={isPending}
                         onClick={onConfirm}
                     >
                         {confirmText ?? t`Confirm`}

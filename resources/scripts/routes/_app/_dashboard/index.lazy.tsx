@@ -17,6 +17,7 @@ import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { Heading } from '@/components/ui/Typography'
 
 type Server = App.Data.Server.ServerData
@@ -80,7 +81,7 @@ const ServerName = ({ server }: { server: Server }) => (
             to='/servers/$serverUuid'
             params={{ serverUuid: server.uuidShort }}
         >
-            <bdi>{server.name}</bdi>
+            <LongText>{server.name}</LongText>
         </Link>
     </span>
 )
@@ -104,7 +105,7 @@ const columns: ColumnDef<Server>[] = [
         meta: { skeletonWidth: '7rem' },
         cell: ({ row }) => (
             <span className='text-muted-foreground'>
-                <bdi>{row.original.hostname}</bdi>
+                <LongText>{row.original.hostname}</LongText>
             </span>
         ),
     },
@@ -204,7 +205,7 @@ const Dashboard = () => {
                         >
                             <ServerName server={server} />
                             <span className='text-hint text-muted-foreground truncate'>
-                                <bdi>{server.hostname}</bdi>
+                                <LongText>{server.hostname}</LongText>
                             </span>
                             <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
                                 <PowerStateBadge state={server.powerState} />

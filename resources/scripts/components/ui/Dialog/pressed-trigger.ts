@@ -95,6 +95,10 @@ const isOnScreen = (element: HTMLElement) => {
     )
 }
 
+/** The last control pressed, if it is still on the page. */
+export const lastPressed = (): HTMLElement | null =>
+    lastPress?.element.isConnected ? lastPress.element : null
+
 /**
  * The control a confirmation or dialog should grow out of, or `null` to
  * center it.

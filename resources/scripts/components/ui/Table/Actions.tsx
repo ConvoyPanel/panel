@@ -10,8 +10,12 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu'
 
+import { useRowName } from './row-name.ts'
+
 interface Props {
     children: ReactNode
+    /** What the actions are for, outside a table's rows (which say it). */
+    name?: string
     /**
      * Why this row has no actions, when that is a rule rather than an absence.
      *
@@ -22,8 +26,10 @@ interface Props {
     disabledReason?: string
 }
 
-const Actions = ({ children, disabledReason }: Props) => {
+const Actions = ({ children, name: givenName, disabledReason }: Props) => {
     const { t } = useLingui()
+    const row = useRowName()
+    const name = givenName ?? row
 
     return (
         <DropdownMenu>
@@ -32,7 +38,10 @@ const Actions = ({ children, disabledReason }: Props) => {
                     8px into the row's 16px end inset so it sits 8px from the
                     card's edge, as on the boards. */}
                 <Button
-                    aria-label={disabledReason ?? t`Open menu`}
+                    aria-label={
+                        disabledReason ??
+                        (name ? t`Actions for ${name}` : t`Open menu`)
+                    }
                     title={disabledReason}
                     disabled={!!disabledReason}
                     variant='ghost'
@@ -41,9 +50,7 @@ const Actions = ({ children, disabledReason }: Props) => {
                     <IconDots className='size-4' aria-hidden='true' />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='w-40'>
-                {children}
-            </DropdownMenuContent>
+            <DropdownMenuContent align='end'>{children}</DropdownMenuContent>
         </DropdownMenu>
     )
 }

@@ -129,6 +129,7 @@ const columns: CardTableColumn<NodeSummary>[] = [
     },
     {
         key: 'servers',
+        phone: 'labeled',
         header: <Trans>Servers</Trans>,
         className: 'w-20 text-muted-foreground tabular-nums',
         headerClassName: 'w-20',
@@ -136,6 +137,7 @@ const columns: CardTableColumn<NodeSummary>[] = [
     },
     {
         key: 'memory',
+        phone: 'labeled',
         header: <Trans>Memory</Trans>,
         className: 'w-[27.6%]',
         headerClassName: 'w-[27.6%]',
@@ -164,6 +166,7 @@ const columns: CardTableColumn<NodeSummary>[] = [
     },
     {
         key: 'storage',
+        phone: 'labeled',
         header: <Trans>Storage</Trans>,
         className: 'w-auto',
         headerClassName: 'w-auto',
@@ -193,6 +196,7 @@ const columns: CardTableColumn<NodeSummary>[] = [
 const NodesCard = ({ nodes }: { nodes: NodeSummary[] }) => (
     <Card>
         <CardTable
+            stackOnPhone
             title={t`Nodes`}
             caption={t`Nodes and their memory and storage use`}
             rows={nodes}

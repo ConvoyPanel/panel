@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { Heading } from '@/components/ui/Typography'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 
@@ -57,7 +58,7 @@ const UserName = ({ user }: { user: AdminUser }) => (
             to='/admin/users/$userId'
             params={{ userId: String(user.id) }}
         >
-            <bdi>{user.name}</bdi>
+            <LongText>{user.name}</LongText>
         </Link>
         {user.type === 'guest' && (
             <Tag>
@@ -75,7 +76,7 @@ const UserName = ({ user }: { user: AdminUser }) => (
 const RoleName = ({ user }: { user: AdminUser }) =>
     user.adminRole ? (
         <span>
-            <bdi>{user.adminRole.name}</bdi>
+            <LongText>{user.adminRole.name}</LongText>
         </span>
     ) : (
         <span className='text-faint'>
@@ -148,7 +149,7 @@ const UsersIndex = () => {
             meta: { skeletonWidth: '12rem' },
             cell: ({ row }) => (
                 <span className='text-muted-foreground'>
-                    {row.original.email}
+                    <LongText>{row.original.email}</LongText>
                 </span>
             ),
         },
@@ -280,7 +281,9 @@ const UsersIndex = () => {
                                         it out. */}
                                     {user.adminRole && (
                                         <span>
-                                            <bdi>{user.adminRole.name}</bdi>
+                                            <LongText>
+                                                {user.adminRole.name}
+                                            </LongText>
                                         </span>
                                     )}
                                     <span className='tabular-nums'>

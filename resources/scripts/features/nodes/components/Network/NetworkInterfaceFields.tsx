@@ -56,6 +56,7 @@ export const PortForwardingFields = () => {
                     />
                     <InputForm
                         name={'publicAddress'}
+                        technical
                         label={t`Public address`}
                         placeholder={'203.0.113.10'}
                         description={t`Shown to customers with their forwards. Set it if the panel reaches the node over a private address, or customers only see the port.`}

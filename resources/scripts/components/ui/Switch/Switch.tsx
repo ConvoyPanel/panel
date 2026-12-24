@@ -19,7 +19,7 @@ const Switch = ({ className, ...props }: SwitchProps) => (
         className={cn(
             'peer bg-control-off relative inline-flex h-5 w-8 shrink-0 cursor-pointer items-center rounded-full p-0.5 outline-none',
             'transition-[background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
-            'focus-visible:shadow-focus data-checked:bg-control-on',
+            'focus-visible:shadow-focus data-checked:bg-control-on focus-visible:hover:shadow-focus not-data-disabled:hover:shadow-[0_0_0_3px_var(--hover)]',
             'data-disabled:cursor-not-allowed data-disabled:opacity-50',
             className
         )}

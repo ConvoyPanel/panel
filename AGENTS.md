@@ -43,7 +43,8 @@ do not invent new paddings, gaps, type scales, or bespoke card layouts.
   / `<dd>`), the way `Client/Server/Overview/SpecificationsCard.tsx` does. A screen full of
   near-empty cards is a smell.
 - **Format consistently.** Bytes go through `byte-size` (`byteSize(n, { units: 'iec' })`), the
-  same as the rest of the app — not an ad-hoc formatter.
+  same as the rest of the app, and other numbers through `formatNumber` (`utils/format.ts`):
+  both write them the way the panel's language does. Not `toFixed` or an ad-hoc formatter.
 
 When in doubt, mirror an existing page verbatim rather than introducing a new pattern.
 

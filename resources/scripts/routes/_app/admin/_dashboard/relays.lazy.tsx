@@ -7,11 +7,9 @@ import RelayDialog, {
 import type { Relay } from '@/features/anchors/types.ts'
 import useUrlSort from '@/hooks/use-url-sort.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { getApiErrorMessage } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
-import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { useState } from 'react'
@@ -31,6 +29,7 @@ import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
@@ -47,21 +46,6 @@ const Relays = () => {
     const [target, setTarget] = useState<RelayDialogTarget | null>(null)
     const confirm = useConfirmationStore(state => state.confirm)
 
-    const remove = useMutation({
-        mutationFn: deleteRelay,
-        onSuccess: async () => {
-            toast.add({ title: t`Relay deleted`, type: 'success' })
-            await queryClient.invalidateQueries({
-                queryKey: relayQueries.all(),
-            })
-        },
-        onError: e =>
-            toast.add({
-                title: getApiErrorMessage(e, t`Couldn’t delete the relay.`),
-                type: 'error',
-            }),
-    })
-
     const confirmAndDelete = async (relay: Relay) => {
         const name = isolate(relay.name)
         const count = relay.nodesCount
@@ -76,9 +60,14 @@ const Relays = () => {
                     : t`Deleting this relay removes it from Convoy.`,
             confirmText: t`Delete relay`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteRelay(relay.id),
+            actionError: t`Couldn’t delete the relay.`,
         })
 
-        if (confirmed) remove.mutate(relay.id)
+        if (!confirmed) return
+
+        toast.add({ title: t`Relay deleted`, type: 'success' })
+        await queryClient.invalidateQueries({ queryKey: relayQueries.all() })
     }
 
     const columns: CardTableColumn<Relay>[] = [
@@ -94,12 +83,13 @@ const Relays = () => {
                     }
                     onClick={() => setTarget({ mode: 'edit', relay })}
                 >
-                    <bdi>{relay.name}</bdi>
+                    <LongText>{relay.name}</LongText>
                 </button>
             ),
         },
         {
             key: 'role',
+            phone: 'title',
             header: '',
             cell: relay => (
                 <span className={'flex gap-1'}>
@@ -134,6 +124,7 @@ const Relays = () => {
         },
         {
             key: 'lastSeen',
+            phone: 'labeled',
             sortBy: relay => relay.lastSeenAt,
             header: t`Last seen`,
             className:
@@ -143,6 +134,7 @@ const Relays = () => {
         },
         {
             key: 'nodes',
+            phone: 'labeled',
             sortBy: relay => relay.nodesCount,
             header: t`Nodes`,
             align: 'right',
@@ -230,6 +222,7 @@ const Relays = () => {
                     ) : (
                         <Card>
                             <CardTable
+                                stackOnPhone
                                 caption={t`Relays`}
                                 rows={relays}
                                 rowKey={relay => String(relay.id)}

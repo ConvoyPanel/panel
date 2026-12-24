@@ -8,7 +8,7 @@ import { NodeStorage } from '@/features/nodes/types.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as StorageRoute } from '@/routes/_app/admin/nodes.$nodeId/storages.tsx'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
@@ -120,12 +120,7 @@ const EditStorageModal = () => {
 
             toast.add({ title: t`Storage updated`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: t`Couldn’t save the storage.`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn’t save the storage.`)
         }
     }
 
@@ -138,7 +133,10 @@ const EditStorageModal = () => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm

@@ -14,7 +14,7 @@ import {
 } from '@/features/nodes/connectivity.ts'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
@@ -605,8 +605,6 @@ const PathRow = ({
 }
 
 const saved = () => toast.add({ title: t`Connectivity saved`, type: 'success' })
-const failed = () =>
-    toast.add({ title: t`Couldn’t save the change.`, type: 'error' })
 
 const AddressDialog = ({
     nodeId,
@@ -640,7 +638,7 @@ const AddressDialog = ({
             saved()
             onClose()
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) failed()
+            setFormError(form, e, t`Couldn’t save the change.`)
         }
     }
 
@@ -659,7 +657,7 @@ const AddressDialog = ({
                 </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     <ResponsiveDialogBody>
                         <InputForm
                             name={name}
@@ -720,7 +718,7 @@ const RelayDialog = ({
             saved()
             onClose()
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) failed()
+            setFormError(form, e, t`Couldn’t save the change.`)
         }
     }
 
@@ -737,7 +735,7 @@ const RelayDialog = ({
                 </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     <ResponsiveDialogBody>
                         <SelectForm
                             name={'relayId'}

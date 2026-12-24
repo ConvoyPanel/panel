@@ -8,7 +8,7 @@ import {
     createAddressBlock,
 } from '@/features/ipam/blocks/api.ts'
 import { AddressVersion } from '@/types/address.ts'
-import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorMessage, setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
@@ -104,12 +104,7 @@ const AddBlockForm = ({
         try {
             await createAddressBlock(poolId, values)
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: getApiErrorMessage(e, t`Couldn't add the block`),
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn't add the block`)
 
             return
         }
@@ -139,7 +134,7 @@ const AddBlockForm = ({
 
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(submit)}>
+            <form noValidate onSubmit={form.handleSubmit(submit)}>
                 <ResponsiveDialogBody>
                     <FieldGroup>
                         <div className={'flex flex-col gap-2'}>
@@ -151,7 +146,13 @@ const AddBlockForm = ({
                                     value: pool.id,
                                     label: pool.name,
                                 }))}
-                                value={poolId}
+                                // Until the pools are in, there is no name for
+                                // it and the field would show its id.
+                                value={
+                                    options.some(pool => pool.id === poolId)
+                                        ? poolId
+                                        : null
+                                }
                                 onValueChange={value => {
                                     setPoolId(value as number)
                                     setPoolError(null)
@@ -198,8 +199,16 @@ const AddBlockForm = ({
                         </div>
                         <InputForm name={'name'} label={t`Name`} />
                         <div className={'grid gap-4 sm:grid-cols-2'}>
-                            <InputForm name={'baseIp'} label={t`Base IP`} />
-                            <InputForm name={'gateway'} label={t`Gateway`} />
+                            <InputForm
+                                name={'baseIp'}
+                                technical
+                                label={t`Base IP`}
+                            />
+                            <InputForm
+                                name={'gateway'}
+                                technical
+                                label={t`Gateway`}
+                            />
                         </div>
                         <div className={'grid grid-cols-2 gap-4'}>
                             <InputForm

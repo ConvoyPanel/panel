@@ -24,7 +24,6 @@ import {
 } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -197,7 +196,7 @@ const ServerBuildSettings = () => {
             <ServerHardwareCard server={server} />
 
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit as any)}>
+                <form noValidate onSubmit={form.handleSubmit(submit as any)}>
                     <div className={'grid grid-cols-1 gap-4 @xl:grid-cols-2'}>
                         <Card>
                             <CardHeader>
@@ -319,8 +318,7 @@ const ServerBuildSettings = () => {
 
                     <div className={'mt-4 flex justify-end'}>
                         <FormButton className={'flex'} disabled={!isDirty}>
-                            <Trans>Save changes</Trans>{' '}
-                            <IconCheck className={'size-4'} />
+                            <Trans>Save changes</Trans>
                         </FormButton>
                     </div>
                 </form>

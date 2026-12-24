@@ -32,6 +32,7 @@ import { SearchInput } from '@/components/ui/Input'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
@@ -78,17 +79,14 @@ function IsoLibrary() {
             description: t`Deleting this ISO removes it from the library. Nodes that already fetched it keep their copy.`,
             confirmText: t`Delete ISO`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteISO(iso.uuid),
+            actionError: t`Couldn’t delete the ISO.`,
         })
 
         if (!ok) return
 
-        try {
-            await deleteISO(iso.uuid)
-            await refresh()
-            toast.add({ title: t`ISO deleted`, type: 'success' })
-        } catch {
-            toast.add({ title: t`Couldn’t delete the ISO.`, type: 'error' })
-        }
+        toast.add({ title: t`ISO deleted`, type: 'success' })
+        await refresh()
     }
 
     const columns: CardTableColumn<ISO>[] = [
@@ -103,7 +101,7 @@ function IsoLibrary() {
                             'text-foreground max-w-[16rem] truncate font-medium'
                         }
                     >
-                        <bdi>{iso.name}</bdi>
+                        <LongText>{iso.name}</LongText>
                     </span>
                     {iso.isAdminOnly && (
                         <Tag>
@@ -130,7 +128,7 @@ function IsoLibrary() {
             sortable: true,
             header: t`Size`,
             align: 'right',
-            className: 'tabular-nums',
+            className: 'whitespace-nowrap tabular-nums',
             cell: iso =>
                 iso.size ? (
                     formatSize(iso.size)
@@ -213,6 +211,7 @@ function IsoLibrary() {
             ) : (
                 <Card>
                     <CardTable
+                        stackOnPhone
                         caption={t`ISOs`}
                         rows={isos}
                         rowKey={iso => iso.uuid}

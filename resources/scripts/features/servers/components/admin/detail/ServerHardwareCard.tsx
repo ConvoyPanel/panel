@@ -138,7 +138,7 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                 </CardContent>
             ) : (
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <CardContent className={'space-y-4'}>
                             <FormField
                                 control={form.control}
@@ -204,7 +204,7 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                                     : t`CPU type and agent changes take effect when the server next starts from off.`}
                             </span>
                             <FormButton disabled={!isDirty}>
-                                <Trans>Save</Trans>
+                                <Trans>Save changes</Trans>
                             </FormButton>
                         </CardContent>
                     </form>

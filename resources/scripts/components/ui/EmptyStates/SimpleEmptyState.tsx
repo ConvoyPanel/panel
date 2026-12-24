@@ -1,3 +1,4 @@
+import { usePageNames } from '@/hooks/use-title.ts'
 import { cn } from '@/utils'
 import { ComponentProps, ReactNode } from 'react'
 
@@ -12,6 +13,7 @@ import {
     EmptyTitle,
 } from '@/components/ui/Empty'
 import { EmptyArt, type IsoSceneName } from '@/components/ui/Illustrations'
+import { Heading } from '@/components/ui/Typography'
 
 interface Props extends ComponentProps<'div'> {
     /**
@@ -52,17 +54,35 @@ interface Props extends ComponentProps<'div'> {
     action?: ReactNode
     /**
      * The whole page is this empty state (Empty board): it fills the content
-     * area and centers in it, and its heading is the page's `h1`, since a page
-     * whose subject is empty has no title above it. Leave the `Heading` and
-     * the toolbar out when you pass it.
+     * area and centers in it. Leave the `Heading` and the toolbar out when
+     * you pass it: the page's name comes with it, as an `h1` that shows on a
+     * phone, where there are no breadcrumbs, and is for screen readers above.
      */
     page?: boolean
     /**
      * Renders the title as a heading of this level without changing the
      * layout, for an empty state that is the page's only title but sits in a
-     * card (an auth screen's expired link). `page` implies 1.
+     * card (an auth screen's expired link). `page` implies 2.
      */
     headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
+}
+
+/**
+ * Where a page's heading is, on a phone. The breadcrumbs name the page above
+ * that, so there it's for screen readers.
+ */
+const PageName = () => {
+    const [name] = usePageNames()
+
+    return name ? (
+        <Heading
+            className={
+                'max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:text-left md:sr-only'
+            }
+        >
+            {name}
+        </Heading>
+    ) : null
 }
 
 /**
@@ -76,7 +96,7 @@ const SimpleEmptyState = ({
     description,
     action,
     page = false,
-    headingLevel = page ? 1 : undefined,
+    headingLevel = page ? 2 : undefined,
     className,
     ...props
 }: Props) => (
@@ -86,11 +106,12 @@ const SimpleEmptyState = ({
             // bottom margin and the column's 24px and 32px padding. The space
             // under the content lifts it above the middle, to where the Empty
             // board puts it.
-            page && 'min-h-[calc(100svh-7.25rem)] py-0 pb-[90px]',
+            page && 'relative min-h-[calc(100svh-7.25rem)] py-0 pb-[90px]',
             className
         )}
         {...props}
     >
+        {page && <PageName />}
         {illustration !== 'none' ? (
             <EmptyMedia>
                 <EmptyArt name={illustration} />

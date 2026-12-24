@@ -5,7 +5,7 @@ import {
     shareServerSchema,
 } from '@/features/subusers/types.ts'
 import type { UserInvite } from '@/features/users/api.ts'
-import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconMailForward, IconPlus } from '@tabler/icons-react'
@@ -83,15 +83,7 @@ const ShareServerDialog = ({ server }: Props) => {
             close()
         } catch (error) {
             // The permission picker has no field error.
-            if (
-                !handleFormErrors(error, form.setError) ||
-                hasFieldErrorsOutside(error, ['email'])
-            ) {
-                toast.add({
-                    title: t`Couldn't share the server`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, error, t`Couldn't share the server`)
         }
     }
 
@@ -157,7 +149,10 @@ const ShareServerDialog = ({ server }: Props) => {
                             </ResponsiveDialogTitle>
                         </ResponsiveDialogHeader>
                         <Form {...form}>
-                            <form onSubmit={form.handleSubmit(onSubmit)}>
+                            <form
+                                noValidate
+                                onSubmit={form.handleSubmit(onSubmit)}
+                            >
                                 <ResponsiveDialogBody
                                     className={'flex flex-col gap-5'}
                                 >

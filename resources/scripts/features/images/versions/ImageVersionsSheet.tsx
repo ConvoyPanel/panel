@@ -59,6 +59,7 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/Sheet'
+import Spinner from '@/components/ui/Spinner.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
 import { toast } from '@/components/ui/Toast'
 
@@ -185,6 +186,7 @@ const ImageVersionsSheet = ({
                 </SheetHeader>
                 <Form {...form}>
                     <form
+                        noValidate
                         className={'flex grow flex-col gap-5'}
                         onSubmit={form.handleSubmit(submit)}
                     >
@@ -249,6 +251,7 @@ const ImageVersionsSheet = ({
                             </p>
                             <InputForm
                                 name={'version'}
+                                technical
                                 label={t`Version`}
                                 placeholder={'1.0.0'}
                             />
@@ -410,8 +413,16 @@ const VersionRow = ({
                     ].join(' · ')}
                 </span>
             </div>
-            <Actions>
-                <DropdownMenuItem onClick={() => void onToggle()}>
+            {busy && <Spinner className={'size-4'} />}
+            <Actions name={label}>
+                <DropdownMenuItem
+                    disabled={busy}
+                    onClick={async () => {
+                        setBusy(true)
+                        await onToggle()
+                        setBusy(false)
+                    }}
+                >
                     {version.isActive ? t`Retire` : t`Restore`}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />

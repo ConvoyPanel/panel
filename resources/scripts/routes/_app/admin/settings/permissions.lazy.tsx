@@ -71,6 +71,7 @@ const PermissionSettingsPage = () => {
             ) : (
                 <Form {...form}>
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(submit)}
                         className={'flex flex-col gap-5'}
                     >

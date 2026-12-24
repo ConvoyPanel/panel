@@ -94,7 +94,7 @@ const DeploymentProgressCard = ({ server }: { server: Server }) => {
         (a, b) => a.sequence - b.sequence
     )
     const started = deployment
-        ? formatDistanceToNowStrict(deployment.requestedAt)
+        ? formatDistanceToNowStrict(deployment.requestedAt, { addSuffix: true })
         : ''
 
     const wait = steps.find(step => step.wait)?.wait
@@ -131,7 +131,7 @@ const DeploymentProgressCard = ({ server }: { server: Server }) => {
                             'text-hint text-muted-foreground tabular-nums'
                         }
                     >
-                        <Trans>Started {started} ago</Trans>
+                        <Trans>Started {started}</Trans>
                     </CardAction>
                 )}
             </CardHeader>

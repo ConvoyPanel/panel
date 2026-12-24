@@ -17,7 +17,6 @@ import { handleFormErrors } from '@/utils/http.ts'
 import { applyListChange, listChange } from '@/utils/list.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -165,12 +164,13 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                 </CardTitle>
             </CardHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     <CardContent
                         className={'grid grid-cols-1 gap-4 @md:grid-cols-2'}
                     >
                         <InputForm
                             name={'name'}
+                            technical
                             label={t`Name`}
                             autoComplete={'off'}
                             data-1p-ignore
@@ -180,12 +180,14 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                         />
                         <InputForm
                             name={'hostname'}
+                            technical
                             label={t`Hostname`}
                             autoComplete={'off'}
                         />
                         <UserPicker />
                         <InputForm
                             name={'externalId'}
+                            technical
                             label={t`External ID`}
                             autoComplete={'off'}
                         />
@@ -196,7 +198,6 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                     <CardFooter className={'justify-end'}>
                         <FormButton className={'flex'} disabled={!isDirty}>
                             <Trans>Save changes</Trans>
-                            <IconCheck className={'size-4'} />
                         </FormButton>
                     </CardFooter>
                 </form>

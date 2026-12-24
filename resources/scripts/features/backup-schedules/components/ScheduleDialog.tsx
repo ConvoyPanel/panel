@@ -1,5 +1,5 @@
 import { cn } from '@/utils'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -27,7 +27,6 @@ import {
     type ServerSchedules,
     committedWithout,
     createSchedule,
-    errorMessage,
     replaceRow,
     updatePolicy,
     updateSchedule,
@@ -193,17 +192,13 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
                 type: 'success',
             })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: errorMessage(
-                        e,
-                        row
-                            ? t`Couldn’t save the schedule.`
-                            : t`Couldn’t create the schedule.`
-                    ),
-                    type: 'error',
-                })
-            }
+            setFormError(
+                form,
+                e,
+                row
+                    ? t`Couldn’t save the schedule.`
+                    : t`Couldn’t create the schedule.`
+            )
         }
     }
 
@@ -223,7 +218,7 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
                     <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className='space-y-4'>
                             {!isPolicy && (
                                 // Password managers read "name" as a person's.

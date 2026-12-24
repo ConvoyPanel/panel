@@ -9,11 +9,10 @@ import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as NetworkRoute } from '@/routes/_app/admin/nodes.$nodeId/network.tsx'
 import { NetworkInterface } from '@/types/network-interface.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AxiosError } from 'axios'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -89,18 +88,7 @@ const CreateNatNetworkModal = () => {
             changeOpen(false)
             toast.add({ title: t`NAT network created`, type: 'success' })
         } catch (e) {
-            if (handleFormErrors(e, form.setError)) return
-
-            const message =
-                e instanceof AxiosError && e.response?.status === 502
-                    ? e.response.data.message
-                    : null
-
-            toast.add({
-                title: t`Couldn’t create the NAT network.`,
-                description: message ?? undefined,
-                type: 'error',
-            })
+            setFormError(form, e, t`Couldn’t create the NAT network.`)
         }
     }
 
@@ -132,7 +120,10 @@ const CreateNatNetworkModal = () => {
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm
@@ -144,6 +135,7 @@ const CreateNatNetworkModal = () => {
                                 />
                                 <InputForm
                                     name={'cidr'}
+                                    technical
                                     label={t`Network`}
                                     placeholder={'10.10.0.0/24'}
                                     autoComplete={'off'}

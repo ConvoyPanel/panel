@@ -7,12 +7,11 @@ import {
 import type { PaginatedBackups } from '@/features/servers/types.ts'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
-import { AxiosError } from 'axios'
 import { type ReactElement, useState } from 'react'
 import { useForm } from 'react-hook-form'
 
@@ -43,11 +42,11 @@ import {
 } from '@/components/ui/Tooltip'
 
 // Mode decides what happens to a running server, so each label says so:
-// "Kill" stops the VM for the duration of the backup.
+// "Stop" keeps the VM off for the duration of the backup.
 const modeItems = [
     { value: 'snapshot', label: msg`Snapshot (no downtime)` },
     { value: 'suspend', label: msg`Suspend (pauses the server)` },
-    { value: 'kill', label: msg`Kill (stops the server)` },
+    { value: 'kill', label: msg`Stop (server is off meanwhile)` },
 ]
 
 const compressionItems = [
@@ -58,14 +57,9 @@ const compressionItems = [
 ]
 
 // The backend's backup failures are curated and actionable — the throttle names
-// its window, and a node with no backup-capable storage says so. handleFormErrors
+// its window, and a node with no backup-capable storage says so. setFormError
 // only maps 422 field errors, so surface the message for everything else rather
 // than burying it under a generic toast.
-const errorMessage = (e: unknown, fallback: string): string =>
-    e instanceof AxiosError && e.response?.data?.message
-        ? e.response.data.message
-        : fallback
-
 interface Props {
     serverUuid: string
     mutate: Mutator<PaginatedBackups>
@@ -73,7 +67,7 @@ interface Props {
     /**
      * Why the quota forbids another backup. Set, the trigger goes inert and
      * says so on hover rather than opening a form the API will refuse — the
-     * refusal is a 400, which handleFormErrors cannot map onto a field, so it
+     * refusal is a 400, which setFormError cannot map onto a field, so it
      * only ever surfaced as a toast after the user had filled the form in.
      */
     blockedReason?: string
@@ -114,12 +108,7 @@ const CreateBackupModal = ({
             setOpen(false)
             toast.add({ title: t`Backup started`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: errorMessage(e, t`Couldn’t create the backup.`),
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn’t create the backup.`)
         }
     }
 
@@ -173,7 +162,7 @@ const CreateBackupModal = ({
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className={'space-y-4'}>
                             {blockedReason && (
                                 <Alert variant={'destructive'}>

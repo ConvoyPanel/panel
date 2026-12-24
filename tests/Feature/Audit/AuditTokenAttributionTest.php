@@ -141,3 +141,18 @@ it('leaves the token empty for a browser session', function () {
         ->assertOk()
         ->assertJsonPath('items.0.token', null);
 });
+
+it('names an actor that is not a person in the reader\'s language', function () {
+    app('translator')->addLines(['*.System' => 'Das System'], 'de');
+    $billing = app(CreateApplicationTokenService::class)->handle(admin(), 'Billing');
+    createWebhookWithToken($billing->plainTextToken);
+
+    $reader = admin();
+    $reader->forceFill(['locale' => 'de'])->save();
+
+    $this->flushHeaders()
+        ->actingAs($reader, 'web')
+        ->getJson('/api/admin/audit-logs?filter[event]=admin.webhook.created')
+        ->assertOk()
+        ->assertJsonPath('items.0.actor.label', 'Das System');
+});

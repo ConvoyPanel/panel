@@ -17,15 +17,18 @@ import {
     FormLabel,
     FormMessage,
 } from '@/components/ui/Form'
+import { technicalInput } from '@/components/ui/Input/technical.ts'
 
 interface Props {
-    name: string
-    label?: string
-    description?: ReactNode
-    placeholder?: string
+    'name': string
+    'label'?: string
+    /** Its name where the card's title stands in for a label. */
+    'aria-label'?: string
+    'description'?: ReactNode
+    'placeholder'?: string
     /** Offered as completions while typing, such as the tags already in use. */
-    suggestions?: string[]
-    disabled?: boolean
+    'suggestions'?: string[]
+    'disabled'?: boolean
 }
 
 /** Lowercased and trimmed, the same way the panel stores a tag. */
@@ -42,6 +45,7 @@ const TagsForm = ({
     placeholder,
     suggestions = [],
     disabled,
+    'aria-label': ariaLabel,
 }: Props) => {
     const { t } = useLingui()
     const [draft, setDraft] = useState('')
@@ -130,6 +134,8 @@ const TagsForm = ({
                             <FormControl>
                                 <input
                                     ref={field.ref}
+                                    aria-label={ariaLabel}
+                                    {...technicalInput}
                                     value={draft}
                                     list={
                                         suggestions.length > 0

@@ -3,7 +3,7 @@ import {
     updateAddressNote,
 } from '@/features/ipam/blocks/addresses/api.ts'
 import { Address, AddressState } from '@/types/address.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -85,14 +85,13 @@ const ReserveAddressDialog = ({
                 type: 'success',
             })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: isReserved
-                        ? t`Couldn't save the note`
-                        : t`Couldn't reserve the address`,
-                    type: 'error',
-                })
-            }
+            setFormError(
+                form,
+                e,
+                isReserved
+                    ? t`Couldn't save the note`
+                    : t`Couldn't reserve the address`
+            )
         }
     }
 
@@ -114,7 +113,7 @@ const ReserveAddressDialog = ({
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <InputForm
                                 name={'note'}

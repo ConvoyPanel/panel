@@ -106,6 +106,7 @@ const PasswordCard = ({ uuid }: Props) => {
             </CardHeader>
             <Form {...form}>
                 <form
+                    noValidate
                     // The form sits between the Card's flex column and its
                     // parts, so it has to carry the column itself — otherwise a
                     // card stretched to a taller neighbor leaves the surplus

@@ -10,7 +10,6 @@ import {
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDatabaseOff, IconPlus } from '@tabler/icons-react'
 import { ColumnDef } from '@tanstack/react-table'
-import { AxiosError } from 'axios'
 import byteSize from 'byte-size'
 import { useState } from 'react'
 
@@ -35,11 +34,6 @@ import { Heading } from '@/components/ui/Typography'
 interface Props {
     serverId: number
 }
-
-const errorMessage = (e: unknown, fallback: string): string =>
-    e instanceof AxiosError && e.response?.data?.message
-        ? e.response.data.message
-        : fallback
 
 const formatBytes = (bytes: number) => {
     const size = byteSize(bytes, { units: 'iec', precision: 2 })
@@ -70,18 +64,13 @@ const ServerDisksPanel = ({ serverId }: Props) => {
             description: name
                 ? t`This detaches ${name} and permanently destroys its data on Proxmox. This cannot be undone.`
                 : t`This detaches the disk and permanently destroys its data on Proxmox. This cannot be undone.`,
+            confirmText: t`Remove disk`,
+            confirmButton: { variant: 'destructive' },
+            action: () => remove.mutateAsync(disk.id),
+            actionError: t`Couldn't remove the disk`,
         })
-        if (!confirmed) return
 
-        try {
-            await remove.mutateAsync(disk.id)
-            toast.add({ title: t`Disk removed`, type: 'success' })
-        } catch (e) {
-            toast.add({
-                title: errorMessage(e, t`Couldn't remove the disk`),
-                type: 'error',
-            })
-        }
+        if (confirmed) toast.add({ title: t`Disk removed`, type: 'success' })
     }
 
     // The primary disk is resized on Build & limits and can't be removed, but

@@ -157,6 +157,7 @@ const ImageCard = ({ imageGroup, image }: Props) => {
         return (
             <Form {...form}>
                 <form
+                    noValidate
                     className={'flex flex-col gap-4 p-4'}
                     onSubmit={form.handleSubmit(save)}
                 >
@@ -323,7 +324,7 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                     </span>
                 )}
             </div>
-            <Actions>
+            <Actions name={image.name}>
                 <DropdownMenuItem onClick={() => setShowingVersions(true)}>
                     <Trans>Versions</Trans>
                 </DropdownMenuItem>

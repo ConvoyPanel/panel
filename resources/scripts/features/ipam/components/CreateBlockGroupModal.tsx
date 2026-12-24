@@ -5,7 +5,7 @@ import {
 import useAfterClose from '@/hooks/use-after-close.ts'
 import { PaginatedAddressBlockGroups } from '@/types/address-block-group.ts'
 import { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
@@ -72,12 +72,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                 params: { addressBlockGroupId: String(blockGroup.id) },
             })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: t`Couldn't add the pool`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn't add the pool`)
         }
     }
 
@@ -102,7 +97,10 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={t`Name`} />
@@ -112,6 +110,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                                 />
                                 <InputForm
                                     name={'nameservers'}
+                                    technical
                                     label={t`Nameservers`}
                                     placeholder={'1.1.1.1 1.0.0.1'}
                                     className={'font-mono'}

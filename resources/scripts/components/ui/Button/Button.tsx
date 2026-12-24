@@ -5,6 +5,7 @@ import type { VariantProps } from 'class-variance-authority'
 import {
     ButtonHTMLAttributes,
     Children,
+    MouseEvent,
     ReactElement,
     ReactNode,
     cloneElement,
@@ -81,20 +82,46 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         // Pass `loading` plainly from the call site; the timing lives here.
         // A spinner that comes and goes within a couple hundred milliseconds
         // reads as a glitch, so it is withheld until the work proves slow and
-        // then held briefly so it cannot flash. `disabled` deliberately tracks
-        // the raw flag, not this one: the press is acknowledged instantly and
-        // can never fire twice while the spinner is being withheld.
+        // then held briefly so it cannot flash. Clicks are blocked by the raw
+        // flag, not this one, so the press can never fire twice while the
+        // spinner is being withheld.
         const showSpinner = useDelayedLoading(!!loading)
         const swaps = pendingLabel !== undefined && !asChild
-        const adornment =
-            showSpinner && !swaps ? <Spinner className={'size-4'} /> : icon
+        // In place of the button's icon, or else over its label: the button
+        // keeps its width and nothing beside it moves.
+        const covers = showSpinner && !swaps && !icon
+        const adornment = covers ? (
+            <span
+                data-slot={'button-spinner'}
+                className={'absolute inset-0 grid place-items-center'}
+            >
+                <Spinner className={'size-4'} />
+            </span>
+        ) : showSpinner && !swaps ? (
+            <Spinner />
+        ) : (
+            icon
+        )
 
         const innerChildren =
             asChild && isValidElement<{ children?: ReactNode }>(children)
                 ? children.props.children
                 : children
-        const iconStart =
-            (!swaps && showSpinner) || !!icon || startsWithIcon(innerChildren)
+        const iconStart = !!icon || startsWithIcon(innerChildren)
+
+        // Busy, the button keeps the focus and does nothing. `disabled` would
+        // drop focus to the page, where it stays when the save is refused.
+        // Clicking it is also how Enter submits a form, so this stops that.
+        const onClickCapture = (event: MouseEvent<HTMLButtonElement>) => {
+            if (loading) {
+                event.preventDefault()
+                event.stopPropagation()
+
+                return
+            }
+
+            props.onClickCapture?.(event)
+        }
 
         /*
          * Under `asChild` the adornment has to go *inside* the child, not
@@ -160,14 +187,17 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                 data-slot={'button'}
                 data-icon-start={iconStart || undefined}
                 aria-busy={loading || undefined}
+                aria-disabled={loading || undefined}
+                data-covered={covers || undefined}
                 className={cn(
                     buttonVariants({ variant, size }),
                     swaps && 'overflow-hidden',
                     className
                 )}
-                disabled={disabled || loading}
+                disabled={disabled}
                 ref={ref}
                 {...props}
+                onClickCapture={onClickCapture}
             >
                 {content}
             </Comp>

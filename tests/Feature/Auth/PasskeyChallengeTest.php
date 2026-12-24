@@ -105,7 +105,16 @@ it('does not let a login challenge satisfy an identity confirmation', function (
 it('reports identity as unconfirmed with no confirmation on the session', function () {
     $this->actingAs(User::factory()->create())
         ->getJson('/api/auth/identity')
-        ->assertExactJson(['confirmed' => false, 'expires_in' => null]);
+        ->assertExactJson(['confirmed' => false, 'expires_in' => null, 'has_passkey' => false]);
+});
+
+it('says whether the account has a passkey to confirm with', function () {
+    $user = User::factory()->create();
+    secondFactorPasskey($user);
+
+    $this->actingAs($user)
+        ->getJson('/api/auth/identity')
+        ->assertJson(['has_passkey' => true]);
 });
 
 it('reports identity as confirmed with the time remaining', function () {

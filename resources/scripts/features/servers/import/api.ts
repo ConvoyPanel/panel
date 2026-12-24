@@ -89,6 +89,9 @@ export const importQueries = {
             ] as const,
             queryFn: () => getImportPreview(nodeId!, vmid!),
             enabled: nodeId != null && vmid != null,
+            // A guest that can't be read is reported at once. Three silent
+            // retries kept Continue spinning for 12 seconds first.
+            retry: false,
             staleTime: 0,
         }),
 }

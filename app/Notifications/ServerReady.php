@@ -36,9 +36,8 @@ class ServerReady extends Notification implements ShouldQueue
         $server = $this->server->loadMissing(['primaryIPv4Address', 'primaryIPv6Address']);
 
         return (new MailMessage)
-            // Names are isolated so one with a direction override can't reverse the words
-            // after it.
-            ->subject(__(':server is ready', ['server' => Bidi::isolate($server->name)]))
+            // A name with a direction override can't reverse the words after it.
+            ->subject(__(':server is ready', ['server' => Bidi::plain($server->name)]))
             ->view(['html' => 'mail.server-ready', 'text' => 'mail-text.server-ready'], [
                 'name' => Bidi::isolate($notifiable->name),
                 'server' => Bidi::isolate($server->name),

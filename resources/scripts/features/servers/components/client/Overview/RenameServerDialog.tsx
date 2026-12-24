@@ -4,7 +4,7 @@ import {
     serverQueries,
 } from '@/features/servers/detail/api.ts'
 import type { Server } from '@/types/server.ts'
-import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useParams } from '@tanstack/react-router'
@@ -71,13 +71,7 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
                 type: 'success',
             })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: t`Couldn’t rename the server`,
-                    description: getApiErrorMessage(e, '') || undefined,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn’t rename the server`)
         }
     }
 
@@ -91,12 +85,14 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(submit)}
                         className={'contents'}
                     >
                         <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                             <InputForm
                                 name={'name'}
+                                technical
                                 label={t`Name`}
                                 autoComplete={'off'}
                                 data-1p-ignore
@@ -106,6 +102,7 @@ const RenameServerDialog = ({ server, open, onOpenChange }: Props) => {
                             />
                             <InputForm
                                 name={'hostname'}
+                                technical
                                 label={t`Hostname`}
                                 autoComplete={'off'}
                                 description={t`A new hostname applies inside the server the next time it restarts.`}

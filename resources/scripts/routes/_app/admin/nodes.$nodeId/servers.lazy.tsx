@@ -16,6 +16,7 @@ import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { Heading } from '@/components/ui/Typography'
 
 /**
@@ -59,7 +60,7 @@ const ServerName = ({ server }: { server: Server }) => (
             to={'/admin/servers/$serverId'}
             params={{ serverId: String(server.id) }}
         >
-            <bdi>{server.name}</bdi>
+            <LongText>{server.name}</LongText>
         </Link>
     </span>
 )
@@ -88,7 +89,7 @@ const columns: ColumnDef<Server>[] = [
         },
         cell: ({ row }) => (
             <span className={'text-muted-foreground'}>
-                <bdi>{row.original.hostname}</bdi>
+                <LongText>{row.original.hostname}</LongText>
             </span>
         ),
     },
@@ -182,7 +183,7 @@ const NodeServers = () => {
                                         'text-hint text-muted-foreground truncate'
                                     }
                                 >
-                                    <bdi>{server.hostname}</bdi>
+                                    <LongText>{server.hostname}</LongText>
                                 </span>
                                 <span
                                     className={

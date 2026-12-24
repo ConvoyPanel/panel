@@ -1,6 +1,12 @@
+import { t } from '@lingui/core/macro'
 import { notFound } from '@tanstack/react-router'
-import { type AxiosError, isAxiosError } from 'axios'
-import type { FieldValues, UseFormSetError } from 'react-hook-form'
+import { AxiosError, isAxiosError } from 'axios'
+import type {
+    FieldValues,
+    Path,
+    UseFormReturn,
+    UseFormSetError,
+} from 'react-hook-form'
 
 export interface FractalResponseData {
     [k: string]: any
@@ -168,14 +174,29 @@ interface ErrorWithResponse {
     }
 }
 
+/** Statuses whose message always says what was refused. */
+const REFUSALS = [400, 409, 422]
+
+/** Why a request got no answer at all, or `null` when it did get one. */
+const connectionProblem = (error: unknown): string | null => {
+    const { code, response } = (error ?? {}) as Partial<AxiosError>
+
+    if (response || code !== AxiosError.ERR_NETWORK) return null
+
+    return navigator.onLine
+        ? t`Couldn't reach the panel. Check your connection and try again.`
+        : t`You're offline. Check your connection and try again.`
+}
+
 /**
- * The server's own message for a failed request, or `fallback`.
+ * The server's own message for a failed request, or `fallback`. A request that
+ * never reached the server says so instead.
  *
- * Only messages carrying a `code` are used. That code is emitted exclusively for
- * exceptions that opt into `HasErrorCode` (see bootstrap/app.php), which is the
- * backend's explicit signal that an error is safe and useful to show — so its
- * presence is what separates a curated message from an incidental one like a
- * debug-mode stack message or a bare "Server Error".
+ * Only messages written for a person are used: the ones carrying a `code`,
+ * which exceptions emit by opting into `HasErrorCode` (see bootstrap/app.php),
+ * and those of a 400, 409 or 422, which the panel only sends with a reason.
+ * That leaves out a debug-mode stack message, a bare "Server Error" and a 404's
+ * "No query results for model".
  *
  * Reach for this instead of hardcoding a string in a catch block: the API
  * already says why a passkey was rejected, and a blanket "Registration failed"
@@ -185,13 +206,24 @@ export const getApiErrorMessage = (
     error: unknown,
     fallback: string
 ): string => {
-    const data = (
-        error as { response?: { data?: { message?: unknown; code?: unknown } } }
-    )?.response?.data
+    const unanswered = connectionProblem(error)
 
-    if (typeof data?.code !== 'string' || typeof data.message !== 'string') {
-        return fallback
-    }
+    if (unanswered) return unanswered
+
+    const response = (
+        error as {
+            response?: {
+                status?: number
+                data?: { message?: unknown; code?: unknown }
+            }
+        }
+    )?.response
+    const data = response?.data
+    const isRefusal =
+        typeof data?.code === 'string' ||
+        REFUSALS.includes(response?.status ?? 0)
+
+    if (!isRefusal || typeof data?.message !== 'string') return fallback
 
     return data.message.trim() === '' ? fallback : data.message
 }
@@ -239,19 +271,19 @@ export const handleFormErrors = <T extends FieldValues>(
         const responseData = (error as ErrorWithResponse).response.data
 
         if (responseData && responseData.errors) {
-            for (const [field, messages] of Object.entries(
-                responseData.errors
-            )) {
+            const fields = Object.entries(responseData.errors)
+
+            for (const [index, [field, messages]] of fields.entries()) {
                 if (messages.length > 0) {
                     // Use custom mapping if available, otherwise convert to camelCase
                     const mappedField =
                         customMapping[field] || toCamelCase(field)
 
-                    // @ts-ignore
-                    setError(mappedField as keyof T, {
-                        type: 'manual',
-                        message: messages[0],
-                    })
+                    setError(
+                        mappedField as Path<T>,
+                        { type: 'manual', message: messages[0] },
+                        { shouldFocus: index === 0 }
+                    )
                 }
             }
             return true // Indicate that the error was handled
@@ -259,6 +291,28 @@ export const handleFormErrors = <T extends FieldValues>(
     }
 
     return false // Indicate that the error was not handled
+}
+
+/**
+ * Shows why a form wasn't saved: under the fields the server refused, and above
+ * the buttons for anything no field shows (`FormErrors`, which every
+ * `ResponsiveDialogFooter` includes). `fallback` is for a failure the server
+ * gave no reason for.
+ *
+ * A form outside a dialog has to place a `FormErrors` for this to be seen.
+ */
+export const setFormError = <T extends FieldValues>(
+    form: Pick<UseFormReturn<T>, 'setError'>,
+    error: unknown,
+    fallback: string,
+    customMapping?: Record<string, string>
+) => {
+    if (handleFormErrors(error, form.setError, customMapping)) return
+
+    form.setError('root.server' as Path<T>, {
+        type: 'server',
+        message: getApiErrorMessage(error, fallback),
+    })
 }
 
 /**

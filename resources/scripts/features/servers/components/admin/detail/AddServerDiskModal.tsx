@@ -1,6 +1,6 @@
 import StoragePicker from '@/features/servers/components/admin/Create/pickers/StoragePicker'
 import { useAddServerDisk } from '@/features/servers/disks/api.ts'
-import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -63,16 +63,10 @@ const AddServerDiskModal = ({
             toast.add({ title: t`Disk added`, type: 'success' })
             onOpenChange(false)
         } catch (e) {
-            const handled = handleFormErrors(e, form.setError, {
+            setFormError(form, e, t`Couldn’t add the disk`, {
                 storage_id: 'storageId',
                 size: 'size',
             })
-            if (!handled)
-                toast.add({
-                    title: t`Couldn’t add the disk`,
-                    description: getApiErrorMessage(e, '') || undefined,
-                    type: 'error',
-                })
         }
     }
 
@@ -85,7 +79,10 @@ const AddServerDiskModal = ({
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as never)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as never)}
+                    >
                         <ResponsiveDialogBody className={'space-y-4'}>
                             <StoragePicker
                                 nodeId={nodeId}

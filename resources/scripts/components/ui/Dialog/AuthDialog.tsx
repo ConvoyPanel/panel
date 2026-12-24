@@ -1,13 +1,15 @@
 import {
     confirmIdentity,
     identityQueries,
+    useHasPasskey,
     useIdentityUnconfirmed,
 } from '@/features/auth/identity/api.ts'
 import usePasskeyConfirmation from '@/hooks/use-passkey-confirmation.ts'
 import useIdentityConfirmationStore, {
     ConfirmationType,
 } from '@/stores/identity-confirmation-store.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { cn } from '@/utils'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconFingerprint } from '@tabler/icons-react'
@@ -31,7 +33,6 @@ import {
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs'
-import { toast } from '@/components/ui/Toast'
 
 const schema = z.object({
     type: z.enum([ConfirmationType.Password, ConfirmationType.Passkey]),
@@ -101,7 +102,9 @@ const AuthDialog = ({ onCancel }: Props) => {
         form.reset({ type: confirmationType, password: '' })
     }, [confirmationType])
 
-    const type = form.watch('type')
+    const hasPasskey = useHasPasskey()
+    // The last method used may be a passkey that has been deleted since.
+    const type = hasPasskey ? form.watch('type') : ConfirmationType.Password
 
     // A passkey needs no input, so the ceremony starts on its own — whether the
     // gate opened with Passkey already selected or the user just picked the tab.
@@ -133,21 +136,23 @@ const AuthDialog = ({ onCancel }: Props) => {
         const data = _data as z.infer<typeof schema>
         try {
             const status =
-                data.type === ConfirmationType.Password
+                type === ConfirmationType.Password
                     ? await confirmIdentity({ password: data.password })
                     : await confirmWithPasskey()
 
             // The confirm response *is* the new status, so seed it rather than
             // refetching just to learn what we were already told.
             queryClient.setQueryData(identityQueries.all(), status)
-            setConfirmationType(data.type)
+            setConfirmationType(type)
         } catch (e) {
-            if (handleFormErrors(e, form.setError)) return
-
-            const message =
-                e instanceof Error ? e.message : t`An unexpected error occurred`
-
-            toast.add({ title: message, type: 'error' })
+            setFormError(
+                form,
+                e,
+                // The passkey check says itself what went wrong.
+                type === ConfirmationType.Passkey && e instanceof Error
+                    ? e.message
+                    : t`Couldn't check your password. Try again.`
+            )
         }
     }
 
@@ -156,7 +161,15 @@ const AuthDialog = ({ onCancel }: Props) => {
             open={isAuthDialogOpen}
             onOpenChange={handleOpenChange}
         >
-            <ResponsiveDialogContent className={'max-h-[50vh]'}>
+            <ResponsiveDialogContent
+                className={'max-h-[50vh]'}
+                // The field rather than the tab before it.
+                initialFocus={() =>
+                    document.querySelector<HTMLElement>(
+                        '[data-slot=identity-password]'
+                    ) ?? true
+                }
+            >
                 <ResponsiveDialogHeader className={'overflow-x-hidden'}>
                     <ResponsiveDialogTitle className={'truncate'}>
                         <Trans>Authorization required</Trans>
@@ -172,6 +185,7 @@ const AuthDialog = ({ onCancel }: Props) => {
                         around that dialog, such as the profile form around
                         Change email. */}
                     <form
+                        noValidate
                         onSubmit={e => {
                             e.stopPropagation()
                             void form.handleSubmit(submit)(e)
@@ -187,29 +201,38 @@ const AuthDialog = ({ onCancel }: Props) => {
                                     )
                                 }
                             >
-                                <div
-                                    className={
-                                        'flex justify-center md:justify-start'
-                                    }
+                                {hasPasskey && (
+                                    <div
+                                        className={
+                                            'flex justify-center md:justify-start'
+                                        }
+                                    >
+                                        <TabsList>
+                                            <TabsTrigger
+                                                value={
+                                                    ConfirmationType.Password
+                                                }
+                                            >
+                                                <Trans>Password</Trans>
+                                            </TabsTrigger>
+                                            <TabsTrigger
+                                                value={ConfirmationType.Passkey}
+                                            >
+                                                <Trans>Passkey</Trans>
+                                            </TabsTrigger>
+                                        </TabsList>
+                                    </div>
+                                )}
+                                <TabsContent
+                                    value={ConfirmationType.Password}
+                                    className={cn(!hasPasskey && 'mt-0')}
                                 >
-                                    <TabsList>
-                                        <TabsTrigger
-                                            value={ConfirmationType.Password}
-                                        >
-                                            <Trans>Password</Trans>
-                                        </TabsTrigger>
-                                        <TabsTrigger
-                                            value={ConfirmationType.Passkey}
-                                        >
-                                            <Trans>Passkey</Trans>
-                                        </TabsTrigger>
-                                    </TabsList>
-                                </div>
-                                <TabsContent value={ConfirmationType.Password}>
                                     <InputForm
                                         name={'password'}
                                         label={t`Password`}
                                         type={'password'}
+                                        autoComplete={'current-password'}
+                                        data-slot={'identity-password'}
                                     />
                                 </TabsContent>
                                 {/* A passkey needs no input, but the tab still

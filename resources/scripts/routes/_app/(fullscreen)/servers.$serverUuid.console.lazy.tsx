@@ -1,4 +1,6 @@
 import ConsoleView from '@/features/servers/console/ConsoleView'
+import { useServer } from '@/features/servers/detail/api.ts'
+import useTitle from '@/hooks/use-title.ts'
 import { createLazyFileRoute } from '@tanstack/react-router'
 
 export const Route = createLazyFileRoute(
@@ -11,6 +13,9 @@ export const Route = createLazyFileRoute(
 const ConsolePage = () => {
     const { serverUuid } = Route.useParams()
     const { type } = Route.useSearch()
+    const { data: server } = useServer(serverUuid)
+
+    useTitle(server?.name)
 
     return <ConsoleView serverUuid={serverUuid} type={type} />
 }

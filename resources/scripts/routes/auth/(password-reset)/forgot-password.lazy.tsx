@@ -80,7 +80,7 @@ const ForgotPassword = () => {
                 </CardTitle>
             </CardHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     <CardContent className={'flex flex-col gap-5'}>
                         <InputForm
                             name={'email'}

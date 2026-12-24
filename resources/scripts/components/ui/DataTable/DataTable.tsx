@@ -19,7 +19,7 @@ import {
     getCoreRowModel,
     useReactTable,
 } from '@tanstack/react-table'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
@@ -36,6 +36,8 @@ import {
     TableRow,
 } from '@/components/ui/Table'
 import { ariaSort } from '@/components/ui/Table/SortButton.tsx'
+import { openRow, pressedRow } from '@/components/ui/Table/open-row.ts'
+import { RowNameProvider, rowName } from '@/components/ui/Table/row-name.ts'
 import { toast } from '@/components/ui/Toast'
 
 import DataTableFilteredEmpty from './DataTableFilteredEmpty.tsx'
@@ -67,14 +69,18 @@ const selectionColumn = <TData,>(): ColumnDef<TData> => ({
             className='translate-y-[2px]'
         />
     ),
-    cell: ({ row }) => (
-        <Checkbox
-            checked={row.getIsSelected()}
-            onCheckedChange={value => row.toggleSelected(!!value)}
-            aria-label={t`Select row`}
-            className='translate-y-[2px]'
-        />
-    ),
+    cell: ({ row }) => {
+        const name = rowName(row.original)
+
+        return (
+            <Checkbox
+                checked={row.getIsSelected()}
+                onCheckedChange={value => row.toggleSelected(!!value)}
+                aria-label={name ? t`Select ${name}` : t`Select row`}
+                className='translate-y-[2px]'
+            />
+        )
+    },
     enableSorting: false,
     enableHiding: false,
     size: 32,
@@ -434,7 +440,7 @@ const DataTable = <TData,>({
                  * means the idle state never swallows clicks meant for the page.
                  */
                 <div
-                    aria-hidden={!showBulkBar}
+                    inert={!showBulkBar}
                     className={cn(
                         'pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4',
                         'transition-[opacity,translate] duration-150 ease-out motion-reduce:transition-none',
@@ -468,7 +474,9 @@ const DataTable = <TData,>({
                             aria-hidden
                             className='bg-edge/70 mr-0.5 h-[18px] w-px shrink-0'
                         />
-                        <div className='flex items-center gap-0.5'>
+                        {/* Scrolls on a phone too narrow for them, so
+                            the clear button stays in reach. */}
+                        <div className='clip-slack no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto'>
                             {bulkActions(selectedRows, () =>
                                 table.resetRowSelection()
                             )}
@@ -535,38 +543,46 @@ const DataTable = <TData,>({
                             {data ? (
                                 rows.length ? (
                                     rows.map(row => (
-                                        <TableRow
+                                        <RowNameProvider
                                             key={row.id}
-                                            data-state={
-                                                row.getIsSelected()
-                                                    ? 'selected'
-                                                    : undefined
-                                            }
+                                            value={rowName(row.original)}
                                         >
-                                            {row.getVisibleCells().map(cell => (
-                                                <TableCell
-                                                    key={cell.id}
-                                                    style={{
-                                                        ...getCommonPinningStyles(
-                                                            {
-                                                                column: cell.column,
-                                                            }
-                                                        ),
-                                                        textAlign:
-                                                            cell.column
-                                                                .columnDef.meta
-                                                                ?.align ??
-                                                            'left',
-                                                    }}
-                                                >
-                                                    {flexRender(
-                                                        cell.column.columnDef
-                                                            .cell,
-                                                        cell.getContext()
-                                                    )}
-                                                </TableCell>
-                                            ))}
-                                        </TableRow>
+                                            <TableRow
+                                                data-state={
+                                                    row.getIsSelected()
+                                                        ? 'selected'
+                                                        : undefined
+                                                }
+                                            >
+                                                {row
+                                                    .getVisibleCells()
+                                                    .map(cell => (
+                                                        <TableCell
+                                                            key={cell.id}
+                                                            style={{
+                                                                ...getCommonPinningStyles(
+                                                                    {
+                                                                        column: cell.column,
+                                                                    }
+                                                                ),
+                                                                textAlign:
+                                                                    cell.column
+                                                                        .columnDef
+                                                                        .meta
+                                                                        ?.align ??
+                                                                    'left',
+                                                            }}
+                                                        >
+                                                            {flexRender(
+                                                                cell.column
+                                                                    .columnDef
+                                                                    .cell,
+                                                                cell.getContext()
+                                                            )}
+                                                        </TableCell>
+                                                    ))}
+                                            </TableRow>
+                                        </RowNameProvider>
                                     ))
                                 ) : (
                                     <TableRow>
@@ -623,8 +639,10 @@ const DataTable = <TData,>({
                         <CardContent
                             variant={'rows'}
                             role='list'
+                            onClick={openRow}
                             className={cn(
                                 '@md:hidden',
+                                pressedRow,
                                 '[&>[data-slot=item]]:rounded-none [&>[data-slot=item]]:bg-transparent',
                                 isPlaceholderData &&
                                     data &&
@@ -634,9 +652,12 @@ const DataTable = <TData,>({
                             {data ? (
                                 rows.length ? (
                                     rows.map(row => (
-                                        <Fragment key={row.id}>
+                                        <RowNameProvider
+                                            key={row.id}
+                                            value={rowName(row.original)}
+                                        >
                                             {mobileRow(row)}
-                                        </Fragment>
+                                        </RowNameProvider>
                                     ))
                                 ) : (
                                     <Item

@@ -39,6 +39,7 @@ import {
 } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import TagList from '@/components/ui/TagList.tsx'
 import {
     Tooltip,
@@ -142,7 +143,7 @@ const ServerName = ({ server }: { server: Server }) => (
                 to='/admin/servers/$serverId'
                 params={{ serverId: String(server.id) }}
             >
-                <bdi>{server.name}</bdi>
+                <LongText>{server.name}</LongText>
             </Link>
             {server.flagReason && (
                 <TooltipProvider>
@@ -176,7 +177,7 @@ const ServerOwnerName = ({ server }: { server: Server }) =>
                 className='size-5 text-[11px]'
             />
             <span className='truncate'>
-                <bdi>{server.owner.name}</bdi>
+                <LongText>{server.owner.name}</LongText>
             </span>
         </span>
     ) : null
@@ -207,7 +208,7 @@ const columns = (
         },
         cell: ({ row }) => (
             <span className='text-muted-foreground'>
-                <bdi>{row.original.hostname}</bdi>
+                <LongText>{row.original.hostname}</LongText>
             </span>
         ),
     },
@@ -235,7 +236,7 @@ const columns = (
         },
         cell: ({ row }) => (
             <span className='text-muted-foreground whitespace-nowrap'>
-                {row.original.node?.name}
+                <LongText>{row.original.node?.name}</LongText>
             </span>
         ),
     },
@@ -401,7 +402,7 @@ const ServersIndex = () => {
                             <div className='flex min-w-0 flex-1 flex-col gap-1'>
                                 <ServerName server={server} />
                                 <span className='text-hint text-muted-foreground truncate'>
-                                    <bdi>{server.hostname}</bdi>
+                                    <LongText>{server.hostname}</LongText>
                                 </span>
                                 <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
                                     <PowerStateBadge

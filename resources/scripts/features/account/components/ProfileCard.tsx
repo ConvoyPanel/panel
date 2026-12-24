@@ -224,7 +224,7 @@ const ProfileCard = () => {
         <>
             <Card>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         {/* No title row: this is the only card on the page and
                             the heading above it already says Profile. */}
                         <CardContent variant={'flush'}>

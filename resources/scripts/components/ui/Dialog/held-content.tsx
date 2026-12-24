@@ -1,11 +1,14 @@
 import {
     type ReactNode,
+    type RefObject,
     createContext,
     memo,
     useContext,
+    useRef,
     useState,
 } from 'react'
 
+import { useOverlayBack } from '@/lib/overlay-back.ts'
 import { useOverlayPresence } from '@/lib/overlays.ts'
 
 /**
@@ -26,6 +29,26 @@ export const OverlayPresence = () => {
     return null
 }
 
+/** Base UI's `actionsRef` on every root but the select's. */
+interface RootActions {
+    close: () => void
+}
+
+/**
+ * For the `actionsRef` of a root: Back closes it on a phone (lib/overlay-back.ts).
+ */
+export const useCloseOnBack = <Actions extends RootActions>(
+    open: boolean,
+    actionsRef?: RefObject<Actions | null>
+) => {
+    const ownRef = useRef<Actions | null>(null)
+    const ref = actionsRef ?? ownRef
+
+    useOverlayBack(open, () => ref.current?.close())
+
+    return ref
+}
+
 /**
  * The open state a root reports to its content: the `open` prop when the
  * caller controls it, otherwise the last change Base UI let through.
@@ -42,7 +65,7 @@ export const useTrackedOpen = <Details extends { isCanceled: boolean }>(
         if (!details.isCanceled) setUncontrolled(next)
     }
 
-    return [open ?? uncontrolled, track] as const
+    return [open ?? uncontrolled, track, setUncontrolled] as const
 }
 
 const Held = memo(

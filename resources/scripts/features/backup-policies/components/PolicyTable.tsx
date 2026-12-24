@@ -145,17 +145,14 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
             ),
             confirmText: t`Delete policy`,
             confirmButton: { variant: 'destructive' },
+            action: () => deletePolicy(policy.uuid),
+            actionError: t`Couldn’t delete the policy.`,
         })
 
         if (!confirmed) return
 
-        try {
-            await deletePolicy(policy.uuid)
-            await refreshPolicies()
-            toast.add({ title: t`Policy deleted`, type: 'success' })
-        } catch {
-            toast.add({ title: t`Couldn’t delete the policy.`, type: 'error' })
-        }
+        toast.add({ title: t`Policy deleted`, type: 'success' })
+        await refreshPolicies()
     }
 
     const switchLabel = (policy: BackupPolicy) => {
@@ -207,6 +204,7 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         },
         {
             key: 'keeps',
+            phone: 'labeled',
             header: t`Keeps`,
             align: 'right',
             className: 'tabular-nums',
@@ -214,16 +212,19 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         },
         {
             key: 'applies',
+            phone: 'labeled',
             header: t`Applies to`,
             cell: policy => <AppliesTo policy={policy} />,
         },
         {
             key: 'clients',
+            phone: 'labeled',
             header: t`Customers can`,
             cell: policy => <ClientsCan policy={policy} />,
         },
         {
             key: 'last',
+            phone: 'labeled',
             header: t`Last run`,
             cell: policy => <LastRun policy={policy} />,
         },
@@ -270,6 +271,7 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
 
     return (
         <CardTable
+            stackOnPhone
             caption={t`Backup policies`}
             rows={policies}
             rowKey={policy => policy.uuid}

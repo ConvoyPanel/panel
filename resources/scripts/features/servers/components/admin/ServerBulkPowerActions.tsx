@@ -33,7 +33,7 @@ const labels: Record<PowerAction, MessageDescriptor> = {
     start: msg`Start`,
     restart: msg`Restart`,
     shutdown: msg`Shut down`,
-    kill: msg`Kill`,
+    kill: msg`Force off`,
 }
 
 /** The confirmation's title when none of the selected servers can be sent the action. */
@@ -48,7 +48,7 @@ const noneTitles: Record<PowerAction, MessageDescriptor> = {
 const warnings: Partial<Record<PowerAction, MessageDescriptor>> = {
     restart: msg`Anything on them that isn't saved is lost.`,
     shutdown: msg`Anything on them that isn't saved is lost.`,
-    kill: msg`Kill cuts the power without shutting down. Anything on them that isn't saved is lost.`,
+    kill: msg`This cuts the power without shutting down. Anything on them that isn't saved is lost.`,
 }
 
 type SkipReason = 'state' | 'busy' | 'unknown'
@@ -167,10 +167,10 @@ const confirmTitle = (action: PowerAction, servers: Server[]) => {
         case 'kill':
             return name === null
                 ? plural(count, {
-                      one: 'Kill # server?',
-                      other: 'Kill # servers?',
+                      one: 'Force off # server?',
+                      other: 'Force off # servers?',
                   })
-                : t`Kill ${name}?`
+                : t`Force off ${name}?`
     }
 }
 
@@ -203,10 +203,10 @@ const queuedTitle = (action: PowerAction, servers: Server[]) => {
         case 'kill':
             return name === null
                 ? plural(count, {
-                      one: 'Kill queued for # server',
-                      other: 'Kill queued for # servers',
+                      one: 'Force off queued for # server',
+                      other: 'Force off queued for # servers',
                   })
-                : t`Kill queued for ${name}`
+                : t`Force off queued for ${name}`
     }
 }
 
@@ -299,6 +299,7 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
             ))
 
         const warning = warnings[action]
+        let results: PromiseSettledResult<unknown>[] = []
         const confirmed = await confirm(
             targets.length > 0
                 ? {
@@ -314,6 +315,13 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
                       ...(action === 'kill' && {
                           confirmButton: { variant: 'destructive' },
                       }),
+                      action: async () => {
+                          results = await settleInTurn(targets, server =>
+                              apiFetch(sendPowerCommandRoute(server.uuid), {
+                                  body: { command: action },
+                              })
+                          )
+                      },
                       placement: 'center',
                   }
                 : {
@@ -329,14 +337,6 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
             document.body.style.pointerEvents = 'auto'
         }, 1000)
         if (!confirmed || targets.length === 0) return
-
-        setPending(true)
-        const results = await settleInTurn(targets, server =>
-            apiFetch(sendPowerCommandRoute(server.uuid), {
-                body: { command: action },
-            })
-        )
-        setPending(false)
 
         targets.forEach(server =>
             queryClient.invalidateQueries({

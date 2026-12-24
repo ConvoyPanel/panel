@@ -3,6 +3,7 @@ import { forwardRef, isValidElement } from 'react'
 
 import {
     RootOpenProvider,
+    useCloseOnBack,
     useTrackedOpen,
 } from '@/components/ui/Dialog/held-content.tsx'
 
@@ -16,10 +17,15 @@ import {
 
 const Popover = ({ onOpenChange, ...props }: PopoverPrimitive.Root.Props) => {
     const [open, track] = useTrackedOpen(props, onOpenChange)
+    const actionsRef = useCloseOnBack(open, props.actionsRef)
 
     return (
         <RootOpenProvider value={open}>
-            <PopoverPrimitive.Root {...props} onOpenChange={track} />
+            <PopoverPrimitive.Root
+                {...props}
+                actionsRef={actionsRef}
+                onOpenChange={track}
+            />
         </RootOpenProvider>
     )
 }

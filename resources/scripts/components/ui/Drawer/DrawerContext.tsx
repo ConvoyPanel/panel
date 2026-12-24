@@ -8,9 +8,10 @@ import {
 import { DrawerOverlay, DrawerPortal } from '@/components/ui/Drawer'
 
 /**
- * Base UI positions the popup itself and exposes the live drag offset as
- * `--drawer-swipe-movement-y`, so the transform follows the finger with no
- * transition while swiping and animates only on settle. `data-swiping` and
+ * Base UI moves the popup with the finger itself, with an inline `transform`
+ * while it is swiped, so `translate` here holds only the resting place. Adding
+ * `--drawer-swipe-movement-y` to it moved the popup twice as far as the finger.
+ * `data-swiping` and
  * `data-ending-style` are Base UI's attributes — Radix/vaul's `data-state` does
  * not exist here and would silently never match.
  */
@@ -33,12 +34,13 @@ const DrawerContent = ({
                     // popup when it opens, and without this the browser draws
                     // its own focus ring around the entire sheet.
                     'rounded-t-dialog bg-popover text-popover-foreground shadow-dialog fixed inset-x-0 bottom-0 z-50 flex h-auto flex-col text-sm outline-none',
-                    // Never taller than the screen less a 6rem strip of scrim:
+                    // Never taller than the screen less a 6rem strip of scrim
+                    // (1.5rem on a phone on its side, which has no room for it):
                     // the header and footer stay put and the body scrolls
                     // (`ResponsiveDialogBody`, straight inside or inside the
                     // form that wraps it). Base UI still closes on a swipe
                     // down once the body is scrolled to its top.
-                    'max-h-[calc(100dvh-6rem)]',
+                    'short:max-h-[calc(100dvh-1.5rem)] max-h-[calc(100dvh-6rem)]',
                     '[&>form]:flex [&>form]:min-h-0 [&>form]:flex-col',
                     '[&>[data-slot=responsive-dialog-body]]:min-h-0 [&>[data-slot=responsive-dialog-body]]:overflow-y-auto [&>[data-slot=responsive-dialog-body]]:overscroll-contain',
                     '[&>form>[data-slot=responsive-dialog-body]]:min-h-0 [&>form>[data-slot=responsive-dialog-body]]:overflow-y-auto [&>form>[data-slot=responsive-dialog-body]]:overscroll-contain',
@@ -64,7 +66,7 @@ const DrawerContent = ({
                     '[--shrink:calc(1-var(--scale))]',
                     '[--stack-height:var(--drawer-frontmost-height,var(--drawer-height,0px))]',
                     'origin-bottom scale-[var(--scale)]',
-                    'translate-y-[calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)-var(--peek)*var(--nested-drawers,0)-var(--shrink)*var(--stack-height))]',
+                    'translate-y-[calc(var(--drawer-snap-point-offset,0px)-var(--peek)*var(--nested-drawers,0)-var(--shrink)*var(--stack-height))]',
                     'after:bg-foreground/5 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:transition-opacity data-nested-drawer-open:after:opacity-100',
                     // 340ms in on the shell's easing, faster out.
                     'ease-drawer transition-[transform,translate,scale,opacity] duration-[340ms] data-ending-style:duration-[220ms] motion-safe:data-ending-style:translate-y-full motion-safe:data-starting-style:translate-y-full',

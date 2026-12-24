@@ -1,5 +1,5 @@
 import { type ISO, isoQueries, updateISO } from '@/features/isos/api'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -81,9 +81,7 @@ const EditISOModal = ({ iso, onClose }: Props) => {
             onClose()
             toast.add({ title: t`ISO updated`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn’t update the ISO.`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn’t update the ISO.`)
         }
     }
 
@@ -99,12 +97,13 @@ const EditISOModal = ({ iso, onClose }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={t`Name`} />
                                 <InputForm
                                     name={'fileName'}
+                                    technical
                                     label={t`File name`}
                                     className={'font-mono'}
                                     description={t`Nodes keep the copy they have under this name. Change it when the file changes, so they fetch the new one.`}
@@ -112,12 +111,14 @@ const EditISOModal = ({ iso, onClose }: Props) => {
                                 {!iso?.isHosted && (
                                     <InputForm
                                         name={'url'}
+                                        technical
                                         label={'URL'}
                                         className={'font-mono'}
                                     />
                                 )}
                                 <InputForm
                                     name={'sha256'}
+                                    technical
                                     label={'SHA-256'}
                                     className={'font-mono'}
                                     placeholder={t`Not checked`}

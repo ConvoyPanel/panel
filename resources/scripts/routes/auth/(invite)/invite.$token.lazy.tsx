@@ -167,7 +167,7 @@ const AcceptInvite = () => {
                 <CardDescription>{invite.email}</CardDescription>
             </CardHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     {/* Hidden email field so password managers save the
                         password under the right account. */}
                     <input

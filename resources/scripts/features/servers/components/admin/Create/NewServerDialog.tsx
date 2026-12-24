@@ -208,6 +208,7 @@ const QuickForm = ({ onDone }: Props) => {
                         <UserPicker />
                         <InputForm
                             name={'name'}
+                            technical
                             label={t`Server name`}
                             autoComplete={'off'}
                         />

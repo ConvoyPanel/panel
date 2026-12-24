@@ -32,9 +32,9 @@ import {
 } from '../api.ts'
 
 const actionStyles = {
-    ACCEPT: 'text-success',
-    DROP: 'text-destructive',
-    REJECT: 'text-destructive/80',
+    ACCEPT: 'text-success-text',
+    DROP: 'text-danger-text',
+    REJECT: 'text-danger-text',
 } as const
 
 /** The first rule, and how many more. */
@@ -198,17 +198,14 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
             ),
             confirmText: t`Delete policy`,
             confirmButton: { variant: 'destructive' },
+            action: () => deleteFirewallPolicy(policy.uuid),
+            actionError: t`Couldn’t delete the policy.`,
         })
 
         if (!confirmed) return
 
-        try {
-            await deleteFirewallPolicy(policy.uuid)
-            await refreshFirewallPolicies()
-            toast.add({ title: t`Policy deleted`, type: 'success' })
-        } catch {
-            toast.add({ title: t`Couldn’t delete the policy.`, type: 'error' })
-        }
+        toast.add({ title: t`Policy deleted`, type: 'success' })
+        await refreshFirewallPolicies()
     }
 
     const switchLabel = (policy: FirewallPolicy) => {
@@ -274,21 +271,25 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         },
         {
             key: 'rules',
+            phone: 'labeled',
             header: t`Rules`,
             cell: policy => <Rules policy={policy} />,
         },
         {
             key: 'applies',
+            phone: 'labeled',
             header: t`Applies to`,
             cell: policy => <AppliesTo policy={policy} />,
         },
         {
             key: 'clients',
+            phone: 'labeled',
             header: t`Customers can`,
             cell: policy => <ClientsCan policy={policy} />,
         },
         {
             key: 'servers',
+            phone: 'labeled',
             header: t`Servers`,
             cell: policy => <Servers policy={policy} />,
         },
@@ -335,6 +336,7 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
 
     return (
         <CardTable
+            stackOnPhone
             caption={t`Firewall policies`}
             rows={policies}
             rowKey={policy => policy.uuid}

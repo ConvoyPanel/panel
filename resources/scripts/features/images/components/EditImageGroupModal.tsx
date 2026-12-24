@@ -8,7 +8,7 @@ import useImageGroupsModalStore from '@/features/images/hooks/use-image-groups-m
 import { useModal } from '@/hooks/create-modal-store.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { ImageGroup, ImageIcon } from '@/types/image.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
@@ -79,12 +79,7 @@ const EditImageGroupModal = () => {
             })
         },
         onError: e => {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({
-                    title: t`Couldn’t save the image group.`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn’t save the image group.`)
         },
     })
 
@@ -101,7 +96,7 @@ const EditImageGroupModal = () => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className={'space-y-4'}>
                             <InputForm name={'name'} label={t`Name`} />
                             <TextareaForm

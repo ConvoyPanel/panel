@@ -83,7 +83,7 @@ const DeviceCells = ({
                 />
             </TableCell>
 
-            <TableCell className={'w-44'}>
+            <TableCell className={'w-44 max-sm:flex-1'}>
                 <span className={'flex items-center gap-2'}>
                     <span className={'font-mono text-sm font-medium'}>
                         {device.interface}
@@ -95,7 +95,9 @@ const DeviceCells = ({
             </TableCell>
 
             <TableCell
-                className={'text-muted-foreground max-w-0 truncate font-mono'}
+                className={
+                    'text-muted-foreground max-w-0 truncate font-mono max-sm:order-2 max-sm:basis-full'
+                }
                 title={backing ?? undefined}
             >
                 {backing ?? (
@@ -106,7 +108,9 @@ const DeviceCells = ({
             </TableCell>
 
             <TableCell
-                className={'w-24 text-right whitespace-nowrap tabular-nums'}
+                className={
+                    'w-24 text-right whitespace-nowrap tabular-nums max-sm:order-1'
+                }
             >
                 {device.size > 0 ? formatBytes(device.size) : '—'}
             </TableCell>
@@ -118,7 +122,9 @@ const DeviceCells = ({
                 squeezing the backing volume, which is how you tell the devices
                 apart. */}
             <TableCell
-                className={'text-muted-foreground w-56 truncate'}
+                className={
+                    'text-muted-foreground w-56 truncate max-sm:order-2 max-sm:basis-full'
+                }
                 title={options.join(' · ') || undefined}
             >
                 {options.join(' · ')}

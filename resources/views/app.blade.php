@@ -7,6 +7,11 @@
 
     <title>{{ config('app.name', 'Convoy') }}</title>
 
+    {{-- For a link shared in a chat. --}}
+    <meta property="og:title" content="{{ config('app.name', 'Convoy') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="{{ asset('og.png') }}">
+
     <link rel="icon" href="{{ asset('favicon.svg') }}?v=2" sizes="any" type="image/svg+xml">
 
     {{-- The theme before the first paint, or a dark panel opens as a white page.
@@ -43,6 +48,7 @@
     @vite('resources/scripts/app.tsx')
 </head>
 <body class="font-sans antialiased">
+<noscript>{{ __('Convoy needs JavaScript. Turn it on, or allow it for this page, and reload.') }}</noscript>
 <div id="root"></div>
 </body>
 </html>

@@ -19,7 +19,11 @@ const ToastList = () => {
     const { toasts } = ToastPrimitive.useToastManager()
 
     return toasts.map(item => (
-        <Toast key={item.id} toast={item}>
+        <Toast
+            key={item.id}
+            toast={item}
+            swipeDirection={['down', 'right', 'up']}
+        >
             <ToastContent>
                 <ToastIcon type={item.type} />
                 <div className={'mr-1.5 flex min-w-0 flex-1 flex-col'}>

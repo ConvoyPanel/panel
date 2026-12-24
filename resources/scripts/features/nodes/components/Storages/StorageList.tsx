@@ -63,6 +63,7 @@ const StorageList = ({ storages }: Props) => {
         },
         {
             key: 'id',
+            phone: 'hide',
             sortBy: storage => storage.name,
             header: t`Proxmox ID`,
             className:
@@ -72,6 +73,7 @@ const StorageList = ({ storages }: Props) => {
         },
         {
             key: 'type',
+            phone: 'hide',
             sortBy: storage => backendLabel(storage.pveType),
             header: t`Type`,
             fill: true,
@@ -89,6 +91,7 @@ const StorageList = ({ storages }: Props) => {
         },
         {
             key: 'free',
+            phone: 'labeled',
             sortBy: freeBytes,
             header: t`Free`,
             align: 'right',
@@ -97,6 +100,7 @@ const StorageList = ({ storages }: Props) => {
         },
         {
             key: 'committed',
+            phone: 'hide',
             sortBy: storage => storageCapacity(storage).committed,
             header: t`Committed`,
             align: 'right',
@@ -129,6 +133,7 @@ const StorageList = ({ storages }: Props) => {
     return (
         <Card>
             <CardTable
+                stackOnPhone
                 caption={t`Storages on this node`}
                 rows={[...storages].sort(byFullness)}
                 rowKey={storage => storage.id}

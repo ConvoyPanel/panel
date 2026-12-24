@@ -3,6 +3,7 @@ import { forwardRef, isValidElement } from 'react'
 
 import {
     RootOpenProvider,
+    useCloseOnBack,
     useTrackedOpen,
 } from '@/components/ui/Dialog/held-content.tsx'
 
@@ -18,10 +19,15 @@ import DropdownMenuSubTrigger from './DropdownMenuSubTrigger'
 
 const DropdownMenu = ({ onOpenChange, ...props }: MenuPrimitive.Root.Props) => {
     const [open, track] = useTrackedOpen(props, onOpenChange)
+    const actionsRef = useCloseOnBack(open, props.actionsRef)
 
     return (
         <RootOpenProvider value={open}>
-            <MenuPrimitive.Root {...props} onOpenChange={track} />
+            <MenuPrimitive.Root
+                {...props}
+                actionsRef={actionsRef}
+                onOpenChange={track}
+            />
         </RootOpenProvider>
     )
 }

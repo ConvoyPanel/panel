@@ -16,6 +16,7 @@ import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { Heading } from '@/components/ui/Typography'
 
 const format = (bytes: number) => {
@@ -67,7 +68,7 @@ const ServerName = ({ server }: { server: Server }) => (
             to='/admin/servers/$serverId'
             params={{ serverId: String(server.id) }}
         >
-            <bdi>{server.name}</bdi>
+            <LongText>{server.name}</LongText>
         </Link>
     </span>
 )
@@ -92,7 +93,7 @@ const columns: ColumnDef<Server>[] = [
         meta: { skeletonWidth: '6rem' },
         cell: ({ row }) => (
             <span className='text-muted-foreground'>
-                <bdi>{row.original.hostname}</bdi>
+                <LongText>{row.original.hostname}</LongText>
             </span>
         ),
     },
@@ -189,7 +190,7 @@ const UserServers = () => {
                             <div className='flex min-w-0 flex-1 flex-col gap-1'>
                                 <ServerName server={server} />
                                 <span className='text-hint text-muted-foreground truncate'>
-                                    <bdi>{server.hostname}</bdi>
+                                    <LongText>{server.hostname}</LongText>
                                 </span>
                                 <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
                                     <PowerStateBadge

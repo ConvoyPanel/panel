@@ -130,7 +130,7 @@ const valueLabels = {
         reset: msg`Reset`,
         resume: msg`Resume`,
         shutdown: msg`Shut down`,
-        kill: msg`Kill`,
+        kill: msg`Force off`,
         suspend: msg({ message: 'Suspend', context: 'power action' }),
     } satisfies Record<App.Enums.Server.PowerCommand, MessageDescriptor>,
     credentials: {

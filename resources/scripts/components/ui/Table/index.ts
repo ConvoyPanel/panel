@@ -1,4 +1,4 @@
-import Table from './Table'
+import Table, { foldedRows } from './Table'
 import TableBody from './TableBody'
 import TableCaption from './TableCaption'
 import TableCell from './TableCell'
@@ -16,4 +16,5 @@ export {
     TableRow,
     TableCell,
     TableCaption,
+    foldedRows,
 }

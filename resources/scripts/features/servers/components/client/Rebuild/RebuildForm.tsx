@@ -1,5 +1,6 @@
 import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 import AccountPasswordField from '@/features/images/components/AccountPasswordField.tsx'
+import { imageLabel } from '@/features/images/image-label.ts'
 import { provisionerFieldErrorMapping } from '@/features/provisioners/api.ts'
 import ProvisionerFieldInputs from '@/features/provisioners/components/ProvisionerFieldInputs.tsx'
 import BuildField, {
@@ -193,6 +194,7 @@ const RebuildForm = ({ server }: Props) => {
     return (
         <Form {...form}>
             <form
+                noValidate
                 onSubmit={form.handleSubmit(confirm)}
                 // The other cards come with the list. How many rows of systems
                 // there are isn't known before, so they would move.
@@ -291,8 +293,10 @@ const RebuildForm = ({ server }: Props) => {
                 serverName={server.name}
                 disk={server.disk}
                 imageLabel={[
-                    selectedGroup?.name,
-                    selectedImageDefinition?.name,
+                    imageLabel(
+                        selectedGroup?.name,
+                        selectedImageDefinition?.name
+                    ),
                     pickedBuild && `(${buildLabel(pickedBuild)})`,
                 ]
                     .filter(Boolean)

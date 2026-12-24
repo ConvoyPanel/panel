@@ -13,7 +13,7 @@ import {
     adminRoleSchema,
 } from '@/features/roles/types.ts'
 import { cn } from '@/utils'
-import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { listSeparator } from '@/utils/list.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { i18n } from '@lingui/core'
@@ -226,12 +226,7 @@ const RoleFormDialog = ({ target, close }: Props) => {
             close()
         } catch (error) {
             // The permission picker has no field error.
-            if (
-                !handleFormErrors(error, form.setError) ||
-                hasFieldErrorsOutside(error, ['name', 'description'])
-            ) {
-                toast.add({ title: t`Couldn't save the role`, type: 'error' })
-            }
+            setFormError(form, error, t`Couldn't save the role`)
         }
     }
 
@@ -259,6 +254,7 @@ const RoleFormDialog = ({ target, close }: Props) => {
                 </ResponsiveDialogHeader>
                 <Form {...form}>
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(submit)}
                         className={'contents'}
                     >

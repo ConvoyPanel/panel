@@ -2,7 +2,7 @@ import {
     type ServerDisk,
     useResizeServerDisk,
 } from '@/features/servers/disks/api.ts'
-import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import byteSize from 'byte-size'
@@ -69,13 +69,7 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
             toast.add({ title: t`Disk resized`, type: 'success' })
             onOpenChange(false)
         } catch (e) {
-            const handled = handleFormErrors(e, form.setError, { size: 'size' })
-            if (!handled)
-                toast.add({
-                    title: t`Couldn’t resize the disk`,
-                    description: getApiErrorMessage(e, '') || undefined,
-                    type: 'error',
-                })
+            setFormError(form, e, t`Couldn’t resize the disk`, { size: 'size' })
         }
     }
 
@@ -103,7 +97,10 @@ const ResizeServerDiskModal = ({ serverId, disk, onOpenChange }: Props) => {
                     )}
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as never)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as never)}
+                    >
                         <ResponsiveDialogBody>
                             <InputForm
                                 name={'size'}

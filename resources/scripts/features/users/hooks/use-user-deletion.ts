@@ -4,7 +4,6 @@ import type { AdminUser } from '@/types/admin/user.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
-import { useMutation } from '@tanstack/react-query'
 
 import { queryClient } from '@/lib/query-client.ts'
 
@@ -29,19 +28,6 @@ const useUserDeletion = ({ onDeleted }: Options = {}) => {
     const { t } = useLingui()
     const confirm = useConfirmationStore(state => state.confirm)
     const { data: currentUser } = useCurrentUser()
-
-    const { mutate: remove } = useMutation({
-        mutationFn: (user: AdminUser) => deleteUser(user.id),
-        onSuccess: async () => {
-            toast.add({ title: t`User deleted`, type: 'success' })
-            // A delete changes counts on rows this page cannot see, so this refetches rather than
-            // patching the cached page in place.
-            await queryClient.invalidateQueries({ queryKey: userQueries.all() })
-            onDeleted?.()
-        },
-        onError: () =>
-            toast.add({ title: t`Couldn't delete the user`, type: 'error' }),
-    })
 
     const confirmAndDelete = async (user: AdminUser) => {
         const isSelf = user.id === currentUser?.id
@@ -73,9 +59,17 @@ const useUserDeletion = ({ onDeleted }: Options = {}) => {
             // A refusal has nothing to confirm, so it gets the dialog's Close
             // rather than a card with a disabled button.
             placement: blocked ? 'center' : 'auto',
+            action: () => deleteUser(user.id),
+            actionError: t`Couldn't delete the user`,
         })
 
-        if (confirmed) remove(user)
+        if (!confirmed) return
+
+        toast.add({ title: t`User deleted`, type: 'success' })
+        // A delete changes counts on rows this page cannot see, so this refetches rather than
+        // patching the cached page in place.
+        await queryClient.invalidateQueries({ queryKey: userQueries.all() })
+        onDeleted?.()
     }
 
     return { confirmAndDelete, currentUserId: currentUser?.id }

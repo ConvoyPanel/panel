@@ -1,4 +1,6 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
+
+import { rememberFocus, returnFocus } from '@/lib/return-focus.ts'
 
 /*
  * Which dialogs, sheets, menus, popovers and selects are on screen.
@@ -61,11 +63,25 @@ export const overlaysClosed = async (): Promise<boolean> => {
     })
 }
 
+const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+
+    return () => {
+        listeners.delete(listener)
+    }
+}
+
+/** `overlayState()` for a component that has to follow it. */
+export const useOverlayState = () =>
+    useSyncExternalStore(subscribe, overlayState)
+
 /** Registers a popup while the calling component is mounted. */
 export const useOverlayPresence = (open: boolean) => {
     const [id] = useState(() => Symbol('overlay'))
 
     useLayoutEffect(() => {
+        if (overlays.size === 0) rememberFocus()
+
         overlays.set(id, open)
         changed()
     }, [id, open])
@@ -73,6 +89,7 @@ export const useOverlayPresence = (open: boolean) => {
     useLayoutEffect(
         () => () => {
             overlays.delete(id)
+            if (overlays.size === 0) returnFocus()
             changed()
         },
         [id]

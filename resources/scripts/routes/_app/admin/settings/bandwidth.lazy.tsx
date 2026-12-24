@@ -80,6 +80,7 @@ const BandwidthSettingsPage = () => {
             ) : (
                 <Form {...form}>
                     <form
+                        noValidate
                         onSubmit={form.handleSubmit(submit as any)}
                         className={'flex flex-col gap-5'}
                     >

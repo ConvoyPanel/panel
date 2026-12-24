@@ -1,5 +1,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 
+import { useOverlayBack } from '@/lib/overlay-back.ts'
+import { whenIdle } from '@/lib/when-idle.ts'
+
 import TriggerConfirm from '@/components/ui/AlertDialog/TriggerConfirm.tsx'
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 
@@ -19,9 +22,16 @@ const ConfirmDialogProvider = () => {
         options,
         trigger,
         openCount,
+        isPending,
+        error,
         handleConfirm,
         handleCancel,
     } = useConfirmationStore()
+
+    useOverlayBack(isOpen, handleCancel)
+
+    // Mounted before it is first asked for, so it opens at once and animates.
+    useEffect(() => whenIdle(() => setActivated(true)), [])
 
     useEffect(() => {
         if (isOpen && !trigger) {
@@ -39,6 +49,8 @@ const ConfirmDialogProvider = () => {
                             open ? setIsOpen(true) : handleCancel()
                         }
                         config={options}
+                        isPending={isPending}
+                        error={error}
                         onConfirm={handleConfirm}
                         onCancel={handleCancel}
                     />
@@ -55,6 +67,8 @@ const ConfirmDialogProvider = () => {
                     description={options.description}
                     confirmText={options.confirmText}
                     confirmButton={options.confirmButton}
+                    isPending={isPending}
+                    error={error}
                     onConfirm={handleConfirm}
                     onCancel={handleCancel}
                 />

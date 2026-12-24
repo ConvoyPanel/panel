@@ -7,7 +7,7 @@ import useAfterClose from '@/hooks/use-after-close.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { AddressVersion } from '@/types/address.ts'
 import { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
@@ -91,9 +91,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
             setOpen(false)
             toast.add({ title: t`Block added`, type: 'success' })
         } catch (e) {
-            if (!handleFormErrors(e, form.setError)) {
-                toast.add({ title: t`Couldn't add the block`, type: 'error' })
-            }
+            setFormError(form, e, t`Couldn't add the block`)
         }
     }
 
@@ -118,7 +116,10 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody>
                             <FieldGroup>
                                 <InputForm name={'name'} label={t`Name`} />
@@ -165,10 +166,12 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                 <div className={'grid gap-4 sm:grid-cols-2'}>
                                     <InputForm
                                         name={'baseIp'}
+                                        technical
                                         label={t`Base IP`}
                                     />
                                     <InputForm
                                         name={'gateway'}
+                                        technical
                                         label={t`Gateway`}
                                     />
                                 </div>
@@ -191,6 +194,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                 <GatewayNote />
                                 <InputForm
                                     name={'macAddress'}
+                                    technical
                                     label={t`MAC address`}
                                 />
                             </FieldGroup>

@@ -124,9 +124,9 @@ const ResourceComboboxForm = <T,>({
                                     aria-autocomplete={'list'}
                                     // A field that opens a list, not a
                                     // button: the 36px field's height, padding
-                                    // and weight, and no hover fill.
+                                    // and weight.
                                     className={cn(
-                                        'hover:bg-card dark:bg-input/30 dark:hover:bg-input/30 h-9 w-full justify-between px-3 text-left font-normal tabular-nums',
+                                        'dark:bg-input/30 h-9 w-full justify-between px-3 text-left font-normal tabular-nums',
                                         !field.value && 'text-faint'
                                     )}
                                 >
@@ -135,7 +135,10 @@ const ResourceComboboxForm = <T,>({
                             </PopoverTrigger>
                         </FormControl>
                         <PopoverContent id={listId} className='w-md p-0'>
-                            <Command shouldFilter={false}>
+                            <Command
+                                shouldFilter={false}
+                                total={pages[0]?.pagination.total}
+                            >
                                 <CommandInput
                                     value={query}
                                     onValueChange={setQuery}

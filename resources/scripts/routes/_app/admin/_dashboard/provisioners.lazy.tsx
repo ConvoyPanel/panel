@@ -34,6 +34,7 @@ import {
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
@@ -49,7 +50,7 @@ const Provisioners = () => {
     const [imagesOf, setImagesOf] = useState<Provisioner | null>(null)
     const { sorting, setSorting } = useUrlSort()
     const confirm = useConfirmationStore(state => state.confirm)
-    const { mutate: remove } = useDeleteProvisionerMutation()
+    const { mutateAsync: remove } = useDeleteProvisionerMutation()
 
     const confirmAndDelete = async (provisioner: Provisioner) => {
         const name = isolate(provisioner.name)
@@ -65,22 +66,15 @@ const Provisioners = () => {
                     : t`Deleting this provisioner removes its script and fields. This can’t be undone.`,
             confirmText: t`Delete provisioner`,
             confirmButton: { variant: 'destructive' },
+            action: () => remove(provisioner.uuid),
+            actionError: t`Couldn’t delete the provisioner.`,
         })
 
         if (!confirmed) return
 
-        remove(provisioner.uuid, {
-            onSuccess: async () => {
-                toast.add({ title: t`Provisioner deleted`, type: 'success' })
-                await queryClient.invalidateQueries({
-                    queryKey: provisionerQueries.all(),
-                })
-            },
-            onError: () =>
-                toast.add({
-                    title: t`Couldn’t delete the provisioner.`,
-                    type: 'error',
-                }),
+        toast.add({ title: t`Provisioner deleted`, type: 'success' })
+        await queryClient.invalidateQueries({
+            queryKey: provisionerQueries.all(),
         })
     }
 
@@ -100,7 +94,7 @@ const Provisioners = () => {
                     }
                     onClick={() => edit(provisioner)}
                 >
-                    <bdi>{provisioner.name}</bdi>
+                    <LongText>{provisioner.name}</LongText>
                 </button>
             ),
         },
@@ -117,6 +111,7 @@ const Provisioners = () => {
         },
         {
             key: 'fields',
+            phone: 'labeled',
             header: t`Fields`,
             cell: provisioner =>
                 provisioner.fields.length === 0 ? (
@@ -133,6 +128,7 @@ const Provisioners = () => {
         },
         {
             key: 'images',
+            phone: 'labeled',
             sortBy: provisioner => provisioner.imageCount,
             header: t`Images`,
             align: 'right',
@@ -232,6 +228,7 @@ const Provisioners = () => {
             ) : (
                 <Card>
                     <CardTable
+                        stackOnPhone
                         caption={t`Provisioners`}
                         rows={provisioners}
                         rowKey={provisioner => provisioner.uuid}

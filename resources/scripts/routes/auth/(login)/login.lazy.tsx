@@ -131,7 +131,7 @@ const Login = () => {
                 )}
             </CardHeader>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(submit)}>
+                <form noValidate onSubmit={form.handleSubmit(submit)}>
                     <CardContent className={'flex flex-col gap-5'}>
                         {providers.length > 0 && (
                             <div className={'flex flex-col gap-5'}>
@@ -161,6 +161,7 @@ const Login = () => {
                                 name={'email'}
                                 label={t`Email`}
                                 type={'email'}
+                                autoFocus
                                 placeholder={t`you@example.com`}
                                 autoComplete={PASSKEY_AUTOFILL_AUTOCOMPLETE}
                             />

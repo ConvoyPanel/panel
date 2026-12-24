@@ -19,7 +19,6 @@ import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
-import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -38,6 +37,7 @@ import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
@@ -73,16 +73,6 @@ const Roles = () => {
     // back to full control. Assigning an existing one only needs `users.manage`.
     const canAuthor = currentUser?.isRootAdmin === true
 
-    const { mutate: remove } = useMutation({
-        mutationFn: (role: AdminRole) => deleteAdminRole(role.uuid),
-        onSuccess: async () => {
-            toast.add({ title: t`Role deleted`, type: 'success' })
-            await queryClient.invalidateQueries({ queryKey: roleQueries.all() })
-        },
-        onError: () =>
-            toast.add({ title: t`Couldn't delete the role`, type: 'error' }),
-    })
-
     // Delete is always offered and the dialog is where it is refused, with the reason attached --
     // the same shape the users list uses.
     const confirmAndDelete = async (role: AdminRole) => {
@@ -107,9 +97,14 @@ const Roles = () => {
             confirmText: t`Delete`,
             cancelText: blocked ? t`Close` : t`Cancel`,
             confirmButton: { variant: 'destructive', disabled: blocked },
+            action: () => deleteAdminRole(role.uuid),
+            actionError: t`Couldn't delete the role`,
         })
 
-        if (confirmed) remove(role)
+        if (!confirmed) return
+
+        toast.add({ title: t`Role deleted`, type: 'success' })
+        await queryClient.invalidateQueries({ queryKey: roleQueries.all() })
     }
 
     const columns: CardTableColumn<AdminRole>[] = [
@@ -120,7 +115,7 @@ const Roles = () => {
             cell: role => (
                 <span className={'flex items-center gap-2 whitespace-nowrap'}>
                     <span className={'text-foreground font-medium'}>
-                        <bdi>{role.name}</bdi>
+                        <LongText>{role.name}</LongText>
                     </span>
                     {role.isSystem && (
                         <Tag>
@@ -154,6 +149,7 @@ const Roles = () => {
         },
         {
             key: 'users',
+            phone: 'labeled',
             sortBy: role => role.usersCount ?? 0,
             header: t`Accounts`,
             align: 'right',
@@ -235,6 +231,7 @@ const Roles = () => {
             ) : (
                 <Card>
                     <CardTable
+                        stackOnPhone
                         caption={t`Admin roles`}
                         rows={roles}
                         rowKey={role => role.uuid}

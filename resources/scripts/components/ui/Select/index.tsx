@@ -8,6 +8,8 @@ import {
 } from '@tabler/icons-react'
 import type { ComponentProps } from 'react'
 
+import { useOverlayBack } from '@/lib/overlay-back.ts'
+
 import {
     OverlayPresence,
     RootOpenProvider,
@@ -20,15 +22,21 @@ import {
     fieldTransition,
 } from '@/components/ui/Field/field-styles.ts'
 
+/**
+ * Base UI's root, reporting whether it is open. It has no imperative close
+ * like the other roots, so its open state is kept here for Back to clear.
+ */
 const Select = <Value, Multiple extends boolean | undefined = false>({
     onOpenChange,
     ...props
 }: SelectPrimitive.Root.Props<Value, Multiple>) => {
-    const [open, track] = useTrackedOpen(props, onOpenChange)
+    const [open, track, setOpen] = useTrackedOpen(props, onOpenChange)
+
+    useOverlayBack(open, () => setOpen(false))
 
     return (
         <RootOpenProvider value={open}>
-            <SelectPrimitive.Root {...props} onOpenChange={track} />
+            <SelectPrimitive.Root {...props} open={open} onOpenChange={track} />
         </RootOpenProvider>
     )
 }

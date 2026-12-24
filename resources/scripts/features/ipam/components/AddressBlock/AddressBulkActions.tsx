@@ -113,54 +113,58 @@ const AddressBulkActions = ({
     const confirm = useConfirmationStore(state => state.confirm)
     const [note, setNote] = useState('')
 
+    const send = ({ action }: { action: Action }) =>
+        action === 'reserve'
+            ? reserveAddresses(
+                  addressBlockGroupId,
+                  addressBlockId,
+                  selection.filter(isFree).map(entry => entry.ip),
+                  note.trim() || null
+              )
+            : bulkAddresses(
+                  addressBlockGroupId,
+                  addressBlockId,
+                  action,
+                  selection
+                      .filter(entry =>
+                          // The map's button says how many it releases, so it sends only those.
+                          map && action === 'release'
+                              ? entry.kind === 'reserved'
+                              : true
+                      )
+                      .map(entry => entry.id)
+                      .filter(id => id !== null)
+              )
+
+    const showOutcome = async (result: Awaited<ReturnType<typeof send>>) => {
+        await mutate()
+        onDone?.()
+
+        const outcome = OUTCOMES[result.action]
+
+        toast.add({
+            title:
+                result.affected > 0
+                    ? outcome.done(result.affected)
+                    : outcome.none(),
+            // Skipped rows are the normal case, not an error: a selection dragged over a table
+            // will contain system reservations and assigned addresses, and saying nothing about
+            // them leaves the operator counting rows to work out what happened.
+            description:
+                result.skipped > 0
+                    ? outcome.skipped(result.skipped)
+                    : undefined,
+            type: result.affected > 0 ? 'success' : 'info',
+        })
+    }
+
     const {
         mutate: run,
         isPending,
         variables,
     } = useMutation({
-        mutationFn: ({ action }: { action: Action }) =>
-            action === 'reserve'
-                ? reserveAddresses(
-                      addressBlockGroupId,
-                      addressBlockId,
-                      selection.filter(isFree).map(entry => entry.ip),
-                      note.trim() || null
-                  )
-                : bulkAddresses(
-                      addressBlockGroupId,
-                      addressBlockId,
-                      action,
-                      selection
-                          .filter(entry =>
-                              // The map's button says how many it releases, so it sends only those.
-                              map && action === 'release'
-                                  ? entry.kind === 'reserved'
-                                  : true
-                          )
-                          .map(entry => entry.id)
-                          .filter(id => id !== null)
-                  ),
-        onSuccess: async result => {
-            await mutate()
-            onDone?.()
-
-            const outcome = OUTCOMES[result.action]
-
-            toast.add({
-                title:
-                    result.affected > 0
-                        ? outcome.done(result.affected)
-                        : outcome.none(),
-                // Skipped rows are the normal case, not an error: a selection dragged over a table
-                // will contain system reservations and assigned addresses, and saying nothing about
-                // them leaves the operator counting rows to work out what happened.
-                description:
-                    result.skipped > 0
-                        ? outcome.skipped(result.skipped)
-                        : undefined,
-                type: result.affected > 0 ? 'success' : 'info',
-            })
-        },
+        mutationFn: send,
+        onSuccess: showOutcome,
         onError: (error, { action }) =>
             toast.add({
                 title: OUTCOMES[action].failed(),
@@ -171,7 +175,9 @@ const AddressBulkActions = ({
 
     const remove = async () => {
         const count = selection.filter(isDeletable).length
-        const confirmed = await confirm({
+        let result: Awaited<ReturnType<typeof send>> | undefined
+
+        await confirm({
             title: plural(count, {
                 one: 'Delete # address?',
                 other: 'Delete # addresses?',
@@ -179,9 +185,13 @@ const AddressBulkActions = ({
             description: t`Assigned addresses are skipped.`,
             confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
+            action: async () => {
+                result = await send({ action: 'delete' })
+            },
+            actionError: OUTCOMES.delete.failed(),
         })
 
-        if (confirmed) run({ action: 'delete' })
+        if (result) await showOutcome(result)
     }
 
     const free = selection.filter(isFree).length
@@ -205,6 +215,7 @@ const AddressBulkActions = ({
             {free > 0 && (
                 // `display: contents`, so the field and its button wrap with the others.
                 <form
+                    noValidate
                     className={'contents'}
                     onSubmit={event => {
                         event.preventDefault()

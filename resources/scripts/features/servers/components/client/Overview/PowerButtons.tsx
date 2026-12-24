@@ -37,9 +37,9 @@ export const powerConfirmation = (
             }
         case 'kill':
             return {
-                title: t`Kill ${server}?`,
-                description: t`Kill cuts the power without shutting down. Anything on it that isn't saved is lost.`,
-                confirmText: t`Kill`,
+                title: t`Force off ${server}?`,
+                description: t`This cuts the power without shutting down. Anything on it that isn't saved is lost.`,
+                confirmText: t`Force off`,
                 confirmButton: { variant: 'destructive' },
             }
     }
@@ -57,7 +57,7 @@ interface Props {
 /**
  * Restart and Shut down while the server runs, Start in their place once it
  * has stopped. The button for the action in flight says so (Restart becomes
- * Restarting) and the rest wait until it clears. Kill is not here: it goes in
+ * Restarting) and the rest wait until it clears. Force off is not here: it goes in
  * the page's ⋯ menu as `KillMenuItem`.
  *
  * Below `sm` Restart and Shut down move into the ⋯ menu (`PowerMenuItems`) so
@@ -175,7 +175,7 @@ export const KillMenuItem = ({
         onClick={() => onAction('kill')}
     >
         <IconPlayerStop />
-        <Trans>Kill</Trans>
+        <Trans>Force off</Trans>
     </DropdownMenuItem>
 )
 

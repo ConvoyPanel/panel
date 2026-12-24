@@ -14,6 +14,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 
 import { activateLocale } from '@/lib/i18n.ts'
+import { installOverlayBack } from '@/lib/overlay-back.ts'
 import { guardPageChunks } from '@/lib/page-chunks.ts'
 import { installPageFocus } from '@/lib/page-focus.ts'
 import { queryClient } from '@/lib/query-client.ts'
@@ -44,6 +45,7 @@ guardPageChunks(router)
 trackPageViews(router)
 installRouteTransitions(router, queryClient)
 installPageFocus(router)
+installOverlayBack(router)
 
 declare module '@tanstack/react-router' {
     interface Register {

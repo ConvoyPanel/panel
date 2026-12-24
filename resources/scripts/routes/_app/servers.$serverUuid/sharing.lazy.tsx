@@ -12,7 +12,6 @@ import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { IconUsers } from '@tabler/icons-react'
-import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -61,19 +60,6 @@ const Sharing = () => {
     const [editing, setEditing] = useState<Subuser | null>(null)
     const confirm = useConfirmationStore(state => state.confirm)
 
-    const { mutate: remove } = useMutation({
-        mutationFn: (subuser: Subuser) =>
-            removeSubuser(serverUuid, subuser.uuid),
-        onSuccess: async () => {
-            toast.add({ title: t`Access removed`, type: 'success' })
-            await queryClient.invalidateQueries({
-                queryKey: subuserQueries.all(serverUuid),
-            })
-        },
-        onError: () =>
-            toast.add({ title: t`Couldn't remove access`, type: 'error' }),
-    })
-
     const confirmAndRemove = async (subuser: Subuser) => {
         const name = isolate(subuser.name)
         const { email } = subuser
@@ -82,9 +68,16 @@ const Sharing = () => {
             description: t`${name} (${email}) loses access to this server immediately.`,
             confirmText: t`Remove`,
             confirmButton: { variant: 'destructive' },
+            action: () => removeSubuser(serverUuid, subuser.uuid),
+            actionError: t`Couldn't remove access`,
         })
 
-        if (confirmed) remove(subuser)
+        if (!confirmed) return
+
+        toast.add({ title: t`Access removed`, type: 'success' })
+        await queryClient.invalidateQueries({
+            queryKey: subuserQueries.all(serverUuid),
+        })
     }
 
     const columns: CardTableColumn<Subuser>[] = [
@@ -156,6 +149,7 @@ const Sharing = () => {
             ) : (
                 <Card>
                     <CardTable
+                        stackOnPhone
                         caption={t`People this server is shared with`}
                         rows={subusers ?? []}
                         rowKey={subuser => subuser.uuid}

@@ -49,7 +49,7 @@ const Passkey = ({ passkey }: Props) => {
                     </span>
                 </span>
             </span>
-            <Actions>
+            <Actions name={passkey.name}>
                 <DropdownMenuItem onClick={() => openModal('rename', passkey)}>
                     <Trans>Rename</Trans>
                 </DropdownMenuItem>

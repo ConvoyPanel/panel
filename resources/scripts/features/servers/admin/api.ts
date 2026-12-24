@@ -574,12 +574,11 @@ export const deleteServer = async (
     })
 }
 
+/** Callers refresh `serverQueries.all()`, once they've left the server's page. */
 export const useDeleteServer = () =>
     useMutation({
         mutationFn: ({ uuid, noPurge }: { uuid: string; noPurge: boolean }) =>
             deleteServer(uuid, { noPurge }),
-        onSuccess: () =>
-            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
     })
 
 const suspendRoute =

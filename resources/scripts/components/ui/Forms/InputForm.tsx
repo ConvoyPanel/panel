@@ -11,6 +11,7 @@ import {
     FormMessage,
 } from '@/components/ui/Form'
 import { Input, InputProps } from '@/components/ui/Input'
+import { technicalInput } from '@/components/ui/Input/technical.ts'
 import {
     InputGroup,
     InputGroupAddon,
@@ -36,6 +37,8 @@ interface Props extends InputProps, VariantProps<typeof fieldVariants> {
      */
     suffix?: ReactNode
     description?: ReactNode
+    /** A hostname, address, port or the like: see `technicalInput`. */
+    technical?: boolean
     /**
      * `responsive` turns the field into a settings row — label and description
      * on the left, control on the right, stacking again when narrow. The
@@ -54,8 +57,10 @@ const InputForm = ({
     description,
     orientation = 'vertical',
     formItemProps,
-    ...props
+    technical = false,
+    ...inputProps
 }: Props) => {
+    const props = technical ? { ...technicalInput, ...inputProps } : inputProps
     const stacked = orientation === 'vertical'
 
     return (

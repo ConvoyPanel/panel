@@ -1,14 +1,19 @@
 import { cn } from '@/utils'
 import { HTMLAttributes, forwardRef } from 'react'
 
+import { useShownField } from './shown-fields'
 import useFormField from './use-form-field'
 
 const FormMessage = forwardRef<
     HTMLParagraphElement,
     HTMLAttributes<HTMLParagraphElement>
 >(({ className, children, ...props }, ref) => {
-    const { error, formMessageId } = useFormField()
-    const body = error ? String(error?.message) : children
+    const { name, error, formMessageId } = useFormField()
+    // An error on an entry of the field (`events.2`) has no message here, and
+    // FormErrors shows it.
+    const body = error?.message ? String(error.message) : children
+
+    useShownField(name)
 
     if (!body) {
         return null

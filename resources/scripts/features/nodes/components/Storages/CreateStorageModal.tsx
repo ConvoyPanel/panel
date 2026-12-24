@@ -9,7 +9,7 @@ import { NodeStorage, StorageProxmox } from '@/features/nodes/types.ts'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Route as StorageRoute } from '@/routes/_app/admin/nodes.$nodeId/storages.tsx'
-import { handleFormErrors, hasFieldErrorsOutside } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -170,19 +170,7 @@ const CreateStorageModal = () => {
             toast.add({ title: t`Storage added`, type: 'success' })
         } catch (e) {
             // The picked storage's name and size aren't fields.
-            if (
-                !handleFormErrors(e, form.setError) ||
-                hasFieldErrorsOutside(e, [
-                    'display_name',
-                    'description',
-                    'reserved_bytes',
-                ])
-            ) {
-                toast.add({
-                    title: t`Couldn’t add the storage.`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn’t add the storage.`)
         }
     }
 
@@ -207,7 +195,10 @@ const CreateStorageModal = () => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit as any)}>
+                    <form
+                        noValidate
+                        onSubmit={form.handleSubmit(submit as any)}
+                    >
                         <ResponsiveDialogBody className={'space-y-4'}>
                             {isError ? (
                                 /*

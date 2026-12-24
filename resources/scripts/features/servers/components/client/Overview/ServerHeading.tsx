@@ -115,7 +115,7 @@ const ServerHeading = ({
         ),
         uptime && (
             <span key={'uptime'}>
-                <Trans>Up {uptime}</Trans>
+                <Trans>Uptime: {uptime}</Trans>
             </span>
         ),
         hostname && (

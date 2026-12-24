@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Field, FieldContent, FieldLabel } from '@/components/ui/Field'
 import { Input } from '@/components/ui/Input'
+import { technicalInput } from '@/components/ui/Input/technical.ts'
 import { Label } from '@/components/ui/Label'
 import {
     ResponsiveDialog,
@@ -82,7 +83,7 @@ const ForceDeleteNodeDialog = ({
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
-                <form onSubmit={submit} className={'contents'}>
+                <form noValidate onSubmit={submit} className={'contents'}>
                     <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                         <Field orientation={'horizontal'}>
                             <Checkbox
@@ -176,6 +177,7 @@ const ForceDeleteNodeDialog = ({
                                     <Input
                                         id={'confirm-node-name'}
                                         autoComplete={'off'}
+                                        {...technicalInput}
                                         value={typedName}
                                         onChange={event =>
                                             setTypedName(event.target.value)

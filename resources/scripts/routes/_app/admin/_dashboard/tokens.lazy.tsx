@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
@@ -72,7 +73,7 @@ const CreatedBy = ({ token }: { token: ApiKey }) =>
                 className={'size-5 text-[11px]'}
             />
             <span className={'truncate'}>
-                <bdi>{token.createdBy.name}</bdi>
+                <LongText>{token.createdBy.name}</LongText>
             </span>
         </span>
     ) : (
@@ -153,7 +154,7 @@ const TokensIndex = () => {
             cell: ({ row }) => (
                 <span className={'flex items-center gap-2'}>
                     <span className={'text-foreground font-medium'}>
-                        <bdi>{row.original.name}</bdi>
+                        <LongText>{row.original.name}</LongText>
                     </span>
                     <BlockedBadge token={row.original} />
                 </span>
@@ -295,7 +296,7 @@ const TokensIndex = () => {
                                             'text-foreground truncate font-medium'
                                         }
                                     >
-                                        <bdi>{token.name}</bdi>
+                                        <LongText>{token.name}</LongText>
                                     </span>
                                     <BlockedBadge token={token} />
                                 </span>

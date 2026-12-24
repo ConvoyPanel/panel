@@ -1,3 +1,4 @@
+import ConfirmableIdentityController from '@/wayfinder/actions/App/Http/Controllers/Auth/ConfirmableIdentityController'
 import type {
     AuthenticationResponseJSON,
     PublicKeyCredentialRequestOptionsJSON,
@@ -5,7 +6,6 @@ import type {
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import { apiFetch } from '@/lib/api'
-import ConfirmableIdentityController from '@/wayfinder/actions/App/Http/Controllers/Auth/ConfirmableIdentityController'
 
 interface Payload {
     passkey?: AuthenticationResponseJSON | null
@@ -15,17 +15,21 @@ interface Payload {
 interface RawIdentityStatus {
     confirmed: boolean
     expires_in: number | null
+    has_passkey: boolean
 }
 
 export interface IdentityStatus {
     confirmed: boolean
     /** Seconds left on the confirmation, or null when there is none. */
     expiresIn: number | null
+    /** Whether the account can confirm with a passkey instead of its password. */
+    hasPasskey: boolean
 }
 
 const toIdentityStatus = (raw: RawIdentityStatus): IdentityStatus => ({
     confirmed: raw.confirmed,
     expiresIn: raw.expires_in,
+    hasPasskey: raw.has_passkey,
 })
 
 /**
@@ -81,18 +85,25 @@ export const useIdentityConfirmed = (): boolean =>
 export const useIdentityUnconfirmed = (): boolean =>
     useQuery(identityQueries.status()).data?.confirmed === false
 
+/** Whether the account has a passkey. `false` while the first answer is out. */
+export const useHasPasskey = (): boolean =>
+    useQuery(identityQueries.status()).data?.hasPasskey === true
+
 /** Returns the fresh status, so the caller can seed the cache without a refetch. */
 export const confirmIdentity = async ({
     passkey,
     password,
 }: Payload): Promise<IdentityStatus> =>
     toIdentityStatus(
-        await apiFetch<RawIdentityStatus>(ConfirmableIdentityController.store(), {
-            body: {
-                passkey: passkey ? JSON.stringify(passkey) : undefined,
-                password,
-            },
-        })
+        await apiFetch<RawIdentityStatus>(
+            ConfirmableIdentityController.store(),
+            {
+                body: {
+                    passkey: passkey ? JSON.stringify(passkey) : undefined,
+                    password,
+                },
+            }
+        )
     )
 
 export const getPasskeyAuthenticationOptions =

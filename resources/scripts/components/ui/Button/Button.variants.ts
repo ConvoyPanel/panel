@@ -13,7 +13,7 @@ import { cva } from 'class-variance-authority'
  * - `ghost`: secondary-color text, no surface until hovered. Cancel, and
  *   icon-only buttons such as a row's menu, which never get an outline.
  * - `destructiveOutline`: red text on the white button. Anything that *opens*
- *   the confirmation of a destructive action: Delete, Kill, Shut down.
+ *   the confirmation of a destructive action: Delete, Force off, Shut down.
  * - `destructive`: solid red. Only the button that *confirms* it, inside the
  *   confirming dialog.
  * - `link`: inline text action, ink with an underline on hover.
@@ -23,9 +23,9 @@ import { cva } from 'class-variance-authority'
  * are the square 34px and 28px icon-only buttons.
  *
  * Disabled is one look for every filled variant: the tray gray with a hairline
- * and placeholder text. A button that is busy (`aria-busy`, from `loading`) is
- * disabled for clicks but keeps its own colors, so the press reads as
- * acknowledged rather than refused.
+ * and placeholder text. A button that is busy (`aria-busy`, from `loading`)
+ * takes no clicks but keeps its own colors, so the press reads as acknowledged
+ * rather than refused, and its focus.
  */
 const buttonVariants = cva(
     [
@@ -37,6 +37,9 @@ const buttonVariants = cva(
         'focus-visible:shadow-focus',
         'disabled:pointer-events-none disabled:cursor-not-allowed aria-disabled:pointer-events-none',
         'disabled:not-aria-busy:bg-tray disabled:not-aria-busy:text-placeholder disabled:not-aria-busy:shadow-[inset_0_0_0_1px_var(--hairline)]',
+        // Its spinner covers the label, which keeps the button's width. The
+        // spinner takes the text color, so the text can't just be transparent.
+        'data-covered:[-webkit-text-fill-color:transparent] data-covered:[&>*:not([data-slot=button-spinner])]:opacity-0',
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     ],
     {
@@ -52,7 +55,7 @@ const buttonVariants = cva(
                 destructiveOutline:
                     'bg-card text-danger-text shadow-card hover:bg-danger-tint aria-expanded:bg-danger-tint',
                 destructive:
-                    'bg-danger text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.25)] hover:bg-danger/90',
+                    'bg-danger-solid text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.25)] hover:bg-danger-solid/90',
                 link: 'text-foreground underline-offset-4 hover:underline disabled:not-aria-busy:bg-transparent disabled:not-aria-busy:shadow-none',
             },
             size: {

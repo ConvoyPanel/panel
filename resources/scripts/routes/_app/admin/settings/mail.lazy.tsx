@@ -191,6 +191,7 @@ const MailSettingsPage = () => {
                         page under them. The test send is the Sender tray's
                         own action and stays in its footer. */}
                     <form
+                        noValidate
                         className={'flex flex-col gap-5'}
                         onSubmit={form.handleSubmit(submit)}
                     >
@@ -204,6 +205,7 @@ const MailSettingsPage = () => {
                                 <FieldGroup>
                                     <InputForm
                                         name={'host'}
+                                        technical
                                         label={t`Host`}
                                         placeholder={'smtp.example.com'}
                                     />
@@ -238,6 +240,7 @@ const MailSettingsPage = () => {
                                     >
                                         <InputForm
                                             name={'username'}
+                                            technical
                                             label={t`Username`}
                                             autoComplete={'off'}
                                         />
@@ -272,6 +275,7 @@ const MailSettingsPage = () => {
                                 <div className={'grid gap-3 sm:grid-cols-2'}>
                                     <InputForm
                                         name={'fromAddress'}
+                                        technical
                                         label={t`From address`}
                                         placeholder={'panel@example.com'}
                                     />

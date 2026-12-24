@@ -1,4 +1,5 @@
 import type { UserResources } from '@/types/admin/user.ts'
+import { formatNumber } from '@/utils/format.ts'
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import byteSize from 'byte-size'
@@ -66,10 +67,12 @@ const Figure = ({
                     {unit}
                 </span>
             )}
+            {/* The space lets a long one go to the next line on a phone. */}
+            {of && ' '}
             {of && (
                 <span
                     className={
-                        'text-hint text-muted-foreground ml-1.5 font-normal tracking-normal whitespace-nowrap'
+                        'text-hint text-muted-foreground ml-0.5 font-normal tracking-normal whitespace-nowrap'
                     }
                 >
                     {of}
@@ -122,7 +125,7 @@ const UserResourceCards = ({ resources }: Props) => {
               : resources.serversCount > 0
                 ? 100
                 : 0
-    const percent = usedPercent.toFixed(0)
+    const percent = formatNumber(usedPercent, 0)
 
     return (
         <Card>

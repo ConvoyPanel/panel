@@ -11,7 +11,7 @@ import {
     resourceLabels,
 } from '@/features/tokens/types.ts'
 import type { Mutator } from '@/types/query.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -37,7 +37,6 @@ import {
     ResponsiveDialogTitle,
     ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
-import { toast } from '@/components/ui/Toast'
 
 const scopeItems = [
     { value: 'none', label: msg`No access` },
@@ -79,16 +78,9 @@ const CreateTokenModal = ({ mutate }: Props) => {
         // dialog while it still shows the one copy of the token.
         onSuccess: token => setCreated(token),
         onError: e => {
-            if (
-                !handleFormErrors(e, form.setError, {
-                    expires_at: 'expiresIn',
-                })
-            ) {
-                toast.add({
-                    title: t`Couldn't create the token`,
-                    type: 'error',
-                })
-            }
+            setFormError(form, e, t`Couldn't create the token`, {
+                expires_at: 'expiresIn',
+            })
         },
     })
 
@@ -171,6 +163,7 @@ const CreateTokenModal = ({ mutate }: Props) => {
                         </ResponsiveDialogHeader>
                         <Form {...form}>
                             <form
+                                noValidate
                                 onSubmit={form.handleSubmit(data =>
                                     // onError has shown the failure.
                                     trigger(data).catch(() => {})
