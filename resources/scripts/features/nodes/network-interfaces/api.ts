@@ -171,6 +171,10 @@ const natStoreRoute =
     NetworkInterfaceController.storeNat[
         '/api/admin/nodes/{node}/network-interfaces/nat'
     ]
+const natWarningsRoute =
+    NetworkInterfaceController.natWarnings[
+        '/api/admin/nodes/{node}/network-interfaces/nat'
+    ]
 const storeRoute =
     NetworkInterfaceController.store[
         '/api/admin/nodes/{node}/network-interfaces'
@@ -198,6 +202,16 @@ export const getNodeBridges = async (nodeId: number): Promise<NodeBridge[]> => {
     return data.map(rawDataToNodeBridge)
 }
 
+/** Whether creating a NAT network runs the node's own network commands again. */
+const getNatWarnings = async (
+    nodeId: number
+): Promise<{ rerunsCommands: boolean }> =>
+    (
+        await apiFetch<DataResponse<{ rerunsCommands: boolean }>>(
+            natWarningsRoute(nodeId)
+        )
+    ).data
+
 export const networkInterfaceQueries = {
     all: (nodeId: number) =>
         ['admin', 'nodes', nodeId, 'network-interfaces'] as const,
@@ -217,6 +231,16 @@ export const networkInterfaceQueries = {
             enabled: !!nodeId,
             // An unreachable node is a settled answer; retrying only holds the
             // page on a stale state for longer.
+            retry: false,
+            staleTime: 15_000,
+        }),
+    natWarnings: (nodeId: number) =>
+        queryOptions({
+            queryKey: [
+                ...networkInterfaceQueries.all(nodeId),
+                'nat-warnings',
+            ] as const,
+            queryFn: () => getNatWarnings(nodeId),
             retry: false,
             staleTime: 15_000,
         }),

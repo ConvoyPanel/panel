@@ -12,7 +12,7 @@ import { NetworkInterface } from '@/types/network-interface.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -59,6 +59,11 @@ const CreateNatNetworkModal = () => {
     const form = useForm({
         resolver: zodResolver(natNetworkSchema),
         defaultValues: emptyValues,
+    })
+
+    const { data: warnings } = useQuery({
+        ...networkInterfaceQueries.natWarnings(id),
+        enabled: open,
     })
 
     const [afterClose, onOpenChangeComplete] = useAfterClose()
@@ -149,6 +154,15 @@ const CreateNatNetworkModal = () => {
                                     label={t`Description`}
                                 />
                                 <PortForwardingFields />
+                                {warnings?.rerunsCommands && (
+                                    <p className={'text-hint text-warning-text'}>
+                                        <Trans>
+                                            This node has post-up commands in
+                                            /etc/network/interfaces. Creating
+                                            the network runs them again.
+                                        </Trans>
+                                    </p>
+                                )}
                             </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>

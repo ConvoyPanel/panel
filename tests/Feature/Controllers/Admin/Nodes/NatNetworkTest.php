@@ -459,3 +459,15 @@ it('deletes a NAT network\'s pool with it even when it was attached elsewhere fi
 
     expect($pool->fresh())->toBeNull();
 });
+
+it('says whether applying the network runs commands of the node\'s own again', function (array $interface, bool $reruns) {
+    fakeSdn(['GET /api2/json/nodes/pve-01/network' => Http::response(['data' => [['iface' => 'vmbr0'], $interface]])]);
+
+    $this->actingAs($this->user)
+        ->getJson("/api/admin/nodes/{$this->node->id}/network-interfaces/nat")
+        ->assertOk()
+        ->assertJsonPath('data.rerunsCommands', $reruns);
+})->with([
+    'a port forward' => [['iface' => 'eno1', 'options' => ["post-up iptables -t nat -A PREROUTING -p tcp --dport 21025 -j DNAT --to 10.0.0.2:22\n"]], true],
+    'other options' => [['iface' => 'eno1', 'options' => ["ethtool-offload-tso off\n"], 'options6' => []], false],
+]);
