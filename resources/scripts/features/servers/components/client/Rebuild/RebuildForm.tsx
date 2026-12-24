@@ -222,17 +222,19 @@ const RebuildForm = ({ server }: Props) => {
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>
-                            <Trans>Version</Trans>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className={'flex flex-col gap-4'}>
-                        <ImageField group={selectedGroup} />
-                        <BuildField image={selectedImageDefinition} />
-                    </CardContent>
-                </Card>
+                {imageGroups?.length !== 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>
+                                <Trans>Version</Trans>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className={'flex flex-col gap-4'}>
+                            <ImageField group={selectedGroup} />
+                            <BuildField image={selectedImageDefinition} />
+                        </CardContent>
+                    </Card>
+                )}
 
                 {provisionerFields.length > 0 && (
                     <Card>

@@ -178,13 +178,15 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
                         />
                     </Field>
 
-                    <Field>
-                        <FieldTitle>
-                            <Trans>Version</Trans>
-                        </FieldTitle>
-                        <ImageField group={selectedGroup} />
-                        <BuildField image={selectedImage} />
-                    </Field>
+                    {imageGroups?.length !== 0 && (
+                        <Field>
+                            <FieldTitle>
+                                <Trans>Version</Trans>
+                            </FieldTitle>
+                            <ImageField group={selectedGroup} />
+                            <BuildField image={selectedImage} />
+                        </Field>
+                    )}
 
                     {provisionerFields.length > 0 && (
                         <Field>

@@ -397,3 +397,20 @@ test('what somebody can do fits on one line', async ({ page }) => {
     expect(box.width).toBeGreaterThan(200)
     expect(box.height).toBeLessThan(70)
 })
+
+test('a panel without images says so where the first one is chosen', async ({
+    page,
+}) => {
+    await patchServer(page, () => ({ lifecycle: 'deferred_os_selection' }))
+    await page.route('**/settings/image-groups', route =>
+        route.fulfill({ json: { data: [] } })
+    )
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}`)
+
+    await expect(
+        page.getByText("There's no operating system to install.")
+    ).toBeVisible()
+    await expect(page.getByText('Version', { exact: true })).toHaveCount(0)
+})
