@@ -136,10 +136,14 @@ describe('deleting', function () {
             ->and($this->backup->fresh())->toBeNull();
     });
 
-    it('keeps the backup when Proxmox refuses, and says why', function () {
+    it('keeps the backup when Proxmox refuses, and says why to staff', function () {
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], deleteExit: PROTECTED_REFUSAL);
 
         $this->actingAs($this->user)->deleteJson($this->url)
+            ->assertConflict()
+            ->assertJsonPath('code', 'backup_deletion_refused')
+            ->assertJsonPath('message', "The backup wasn't deleted because the node reported an error.");
+        $this->actingAs(admin())->deleteJson($this->url)
             ->assertConflict()
             ->assertJsonPath('code', 'backup_deletion_refused')
             ->assertJsonPath('message', "Proxmox didn't delete the backup: ".PROTECTED_REFUSAL);
@@ -191,7 +195,7 @@ describe('deleting', function () {
         $this->backup->update(['missing_since' => now()]);
         $state = fakeArchives([$this->node->name => ['pbs' => $listed]], deleteExit: $exit);
 
-        $response = $this->actingAs($this->user)->deleteJson($this->url);
+        $response = $this->actingAs(admin())->deleteJson($this->url);
 
         $isGone
             ? $response->assertNoContent()
@@ -211,12 +215,16 @@ describe('deleting', function () {
         'not allowed to delete' => ['proxmox-backup-client failed: Error: permission check failed - missing Datastore.Modify|Datastore.Prune on /datastore/one/one', false],
     ]);
 
-    it('refuses while the storage cannot be read', function () {
+    it('refuses while the storage cannot be read, and names it only to staff', function () {
         fakeArchives([$this->node->name => ['pbs' => "error listing snapshots - 500 Can't connect to 192.0.2.4:8007"]]);
 
         $this->actingAs($this->user)->deleteJson($this->url)
             ->assertConflict()
-            ->assertJsonPath('code', 'backup_storage_unavailable');
+            ->assertJsonPath('code', 'backup_storage_unavailable')
+            ->assertJsonPath('message', "Convoy can't read the storage this backup is on. Try again later.");
+        $this->actingAs(admin())->deleteJson($this->url)
+            ->assertConflict()
+            ->assertJsonPath('message', "Convoy can't read the storage this backup is on (pbs). Try again when its node and the storage are online.");
 
         expect($this->backup->fresh())->not->toBeNull();
     });
@@ -327,7 +335,11 @@ describe('locking', function () {
 
         $this->actingAs($this->user)->patchJson($this->url, ['is_locked' => true])
             ->assertConflict()
-            ->assertJsonPath('code', 'backup_protection_refused');
+            ->assertJsonPath('code', 'backup_protection_refused')
+            ->assertJsonPath('message', "The backup's lock wasn't changed because the node reported an error.");
+        $this->actingAs(admin())->patchJson($this->url, ['is_locked' => true])
+            ->assertConflict()
+            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'permission check failed'));
 
         expect($this->backup->fresh()->is_locked)->toBeFalse();
     });
@@ -433,7 +445,7 @@ describe('restoring', function () {
     it('does not call it gone when the backup server lists nothing', function () {
         fakeArchives([$this->node->name => ['pbs' => []]]);
 
-        $this->actingAs($this->user)->postJson("{$this->url}/restore")
+        $this->actingAs(admin())->postJson("{$this->url}/restore")
             ->assertConflict()
             ->assertJsonPath('code', 'backup_storage_unavailable')
             ->assertJsonPath('message', fn (string $message) => str_starts_with($message, 'Proxmox lists no backups on pbs.'));

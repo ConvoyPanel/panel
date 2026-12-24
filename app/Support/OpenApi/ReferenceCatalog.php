@@ -254,6 +254,9 @@ final class ReferenceCatalog
         'ServerStateData.net_in' => 'Bytes since the server started.',
         'ServerStateData.net_out' => 'Bytes since the server started.',
         'OveragePenaltyData.rate' => 'Bytes a second, when `action` is `throttle`.',
+        'PowerActionResultData.error_reason' => 'What went wrong, without details about the node.',
+        'PowerActionResultData.exit_status' => '`OK` or `WARNINGS`. After a failure, what Proxmox gave as the reason, which only administrators and application tokens see.',
+        'InstallSettingsData.provisioner_fields' => 'By field key. The values are null for anybody but the account that filled them in.',
         'DeploymentStepData.error_reason' => 'What went wrong, without details about the node.',
         'DeploymentStepData.error_message' => 'What Proxmox or the node\'s agent answered. Only administrators and application tokens see it.',
 

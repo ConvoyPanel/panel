@@ -2,12 +2,12 @@
 
 namespace App\Exceptions\Service\Backup;
 
-use App\Exceptions\HasErrorCode;
+use App\Exceptions\HasCustomerMessage;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
 
 /** The storage that holds a backup can't be read right now, so nobody can say whether it is there. */
-class BackupStorageUnavailableException extends ConflictHttpException implements HasErrorCode
+class BackupStorageUnavailableException extends ConflictHttpException implements HasCustomerMessage
 {
     /** Whether the storage did answer, but with no backups at all. */
     public readonly bool $listsNothing;
@@ -28,6 +28,11 @@ class BackupStorageUnavailableException extends ConflictHttpException implements
     public static function listsNothing(string $storage): self
     {
         return new self($storage, listsNothing: true);
+    }
+
+    public function customerMessage(): string
+    {
+        return __("Convoy can't read the storage this backup is on. Try again later.");
     }
 
     public function errorCode(): string

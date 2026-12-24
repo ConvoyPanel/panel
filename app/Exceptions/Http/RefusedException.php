@@ -2,7 +2,7 @@
 
 namespace App\Exceptions\Http;
 
-use App\Exceptions\HasErrorCode;
+use App\Exceptions\HasCustomerMessage;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -17,8 +17,10 @@ use Throwable;
  * The code names the reason in snake_case ("relay_in_use"), not the status or the action that was
  * refused. It's part of the API: once released it stays, even when the message is reworded.
  */
-class RefusedException extends HttpException implements HasErrorCode
+class RefusedException extends HttpException implements HasCustomerMessage
 {
+    private ?string $customerMessage = null;
+
     /**
      * @param  array<string, string>  $headers
      */
@@ -67,6 +69,19 @@ class RefusedException extends HttpException implements HasErrorCode
     public static function unavailable(string $code, string $message, ?Throwable $previous = null): self
     {
         return new self(Response::HTTP_SERVICE_UNAVAILABLE, $code, $message, $previous);
+    }
+
+    /** What a customer reads instead, for a message that names a node or something else of the provider's. */
+    public function forCustomers(string $message): self
+    {
+        $this->customerMessage = $message;
+
+        return $this;
+    }
+
+    public function customerMessage(): string
+    {
+        return $this->customerMessage ?? $this->getMessage();
     }
 
     public function errorCode(): string

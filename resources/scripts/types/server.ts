@@ -161,8 +161,10 @@ export interface PowerActionResult {
     // the specific action the UI was showing as in progress.
     requestedAt: string
     ok: boolean
-    // Proxmox's raw task exit string on failure; "OK"/"WARNINGS" on success.
+    // Proxmox's raw task exit string on failure, for staff; "OK"/"WARNINGS" on success.
     exitStatus: string | null
+    // Why it failed, for anyone.
+    errorReason: string | null
     // The guest was asked to shut down and hadn't after five minutes.
     timedOut: boolean
 }

@@ -16,6 +16,7 @@ use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ConnectAddressService;
 use App\Services\Servers\OveragePenaltyResolver;
 use App\Support\Api\Area;
+use App\Support\Viewer;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
@@ -290,7 +291,7 @@ class ServerData extends Data
 
     private static function viewerIsStaff(): bool
     {
-        return self::viewerIsSystem() || self::viewer()?->isAdmin() === true;
+        return Viewer::isStaff();
     }
 
     /**

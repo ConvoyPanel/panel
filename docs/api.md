@@ -341,6 +341,8 @@ send it again after a second.
 except the two that cut the power: `kill` turns the server off, and `reset` turns it off and starts it again. Changes to
 the virtual machine, such as its boot order, are refused with `server_locked`.
 
+If a command fails, `last_power_action` has `ok: false`, and its `error_reason` says why.
+
 After five minutes `last_power_action` has `ok: false` and `timed_out: true`, and the server may still be running. Nothing
 is forced. A server that was told to restart is started again if it shuts down within the next hour, unless another
 power command was sent.

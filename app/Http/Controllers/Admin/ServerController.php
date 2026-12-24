@@ -266,7 +266,7 @@ class ServerController
     {
         $state = $this->serverClient->setServer($server)->getState();
         $state->pendingPowerAction = $this->powerLock->resolve($server, $state);
-        $state->lastPowerAction = $this->powerLock->result($server);
+        $state->lastPowerAction = $this->powerLock->result($server)?->forViewer();
 
         return $state;
     }

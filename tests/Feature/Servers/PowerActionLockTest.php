@@ -395,7 +395,7 @@ it('lets a different server be powered while another holds its lock', function (
     expect(app(ServerPowerLockService::class)->pending($serverB))->not->toBeNull();
 });
 
-it('says why when Proxmox refuses the command right away', function (string $exit, string $message) {
+it('says why when Proxmox refuses the command right away', function (string $exit, string $message, ?string $forCustomers) {
     fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => $exit]))]);
     [, , $server] = createServerModel();
 
@@ -407,12 +407,23 @@ it('says why when Proxmox refuses the command right away', function (string $exi
 
     // Nothing is in flight, so the controls aren't locked.
     expect(app(ServerPowerLockService::class)->pending($server))->toBeNull();
+
+    $this->actingAs($server->user)
+        ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'shutdown'])
+        ->assertConflict()
+        ->assertJsonPath('code', 'power_action_refused')
+        ->assertJsonPath('message', $forCustomers ?? $message);
 })->with([
     'locked by a backup' => [
         'VM is locked (backup)',
         'The server is busy with another task on its node, such as a backup. Try again when it finishes.',
+        null,
     ],
-    'anything else' => ['start failed: no bootable device', 'Proxmox refused: start failed: no bootable device'],
+    'anything else' => [
+        'start failed: no bootable device',
+        'Proxmox refused: start failed: no bootable device',
+        'The node reported an error.',
+    ],
 ]);
 
 it('refuses to start a suspended server, and still stops one', function () {
