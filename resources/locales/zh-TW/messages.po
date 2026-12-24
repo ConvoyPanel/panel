@@ -7850,8 +7850,8 @@ msgid "From name"
 msgstr "寄件者名稱"
 
 #: resources/scripts/features/nodes/components/Network/BlockAccessDialog.tsx
-msgid "From their pool, the node or Settings. A server uses them after a restart in Convoy, not one from inside it, and gets new SSH host keys then. The block starts when all have restarted."
-msgstr "來自其集區、節點或「設定」。伺服器在 Convoy 中重新啟動後才會使用新的名稱伺服器（在系統內重新啟動無效），屆時也會取得新的 SSH 主機金鑰。所有伺服器重新啟動後，才會開始封鎖。"
+msgid "From their pool, the node or Settings. A server uses them after a restart, and gets new SSH host keys then. The block starts when all have restarted."
+msgstr "來自其集區、節點或「設定」。伺服器重新啟動後才會使用新的名稱伺服器，屆時也會取得新的 SSH 主機金鑰。所有伺服器重新啟動後，才會開始封鎖。"
 
 #: resources/scripts/features/servers/components/client/Backups/BackupQuota.tsx
 msgid "Full"

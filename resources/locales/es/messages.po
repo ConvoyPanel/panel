@@ -7850,8 +7850,8 @@ msgid "From name"
 msgstr "Nombre del remitente"
 
 #: resources/scripts/features/nodes/components/Network/BlockAccessDialog.tsx
-msgid "From their pool, the node or Settings. A server uses them after a restart in Convoy, not one from inside it, and gets new SSH host keys then. The block starts when all have restarted."
-msgstr "De su pool, del nodo o de Ajustes. Un servidor los usa tras reiniciarlo en Convoy, no desde dentro, y entonces recibe claves de host SSH nuevas. El bloqueo empieza cuando se hayan reiniciado todos."
+msgid "From their pool, the node or Settings. A server uses them after a restart, and gets new SSH host keys then. The block starts when all have restarted."
+msgstr "De su pool, del nodo o de Ajustes. Un servidor los usa tras reiniciarse, y entonces recibe claves de host SSH nuevas. El bloqueo empieza cuando se hayan reiniciado todos."
 
 #: resources/scripts/features/servers/components/client/Backups/BackupQuota.tsx
 msgid "Full"

@@ -7850,7 +7850,7 @@ msgid "From name"
 msgstr ""
 
 #: resources/scripts/features/nodes/components/Network/BlockAccessDialog.tsx
-msgid "From their pool, the node or Settings. A server uses them after a restart in Convoy, not one from inside it, and gets new SSH host keys then. The block starts when all have restarted."
+msgid "From their pool, the node or Settings. A server uses them after a restart, and gets new SSH host keys then. The block starts when all have restarted."
 msgstr ""
 
 #: resources/scripts/features/servers/components/client/Backups/BackupQuota.tsx
