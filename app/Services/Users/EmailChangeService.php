@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\EmailChanged;
 use App\Notifications\EmailConfirmation;
 use App\Services\Mail\MailConfigurator;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -51,10 +52,11 @@ class EmailChangeService
         }
 
         $token = bin2hex(random_bytes(32));
-        $this->store($user, $email, $token);
+        $expiresAt = CarbonImmutable::now()->addHours(self::LINK_HOURS);
+        $this->store($user, $email, $token, $expiresAt);
 
         Notification::route('mail', $email)->notify(
-            (new EmailConfirmation($email, $token, $user->pending_email_expires_at))->locale($user->preferredLocale()),
+            (new EmailConfirmation($email, $token, $expiresAt))->locale($user->preferredLocale()),
         );
 
         Audit::record(
@@ -109,12 +111,16 @@ class EmailChangeService
         );
     }
 
-    private function store(User $user, ?string $email, #[\SensitiveParameter] ?string $token = null): void
-    {
+    private function store(
+        User $user,
+        ?string $email,
+        #[\SensitiveParameter] ?string $token = null,
+        ?CarbonImmutable $expiresAt = null,
+    ): void {
         $user->forceFill([
             'pending_email' => $email,
             'pending_email_token' => $token === null ? null : hash('sha256', $token),
-            'pending_email_expires_at' => $token === null ? null : now()->addHours(self::LINK_HOURS)->toImmutable(),
+            'pending_email_expires_at' => $expiresAt,
         ])->save();
     }
 }

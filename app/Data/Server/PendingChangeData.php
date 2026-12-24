@@ -18,7 +18,7 @@ class PendingChangeData extends Data
         public CarbonImmutable $changedAt,
     ) {}
 
-    /** @return DataCollection<int, self> */
+    /** @return DataCollection<array-key, static> */
     public static function forServer(Server $server): DataCollection
     {
         $changes = array_map(fn (array $entry) => new self(

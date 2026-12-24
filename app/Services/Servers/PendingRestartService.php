@@ -220,6 +220,7 @@ class PendingRestartService
     private function write(Server $server, callable $change): void
     {
         DB::transaction(function () use ($server, $change) {
+            /** @var Collection<int, Entry> $before */
             $before = collect(Server::query()->lockForUpdate()->findOrFail($server->id)->pending_changes);
             $after = $change($before)->values();
 

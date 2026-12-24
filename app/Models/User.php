@@ -7,6 +7,7 @@ use App\Enums\Api\ApiKeyType;
 use App\Enums\User\UserType;
 use App\Notifications\PasswordResetRequested;
 use App\Support\Locales;
+use Carbon\CarbonImmutable;
 use Eloquent;
 use Illuminate\Auth\Authenticatable;
 use Illuminate\Auth\Passwords\CanResetPassword;
