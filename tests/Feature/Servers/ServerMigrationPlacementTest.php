@@ -259,12 +259,16 @@ it('says which port forwards and backups change', function () {
     $local = ($this->storage)('local', ['is_pve_shared' => false, 'pve_content' => 'backup']);
     $this->source->storages()->attach([$shared->id, $local->id]);
     $this->target->storages()->attach([$shared->id, $local->id]);
-    Backup::factory()->for($this->server)->for($shared)->create();
-    Backup::factory()->for($this->server)->for($local)->count(2)->create();
+    Backup::factory()->for($this->server)->for($shared)->create(['node_id' => $this->source->id]);
+    Backup::factory()->for($this->server)->for($local)->count(2)->create(['node_id' => $this->source->id]);
+    // It stayed on another node when the server moved before, so this move changes nothing for it.
+    Backup::factory()->for($this->server)->for($local)->create(['node_id' => Node::factory()->create()->id]);
 
-    $changes = ($this->preview)()->changes;
+    $preview = ($this->preview)();
+    $changes = $preview->changes;
 
-    expect($changes)
+    expect($preview->candidate->backupsLeftBehind)->toBe(2)
+        ->and($changes)
         ->portForwardCount->toBe(2)
         ->backupCount->toBe(3)
         ->strandedBackupCount->toBe(2)

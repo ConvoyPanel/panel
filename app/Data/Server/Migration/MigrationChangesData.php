@@ -15,8 +15,9 @@ class MigrationChangesData extends Data
         /** @var list<PortChangeData> */
         public readonly array $ports,
         public readonly int $portForwardCount,
+        /** How many can be restored where the server is now. */
         public readonly int $backupCount,
-        /** How many of its backups the new node can't read, and so can't restore. */
+        /** How many of those the new node can't read, and so can't restore. */
         public readonly int $strandedBackupCount,
     ) {}
 }

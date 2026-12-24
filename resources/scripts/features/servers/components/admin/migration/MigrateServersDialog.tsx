@@ -79,7 +79,7 @@ type Verdict =
     | { kind: 'waiting' }
     | { kind: 'there' }
     | { kind: 'refused'; reason: string }
-    | { kind: 'keeps' | 'changes'; warning: string | null }
+    | { kind: 'keeps' | 'changes'; warning: string | null; stranded: number }
 
 const verdictOf = (
     server: Server,
@@ -120,6 +120,7 @@ const verdictOf = (
               kind:
                   candidate.disposition === 'reallocate' ? 'changes' : 'keeps',
               warning: space?.warning ?? null,
+              stranded: candidate.backupsLeftBehind,
           }
 }
 
@@ -435,12 +436,21 @@ const ServerRow = ({
     verdict: Verdict | null
 }) => {
     const { t } = useLingui()
-    const detail =
+    const node = isolate(server.node?.displayName ?? '')
+    const stranded = verdict && 'stranded' in verdict ? verdict.stranded : 0
+    const details =
         verdict?.kind === 'refused'
-            ? verdict.reason
+            ? [verdict.reason]
             : verdict && 'warning' in verdict
-              ? verdict.warning
-              : null
+              ? [
+                    verdict.warning,
+                    stranded > 0 &&
+                        plural(stranded, {
+                            one: `# backup stays on ${node} and can’t be restored`,
+                            other: `# backups stay on ${node} and can’t be restored`,
+                        }),
+                ].filter(Boolean)
+              : []
 
     return (
         <li className={'flex min-h-11 items-center gap-3 px-3 py-2'}>
@@ -449,15 +459,16 @@ const ServerRow = ({
                 <span className={'text-foreground truncate font-medium'}>
                     <bdi>{server.name}</bdi>
                 </span>
-                {detail && (
+                {details.map(detail => (
                     <span
+                        key={String(detail)}
                         className={
                             'text-muted-foreground text-[13px] leading-[18px]'
                         }
                     >
                         {detail}
                     </span>
-                )}
+                ))}
             </span>
             {verdict && (
                 <span

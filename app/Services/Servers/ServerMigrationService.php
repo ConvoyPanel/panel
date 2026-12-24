@@ -23,7 +23,6 @@ use App\Models\Backup;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
-use App\Services\Backups\BackupArchiveService;
 use App\Services\Nodes\NodeReachability;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Support\Anchor\AnchorMigrationProtocol;
@@ -66,7 +65,6 @@ class ServerMigrationService
         private MigrationStorageService $storages,
         private MigrationNetworkService $networks,
         private PortForwardService $forwards,
-        private BackupArchiveService $archives,
         private NodeReachability $answering,
         private MediaEjectService $media,
     ) {}
@@ -114,7 +112,12 @@ class ServerMigrationService
                 fn (Node $target) => $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor)->candidate,
             ));
 
-        $this->countBackupsLeftBehind($server, $candidates, $clusterTargets->concat($anchorTargets)->keyBy('id'));
+        $backups = $this->restorableBackups($server);
+
+        foreach ($candidates as $candidate) {
+            $target = $clusterTargets->concat($anchorTargets)->firstWhere('id', $candidate->nodeId);
+            $candidate->backupsLeftBehind = $target === null ? 0 : $this->countLeftBehind($backups, $target);
+        }
 
         return new MigrationPlanData(
             sourceNodeId: $source->id,
@@ -128,21 +131,20 @@ class ServerMigrationService
     }
 
     /**
-     * @param  Collection<int, MigrationCandidateData>  $candidates
-     * @param  Collection<int, Node>  $targets  by ID
+     * The ones its node can read. Others stayed on another node when it moved before.
+     *
+     * @return Collection<int, Backup>
      */
-    private function countBackupsLeftBehind(Server $server, Collection $candidates, Collection $targets): void
+    private function restorableBackups(Server $server): Collection
     {
-        $backups = $server->backups()->successful()->with('storage')->get()
+        return $server->backups()->successful()->with('storage')->get()->toBase()
             ->filter(fn (Backup $backup) => $backup->isReadableOn($server->node));
+    }
 
-        foreach ($candidates as $candidate) {
-            $target = $targets->get($candidate->nodeId);
-
-            $candidate->backupsLeftBehind = $target === null
-                ? 0
-                : $backups->reject(fn (Backup $backup) => $backup->isReadableOn($target))->count();
-        }
+    /** @param  Collection<int, Backup>  $backups */
+    private function countLeftBehind(Collection $backups, Node $target): int
+    {
+        return $backups->reject(fn (Backup $backup) => $backup->isReadableOn($target))->count();
     }
 
     /**
@@ -292,6 +294,9 @@ class ServerMigrationService
         $candidate = $destination->candidate;
         $isBlocked = $candidate->disposition === MigrationDisposition::Blocked;
 
+        $backups = $this->restorableBackups($server);
+        $candidate->backupsLeftBehind = $this->countLeftBehind($backups, $target);
+
         $held = $this->held($server);
 
         $allocated = $candidate->disposition === MigrationDisposition::Reallocate
@@ -312,7 +317,7 @@ class ServerMigrationService
             storageId: $destination->storage?->id,
             networks: $this->networks->options($server, $target)->all(),
             networkInterfaceId: $destination->interface?->id,
-            changes: $isBlocked ? null : $this->changes($server, $target, $destination, $held, $allocated),
+            changes: $isBlocked ? null : $this->changes($server, $destination, $held, $allocated, $backups->count()),
         );
     }
 
@@ -345,10 +350,8 @@ class ServerMigrationService
      * @param  Collection<int, Address>  $held
      * @param  Collection<int, Address>|null  $allocated
      */
-    private function changes(Server $server, Node $target, MigrationDestination $destination, Collection $held, ?Collection $allocated): MigrationChangesData
+    private function changes(Server $server, MigrationDestination $destination, Collection $held, ?Collection $allocated, int $backupCount): MigrationChangesData
     {
-        $backups = $server->backups()->successful()->with(['storage', 'server'])->get();
-
         return new MigrationChangesData(
             storages: collect($destination->storageMap)
                 ->map(fn (string $to, string $from) => new StorageChangeData($from, $destination->storage->display_name ?? $to))
@@ -357,30 +360,9 @@ class ServerMigrationService
             addresses: $allocated === null ? [] : AddressChangeData::pair($held, $allocated),
             ports: $this->forwards->changesOn($server, $destination->interface ?? $server->networkInterface),
             portForwardCount: $server->portForwards()->count(),
-            backupCount: $backups->count(),
-            strandedBackupCount: $backups
-                ->groupBy('storage_id')
-                ->filter(fn (Collection $onStorage) => ! $this->canRead($target, $onStorage->last()))
-                ->sum(fn (Collection $onStorage) => $onStorage->count()),
+            backupCount: $backupCount,
+            strandedBackupCount: $destination->candidate->backupsLeftBehind,
         );
-    }
-
-    /**
-     * Whether the node reads the backup's storage. Nodes that aren't in one
-     * cluster can use the same backup server or share under two names, so
-     * there the node is asked for the archive.
-     */
-    private function canRead(Node $node, Backup $backup): bool
-    {
-        if ($backup->storage->isLocal()) {
-            return false;
-        }
-
-        if ($node->storages()->whereKey($backup->storage_id)->exists()) {
-            return true;
-        }
-
-        return rescue(fn () => $this->archives->locateOn($node, $backup) !== null, false, report: false);
     }
 
     /**
