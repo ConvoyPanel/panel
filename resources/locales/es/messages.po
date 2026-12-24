@@ -1288,6 +1288,10 @@ msgid "{count, plural, one {Skipping {names}, which already has a power action i
 msgstr "{count, plural, one {Se omite {names} porque ya tiene una acción de energía en curso.} other {Se omiten {names} porque ya tienen una acción de energía en curso.}}"
 
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
+msgid "{count, plural, one {Skipping {names}, which isn't ready.} other {Skipping {names}, which aren't ready.}}"
+msgstr "{count, plural, one {Se omite {names} porque no está listo.} other {Se omiten {names} porque no están listos.}}"
+
+#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "{count, plural, one {Skipping {names}, which isn't running.} other {Skipping {names}, which aren't running.}}"
 msgstr "{count, plural, one {Se omite {names} porque no está en ejecución.} other {Se omiten {names} porque no están en ejecución.}}"
 
@@ -1298,6 +1302,10 @@ msgstr "{count, plural, one {Se omite {names} porque no está en estado detenido
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "{count, plural, one {Skipping # server, which already has a power action in progress.} other {Skipping # servers, which already have a power action in progress.}}"
 msgstr "{count, plural, one {Se omite # servidor porque ya tiene una acción de energía en curso.} other {Se omiten # servidores porque ya tienen una acción de energía en curso.}}"
+
+#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
+msgid "{count, plural, one {Skipping # server, which isn't ready.} other {Skipping # servers, which aren't ready.}}"
+msgstr "{count, plural, one {Se omite # servidor porque no está listo.} other {Se omiten # servidores porque no están listos.}}"
 
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "{count, plural, one {Skipping # server, which isn't running.} other {Skipping # servers, which aren't running.}}"

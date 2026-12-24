@@ -1288,6 +1288,10 @@ msgid "{count, plural, one {Skipping {names}, which already has a power action i
 msgstr "{count, plural, other {将跳过 {names}：已有电源操作正在进行。}}"
 
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
+msgid "{count, plural, one {Skipping {names}, which isn't ready.} other {Skipping {names}, which aren't ready.}}"
+msgstr "{count, plural, other {将跳过尚未就绪的 {names}。}}"
+
+#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "{count, plural, one {Skipping {names}, which isn't running.} other {Skipping {names}, which aren't running.}}"
 msgstr "{count, plural, other {将跳过 {names}：未在运行。}}"
 
@@ -1298,6 +1302,10 @@ msgstr "{count, plural, other {将跳过 {names}：未处于停止状态。}}"
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "{count, plural, one {Skipping # server, which already has a power action in progress.} other {Skipping # servers, which already have a power action in progress.}}"
 msgstr "{count, plural, other {将跳过 # 台已有电源操作正在进行的服务器。}}"
+
+#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
+msgid "{count, plural, one {Skipping # server, which isn't ready.} other {Skipping # servers, which aren't ready.}}"
+msgstr "{count, plural, other {将跳过 # 台尚未就绪的服务器。}}"
 
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "{count, plural, one {Skipping # server, which isn't running.} other {Skipping # servers, which aren't running.}}"
