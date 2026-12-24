@@ -117,14 +117,15 @@ class ProvisioningService
      * given new addresses by a migration would get the password it was
      * installed with and new SSH host keys on its next boot. The snippet
      * written here stops that; see resources/provisioners/after-move.yaml.
-     * It is removed like a provisioner's, some time after the guest starts.
+     * It is removed like a provisioner's, some time after the guest starts,
+     * so whatever starts it calls {@see ProvisioningRun::startClockFor()}.
      *
      * @throws ProvisioningException
      * @throws AnchorRequestException
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function keepFirstBootSetup(Deployment $deployment, bool $isStarting): void
+    public function keepFirstBootSetup(Deployment $deployment): void
     {
         $server = $deployment->server;
         $config = $this->configClient->setServer($server)->getRawConfig();
@@ -157,10 +158,6 @@ class ProvisioningService
         ])->save();
 
         $this->install($run, (string) file_get_contents(resource_path('provisioners/after-move.yaml')));
-
-        if ($isStarting) {
-            ProvisioningRun::startClockFor($server);
-        }
     }
 
     /** Why Convoy can't put a cloud-init snippet on the node, or null when it can. */

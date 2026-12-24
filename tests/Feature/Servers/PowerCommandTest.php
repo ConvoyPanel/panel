@@ -118,6 +118,33 @@ it('takes only the commands that are safe at a server\'s stage', function (Serve
     'deletion failed' => [ServerLifecycle::DELETION_FAILED, [], 'server_busy'],
 ]);
 
+it('only stops a server that has the network of the node it was moved from', function (ServerLifecycle $lifecycle) {
+    fakeProxmox();
+    [, , $this->server] = createServerModel();
+    $senders = powerSenders($this);
+    $this->server->update([
+        'lifecycle' => $lifecycle,
+        'pending_network' => ['deployment_id' => 1, 'changes_addresses' => true, 'starts_on_boot' => false],
+    ]);
+
+    foreach ($senders as $sender => $send) {
+        foreach (PowerCommand::cases() as $command) {
+            $response = $send($command);
+            $is = "{$command->value} by {$sender}";
+
+            if (in_array($command, [PowerCommand::SHUTDOWN, PowerCommand::KILL, PowerCommand::SUSPEND], true)) {
+                expect($response->status())->toBe(204, $is);
+            } else {
+                expect($response->status())->toBe(409, $is)
+                    ->and($response->json('code'))->toBe('network_pending', $is)
+                    ->and($response->json('message'))->toContain("so it can't be started");
+            }
+
+            app(ServerPowerLockService::class)->release($this->server);
+        }
+    }
+})->with([ServerLifecycle::READY, ServerLifecycle::MIGRATION_FAILED]);
+
 it('says that a server without a VM waits for its image', function () {
     fakeProxmox(['*/status/current' => Http::response(['data' => null, 'message' => "Configuration file 'nodes/pve/qemu-server/100.conf' does not exist"], 500)]);
     [, , $server] = createServerModel();

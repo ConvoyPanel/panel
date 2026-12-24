@@ -45,6 +45,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Server $server
  * @property Node $sourceNode
  * @property Node $destinationNode
+ * @property ?NetworkInterface $destinationInterface
  */
 class ServerMigrationTransfer extends Model
 {
@@ -143,18 +144,6 @@ class ServerMigrationTransfer extends Model
         return $this->source_destroy_requested_at !== null || $this->isCommitted();
     }
 
-    /**
-     * Whether a migration that is still running can only end on its destination.
-     * Without a disposition, an older version of the panel started it and didn't
-     * write down what finishing it takes.
-     */
-    public function mustBeFinished(): bool
-    {
-        return $this->disposition !== null
-            && $this->isPastPointOfNoReturn()
-            && ! $this->deployment->status->isTerminal();
-    }
-
     /** What the step that deletes the source copy ends with when nobody saw the copy go. */
     public function unconfirmedDelete(): string
     {
@@ -208,5 +197,13 @@ class ServerMigrationTransfer extends Model
     public function destinationNode(): BelongsTo
     {
         return $this->belongsTo(Node::class, 'destination_node_id');
+    }
+
+    /**
+     * @return BelongsTo<NetworkInterface, $this>
+     */
+    public function destinationInterface(): BelongsTo
+    {
+        return $this->belongsTo(NetworkInterface::class, 'destination_interface_id');
     }
 }

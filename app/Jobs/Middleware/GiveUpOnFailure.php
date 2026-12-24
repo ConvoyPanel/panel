@@ -72,6 +72,12 @@ class GiveUpOnFailure
         return Cache::get(self::key($step))['message'] ?? null;
     }
 
+    /** For a step that somebody has tried again, which starts its count over. */
+    public static function forget(DeploymentStep $step): void
+    {
+        Cache::forget(self::key($step));
+    }
+
     /**
      * Since when a node the step needs hasn't answered, and after how many
      * minutes the step is given up. Null while the step works or fails for

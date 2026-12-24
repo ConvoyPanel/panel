@@ -28,11 +28,7 @@ use App\Models\ProvisioningRun;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
-use App\Services\Provisioners\ProvisioningService;
-use App\Services\Servers\PortForwardService;
-use App\Services\Servers\ServerAddressChangeService;
 use App\Services\Servers\ServerMigrationService;
-use App\Services\Servers\ServerNetworkService;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Http\Client\Request;
@@ -216,8 +212,7 @@ it('commits the rebind only once the guest has landed', function () {
     $deployment = $this->action->execute($this->server, $this->target, false);
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
-    (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
-        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
+    app()->call([new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve), 'handle']);
 
     expect($this->server->fresh())
         ->node_id->toBe($this->target->id)
@@ -235,8 +230,7 @@ it('gives a moved server the firewall policies of its new node, also when it kee
     $deployment = $this->action->execute($this->server, $this->target, false);
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
-    (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
-        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
+    app()->call([new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve), 'handle']);
 
     Queue::assertPushed(SyncServerFirewallPoliciesJob::class, fn ($job) => $job->uniqueId() === (string) $this->server->id);
 });
@@ -253,14 +247,14 @@ it('swaps the addresses over on a reallocating commit', function () {
     $deployment = $this->action->execute($this->server, $this->target, true);
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
-    (new CommitServerMigrationJob(
+    app()->call([new CommitServerMigrationJob(
         $step,
         $this->target->id,
         $bridge->id,
         MigrationDisposition::Reallocate,
         [$free->id],
         [$this->held->id],
-    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
+    ), 'handle']);
 
     expect($free->fresh())
         ->server_id->toBe($this->server->id)
@@ -294,8 +288,7 @@ it('keeps cloud-init from setting the guest up again when its addresses change',
     $deployment = $this->action->execute($this->server, $this->target, true);
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
-    (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Reallocate, [$free->id], [$this->held->id]))
-        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
+    app()->call([new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Reallocate, [$free->id], [$this->held->id]), 'handle']);
 
     if (! $isWritten) {
         expect(ProvisioningRun::count())->toBe(0);
@@ -304,11 +297,10 @@ it('keeps cloud-init from setting the guest up again when its addresses change',
         return;
     }
 
-    // On the node the guest is on now, and removed with the provisioners' once
-    // the guest has had time to start.
+    // On the node the guest is on now, and there until it has been started.
     $run = ProvisioningRun::sole();
     expect($run->node_id)->toBe($this->target->id)
-        ->and($run->deadline_at)->not->toBeNull();
+        ->and($run->deadline_at)->toBeNull();
 
     Http::assertSent(fn (Request $request) => str_contains($request->url(), "/api/v1/snippets/{$run->snippet}")
         && str_contains($request->body(), 'bootcmd:'));
@@ -410,14 +402,14 @@ it('clears a flag a mid-flight poll left behind when it commits', function () {
         'flag_properties' => ['node' => 'pve2', 'bridge' => 'vmbr0', 'pools' => ['Public /24']],
     ])->save();
 
-    (new CommitServerMigrationJob(
+    app()->call([new CommitServerMigrationJob(
         $step,
         $this->target->id,
         $bridge->id,
         MigrationDisposition::Reallocate,
         [$free->id],
         [$this->held->id],
-    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
+    ), 'handle']);
 
     expect($this->server->fresh())
         ->flagged_at->toBeNull()
@@ -608,8 +600,7 @@ it('gives a moved server a free public port when its own is out of range or take
     $deployment = $this->action->execute($this->server, $this->target, false);
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
-    (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
-        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
+    app()->call([new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve), 'handle']);
 
     expect($outOfRange->fresh()->public_port)->toBe(30000)
         ->and($taken->fresh()->public_port)->toBe(30003)

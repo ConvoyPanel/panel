@@ -155,7 +155,7 @@ return [
         ['name' => 'removeInterfaces', 'type' => 'array', 'optional' => true, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\FinishMigrationJob' => [
-        ['name' => 'transferId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'deploymentId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\FinishPowerActionJob' => [
         ['name' => 'serverId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],

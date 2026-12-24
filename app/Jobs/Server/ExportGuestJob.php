@@ -95,7 +95,7 @@ class ExportGuestJob implements ShouldQueue
         // already set, so the export is issued once however many times this
         // job is retried or released.
         $this->step->kickOnce(function () use ($anchor, $onboot, $media, $transfer) {
-            $onboot->hold($transfer);
+            $onboot->hold($transfer->deployment);
 
             // The ISO isn't in the archive, and a guest whose drive names a
             // file the new node doesn't have can't start there.

@@ -59,7 +59,7 @@ const nodeRefusal = (node: Node): string | null => {
 
 /** Why the server can't go anywhere, or null when it depends on the node. */
 const serverRefusal = (server: Server): string | null => {
-    const flag = describeMigrationBlock(server.flagReason)
+    const flag = describeMigrationBlock(server)
     if (flag) return flag
 
     switch (server.lifecycle) {

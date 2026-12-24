@@ -1,13 +1,18 @@
 import { serverDeploymentQuery } from '@/features/servers/admin/api.ts'
 import { useDismissMigrationFailure } from '@/features/servers/admin/migration.ts'
 import ApplySettingsButton from '@/features/servers/components/admin/detail/ApplySettingsButton.tsx'
+import ResumeMigrationButton from '@/features/servers/components/admin/detail/ResumeMigrationButton.tsx'
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import { stepFailedLabel } from '@/features/servers/components/client/Status/DeploymentStepRow.tsx'
 import StepFailure from '@/features/servers/components/client/Status/StepFailure.tsx'
-import { describeServerFlag } from '@/features/servers/flag-copy.ts'
+import {
+    describePendingNetwork,
+    describeServerFlag,
+} from '@/features/servers/flag-copy.ts'
 import { hasRebuildJustFailed } from '@/features/servers/lifecycle.ts'
 import { DeploymentStatus, DeploymentType } from '@/features/servers/types'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
@@ -38,9 +43,10 @@ const titles: Record<DeploymentType, MessageDescriptor> = {
  * The server's last deployment, when it failed: the step, why, and what the
  * node said. It stays until the next one, or a day when the server goes on as
  * it was. A failed migration can also be
- * dismissed, since the server is still usable and may need nothing else, and a
- * restore whose settings weren't applied can be finished from here. So can a
- * failed deletion, and a failed install on the owner's page.
+ * dismissed, since the server is still usable and may need nothing else. One
+ * that failed on its new node can go on from here, a restore whose settings
+ * weren't applied can be finished, and so can a failed deletion, and a failed
+ * install on the owner's page.
  */
 const DeploymentFailureNotice = ({ server }: { server: Server }) => {
     const { t, i18n } = useLingui()
@@ -69,9 +75,18 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
     if (isMigration && server.lifecycle !== ServerLifecycle.MigrationFailed)
         return null
 
-    const step = deployment.steps.find(
-        step => step.status === DeploymentStatus.Failed
-    )
+    // The last one: a migration goes on without knowing whether the old VM was
+    // deleted.
+    const step = deployment.steps
+        .filter(step => step.status === DeploymentStatus.Failed)
+        .at(-1)
+    const node = isolate(server.node?.displayName ?? '')
+    // Convoy still has the server on the node it left, so there is nothing to
+    // dismiss: the API refuses that too.
+    const isSwitchPending =
+        deployment.isResumable &&
+        step?.name === 'rebind-network' &&
+        !server.isNetworkPending
     const when = deployment.completedAt
         ? formatDistanceToNowStrict(deployment.completedAt, { addSuffix: true })
         : null
@@ -93,6 +108,26 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
                     </p>
                 )}
                 <StepFailure step={step} />
+                {isMigration && server.isNetworkPending && (
+                    <p>{describePendingNetwork(server)}</p>
+                )}
+                {isSwitchPending && (
+                    <p>
+                        <Trans>
+                            The VM is on the new node already, but Convoy
+                            couldn't switch the server over to it. It can't be
+                            started until that's done.
+                        </Trans>
+                    </p>
+                )}
+                {deployment.isResumable && step?.name === 'start-vm' && (
+                    <p>
+                        <Trans>
+                            The server is on {node} now. It only has to be
+                            started.
+                        </Trans>
+                    </p>
+                )}
                 {deployment.type === DeploymentType.Reinstall &&
                     server.lifecycle === ServerLifecycle.Ready && (
                         <p>
@@ -142,23 +177,28 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
             )}
             {isMigration && (
                 <AlertAction>
-                    <Button
-                        variant={'outline'}
-                        size={'sm'}
-                        loading={dismissal.isPending}
-                        onClick={() =>
-                            dismissal.mutate(server.uuid, {
-                                onError: e =>
-                                    toast.add({
-                                        title: t`Couldn't dismiss the failure`,
-                                        description: getApiErrorReason(e),
-                                        type: 'error',
-                                    }),
-                            })
-                        }
-                    >
-                        <Trans>Dismiss</Trans>
-                    </Button>
+                    {deployment.isResumable && (
+                        <ResumeMigrationButton uuid={server.uuid} />
+                    )}
+                    {!isSwitchPending && (
+                        <Button
+                            variant={'outline'}
+                            size={'sm'}
+                            loading={dismissal.isPending}
+                            onClick={() =>
+                                dismissal.mutate(server.uuid, {
+                                    onError: e =>
+                                        toast.add({
+                                            title: t`Couldn't dismiss the failure`,
+                                            description: getApiErrorReason(e),
+                                            type: 'error',
+                                        }),
+                                })
+                            }
+                        >
+                            <Trans>Dismiss</Trans>
+                        </Button>
+                    )}
                 </AlertAction>
             )}
         </Alert>

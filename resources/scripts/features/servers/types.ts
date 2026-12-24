@@ -64,6 +64,8 @@ export interface Deployment {
     isCancelable: boolean
     /** It was canceled, and is being undone. */
     isCanceling: boolean
+    /** A migration that failed on its new node, whose steps that are left can be tried again. */
+    isResumable: boolean
     image?: ImageDefinition
     steps: DeploymentStep[]
     /** What a failed install was started with, for someone who may start it again. */

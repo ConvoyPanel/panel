@@ -98,6 +98,8 @@ class ServerData extends Data
          * nothing about it. Nothing works until an administrator has settled whose it is.
          */
         public bool $isGuestUnrecognized,
+        /** Whether its VM still has the network of the node it was moved from. It can't be started until the new one is written. */
+        public bool $isNetworkPending,
         public ServerLimitsData $limits,
         /** Bytes. */
         public int $bandwidthUsage,
@@ -213,6 +215,7 @@ class ServerData extends Data
             isNodeUnreachable: $isNodeUnreachable,
             isGuestMissing: $isGuestMissing,
             isGuestUnrecognized: $isGuestUnrecognized,
+            isNetworkPending: $server->isNetworkPending(),
             limits: ServerLimitsData::fromModel($server),
             bandwidthUsage: (int) ($server->bandwidth_usage ?? 0),
             hasBackupStorage: $server->node->hasBackupStorage(),

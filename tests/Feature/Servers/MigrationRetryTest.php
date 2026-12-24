@@ -30,11 +30,12 @@ beforeEach(function () {
         'should_start_on_completion' => false,
         'requested_at' => now(),
     ]);
-    $this->step = $this->deployment->addSteps([[
-        'name' => 'migrate-vm',
+    // It ran, so it was shut down first.
+    $this->step = $this->deployment->addSteps(array_map(fn (string $name) => [
+        'name' => $name,
         'status' => DeploymentStatus::PENDING,
         'progress_mode' => ProgressMode::INDETERMINATE,
-    ]])[0];
+    ], ['stop-vm', 'migrate-vm']))[1];
     $this->job = (new MigrateVmJob($this->step, $this->server->node_id, true))->withFakeQueueInteractions();
 });
 
@@ -141,7 +142,7 @@ it('has a server that was suspended during the move start once that is lifted', 
     expect($this->server->fresh()->is_started_on_unsuspend)->toBeTrue();
 });
 
-it('leaves the guest alone when something happened to the server since', function (Closure $change) {
+it('leaves the guest alone when it was off before, or something happened to the server since', function (Closure $change) {
     fakePowerState('stopped');
     $nodeId = $this->server->node_id;
     $change($this->server);
@@ -150,6 +151,7 @@ it('leaves the guest alone when something happened to the server since', functio
 
     Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/status/start'));
 })->with([
+    'it was off' => [fn (Server $server) => $server->deployments()->sole()->steps()->where('name', 'stop-vm')->delete()],
     'it was suspended' => [fn (Server $server) => $server->update(['suspended_at' => now()])],
     'it moved' => [fn (Server $server) => $server->update(['node_id' => Node::factory()->create()->id])],
     'it was rebuilt' => [fn (Server $server) => $server->deployments()->create([

@@ -10,6 +10,7 @@ use App\Models\SystemActor;
 use App\Models\User;
 use App\Services\Servers\MigrationCancellationService;
 use App\Services\Servers\RebuildCancellationService;
+use App\Services\Servers\UnfinishedMigrationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\LoadRelation;
@@ -39,6 +40,8 @@ class DeploymentData extends Data
         public bool $isCancelable,
         /** It was canceled, and is being undone. */
         public bool $isCanceling,
+        /** Whether it is a migration that failed on its new node, whose steps that are left can be tried again. */
+        public bool $isResumable,
         #[LoadRelation]
         public Lazy|ImageDefinitionData|null $image,
         #[LoadRelation]
@@ -68,6 +71,7 @@ class DeploymentData extends Data
                 && (app(MigrationCancellationService::class)->isCancelable($deployment)
                     || app(RebuildCancellationService::class)->isCancelable($deployment)),
             isCanceling: $deployment->isCancelRequested() && ! $deployment->status->isTerminal(),
+            isResumable: UnfinishedMigrationService::isResumable($deployment),
             image: Lazy::whenLoaded(
                 'imageDefinition',
                 $deployment,

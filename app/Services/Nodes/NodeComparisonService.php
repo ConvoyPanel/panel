@@ -16,9 +16,9 @@ use App\Jobs\Node\CompareNodeGuestsJob;
 use App\Models\Deployment;
 use App\Models\Node;
 use App\Models\Server;
-use App\Models\ServerMigrationTransfer;
 use App\Models\UnmanagedGuest;
 use App\Services\Backups\RestoreFromBackupService;
+use App\Services\Servers\UnfinishedMigrationService;
 use App\Support\Jobs\JobQueue;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -148,7 +148,7 @@ class NodeComparisonService
             ->get()
             ->map(fn (Server $server) => $this->describe(
                 $server,
-                ServerMigrationTransfer::query()->whereBelongsTo($server)->latest('id')->first()?->mustBeFinished()
+                $this->isPastUndoing($server)
                     ? NodeChangeKind::FINISH_MIGRATION
                     : NodeChangeKind::UNDO_MIGRATION,
             ));
@@ -163,6 +163,14 @@ class NodeComparisonService
             ->map(fn (Deployment $deployment) => $this->describe($deployment->server, NodeChangeKind::FINISH_RESTORE));
 
         return $suspended->concat($migrating)->concat($restoring)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
+    }
+
+    /** Whether its migration can only end on its new node. */
+    private function isPastUndoing(Server $server): bool
+    {
+        $deployment = $server->deployments()->nonCompleted()->where('type', DeploymentType::MIGRATE)->latest('id')->first();
+
+        return $deployment !== null && UnfinishedMigrationService::isPastPointOfNoReturn($deployment);
     }
 
     private function describe(Server $server, ?NodeChangeKind $change = null): ComparedServerData

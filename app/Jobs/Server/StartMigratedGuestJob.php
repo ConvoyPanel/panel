@@ -10,6 +10,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
+use App\Models\ProvisioningRun;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
@@ -39,12 +40,12 @@ class StartMigratedGuestJob implements ShouldQueue
 
     public function retryUntil(): Carbon
     {
-        return now()->addMinutes(15);
+        return now()->addMinutes(FinishMigrationJob::PATIENCE_MINUTES + 5);
     }
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(FinishMigrationJob::PATIENCE_MINUTES)];
     }
 
     public function __construct(
@@ -68,7 +69,12 @@ class StartMigratedGuestJob implements ShouldQueue
             return;
         }
 
-        $this->step->kickOnce(fn () => $power->setServer($server)->send(PowerCommand::START));
+        $this->step->kickOnce(function () use ($power, $server) {
+            $upid = $power->setServer($server)->send(PowerCommand::START);
+            ProvisioningRun::startClockFor($server);
+
+            return $upid;
+        });
 
         $upid = $this->step->task_upid;
         $task = $upid === null ? null : $activity->setServer($server)->getStatus($upid);

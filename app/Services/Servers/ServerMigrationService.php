@@ -202,6 +202,13 @@ class ServerMigrationService
             );
         }
 
+        if (UnfinishedMigrationService::mustStayOff($server)) {
+            throw RefusedException::conflict(
+                'network_pending',
+                __("This server's last migration isn't finished. Try its remaining steps again first."),
+            );
+        }
+
         // A restore that isn't finished still has disks and settings to put back on this node.
         if ($server->placementInDoubt() || $server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE) {
             throw new ServerFlaggedException($server);

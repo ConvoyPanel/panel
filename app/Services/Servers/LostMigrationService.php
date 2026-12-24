@@ -30,6 +30,7 @@ class LostMigrationService
     public function __construct(
         private AnchorMigrationRollbackService $rollback,
         private ProxmoxActivityClient $activity,
+        private MigrationOnbootService $onboot,
     ) {}
 
     /**
@@ -47,10 +48,11 @@ class LostMigrationService
     public function undo(Server $server, ?Deployment $deployment): void
     {
         $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $deployment?->id);
+        $hasMoved = $transfer === null && $deployment !== null && $this->hasMovedInCluster($deployment);
 
-        if ($transfer?->mustBeFinished()) {
-            if (! DeploymentPulse::isBeating($transfer->deployment_id)) {
-                FinishMigrationJob::dispatch($transfer->id);
+        if ($deployment?->status->isTerminal() === false && UnfinishedMigrationService::isPastPointOfNoReturn($deployment)) {
+            if (! DeploymentPulse::isBeating($deployment->id)) {
+                FinishMigrationJob::dispatch($deployment->id);
             }
 
             return;
@@ -60,8 +62,8 @@ class LostMigrationService
             $this->rollback->rollback($transfer);
         } elseif ($transfer !== null && ! $transfer->isCommitted()) {
             $transfer->flagSourceForReview();
-        } elseif ($transfer === null && $deployment !== null) {
-            $this->restartStoppedGuest($server, $deployment);
+        } elseif ($transfer === null && $deployment !== null && ! $hasMoved) {
+            $this->restartGuest($server, $deployment);
         }
 
         // The server first: what listens for the deployment, such as a webhook, reports it too.
@@ -85,24 +87,35 @@ class LostMigrationService
         Address::releaseMigrationReservation(Address::query()->leakedByMigration()->pluck('id')->all());
     }
 
-    /** `qm migrate` with new addresses starts by stopping the guest. */
-    private function restartStoppedGuest(Server $server, Deployment $deployment): void
+    /**
+     * Whether `qm migrate` has moved the guest. Its step says so too from then
+     * on, because the job that was to read that is gone.
+     */
+    private function hasMovedInCluster(Deployment $deployment): bool
     {
-        $wasStopped = $deployment->steps->firstWhere('name', 'stop-vm') !== null
-            && $deployment->steps->firstWhere('name', 'migrate-vm')?->status !== DeploymentStatus::COMPLETED;
-
-        if (! $wasStopped) {
-            return;
-        }
+        $step = $deployment->steps->firstWhere('name', 'migrate-vm');
 
         try {
             $hasMoved = $this->migrateTask($deployment) instanceof TaskExitStatus;
         } catch (ConnectionException) {
-            // The restart is retried for a day, and leaves a guest that isn't there alone.
             $hasMoved = false;
         }
 
-        if (! $hasMoved) {
+        if ($hasMoved) {
+            $step?->markCompleted();
+        }
+
+        return $hasMoved || $step?->status === DeploymentStatus::COMPLETED;
+    }
+
+    /**
+     * `qm migrate` with new addresses starts by stopping the guest, and keeps
+     * it from starting with its node. This is retried for a day, and leaves a
+     * guest that isn't there alone.
+     */
+    private function restartGuest(Server $server, Deployment $deployment): void
+    {
+        if ($deployment->steps->firstWhere('name', 'stop-vm') !== null || $this->onboot->isHeld($deployment)) {
             RestartSourceGuestJob::dispatch($deployment->id, $server->node_id);
         }
     }

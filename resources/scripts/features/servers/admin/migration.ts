@@ -33,6 +33,10 @@ const dismissFailureRoute =
     ServerMigrationController.dismissFailure[
         '/api/admin/servers/{server}/migration/failure'
     ]
+const resumeRoute =
+    ServerMigrationController.resume[
+        '/api/admin/servers/{server}/migration/resume'
+    ]
 const migrateRoute =
     ServerMigrationController.store['/api/admin/servers/{server}/migration']
 
@@ -248,6 +252,14 @@ export const useCancelMigration = () =>
     useMutation({
         mutationFn: (uuid: string) => apiFetch(cancelRoute(uuid)),
         onSettled: () =>
+            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+    })
+
+/** Tries the steps a failed migration has left again. The server's page follows them. */
+export const useResumeMigration = () =>
+    useMutation({
+        mutationFn: (uuid: string) => apiFetch(resumeRoute(uuid)),
+        onSuccess: () =>
             queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
     })
 

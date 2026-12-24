@@ -1,6 +1,7 @@
 import { useServer } from '@/features/servers/admin/api.ts'
 import { useLeaveMigrationQueue } from '@/features/servers/admin/migration.ts'
 import MigrateServerModal from '@/features/servers/components/admin/detail/MigrateServerModal.tsx'
+import ResumeMigrationButton from '@/features/servers/components/admin/detail/ResumeMigrationButton.tsx'
 import ServerFlagNotice from '@/features/servers/components/admin/detail/ServerFlagNotice.tsx'
 import SuspendedNotice from '@/features/servers/components/admin/detail/SuspendedNotice.tsx'
 import { canMigrate } from '@/features/servers/components/admin/detail/migration-refusal.ts'
@@ -20,12 +21,13 @@ import { useAfterRestart } from '@/features/servers/components/notices/RestartBu
 import ServerNoticeLines from '@/features/servers/components/notices/ServerNoticeLines.tsx'
 import PowerActionToast from '@/features/servers/components/power/PowerActionToast.tsx'
 import usePowerActions from '@/features/servers/components/power/use-power-actions.ts'
+import { describePendingNetwork } from '@/features/servers/flag-copy.ts'
 import { allowsPower, canDelete } from '@/features/servers/lifecycle.ts'
 import {
     type ServerStateData,
     useSendPowerCommand,
 } from '@/features/servers/state/api.ts'
-import type { Server } from '@/types/server.ts'
+import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
@@ -188,6 +190,17 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                     {!server.isGuestMissing && (
                         <ServerFlagNotice server={server} />
                     )}
+                    {/* Until then `DeploymentFailureNotice` says it. */}
+                    {server.isNetworkPending &&
+                        server.lifecycle === ServerLifecycle.Ready && (
+                            <NoticeLine
+                                action={
+                                    <ResumeMigrationButton uuid={server.uuid} />
+                                }
+                            >
+                                {describePendingNetwork(server)}
+                            </NoticeLine>
+                        )}
                     {server.waitsToMoveTo && (
                         <WaitingToMove
                             server={server}

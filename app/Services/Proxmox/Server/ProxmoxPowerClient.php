@@ -3,8 +3,10 @@
 namespace App\Services\Proxmox\Server;
 
 use App\Enums\Server\PowerCommand;
+use App\Exceptions\Http\Server\NetworkPendingException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Services\Proxmox\ProxmoxClient;
+use App\Services\Servers\UnfinishedMigrationService;
 use Illuminate\Http\Client\ConnectionException;
 
 class ProxmoxPowerClient extends ProxmoxClient
@@ -19,11 +21,19 @@ class ProxmoxPowerClient extends ProxmoxClient
      * Issue the command and return the UPID of the Proxmox task it spawned, so
      * the caller can track the action to completion.
      *
+     * Every start goes through here, so this is where a guest that has the network of a node it
+     * left is kept off.
+     *
+     * @throws NetworkPendingException
      * @throws RequestException
      * @throws ConnectionException
      */
     public function send(PowerCommand $action): ?string
     {
+        if ($action->startsGuest() && $this->server !== null && UnfinishedMigrationService::mustStayOff($this->server)) {
+            throw new NetworkPendingException;
+        }
+
         // I added this because I don't like the naming scheme Proxmox has
         $parsedAction = match ($action) {
             PowerCommand::RESTART => 'reboot',
