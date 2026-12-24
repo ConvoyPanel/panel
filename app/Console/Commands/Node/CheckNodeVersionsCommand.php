@@ -5,6 +5,7 @@ namespace App\Console\Commands\Node;
 use App\Enums\Node\NodeStatus;
 use App\Jobs\Node\RefreshNodeVersionJob;
 use App\Models\Node;
+use App\Support\Jobs\JobQueue;
 use Illuminate\Console\Command;
 
 class CheckNodeVersionsCommand extends Command
@@ -25,7 +26,7 @@ class CheckNodeVersionsCommand extends Command
         // timeout. It is asked again once it answers.
         Node::query()
             ->where('status', NodeStatus::ONLINE)
-            ->each(fn (Node $node) => RefreshNodeVersionJob::dispatch($node->id));
+            ->each(fn (Node $node) => RefreshNodeVersionJob::dispatch($node->id)->onQueue(JobQueue::SYNC));
 
         return Command::SUCCESS;
     }

@@ -24,7 +24,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Console\PruneCommand;
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('queue:prune-batches')->daily();
+// A batch with a job that failed never counts as finished, so those go by age.
+Schedule::command('queue:prune-batches', ['--unfinished' => 72, '--cancelled' => 72])->daily();
 Schedule::command('queue:prune-failed')->daily();
 
 // Capture admin-overview metrics into VictoriaMetrics for dashboard deltas/sparklines. The command
