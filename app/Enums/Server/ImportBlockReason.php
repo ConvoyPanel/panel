@@ -14,7 +14,7 @@ enum ImportBlockReason: string
     /** A template, which Convoy manages as an image. */
     case Template = 'template';
 
-    /** Its VMID is already a server in Convoy. */
+    /** Its VMID is already a server in Convoy, or one is being migrated there. */
     case VmidTaken = 'vmid_taken';
 
     /** A disk sits on a storage Convoy hasn't discovered on that node. Properties: `disk`, `storage`. */

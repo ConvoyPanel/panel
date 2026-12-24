@@ -6,6 +6,7 @@ use App\Enums\Network\AddressStateReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\ImportBlockReason;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
@@ -30,6 +31,7 @@ use App\Models\User;
 use App\Services\Nodes\NodeReachability;
 use App\Services\Nodes\NodeStatusPollService;
 use App\Services\Nodes\ServerPlacementService;
+use App\Services\Servers\GuestImportService;
 use App\Services\Servers\LeftoverGuestService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -322,6 +324,24 @@ it('keeps the copy of an undone migration that was imported as a server of its o
         ->and(Server::find($this->server->id))->toBeNull()
         ->and(Server::find($imported->id))->not->toBeNull();
 })->with(['with a UUID of its own' => true, 'with the UUID of the first server' => false]);
+
+it('does not offer the VM of a server that is on its way there for import', function (Closure $setUp) {
+    $setUp->call($this);
+    $imports = app(GuestImportService::class);
+
+    expect($imports->importable()->guests)->toBe([])
+        ->and($imports->preview($this->new, 900)->blockReason)->toBe(ImportBlockReason::VmidTaken);
+
+    // Undone, it is nobody's.
+    ServerMigrationTransfer::query()->update(['rolled_back_at' => now()]);
+    expect($imports->importable()->guests)->toHaveCount(1);
+})->with([
+    'with a migration that still runs' => [function () {
+        $this->vms['pve2'][900] = leftoverVm();
+        ($this->transfer)([], ['status' => DeploymentStatus::RUNNING]);
+    }],
+    'with one that could not switch it over' => [fn () => ($this->unswitched)()],
+]);
 
 it('keeps the old VM of a finished migration that was imported', function () {
     $this->vms = ['pve1' => [150 => leftoverVm('running')], 'pve2' => [900 => leftoverVm()]];

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\ServerFlagReason;
+use App\Enums\Server\ServerLifecycle;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -98,14 +99,20 @@ class ServerMigrationTransfer extends Model
 
     /**
      * Transfers whose server isn't on the destination yet and may still get
-     * there, so the destination VMID is spoken for.
+     * there, so the destination VMID is spoken for. Also when only the switch
+     * failed, which can be tried again.
      *
      * @param  Builder<ServerMigrationTransfer>  $query
      */
     public function scopeUnfinished(Builder $query): void
     {
-        $query->whereNull('rolled_back_at')->whereHas('deployment', fn (Builder $deployment) => $deployment
-            ->whereIn('status', [DeploymentStatus::PENDING, DeploymentStatus::RUNNING]));
+        $query->whereNull('rolled_back_at')->where(fn (Builder $transfer) => $transfer
+            ->whereHas('deployment', fn (Builder $deployment) => $deployment
+                ->whereIn('status', [DeploymentStatus::PENDING, DeploymentStatus::RUNNING]))
+            ->orWhere(fn (Builder $failed) => $failed
+                ->whereNotNull('source_destroy_requested_at')
+                ->whereHas('deployment', fn (Builder $deployment) => $deployment->where('status', DeploymentStatus::FAILED))
+                ->whereHas('server', fn (Builder $server) => $server->where('lifecycle', ServerLifecycle::MIGRATION_FAILED))));
     }
 
     /** How many dumps this transfer is allowed before it gives up. */
