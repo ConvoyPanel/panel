@@ -118,7 +118,7 @@ const DataTableToolbar = <TData,>({
                             }
                             placeholder={searchPlaceholder}
                             loading={isSearching}
-                            className='w-full sm:w-[260px]'
+                            className='w-full sm:w-auto sm:max-w-[260px] sm:shrink-0 sm:grow sm:basis-[200px]'
                         />
                         {mobileAction && (
                             <div className='sm:hidden'>{mobileAction}</div>
