@@ -1,5 +1,5 @@
 import { useServers } from '@/features/servers/admin/api.ts'
-import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
+import ServerStatus from '@/features/servers/components/ServerStatus.tsx'
 import type { UserResources } from '@/types/admin/user.ts'
 import { Server } from '@/types/server.ts'
 import { plural } from '@lingui/core/macro'
@@ -8,7 +8,6 @@ import { IconServer } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import byteSize from 'byte-size'
 
-import { Badge } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
 import {
     Card,
@@ -44,32 +43,22 @@ const columns: CardTableColumn<Server>[] = [
         header: <Trans>Name</Trans>,
         fill: true,
         cell: server => (
-            <span className={'flex min-w-0 items-center gap-1.5'}>
-                <Link
-                    className={
-                        'text-foreground truncate font-medium underline-offset-4 hover:underline'
-                    }
-                    to={'/admin/servers/$serverId'}
-                    params={{ serverId: String(server.id) }}
-                >
-                    <LongText>{server.name}</LongText>
-                </Link>
-                {/* Separate from power state, not a value of it: a
-                    suspended server can be running. */}
-                {server.suspendedAt && (
-                    <Badge variant={'warning'}>
-                        <Trans>Suspended</Trans>
-                    </Badge>
-                )}
-            </span>
+            <Link
+                className={
+                    'text-foreground block truncate font-medium underline-offset-4 hover:underline'
+                }
+                to={'/admin/servers/$serverId'}
+                params={{ serverId: String(server.id) }}
+            >
+                <LongText>{server.name}</LongText>
+            </Link>
         ),
     },
     {
-        key: 'power',
+        key: 'status',
         phone: 'line',
-        header: <Trans>Power</Trans>,
-        className: 'text-muted-foreground',
-        cell: server => <PowerStateBadge state={server.powerState} />,
+        header: <Trans>Status</Trans>,
+        cell: server => <ServerStatus server={server} />,
     },
     {
         key: 'size',
@@ -82,8 +71,8 @@ const columns: CardTableColumn<Server>[] = [
 ]
 
 /**
- * The first few servers the account owns, with the same power dot the admin
- * list uses. The full table, searchable and with the row actions, is on the
+ * The first few servers the account owns, with the status the server
+ * lists have. The full table, searchable and with the row actions, is on the
  * Servers tab; the footer links there and counts what is not ready.
  */
 const UserServersCard = ({ userId, resources }: Props) => {
