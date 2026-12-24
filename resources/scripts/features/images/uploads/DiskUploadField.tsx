@@ -1,5 +1,7 @@
 import { UploadedDisk } from '@/features/images/uploads/api'
-import useImageDiskUpload from '@/features/images/uploads/use-image-disk-upload'
+import useChunkedUpload, {
+    type ChunkedUpload,
+} from '@/features/images/uploads/use-chunked-upload'
 import { formatBytes } from '@/features/servers/storage/api.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 
@@ -7,36 +9,53 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { LinearProgressBar } from '@/components/ui/Progress'
 
-interface Props {
+/** Hands one disk image to the panel to host. */
+const DiskUploadField = ({
+    onUploaded,
+}: {
     onUploaded: (disk: UploadedDisk) => void
+}) => {
+    const upload = useChunkedUpload({ kind: 'image', onComplete: onUploaded })
+
+    return <UploadField upload={upload} accept={'.qcow2,.img,.raw'} />
 }
 
 /**
- * Hands one disk image to the panel to host.
- *
- * The file travels in chunks, so the controls are the ones a multi-gigabyte
- * transfer actually needs: how far it has got, a way to stop, and a way to pick
- * up from where a dropped connection left it rather than from zero.
+ * The control of a file that travels in chunks, with what a multi-gigabyte
+ * transfer needs: how far it has got, a way to stop, and a way to pick up from
+ * where a dropped connection left it rather than from zero.
  */
-const DiskUploadField = ({ onUploaded }: Props) => {
+export const UploadField = ({
+    upload,
+    accept,
+    ...props
+}: {
+    upload: ChunkedUpload
+    accept: string
+    id?: string
+}) => {
     const { t } = useLingui()
-    const upload = useImageDiskUpload({ onComplete: onUploaded })
     const sent = formatBytes(upload.sent)
     const total = formatBytes(upload.total)
 
     return (
         <div className={'flex flex-col gap-2'}>
             <Input
+                {...props}
                 type={'file'}
-                accept={'.qcow2,.img,.raw'}
+                accept={accept}
                 disabled={upload.isBusy}
+                // Choosing the same file again is a change too.
+                onClick={event => {
+                    event.currentTarget.value = ''
+                }}
                 onChange={event => {
                     const file = event.target.files?.[0]
                     if (file) void upload.start(file)
                 }}
             />
 
-            {upload.status !== 'idle' && upload.status !== 'done' && (
+            {(upload.isBusy || upload.status === 'interrupted') && (
                 <>
                     <LinearProgressBar value={upload.percent} />
                     <div className={'flex items-center gap-2'}>

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Ramsey\Uuid\Uuid;
 
 /**
- * A disk image that is still arriving.
+ * A disk image or an ISO that is still arriving.
  *
  * Multi-gigabyte files do not fit in one request -- Cloudflare rejects a body
  * over 100 MB on most plans, PHP has its own ceilings, and a connection that
@@ -32,7 +32,7 @@ class ImageUpload extends Model
 {
     public static array $validationRules = [
         'file_name' => 'required|string|max:255',
-        'format' => 'required|string|in:qcow2,raw',
+        'format' => 'required|string|in:qcow2,raw,iso',
         'expected_size' => 'required|integer|min:1',
         'expected_sha256' => 'nullable|string|regex:/^[a-f0-9]{64}$/i',
         'received_bytes' => 'sometimes|integer|min:0',

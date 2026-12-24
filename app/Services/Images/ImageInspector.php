@@ -59,6 +59,17 @@ class ImageInspector
     }
 
     /**
+     * Whether a file is a disc image: its first volume descriptor names ISO 9660 or UDF. Null
+     * while too little of it is there to tell.
+     */
+    public function isDiscImage(string $path): ?bool
+    {
+        $identifier = (string) @file_get_contents($path, offset: 32769, length: 5);
+
+        return strlen($identifier) < 5 ? null : in_array($identifier, ['CD001', 'BEA01'], true);
+    }
+
+    /**
      * The same read, over HTTP, for an image the operator hosts themselves.
      *
      * One ranged request for the first 32 bytes: an origin that honors it

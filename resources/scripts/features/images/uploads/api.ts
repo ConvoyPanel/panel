@@ -1,9 +1,10 @@
+import ISOUploadController from '@/wayfinder/actions/App/Http/Controllers/Admin/ISOs/ISOUploadController'
 import ImageUploadController from '@/wayfinder/actions/App/Http/Controllers/Admin/Images/ImageUploadController'
 
 import { apiFetch } from '@/lib/api'
 
 /**
- * A disk image is handed over in pieces.
+ * A disk image or an ISO is handed over in pieces.
  *
  * One request was the wrong shape for a ten-gigabyte file: Cloudflare rejects a
  * body over 100 MB on most plans, and a connection that drops at 90% of a
@@ -12,14 +13,30 @@ import { apiFetch } from '@/lib/api'
  * connection cost one chunk instead of everything.
  */
 
-const base = '/api/admin/images/uploads'
+/** What is being uploaded. The protocol is the same, the permission isn't. */
+export type UploadKind = 'image' | 'iso'
 
-const openRoute = ImageUploadController.store[base]
-const stateRoute = ImageUploadController.show[`${base}/{image_upload}`]
-const appendRoute = ImageUploadController.append[`${base}/{image_upload}`]
-const finalizeRoute =
-    ImageUploadController.finalize[`${base}/{image_upload}/finalize`]
-const cancelRoute = ImageUploadController.destroy[`${base}/{image_upload}`]
+const images = '/api/admin/images/uploads'
+const isos = '/api/admin/isos/uploads'
+
+const routes = {
+    image: {
+        open: ImageUploadController.store[images],
+        state: ImageUploadController.show[`${images}/{image_upload}`],
+        append: ImageUploadController.append[`${images}/{image_upload}`],
+        finalize:
+            ImageUploadController.finalize[`${images}/{image_upload}/finalize`],
+        cancel: ImageUploadController.destroy[`${images}/{image_upload}`],
+    },
+    iso: {
+        open: ISOUploadController.store[isos],
+        state: ISOUploadController.show[`${isos}/{image_upload}`],
+        append: ISOUploadController.append[`${isos}/{image_upload}`],
+        finalize:
+            ISOUploadController.finalize[`${isos}/{image_upload}/finalize`],
+        cancel: ISOUploadController.destroy[`${isos}/{image_upload}`],
+    },
+}
 
 /** Where an upload has got to, and how much travels in one request. */
 export interface UploadState {
@@ -31,11 +48,15 @@ export interface UploadState {
     format: string
 }
 
-/** What the version form needs, once the file is assembled and hashed. */
-export interface UploadedDisk {
+/** What a form needs, once the file is assembled and hashed. */
+export interface UploadedFile {
     path: string
     sha256: string
     size: number
+    fileName: string
+}
+
+export interface UploadedDisk extends UploadedFile {
     virtualSize: number
     format: string
 }
@@ -49,15 +70,21 @@ const toState = (raw: any): UploadState => ({
     format: raw.format,
 })
 
-export const openImageUpload = async (file: File): Promise<UploadState> =>
+export const openUpload = async (
+    kind: UploadKind,
+    file: File
+): Promise<UploadState> =>
     toState(
-        await apiFetch<any>(openRoute(), {
+        await apiFetch<any>(routes[kind].open(), {
             body: { file_name: file.name, size: file.size },
         })
     )
 
-export const getImageUpload = async (uuid: string): Promise<UploadState> =>
-    toState(await apiFetch<any>(stateRoute(uuid)))
+export const getUpload = async (
+    kind: UploadKind,
+    uuid: string
+): Promise<UploadState> =>
+    toState(await apiFetch<any>(routes[kind].state(uuid)))
 
 /**
  * Send one chunk at `offset`.
@@ -66,7 +93,8 @@ export const getImageUpload = async (uuid: string): Promise<UploadState> =>
  * would put the chunk back through PHP's upload handling and reimpose the very
  * limits this exists to get out from under.
  */
-export const appendImageChunk = async (
+export const appendChunk = async (
+    kind: UploadKind,
     uuid: string,
     chunk: Blob,
     offset: number,
@@ -76,7 +104,7 @@ export const appendImageChunk = async (
     } = {}
 ): Promise<UploadState> =>
     toState(
-        await apiFetch<any>(appendRoute(uuid), {
+        await apiFetch<any>(routes[kind].append(uuid), {
             body: chunk,
             headers: {
                 'Upload-Offset': String(offset),
@@ -87,20 +115,27 @@ export const appendImageChunk = async (
         })
     )
 
-export const finalizeImageUpload = async (
-    uuid: string
+/** An ISO has no provisioned size or format of its own. */
+export const finalizeUpload = async (
+    kind: UploadKind,
+    uuid: string,
+    fileName: string
 ): Promise<UploadedDisk> => {
-    const data = await apiFetch<any>(finalizeRoute(uuid))
+    const data = await apiFetch<any>(routes[kind].finalize(uuid))
 
     return {
         path: data.path,
         sha256: data.sha256,
         size: data.size,
-        virtualSize: data.virtual_size,
-        format: data.format,
+        fileName: data.file_name ?? fileName,
+        virtualSize: data.virtual_size ?? data.size,
+        format: data.format ?? 'iso',
     }
 }
 
-export const cancelImageUpload = async (uuid: string): Promise<void> => {
-    await apiFetch(cancelRoute(uuid))
+export const cancelUpload = async (
+    kind: UploadKind,
+    uuid: string
+): Promise<void> => {
+    await apiFetch(routes[kind].cancel(uuid))
 }

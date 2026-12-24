@@ -44,15 +44,24 @@ class AnchorSchemaService
      */
     public function forNode(?Node $node): array
     {
-        if (is_null($node)) {
-            return $this->bundled();
-        }
+        return ($node !== null ? $this->read($node) : null) ?? $this->bundled();
+    }
 
-        return Cache::remember(
+    /**
+     * The node's own answer, or null when it has none to give.
+     *
+     * @return array<string, array<string, mixed>>|null
+     */
+    public function read(Node $node): ?array
+    {
+        $parameters = Cache::remember(
             $this->cacheKey($node),
-            now()->addMinutes(self::CACHE_MINUTES),
-            fn () => $this->fetch($node) ?? $this->bundled(),
+            // A node that couldn't answer may be back in a moment.
+            fn (array $parameters) => now()->addMinutes($parameters === [] ? 5 : self::CACHE_MINUTES),
+            fn () => $this->fetch($node) ?? [],
         );
+
+        return $parameters === [] ? null : $parameters;
     }
 
     public function forget(Node $node): void

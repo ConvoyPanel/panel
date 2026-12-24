@@ -38,7 +38,7 @@ class StoreISORequest extends BaseApiRequest
             ],
 
             'sha256' => ['nullable', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/i'],
-            'size' => 'sometimes|numeric|min:0',
+            'size' => 'nullable|numeric|min:0',
         ];
     }
 

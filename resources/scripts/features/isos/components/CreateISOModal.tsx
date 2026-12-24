@@ -1,24 +1,26 @@
+import { UploadField } from '@/features/images/uploads/DiskUploadField'
+import type { UploadedFile } from '@/features/images/uploads/api'
+import useChunkedUpload from '@/features/images/uploads/use-chunked-upload'
 import {
     createISO,
     isoQueries,
     isoSchema,
     queryRemoteFile,
-    uploadISO,
 } from '@/features/isos/api'
+import { formatBytes } from '@/features/servers/storage/api.ts'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconPlus } from '@tabler/icons-react'
+import { IconCloudUpload, IconPlus } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
 import { Form, FormButton } from '@/components/ui/Form'
 import { CheckboxForm, InputForm } from '@/components/ui/Forms'
-import { Input } from '@/components/ui/Input'
 import { Label } from '@/components/ui/Label'
 import {
     ResponsiveDialog,
@@ -32,6 +34,11 @@ import {
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
 
+interface LinkCheck {
+    url: string
+    state: 'checking' | 'read' | 'page' | 'failed'
+}
+
 /**
  * Adds an ISO to the library.
  *
@@ -40,18 +47,23 @@ import { toast } from '@/components/ui/Toast'
  * it on is the one that fetches it.
  */
 const CreateISOModal = () => {
-    const { t, i18n } = useLingui()
+    const { t } = useLingui()
     const queryClient = useQueryClient()
     const [open, setOpen] = useState(false)
-    const [uploading, setUploading] = useState(false)
-    const [progress, setProgress] = useState(0)
+    const [link, setLink] = useState<LinkCheck | null>(null)
+    // Set while a link is read, and the last one read.
+    const probed = useRef<string | null>(null)
 
-    const form = useForm<z.input<typeof isoSchema>>({
+    const form = useForm<
+        z.input<typeof isoSchema>,
+        unknown,
+        z.output<typeof isoSchema>
+    >({
         resolver: zodResolver(isoSchema),
         defaultValues: {
             name: '',
             fileName: '',
-            url: null,
+            url: '',
             path: null,
             sha256: null,
             size: null,
@@ -60,54 +72,102 @@ const CreateISOModal = () => {
     })
 
     const path = form.watch('path')
-    const percent = i18n.number(progress, { style: 'percent' })
+    const size = form.watch('size') as number | null
+    const url = form.watch('url')
+    const checked = link?.url === url.trim() ? link : null
+
+    /** The source names the file, unless somebody typed a name themselves. */
+    const { setValue, setError } = form
+    const isNamed = !!form.formState.dirtyFields.fileName
+    const suggestName = useCallback(
+        (name: string) => {
+            if (!isNamed) setValue('fileName', name)
+        },
+        [isNamed, setValue]
+    )
+
+    const adopt = useCallback(
+        (file: UploadedFile) => {
+            setValue('url', '')
+            setValue('path', file.path)
+            setValue('sha256', file.sha256)
+            setValue('size', file.size)
+            suggestName(file.fileName)
+        },
+        [setValue, suggestName]
+    )
+
+    // Here rather than in the field, so closing the dialog doesn't lose it.
+    const upload = useChunkedUpload({ kind: 'iso', onComplete: adopt })
+
+    const removeUpload = () => {
+        setValue('path', null)
+        setValue('sha256', null)
+        setValue('size', null)
+        void upload.cancel()
+    }
 
     /** One probe fills in the two fields nobody should be typing from a URL. */
     const probe = async (url: string) => {
+        if (probed.current === url) return
+        probed.current = url
+        setValue('size', null)
+        setLink({ url, state: 'checking' })
+
+        const finish = (state: LinkCheck['state']) => {
+            // Another link was entered in the meantime.
+            if (probed.current === url) setLink({ url, state })
+        }
+
         try {
             const meta = await queryRemoteFile(url)
+            if (probed.current !== url) return
 
-            if (!form.getValues('fileName')) {
-                form.setValue('fileName', meta.fileName)
+            if (meta.mimeType?.startsWith('text/html')) {
+                finish('page')
+                return
             }
 
-            form.setValue('size', meta.size)
+            suggestName(meta.fileName)
+            setValue('size', meta.size)
+            finish('read')
         } catch {
             // A link Proxmox cannot inspect is still perfectly usable; the
             // admin just fills in the name themselves.
+            finish('failed')
         }
     }
 
-    const upload = async (file: File) => {
-        setUploading(true)
-        setProgress(0)
+    const reset = () => {
+        void upload.cancel()
+        form.reset()
+        probed.current = null
+        setLink(null)
+    }
 
-        try {
-            const uploaded = await uploadISO(file, setProgress)
-
-            form.setValue('url', null)
-            form.setValue('path', uploaded.path)
-            form.setValue('sha256', uploaded.sha256)
-            form.setValue('size', uploaded.size)
-
-            if (!form.getValues('fileName')) {
-                form.setValue('fileName', uploaded.fileName)
-            }
-        } catch {
-            toast.add({ title: t`Couldn’t upload the ISO.`, type: 'error' })
-        } finally {
-            setUploading(false)
-        }
+    const webPage = t`This link opens a web page, not an ISO file.`
+    const linkHint = {
+        checking: t`Checking the link…`,
+        page: webPage,
+        failed: t`None of your nodes could check this link. Enter the file name yourself.`,
+        read: size
+            ? t`${formatBytes(size)}. Your nodes must be able to reach it.`
+            : t`Your nodes must be able to reach it.`,
     }
 
     const [afterClose, onOpenChangeComplete] = useAfterClose()
 
-    const submit = async (data: z.input<typeof isoSchema>) => {
+    const submit = async (data: z.output<typeof isoSchema>) => {
+        if (checked?.state === 'page') {
+            setError('url', { message: webPage })
+            return
+        }
+
         try {
-            await createISO(data as z.infer<typeof isoSchema>)
+            await createISO(data)
             await queryClient.invalidateQueries({ queryKey: isoQueries.all() })
 
-            afterClose(() => form.reset())
+            afterClose(reset)
             setOpen(false)
             toast.add({ title: t`ISO added`, type: 'success' })
         } catch (e) {
@@ -146,70 +206,68 @@ const CreateISOModal = () => {
                             />
 
                             {path ? (
-                                <p className={'text-muted-foreground'}>
-                                    <Trans>
-                                        Uploaded. Convoy serves this file to
-                                        your nodes.
-                                    </Trans>
-                                </p>
-                            ) : (
-                                <>
-                                    <div className={'flex flex-col gap-1.5'}>
-                                        <Label>
-                                            <Trans>Link</Trans>
-                                        </Label>
-                                        <Input
-                                            placeholder={
-                                                'https://example.com/debian-12.iso'
-                                            }
-                                            onChange={event => {
-                                                form.setValue(
-                                                    'url',
-                                                    event.target.value || null
-                                                )
-                                            }}
-                                            onBlur={event =>
-                                                event.target.value &&
-                                                probe(event.target.value)
-                                            }
-                                        />
-                                        <p
+                                <div className={'flex flex-col gap-1.5'}>
+                                    <Label>
+                                        <Trans>File</Trans>
+                                    </Label>
+                                    <div className={'flex items-center gap-2'}>
+                                        <IconCloudUpload
+                                            aria-hidden
                                             className={
-                                                'text-hint text-muted-foreground'
+                                                'text-muted-foreground size-4 shrink-0'
                                             }
-                                        >
-                                            <Trans>
-                                                Your nodes must be able to reach
-                                                it.
-                                            </Trans>
-                                        </p>
-                                    </div>
-
-                                    <div className={'flex flex-col gap-1.5'}>
-                                        <Label>
-                                            <Trans>Or upload a file</Trans>
-                                        </Label>
-                                        <Input
-                                            type={'file'}
-                                            accept={'.iso'}
-                                            disabled={uploading}
-                                            onChange={event => {
-                                                const file =
-                                                    event.target.files?.[0]
-                                                if (file) void upload(file)
-                                            }}
                                         />
-                                        {uploading && (
-                                            <p
+                                        <p className={'min-w-0 grow truncate'}>
+                                            <bdi>{upload.fileName}</bdi>{' '}
+                                            <span
                                                 className={
-                                                    'text-hint text-muted-foreground tabular-nums'
+                                                    'text-muted-foreground tabular-nums'
                                                 }
                                             >
-                                                <Trans>
-                                                    Uploading {percent}
-                                                </Trans>
-                                            </p>
-                                        )}
+                                                {formatBytes(size ?? 0)}
+                                            </span>
+                                        </p>
+                                        <Button
+                                            type={'button'}
+                                            variant={'ghost'}
+                                            size={'sm'}
+                                            onClick={removeUpload}
+                                        >
+                                            <Trans>Remove</Trans>
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    <InputForm
+                                        name={'url'}
+                                        label={t`Link`}
+                                        disabled={upload.isBusy}
+                                        placeholder={
+                                            'https://example.com/debian-12.iso'
+                                        }
+                                        description={
+                                            linkHint[checked?.state ?? 'read']
+                                        }
+                                        formItemProps={{
+                                            onBlur: () => {
+                                                const link = url.trim()
+                                                if (URL.canParse(link)) {
+                                                    void probe(link)
+                                                }
+                                            },
+                                        }}
+                                    />
+
+                                    <div className={'flex flex-col gap-1.5'}>
+                                        <Label htmlFor={'iso-file'}>
+                                            <Trans>Or upload a file</Trans>
+                                        </Label>
+                                        <UploadField
+                                            id={'iso-file'}
+                                            upload={upload}
+                                            accept={'.iso'}
+                                        />
                                     </div>
                                 </>
                             )}
@@ -228,12 +286,16 @@ const CreateISOModal = () => {
                         <ResponsiveDialogFooter className={'mt-4'}>
                             <ResponsiveDialogClose
                                 render={
-                                    <Button variant={'ghost'} type={'button'}>
+                                    <Button
+                                        variant={'ghost'}
+                                        type={'button'}
+                                        onClick={() => afterClose(reset)}
+                                    >
                                         <Trans>Cancel</Trans>
                                     </Button>
                                 }
                             />
-                            <FormButton disabled={uploading}>
+                            <FormButton disabled={upload.isBusy}>
                                 <Trans>Add ISO</Trans>
                             </FormButton>
                         </ResponsiveDialogFooter>

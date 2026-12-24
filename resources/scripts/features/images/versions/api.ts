@@ -16,15 +16,24 @@ export const imageDiskSchema = z
     .object({
         slot: z.string().regex(/^(?:scsi|ide|sata|virtio|efidisk)\d+$/),
         role: z.nativeEnum(ImageDiskRole),
-        url: z.string().url().nullable(),
+        url: z
+            .string()
+            .url({ error: () => t`Enter a full link, with https://` })
+            .nullable(),
         path: z.string().nullable(),
-        sha256: z.string().regex(/^[a-f0-9]{64}$/i),
-        size: z.coerce.number().min(1),
-        virtualSize: z.coerce.number().min(1),
+        sha256: z.string().regex(/^[a-f0-9]{64}$/i, {
+            error: () => t`Enter the 64-character checksum of the file.`,
+        }),
+        size: z.coerce
+            .number()
+            .min(1, { error: () => t`Enter the size of the file.` }),
+        virtualSize: z.coerce
+            .number()
+            .min(1, { error: () => t`Enter the size of the disk.` }),
         format: z.enum(['qcow2', 'raw']).default('qcow2'),
     })
     .refine(disk => !!disk.url !== !!disk.path, {
-        error: () => t`Give the disk a URL or upload a file, not both.`,
+        error: () => t`Enter a link or upload a file.`,
         path: ['url'],
     })
 

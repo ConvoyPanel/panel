@@ -3,56 +3,40 @@
 namespace App\Http\Controllers\Admin\ISOs;
 
 use App\Enums\Audit\AuditEvent;
-use App\Facades\Audit;
-use App\Models\ISO;
-use App\Services\Images\ImageInspector;
-use App\Services\Images\ImageSourceResolver;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage as Filesystem;
-use Illuminate\Support\Str;
+use App\Http\Controllers\Admin\Images\ImageUploadController;
+use App\Models\ImageUpload;
+use App\Models\User;
+use App\Services\Images\ChunkedUploadService;
 
 /**
- * Takes an ISO the operator has nowhere else to host.
- *
- * Stored under its own hash so uploading the same disc twice costs one file,
- * and comes back described -- the hash and the size are properties of the file,
- * and typing either by hand only invites them to be wrong.
+ * Takes an ISO the operator has nowhere else to host, a chunk at a time like a disk image: most
+ * install ISOs are larger than one request may be.
  */
-class ISOUploadController
+class ISOUploadController extends ImageUploadController
 {
-    public function __construct(
-        private ImageInspector $inspector,
-        private ImageSourceResolver $resolver,
-    ) {}
-
-    public function store(Request $request)
+    protected function begin(string $fileName, int $size, ?string $sha256, ?User $user): ImageUpload
     {
-        $request->validate([
-            'file' => ['required', 'file', 'mimes:iso'],
-        ]);
+        return $this->uploads->beginIso($fileName, $size, $sha256, $user);
+    }
 
-        $upload = $request->file('file');
-        $sha256 = $this->inspector->sha256OfFile($upload->getRealPath());
-        $path = ISO::uploadPath($sha256);
+    protected function accepts(ImageUpload $upload): bool
+    {
+        return $upload->format === ChunkedUploadService::ISO;
+    }
 
-        $disk = Filesystem::disk($this->resolver->diskName());
+    protected function auditEvent(): AuditEvent
+    {
+        return AuditEvent::ADMIN_ISO_UPLOADED;
+    }
 
-        if (! $disk->exists($path)) {
-            $disk->putFileAs('', $upload, $path);
-        }
-
-        Audit::record(
-            AuditEvent::ADMIN_ISO_UPLOADED,
-            properties: ['sha256' => $sha256, 'size' => $disk->size($path)],
-        );
-
+    protected function describe(array $described, string $fileName): array
+    {
         return [
-            'path' => $path,
-            'sha256' => $sha256,
-            'size' => $disk->size($path),
-            // What it will be called on a node, defaulted from what the
-            // operator uploaded so the name in Proxmox stays recognizable.
-            'file_name' => Str::of($upload->getClientOriginalName())->basename()->toString(),
+            'path' => $described['path'],
+            'sha256' => $described['sha256'],
+            'size' => $described['size'],
+            // What it will be called on a node, so the name in Proxmox stays recognizable.
+            'file_name' => $fileName,
         ];
     }
 }

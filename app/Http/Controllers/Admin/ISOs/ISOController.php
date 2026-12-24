@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Admin\ISOs;
 use App\Data\Node\Storage\ISOEloquentData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
+use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Node\ISOLibrary\InvalidISOLinkException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\ISOs\QueryRemoteFileRequest;
 use App\Http\Requests\Admin\ISOs\StoreISORequest;
@@ -18,6 +21,7 @@ use App\Services\ISOs\ISOService;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
 use App\Support\PerPage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -31,6 +35,9 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  */
 class ISOController
 {
+    /** How many nodes are asked about a link before giving up on it. */
+    private const NODES_TO_ASK = 3;
+
     public function __construct(
         private ISOService $isos,
         private ProxmoxStorageClient $client,
@@ -103,21 +110,36 @@ class ISOController
      */
     public function queryLink(QueryRemoteFileRequest $request): JsonResponse
     {
-        $node = Node::query()
+        $nodes = Node::query()
             ->whereHas('storages', function (Builder $storages) {
                 // whereHas hands the callback a Builder without carrying the relation's model
                 // through, so the scope has to be told which model it is querying.
                 /** @var Builder<Storage> $storages */
                 $storages->stores(StorageContentType::ISO);
             })
-            ->first() ?? throw new ConflictHttpException(
-                __('No node has ISO storage, so Convoy cannot inspect that link.'),
-            );
+            ->get()
+            // One that is down can't answer, and neither can one without a way out.
+            ->sortByDesc(fn (Node $node) => $node->status === NodeStatus::ONLINE)
+            ->take(self::NODES_TO_ASK);
 
-        // Spelled out because a Data object answers a POST with 201, and nothing was created.
-        return response()->json([
-            'data' => $this->client->setNode($node)->getFileMetadata($request->string('link')->toString()),
-        ]);
+        if ($nodes->isEmpty()) {
+            throw new ConflictHttpException(__('No node has ISO storage, so Convoy cannot inspect that link.'));
+        }
+
+        $refusal = null;
+
+        foreach ($nodes as $node) {
+            try {
+                // Spelled out because a Data object answers a POST with 201, and nothing was created.
+                return response()->json([
+                    'data' => $this->client->setNode($node)->getFileMetadata($request->string('link')->toString()),
+                ]);
+            } catch (InvalidISOLinkException|RequestException|ConnectionException $e) {
+                $refusal ??= $e;
+            }
+        }
+
+        throw $refusal instanceof InvalidISOLinkException ? $refusal : new InvalidISOLinkException;
     }
 
     public function destroy(ISO $iso)
