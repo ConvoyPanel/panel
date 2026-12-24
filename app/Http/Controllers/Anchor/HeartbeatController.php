@@ -56,6 +56,7 @@ class HeartbeatController
                 'allowed' => $request->input('guest_networks.allowed', []),
                 'error' => $request->input('guest_networks.error'),
             ] : null,
+            'tailnet_exposed' => $request->input('tailnet_exposed'),
             // An Anchor that doesn't send a key has none pinned. One that
             // couldn't check the panel's connection this time leaves out
             // panel_tls, and the last report stands.

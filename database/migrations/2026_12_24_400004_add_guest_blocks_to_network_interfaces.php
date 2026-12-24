@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Whether the servers on a bridge are kept off the node's own ports and off its
+ * Whether the servers on a bridge are kept off the node's own ports and its
  * tailnet, and what the node's Anchor last said about it.
  */
 return new class extends Migration
@@ -14,7 +14,6 @@ return new class extends Migration
     {
         Schema::table('network_interfaces', function (Blueprint $table) {
             $table->boolean('is_node_blocked')->default(false);
-            $table->boolean('is_tailnet_blocked')->default(false);
         });
 
         Schema::table('nodes', function (Blueprint $table) {
@@ -25,7 +24,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('network_interfaces', function (Blueprint $table) {
-            $table->dropColumn(['is_node_blocked', 'is_tailnet_blocked']);
+            $table->dropColumn('is_node_blocked');
         });
 
         Schema::table('nodes', function (Blueprint $table) {

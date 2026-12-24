@@ -515,6 +515,12 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'admin.node.interface-deleted': {
         sentence: msg`${actor} deleted a network interface`,
     },
+    'admin.node.access-blocked': {
+        sentence: msg`${actor} blocked servers’ access to a node`,
+    },
+    'admin.node.access-allowed': {
+        sentence: msg`${actor} allowed servers’ access to a node`,
+    },
     'admin.node.vlan-created': {
         sentence: msg`${actor} declared a VLAN`,
         detail: p => pick(p, 'tag'),

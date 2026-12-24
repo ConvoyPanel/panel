@@ -11,6 +11,7 @@ use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
 use App\Models\Node;
+use App\Services\Anchor\GuestNetworkSettings;
 use App\Services\Proxmox\Cluster\ProxmoxSdnClient;
 use App\Services\Proxmox\Node\ProxmoxNetworkClient;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
@@ -88,6 +89,10 @@ class NatNetworkService
                 'description' => $description,
                 'is_vlan_aware' => false,
                 'sdn_zone' => $name,
+                'node_interfaces' => [$name],
+                // On an Anchor that can't block yet it waits for one that can.
+                'is_node_blocked' => $node->anchorCan(GuestNetworkSettings::CAPABILITY),
+                'is_node_block_waiting' => ! $node->anchorCan(GuestNetworkSettings::CAPABILITY),
                 ...$forwarding,
             ]);
 

@@ -9,6 +9,7 @@ use App\Data\Server\Proxmox\Config\ServerConfigData;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Address;
 use App\Models\Server;
+use App\Services\Nodes\NodeNameservers;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Settings\NameserverSettings;
 use Illuminate\Support\Arr;
@@ -28,6 +29,7 @@ class CloudinitService
     public function __construct(
         private ProxmoxConfigClient $configClient,
         private NameserverSettings $settings,
+        private NodeNameservers $nodeNameservers,
     ) {}
 
     /**
@@ -89,11 +91,11 @@ class CloudinitService
             $primary->ipv6?->addressBlock?->addressBlockGroup?->nameservers,
             $server->node->nameservers,
             // As many as a guest's resolver reads.
-            array_slice($this->reachable([...$this->settings->ipv4, ...$this->settings->ipv6], $primary), 0, 3),
+            array_slice($this->reachable([...$this->settings->ipv4, ...$this->settings->ipv6], $server, $primary), 0, 3),
         ];
 
         foreach ($candidates as $nameservers) {
-            $reachable = $this->reachable($nameservers ?? [], $primary);
+            $reachable = $this->reachable($nameservers ?? [], $server, $primary);
 
             if ($reachable !== []) {
                 return $reachable;
@@ -104,20 +106,23 @@ class CloudinitService
     }
 
     /**
-     * Those of an address family the server has. All of them for one without an address, which
-     * may get one another way.
+     * Those of an address family the server has, and not the node's if it is kept off that. One
+     * without an address may get one another way, so any family will do.
      *
      * @param  array<array-key, string>  $nameservers
      * @return list<string>
      */
-    private function reachable(array $nameservers, PrimaryAddressesData $primary): array
+    private function reachable(array $nameservers, Server $server, PrimaryAddressesData $primary): array
     {
+        $interface = $server->networkInterface;
+        $isKeptOff = $interface !== null && ($interface->is_node_blocked || $interface->is_node_block_waiting);
         $hasNone = $primary->ipv4 === null && $primary->ipv6 === null;
 
         return array_values(array_filter(
             $nameservers,
-            fn (string $nameserver) => $hasNone
-                || (str_contains($nameserver, ':') ? $primary->ipv6 : $primary->ipv4) !== null,
+            fn (string $nameserver) => ($hasNone
+                || (str_contains($nameserver, ':') ? $primary->ipv6 : $primary->ipv4) !== null)
+                && ! ($isKeptOff && $this->nodeNameservers->isCutOff($server->node, $nameserver)),
         ));
     }
 

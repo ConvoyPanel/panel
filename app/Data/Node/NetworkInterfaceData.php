@@ -2,6 +2,7 @@
 
 namespace App\Data\Node;
 
+use App\Data\Node\Network\NodeAccessData;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
@@ -68,6 +69,8 @@ class NetworkInterfaceData extends Data
         public ?int $poolVlanTag = null,
         /** Listed from a pool: the servers here that hold an address of the pool. Null anywhere else. */
         public ?int $poolServersCount = null,
+        /** What its servers can reach on the node. Null outside the node's own list. */
+        public ?NodeAccessData $nodeAccess = null,
     ) {}
 
     public static function fromModel(NetworkInterface $interface): self
@@ -108,6 +111,7 @@ class NetworkInterfaceData extends Data
             poolServersCount: $interface->getAttribute('pool_servers_count') === null
                 ? null
                 : (int) $interface->getAttribute('pool_servers_count'),
+            nodeAccess: $interface->nodeAccess,
         );
     }
 

@@ -111,6 +111,8 @@ Route::prefix('/nodes')->group(function () {
             Route::post('/nat', [Admin\Nodes\NetworkInterfaceController::class, 'storeNat']);
             Route::put('/{network_interface}', [Admin\Nodes\NetworkInterfaceController::class, 'update']);
             Route::delete('/{network_interface}', [Admin\Nodes\NetworkInterfaceController::class, 'destroy']);
+            Route::put('/{network_interface}/node-access', [Admin\Nodes\NetworkInterfaceController::class, 'updateAccess']);
+            Route::get('/{network_interface}/node-access/dns-clients', [Admin\Nodes\NetworkInterfaceController::class, 'dnsClients']);
 
             /*
              * Endpoint: /api/admin/nodes/{node}/network-interfaces/{network_interface}/vlans

@@ -40,6 +40,9 @@ class HeartbeatRequest extends FormRequest
             'guest_networks.allowed.*.bridge' => ['required', 'string'],
             'guest_networks.allowed.*.address' => ['required', 'string'],
             'guest_networks.error' => ['nullable', 'string'],
+            'tailnet_exposed' => ['sometimes', 'nullable', 'array'],
+            'tailnet_exposed.*.bridge' => ['required', 'string'],
+            'tailnet_exposed.*.rule' => ['required', 'string'],
             // Sent by agents that keep the cluster CA current. The CA itself
             // only when the last reply asked for it.
             'proxmox_ca_fingerprint' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31}$/'],

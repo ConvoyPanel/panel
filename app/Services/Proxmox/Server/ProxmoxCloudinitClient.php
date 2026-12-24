@@ -17,6 +17,34 @@ class ProxmoxCloudinitClient extends ProxmoxClient
         return $this->getData($response);
     }
 
+    /**
+     * The nameservers on the cloud-init drive the guest last started with, and those it gets with
+     * its next start. Null stands for the node's own, which Proxmox fills in when none are set.
+     *
+     * @return array{current: ?list<string>, next: ?list<string>}
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getNameservers(): array
+    {
+        $response = $this->getHttpClientWithParams()
+            ->get('/api2/json/nodes/{node}/qemu/{server}/cloudinit')
+            ->json();
+
+        $row = collect((array) $this->getData($response))->firstWhere('key', 'nameserver') ?? [];
+        $parse = fn (?string $list) => $list === null
+            ? null
+            : (preg_split('/[\s,;]+/', $list, flags: PREG_SPLIT_NO_EMPTY) ?: []);
+
+        // `value` is what the drive was made with, `pending` what changed since. A setting that
+        // was added since has no `value`; one that was taken off doesn't say what it was.
+        return [
+            'current' => $parse($row['value'] ?? null),
+            'next' => $parse($row['pending'] ?? $row['value'] ?? null),
+        ];
+    }
+
     public function update(array $params = [])
     {
         $response = $this->getHttpClientWithParams()

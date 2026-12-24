@@ -142,6 +142,8 @@ final class ReferenceCatalog
         'POST /nodes/{node}/network-interfaces' => ['Add a bridge'],
         'PUT /nodes/{node}/network-interfaces/{networkInterface}' => ['Update a bridge'],
         'DELETE /nodes/{node}/network-interfaces/{networkInterface}' => ['Remove a bridge'],
+        'PUT /nodes/{node}/network-interfaces/{networkInterface}/node-access' => ['Block or allow access to the node', 'Whether the servers on a bridge can reach the node\'s SSH, Proxmox, Anchor and tailnet. With `replace_nameservers`, servers that use the node for DNS get other nameservers, and the block starts once each has been restarted.'],
+        'GET /nodes/{node}/network-interfaces/{networkInterface}/node-access/dns-clients' => ['List the servers that use the node for DNS', 'They can\'t look up names once access to the node is blocked.'],
         'GET /nodes/{node}/network-interfaces/proxmox' => ['List the bridges Proxmox has on a node'],
         'POST /nodes/{node}/network-interfaces/nat' => ['Create a private network with NAT on a node'],
         'GET /nodes/{node}/network-interfaces/{networkInterface}/vlans' => ['List a bridge\'s VLANs'],

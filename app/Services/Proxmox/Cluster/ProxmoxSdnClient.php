@@ -78,6 +78,37 @@ class ProxmoxSdnClient extends ProxmoxClient
         return collect($this->getData($response))->pluck('subnet')->filter()->values()->all();
     }
 
+    /**
+     * The gateways of these vnets that the nodes hold themselves. Simple and EVPN zones route on
+     * the node; in the others a gateway is another machine's address.
+     *
+     * @param  list<string>  $vnets
+     * @return array<string, list<string>>
+     */
+    public function getOwnGateways(array $vnets): array
+    {
+        $routed = collect($this->getData($this->getHttpClient()->get('/api2/json/cluster/sdn/zones')->json()))
+            ->whereIn('type', ['simple', 'evpn'])
+            ->pluck('zone');
+
+        return collect($this->getData($this->getHttpClient()->get('/api2/json/cluster/sdn/vnets')->json()))
+            ->whereIn('vnet', $vnets)
+            ->whereIn('zone', $routed)
+            ->mapWithKeys(fn (array $vnet) => [$vnet['vnet'] => $this->getGateways($vnet['vnet'])])
+            ->all();
+    }
+
+    /** @return list<string> */
+    private function getGateways(string $vnet): array
+    {
+        $response = $this->getHttpClient()
+            ->withUrlParameters(['vnet' => $vnet])
+            ->get('/api2/json/cluster/sdn/vnets/{vnet}/subnets')
+            ->json();
+
+        return collect($this->getData($response))->pluck('gateway')->filter()->values()->all();
+    }
+
     public function deleteSubnet(string $vnet, string $subnetId): void
     {
         $this->getHttpClient()

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Data\Node\Network\NodeAccessData;
 use App\Support\VlanTagSet;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,8 +22,11 @@ use Illuminate\Support\Collection;
  * @property ?string $sdn_zone
  * @property bool $is_placement_target Whether automatic placement may pick it.
  * @property bool $is_missing A NAT network Convoy made that Proxmox no longer has.
- * @property bool $is_node_blocked The node's Anchor keeps the servers on it off the node's own ports.
- * @property bool $is_tailnet_blocked The same for the node's tailnet.
+ * @property bool $is_node_blocked The node's Anchor keeps the servers on it off the node's own ports and its tailnet.
+ * @property bool $is_node_block_waiting It will, once no server on it uses the node for DNS.
+ * @property array<int, int>|null $node_block_waits Those servers: id => when it was last seen to, as a Unix time.
+ * @property list<string>|null $node_access_allowed Addresses that keep Anchor's port and Proxmox's while it is blocked.
+ * @property list<string>|null $node_interfaces The interfaces its servers reach the node through: itself, or one of the node's on a VLAN. Null until the node was read.
  * @property ?int $port_forward_start
  * @property ?int $port_forward_end
  * @property ?int $port_forward_limit
@@ -47,6 +51,9 @@ class NetworkInterface extends Model
      */
     public ?Collection $resolvedVlanUsage = null;
 
+    /** What the servers on it can reach on the node, in the node's own list (NodeAccessService::describe()). */
+    public ?NodeAccessData $nodeAccess = null;
+
     public $timestamps = false;
 
     protected $guarded = [
@@ -58,7 +65,7 @@ class NetworkInterface extends Model
         'is_placement_target' => true,
         'is_missing' => false,
         'is_node_blocked' => false,
-        'is_tailnet_blocked' => false,
+        'is_node_block_waiting' => false,
     ];
 
     public static array $validationRules = [
@@ -98,7 +105,10 @@ class NetworkInterface extends Model
             'is_placement_target' => 'boolean',
             'is_missing' => 'boolean',
             'is_node_blocked' => 'boolean',
-            'is_tailnet_blocked' => 'boolean',
+            'is_node_block_waiting' => 'boolean',
+            'node_block_waits' => 'array',
+            'node_access_allowed' => 'array',
+            'node_interfaces' => 'array',
             'vlan_tag' => 'integer',
             'port_forward_start' => 'integer',
             'port_forward_end' => 'integer',

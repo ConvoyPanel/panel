@@ -170,6 +170,8 @@ enum AuditEvent: string
     case ADMIN_NODE_INTERFACE_CREATED = 'admin.node.interface-created';
     case ADMIN_NODE_INTERFACE_UPDATED = 'admin.node.interface-updated';
     case ADMIN_NODE_INTERFACE_DELETED = 'admin.node.interface-deleted';
+    case ADMIN_NODE_ACCESS_BLOCKED = 'admin.node.access-blocked';
+    case ADMIN_NODE_ACCESS_ALLOWED = 'admin.node.access-allowed';
     case ADMIN_NODE_VLAN_CREATED = 'admin.node.vlan-created';
     case ADMIN_NODE_VLAN_UPDATED = 'admin.node.vlan-updated';
     case ADMIN_NODE_VLAN_DELETED = 'admin.node.vlan-deleted';

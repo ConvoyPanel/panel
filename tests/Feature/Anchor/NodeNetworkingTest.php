@@ -614,7 +614,9 @@ describe('keeping guests off the node', function () {
         $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1', 'is_node_blocked' => true]);
 
         $sent = heartbeat($node)->assertOk()->json('guest_networks');
-        expect($sent['networks'])->toBe([['bridge' => 'vmbr1', 'block_node' => true, 'block_tailscale' => false]]);
+        expect($sent['networks'])->toBe([['bridge' => 'vmbr1', 'block_node' => true, 'block_tailscale' => true, 'allow' => []]])
+            ->and($sent['resolver'])->toBe('1.1.1.1')
+            ->and($sent['zone_firewall_bridges'])->toBeFalse();
 
         $interface->update(['is_node_blocked' => false]);
         $report = [
@@ -632,5 +634,46 @@ describe('keeping guests off the node', function () {
         // A new install knows of none, so there is nothing to lift.
         expect(heartbeat($node)->assertOk()->json())->not->toHaveKey('guest_networks')
             ->and($node->refresh()->agent_guest_networks)->toBeNull();
+    });
+
+    it('names the way in on each VLAN, who keeps it, and a nameserver the node doesn\'t have itself', function () {
+        $node = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY]);
+        $node->update(['nameservers' => ['10.21.0.1', '9.9.9.9'], 'network_addresses' => ['10.21.0.1']]);
+        NetworkInterface::create([
+            'node_id' => $node->id,
+            'name' => 'vmbr1',
+            'is_node_blocked' => true,
+            'node_interfaces' => ['vmbr1', 'vmbr1.10'],
+            'node_access_allowed' => ['10.21.0.15'],
+        ]);
+
+        $sent = heartbeat($node)->assertOk()->json('guest_networks');
+
+        expect($sent['resolver'])->toBe('9.9.9.9')
+            // The node routes for a bridge the admin made.
+            ->and($sent['zone_firewall_bridges'])->toBeTrue()
+            ->and(array_column($sent['networks'], 'allow', 'bridge'))
+            ->toBe(['vmbr1' => ['10.21.0.15'], 'vmbr1.10' => ['10.21.0.15']]);
+    });
+
+    it('fixes the NAT rule of a bridge the admin made, whether it is blocked or not', function () {
+        $node = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY]);
+        NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1', 'node_interfaces' => ['vmbr1']]);
+
+        expect(heartbeat($node)->assertOk()->json('guest_networks'))
+            ->toMatchArray(['zone_firewall_bridges' => true, 'networks' => []])
+            ->not->toHaveKey('resolver');
+    });
+
+    it('keeps what Anchor says about ways into the tailnet', function () {
+        $node = remoteConfigAgent();
+        $exposed = [['bridge' => 'vmbr1', 'rule' => '-A POSTROUTING -s 10.21.0.0/24 -j MASQUERADE']];
+
+        heartbeat($node, ['tailnet_exposed' => $exposed])->assertOk();
+        expect($node->refresh()->agent_tailnet_exposed)->toEqual($exposed);
+
+        // An Anchor that can't tell.
+        heartbeat($node)->assertOk();
+        expect($node->refresh()->agent_tailnet_exposed)->toBeNull();
     });
 });
