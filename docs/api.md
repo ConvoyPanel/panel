@@ -255,6 +255,10 @@ The password and the keys go to the account the image sets, which is `effectiveH
 Administrator on Windows. An image that sets none gives them to its distribution's default user, such as `debian`. On a
 built server, `username` in `GET /servers/{server}/settings/auth` is that account.
 
+`address` on a server is where people reach it: an IP address, or an address and a port for a server behind its node's
+address. `addresses` lists them all, the first one the same as `address`. `kind` is `public`, `private`, or `forward`
+for a forwarded port, where `port` is the server's own.
+
 A create returns once the server is saved. The OS installs in the background. To follow it, poll
 `GET /api/application/servers/{server}/deployment`, or subscribe a webhook to `server.installation.completed` and
 `server.installation.failed`.
