@@ -842,6 +842,10 @@ msgid "{actor} suspended the server"
 msgstr "{actor} 暫停了伺服器"
 
 #: resources/scripts/features/audit/event-copy.ts
+msgid "{actor} tried the server's migration again"
+msgstr "{actor} 重試了伺服器的遷移"
+
+#: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} turned away an Anchor"
 msgstr "{actor} 拒絕了 Anchor"
 
@@ -5923,6 +5927,10 @@ msgstr "無法暫停使用者"
 msgid "Couldn’t test the connection."
 msgstr "無法測試連線。"
 
+#: resources/scripts/features/servers/components/admin/detail/ResumeMigrationButton.tsx
+msgid "Couldn't try the migration again"
+msgstr "無法重試遷移"
+
 #: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
 msgid "Couldn't turn off the authenticator app"
 msgstr "無法關閉驗證器應用程式"
@@ -10565,6 +10573,11 @@ msgstr "沒有 Webhook"
 #: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
 msgid "Node"
 msgstr "節點"
+
+#. placeholder {0}: server.nodeId
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "node {0}"
+msgstr "節點 {0}"
 
 #. placeholder {0}: server.nodeId
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
@@ -15218,6 +15231,14 @@ msgstr "序列終端機沒有回應。它需要伺服器的序列埠上有登入
 msgid "The server"
 msgstr "伺服器"
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "The server is on {node} now, but its VM still has the network settings of the node it came from. It can't be started until Convoy has written the new ones."
+msgstr "伺服器現在位於 {node}，但其虛擬機器仍使用原節點的網路設定。Convoy 寫入新設定之前，無法啟動伺服器。"
+
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+msgid "The server is on {node} now. It only has to be started."
+msgstr "伺服器現在位於 {node}，只需啟動即可。"
+
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "The server is ready and stays powered off"
 msgstr "伺服器已就緒，並維持關機狀態"
@@ -15329,6 +15350,10 @@ msgstr "擁有者選擇作業系統後才會建立 VM。擁有者可在伺服器
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "The VM is gone from its node and is created again from this backup from {createdAt}. Disks that aren't in the backup can't be recovered."
 msgstr "VM 已不在其節點上，將從 {createdAt} 的此備份重新建立。備份中沒有的磁碟無法還原。"
+
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+msgid "The VM is on the new node already, but Convoy couldn't switch the server over to it. It can't be started until that's done."
+msgstr "虛擬機器已在新節點上，但 Convoy 未能將伺服器切換到該節點。完成切換之前，無法啟動伺服器。"
 
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "The worker has stopped or can’t keep up, so builds and power actions wait. Run “convoy restart worker” on the panel’s server."
@@ -15599,6 +15624,10 @@ msgstr "此伺服器的顯示裝置設為 <0>{displayType}</0>，因此圖形主
 msgid "This server’s forwarded ports changed on {date}."
 msgstr "此伺服器的轉送連接埠已於 {date} 變更。"
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "This server's last migration isn't finished. Try its remaining steps again first."
+msgstr "此伺服器的上次遷移尚未完成。請先重試其餘步驟。"
+
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "This server's node can't be reached"
 msgstr "無法連線到此伺服器的節點"
@@ -15761,6 +15790,7 @@ msgstr "信任此提供者的電子郵件地址"
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 #: resources/scripts/features/servers/addresses/components/AddressChecklist.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+#: resources/scripts/features/servers/components/admin/detail/ResumeMigrationButton.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 #: resources/scripts/features/servers/security/components/HostKeysCard.tsx
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx

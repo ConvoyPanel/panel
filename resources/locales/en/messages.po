@@ -842,6 +842,10 @@ msgid "{actor} suspended the server"
 msgstr "{actor} suspended the server"
 
 #: resources/scripts/features/audit/event-copy.ts
+msgid "{actor} tried the server's migration again"
+msgstr "{actor} tried the server's migration again"
+
+#: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} turned away an Anchor"
 msgstr "{actor} turned away an Anchor"
 
@@ -5923,6 +5927,10 @@ msgstr "Couldn't suspend the user"
 msgid "Couldn’t test the connection."
 msgstr "Couldn’t test the connection."
 
+#: resources/scripts/features/servers/components/admin/detail/ResumeMigrationButton.tsx
+msgid "Couldn't try the migration again"
+msgstr "Couldn't try the migration again"
+
 #: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
 msgid "Couldn't turn off the authenticator app"
 msgstr "Couldn't turn off the authenticator app"
@@ -10565,6 +10573,11 @@ msgstr "No webhooks"
 #: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
 msgid "Node"
 msgstr "Node"
+
+#. placeholder {0}: server.nodeId
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "node {0}"
+msgstr "node {0}"
 
 #. placeholder {0}: server.nodeId
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
@@ -15218,6 +15231,14 @@ msgstr "The serial terminal didn't answer. It needs a login prompt on the server
 msgid "The server"
 msgstr "The server"
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "The server is on {node} now, but its VM still has the network settings of the node it came from. It can't be started until Convoy has written the new ones."
+msgstr "The server is on {node} now, but its VM still has the network settings of the node it came from. It can't be started until Convoy has written the new ones."
+
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+msgid "The server is on {node} now. It only has to be started."
+msgstr "The server is on {node} now. It only has to be started."
+
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "The server is ready and stays powered off"
 msgstr "The server is ready and stays powered off"
@@ -15329,6 +15350,10 @@ msgstr "The VM is created when they do. They choose it on the server's page."
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "The VM is gone from its node and is created again from this backup from {createdAt}. Disks that aren't in the backup can't be recovered."
 msgstr "The VM is gone from its node and is created again from this backup from {createdAt}. Disks that aren't in the backup can't be recovered."
+
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+msgid "The VM is on the new node already, but Convoy couldn't switch the server over to it. It can't be started until that's done."
+msgstr "The VM is on the new node already, but Convoy couldn't switch the server over to it. It can't be started until that's done."
 
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "The worker has stopped or can’t keep up, so builds and power actions wait. Run “convoy restart worker” on the panel’s server."
@@ -15599,6 +15624,10 @@ msgstr "This server's display is set to <0>{displayType}</0>, so it has no scree
 msgid "This server’s forwarded ports changed on {date}."
 msgstr "This server’s forwarded ports changed on {date}."
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "This server's last migration isn't finished. Try its remaining steps again first."
+msgstr "This server's last migration isn't finished. Try its remaining steps again first."
+
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "This server's node can't be reached"
 msgstr "This server's node can't be reached"
@@ -15761,6 +15790,7 @@ msgstr "Trust this provider's email addresses"
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 #: resources/scripts/features/servers/addresses/components/AddressChecklist.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+#: resources/scripts/features/servers/components/admin/detail/ResumeMigrationButton.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 #: resources/scripts/features/servers/security/components/HostKeysCard.tsx
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx

@@ -842,6 +842,10 @@ msgid "{actor} suspended the server"
 msgstr "{actor} hat den Server gesperrt"
 
 #: resources/scripts/features/audit/event-copy.ts
+msgid "{actor} tried the server's migration again"
+msgstr "{actor} hat die Migration des Servers erneut versucht"
+
+#: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} turned away an Anchor"
 msgstr "{actor} hat einen Anchor abgewiesen"
 
@@ -5923,6 +5927,10 @@ msgstr "Benutzer konnte nicht gesperrt werden"
 msgid "Couldn’t test the connection."
 msgstr "Die Verbindung konnte nicht getestet werden."
 
+#: resources/scripts/features/servers/components/admin/detail/ResumeMigrationButton.tsx
+msgid "Couldn't try the migration again"
+msgstr "Migration konnte nicht erneut versucht werden"
+
 #: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
 msgid "Couldn't turn off the authenticator app"
 msgstr "Authenticator-App konnte nicht deaktiviert werden"
@@ -10565,6 +10573,11 @@ msgstr "Keine Webhooks"
 #: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
 msgid "Node"
 msgstr "Node"
+
+#. placeholder {0}: server.nodeId
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "node {0}"
+msgstr "Node {0}"
 
 #. placeholder {0}: server.nodeId
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
@@ -15218,6 +15231,14 @@ msgstr "Das serielle Terminal hat nicht geantwortet. Es benötigt eine Anmeldeau
 msgid "The server"
 msgstr "Der Server"
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "The server is on {node} now, but its VM still has the network settings of the node it came from. It can't be started until Convoy has written the new ones."
+msgstr "Der Server ist jetzt auf {node}, aber seine VM hat noch die Netzwerkeinstellungen des vorherigen Nodes. Er kann erst gestartet werden, wenn Convoy die neuen geschrieben hat."
+
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+msgid "The server is on {node} now. It only has to be started."
+msgstr "Der Server ist jetzt auf {node}. Er muss nur noch gestartet werden."
+
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "The server is ready and stays powered off"
 msgstr "Der Server ist bereit und bleibt ausgeschaltet"
@@ -15329,6 +15350,10 @@ msgstr "Die VM wird erstellt, sobald der Besitzer eines wählt. Das geht auf der
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "The VM is gone from its node and is created again from this backup from {createdAt}. Disks that aren't in the backup can't be recovered."
 msgstr "Die VM ist auf ihrem Node nicht mehr vorhanden und wird aus diesem Backup vom {createdAt} neu erstellt. Festplatten, die nicht im Backup enthalten sind, lassen sich nicht wiederherstellen."
+
+#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+msgid "The VM is on the new node already, but Convoy couldn't switch the server over to it. It can't be started until that's done."
+msgstr "Die VM ist bereits auf dem neuen Node, aber Convoy konnte den Server nicht darauf umstellen. Er kann erst danach gestartet werden."
 
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "The worker has stopped or can’t keep up, so builds and power actions wait. Run “convoy restart worker” on the panel’s server."
@@ -15599,6 +15624,10 @@ msgstr "Der Bildschirm dieses Servers ist auf <0>{displayType}</0> eingestellt, 
 msgid "This server’s forwarded ports changed on {date}."
 msgstr "Die weitergeleiteten Ports dieses Servers haben sich am {date} geändert."
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "This server's last migration isn't finished. Try its remaining steps again first."
+msgstr "Die letzte Migration dieses Servers ist nicht abgeschlossen. Versuchen Sie zuerst die verbleibenden Schritte erneut."
+
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "This server's node can't be reached"
 msgstr "Der Node dieses Servers ist nicht erreichbar"
@@ -15761,6 +15790,7 @@ msgstr "E-Mail-Adressen dieses Anbieters vertrauen"
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 #: resources/scripts/features/servers/addresses/components/AddressChecklist.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+#: resources/scripts/features/servers/components/admin/detail/ResumeMigrationButton.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 #: resources/scripts/features/servers/security/components/HostKeysCard.tsx
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
