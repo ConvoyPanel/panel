@@ -40,6 +40,13 @@ class MigrateVmJob implements ShouldQueue
 {
     use Dispatchable, FailsWithStep, InteractsWithQueue, Queueable, SerializesModels;
 
+    /**
+     * Declared here so that a job queued by an older version of the panel has it.
+     *
+     * @var array<string, string> the storages whose disks go to one of another name
+     */
+    public array $storageMap = [];
+
     /** Storage migration of a large local disk is slow; a shared-storage move is seconds. */
     public function retryUntil(): Carbon
     {
@@ -62,9 +69,10 @@ class MigrateVmJob implements ShouldQueue
         public DeploymentStep $step,
         public int $targetNodeId,
         public bool $online,
-        /** @var array<string, string> the storages whose disks go to one of another name */
-        public array $storageMap = [],
-    ) {}
+        array $storageMap = [],
+    ) {
+        $this->storageMap = $storageMap;
+    }
 
     /**
      * @throws RequestException

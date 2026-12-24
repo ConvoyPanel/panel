@@ -20,6 +20,37 @@ it('has a snapshot that matches the queued jobs in the tree', function () {
     expect(QueuedJobSignatures::current())->toBe(QueuedJobSignatures::recorded());
 });
 
+it('can run the jobs that the last release queued', function () {
+    // The snapshot of that release. Without a default in the class body, a property that a job
+    // got since is uninitialized after unserialize(), and the first read of it throws. Replace
+    // the file with the snapshot of each new release.
+    $released = require base_path('tests/Fixtures/Jobs/signatures-v6.0.0-alpha.8.php');
+    $current = QueuedJobSignatures::current();
+    $problems = [];
+
+    foreach ($released as $class => $parameters) {
+        if (! isset($current[$class])) {
+            $problems[] = "{$class} is gone";
+
+            continue;
+        }
+
+        $reflection = new ReflectionClass($class);
+        $job = $reflection->newInstanceWithoutConstructor();
+
+        foreach (array_diff(
+            array_column($current[$class], 'name'),
+            array_column($parameters, 'name'),
+        ) as $added) {
+            if ($reflection->hasProperty($added) && ! $reflection->getProperty($added)->isInitialized($job)) {
+                $problems[] = "{$class}::\${$added} has no default in the class body";
+            }
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
 it('records every queued job', function () {
     // Guards the discovery itself: a filter that silently stopped matching would make the
     // snapshot pass by covering nothing.

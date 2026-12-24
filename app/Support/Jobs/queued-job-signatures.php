@@ -114,8 +114,8 @@ return [
         ['name' => 'releasedAddressIds', 'type' => 'array', 'optional' => true, 'promoted' => true, 'variadic' => false],
         ['name' => 'destinationVmid', 'type' => '?int', 'optional' => true, 'promoted' => true, 'variadic' => false],
         ['name' => 'destinationStorageId', 'type' => '?int', 'optional' => true, 'promoted' => true, 'variadic' => false],
-        ['name' => 'storageMap', 'type' => 'array', 'optional' => true, 'promoted' => true, 'variadic' => false],
-        ['name' => 'changesBridge', 'type' => 'bool', 'optional' => true, 'promoted' => true, 'variadic' => false],
+        ['name' => 'storageMap', 'type' => 'array', 'optional' => true, 'promoted' => false, 'variadic' => false],
+        ['name' => 'changesBridge', 'type' => 'bool', 'optional' => true, 'promoted' => false, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\CompleteDeploymentJob' => [
         ['name' => 'deployment', 'type' => 'App\\Models\\Deployment', 'optional' => false, 'promoted' => true, 'variadic' => false],
@@ -166,7 +166,7 @@ return [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'targetNodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'online', 'type' => 'bool', 'optional' => false, 'promoted' => true, 'variadic' => false],
-        ['name' => 'storageMap', 'type' => 'array', 'optional' => true, 'promoted' => true, 'variadic' => false],
+        ['name' => 'storageMap', 'type' => 'array', 'optional' => true, 'promoted' => false, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\MonitorBackupJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
