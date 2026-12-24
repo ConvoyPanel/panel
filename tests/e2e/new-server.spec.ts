@@ -142,14 +142,16 @@ test('a node’s tags make way for its name', async ({ page }) => {
     const row = page.getByRole('option').filter({ hasText: 'rack-14-b' })
     const name = row.getByText('us-southeast-datacenter-2-rack-14-b')
     await expect(name).toBeVisible()
-    // Neither cut short nor pushed out of the list.
-    expect(
-        await name.evaluate(
-            element =>
-                element.scrollHeight <= element.clientHeight + 1 &&
-                element.scrollWidth <= element.clientWidth + 1
+    // Neither cut short nor pushed out of the list, once it is laid out.
+    await expect
+        .poll(() =>
+            name.evaluate(
+                element =>
+                    element.scrollHeight <= element.clientHeight + 1 &&
+                    element.scrollWidth <= element.clientWidth + 1
+            )
         )
-    ).toBe(true)
+        .toBe(true)
     await expect(row.getByText(/^\+\d$/)).toBeVisible()
     const right = (await row.boundingBox())!
     expect(right.x + right.width).toBeLessThanOrEqual(390)
