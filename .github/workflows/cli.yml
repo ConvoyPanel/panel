@@ -63,3 +63,8 @@ jobs:
       # fills up.
       - name: Redis on a full disk
         run: tests/cli/redis.sh
+
+      # What a missing file gets, what the access log keeps, and which
+      # certificate is served, in the image's own web server.
+      - name: Web server
+        run: tests/cli/web-server.sh

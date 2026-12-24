@@ -23,7 +23,7 @@ threads=$(( (${memory:-2048} - 2048) / 128 ))
 [ "$threads" -le 32 ] || threads=32
 if [ "$threads" -gt $(( cores * 2 )) ]; then
     echo "max_threads $threads"
-fi > /tmp/convoy-threads.caddyfile || exit 1
+fi > "${CONVOY_RUNTIME_DIR:-/tmp}/convoy-threads.caddyfile" || exit 1
 
 ##########################################################################
 # HTTP/3
@@ -40,6 +40,6 @@ if [ -n "$port" ]; then
     echo "header Alt-Svc \"h3=\\\":$port\\\"; ma=2592000\""
 else
     echo "header -Alt-Svc"
-fi > /tmp/convoy-server.caddyfile || exit 1
+fi > "${CONVOY_RUNTIME_DIR:-/tmp}/convoy-server.caddyfile" || exit 1
 
 exit 0

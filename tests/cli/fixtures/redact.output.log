@@ -27,3 +27,6 @@ PVEAPIToken=root@pam!convoy=[redacted] next
 > X-XSRF-TOKEN: [redacted]
 {"cookie_value":"[redacted]","nested":"{\"v\":\"[redacted]\"}"}
 [2026-11-13 05:02:30] production.WARNING: upstream refused {"authorization":"Digest [redacted]","status":401}
+2026/11/19 17:48:09.001	INFO	http.log.access.log1	handled request	{"request": {"method": "GET", "host": "panel.example.com", "uri": "/auth/reset-password/[redacted]?email=admin%40example.com"}, "status": 200}
+GET /auth/invite/[redacted] HTTP/1.1 and https:\/\/panel.example.com\/auth\/invite\/[redacted] in an exception
+GET /auth/callback/github?code=[redacted]&state=[redacted]&page=1 HTTP/1.1

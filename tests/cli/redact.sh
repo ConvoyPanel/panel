@@ -115,6 +115,25 @@ fi
 env_get "$fixtures/redact.env" NOT_THERE >/dev/null && fail "env_get: missing key reported as present"
 pass "dotenv parsing"
 
+# ---- logs over the cap (SUPPORT_LOG_CAP)
+request() { printf '2026-11-19T17:48:%02dZ handled request {"request": {"uri": "/%s"}, "status": %s}\n' "$1" "$2" "$3"; }
+{
+    printf '2026-11-19T17:48:00Z production.ERROR: the first error\n'
+    for i in 1 2 3 4 5; do request "$i" page 200; done
+    request 6 broken 500
+} > "$out/web.log"
+SUPPORT_SKIPPED=()
+SUPPORT_LOG_CAP=100000 cap_file "$out/web.log" logs/web.log
+[[ "$(wc -l < "$out/web.log")" == 7 && ${#SUPPORT_SKIPPED[@]} == 0 ]] || fail "cap_file: changed a log that fits"
+SUPPORT_LOG_CAP=250 cap_file "$out/web.log" logs/web.log
+[[ "$(wc -l < "$out/web.log")" == 2 ]] || fail "cap_file: didn't leave out only the requests that succeeded"
+grep -q 'the first error' "$out/web.log" || fail "cap_file: lost the oldest error while there were requests to leave out"
+[[ "${SUPPORT_SKIPPED[*]}" == *"requests that succeeded were left out"* ]] || fail "cap_file: the manifest doesn't say so"
+SUPPORT_LOG_CAP=100 cap_file "$out/web.log" logs/web.log
+[[ "$(cat "$out/web.log")" == *broken* && "$(wc -l < "$out/web.log")" == 1 ]] || fail "cap_file: didn't keep the end of a log that's all errors"
+[[ "${SUPPORT_SKIPPED[*]}" == *"which start at 2026-11-19T17:48:06"* ]] || fail "cap_file: the manifest doesn't say where the log starts"
+pass "logs over the cap"
+
 if (( failures )); then
     printf '\n%d failure(s)\n' "$failures" >&2
     exit 1
