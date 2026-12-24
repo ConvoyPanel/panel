@@ -413,19 +413,13 @@ const Install = () => {
                 </CardTitle>
             </CardHeader>
             <CardContent className={'flex flex-col gap-4'}>
-                <div className={'flex flex-col gap-2'}>
+                <ImagePicker />
+                {builds && (
                     <CheckboxForm
-                        name={'deferredOsSelection'}
-                        label={t`Let the owner choose the OS`}
+                        name={'shouldStartOnCompletion'}
+                        label={t`Start once the install finishes`}
                     />
-                    {builds && (
-                        <CheckboxForm
-                            name={'shouldStartOnCompletion'}
-                            label={t`Start once the install finishes`}
-                        />
-                    )}
-                </div>
-                {builds && <ImagePicker />}
+                )}
             </CardContent>
         </Card>
     )
@@ -434,23 +428,28 @@ const Install = () => {
 interface Props {
     /** The preset being changed; none for a new one. */
     preset?: ServerPreset
+    /** The preset a new one starts from. */
+    copyOf?: ServerPreset
 }
 
 /** New preset and editing one: every setting the New server form can take from a preset. */
-const PresetEditor = ({ preset }: Props) => {
+const PresetEditor = ({ preset, copyOf }: Props) => {
     const { t } = useLingui()
     const navigate = useNavigate()
     const mutate = useQueryMutator<ServerPreset[]>(
         serverPresetQueries.list().queryKey
     )
+    const source =
+        preset ??
+        (copyOf ? { ...copyOf, name: t`Copy of ${copyOf.name}` } : null)
     const form = useForm<PresetEditorValues>({
         resolver: zodResolver(presetEditorSchema) as never,
-        defaultValues: presetFormValues(preset ?? null),
+        defaultValues: presetFormValues(source),
     })
 
     useEffect(() => {
-        form.reset(presetFormValues(preset ?? null))
-    }, [form, preset])
+        form.reset(presetFormValues(source))
+    }, [form, preset, copyOf])
     useUnsavedChanges(form.formState.isDirty)
 
     const submit = async (values: PresetEditorValues) => {
