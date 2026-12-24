@@ -39,8 +39,8 @@ export const failureReason = (backup: Backup) => {
 /**
  * Where a backup stands, from its error code and completion time: a failure
  * is a pill with its reason, a backup still being written a blue dot and
- * its percent once vzdump reports one, a finished one a quiet Ready
- * (Backups board).
+ * its percent once vzdump reports one, a finished one a quiet Ready, or the
+ * node it is on when the server moved away from it (Backups board).
  */
 const BackupStatus = ({
     backup,
@@ -114,6 +114,24 @@ const BackupStatus = ({
                 title={t`Its file was deleted outside Convoy.`}
             >
                 <Trans>Missing</Trans>
+            </StatusDot>
+        )
+    }
+
+    if (backup.leftOnNode !== null) {
+        const node = backup.leftOnNode
+
+        return (
+            <StatusDot
+                tone='neutral'
+                className='text-muted-foreground min-w-0'
+                title={t`It stayed on ${node} when the server moved, so it can't be restored. It can be deleted.`}
+            >
+                <span className='truncate'>
+                    <Trans>
+                        On <bdi>{node}</bdi>
+                    </Trans>
+                </span>
             </StatusDot>
         )
     }

@@ -12,9 +12,10 @@ import {
 import { describeMigrationBlock } from '@/features/servers/flag-copy.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
-import { msg, t } from '@lingui/core/macro'
+import { msg, plural, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconArrowRight,
@@ -39,6 +40,7 @@ import {
     FieldLabel,
     FieldTitle,
 } from '@/components/ui/Field'
+import { NoticeLine } from '@/components/ui/Notice'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/RadioGroup'
 import {
     ResponsiveDialog,
@@ -176,6 +178,16 @@ const NodeChoice = ({
             </Field>
         </FieldLabel>
     )
+}
+
+/** The backups the picked node can't read, such as those on a disk of this one. */
+const backupsLeftBehind = (count: number, nodeName: string) => {
+    const node = isolate(nodeName)
+
+    return plural(count, {
+        one: `# backup stays on ${node}. It can't be restored after the move, only deleted.`,
+        other: `# backups stay on ${node}. They can't be restored after the move, only deleted.`,
+    })
 }
 
 /**
@@ -390,6 +402,18 @@ const MigrateServerModal = ({ server }: Props) => {
                             ))}
                         </RadioGroup>
                     )}
+
+                    {plan &&
+                        candidate &&
+                        candidate.disposition !== 'blocked' &&
+                        candidate.backupsLeftBehind > 0 && (
+                            <NoticeLine>
+                                {backupsLeftBehind(
+                                    candidate.backupsLeftBehind,
+                                    plan.sourceNodeName
+                                )}
+                            </NoticeLine>
+                        )}
 
                     {candidate &&
                         candidate.disposition !== 'blocked' &&

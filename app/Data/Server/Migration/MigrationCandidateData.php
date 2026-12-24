@@ -41,5 +41,7 @@ class MigrationCandidateData extends Data
          * because a new address only reaches the guest through a reboot.
          */
         public readonly bool $canMigrateOnline,
+        /** How many of the server's backups the node can't read. They stay where they are and can't be restored there. */
+        public int $backupsLeftBehind = 0,
     ) {}
 }

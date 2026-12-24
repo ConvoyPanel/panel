@@ -34,7 +34,7 @@ class BackupController
 
     public function index(Request $request, Server $server)
     {
-        $backups = QueryBuilder::for(Backup::query()->with(['schedule:id,name', 'policy:id,name']))
+        $backups = QueryBuilder::for(Backup::query()->with(['schedule:id,name', 'policy:id,name', 'storage.nodes', 'node']))
             ->where('backups.server_id', $server->id)
             ->allowedFilters(['name'])
             ->defaultSort('-created_at')
@@ -50,6 +50,9 @@ class BackupController
                 SortsByExpression::named('createdAt', 'backups.created_at'),
             ])
             ->paginate(PerPage::from($request, 20, 50));
+
+        // One server and node, so that whether the node can read each backup is asked once.
+        $backups->getCollection()->each->setRelation('server', $server);
 
         // Both quota figures span every non-failed backup, not just the current
         // page, so they are aggregated separately from the paginator.

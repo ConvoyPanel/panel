@@ -218,6 +218,7 @@ final class ReferenceCatalog
         'ServerData.image' => 'The image it was last installed from. Null when Convoy doesn\'t know, as for an imported server.',
         'BackupEloquentData.size' => 'Bytes. On a Proxmox Backup Server, the full size of the server\'s disks.',
         'BackupEloquentData.addedSize' => 'Bytes the backup added to a Proxmox Backup Server, which count toward the limit instead of `size`. Null when Convoy doesn\'t know.',
+        'BackupEloquentData.leftOnNode' => 'The node the backup stayed on when the server moved. It can\'t be restored from there, only deleted. Null for any other backup.',
         'ServerStateData.cpuUsed' => 'The part of the server\'s CPU in use, from 0 to 1.',
         'ServerStateData.memoryTotal' => 'Bytes.',
         'ServerStateData.memoryUsed' => 'Bytes.',

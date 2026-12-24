@@ -98,6 +98,11 @@ export interface Backup {
     progress: number | null
     /** Its file was deleted outside Convoy, so it can't be restored. */
     isMissing: boolean
+    /**
+     * The node it stayed on when the server moved. It can't be restored from
+     * there, only deleted.
+     */
+    leftOnNode: string | null
     completedAt: Date | null
     createdAt: Date
 }

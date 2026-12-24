@@ -163,7 +163,7 @@ class StorageEloquentData extends Data
                     ->values()
                     ->all()
                 : [],
-            sameDatastoreOn: $storage->pbs_target === null
+            sameDatastoreOn: $storage->pve_type !== 'pbs' || $storage->remote_target === null
                 ? []
                 : $storage->nodesOnSameTarget()->pluck('display_name')->all(),
             retention: $storage->pve_retention,

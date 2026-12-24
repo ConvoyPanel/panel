@@ -13,6 +13,7 @@ use App\Enums\Server\MigrationTransport;
 use App\Exceptions\Service\Address\InsufficientAddressesException;
 use App\Models\Address;
 use App\Models\AddressBlockGroup;
+use App\Models\Backup;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -122,6 +123,8 @@ class ServerMigrationService
                 fn (Node $target) => $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor),
             ));
 
+        $this->countBackupsLeftBehind($server, $candidates, $clusterTargets->concat($anchorTargets)->keyBy('id'));
+
         return new MigrationPlanData(
             sourceNodeId: $source->id,
             sourceNodeName: $source->name,
@@ -131,6 +134,24 @@ class ServerMigrationService
             candidates: $candidates->all(),
             emptyReason: null,
         );
+    }
+
+    /**
+     * @param  Collection<int, MigrationCandidateData>  $candidates
+     * @param  Collection<int, Node>  $targets  by ID
+     */
+    private function countBackupsLeftBehind(Server $server, Collection $candidates, Collection $targets): void
+    {
+        $backups = $server->backups()->successful()->with('storage')->get()
+            ->filter(fn (Backup $backup) => $backup->isReadableOn($server->node));
+
+        foreach ($candidates as $candidate) {
+            $target = $targets->get($candidate->nodeId);
+
+            $candidate->backupsLeftBehind = $target === null
+                ? 0
+                : $backups->reject(fn (Backup $backup) => $backup->isReadableOn($target))->count();
+        }
     }
 
     /**

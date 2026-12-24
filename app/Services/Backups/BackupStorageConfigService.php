@@ -8,8 +8,8 @@ use App\Services\Proxmox\Node\ProxmoxStorageClient;
 use Illuminate\Http\Client\ConnectionException;
 
 /**
- * Records what a storage's definition in Proxmox means for the backups on it: which place on a
- * backup server it points to, and which backups Proxmox deletes by itself.
+ * Records what a storage's definition in Proxmox means for the backups on it: where on the
+ * network it points to, and which backups Proxmox deletes by itself.
  */
 class BackupStorageConfigService
 {
@@ -26,7 +26,7 @@ class BackupStorageConfigService
             }
 
             $storage->update([
-                'pbs_target' => $this->target($config),
+                'remote_target' => $this->target($config),
                 'pve_retention' => $this->retention($config),
             ]);
 
@@ -34,18 +34,29 @@ class BackupStorageConfigService
         }
     }
 
-    /** @param  array<string, mixed>  $config */
+    /**
+     * What tells two storages with the same backups. Null for one that isn't on the network, or of
+     * a type that this can't say it for.
+     *
+     * @param  array<string, mixed>  $config
+     */
     private function target(array $config): ?string
     {
-        if (($config['type'] ?? null) !== 'pbs' || ! isset($config['server'], $config['datastore'])) {
-            return null;
-        }
+        $server = strtolower((string) ($config['server'] ?? ''));
+        // Where Proxmox puts its folders, which can differ between two storages of one share.
+        $folders = [$config['subdir'] ?? null, $config['content-dirs'] ?? null];
 
-        return implode('/', array_filter([
-            strtolower((string) $config['server']).':'.($config['port'] ?? 8007),
-            $config['datastore'],
-            $config['namespace'] ?? null,
-        ]));
+        $path = match ($config['type'] ?? null) {
+            'pbs' => [$server.':'.($config['port'] ?? 8007), $config['datastore'] ?? null, $config['namespace'] ?? null],
+            'nfs' => ['nfs:', $server, $config['export'] ?? null, ...$folders],
+            'cifs' => ['cifs:', $server, $config['share'] ?? null, ...$folders],
+            default => [],
+        };
+
+        return $path === [] || $server === '' ? null : implode('/', array_filter(array_map(
+            fn (?string $part) => trim((string) $part, '/'),
+            $path,
+        )));
     }
 
     /** @param  array<string, mixed>  $config */

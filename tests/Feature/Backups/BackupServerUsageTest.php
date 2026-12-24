@@ -6,7 +6,7 @@ use App\Models\Storage;
 beforeEach(function () {
     [, , $server] = createServerModel();
     $this->server = $server;
-    $this->storage = Storage::factory()->create(['pve_type' => 'pbs', 'pbs_target' => 'pbs.example.com/backups/west']);
+    $this->storage = Storage::factory()->create(['pve_type' => 'pbs', 'remote_target' => 'pbs.example.com/backups/west']);
 });
 
 /** One of the server's backups, taken at the given hour. Sizes in GiB. */
@@ -78,13 +78,13 @@ it('hands on only to a backup of the same guest in the same place', function (ar
     expect($second->fresh()->added_size)->toBe(1024 ** 3);
 })->with([
     'another guest, before the server moved' => [fn () => ['file_name' => 'vm/101/2026-12-24T02:00:00Z']],
-    'another storage' => [fn () => ['storage_id' => Storage::factory()->create(['pve_type' => 'pbs', 'pbs_target' => 'pbs.example.com/backups/east'])->id]],
+    'another storage' => [fn () => ['storage_id' => Storage::factory()->create(['pve_type' => 'pbs', 'remote_target' => 'pbs.example.com/backups/east'])->id]],
     'one that failed' => [fn () => ['error_code' => 'other']],
 ]);
 
 it('finds the next one through another node with the same namespace', function () {
     $first = backupAt(1, 40, 12);
-    $elsewhere = Storage::factory()->create(['pve_type' => 'pbs', 'pbs_target' => $this->storage->pbs_target]);
+    $elsewhere = Storage::factory()->create(['pve_type' => 'pbs', 'remote_target' => $this->storage->remote_target]);
     $second = backupAt(2, 40, 1, ['storage_id' => $elsewhere->id]);
 
     $first->delete();

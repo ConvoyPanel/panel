@@ -36,6 +36,8 @@ class BackupEloquentData extends Data
         public ?int $progress,
         // Its archive was deleted outside Convoy, so it can't be restored.
         public bool $isMissing,
+        // The node it stayed on when the server moved. It can't be restored from there, only deleted.
+        public ?string $leftOnNode,
         public ?CarbonImmutable $completedAt,
         public CarbonImmutable $createdAt,
     ) {}
@@ -67,6 +69,7 @@ class BackupEloquentData extends Data
             addedSize: $backup->added_size,
             progress: $backup->progress,
             isMissing: $backup->missing_since !== null,
+            leftOnNode: $backup->leftOnNode()?->display_name,
             completedAt: $backup->completed_at
                 ? CarbonImmutable::parse($backup->completed_at)
                 : null,

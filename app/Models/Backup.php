@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
  * @property string $uuid
  * @property int $server_id
  * @property int $storage_id
+ * @property ?int $node_id The node it was made on
  * @property bool $is_locked
  * @property string $name
  * @property BackupTrigger $trigger
@@ -35,6 +36,7 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable $created_at
  * @property Server $server
  * @property Storage $storage
+ * @property ?Node $node
  * @property ?BackupSchedule $schedule
  * @property ?BackupPolicy $policy
  */
@@ -109,6 +111,14 @@ class Backup extends Model
     }
 
     /**
+     * @return BelongsTo<Node, $this>
+     */
+    public function node(): BelongsTo
+    {
+        return $this->belongsTo(Node::class);
+    }
+
+    /**
      * The client schedule that took it, while that schedule exists.
      *
      * @return BelongsTo<BackupSchedule, $this>
@@ -158,6 +168,30 @@ class Backup extends Model
             $query->whereNull('completed_at')
                 ->orWhere(fn (Builder $query) => $query->whereNull('error_code')->whereNull('missing_since'));
         });
+    }
+
+    /**
+     * Whether a node can read it, and so restore it: it is on a storage of the node, or on a share
+     * or backup server that the node uses too.
+     */
+    public function isReadableOn(Node $node): bool
+    {
+        if ($node->storages->contains($this->storage_id)) {
+            // Without being shared, a storage of a cluster is another disk on each node.
+            return $this->storage->is_pve_shared !== false || $this->node_id === null || $this->node_id === $node->id;
+        }
+
+        $target = $this->storage->remote_target;
+
+        return $target !== null && $node->storages->contains(
+            fn (Storage $storage) => $storage->remote_target === $target && $storage->stores_backups,
+        );
+    }
+
+    /** The node it stayed on when its server moved, if the server's node can't read it. */
+    public function leftOnNode(): ?Node
+    {
+        return $this->isReadableOn($this->server->node) ? null : $this->node ?? $this->storage->nodes->first();
     }
 
     /** What it counts toward the server's storage limit. Its full size, unless less is known. */
@@ -259,7 +293,7 @@ class Backup extends Model
             return null;
         }
 
-        $target = $this->storage->pbs_target;
+        $target = $this->storage->remote_target;
 
         return self::query()
             ->where('server_id', $this->server_id)
@@ -267,7 +301,7 @@ class Backup extends Model
                 ->where('storage_id', $this->storage_id)
                 ->when($target, fn (Builder $query) => $query->orWhereHas(
                     'storage',
-                    fn (Builder $storages) => $storages->where('pbs_target', $target),
+                    fn (Builder $storages) => $storages->where('remote_target', $target),
                 )))
             ->successful()
             ->where('file_name', 'like', "{$matches[0]}%")

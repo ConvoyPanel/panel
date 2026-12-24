@@ -113,8 +113,9 @@ class Storage extends Model
     {
         return Node::query()
             ->whereHas('storages', fn (Builder $storages) => $storages
-                ->whereNotNull('pbs_target')
-                ->where('pbs_target', $this->pbs_target)
+                ->where('pve_type', 'pbs')
+                ->whereNotNull('remote_target')
+                ->where('remote_target', $this->remote_target)
                 ->whereKeyNot($this->id))
             ->orderBy('display_name');
     }

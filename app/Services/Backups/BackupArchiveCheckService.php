@@ -39,7 +39,7 @@ class BackupArchiveCheckService
         $storage->backups()
             ->whereNull('error_code')
             ->whereNotNull('completed_at')
-            ->with('server')
+            ->with(['server', 'storage'])
             ->chunkById(500, function (Collection $backups) use ($listings, $located, $isComplete) {
                 /** @var Collection<int, Backup> $backups */
                 foreach ($backups as $backup) {
@@ -64,6 +64,8 @@ class BackupArchiveCheckService
                 // Unknown until now for one that was only just identified.
                 'size' => $backup->size ?: $location->archive->size,
                 'missing_since' => null,
+                // A server moved within its cluster, before this was recorded.
+                ...($backup->storage->is_pve_shared === false ? ['node_id' => $location->node->id] : []),
             ]);
 
             // Locked before the panel protected archives, or while Proxmox didn't answer.

@@ -30,7 +30,8 @@ import { toast } from '@/components/ui/Toast'
 const isFinished = (backup: Backup) =>
     backup.errorCode === null && backup.completedAt !== null
 
-const isRestorable = (backup: Backup) => isFinished(backup) && !backup.isMissing
+const isRestorable = (backup: Backup) =>
+    isFinished(backup) && !backup.isMissing && backup.leftOnNode === null
 
 /** How long a shutdown gets before the restore is given up. */
 const SHUTDOWN_LIMIT_MS = 5 * 60_000
@@ -249,8 +250,9 @@ const useBackupActions = () => {
         <>
             {canRestore && (
                 <DropdownMenuItem
-                    // A failed or missing backup has nothing to restore, and
-                    // one still being written isn't whole yet.
+                    // A failed or missing backup has nothing to restore, one
+                    // still being written isn't whole yet, and one that stayed
+                    // on another node can't be read from here.
                     disabled={!isRestorable(backup)}
                     onClick={() => confirmRestore(backup)}
                 >
