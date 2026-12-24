@@ -42,6 +42,8 @@ class DeploymentData extends Data
         public Lazy|DataCollection $steps,
         /** What a failed install was started with, for someone who may start it again. */
         public ?InstallSettingsData $settings = null,
+        /** What a restore restored. */
+        public ?string $backupName = null,
     ) {}
 
     public static function fromModel(Deployment $deployment): self
@@ -78,6 +80,7 @@ class DeploymentData extends Data
             settings: $deployment->status === DeploymentStatus::FAILED && self::viewerCanInstall($deployment)
                 ? InstallSettingsData::fromDeployment($deployment)
                 : null,
+            backupName: $deployment->context['backup']['name'] ?? null,
         );
     }
 

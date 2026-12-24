@@ -240,11 +240,18 @@ export const createBackup = async (
 export const restoreBackup = async (
     serverUuid: string,
     backupUuid: string,
-    { confirmGuest = false }: { confirmGuest?: boolean } = {}
+    {
+        confirmGuest = false,
+        shutDown = false,
+    }: {
+        confirmGuest?: boolean
+        /** Shut a running server down first, and start it again afterwards. */
+        shutDown?: boolean
+    } = {}
 ): Promise<void> => {
     await apiFetch(
         BackupController.restore({ server: serverUuid, backup: backupUuid }),
-        { body: confirmGuest ? { confirm_guest: true } : undefined }
+        { body: { confirm_guest: confirmGuest, shut_down: shutDown } }
     )
 }
 

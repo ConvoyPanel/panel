@@ -68,6 +68,8 @@ export interface Deployment {
     steps: DeploymentStep[]
     /** What a failed install was started with, for someone who may start it again. */
     settings: App.Data.Server.Deployments.InstallSettingsData | null
+    /** What a restore restored. */
+    backupName: string | null
 }
 
 export interface Backup {

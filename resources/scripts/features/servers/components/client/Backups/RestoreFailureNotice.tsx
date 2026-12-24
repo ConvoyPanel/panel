@@ -24,6 +24,7 @@ const RestoreFailureNotice = () => {
         return null
     }
 
+    const { backupName } = deployment
     const step = deployment.steps.find(
         step => step.status === DeploymentStatus.Failed
     )
@@ -33,6 +34,8 @@ const RestoreFailureNotice = () => {
             <AlertTitle>
                 {step?.name === 'apply-settings' ? (
                     <Trans>Restore not finished</Trans>
+                ) : backupName ? (
+                    <Trans>Couldn't restore {backupName}</Trans>
                 ) : (
                     <Trans>Restore failed</Trans>
                 )}

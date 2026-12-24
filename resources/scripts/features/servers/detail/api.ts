@@ -209,6 +209,7 @@ export const rawDataToDeployment = (
         image: imageData ? (imageData as ImageDefinition) : undefined,
         steps,
         settings: data.settings ?? null,
+        backupName: data.backupName ?? null,
     }
 }
 

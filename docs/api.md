@@ -260,6 +260,10 @@ A create returns once the server is saved. The OS installs in the background. To
 `status` starts as `pending` or `running` and ends as `completed` or `failed`. It answers 204 with no body when nothing
 was ever installed, such as on a server that waits for its owner to choose an image.
 
+A restore names its backup in `backupName`. One asked for with `shut_down` also shuts the server down and starts it
+again. If the server doesn't shut down within five minutes, the restore fails with `still_running` and nothing is
+changed. If only the start at the end fails, the restore is `completed` and its `start-vm` step `failed`.
+
 The server's own `lifecycle` says whether it can be used:
 
 | `lifecycle` | |

@@ -1,16 +1,28 @@
 <?php
 
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Network\AddressState;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Enums\Server\ServerPermission;
+use App\Exceptions\Http\Server\GuestIdentityException;
+use App\Exceptions\Service\Backup\BackupArchiveMissingException;
+use App\Exceptions\Service\Server\ServerStillRunningException;
 use App\Jobs\Server\ApplyRestoredSettingsJob;
+use App\Jobs\Server\CompleteDeploymentJob;
 use App\Jobs\Server\MonitorBackupRestorationJob;
+use App\Jobs\Server\SendPowerCommandJob;
+use App\Jobs\Server\ShutDownForRestoreJob;
 use App\Models\Address;
+use App\Models\AuditLog;
 use App\Models\Backup;
+use App\Models\DeploymentStep;
 use App\Models\NetworkInterface;
 use App\Models\Server;
 use App\Models\ServerDisk;
+use App\Services\Proxmox\Server\ProxmoxPowerClient;
+use App\Services\Servers\Power\ServerPowerLockService;
 use App\Support\Backups\BackupContents;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -68,10 +80,10 @@ function secondaryDisk(Server $server, string $slot, int $gib, mixed $createdAt)
     return $disk;
 }
 
-function requestRestore()
+function requestRestore(array $payload = [])
 {
     return test()->actingAs(test()->user)
-        ->postJson('/api/client/servers/'.test()->server->uuid.'/backups/'.test()->backup->uuid.'/restore');
+        ->postJson('/api/client/servers/'.test()->server->uuid.'/backups/'.test()->backup->uuid.'/restore', $payload);
 }
 
 /** Asks for the restore and runs the jobs behind it to the end. */
@@ -107,7 +119,7 @@ describe('disks', function () {
             ->and($this->server->lifecycle)->toBe(ServerLifecycle::READY)
             ->and($this->server->deployments()->sole())
             ->status->toBe(DeploymentStatus::COMPLETED)
-            ->context->toBeNull();
+            ->context->toBe(['backup' => ['id' => $this->backup->id, 'name' => $this->backup->name]]);
     });
 
     it('moves a newer disk to the next slot when the backup has another one in its slot', function () {
@@ -470,6 +482,151 @@ describe('a server whose VM is gone', function () {
 
         expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
             ->and($this->server->deployments()->count())->toBe(0);
+    });
+});
+
+describe('a running server', function () {
+    beforeEach(function () {
+        $this->guest = (new FakeGuest(
+            config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
+            backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
+        ))->fake();
+        $this->guest->isRunning = true;
+
+        $this->run = function (string $class) {
+            $job = Queue::pushed($class)->last()->withFakeQueueInteractions();
+            app()->call([$job, 'handle']);
+
+            return $job;
+        };
+        $this->powerCalls = fn () => array_values(array_filter($this->guest->calls, fn (string $call) => str_contains($call, 'status/')));
+        $this->steps = fn () => $this->server->deployments()->sole()->steps()->orderBy('sequence')->get()
+            ->map(fn (DeploymentStep $step) => [$step->name, $step->status->value])->all();
+    });
+
+    it('has to be shut down first', function () {
+        requestRestore()->assertBadRequest()->assertJsonPath('code', 'server_not_stopped');
+        requestRestore(['shut_down' => false])->assertBadRequest();
+
+        expect(($this->powerCalls)())->toBe([]);
+    });
+
+    it('shuts down, is restored and starts again', function () {
+        $this->guest->shutsDown = false;
+
+        requestRestore(['shut_down' => true])->assertNoContent();
+
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
+            ->and(($this->steps)())->toBe([
+                ['shut-down-vm', 'running'], ['restore-backup', 'pending'], ['apply-settings', 'pending'], ['start-vm', 'pending'],
+            ]);
+
+        // Still shutting down.
+        ($this->run)(ShutDownForRestoreJob::class)->assertReleased(3);
+        Queue::assertNotPushed(MonitorBackupRestorationJob::class);
+
+        $this->guest->isRunning = false;
+        ($this->run)(ShutDownForRestoreJob::class)->assertNotReleased();
+        ($this->run)(MonitorBackupRestorationJob::class);
+        ($this->run)(ApplyRestoredSettingsJob::class);
+
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP);
+
+        ($this->run)(SendPowerCommandJob::class);
+        app()->call([new CompleteDeploymentJob($this->server->deployments()->sole()), 'handle']);
+
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and(($this->powerCalls)())->toBe(['POST status/shutdown', 'POST status/start'])
+            ->and(array_column(($this->steps)(), 1))->each->toBe('completed');
+
+        $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+            ->assertJsonPath('data.status', 'completed')
+            ->assertJsonPath('data.backupName', $this->backup->name)
+            ->assertJsonPath('data.shouldStartOnCompletion', true);
+    });
+
+    it('restores only once when the job runs twice', function () {
+        requestRestore(['shut_down' => true])->assertNoContent();
+        ($this->run)(ShutDownForRestoreJob::class);
+        ($this->run)(ShutDownForRestoreJob::class);
+
+        expect(array_filter($this->guest->calls, fn (string $call) => str_ends_with($call, '/qemu')))->toHaveCount(1);
+    });
+
+    it('is not restored when it does not shut down in time', function () {
+        $this->guest->shutsDown = false;
+        requestRestore(['shut_down' => true])->assertNoContent();
+
+        $this->travel(ServerPowerLockService::TTL_SECONDS + ProxmoxPowerClient::SHUTDOWN_TIMEOUT + 1)->seconds();
+        $job = ($this->run)(ShutDownForRestoreJob::class)->assertFailedWith(ServerStillRunningException::class);
+        $job->failed($job->job->failedWith);
+
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and(($this->steps)())->toBe([['shut-down-vm', 'failed']])
+            ->and(($this->powerCalls)())->toBe(['POST status/shutdown'])
+            ->and(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_RESTORE_FAILED)->sole()->properties->all())
+            ->toBe(['backup' => $this->backup->name, 'error_code' => 'still_running']);
+
+        $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+            ->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.steps.data.0.errorReason', "The server didn't shut down within 5 minutes. Nothing was restored.");
+
+        Queue::assertNotPushed(MonitorBackupRestorationJob::class);
+    });
+
+    it('starts again when the backup is gone by the time it is off', function () {
+        requestRestore(['shut_down' => true])->assertNoContent();
+        $this->backup->delete();
+
+        $job = ($this->run)(ShutDownForRestoreJob::class)->assertFailedWith(BackupArchiveMissingException::class);
+        $job->failed($job->job->failedWith);
+
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and($this->guest->isRunning)->toBeTrue()
+            ->and(($this->steps)())->toBe([['shut-down-vm', 'completed'], ['restore-backup', 'failed']]);
+
+        $reason = $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")->json('data.steps.data.1.errorReason');
+        expect($reason)->toEndWith('Nothing was restored.');
+    });
+
+    it('starts again when Proxmox refuses the restore', function () {
+        requestRestore(['shut_down' => true])->assertNoContent();
+        $this->guest->restoreExit = "can't lock file '/var/lock/qemu-server/lock-100.conf' - got timeout";
+        ($this->run)(ShutDownForRestoreJob::class);
+        ($this->run)(MonitorBackupRestorationJob::class);
+
+        expect($this->guest->isRunning)->toBeTrue()
+            ->and(($this->steps)())->toBe([['shut-down-vm', 'completed'], ['restore-backup', 'failed']]);
+    });
+
+    it('is not touched when another VM took its place while it shut down', function () {
+        requestRestore(['shut_down' => true])->assertNoContent();
+        $this->guest->config['smbios1'] = 'uuid=99999999-4b5e-48b5-bc59-83a7ce139fbd';
+
+        $job = ($this->run)(ShutDownForRestoreJob::class)->assertFailedWith(GuestIdentityException::class);
+        $job->failed($job->job->failedWith);
+
+        expect(($this->powerCalls)())->toBe(['POST status/shutdown'])
+            ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
+    });
+
+    it('can be forced off while it shuts down, but not started', function () {
+        $this->guest->shutsDown = false;
+        requestRestore(['shut_down' => true])->assertNoContent();
+        $url = "/api/client/servers/{$this->server->uuid}/power";
+
+        $this->postJson($url, ['command' => 'start'])->assertConflict()->assertJsonPath('code', 'server_restoring');
+        $this->postJson($url, ['command' => 'kill'])->assertNoContent();
+
+        ($this->run)(ShutDownForRestoreJob::class)->assertNotReleased();
+        Queue::assertPushed(MonitorBackupRestorationJob::class);
+    });
+
+    it('needs the permission to stop it', function () {
+        $this->user = subuser($this->server, [ServerPermission::BACKUP_READ, ServerPermission::BACKUP_RESTORE]);
+
+        requestRestore(['shut_down' => true])->assertForbidden();
+        requestRestore()->assertBadRequest();
     });
 });
 

@@ -1,6 +1,8 @@
 import { imageLabel as labelImage } from '@/features/images/label.ts'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
+import usePowerActions from '@/features/servers/components/power/use-power-actions.ts'
 import {
+    sendPowerCommand,
     serverQueries,
     useImageGroups,
     useServer,
@@ -27,6 +29,7 @@ import { pollUntilNotFound } from '@/lib/query-client.ts'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardAction,
@@ -45,6 +48,10 @@ import DeploymentStepRow, {
 } from './DeploymentStepRow.tsx'
 import RetryInstallation from './RetryInstallation.tsx'
 import StepFailure from './StepFailure.tsx'
+import announceRestore from './announce-restore.ts'
+
+/** Seconds a shutdown may take before it can be cut short. */
+const LONG_WAIT_SECONDS = 30
 
 interface InstallingServerProps {
     server?: Server
@@ -132,6 +139,13 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
     useEffect(() => {
         if (!isFinished || !server?.uuid) return
 
+        if (
+            deployment.type === DeploymentType.Restore &&
+            deployment.status === DeploymentStatus.Completed
+        ) {
+            announceRestore(server.name, deployment)
+        }
+
         void Promise.allSettled([
             queryClient.prefetchQuery(serverQueries.state(server.uuid)),
             queryClient.prefetchQuery(serverQueries.addresses(server.uuid)),
@@ -168,6 +182,21 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         return () => clearInterval(interval)
     }, [!runningStep])
 
+    // Once it's off, by itself or by force, the restore goes on.
+    const canForceOff =
+        runningStep?.name === 'shut-down-vm' &&
+        !!runningStep.startedAt &&
+        now.getTime() - runningStep.startedAt.getTime() >
+            LONG_WAIT_SECONDS * 1000 &&
+        server?.permissions.includes('power.kill')
+    const sendPower = usePowerActions({
+        name: server?.name ?? '',
+        state: undefined,
+        send: async action => {
+            if (server) await sendPowerCommand(server.uuid, action)
+        },
+    })
+
     const canInstall = server?.permissions.includes('settings.reinstall')
     const isMigrating = server?.lifecycle === 'migrating'
     const isDeleting = server?.lifecycle === 'deleting'
@@ -183,6 +212,11 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
 
     const title = () => {
         if (isDeleting) return t`Deleting server`
+        if (isRestoring && deployment?.backupName) {
+            const backup = isolate(deployment.backupName)
+
+            return t`Restoring from ${backup}`
+        }
         if (isRestoring) return t`Restoring backup`
         if (isMigrating) return t`Moving server to another node`
         if (isFailed && deployment?.type === DeploymentType.Restore)
@@ -263,6 +297,8 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
 
             return t`${current} of ${total}`
         }
+        if (runningStep.name === 'shut-down-vm')
+            return t`It gets up to 5 minutes. Nothing is restored if it's still running then.`
         if (runningStep.startedAt) {
             const duration = formatStepDuration(runningStep.startedAt, now)
 
@@ -294,7 +330,9 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                     {started && (
                         <CardAction
                             className={
-                                'text-hint text-muted-foreground tabular-nums'
+                                // Under the title on a phone, where the two
+                                // don't fit next to each other.
+                                'text-hint text-muted-foreground tabular-nums max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-2 max-sm:my-0 max-sm:justify-self-start'
                             }
                         >
                             <Trans>Started {started}</Trans>
@@ -387,7 +425,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
 
                                 <div
                                     className={
-                                        'text-muted-foreground flex justify-between gap-4 text-sm tabular-nums'
+                                        'text-muted-foreground flex flex-wrap justify-between gap-x-4 text-sm tabular-nums'
                                     }
                                 >
                                     <span>{headlineDetail()}</span>
@@ -407,6 +445,16 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                         </span>
                                     )}
                                 </div>
+                                {canForceOff && (
+                                    <Button
+                                        variant={'outline'}
+                                        size={'sm'}
+                                        className={'self-start'}
+                                        onClick={() => sendPower('kill')}
+                                    >
+                                        <Trans>Force off</Trans>
+                                    </Button>
+                                )}
                             </div>
 
                             <details

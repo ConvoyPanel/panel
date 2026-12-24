@@ -39,7 +39,7 @@ final class AddedSize
             $transferred === null ? null : $transferred[1] - ($zero[0] ?? 0),
         ], fn (?int $bound) => $bound !== null);
 
-        return $bounds === [] ? null : max(0, min($size, ...$bounds));
+        return $bounds === [] ? null : max(0, min([$size, ...$bounds]));
     }
 
     /**

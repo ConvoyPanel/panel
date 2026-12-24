@@ -13,6 +13,7 @@ use App\Facades\Audit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Nodes\Storages\StorageRequest;
 use App\Http\Requests\Admin\Nodes\Storages\UpdateBackupOrderRequest;
+use App\Models\Backup;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
@@ -256,9 +257,9 @@ class StorageController extends Controller
         }
 
         // Another node still has it, so its backups stay.
-        $backups = $detachedOnly ? 0 : $storage->backups()->successful()->count();
+        $backups = $detachedOnly ? 0 : Backup::query()->where('storage_id', $storage->id)->successful()->count();
 
-        if (! $detachedOnly && $storage->backups()->running()->exists()) {
+        if (! $detachedOnly && Backup::query()->where('storage_id', $storage->id)->running()->exists()) {
             throw RefusedException::conflict('backup_in_progress', __('A backup to this storage is running. Wait for it to finish or fail.'));
         }
 

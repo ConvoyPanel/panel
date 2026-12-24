@@ -52,7 +52,9 @@ class BackupController
             ->paginate(PerPage::from($request, 20, 50));
 
         // One server and node, so that whether the node can read each backup is asked once.
-        $backups->getCollection()->each->setRelation('server', $server);
+        foreach ($backups->items() as $backup) {
+            $backup->setRelation('server', $server);
+        }
 
         // Both quota figures span every non-failed backup, not just the current
         // page, so they are aggregated separately from the paginator.
@@ -100,7 +102,13 @@ class BackupController
     {
         $isConfirmed = $request->canConfirmGuest() && $request->boolean('confirm_guest');
 
-        $this->restoreFromBackupService->handle($server, $backup, $request->canConfirmGuest(), $isConfirmed);
+        $this->restoreFromBackupService->handle(
+            $server,
+            $backup,
+            canConfirm: $request->canConfirmGuest(),
+            isConfirmed: $isConfirmed,
+            shutsDown: $request->boolean('shut_down'),
+        );
 
         Audit::record(
             AuditEvent::SERVER_BACKUP_RESTORED,

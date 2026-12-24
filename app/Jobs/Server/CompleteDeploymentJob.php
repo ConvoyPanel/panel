@@ -10,6 +10,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\SkipIfBatchCancelled;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
 
 /**
  * The end of an install: the server is ready.
@@ -46,7 +47,7 @@ class CompleteDeploymentJob implements ShouldQueue
         }
 
         // Only a failed install is started again with the settings of this one.
-        $this->deployment->context = null;
+        $this->deployment->context = Arr::only($this->deployment->context ?? [], ['backup']) ?: null;
         $this->deployment->complete();
 
         // The guest's network card is made without its speed limit.

@@ -69,8 +69,12 @@ final class FailureReason
      * got as far as the disks says so, since the server may not be what it
      * was before or what the backup holds.
      */
-    public static function sentence(FailureCause $cause, string $step): string
+    public static function sentence(FailureCause $cause, string $step, bool $hasStarted = true): string
     {
+        if ($step === 'shut-down-vm' || ($step === 'restore-backup' && ! $hasStarted)) {
+            return __(':cause Nothing was restored.', ['cause' => $cause->summary()]);
+        }
+
         if ($step === 'apply-settings') {
             return __(":cause The backup was restored, but the server's plan, network and firewall settings weren't applied, so it can't be started yet. An administrator can apply them again.", ['cause' => $cause->summary()]);
         }

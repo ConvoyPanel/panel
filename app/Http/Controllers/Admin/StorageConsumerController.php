@@ -26,8 +26,8 @@ class StorageConsumerController extends Controller
         return new StorageConsumersData(
             servers: $this->servers($storage),
             backups: $this->backups($storage),
-            restorableBackups: $storage->backups()->successful()->count(),
-            restorableBackupServers: $storage->backups()->successful()->distinct()->count('server_id'),
+            restorableBackups: Backup::query()->where('storage_id', $storage->id)->successful()->count(),
+            restorableBackupServers: Backup::query()->where('storage_id', $storage->id)->successful()->distinct()->count('server_id'),
         );
     }
 

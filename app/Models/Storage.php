@@ -296,7 +296,7 @@ class Storage extends Model
      * Helper method to get usage value, checking for pre-loaded sums first.
      *
      * @param  string  $relationshipName  The name of the relationship method (e.g., 'servers').
-     * @param  string|Expression<string>  $sumColumn  The column to sum on the related table (e.g., 'disk').
+     * @param  string|Expression  $sumColumn  The column to sum on the related table (e.g., 'disk').
      * @param  string  $preloadedSumAttribute  The expected attribute name if loaded via withSum (e.g., 'servers_sum_disk').
      */
     private function getUsageAttributeValue(string $relationshipName, string|Expression $sumColumn, string $preloadedSumAttribute): int

@@ -80,7 +80,7 @@ final class ReferenceCatalog
         // Backups.
         'POST /servers/{server}/backups' => ['Take a backup', 'It runs in the background. The `server.backup.completed` and `server.backup.failed` webhooks say how it went.'],
         'PATCH /servers/{server}/backups/{backup}' => ['Lock or unlock a backup'],
-        'POST /servers/{server}/backups/{backup}/restore' => ['Restore a backup', 'Replaces the server\'s disks with the ones in the backup. A backup of a VM that Convoy doesn\'t know as the server\'s is refused with `backup_not_recognized`, and the message says whose it may be. Send `confirm_guest` once you know that it was the server\'s.'],
+        'POST /servers/{server}/backups/{backup}/restore' => ['Restore a backup', 'Replaces the server\'s disks with the ones in the backup. The server has to be off. Send `shut_down` to shut a running one down first and start it again afterwards. If it doesn\'t shut down within five minutes, nothing is restored. A backup of a VM that Convoy doesn\'t know as the server\'s is refused with `backup_not_recognized`, and the message says whose it may be. Send `confirm_guest` once you know that it was the server\'s.'],
         'POST /servers/{server}/backups/apply-settings' => ['Apply a restored server\'s settings again', 'For the size, network and firewall settings that failed to apply after a restore.'],
         'GET /servers/{server}/backup-schedules' => ['List a server\'s backup schedules', 'Its own schedules and the backup policies that cover it.'],
         'DELETE /servers/{server}/backup-schedules/{backupSchedule}' => ['Delete a backup schedule', 'The backups it took stay.'],
