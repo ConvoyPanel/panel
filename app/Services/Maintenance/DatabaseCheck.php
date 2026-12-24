@@ -36,16 +36,15 @@ class DatabaseCheck
         }
 
         // The settings' migrations live in a directory of their own, and register themselves.
-        $known = collect($this->migrator->getMigrationFiles([
+        $newest = collect($this->migrator->getMigrationFiles([
             database_path('migrations'),
             database_path('settings'),
             ...$this->migrator->paths(),
-        ]))->keys();
+        ]))->keys()->max();
 
         // By date: an older release's own migrations, like some of 5.x's, are gone from this one.
         return DB::table('migrations')->pluck('migration')
-            ->diff($known)
-            ->filter(fn (string $name) => $name > $known->max())
+            ->filter(fn (string $name) => $name > $newest)
             ->values();
     }
 
