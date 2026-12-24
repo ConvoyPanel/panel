@@ -6,6 +6,7 @@ import {
     useRelays,
 } from '@/features/anchors/api.ts'
 import EnrollmentPanel from '@/features/anchors/components/EnrollmentPanel.tsx'
+import InstallAnchorCard from '@/features/anchors/components/InstallAnchorCard.tsx'
 import { type Relay, relaySchema } from '@/features/anchors/types.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -143,6 +144,7 @@ const RelayInstall = ({ relayId }: { relayId: number }) => {
 
     return (
         <>
+            <InstallAnchorCard />
             {/* The panel is a tray's body: the command in the card, its
                 countdown in the footer. */}
             <Card>
@@ -189,7 +191,7 @@ const RelayDialog = ({ target, setTarget }: Props) => {
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         {target?.mode === 'install' ? (
-                            <Trans>Install command</Trans>
+                            <Trans>Install relay</Trans>
                         ) : editing ? (
                             <Trans>
                                 Edit <bdi>{name}</bdi>
@@ -200,7 +202,9 @@ const RelayDialog = ({ target, setTarget }: Props) => {
                     </ResponsiveDialogTitle>
                     {target?.mode === 'install' && (
                         <ResponsiveDialogDescription>
-                            <Trans>Run as root on the relay host.</Trans>
+                            <Trans>
+                                Run both as root on the relay host.
+                            </Trans>
                         </ResponsiveDialogDescription>
                     )}
                 </ResponsiveDialogHeader>
