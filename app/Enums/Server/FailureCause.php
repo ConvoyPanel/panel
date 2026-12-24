@@ -4,6 +4,7 @@ namespace App\Enums\Server;
 
 use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\GuestIdentityException;
+use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Service\Server\MigrationCanceledException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Exceptions\Service\Server\ServerStillRunningException;
@@ -81,6 +82,7 @@ enum FailureCause: string
             $exception instanceof GuestIdentityException && $exception->owner !== VmidOwner::NO_GUEST => self::GuestNotRecognized,
             $exception instanceof NoQuorumException => self::NoQuorum,
             $exception instanceof ServerStillRunningException => self::StillRunning,
+            $exception instanceof PowerActionRefusedException => $exception->cause,
             $exception instanceof ConnectionException => self::NodeUnreachable,
             $exception instanceof MigrationCanceledException => self::Canceled,
             $exception instanceof MigrationRefusedException => self::Refused,

@@ -8,12 +8,12 @@ use App\Support\FailureReason;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
- * Proxmox accepted a power command and its task failed right away. The command never reached
- * the guest, so the state the user is looking at won't change.
+ * Proxmox accepted a power command and its task failed, right away as a rule. The command did
+ * nothing to the guest, so the state the user is looking at won't change.
  */
 class PowerActionRefusedException extends ConflictHttpException implements HasCustomerMessage
 {
-    private readonly FailureCause $cause;
+    public readonly FailureCause $cause;
 
     public function __construct(string $reason)
     {

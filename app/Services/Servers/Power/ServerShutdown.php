@@ -5,6 +5,7 @@ namespace App\Services\Servers\Power;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
+use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\ServerStillRunningException;
 use App\Models\Server;
@@ -52,6 +53,7 @@ class ServerShutdown
      * Whether the guest is off. Asked every few seconds, by a job that releases itself.
      *
      * @throws ServerStillRunningException if it didn't shut down in time
+     * @throws PowerActionRefusedException if the shutdown failed before that
      * @throws RequestException
      * @throws ConnectionException
      */
@@ -64,7 +66,14 @@ class ServerShutdown
             return false;
         }
 
-        return $state->powerState === PowerState::STOPPED
-            ?: throw new ServerStillRunningException($this->lock->result($server)?->exitStatus);
+        if ($state->powerState === PowerState::STOPPED) {
+            return true;
+        }
+
+        $result = $this->lock->result($server);
+
+        throw $result !== null && ! $result->ok && ! $result->timedOut && $result->exitStatus !== null
+            ? new PowerActionRefusedException($result->exitStatus)
+            : new ServerStillRunningException;
     }
 }

@@ -69,6 +69,9 @@ class ServerPowerLockService
      */
     public const RESULT_TTL_SECONDS = 30;
 
+    /** A shutdown that ended at most this many seconds early used up its time: clocks are rounded. */
+    private const SHUTDOWN_MARGIN_SECONDS = 5;
+
     /** How long a guest that shut down for a restart has to come back. */
     private const START_AGAIN_SECONDS = 30;
 
@@ -478,7 +481,7 @@ class ServerPowerLockService
             requestedAt: $pending->requestedAt,
             ok: $ok,
             exitStatus: $isBack ? $exitStatus : null,
-            timedOut: ! $ok && $this->isShutdownTimeout($pending->command, $exitStatus),
+            timedOut: ! $this->succeeded($task) && $this->isShutdownTimeout($server, $pending, $task),
         );
 
         // Only a guest that Proxmox stopped waiting for is started later. After any
@@ -497,15 +500,40 @@ class ServerPowerLockService
     }
 
     /**
-     * Whether the guest was asked to shut down and took too long. Not when Proxmox couldn't get
-     * at the guest in time, for which it uses the same words.
+     * Whether a shutdown that failed did so because the guest took too long.
+     *
+     * It goes by the time the task took and not by what Proxmox says, which depends on how it asked
+     * the guest: "VM quit/powerdown failed - got timeout" after the power button, and only "VM
+     * quit/powerdown failed" with a guest agent, also when that failed at once.
      */
-    private function isShutdownTimeout(PowerCommand $command, ?string $exitStatus): bool
+    private function isShutdownTimeout(Server $server, PendingPowerActionData $pending, TaskData $task): bool
     {
-        return in_array($command, self::WAITING_COMMANDS, true)
-            && $exitStatus !== null
-            && str_contains($exitStatus, 'got timeout')
-            && FailureCause::classify($exitStatus) !== FailureCause::GuestLocked;
+        $timeIsUp = ProxmoxPowerClient::SHUTDOWN_TIMEOUT - self::SHUTDOWN_MARGIN_SECONDS;
+
+        if (! in_array($pending->command, self::WAITING_COMMANDS, true) || $pending->waitedSeconds < $timeIsUp) {
+            return false;
+        }
+
+        // Nobody may have looked until now at a task that failed minutes ago.
+        $seconds = $this->secondsTaken($server, $task);
+
+        return $seconds === null
+            ? ! is_string($task->exitStatus) || FailureCause::classify($task->exitStatus) !== FailureCause::GuestLocked
+            : $seconds >= $timeIsUp;
+    }
+
+    /** How long a task that has ended took. Only the list of tasks says when one ended. */
+    private function secondsTaken(Server $server, TaskData $task): ?int
+    {
+        $listed = rescue(
+            fn () => $this->activity->setServer($server)->getTasks(limitRows: 100, source: 'all')
+                ->first(fn (TaskData $other) => $other->uniqueProcessId === $task->uniqueProcessId),
+            report: false,
+        );
+
+        return $listed?->endTime === null
+            ? null
+            : (int) $listed->startTime->diffInSeconds($listed->endTime, absolute: true);
     }
 
     private function succeeded(TaskData $task): bool

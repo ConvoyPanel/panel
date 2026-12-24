@@ -53,6 +53,9 @@ class FakeGuest
     /** Whether the guest does what it's asked to when it is asked to shut down. */
     public bool $shutsDown = true;
 
+    /** What a shutdown that didn't work ended with, or null while it goes on. */
+    public ?string $shutdownExit = null;
+
     /** Whether Proxmox starts a restore though its answer never arrives. Null when it answers. */
     public ?bool $startsUnanswered = null;
 
@@ -139,7 +142,10 @@ class FakeGuest
             str_ends_with($path, '/vzdump/extractconfig') => $this->archivedConfig(),
             (bool) preg_match('#/tasks/[^/]+/status$#', $path) => taskStatusFixture(match (true) {
                 str_contains(rawurldecode($path), ':restore:') => ['exitstatus' => $this->restoreExit],
-                str_contains(rawurldecode($path), ':shutdown:') && $this->isRunning => ['status' => 'running', 'exitstatus' => null],
+                str_contains(rawurldecode($path), ':shutdown:') && $this->isRunning => [
+                    'status' => $this->shutdownExit === null ? 'running' : 'stopped',
+                    'exitstatus' => $this->shutdownExit,
+                ],
                 default => ['exitstatus' => 'OK'],
             })['data'],
             (bool) preg_match('#/tasks/[^/]+/log$#', $path) => [],

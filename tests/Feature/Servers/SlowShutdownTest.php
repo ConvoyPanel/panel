@@ -6,6 +6,7 @@ use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\ServerPermission;
+use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Service\Server\ServerStillRunningException;
 use App\Jobs\Server\FinishPowerActionJob;
 use App\Jobs\Server\StopVmJob;
@@ -19,7 +20,11 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 
+/** What a shutdown task ends with when its time is up, by how Proxmox asked the guest. */
 const SHUTDOWN_TIMED_OUT = 'VM quit/powerdown failed - got timeout';
+const AGENT_SHUTDOWN_TIMED_OUT = 'VM quit/powerdown failed';
+
+dataset('timeouts', ['the power button' => [SHUTDOWN_TIMED_OUT], 'the guest agent' => [AGENT_SHUTDOWN_TIMED_OUT]]);
 
 beforeEach(function () {
     Cache::flush();
@@ -33,6 +38,8 @@ beforeEach(function () {
     // The guest, and the task of the last power command, as Proxmox has them.
     $this->guest = ['status' => 'running', 'uptime' => 7200];
     $this->task = ['status' => 'running'];
+    // How long it took, or null when the node doesn't say.
+    $this->seconds = 303;
     $this->calls = [];
     $this->unreachable = false;
     $this->isLocked = false;
@@ -46,6 +53,12 @@ beforeEach(function () {
             'upid' => 'dummy-upid', 'node' => 'pve', 'pid' => 1, 'pstart' => 1, 'starttime' => 1700000000,
             'type' => 'qmreboot', 'id' => '100', 'user' => 'root@pam', ...$this->task,
         ]]),
+        '*/tasks?*' => fn () => $this->seconds === null
+            ? Http::response(['data' => null, 'message' => 'got timeout'], 500)
+            : Http::response(['data' => [
+                ['upid' => 'another-upid', 'node' => 'pve', 'starttime' => 1700000400, 'endtime' => 1700000401, 'type' => 'qmstart', 'id' => '100', 'user' => 'root@pam', 'status' => 'OK'],
+                ['upid' => 'dummy-upid', 'node' => 'pve', 'starttime' => 1700000000, 'endtime' => 1700000000 + $this->seconds, 'type' => 'qmreboot', 'id' => '100', 'user' => 'root@pam', 'status' => $this->task['exitstatus'] ?? ''],
+            ]]),
         '*/status/current' => fn () => Http::response(['data' => [
             'cpu' => 0, 'maxmem' => 1024, 'mem' => 0, ...$this->guest,
         ]]),
@@ -199,17 +212,19 @@ it('goes on waiting when the forced stop cannot be sent', function () {
         ->and(app(ServerPowerLockService::class)->unfinishedRestart($this->server))->not->toBeNull();
 });
 
-it('starts a guest that shuts down after Proxmox stopped waiting for it', function () {
+it('starts a guest that shuts down after Proxmox stopped waiting for it', function (string $exit) {
     ($this->send)('restart');
     Queue::assertPushed(FinishPowerActionJob::class, fn ($job) => $job->delay === 303);
 
     $this->travel(303)->seconds();
-    $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
+    $this->task = ['status' => 'stopped', 'exitstatus' => $exit];
     ($this->finish)()->assertReleased(10);
 
     ($this->state)()->assertJsonPath('data.pending_power_action', null)
         ->assertJsonPath('data.last_power_action.ok', false)
-        ->assertJsonPath('data.last_power_action.timed_out', true);
+        ->assertJsonPath('data.last_power_action.timed_out', true)
+        ->assertJsonPath('data.last_power_action.exit_status', null)
+        ->assertJsonPath('data.last_power_action.error_reason', null);
     $entry = AuditLog::query()->where('event', AuditEvent::SERVER_POWER_SENT)->sole();
     expect($entry->properties->get('failed'))->toBeTrue()
         ->and($this->calls)->toBe(['reboot']);
@@ -222,7 +237,47 @@ it('starts a guest that shuts down after Proxmox stopped waiting for it', functi
     expect($this->calls)->toBe(['reboot', 'start'])
         ->and($entry->fresh()->properties->has('failed'))->toBeFalse();
     ($this->finish)()->assertNotReleased();
-});
+})->with('timeouts');
+
+it('takes a shutdown that ended with its time up for a timeout when the node does not say how long it took', function (string $exit, bool $timedOut) {
+    ($this->send)('shutdown');
+    $this->seconds = null;
+
+    $this->travel(303)->seconds();
+    $this->task = ['status' => 'stopped', 'exitstatus' => $exit];
+
+    ($this->state)()->assertJsonPath('data.last_power_action.timed_out', $timedOut);
+})->with([
+    'the power button' => [SHUTDOWN_TIMED_OUT, true],
+    'the guest agent' => [AGENT_SHUTDOWN_TIMED_OUT, true],
+    'another task had the guest' => ["can't lock file '/var/lock/qemu-server/lock-100.conf' - got timeout", false],
+]);
+
+it('keeps the reason of a restart that failed before its time was up', function (int $seenAfter, string $exit, string $reason) {
+    ($this->send)('restart');
+
+    // Nobody may look before the five minutes are over, and then it's the time the task took.
+    $this->seconds = 12;
+    $this->travel($seenAfter)->seconds();
+    $this->task = ['status' => 'stopped', 'exitstatus' => $exit];
+
+    ($this->finish)()->assertNotReleased();
+
+    ($this->state)()->assertJsonPath('data.last_power_action.ok', false)
+        ->assertJsonPath('data.last_power_action.timed_out', false)
+        ->assertJsonPath('data.last_power_action.exit_status', null)
+        ->assertJsonPath('data.last_power_action.error_reason', $reason);
+    $this->actingAs(admin())->getJson("{$this->url}/state")
+        ->assertJsonPath('data.last_power_action.exit_status', $exit);
+
+    // It was never shutting down, so whoever turns it off later means it.
+    $this->guest = ['status' => 'stopped', 'uptime' => 0];
+    ($this->finish)()->assertNotReleased();
+    expect($this->calls)->toBe(['reboot']);
+})->with([12, 303])->with([
+    [AGENT_SHUTDOWN_TIMED_OUT, 'The node reported an error.'],
+    ["can't lock file '/var/lock/qemu-server/lock-100.conf' - got timeout", 'The server was busy with another task on its node, such as a backup.'],
+]);
 
 it('leaves a guest off that was told something else after its restart', function (string $command) {
     ($this->send)('restart');
@@ -340,13 +395,24 @@ it('shuts a server down for work that needs it off', function () {
     expect($this->calls)->toBe(['shutdown']);
 });
 
-it('says that a server did not shut down for the work that needs it off', function () {
+it('says that a server did not shut down for the work that needs it off', function (string $exit) {
     $shutdown = app(ServerShutdown::class);
     $shutdown->begin($this->server);
 
     $this->travel(301)->seconds();
-    $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
+    $this->task = ['status' => 'stopped', 'exitstatus' => $exit];
 
     expect(fn () => $shutdown->isOff($this->server))
         ->toThrow(ServerStillRunningException::class, "The server didn't shut down within 5 minutes.");
+})->with('timeouts');
+
+it('says why a shutdown for that work failed before its time was up', function () {
+    $shutdown = app(ServerShutdown::class);
+    $shutdown->begin($this->server);
+
+    $this->travel(12)->seconds();
+    $this->task = ['status' => 'stopped', 'exitstatus' => AGENT_SHUTDOWN_TIMED_OUT];
+
+    expect(fn () => $shutdown->isOff($this->server))
+        ->toThrow(PowerActionRefusedException::class, 'Proxmox refused: VM quit/powerdown failed');
 });

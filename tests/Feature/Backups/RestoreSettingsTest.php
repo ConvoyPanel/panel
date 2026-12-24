@@ -7,6 +7,7 @@ use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\ServerPermission;
 use App\Exceptions\Http\Server\GuestIdentityException;
+use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Service\Backup\BackupArchiveMissingException;
 use App\Exceptions\Service\Server\ServerStillRunningException;
 use App\Jobs\Server\ApplyRestoredSettingsJob;
@@ -589,6 +590,23 @@ describe('a running server', function () {
             ->assertJsonPath('data.steps.0.error_reason', "The server didn't shut down within 5 minutes. Nothing was restored.");
 
         Queue::assertNotPushed(MonitorBackupRestorationJob::class);
+    });
+
+    it('is not restored when its shutdown fails, and says why', function () {
+        $this->guest->shutsDown = false;
+        requestRestore(['shut_down' => true])->assertNoContent();
+
+        $this->travel(12)->seconds();
+        $this->guest->shutdownExit = "can't lock file '/var/lock/qemu-server/lock-100.conf' - got timeout";
+        $job = ($this->run)(ShutDownForRestoreJob::class)->assertFailedWith(PowerActionRefusedException::class);
+        $job->failed($job->job->failedWith);
+
+        $this->getJson("/api/client/v1/servers/{$this->server->uuid}/deployment")
+            ->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.steps.0.error_code', 'guest_locked')
+            ->assertJsonPath('data.steps.0.error_reason', 'The server was busy with another task on its node, such as a backup. Nothing was restored.')
+            ->assertJsonPath('data.steps.0.error_message', null);
+        expect(($this->powerCalls)())->toBe(['POST status/shutdown']);
     });
 
     it('starts again when the backup is gone by the time it is off', function () {
