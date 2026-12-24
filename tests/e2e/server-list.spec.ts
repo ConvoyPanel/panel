@@ -197,6 +197,7 @@ test('suspending several servers names them', async ({ page }) => {
     await question.getByRole('button', { name: 'Suspend' }).click()
     await expect(page.getByText('Suspended 2 servers')).toBeVisible()
     expect(suspended).toHaveLength(2)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test.describe('as the owner', () => {

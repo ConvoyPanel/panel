@@ -208,19 +208,11 @@ test.describe('backups', () => {
     )
 
     test('restoring a running server shuts it down first', async ({ page }) => {
-        const sent: string[] = []
-        let isOff = false
-        await mockState(page, () => ({
-            powerState: isOff ? 'stopped' : 'running',
-        }))
-        await page.route('**/api/client/servers/*/power', route => {
-            sent.push(route.request().postDataJSON().command)
-            setTimeout(() => (isOff = true), 1_000)
-
-            return route.fulfill({ status: 204 })
-        })
+        let sent: Record<string, unknown> | undefined
+        await mockState(page, () => ({ powerState: 'running' }))
+        // The panel shuts it down itself, and starts it again afterwards.
         await page.route('**/backups/*/restore', route => {
-            sent.push(isOff ? 'restore' : 'restore while it runs')
+            sent = route.request().postDataJSON()
 
             return route.fulfill({ status: 204 })
         })
@@ -240,7 +232,9 @@ test.describe('backups', () => {
             .getByRole('button', { name: 'Shut down and restore' })
             .click()
 
-        await expect.poll(() => sent).toEqual(['shutdown', 'restore'])
+        await expect
+            .poll(() => sent)
+            .toEqual({ confirm_guest: false, shut_down: true })
     })
 
     test('a limit lowered to 0 is explained', async ({ page }) => {
@@ -658,8 +652,12 @@ test.describe('on a phone', () => {
         await expect(
             page.getByRole('menuitem', { name: 'Force off' })
         ).toBeVisible()
+        // The restart that waits can be forced, not asked for again.
         await expect(
-            page.getByRole('menuitem', { name: 'Restart' })
+            page.getByRole('menuitem', { name: 'Force restart' })
+        ).toBeVisible()
+        await expect(
+            page.getByRole('menuitem', { name: 'Restart', exact: true })
         ).toHaveCount(0)
     })
 

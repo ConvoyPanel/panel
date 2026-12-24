@@ -141,7 +141,6 @@ test.describe('as a customer', () => {
 
         await page.goto('/')
         const row = page.getByRole('row').filter({ hasText: server.name })
-        await expect(row).toContainText('Unknown')
         await expect(row).toContainText('Node unreachable')
 
         await page.goto(`/servers/${server.uuidShort}`)

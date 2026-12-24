@@ -345,6 +345,20 @@ test.describe('steps', () => {
 /** The dialog filled in, with an image that signs in as root, up to Create server. */
 const fillDialog = async (page: Page, name: string) => {
     await giveImagesABuild(page, { effectiveHardware: { ciuser: 'root' } })
+    // The seeded nodes have no addresses to give away.
+    const nodes = await page.request.get('/api/admin/nodes')
+    const placement = {
+        nodeId: (await nodes.json()).items[0].id,
+        storageId: null,
+        network: null,
+        networks: [],
+        problem: null,
+        message: null,
+    }
+    await page.route(
+        url => url.pathname === '/api/admin/servers/placement',
+        route => route.fulfill({ json: { data: placement } })
+    )
     await page.goto('/admin/servers')
     await page.getByRole('button', { name: 'New server' }).click()
 
