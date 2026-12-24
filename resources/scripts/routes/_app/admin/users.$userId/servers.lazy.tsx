@@ -1,17 +1,15 @@
 import { ServerQueryParams, useServers } from '@/features/servers/admin/api.ts'
-import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
+import ServerStatus from '@/features/servers/components/ServerStatus.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
-import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
-import { Server, ServerLifecycle } from '@/types/server.ts'
+import { Server } from '@/types/server.ts'
 import { t } from '@lingui/core/macro'
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Trans } from '@lingui/react/macro'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
 
-import { Badge } from '@/components/ui/Badge.tsx'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
@@ -27,38 +25,6 @@ const format = (bytes: number) => {
 
 const sizeOf = (server: Server) =>
     `${server.cpu} vCPU · ${format(server.memory)} · ${format(server.disk)}`
-
-/**
- * The lifecycle stage when it is not `ready`, and suspension, as pills; a
- * server with neither reads Ready, quietly. The same rule as the admin
- * Servers list.
- */
-const ServerStatus = ({ server }: { server: Server }) => {
-    const { i18n } = useLingui()
-
-    return server.lifecycle === ServerLifecycle.Ready && !server.suspendedAt ? (
-        <span className='text-faint'>
-            <Trans>Ready</Trans>
-        </span>
-    ) : (
-        <span className='flex items-center gap-1.5'>
-            {server.lifecycle !== ServerLifecycle.Ready && (
-                <Badge
-                    variant={
-                        server.lifecycle.endsWith('_failed') ? 'danger' : 'info'
-                    }
-                >
-                    {i18n._(lifecycleLabels[server.lifecycle])}
-                </Badge>
-            )}
-            {server.suspendedAt && (
-                <Badge variant='warning'>
-                    <Trans>Suspended</Trans>
-                </Badge>
-            )}
-        </span>
-    )
-}
 
 const ServerName = ({ server }: { server: Server }) => (
     <span className='flex min-w-0 items-center gap-2.5'>
@@ -108,21 +74,9 @@ const columns: ColumnDef<Server>[] = [
         ),
     },
     {
-        header: () => <Trans>Power</Trans>,
-        accessorKey: 'powerState',
-        size: 120,
-        meta: { skeletonWidth: '4rem' },
-        cell: ({ row }) => (
-            <PowerStateBadge
-                state={row.original.powerState}
-                className='text-muted-foreground'
-            />
-        ),
-    },
-    {
         id: 'status',
         header: () => <Trans>Status</Trans>,
-        size: 126,
+        size: 116,
         meta: { skeletonWidth: '4rem' },
         cell: ({ row }) => <ServerStatus server={row.original} />,
     },
@@ -193,9 +147,6 @@ const UserServers = () => {
                                     <LongText>{server.hostname}</LongText>
                                 </span>
                                 <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
-                                    <PowerStateBadge
-                                        state={server.powerState}
-                                    />
                                     <ServerStatus server={server} />
                                 </span>
                             </div>

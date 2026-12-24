@@ -63,7 +63,7 @@ const ServerLayout = () => {
         back: { label: msg`Servers`, to: '/admin/servers' },
         context: {
             title: server?.name ?? msg`Server`,
-            subtitle: server?.hostname,
+            subtitle: server?.address ?? server?.hostname,
             icon: IconServer,
             // The OS logo of the image it was installed from, when that has one.
             mark: server?.image?.icon ? (

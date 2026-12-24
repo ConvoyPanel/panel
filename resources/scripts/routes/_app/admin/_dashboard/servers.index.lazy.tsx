@@ -9,9 +9,9 @@ import {
     useServerTags,
     useServers,
 } from '@/features/servers/admin/api.ts'
-import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import ServerMatch from '@/features/servers/components/ServerMatch.tsx'
+import ServerStatus from '@/features/servers/components/ServerStatus.tsx'
 import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import ServerAddresses from '@/features/servers/components/admin/ServerAddresses.tsx'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
@@ -25,23 +25,21 @@ import useServerSuspension from '@/features/servers/components/admin/use-server-
 import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
 import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import ImportServerButton from '@/features/servers/import/components/ImportServerButton.tsx'
-import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
-import { Server, ServerLifecycle } from '@/types/server.ts'
+import { Server } from '@/types/server.ts'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
 import type { QueryBuilderParams } from '@/utils/http.ts'
 import { i18n } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 
-import { Badge } from '@/components/ui/Badge'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
@@ -140,39 +138,6 @@ const statusFilter = (
         count: counts[option.value],
     })),
 })
-
-/**
- * What the server is doing, in one place: running or stopped, or the stage and
- * the suspension that say more than its power does. Conditions are pills: a
- * failure in red, work in progress in blue, a suspension in amber.
- */
-const ServerStatus = ({ server }: { server: Server }) => {
-    const { i18n } = useLingui()
-
-    return server.lifecycle === ServerLifecycle.Ready && !server.suspendedAt ? (
-        <PowerStateBadge
-            state={server.powerState}
-            className='text-muted-foreground'
-        />
-    ) : (
-        <span className='flex items-center gap-1.5'>
-            {server.lifecycle !== ServerLifecycle.Ready && (
-                <Badge
-                    variant={
-                        server.lifecycle.endsWith('_failed') ? 'danger' : 'info'
-                    }
-                >
-                    {i18n._(lifecycleLabels[server.lifecycle])}
-                </Badge>
-            )}
-            {server.suspendedAt && (
-                <Badge variant='warning'>
-                    <Trans>Suspended</Trans>
-                </Badge>
-            )}
-        </span>
-    )
-}
 
 const FlagMark = ({ server }: { server: Server }) =>
     server.flagReason && (
@@ -285,7 +250,7 @@ const ServerNodeName = ({ server }: { server: Server }) => {
         <Link
             to='/admin/nodes/$nodeId'
             params={{ nodeId: String(server.nodeId) }}
-            className={cn(linkClass, 'inline-block whitespace-nowrap')}
+            className={cn(linkClass, 'flex w-fit whitespace-nowrap')}
         >
             {name}
         </Link>
