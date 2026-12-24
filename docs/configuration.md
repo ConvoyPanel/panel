@@ -184,6 +184,22 @@ What the [panel key](deployment.md#the-panel-key) vouches for, besides a certifi
 | `ANCHOR_VOUCHED_CERTIFICATES` | unset | SHA-256 fingerprints of certificates Anchor should accept for the panel, comma-separated, in hex with or without colons. For a proxy of your own whose certificate no CA issued. The panel's own certificate on an IP install, and the one it serves for `APP_DOMAIN`, are vouched for without this. |
 | `ANCHOR_SELF_TLS_ADDRESS` | `127.0.0.1:8443` | Where the panel reads the certificate its web server presents for `APP_DOMAIN`, with a TLS handshake to itself. Empty skips it. |
 
+### Nodes with only an IPv6 address
+
+Docker gives the panel's containers IPv4 alone, so a node with only an IPv6
+address stays unreachable even when the host itself can reach it. Turn IPv6 on for
+the panel's network in `compose.override.yml`, next to `compose.yml`:
+
+```yaml
+networks:
+  default:
+    enable_ipv6: true
+```
+
+Then recreate the network with `docker compose down` and `docker compose up -d`.
+The host needs an IPv6 connection of its own and Docker Engine 27 or later, which
+picks the containers' addresses and translates them to the host's.
+
 ## Update checks
 
 | Variable | Default | Notes |

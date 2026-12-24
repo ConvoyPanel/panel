@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/Card'
 import {
     ResponsiveDialog,
+    ResponsiveDialogBody,
     ResponsiveDialogClose,
     ResponsiveDialogContent,
     ResponsiveDialogDescription,
@@ -76,25 +77,31 @@ const EnrollmentDialog = ({
                         </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
-                <InstallAnchorCard />
-                <Card>
-                    <CardHeader>
-                        <CardTitle>
-                            <Trans>Enroll the node</Trans>
-                        </CardTitle>
-                    </CardHeader>
-                    <EnrollmentPanel
-                        subject={`${node.id}:${issuedAt}`}
-                        done={enrolled}
-                        version={node.agentVersion}
-                        issueToken={() => createNodeAgentEnrollment(node.id)}
-                        refresh={() =>
-                            queryClient.invalidateQueries({
-                                queryKey: nodeQueries.detail(node.id).queryKey,
-                            })
-                        }
-                    />
-                </Card>
+                <ResponsiveDialogBody className={'flex flex-col gap-4'}>
+                    <InstallAnchorCard />
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>
+                                <Trans>Enroll the node</Trans>
+                            </CardTitle>
+                        </CardHeader>
+                        <EnrollmentPanel
+                            subject={`${node.id}:${issuedAt}`}
+                            done={enrolled}
+                            waiting={<Trans>Waiting for the node</Trans>}
+                            version={node.agentVersion}
+                            issueToken={() =>
+                                createNodeAgentEnrollment(node.id)
+                            }
+                            refresh={() =>
+                                queryClient.invalidateQueries({
+                                    queryKey: nodeQueries.detail(node.id)
+                                        .queryKey,
+                                })
+                            }
+                        />
+                    </Card>
+                </ResponsiveDialogBody>
                 <ResponsiveDialogFooter className={'mt-2'}>
                     <ResponsiveDialogClose
                         render={

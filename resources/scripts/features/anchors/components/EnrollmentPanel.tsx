@@ -3,7 +3,7 @@ import type { AnchorEnrollment } from '@/features/anchors/types.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 
 import { Alert, AlertAction, AlertTitle } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
@@ -25,6 +25,10 @@ interface Props {
     >
     /** Something has arrived, so stop polling and stop offering the command. */
     done: boolean
+    /** Said beside the countdown: "Waiting for the node". */
+    waiting?: ReactNode
+    /** The caller found out that the command no longer works, before its time is up. */
+    ended?: boolean
     /** A stable id for what this panel is issuing for; re-issues when it changes. */
     subject: number | string
     /** Invalidates whatever list is watching for the arrival. */
@@ -74,15 +78,16 @@ const useCountdown = (expiresAt?: string) => {
  * footer (Enroll board). Put it straight inside a `Card`, under the tray's
  * title; it is used on the enroll page and in the relay dialog.
  *
- * There is deliberately no "waiting for..." line. A sentence that never
- * changes is not a status; the footer counts down while the command is good,
- * and the arrival announces itself ("Enrolled", and on the enroll page a card
- * for the node).
+ * The footer says what it is waiting for and counts down while the command is
+ * good, and the arrival announces itself ("Enrolled", and on the Add node page
+ * a card for the node).
  */
 const EnrollmentPanel = ({
     version,
     issueToken,
     done,
+    waiting,
+    ended = false,
     subject,
     refresh,
 }: Props) => {
@@ -91,14 +96,14 @@ const EnrollmentPanel = ({
     const remaining = useCountdown(issue.data?.expiresAt)
 
     // Issuing a token is a write, so it happens once per open rather than on
-    // every render, StrictMode's double mount included.
-    const issuedFor = useRef<number | string | null>(null)
+    // every render. StrictMode's first mount is over before the timer fires: a
+    // token issued in it would never reach the second one.
+    const { mutate } = issue
     useEffect(() => {
-        if (issuedFor.current === subject) return
+        const timer = setTimeout(() => mutate())
 
-        issuedFor.current = subject
-        issue.mutate()
-    }, [subject, issue])
+        return () => clearTimeout(timer)
+    }, [subject, mutate])
 
     /*
      * The list already polls every 30s, which is fine for a screen you glance
@@ -187,10 +192,13 @@ const EnrollmentPanel = ({
                                 </span>
                             )}
                         </span>
-                    ) : remaining === null ? null : remaining > 0 ? (
-                        <span>
-                            <Trans>Expires in {timeLeft}</Trans>
-                        </span>
+                    ) : remaining === null ? null : remaining > 0 && !ended ? (
+                        <>
+                            {waiting && <span>{waiting}</span>}
+                            <span className={'tabular-nums'}>
+                                <Trans>Expires in {timeLeft}</Trans>
+                            </span>
+                        </>
                     ) : (
                         <>
                             <span className={'text-danger-text font-medium'}>
