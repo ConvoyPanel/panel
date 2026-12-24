@@ -426,6 +426,12 @@ it('says why when Proxmox refuses the command right away', function (string $exi
         "This server's virtual machine isn't on its node. An administrator has to restore it from a backup or delete the server.",
         null,
     ],
+    'no VM, in the words of a stop' => [
+        "unable to find configuration file for VM 100 on node 'pve'",
+        'guest_missing',
+        "This server's virtual machine isn't on its node. An administrator has to restore it from a backup or delete the server.",
+        null,
+    ],
     'anything else' => [
         'start failed: no bootable device',
         'power_action_refused',
