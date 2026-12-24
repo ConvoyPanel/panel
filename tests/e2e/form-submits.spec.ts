@@ -25,6 +25,7 @@ test('confirming identity to change the email does not save the profile', async 
     const status = () => ({
         confirmed,
         expires_in: confirmed ? 900 : null,
+        has_passkey: false,
     })
     await page.route('**/api/auth/identity', route =>
         route.fulfill({ json: status() })
@@ -46,8 +47,14 @@ test('confirming identity to change the email does not save the profile', async 
     await page.goto('/account')
     await page.getByRole('button', { name: 'Change', exact: true }).click()
 
-    const gate = page.getByRole('dialog', { name: 'Authorization required' })
-    await gate.getByRole('textbox', { name: 'Password' }).fill(PASSWORD)
+    const gate = page.getByRole('dialog', { name: "Confirm it's you" })
+    // An account without a passkey is only asked for its password, by name.
+    await expect(gate.getByRole('tab')).toHaveCount(0)
+    await gate
+        .getByRole('textbox', {
+            name: `Convoy password for ${users.superadmin}`,
+        })
+        .fill(PASSWORD)
     await gate.getByRole('button', { name: 'Confirm' }).click()
     await expect(gate).toBeHidden()
 

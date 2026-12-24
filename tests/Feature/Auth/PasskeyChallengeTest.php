@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Spatie\LaravelPasskeys\Actions\FindPasskeyToAuthenticateAction;
 
 /**
@@ -105,7 +106,23 @@ it('does not let a login challenge satisfy an identity confirmation', function (
 it('reports identity as unconfirmed with no confirmation on the session', function () {
     $this->actingAs(User::factory()->create())
         ->getJson('/api/auth/identity')
-        ->assertExactJson(['confirmed' => false, 'expires_in' => null]);
+        ->assertExactJson(['confirmed' => false, 'expires_in' => null, 'has_passkey' => false]);
+});
+
+it('says whether the account has a passkey to confirm with', function () {
+    $user = User::factory()->create();
+    // Straight into the table: the model's `data` cast wants a real credential.
+    DB::table('passkeys')->insert([
+        'user_id' => $user->id,
+        'name' => 'Laptop',
+        'credential_id' => bin2hex(random_bytes(16)),
+        'data' => '{}',
+        'created_at' => now(),
+    ]);
+
+    $this->actingAs($user)
+        ->getJson('/api/auth/identity')
+        ->assertJson(['has_passkey' => true]);
 });
 
 it('reports identity as confirmed with the time remaining', function () {

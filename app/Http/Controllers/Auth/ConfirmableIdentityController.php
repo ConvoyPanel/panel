@@ -40,6 +40,8 @@ class ConfirmableIdentityController
         return response()->json([
             'confirmed' => $expiresIn > 0,
             'expires_in' => $expiresIn > 0 ? $expiresIn : null,
+            // Without one the question offers only the password.
+            'has_passkey' => $request->user()->passkeys()->exists(),
         ]);
     }
 
