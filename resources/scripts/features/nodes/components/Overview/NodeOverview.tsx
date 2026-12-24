@@ -11,6 +11,7 @@ import ClusterCaNotice from '@/features/nodes/components/Overview/ClusterCaNotic
 import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityCard.tsx'
 import FirewallNotice from '@/features/nodes/components/Overview/FirewallNotice.tsx'
 import MissingGuestsNotice from '@/features/nodes/components/Overview/MissingGuestsNotice.tsx'
+import NodeAccessNotices from '@/features/nodes/components/Overview/NodeAccessNotices.tsx'
 import QuorumNotice from '@/features/nodes/components/Overview/QuorumNotice.tsx'
 import TechnicalDetails from '@/features/nodes/components/TechnicalDetails.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
@@ -541,7 +542,9 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                         disabled: !node,
                     },
                 ]}
-            />
+            >
+                {node && <NodeAccessNotices nodeId={node.id} />}
+            </PageToolbar>
             {deleteDialog}
 
             {/* Full width: the fingerprints are long, and every request to

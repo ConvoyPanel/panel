@@ -1,8 +1,10 @@
 import {
     NetworkInterface,
     NodeBridge,
+    NodeDnsClient,
     Vlan,
 } from '@/types/network-interface.ts'
+import { isIpAddress } from '@/utils/validation.ts'
 import NetworkInterfaceController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NetworkInterfaceController'
 import VlanController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/VlanController'
 import { t } from '@lingui/core/macro'
@@ -85,6 +87,8 @@ export const networkInterfaceSchema = z
         vlanTag: vlanTagSchema,
         // Left out when adding one, which takes the default: on.
         isPlacementTarget: z.boolean().optional(),
+        // Only on a NAT network made in Convoy.
+        serversReachEachOther: z.boolean().optional(),
         ...forwardingFields,
     })
     .superRefine(requireRange)
@@ -103,6 +107,7 @@ export const natNetworkSchema = z
             .string()
             .min(1, { error: () => t`Enter a private IPv4 network.` }),
         description: z.string().max(191),
+        serversReachEachOther: z.boolean(),
         ...forwardingFields,
     })
     .superRefine(requireRange)
@@ -175,6 +180,14 @@ const natWarningsRoute =
     NetworkInterfaceController.natWarnings[
         '/api/admin/nodes/{node}/network-interfaces/nat'
     ]
+const accessRoute =
+    NetworkInterfaceController.updateAccess[
+        '/api/admin/nodes/{node}/network-interfaces/{network_interface}/node-access'
+    ]
+const dnsClientsRoute =
+    NetworkInterfaceController.dnsClients[
+        '/api/admin/nodes/{node}/network-interfaces/{network_interface}/node-access/dns-clients'
+    ]
 const storeRoute =
     NetworkInterfaceController.store[
         '/api/admin/nodes/{node}/network-interfaces'
@@ -212,6 +225,22 @@ const getNatWarnings = async (
         )
     ).data
 
+/** The servers on a bridge that use the node for DNS, and lose it with the block. */
+const getDnsClients = async (
+    nodeId: number,
+    id: number
+): Promise<NodeDnsClient[]> =>
+    (
+        await apiFetch<DataResponse<NodeDnsClient[]>>(
+            dnsClientsRoute({ node: nodeId, network_interface: id })
+        )
+    ).data
+
+/** Just changed: Anchor has yet to confirm a block, or the panel to look who it waits for. */
+const isSettlingAccess = ({ nodeAccess }: NetworkInterface) =>
+    nodeAccess?.state === 'blocking' ||
+    (nodeAccess?.state === 'waiting' && nodeAccess.waitingServersCount === 0)
+
 export const networkInterfaceQueries = {
     all: (nodeId: number) =>
         ['admin', 'nodes', nodeId, 'network-interfaces'] as const,
@@ -220,6 +249,22 @@ export const networkInterfaceQueries = {
             queryKey: networkInterfaceQueries.all(nodeId),
             queryFn: () => getNetworkInterfaces(nodeId),
             enabled: !!nodeId,
+            // Anchor confirms a block within seconds.
+            refetchInterval: query =>
+                query.state.data?.some(isSettlingAccess) ? 3_000 : false,
+        }),
+    dnsClients: (nodeId: number, id: number) =>
+        queryOptions({
+            queryKey: [
+                ...networkInterfaceQueries.all(nodeId),
+                id,
+                'dns-clients',
+            ] as const,
+            queryFn: () => getDnsClients(nodeId, id),
+            retry: false,
+            // Read from the servers' settings in Proxmox when it's asked for.
+            staleTime: 0,
+            gcTime: 0,
         }),
     bridges: (nodeId: number) =>
         queryOptions({
@@ -254,9 +299,8 @@ export const useNodeBridges = (nodeId: number, enabled = true) =>
 
 /**
  * Reading the node's bridges also brings each saved interface's VLAN settings
- * up to date from Proxmox. When an answer disagrees with the cached list, the
- * list is refetched, once per answer, so a list that stays out of step can't
- * refetch in a loop.
+ * up to date from Proxmox, and what its servers can reach on the node. So the
+ * list is refetched once per answer.
  */
 export const useRefetchStaleInterfaces = (
     nodeId: number,
@@ -271,22 +315,10 @@ export const useRefetchStaleInterfaces = (
 
         checked.current = bridges
 
-        const isStale = interfaces.some(item => {
-            const bridge = bridges.find(bridge => bridge.name === item.name)
-
-            return (
-                bridge !== undefined &&
-                (bridge.isVlanAware !== item.isVlanAware ||
-                    bridge.allowedVlanTags !== item.allowedVlanTags)
-            )
+        void queryClient.invalidateQueries({
+            queryKey: networkInterfaceQueries.all(nodeId),
+            exact: true,
         })
-
-        if (isStale) {
-            void queryClient.invalidateQueries({
-                queryKey: networkInterfaceQueries.all(nodeId),
-                exact: true,
-            })
-        }
     }, [queryClient, nodeId, interfaces, bridges])
 }
 
@@ -326,6 +358,7 @@ export const createNatNetwork = async (
                     name: payload.name,
                     cidr: payload.cidr,
                     description: payload.description,
+                    is_isolated: !payload.serversReachEachOther,
                     ...forwardingPayload({
                         ...payload,
                         isVlanAware: false,
@@ -352,6 +385,10 @@ export const updateNetworkInterface = async (
                         is_vlan_aware: payload.isVlanAware,
                         vlan_tag: payload.vlanTag,
                         is_placement_target: payload.isPlacementTarget,
+                        is_isolated:
+                            payload.serversReachEachOther === undefined
+                                ? undefined
+                                : !payload.serversReachEachOther,
                         ...forwardingPayload(payload),
                     },
                 }
@@ -474,3 +511,46 @@ export const deleteVlan = async (
         })
     )
 }
+
+/** Addresses in one field, with spaces or commas between them. */
+const parseAddresses = (value: string) =>
+    value.split(/[\s,]+/).filter(entry => entry !== '')
+
+export const blockAccessSchema = z.object({
+    allowedAddresses: z.string().superRefine((value, context) => {
+        const wrong = parseAddresses(value).find(entry => !isIpAddress(entry))
+
+        if (wrong) {
+            context.addIssue({
+                code: 'custom',
+                message: t`${wrong} isn't an IP address.`,
+            })
+        }
+    }),
+    replaceNameservers: z.boolean(),
+})
+
+/** Keep the servers on a bridge off their node, or `null` to let them again. */
+export const updateNodeAccess = async (
+    nodeId: number,
+    id: number,
+    block: z.infer<typeof blockAccessSchema> | null
+) =>
+    rawDataToNetworkInterface(
+        (
+            await apiFetch<DataResponse<unknown>>(
+                accessRoute({ node: nodeId, network_interface: id }),
+                {
+                    body: block
+                        ? {
+                              is_blocked: true,
+                              allowed_addresses: parseAddresses(
+                                  block.allowedAddresses
+                              ),
+                              replace_nameservers: block.replaceNameservers,
+                          }
+                        : { is_blocked: false },
+                }
+            )
+        ).data
+    )
