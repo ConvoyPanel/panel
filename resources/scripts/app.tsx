@@ -14,6 +14,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 
 import { activateLocale } from '@/lib/i18n.ts'
+import { installOverlayBack } from '@/lib/overlay-back.ts'
 import { queryClient } from '@/lib/query-client.ts'
 import { installRouteTransitions } from '@/lib/view-transitions.ts'
 
@@ -40,6 +41,7 @@ const router = createRouter({
 
 trackPageViews(router)
 installRouteTransitions(router, queryClient)
+installOverlayBack(router)
 
 declare module '@tanstack/react-router' {
     interface Register {
