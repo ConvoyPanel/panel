@@ -54,11 +54,12 @@ it('saves nothing when Proxmox refuses the change, and says why', function (stri
     ],
 ]);
 
-it('saves a limit only the panel reads whatever the node says', function () {
-    refusingProxmox('VM is locked (backup)');
+it('saves a limit only the panel reads without asking the node', function () {
+    fakeProxmox();
 
     ($this->save)(['bandwidth_limit' => 5 * 1024 ** 4])->assertOk();
 
+    Http::assertNothingSent();
     expect($this->server->fresh()->bandwidth_limit)->toBe(5 * 1024 ** 4);
 });
 

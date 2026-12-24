@@ -24,11 +24,10 @@ import {
 } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -38,26 +37,34 @@ import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
-const MEBIBYTE = 1024 * 1024
+const GIBIBYTE = 1024 ** 3
+
+/** Bytes as the GiB a field shows. Rounded, but only an edit is sent back. */
+const inGib = (bytes: number) =>
+    String(bytes === -1 ? -1 : Math.round((bytes / GIBIBYTE) * 1000) / 1000)
+
+/** Proxmox takes megabytes a second, and connections are sold in Mbit/s. */
+const SpeedInMbit = () => {
+    const speed = Number(useWatch({ name: 'speedLimit' }))
+    const mbit = Math.round(speed * 8 * 100) / 100
+
+    return speed > 0 ? (
+        <Trans>Caps every NIC at {mbit} Mbit/s.</Trans>
+    ) : (
+        <Trans>Caps every NIC.</Trans>
+    )
+}
 
 const defaultsFromServer = (
     server: Server
 ): z.input<typeof serverBuildSchema> => ({
     cpu: String(server.cpu),
-    memory: String(server.memory / MEBIBYTE),
-    disk: String(server.disk / MEBIBYTE),
+    memory: inGib(server.memory),
+    disk: inGib(server.disk),
     backupCountLimit: String(server.backup.countLimit),
-    backupSizeLimit: String(
-        server.backup.sizeLimit === -1 ? -1 : server.backup.sizeLimit / MEBIBYTE
-    ),
-    bandwidthLimit: String(
-        server.bandwidth.limit === -1 ? -1 : server.bandwidth.limit / MEBIBYTE
-    ),
-    // Usage is a running count of bytes, so rarely a whole MiB. Two decimals
-    // are enough to read it by, and it's only sent back when edited.
-    bandwidthUsage: String(
-        Math.round((server.bandwidth.usage / MEBIBYTE) * 100) / 100
-    ),
+    backupSizeLimit: inGib(server.backup.sizeLimit),
+    bandwidthLimit: inGib(server.bandwidth.limit),
+    bandwidthUsage: inGib(server.bandwidth.usage),
     bandwidthResetDay: String(server.bandwidth.resetDay),
     networkInterfaceId:
         server.networkInterfaceId === null
@@ -221,15 +228,17 @@ const ServerBuildSettings = () => {
                                         name={'memory'}
                                         label={t`Memory`}
                                         type={'number'}
-                                        min={16}
-                                        suffix={'MiB'}
+                                        min={0}
+                                        step={'any'}
+                                        suffix={'GiB'}
                                     />
                                     <InputForm
                                         name={'disk'}
                                         label={t`Primary disk`}
                                         type={'number'}
-                                        min={1}
-                                        suffix={'MiB'}
+                                        min={0}
+                                        step={'any'}
+                                        suffix={'GiB'}
                                     />
                                 </div>
                             </CardContent>
@@ -251,7 +260,7 @@ const ServerBuildSettings = () => {
                                 <LimitField
                                     name={'backupSizeLimit'}
                                     label={t`Backup storage`}
-                                    suffix={'MiB'}
+                                    suffix={'GiB'}
                                     offLabel={t`Unlimited`}
                                     min={0}
                                     step={'any'}
@@ -271,7 +280,7 @@ const ServerBuildSettings = () => {
                                 <LimitField
                                     name={'bandwidthLimit'}
                                     label={t`Monthly quota`}
-                                    suffix={'MiB'}
+                                    suffix={'GiB'}
                                     offLabel={t`Unmetered`}
                                     min={0}
                                     step={'any'}
@@ -279,7 +288,7 @@ const ServerBuildSettings = () => {
                                 <LimitField
                                     name={'speedLimit'}
                                     label={t`Speed limit`}
-                                    description={t`Caps every NIC.`}
+                                    description={<SpeedInMbit />}
                                     suffix={'MB/s'}
                                     offLabel={t`Uncapped`}
                                     min={1}
@@ -297,7 +306,7 @@ const ServerBuildSettings = () => {
                                             type={'number'}
                                             min={0}
                                             step={'any'}
-                                            suffix={'MiB'}
+                                            suffix={'GiB'}
                                         />
                                         <InputForm
                                             name={'bandwidthResetDay'}
@@ -319,8 +328,7 @@ const ServerBuildSettings = () => {
 
                     <div className={'mt-4 flex justify-end'}>
                         <FormButton className={'flex'} disabled={!isDirty}>
-                            <Trans>Save changes</Trans>{' '}
-                            <IconCheck className={'size-4'} />
+                            <Trans>Save changes</Trans>
                         </FormButton>
                     </div>
                 </form>

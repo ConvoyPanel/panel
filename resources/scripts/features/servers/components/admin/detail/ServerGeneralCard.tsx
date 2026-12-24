@@ -14,7 +14,6 @@ import { keepEdits, pickDirty } from '@/utils/forms.ts'
 import { getApiErrorReason, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -172,7 +171,6 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                     <CardFooter className={'justify-end'}>
                         <FormButton className={'flex'} disabled={!isDirty}>
                             <Trans>Save changes</Trans>
-                            <IconCheck className={'size-4'} />
                         </FormButton>
                     </CardFooter>
                 </form>
