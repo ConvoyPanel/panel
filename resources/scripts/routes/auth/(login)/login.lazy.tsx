@@ -7,6 +7,7 @@ import {
     usePasskeyAutofill,
 } from '@/features/auth/passkeys.ts'
 import { passwordResetsEnabled } from '@/features/auth/password-reset.ts'
+import { redirectPath } from '@/features/auth/redirect.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
@@ -91,7 +92,7 @@ const Login = () => {
             }
 
             await navigate({
-                to: redirect ? `/${redirect.slice(1)}` : '/',
+                to: redirectPath(redirect),
             })
         } catch (e) {
             // The server's own message, on the email field: a wrong password, or an account that

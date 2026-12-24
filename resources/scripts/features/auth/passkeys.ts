@@ -2,6 +2,7 @@ import {
     getPasskeyAuthenticationOptions,
     verifyPasskeyAuthentication,
 } from '@/features/auth/api.ts'
+import { redirectPath } from '@/features/auth/redirect.ts'
 import { useLingui } from '@lingui/react/macro'
 import {
     WebAuthnAbortService,
@@ -41,9 +42,6 @@ const assertPasskey = async (useBrowserAutofill = false) => {
 
     await verifyPasskeyAuthentication(response)
 }
-
-const redirectPath = (redirectTo?: string) =>
-    redirectTo ? `/${redirectTo.slice(1)}` : '/'
 
 /**
  * The explicit "use a passkey" path — the fallback for when the browser's own

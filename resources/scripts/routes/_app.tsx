@@ -1,8 +1,8 @@
-import { AuthenticatedUser } from '@/types/user.ts'
+import { currentUserQueries } from '@/features/auth/api.ts'
+import { isForbiddenError, isUnauthenticatedError } from '@/utils/http.ts'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { cacheUser, currentUserQueries } from '@/features/auth/api.ts'
 import { queryClient } from '@/lib/query-client.ts'
 
 const searchSchema = z.object({
@@ -23,9 +23,21 @@ export const Route = createFileRoute('/_app')({
             return
         }
 
-        await cacheUser().catch(_ => {})
+        // Only a refusal means signing in is what's missing: nobody is signed
+        // in, or this account can't use the panel. A request that got lost is
+        // tried again, and then the error page says so at this address.
+        const user = await queryClient
+            .fetchQuery({
+                ...currentUserQueries.detail(),
+                retryDelay: attempt => 500 * 2 ** attempt,
+            })
+            .catch(error => {
+                if (isUnauthenticatedError(error) || isForbiddenError(error)) {
+                    return null
+                }
 
-        const user = queryClient.getQueryData<AuthenticatedUser>(currentUserQueries.all())
+                throw error
+            })
 
         if (!user) {
             throw redirect({

@@ -5,6 +5,7 @@ import {
     verifySecondFactorPasskey,
 } from '@/features/auth/api.ts'
 import { isPasskeyDismissal } from '@/features/auth/passkeys.ts'
+import { redirectPath } from '@/features/auth/redirect.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
@@ -84,7 +85,7 @@ const Authenticator = () => {
 
     const finishLogin = async () => {
         await navigate({
-            to: redirect ? `/${redirect.slice(1)}` : '/',
+            to: redirectPath(redirect),
         })
     }
 
