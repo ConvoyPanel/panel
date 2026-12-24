@@ -27,6 +27,10 @@ export interface AuthenticatedUser extends BaseUser {
      * admin sidebar reads so it never offers a section that would answer 403.
      */
     adminPermissions: App.Enums.Admin.AdminPermission[]
+    /** The new email it asked for, until the link sent there is opened. */
+    pendingEmail: string | null
+    /** Whether a new email has to be confirmed. Not without a mail server. */
+    needsEmailConfirmation: boolean
     /** The language the account picked, or null to follow the browser and the panel default. */
     locale: string | null
 }

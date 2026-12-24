@@ -89,10 +89,13 @@ export const Route = createFileRoute('/auth')({
             currentUserQueries.all()
         )
 
-        // An invitation says who it is for, and who is signed in, by itself.
-        const isInvite = location.pathname.startsWith('/auth/invite/')
+        // An invitation says who it is for, and who is signed in, by itself. The
+        // link to a new email works for somebody who is signed in too.
+        const isOpenToAll = ['/auth/invite/', '/auth/confirm-email/'].some(
+            path => location.pathname.startsWith(path)
+        )
 
-        if (user !== undefined && !isInvite) {
+        if (user !== undefined && !isOpenToAll) {
             throw redirect(openPath(redirectPath(search.redirect)))
         }
     },
