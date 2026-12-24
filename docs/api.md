@@ -406,22 +406,23 @@ These are the ones an integration usually needs. Each carries the server and its
 | `server.created` | A server exists in the panel. Its install starts next. | |
 | `server.ready` | An install, rebuild or import finished. | `deployment` |
 | `server.install_failed` | An install, rebuild or import failed. | `deployment` |
+| `server.reinstall_canceled` | A rebuild was canceled while it downloaded its image. The server is what it was before. | `deployment` |
 | `server.updated` | Its name, hostname, owner, external ID, tags or limits changed. | `changed`, a list of fields |
 | `server.addresses_changed` | A move changed its addresses or public ports. | `addresses`, `ports` |
-| `server.suspended` | It was suspended, alone or with its owner's account. | |
+| `server.suspended` | It was suspended, alone or with its owner's account. | `reason`, or `null` without one |
 | `server.unsuspended` | Its suspension was lifted. | |
 | `server.moved` | It runs on another node now, after a migration or because Proxmox moved it. | `node` |
 | `server.move_failed` | A migration failed. | `node`, the one it's on, and `deployment` |
 | `server.deleted` | It was deleted from the panel. | `bandwidth`, what it used since its last reset |
 | `server.delete_failed` | Its deletion failed, and it still exists. | `deployment` |
-| `bandwidth.warning` | It used 80% of its bandwidth. Once per month. | `bandwidth`, this month so far |
-| `bandwidth.exceeded` | It used all of its bandwidth. Once per month. | `bandwidth`, this month so far |
+| `bandwidth.warning` | It used 80% of its bandwidth. Once per month. | `bandwidth`, this month so far, and `penalty`, what happens at the limit |
+| `bandwidth.exceeded` | It used all of its bandwidth. Once per month. | The same |
 | `bandwidth.reset` | Its month ended and its usage starts over. | `bandwidth`, with the month's total |
 | `backup.completed` | A backup finished. | `backup` |
 | `backup.failed` | A backup failed. | `backup` |
 | `backup.restored` | A backup was restored. | `backup`, `deployment` |
 | `backup.restore_failed` | A backup couldn't be restored. | `backup`, `deployment` |
-| `node.unreachable` | A node stopped answering. | `node`, no server or owner |
+| `node.unreachable` | A node stopped answering. | `node`, `code` and `message`, no server or owner |
 | `node.recovered` | It answers again. | `node`, no server or owner |
 
 A webhook can also subscribe to everything the audit log records, under its audit name: `admin.server.created`,
@@ -455,7 +456,8 @@ them.
 
 After a failure, `failedStep`, `errorCode` and `errorMessage` say what went wrong, and
 `server.lifecycle` what the server is now. A rebuild that fails before it deletes the old system leaves the server
-`ready`. One that was canceled ends the same way, with `canceled` as its `errorCode`.
+`ready`. A migration that was canceled has
+`canceled` as its `errorCode`.
 
 For an audit event, `data` is the audit entry, shaped as `GET /api/application/audit-logs` returns it, including the
 token that made the change. An entry about a server also has the `server` and `user` above, and one about an account the

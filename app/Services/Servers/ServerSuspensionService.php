@@ -101,10 +101,9 @@ class ServerSuspensionService
             $this->consoles->forServer($server);
         }
 
-        $this->webhooks->notify(
-            $isSuspending ? WebhookEvent::SERVER_SUSPENDED : WebhookEvent::SERVER_UNSUSPENDED,
-            $server,
-        );
+        $isSuspending
+            ? $this->webhooks->notify(WebhookEvent::SERVER_SUSPENDED, $server, ['reason' => $reason])
+            : $this->webhooks->notify(WebhookEvent::SERVER_UNSUSPENDED, $server);
     }
 
     /**

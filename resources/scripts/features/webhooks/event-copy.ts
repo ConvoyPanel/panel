@@ -12,6 +12,7 @@ const COMMON_EVENT_COPY: Record<WebhookEvent, MessageDescriptor> = {
     'server.created': msg`A server was created`,
     'server.ready': msg`An install or rebuild finished`,
     'server.install_failed': msg`An install or rebuild failed`,
+    'server.reinstall_canceled': msg`A rebuild was canceled`,
     'server.updated': msg`A server's settings or limits changed`,
     'server.addresses_changed': msg`A move changed a server's addresses or ports`,
     'server.suspended': msg`A server was suspended`,

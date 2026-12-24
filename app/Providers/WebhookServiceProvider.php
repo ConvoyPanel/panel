@@ -76,19 +76,10 @@ class WebhookServiceProvider extends ServiceProvider
     {
         $isDone = $deployment->status === DeploymentStatus::COMPLETED;
 
-        [$event, $former] = match ($deployment->type) {
-            DeploymentType::INSTALL, DeploymentType::REINSTALL, DeploymentType::IMPORT => $isDone
-                ? [WebhookEvent::SERVER_READY, WebhookEvents::SERVER_INSTALLATION_COMPLETED]
-                : [WebhookEvent::SERVER_INSTALL_FAILED, WebhookEvents::SERVER_INSTALLATION_FAILED],
-            DeploymentType::MIGRATE => $isDone
-                ? [WebhookEvent::SERVER_MOVED, WebhookEvents::SERVER_MIGRATION_COMPLETED]
-                : [WebhookEvent::SERVER_MOVE_FAILED, WebhookEvents::SERVER_MIGRATION_FAILED],
-            DeploymentType::RESTORE => [
-                $isDone ? WebhookEvent::BACKUP_RESTORED : WebhookEvent::BACKUP_RESTORE_FAILED,
-                null,
-            ],
-            // The server is gone with its deployments when a deletion works, and says so itself.
-            DeploymentType::DELETE => [$isDone ? null : WebhookEvent::SERVER_DELETE_FAILED, null],
+        [$event, $former] = match (true) {
+            // It ended before it changed anything, so nothing about the server failed.
+            $deployment->type === DeploymentType::REINSTALL && $deployment->isCancelRequested() => [WebhookEvent::SERVER_REINSTALL_CANCELED, null],
+            default => self::eventsFor($deployment->type, $isDone),
         };
 
         if ($event === null) {
@@ -119,6 +110,25 @@ class WebhookServiceProvider extends ServiceProvider
         if ($former !== null) {
             $this->webhooks()->dispatch($former, ['server' => WebhookDispatcher::server($server), ...$details]);
         }
+    }
+
+    /** @return array{?WebhookEvent, ?string} the event, and the name it had before {@see WebhookEvent} */
+    private static function eventsFor(DeploymentType $type, bool $isDone): array
+    {
+        return match ($type) {
+            DeploymentType::INSTALL, DeploymentType::REINSTALL, DeploymentType::IMPORT => $isDone
+                ? [WebhookEvent::SERVER_READY, WebhookEvents::SERVER_INSTALLATION_COMPLETED]
+                : [WebhookEvent::SERVER_INSTALL_FAILED, WebhookEvents::SERVER_INSTALLATION_FAILED],
+            DeploymentType::MIGRATE => $isDone
+                ? [WebhookEvent::SERVER_MOVED, WebhookEvents::SERVER_MIGRATION_COMPLETED]
+                : [WebhookEvent::SERVER_MOVE_FAILED, WebhookEvents::SERVER_MIGRATION_FAILED],
+            DeploymentType::RESTORE => [
+                $isDone ? WebhookEvent::BACKUP_RESTORED : WebhookEvent::BACKUP_RESTORE_FAILED,
+                null,
+            ],
+            // The server is gone with its deployments when a deletion works, and says so itself.
+            DeploymentType::DELETE => [$isDone ? null : WebhookEvent::SERVER_DELETE_FAILED, null],
+        };
     }
 
     /**

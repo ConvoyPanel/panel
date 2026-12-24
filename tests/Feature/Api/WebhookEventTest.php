@@ -1,8 +1,14 @@
 <?php
 
+use App\Data\Server\Migration\AddressChangeData;
+use App\Data\Server\Migration\PortChangeData;
+use App\Data\Server\OveragePenaltyData;
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Network\AddressVersion;
+use App\Enums\Network\PortForwardProtocol;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\OveragePenaltyAction;
 use App\Enums\Server\SuspensionAction;
 use App\Enums\Webhook\WebhookEvent;
 use App\Facades\Audit;
@@ -10,6 +16,9 @@ use App\Models\Backup;
 use App\Models\Server;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
+use App\Services\Servers\RebuildCancellationService;
+use App\Services\Servers\ServerAddressChangeService;
+use App\Services\Servers\ServerBandwidthNotifier;
 use App\Services\Servers\ServerSuspensionService;
 use App\Services\Users\UserSuspensionService;
 use App\Support\Webhooks\WebhookEvents;
@@ -111,6 +120,73 @@ it('says how background work ended', function (DeploymentType $type, DeploymentS
     [DeploymentType::DELETE, DeploymentStatus::FAILED, 'server.delete_failed'],
 ]);
 
+it("doesn't call a canceled rebuild a failed one", function () {
+    listenTo('server.*');
+
+    $deployment = $this->server->deployments()->create([
+        'type' => DeploymentType::REINSTALL,
+        'status' => DeploymentStatus::RUNNING,
+        'should_start_on_completion' => false,
+        'requested_at' => now(),
+    ]);
+    $deployment->addSteps([['name' => 'fetch-image', 'status' => DeploymentStatus::RUNNING, 'progress_mode' => 'indeterminate']]);
+
+    app(RebuildCancellationService::class)->cancel($this->server);
+
+    expect(sentEvents())->toBe(['server.reinstall_canceled'])
+        ->and(sentData())
+        ->server->lifecycle->toBe('ready')
+        ->deployment->id->toBe($deployment->id);
+});
+
+it('says when a server nears and reaches its bandwidth limit, and what happens then', function () {
+    listenTo('bandwidth.*');
+    $this->server->update(['bandwidth_limit' => 1000, 'overage_penalty' => new OveragePenaltyData(OveragePenaltyAction::THROTTLE, 125_000)]);
+
+    foreach ([850, 900, 1000, 1200] as $usage) {
+        $this->server->update(['bandwidth_usage' => $usage]);
+        app(ServerBandwidthNotifier::class)->check($this->server);
+    }
+
+    [$warning, $exceeded] = WebhookDelivery::query()->orderBy('id')->get()->map->payload->all();
+
+    expect(sentEvents())->toBe(['bandwidth.warning', 'bandwidth.exceeded'])
+        ->and($warning['data'])
+        ->bandwidth->toMatchArray(['usage' => 850, 'limit' => 1000])
+        ->penalty->toEqual(['action' => 'throttle', 'rate' => 125_000])
+        ->user->externalId->toBe('client-9')
+        ->and($exceeded['data']['bandwidth']['usage'])->toBe(1000);
+});
+
+it('says which addresses and ports a move changed', function () {
+    listenTo(WebhookEvent::SERVER_ADDRESSES_CHANGED);
+
+    app(ServerAddressChangeService::class)->record(
+        $this->server,
+        [new AddressChangeData(AddressVersion::IPv4, '192.0.2.10', '198.51.100.7')],
+        [new PortChangeData(PortForwardProtocol::TCP, 22, '203.0.113.1:10022', null)],
+    );
+
+    expect(sentData())
+        ->addresses->toEqual([['version' => 'ipv4', 'from' => '192.0.2.10', 'to' => '198.51.100.7']])
+        ->ports->{0}->toMatchArray(['protocol' => 'tcp', 'from' => '203.0.113.1:10022', 'to' => null])
+        ->user->externalId->toBe('client-9');
+});
+
+it('says when a node stops answering and when it answers again', function () {
+    listenTo('node.*');
+
+    Audit::record(AuditEvent::ADMIN_NODE_UNREACHABLE, $this->node, ['name' => 'a', 'code' => 'timeout', 'message' => 'Took too long']);
+    Audit::record(AuditEvent::ADMIN_NODE_RECOVERED, $this->node, ['name' => 'a']);
+
+    [$gone, $back] = WebhookDelivery::query()->orderBy('id')->get()->map->payload->all();
+    $node = ['id' => $this->node->id, 'name' => $this->node->name, 'fqdn' => $this->node->fqdn];
+
+    expect(sentEvents())->toBe(['node.unreachable', 'node.recovered'])
+        ->and($gone['data'])->toEqual(['node' => $node, 'code' => 'timeout', 'message' => 'Took too long'])
+        ->and($back['data'])->toEqual(['node' => $node]);
+});
+
 it('says which node a server moved to, and which backup it was restored from', function () {
     listenTo(WebhookEvent::SERVER_MOVED, WebhookEvent::BACKUP_RESTORED);
 
@@ -189,14 +265,17 @@ it('says when a server is suspended, also with its owner', function () {
     // Without a guest there is no node to ask.
     $this->server->update(['lifecycle' => 'deferred_os_selection']);
 
-    app(ServerSuspensionService::class)->toggle($this->server);
+    app(ServerSuspensionService::class)->toggle($this->server, reason: 'Unpaid invoice');
     // Already suspended.
     app(ServerSuspensionService::class)->toggle($this->server);
     app(ServerSuspensionService::class)->toggle($this->server, SuspensionAction::UNSUSPEND);
     app(UserSuspensionService::class)->suspend($this->user);
 
     expect(sentEvents())->toBe(['server.suspended', 'server.unsuspended', 'server.suspended'])
-        ->and(WebhookDelivery::query()->latest('id')->first()->payload['data']['server']['suspended'])->toBeTrue();
+        ->and(WebhookDelivery::query()->oldest('id')->first()->payload['data']['reason'])->toBe('Unpaid invoice')
+        ->and(WebhookDelivery::query()->latest('id')->first()->payload['data'])
+        ->reason->toBeNull()
+        ->server->suspended->toBeTrue();
 });
 
 it('gives an audit event the IDs of the server or the account it is about', function () {

@@ -3,6 +3,7 @@
 namespace App\Services\Webhooks;
 
 use App\Data\Audit\AuditLogData;
+use App\Data\Server\Bandwidth\BandwidthUsageData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Webhook\WebhookDeliveryStatus;
 use App\Enums\Webhook\WebhookEvent;
@@ -16,6 +17,7 @@ use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Support\Webhooks\WebhookEvents;
 use Closure;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -76,7 +78,7 @@ class WebhookDispatcher
 
     /**
      * An audit entry, as the audit API shows it to an administrator, and the server or the account
-     * it's about. Some entries are one of the common events too.
+     * it's about.
      */
     public function auditRecorded(AuditLog $log): void
     {
@@ -89,12 +91,41 @@ class WebhookDispatcher
             ]);
         }
 
-        // A migration has its own way of saying that it's done, see WebhookServiceProvider.
-        if ($log->event === AuditEvent::ADMIN_SERVER_REHOMED
-            && ! isset($log->properties['disposition'])
-            && $log->subject instanceof Server
-        ) {
-            $this->notify(WebhookEvent::SERVER_MOVED, $log->subject, ['node' => self::node($log->subject->node)]);
+        $this->announce($log);
+    }
+
+    /** Some entries are one of the common events too. */
+    private function announce(AuditLog $log): void
+    {
+        $event = match ($log->event) {
+            // A migration has its own way of saying that it's done, see WebhookServiceProvider.
+            AuditEvent::ADMIN_SERVER_REHOMED => isset($log->properties['disposition']) ? null : WebhookEvent::SERVER_MOVED,
+            AuditEvent::SERVER_ADDRESSES_CHANGED => WebhookEvent::SERVER_ADDRESSES_CHANGED,
+            AuditEvent::SERVER_BANDWIDTH_NEAR_LIMIT => WebhookEvent::BANDWIDTH_WARNING,
+            AuditEvent::SERVER_BANDWIDTH_LIMIT_REACHED => WebhookEvent::BANDWIDTH_EXCEEDED,
+            AuditEvent::ADMIN_NODE_UNREACHABLE => WebhookEvent::NODE_UNREACHABLE,
+            AuditEvent::ADMIN_NODE_RECOVERED => WebhookEvent::NODE_RECOVERED,
+            default => null,
+        };
+
+        if ($event === null || $this->subscribers($event->value)->isEmpty()) {
+            return;
+        }
+
+        $subject = $log->subject;
+        $properties = $log->properties->toArray();
+
+        if ($subject instanceof Server) {
+            $this->notify($event, $subject, match ($event) {
+                WebhookEvent::SERVER_MOVED => ['node' => self::node($subject->node)],
+                WebhookEvent::SERVER_ADDRESSES_CHANGED => Arr::only($properties, ['addresses', 'ports']),
+                default => [
+                    'bandwidth' => BandwidthUsageData::current($subject)->toArray(),
+                    'penalty' => Arr::only($properties, ['action', 'rate']),
+                ],
+            });
+        } elseif ($subject instanceof Node) {
+            $this->notify($event, $subject, Arr::only($properties, ['code', 'message']));
         }
     }
 

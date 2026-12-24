@@ -16,6 +16,7 @@ enum WebhookEvent: string
     case SERVER_CREATED = 'server.created';
     case SERVER_READY = 'server.ready';
     case SERVER_INSTALL_FAILED = 'server.install_failed';
+    case SERVER_REINSTALL_CANCELED = 'server.reinstall_canceled';
     case SERVER_UPDATED = 'server.updated';
     case SERVER_ADDRESSES_CHANGED = 'server.addresses_changed';
     case SERVER_SUSPENDED = 'server.suspended';
