@@ -39,7 +39,7 @@ const SidebarToggle = ({ nav }: Props) => {
             />
             <SheetContent
                 side='left'
-                className='bg-background flex w-64 max-w-[85vw] flex-col gap-4 border-r-0 px-2.5 pt-3.5 pb-2.5'
+                className='bg-background flex w-64 max-w-[85vw] flex-col gap-4 border-r-0 pt-3.5 pr-2.5 pb-[max(0.625rem,var(--safe-bottom))] pl-[max(0.625rem,var(--safe-left))]'
             >
                 <BrandLink />
                 <nav

@@ -455,7 +455,7 @@ const DataTable = <TData,>({
                 <div
                     inert={!showBulkBar}
                     className={cn(
-                        'pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4',
+                        'pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,calc(var(--safe-bottom)+0.5rem))] z-50 flex justify-center px-4',
                         'transition-[opacity,translate] duration-150 ease-out motion-reduce:transition-none',
                         showBulkBar
                             ? 'translate-y-0 opacity-100'

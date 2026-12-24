@@ -38,3 +38,27 @@ it('leaves the fonts to the dev server while that runs', function () {
         ->assertOk()
         ->assertDontSee('rel="preload"', escape: false);
 });
+
+it('can be added to the home screen of a phone', function () {
+    $this->get('/')
+        ->assertSee('viewport-fit=cover', escape: false)
+        ->assertSee('<link rel="apple-touch-icon" href="'.asset('apple-touch-icon.png').'">', escape: false)
+        ->assertSee('<link rel="manifest" href="'.asset('manifest.webmanifest').'">', escape: false)
+        ->assertSee('<meta name="theme-color" content="#ffffff">', escape: false);
+
+    $manifest = json_decode(file_get_contents(public_path('manifest.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($manifest)
+        ->name->toBe('Convoy')
+        ->display->toBe('standalone')
+        ->start_url->toBe('/');
+
+    foreach ($manifest['icons'] as $icon) {
+        [$width, $height] = getimagesize(public_path($icon['src']));
+
+        expect("{$width}x{$height}")->toBe($icon['sizes']);
+    }
+
+    // iOS paints whatever is see-through black.
+    expect(array_slice(getimagesize(public_path('apple-touch-icon.png')), 0, 2))->toBe([180, 180]);
+});

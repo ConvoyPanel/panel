@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Manage virtual servers, infrastructure, networking, and backups with Convoy.">
 
     <title>{{ config('app.name', 'Convoy') }}</title>
@@ -13,6 +13,11 @@
     <meta property="og:image" content="{{ asset('og.png') }}">
 
     <link rel="icon" href="{{ asset('favicon.svg') }}?v=2" sizes="any" type="image/svg+xml">
+
+    {{-- For the home screen of a phone. --}}
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <meta name="theme-color" content="#ffffff">
 
     {{-- The theme before the first paint, or a dark panel opens as a white page.
          ThemeProvider takes over from here. --}}
@@ -26,6 +31,7 @@
             var dark = theme === 'dark'
                 || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
             document.documentElement.classList.add(dark ? 'dark' : 'light');
+            if (dark) document.querySelector('meta[name=theme-color]').content = '#1b1c20';
         })();
     </script>
 

@@ -319,6 +319,19 @@
         }
     }
 
+    /*
+     * How far the phone's own parts reach into the page: the bar at the bottom
+     * of the screen, and the camera with the phone on its side. The page goes
+     * under them (`viewport-fit=cover`), so whatever sits at an edge of the
+     * window stays clear of them by these. 0 anywhere else.
+     */
+    :root {
+        --safe-top: env(safe-area-inset-top, 0px);
+        --safe-right: env(safe-area-inset-right, 0px);
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+        --safe-left: env(safe-area-inset-left, 0px);
+    }
+
     html {
         /* Paint the root too, not just body: macOS rubber-band overscroll
            reveals the html element's background, which otherwise falls back to
@@ -343,6 +356,8 @@
      */
     body {
         @apply bg-background text-foreground h-full w-full font-sans text-sm leading-5 antialiased;
+
+        padding-inline: var(--safe-left) var(--safe-right);
     }
 
     #root {
