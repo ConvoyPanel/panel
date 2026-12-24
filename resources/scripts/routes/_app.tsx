@@ -1,14 +1,16 @@
+import { cacheUser, currentUserQueries } from '@/features/auth/api.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { cacheUser, currentUserQueries } from '@/features/auth/api.ts'
 import { queryClient } from '@/lib/query-client.ts'
 
+// Every page of the app is under this route, so a value it doesn't accept is
+// dropped: an error here would replace the whole panel.
 const searchSchema = z.object({
-    query: z.string().optional(),
-    page: z.number().optional(),
-    perPage: z.number().optional(),
+    query: z.string().optional().catch(undefined),
+    page: z.coerce.number().int().positive().optional().catch(undefined),
+    perPage: z.coerce.number().int().positive().optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/_app')({
@@ -25,7 +27,9 @@ export const Route = createFileRoute('/_app')({
 
         await cacheUser().catch(_ => {})
 
-        const user = queryClient.getQueryData<AuthenticatedUser>(currentUserQueries.all())
+        const user = queryClient.getQueryData<AuthenticatedUser>(
+            currentUserQueries.all()
+        )
 
         if (!user) {
             throw redirect({

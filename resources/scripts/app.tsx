@@ -15,6 +15,7 @@ import ReactDOM from 'react-dom/client'
 
 import { activateLocale } from '@/lib/i18n.ts'
 import { queryClient } from '@/lib/query-client.ts'
+import { parseSearch, stringifySearch } from '@/lib/search-params.ts'
 import { installRouteTransitions } from '@/lib/view-transitions.ts'
 
 import { routeTree } from './routeTree.gen'
@@ -29,6 +30,8 @@ const NotFoundComponent = React.lazy(
 const router = createRouter({
     routeTree,
     context: { queryClient },
+    parseSearch,
+    stringifySearch,
     // Hovering, focusing or touching a link loads the route's code and runs
     // its loaders, which is where the pages start their first queries
     // (lib/prefetch.ts). React Query decides what is fresh, not the router.
