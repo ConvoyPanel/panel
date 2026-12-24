@@ -167,6 +167,7 @@ class CommitServerMigrationJob implements ShouldQueue
             // resolve it.
             $clearsFlag = $server->placementInDoubt();
             $changesAddresses = $this->disposition === MigrationDisposition::Reallocate;
+            $startsOnBoot = ($server->pending_network['starts_on_boot'] ?? false) || $onboot->isHeld($deployment);
 
             $server->forceFill([
                 'node_id' => $target->id,
@@ -178,11 +179,11 @@ class CommitServerMigrationJob implements ShouldQueue
                 // replacement is picked once the new ones are assigned.
                 'primary_ipv4_address_id' => $this->stillHeld($server->primary_ipv4_address_id),
                 'primary_ipv6_address_id' => $this->stillHeld($server->primary_ipv6_address_id),
-                ...($changesAddresses || $this->changesBridge ? ['pending_network' => [
+                ...($changesAddresses || $this->changesBridge || $startsOnBoot ? ['pending_network' => [
                     'deployment_id' => $deployment->id,
                     'changes_addresses' => $changesAddresses,
                     // Handed over by an earlier attempt, for `qm migrate`.
-                    'starts_on_boot' => ($server->pending_network['starts_on_boot'] ?? false) || $onboot->isHeld($deployment),
+                    'starts_on_boot' => $startsOnBoot,
                 ]] : []),
                 ...($clearsFlag ? ['flagged_at' => null, 'flag_reason' => null, 'flag_properties' => null] : []),
             ])->save();

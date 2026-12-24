@@ -1320,6 +1320,23 @@ it('keeps the source from starting with its node until the copy has taken over',
     expect(onbootWrites())->toBe(['pve1:0', 'pve2:1']);
 });
 
+it('does not have the copy start with its node when the migration can still be undone', function () {
+    fakeAnchorMigration([
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(guestConfig([
+            'onboot' => 1, 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G',
+        ]), 200),
+    ]);
+    // Undone after the copy was checked. It would start beside the server when its node restarts.
+    ServerMigrationTransfer::updated(fn (ServerMigrationTransfer $transfer) => $transfer->wasChanged('verified_at')
+        ? throw new RuntimeException('Out of memory.')
+        : null);
+
+    rescue(fn () => $this->action->execute($this->server, $this->target, false), report: false);
+
+    expect(ServerMigrationTransfer::sole()->rolled_back_at)->not->toBeNull()
+        ->and(onbootWrites())->toBe(['pve1:0', 'pve1:1']);
+});
+
 it('lets the source start with its node again when the migration is undone', function () {
     fakeAnchorMigration([
         'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(guestConfig([
