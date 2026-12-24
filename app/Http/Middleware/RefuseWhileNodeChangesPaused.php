@@ -22,6 +22,8 @@ class RefuseWhileNodeChangesPaused
         'client' => [
             'account/**',
             'telemetry/**',
+            // Only a notice on the server's page.
+            'DELETE servers/*/address-change',
         ],
         'admin' => [
             'node-changes/**',

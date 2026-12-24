@@ -223,9 +223,44 @@ class PortForwardService
             return [];
         }
 
+        return $this->changes($server, $forwards, $interface, $interface->forwardsPorts() ? $this->portsOn($interface, $forwards) : []);
+    }
+
+    /**
+     * Relocate the forwards of a server that was moved, and say what became of
+     * them. `$before` is the server as it was, with the network and node it had.
+     *
+     * @return list<PortChangeData>
+     */
+    public function follow(Server $server, Server $before): array
+    {
+        $forwards = $server->portForwards()->orderBy('public_port')->get();
+
+        $this->relocate($server, $before->node);
+
+        if (! $before->networkInterface?->forwardsPorts()) {
+            return [];
+        }
+
+        $interface = $server->networkInterface;
+
+        return $this->changes(
+            $before,
+            $forwards,
+            $interface,
+            $interface?->forwardsPorts() ? $server->portForwards()->pluck('public_port', 'id')->all() : [],
+        );
+    }
+
+    /**
+     * @param  Collection<int, PortForward>  $forwards  as they were
+     * @param  array<int, ?int>  $ports  the port each has on the new network, by its id
+     * @return list<PortChangeData>
+     */
+    private function changes(Server $server, Collection $forwards, ?NetworkInterface $interface, array $ports): array
+    {
         $from = $this->publicAddress($server);
-        $to = $this->publicAddressOf($interface, $interface->node);
-        $ports = $interface->forwardsPorts() ? $this->portsOn($interface, $forwards) : [];
+        $to = $interface === null ? null : $this->publicAddressOf($interface, $interface->node);
 
         return $forwards
             ->map(fn (PortForward $forward) => new PortChangeData(

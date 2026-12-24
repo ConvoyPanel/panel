@@ -1,3 +1,4 @@
+import { WasLine } from '@/features/servers/components/Was.tsx'
 import ExtraAddressesDialog from '@/features/servers/networking/components/ExtraAddressesDialog.tsx'
 import { extraAddresses } from '@/features/servers/networking/extra-addresses.ts'
 import type { Address } from '@/types/address.ts'
@@ -55,13 +56,15 @@ export const addressRows = (addresses: Address[]): AddressRow[] => {
 
 interface Props {
     addresses: Address[] | undefined
+    /** What a move changed. The old address goes under the new one. */
+    replaced?: App.Data.Server.Migration.AddressChangeData[]
 }
 
 /**
  * The server's addresses as 44px rows: the address in ink, what it is muted
  * on the right, and a copy button with an equal 8px inset (Main board).
  */
-const AddressesCard = ({ addresses }: Props) => {
+const AddressesCard = ({ addresses, replaced = [] }: Props) => {
     const { i18n } = useLingui()
     const rows = addresses ? addressRows(addresses) : undefined
     const extra = extraAddresses(addresses ?? [])
@@ -92,12 +95,20 @@ const AddressesCard = ({ addresses }: Props) => {
                             key={`${row.kind}:${row.ip}`}
                             className={'gap-1 pr-2'}
                         >
-                            <span
-                                className={
-                                    'text-foreground min-w-0 flex-1 truncate font-medium tabular-nums'
-                                }
-                            >
-                                {row.ip}
+                            <span className={'flex min-w-0 flex-1 flex-col'}>
+                                <span
+                                    className={
+                                        'text-foreground truncate font-medium tabular-nums'
+                                    }
+                                >
+                                    {row.ip}
+                                </span>
+                                {row.kind !== 'gateway' &&
+                                    replaced
+                                        .filter(({ to }) => to === row.ip)
+                                        .map(({ from }) => (
+                                            <WasLine key={from}>{from}</WasLine>
+                                        ))}
                             </span>
                             <span className={'text-muted-foreground'}>
                                 {i18n._(kindLabels[row.kind])}

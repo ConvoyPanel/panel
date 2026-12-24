@@ -142,6 +142,8 @@ class ServerData extends Data
          * and only where the caller loaded `queuedMigration.node`.
          */
         public Optional|string|null $waitsToMoveTo = new Optional,
+        /** The addresses and ports moves replaced. Null once dismissed. */
+        public ?ServerAddressChangeData $addressChange = null,
     ) {}
 
     public static function fromModel(Server $server): self
@@ -204,6 +206,7 @@ class ServerData extends Data
             waitsToMoveTo: self::viewerIsStaff() && $server->relationLoaded('queuedMigration')
                 ? self::waitsToMoveTo($server)
                 : new Optional,
+            addressChange: $server->address_change,
         );
     }
 

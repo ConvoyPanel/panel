@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Server;
 
+use App\Data\Server\Migration\AddressChangeData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
@@ -14,10 +15,12 @@ use App\Models\Address;
 use App\Models\DeploymentStep;
 use App\Models\FirewallPolicy;
 use App\Models\Node;
+use App\Models\Server;
 use App\Models\ServerDisk;
 use App\Models\SystemActor;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Servers\PortForwardService;
+use App\Services\Servers\ServerAddressChangeService;
 use App\Services\Servers\ServerNetworkService;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
@@ -98,15 +101,22 @@ class CommitServerMigrationJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ServerNetworkService $network, PortForwardService $forwards, ProvisioningService $provisioning): void
-    {
+    public function handle(
+        ServerNetworkService $network,
+        PortForwardService $forwards,
+        ProvisioningService $provisioning,
+        ServerAddressChangeService $changes,
+    ): void {
         $this->step->markRunning();
 
         $server = $this->step->deployment->server;
         $target = Node::findOrFail($this->targetNodeId);
         $previous = $server->node;
+        $before = (clone $server)->loadMissing('networkInterface');
 
-        DB::transaction(function () use ($server, $target, $previous) {
+        DB::transaction(function () use ($server, $target, $previous, $before, $network, $forwards, $changes) {
+            $addresses = $this->replacedAddresses($server);
+
             if ($this->releasedAddressIds !== []) {
                 Address::query()
                     ->whereIn('id', $this->releasedAddressIds)
@@ -168,32 +178,30 @@ class CommitServerMigrationJob implements ShouldQueue
                 ->each(fn (ServerDisk $disk) => $disk->update(['storage_id' => $this->storageMap[$disk->storage_id]]));
 
             // Once: a retry of the sync below runs this again.
-            if ($previous->is($target)) {
-                return;
+            if ($previous->isNot($target)) {
+                Audit::record(
+                    AuditEvent::ADMIN_SERVER_REHOMED,
+                    $server,
+                    [
+                        'from' => $previous->name,
+                        'to' => $target->name,
+                        'vmid' => $server->vmid,
+                        'disposition' => $this->disposition->value,
+                    ],
+                    SystemActor::instance(),
+                );
             }
 
-            Audit::record(
-                AuditEvent::ADMIN_SERVER_REHOMED,
-                $server,
-                [
-                    'from' => $previous->name,
-                    'to' => $target->name,
-                    'vmid' => $server->vmid,
-                    'disposition' => $this->disposition->value,
-                ],
-                SystemActor::instance(),
-            );
+            // Refresh so everything after this reads the destination node and
+            // bridge rather than the ones this job started with.
+            $server->refresh();
+
+            if ($this->releasedAddressIds !== []) {
+                $network->keepPrimaryAddressesHeld($server);
+            }
+
+            $changes->record($server, $addresses, $forwards->follow($server, $before));
         });
-
-        // Refresh so the network sync reads the destination node and bridge
-        // rather than the ones this job started with.
-        $server->refresh();
-
-        if ($this->releasedAddressIds !== []) {
-            $network->keepPrimaryAddressesHeld($server);
-        }
-
-        $forwards->relocate($server, $previous);
 
         // The guest arrives with the policy groups of the node it left, which
         // the new one may not have. Without any policy there is nothing to swap.
@@ -215,6 +223,32 @@ class CommitServerMigrationJob implements ShouldQueue
         }
 
         $this->step->markCompleted();
+    }
+
+    /**
+     * The addresses this gives up, each with the one that takes its place. None
+     * on a retry, when they have been replaced already.
+     *
+     * @return list<AddressChangeData>
+     */
+    private function replacedAddresses(Server $server): array
+    {
+        $primaries = [$server->primary_ipv4_address_id, $server->primary_ipv6_address_id];
+
+        return AddressChangeData::pair(
+            Address::query()
+                ->whereIn('id', $this->releasedAddressIds)
+                ->where('server_id', $server->id)
+                ->orderBy('ip')
+                ->get()
+                ->sortBy(fn (Address $address) => in_array($address->id, $primaries, true) ? 0 : 1),
+            // The first becomes the primary one, as keepPrimaryAddressesHeld() has it.
+            Address::query()
+                ->whereIn('id', $this->reservedAddressIds)
+                ->where('state_reason', AddressStateReason::Migration)
+                ->orderBy('ip')
+                ->get(),
+        );
     }
 
     /** Null out a primary address the server no longer holds. */

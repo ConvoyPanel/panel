@@ -12,8 +12,8 @@ use App\Settings\AccountSettings;
  * Decides whether a finished deployment is worth an email to the server's owner.
  *
  * Only the deployment that brought the server into existence counts. A reinstall is something
- * the owner started and is usually watching, and a migration changes nothing they can reach, so
- * an email for either would only be noise.
+ * the owner started and is usually watching, and a move has an email of its own when it changes
+ * something they use ({@see ServerAddressChangeService}).
  */
 class ServerReadyNotifier
 {

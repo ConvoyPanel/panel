@@ -11,6 +11,7 @@ import PowerButtons, {
     powerConfirmation,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import RenameServerDialog from '@/features/servers/components/client/Overview/RenameServerDialog.tsx'
+import AddressChangeNotice from '@/features/servers/components/notices/AddressChangeNotice.tsx'
 import {
     sendPowerCommand,
     useServer,
@@ -235,7 +236,9 @@ const Toolbar = () => {
                         )}
                     </>
                 }
-            />
+            >
+                {server && <AddressChangeNotice server={server} />}
+            </PageToolbar>
             {server && canRename && (
                 <RenameServerDialog
                     server={server}

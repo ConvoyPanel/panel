@@ -102,6 +102,9 @@ enum AuditEvent: string
     case SERVER_NETWORK_SETTINGS_UPDATED = 'server.settings.network-updated';
     case SERVER_MEDIA_MOUNTED = 'server.media.mounted';
     case SERVER_MEDIA_UNMOUNTED = 'server.media.unmounted';
+    // A move gave the server other addresses or forwarded ports. Properties carry both lists, each
+    // entry with what it was (`from`) and what it is now (`to`).
+    case SERVER_ADDRESSES_CHANGED = 'server.addresses.changed';
 
     // Sharing a server. Subject is the Server, so the owner sees these in its activity feed --
     // which is the point: a grant handed out months ago should not be invisible.

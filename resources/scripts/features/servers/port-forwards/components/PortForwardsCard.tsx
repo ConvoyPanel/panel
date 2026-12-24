@@ -1,3 +1,4 @@
+import { WasLine } from '@/features/servers/components/Was.tsx'
 import { useServer } from '@/features/servers/detail/api.ts'
 import {
     PortForward,
@@ -153,6 +154,16 @@ const PortForwardsCard = ({ uuid }: Props) => {
         setDialogOpen(true)
     }
 
+    /** As the server's address change has it. */
+    const endpoint = (port: number) => {
+        const address = settings?.publicAddress
+        if (!address) return String(port)
+
+        return address.includes(':')
+            ? `[${address.replace(/^\[|\]$/g, '')}]:${port}`
+            : `${address}:${port}`
+    }
+
     const columns: CardTableColumn<PortForward>[] = [
         {
             key: 'public',
@@ -170,6 +181,13 @@ const PortForwardsCard = ({ uuid }: Props) => {
                     ) : (
                         <span className={'tabular-nums'}>{publicPort}</span>
                     )}
+                    {server?.addressChange?.ports
+                        .filter(({ to }) => to === endpoint(publicPort))
+                        .map(({ from }) => (
+                            <span key={from} className={'block'}>
+                                <WasLine>{from}</WasLine>
+                            </span>
+                        ))}
                     {/* The other columns, which don't fit beside it on a
                         phone. */}
                     <span

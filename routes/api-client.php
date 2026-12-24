@@ -166,6 +166,8 @@ Route::prefix('/servers/{server}')->middleware(
     );
 
     Route::get('/addresses', Client\Servers\AddressController::class);
+    Route::delete('/address-change', [Client\Servers\AddressChangeController::class, 'destroy'])
+        ->middleware('can:dismissAddressChange,server');
 
     Route::get('/statistics', Client\Servers\StatisticController::class);
     Route::get('/resources', Client\Servers\ResourceController::class);

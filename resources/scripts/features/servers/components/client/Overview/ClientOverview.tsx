@@ -131,7 +131,10 @@ const ClientOverview = () => {
                 }
             >
                 <Specifications server={server} />
-                <AddressesCard addresses={addresses} />
+                <AddressesCard
+                    addresses={addresses}
+                    replaced={server?.addressChange?.addresses}
+                />
             </div>
         </>
     )

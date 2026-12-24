@@ -110,6 +110,29 @@ const EMAILS = [
         },
     },
     {
+        file: 'server-addresses-changed.blade.php',
+        name: 'New addresses',
+        trigger: 'A move changes a server’s addresses or forwarded ports',
+        sent_by: 'ServerAddressesChanged',
+        height: 560,
+        data: {
+            name: 'Eric',
+            server: 'web-01',
+            title: 'web-01 has new addresses',
+            text: 'web-01 was moved on December 23 and its addresses changed.',
+            link: 'https://convoy.example.com/servers/1a2b3c4d',
+            changes: [
+                ['IPv4 address', '198.51.100.24', '203.0.113.24', false],
+                [
+                    'IPv6 address',
+                    '2001:db8:20:7:be24:11ff:fef0:e7d7',
+                    '2001:db8:10:42:be24:11ff:fef0:e7d7',
+                    true,
+                ],
+            ],
+        },
+    },
+    {
         file: 'password-changed.blade.php',
         name: 'Password changed',
         trigger: 'A user changes their password',
@@ -123,14 +146,34 @@ const EMAILS = [
 ]
 
 /**
- * Render a Blade view against the sample data. Only the three constructs these
+ * Render a Blade view against the sample data. Only the constructs these
  * templates actually use are supported, deliberately: anything more would be a
  * second Blade engine to keep honest.
  */
 const renderBlade = (source, data) =>
     source
-        .replace(/@if \(\$(\w+)\)([\s\S]*?)@endif/g, (_, name, body) =>
-            data[name] ? body : ''
+        .replace(
+            /@foreach \(\$(\w+) as \[([^\]]*)\]\)([\s\S]*?)@endforeach/g,
+            (_, name, variables, body) =>
+                data[name]
+                    .map(row =>
+                        renderBlade(
+                            body,
+                            Object.fromEntries(
+                                variables
+                                    .split(', ')
+                                    .map((variable, i) => [
+                                        variable.slice(1),
+                                        row[i],
+                                    ])
+                            )
+                        )
+                    )
+                    .join('')
+        )
+        .replace(
+            /@if \(\$(\w+)\)([\s\S]*?)(?:@else([\s\S]*?))?@endif/g,
+            (_, name, body, otherwise = '') => (data[name] ? body : otherwise)
         )
         .replace(
             /\{\{ __\('((?:[^'\\]|\\.)*)'(?:, compact\([^)]*\))?\) \}\}/g,
