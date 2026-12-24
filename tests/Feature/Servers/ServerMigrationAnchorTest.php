@@ -1826,6 +1826,7 @@ describe('a move whose new node stops answering after the old VM is gone', funct
             $target.'api/v1/pve/*/tasks/UPID*start/status' => fn () => Http::response(taskStatusFixture(['exitstatus' => $this->startResult])),
             $target.'api/v1/pve/*/qemu/900/config*' => $config,
             $target.'api/v1/pve/*/qemu/150/config*' => $config,
+            'https://anchor-pve3.example.com/api/v1/pve/*/qemu/150/config*' => $config,
             'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(guestConfig([
                 'onboot' => 1, 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G', 'net0' => $this->net0,
             ])),
@@ -1915,6 +1916,28 @@ describe('a move whose new node stops answering after the old VM is gone', funct
 
         $this->postJson("{$this->path}/migration/resume")->assertStatus(409)->assertJsonPath('code', 'nothing_to_resume');
     })->with(['between two clusters' => false, 'in a cluster' => true]);
+
+    it('leaves the server where Proxmox has moved it since', function () {
+        ($this->fakeMove)();
+        anotherNetwork($this);
+        joinSourceCluster($this);
+        ($this->move)();
+
+        // High availability starts it on the node that is left, which the next poll sees.
+        $third = Node::factory()->create(['name' => 'pve3', 'cluster_id' => $this->target->cluster_id, ...anchorColumns('pve3')]);
+        $third->storages()->attach($this->target->storages()->pluck('storages.id'));
+        $bridge = NetworkInterface::create(['node_id' => $third->id, 'name' => 'vmbr1']);
+        $this->server->update(['node_id' => $third->id, 'network_interface_id' => $bridge->id]);
+
+        // The node it was to move to is still away.
+        $this->actingAs(admin())->postJson("{$this->path}/migration/resume")->assertCreated();
+
+        expect($this->server->fresh())
+            ->node_id->toBe($third->id)
+            ->network_interface_id->toBe($bridge->id)
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->and(collect($this->written)->pluck('net0')->filter()->sole())->toContain('bridge=vmbr1');
+    });
 
     it('goes on by itself when the node is back within the hour', function () {
         ($this->fakeMove)();
@@ -2119,6 +2142,68 @@ describe('a move that the version before queued', function () {
             ->lifecycle->toBe(ServerLifecycle::READY)
             ->flag_reason->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
     });
+
+    it('can be tried again when the new node went away before the network was written', function (string $kind) {
+        $target = 'https://anchor-pve2.example.com/';
+        $isAway = false;
+        $written = [];
+        fakeAnchorMigration([
+            $target.'*' => function () use (&$isAway) {
+                return $isAway ? throw new ConnectionException('Connection refused') : null;
+            },
+            $target.'api/v1/pve/*/qemu/*/config*' => function (Request $request) use (&$written) {
+                if ($request->method() === 'PUT') {
+                    $written[] = $request->data();
+                }
+
+                return Http::response(guestConfig(['scsi0' => 'local-lvm:vm-900-disk-0,size=32G', 'net0' => 'virtio=BC:24:11:00:00:01,bridge=vmbr1']));
+            },
+            '*/qemu/*/migrate*' => fn (Request $request) => Http::response(
+                $request->method() === 'GET' ? migratePreconditions() : ['data' => 'UPID:migrate'],
+            ),
+            '*/firewall/ipset*' => Http::response(['data' => []]),
+        ]);
+
+        if ($kind === 'cluster') {
+            joinSourceCluster($this);
+            $job = ($this->queued)('cluster', ['stop-vm', 'migrate-vm', 'rebind-network', 'start-vm']);
+        } else {
+            $job = ($this->queuedCopy)();
+        }
+
+        // One that gives the server other addresses.
+        $job->chained = array_map(fn (string $next) => str_replace(
+            'E:46:"App\Enums\Server\MigrationDisposition:Preserve"', 'E:48:"App\Enums\Server\MigrationDisposition:Reallocate"', $next,
+        ), $job->chained);
+        DeploymentStep::updated(function (DeploymentStep $step) use (&$isAway) {
+            if (in_array($step->name, ['destroy-source', 'migrate-vm'], true) && $step->status === DeploymentStatus::COMPLETED) {
+                $isAway = true;
+            }
+        });
+
+        rescue(function () use ($job): void {
+            dispatch($job);
+        }, report: false);
+
+        expect($this->server->fresh())
+            ->node_id->toBe($this->target->id)
+            ->lifecycle->toBe(ServerLifecycle::MIGRATION_FAILED)
+            ->isNetworkPending()->toBeTrue()
+            ->and($written)->toBe([]);
+
+        $isAway = false;
+        $path = "/api/admin/servers/{$this->server->uuid}";
+        $this->actingAs(admin())->getJson("{$path}/deployment")->assertJsonPath('data.is_resumable', true);
+        $this->postJson("{$path}/migration/resume")->assertCreated();
+
+        expect($this->server->fresh())
+            ->node_id->toBe($this->target->id)
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->isNetworkPending()->toBeFalse()
+            ->and($this->deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+            ->and(collect($written)->pluck('net0')->filter()->sole())->toContain('bridge=vmbr0')
+            ->and(anchorCallSequence())->toContain('start');
+    })->with(['anchor', 'cluster']);
 
     it('has its server started again when it was undone', function () {
         fakeAnchorMigration();

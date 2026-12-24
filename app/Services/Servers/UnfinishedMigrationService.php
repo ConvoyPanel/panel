@@ -33,16 +33,27 @@ class UnfinishedMigrationService
 
     /**
      * Whether the guest is only on its new node, or may be. Without a record of where that is, an
-     * older version of the panel started the migration.
+     * older version of the panel started the migration. Once the server is on that node too, that
+     * doesn't matter.
      */
     public static function isPastPointOfNoReturn(Deployment $deployment): bool
     {
+        if (self::isNetworkPending($deployment)) {
+            return true;
+        }
+
         $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $deployment->id);
 
         return $transfer !== null
             ? $transfer->disposition !== null && $transfer->isPastPointOfNoReturn()
             : isset($deployment->context['move'])
                 && $deployment->steps()->where('name', 'migrate-vm')->where('status', DeploymentStatus::COMPLETED)->exists();
+    }
+
+    /** Whether the migration moved the server, and only has to write its network and start it. */
+    public static function isNetworkPending(Deployment $deployment): bool
+    {
+        return ($deployment->server->pending_network['deployment_id'] ?? null) === $deployment->id;
     }
 
     /**
@@ -80,7 +91,7 @@ class UnfinishedMigrationService
 
         // Dismissed, only a server that can't be started without it has something to go back to.
         $isOpen = $server->isNetworkPending()
-            ? $server->pending_network['deployment_id'] === $deployment->id
+            ? self::isNetworkPending($deployment)
             : $server->lifecycle === ServerLifecycle::MIGRATION_FAILED;
 
         return $isOpen
