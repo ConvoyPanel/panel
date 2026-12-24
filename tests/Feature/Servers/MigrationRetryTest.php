@@ -77,6 +77,12 @@ it('retries a node that is out of reach for ten minutes, counted from the last a
     $this->job->assertFailedWith($down);
 });
 
+it('follows a move for a day, which is what terabytes take', function () {
+    $this->freezeTime();
+
+    expect($this->job->retryUntil()->equalTo(now()->addDay()))->toBeTrue();
+});
+
 it('waits between attempts', function () {
     expect($this->job->backoff())->toBe([5, 15, 30]);
 });

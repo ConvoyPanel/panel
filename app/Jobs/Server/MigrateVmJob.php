@@ -47,10 +47,14 @@ class MigrateVmJob implements ShouldQueue
      */
     public array $storageMap = [];
 
-    /** Storage migration of a large local disk is slow; a shared-storage move is seconds. */
+    /**
+     * Terabytes of local disk take most of a day at 1 Gbit/s. Giving up while
+     * Proxmox still copies would release the addresses the server is about to
+     * need. A node that stops answering is given up on much sooner, below.
+     */
     public function retryUntil(): Carbon
     {
-        return now()->addHours(6);
+        return now()->addDay();
     }
 
     public function middleware(): array
