@@ -16,6 +16,7 @@ use App\Models\Server;
 use App\Models\ServerDisk;
 use App\Models\Storage;
 use App\Models\StorageToNode;
+use App\Models\SystemActor;
 use App\Models\User;
 use App\Rules\NetworkInterfaceExistsOnNode;
 use App\Services\Nodes\GuestStateCache;
@@ -315,7 +316,7 @@ it('records once that a node is gone, at the second failed poll, and once that i
             'message' => 'Connection refused',
         ])
         ->and($recorded()[0]->subject->is($this->node))->toBeTrue()
-        ->and($recorded()[0]->actor_id)->toBeNull();
+        ->and($recorded()->map->actor->every(fn ($actor) => $actor->is(SystemActor::instance())))->toBeTrue();
 });
 
 it('keeps last_seen_at pointing at the last successful contact', function () {
