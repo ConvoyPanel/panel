@@ -48,6 +48,22 @@ export const getData = async <T = any>(page: Page, url: string): Promise<T> => {
     return (await response.json()).data
 }
 
+/** The rows of a list, which come beside `pagination` rather than in `data`. */
+export const getItems = async <T = any>(
+    page: Page,
+    url: string
+): Promise<T[]> => {
+    const response = await api(page).get(url)
+
+    if (!response.ok()) {
+        throw new Error(
+            `GET ${url} answered ${response.status()}: ${await response.text()}`
+        )
+    }
+
+    return (await response.json()).items
+}
+
 export interface AdminUser {
     id: number
     name: string

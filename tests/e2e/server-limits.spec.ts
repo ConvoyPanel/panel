@@ -55,7 +55,7 @@ for (const label of ['Backups', 'Backup storage', 'Monthly quota']) {
 }
 
 // Usage is counted in bytes, so the field held something like 369.3149757385254
-// MiB. The form took whole MiB only and refused to save anything, and a save
+// (in MiB then). The form took whole MiB only and refused to save anything, and a save
 // wrote the usage it loaded back, dropping what was counted since.
 test('saves a change with usage untouched, and leaves usage out', async ({
     page,
@@ -76,7 +76,7 @@ test('saves a change with usage untouched, and leaves usage out', async ({
 
     await expect.poll(() => sent).toBeDefined()
     expect(sent).not.toHaveProperty('bandwidth_usage')
-    await expect(usage).toHaveValue('369.31')
+    await expect(usage).toHaveValue('0.361')
 })
 
 test('sends usage in bytes when it is edited', async ({ page }) => {
@@ -94,7 +94,33 @@ test('sends usage in bytes when it is edited', async ({ page }) => {
     await form.getByRole('button', { name: 'Save changes' }).click()
 
     await expect.poll(() => sent).toBeDefined()
-    expect(sent?.bandwidth_usage).toBe(12.5 * 1024 * 1024)
+    expect(sent?.bandwidth_usage).toBe(12.5 * 1024 ** 3)
+})
+
+// Everything on the page is counted as New server counts it.
+test('a size typed in GiB goes as bytes, and the speed says its Mbit/s', async ({
+    page,
+}) => {
+    await openLimits(page)
+
+    let sent: Record<string, unknown> | undefined
+    await page.route('**/settings/build', async route => {
+        sent = route.request().postDataJSON()
+        await route.abort()
+    })
+
+    const memory = page.locator('input[name=memory]')
+    const form = page.locator('form').filter({ has: memory })
+    await memory.fill('1.5')
+    await form
+        .getByRole('switch', { name: 'Speed limit', exact: true })
+        .click()
+    await form.locator('input[name=speedLimit]').fill('100')
+    await expect(form.getByText('Caps every NIC at 800 Mbit/s.')).toBeVisible()
+    await form.getByRole('button', { name: 'Save changes' }).click()
+
+    await expect.poll(() => sent).toBeDefined()
+    expect(sent).toEqual({ memory: 1.5 * 1024 ** 3, speed_limit: 100_000_000 })
 })
 
 // The API takes limits in bytes, so one needn't be a whole MiB. The form took
@@ -129,7 +155,7 @@ test('saves an edit beside limits that are not whole MiB, and sends only that', 
     const cpu = page.locator('input[name=cpu]')
     const form = page.locator('form').filter({ has: cpu })
     await expect(form.locator('input[name=bandwidthLimit]')).toHaveValue(
-        String(limit / 1024 / 1024)
+        '1.397'
     )
     const wanted = Number(await cpu.inputValue()) + 1
     await cpu.fill(String(wanted))
