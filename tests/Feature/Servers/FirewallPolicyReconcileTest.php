@@ -6,6 +6,7 @@ use App\Events\Node\NodeCameBack;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
 use App\Jobs\Node\ReconcileFirewallPoliciesJob;
+use App\Jobs\Node\ReconcileNodeAccessJob;
 use App\Jobs\Server\SyncFirewallPolicyJob;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Models\FirewallPolicy;
@@ -157,6 +158,7 @@ it('brings a node up to date when it is back', function () {
     NodeCameBack::dispatch($this->node);
 
     Queue::assertPushed(ReconcileFirewallPoliciesJob::class, 1);
+    Queue::assertPushed(ReconcileNodeAccessJob::class, 1);
 });
 
 it('checks every node that is online', function () {

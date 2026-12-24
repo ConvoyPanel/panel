@@ -536,7 +536,32 @@ Two things on a node are worth closing off:
 - **The node's own services, from its guests.** A guest on a NAT or routed network
   uses the node as its gateway, so it can reach SSH, the Proxmox web UI on 8006,
   Anchor and anything else listening on the node, at any of the node's addresses.
-  That includes the NAT networks Convoy creates. Server firewalls don't cover it.
+  Server firewalls don't cover it, and the next section says how to block it.
+
+##### Blocking access from guests
+
+With Anchor 0.1.0-alpha.7 or later, Convoy does this. Networks made with Create NAT
+network are blocked by default. For a bridge of your own, open the node's Network page
+and pick Block access to the node in the bridge's menu. The page and the node's
+overview say when guests can reach the node.
+
+The block covers every TCP and UDP port of the node, on all of its addresses, and the
+tailnet of a node with Tailscale. Ping, DHCP, router advertisements and neighbor
+discovery keep working, and so does the guests' internet access.
+
+- **DNS.** A guest that has the node as its nameserver can't look up names behind the
+  block. Convoy lists these servers and can give them the nameservers of their pool,
+  the node or Settings first. A server takes them over when it's next restarted in
+  Convoy, and the block waits for that. On a node with Tailscale, lookups that guests
+  send to 100.100.100.100 go to a public nameserver instead.
+- **A bridge the node is managed through.** Anchor keeps the address the panel connects
+  from open, and refuses to block the bridge that has the node's default route. Enter
+  any other address you manage the node from in the dialog.
+
+On the node, the rules are in the nftables table `inet convoy_guest_networks`. With an
+older Anchor, add a line for each guest network to the rules below.
+
+##### Rules of your own
 
 Rules in an nftables table of their own work whether or not the Proxmox firewall
 is on, and Proxmox and Anchor leave them alone. Save this as
@@ -550,9 +575,9 @@ table inet convoy_node {
         type filter hook input priority filter - 10; policy accept;
         ct state established,related accept
 
-        # Guests can ping their gateway and use it as one, and nothing more.
-        # One line per NAT or routed guest network.
-        iifname "vmbr1" meta l4proto { tcp, udp } drop
+        # Only with an older Anchor: guests can ping their gateway and use it
+        # as one, and nothing more. One line per NAT or routed guest network.
+        # iifname "vmbr1" meta l4proto { tcp, udp } drop
 
         # Anchor over the VPN only.
         iifname != { "lo", "tailscale0" } tcp dport 2115 drop
