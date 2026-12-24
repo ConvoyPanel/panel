@@ -28,6 +28,8 @@ class HeartbeatRequest extends FormRequest
             'config.error' => ['nullable', 'array'],
             'config.error.revision' => ['required_with:config.error', 'string', 'max:64'],
             'config.error.message' => ['required_with:config.error', 'string', 'max:2000'],
+            // It tries them again by itself. Otherwise they are refused for good.
+            'config.error.retrying' => ['sometimes', 'boolean'],
             // Sent by agents that keep the cluster CA current. The CA itself
             // only when the last reply asked for it.
             'proxmox_ca_fingerprint' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31}$/'],

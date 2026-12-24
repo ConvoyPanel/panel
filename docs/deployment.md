@@ -58,14 +58,34 @@ so it stays the same across upgrades. Anchor accepts it because the
 Each node shows "Panel certificate not CA-verified" on its page, and Needs
 attention has one entry for all of them.
 
-To move to a domain later, point it at the host, set `APP_DOMAIN` and `APP_URL`
-to it and `CONVOY_AUTO_HTTPS=on` in `/opt/convoy/.env`, and run `convoy up`.
-Nodes don't need to enroll again. While they still call the IP address, the key
-vouches for the domain's certificate. The panel hands them the new address in
-a signed heartbeat reply, they move to it within a few minutes, and the notice
-clears. Requests to the old address are redirected to the domain. Two settings
-keep the old address if you entered it there: the From address in Settings →
-Mail, and the panel URL in Settings → Anchor.
+### Moving to another domain
+
+This also goes for moving from an IP address to a domain.
+
+1. Point the new domain at the host.
+2. Set `APP_DOMAIN` and `APP_URL` to it in `/opt/convoy/.env`, and
+   `CONVOY_AUTO_HTTPS=on` for a certificate obtained automatically.
+3. Run `convoy up`.
+4. Two settings keep the old address if you entered it there: the From address in
+   Settings → Mail, and the panel URL in Settings → Anchor.
+
+Keep the old name or address pointing at the host for a few days. Requests to it
+are redirected, but browsers warn about the certificate when the old name was a
+domain. A passkey only works on the domain it was added on, so people whose only
+second step is a passkey need a recovery code.
+
+Nodes don't need to enroll again. A node still calls the old address at first,
+the [panel key](#the-panel-key) vouches for the new certificate there, and the
+panel's reply tells it the new address. It moves within a few minutes. When the
+old address no longer leads to the panel, the panel tells the node itself. That
+needs the Anchor released with this version of the panel, or a newer one.
+
+A node that can't reach the new address, such as before its DNS has the new
+domain, keeps the old one and tries again every 15 minutes. **Try again** under
+Connectivity on the node's page does it at once. If a node can't be told, that
+page shows which address it still calls, when it was last heard from, and a
+command to run on it. That command sets `panel_url` in `/etc/anchor/anchor.toml`
+and restarts Anchor.
 
 ### Your own proxy
 

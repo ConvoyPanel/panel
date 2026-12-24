@@ -159,9 +159,18 @@ trait AnchorInstallation
     public function anchorSettingsRevision(): string
     {
         $settings = $this->anchorDeliveredSettings();
+        if ($this->anchorSettingsResent() > 0) {
+            $settings['resent'] = $this->anchorSettingsResent();
+        }
         ksort($settings);
 
         return substr(hash('sha256', (string) json_encode($settings)), 0, 16);
+    }
+
+    /** How often the same settings were sent once more, which gives them a new revision each time. */
+    protected function anchorSettingsResent(): int
+    {
+        return 0;
     }
 
     /** @return array<string, string> the `config` object of a heartbeat reply */
@@ -173,8 +182,11 @@ trait AnchorInstallation
     /** The revision the installation last reported applying, if it reports one. */
     abstract public function anchorAppliedRevision(): ?string;
 
-    /** @return array{revision: string, message: string}|null the last revision it refused, and why */
+    /** @return array{revision: string, message: string, retrying?: bool}|null the last revision it refused, and why */
     abstract public function anchorConfigError(): ?array;
+
+    /** @param  array{revision: string, message: string, retrying?: bool}  $error */
+    abstract public function recordAnchorConfigError(array $error): void;
 
     /**
      * Whether the installation runs what the panel currently hands out.

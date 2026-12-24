@@ -11,6 +11,7 @@ use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\ClusterCaService;
 use App\Services\Anchor\PanelIdentity;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class HeartbeatController
@@ -29,6 +30,7 @@ class HeartbeatController
         }
 
         $installation->recordAnchorHeartbeat([
+            'heartbeat_url' => Str::limit($request->getSchemeAndHttpHost(), 255, ''),
             'version' => $request->string('version')->toString(),
             'protocol_min' => $request->integer('protocol.min'),
             'protocol_max' => $request->integer('protocol.max'),
@@ -38,6 +40,7 @@ class HeartbeatController
                 'config_error' => $request->filled('config.error') ? [
                     'revision' => (string) $request->input('config.error.revision'),
                     'message' => (string) $request->input('config.error.message'),
+                    ...($request->boolean('config.error.retrying') ? ['retrying' => true] : []),
                 ] : null,
             ] : []),
             // An Anchor that doesn't send a key has none pinned. One that

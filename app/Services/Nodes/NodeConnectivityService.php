@@ -61,6 +61,12 @@ class NodeConnectivityService
         $address = $node->anchorPanelUrl();
         $overridden = filled($node->agent_panel_url_override);
         $error = $node->anchorConfigError();
+        $isRefused = $error !== null && $error['revision'] === $node->anchorSettingsRevision();
+        $isSilent = $node->agent_last_heartbeat_at?->lt(now()->subMinutes(AnchorProtocol::STATUS_TTL_MINUTES)) === true;
+
+        if ($isSilent) {
+            return $this->silent($node, $address, $overridden, $isRefused ? $error['message'] : null);
+        }
 
         [$state, $detail] = match ($node->anchorCompatibility()) {
             AnchorCompatibility::UNENROLLED => [ConnectivityState::WARNING, __('The agent hasn’t finished enrolling.')],
@@ -75,9 +81,11 @@ class NodeConnectivityService
                 __('Anchor :version does not speak protocol :protocol. Update Anchor on the node.', ['version' => $node->agent_version, 'protocol' => AnchorProtocol::VERSION]),
             ],
             default => match (true) {
-                $error !== null && $error['revision'] === $node->anchorSettingsRevision() => [
+                $isRefused => [
                     ConnectivityState::FAILED,
-                    __('The agent couldn’t apply its settings: :message', ['message' => $error['message']]),
+                    $error['retrying'] ?? false
+                        ? __('The agent couldn’t apply its settings and tries again every 15 minutes: :message', ['message' => $error['message']])
+                        : __('The agent couldn’t apply its settings: :message', ['message' => $error['message']]),
                 ],
                 $node->anchorSettingsApplied() === false => [
                     ConnectivityState::WARNING,
@@ -97,7 +105,43 @@ class NodeConnectivityService
             address: $address,
             overridden: $overridden,
             detail: $detail,
+            canRetry: $isRefused,
         );
+    }
+
+    /**
+     * The agent hasn't called for a while. The panel may well reach it, which
+     * keeps the node online, so this row is the only place that says it.
+     */
+    private function silent(Node $node, string $address, bool $overridden, ?string $reason): ConnectivityRowData
+    {
+        // With the current settings applied, the address it called is this one, however a proxy
+        // in front of the panel spells it.
+        $isElsewhere = $node->anchorSettingsApplied() !== true
+            && $node->agent_heartbeat_url !== null
+            && $node->agent_heartbeat_url !== $address;
+        $time = $node->agent_last_heartbeat_at?->diffForHumans();
+
+        return new ConnectivityRowData(
+            path: ConnectivityPath::AGENT_TO_PANEL,
+            state: ConnectivityState::FAILED,
+            address: $address,
+            overridden: $overridden,
+            detail: $isElsewhere
+                ? __('This node still calls :address, and was last heard from :time. Run this on it:', ['address' => $node->agent_heartbeat_url, 'time' => $time])
+                : __('The agent no longer reaches the panel at this address. It was last heard from :time.', ['time' => $time]),
+            canRetry: $node->anchorCan(AnchorProtocol::CHECK_IN_CAPABILITY),
+            reason: $reason,
+            command: $isElsewhere ? $this->moveCommand($address) : null,
+        );
+    }
+
+    /** Points Anchor at another address by hand. It takes the rest from the panel once it's there. */
+    private function moveCommand(string $address): string
+    {
+        $script = 's|^panel_url = .*|panel_url = "'.addcslashes($address, '\\&|').'/"|';
+
+        return 'sed -i '.escapeshellarg($script).' /etc/anchor/anchor.toml && systemctl restart anchor';
     }
 
     private function panelToAgent(Node $node): ConnectivityRowData

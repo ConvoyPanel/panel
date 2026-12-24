@@ -30,13 +30,15 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $enrollment_expires_at
  * @property Carbon|null $enrolled_at
  * @property Carbon|null $last_seen_at
+ * @property Carbon|null $last_heartbeat_at When it last called the panel itself.
+ * @property string|null $heartbeat_url The address it called.
  * @property string|null $version
  * @property int|null $protocol_min
  * @property int|null $protocol_max
  * @property array<int, string>|null $capabilities
  * @property array<string, mixed>|null $reported_facts
  * @property string|null $config_revision
- * @property array{revision: string, message: string}|null $config_error
+ * @property array{revision: string, message: string, retrying?: bool}|null $config_error
  * @property bool $bundled
  * @property string|null $panel_key The id of the panel key the relay has pinned.
  * @property PanelTlsMode|null $panel_tls_mode
@@ -83,6 +85,7 @@ class Relay extends Model
             'enrollment_expires_at' => 'datetime',
             'enrolled_at' => 'datetime',
             'last_seen_at' => 'datetime',
+            'last_heartbeat_at' => 'datetime',
             'protocol_min' => 'integer',
             'protocol_max' => 'integer',
             'capabilities' => 'array',
@@ -171,11 +174,21 @@ class Relay extends Model
         return $this->config_error;
     }
 
+    /** @param  array{revision: string, message: string, retrying?: bool}  $error */
+    public function recordAnchorConfigError(array $error): void
+    {
+        $this->update(['config_error' => $error]);
+    }
+
     /** @param array<string, mixed> $payload */
     public function recordAnchorHeartbeat(array $payload): void
     {
         $this->update([
             'last_seen_at' => now(),
+            ...(array_key_exists('heartbeat_url', $payload) ? [
+                'last_heartbeat_at' => now(),
+                'heartbeat_url' => $payload['heartbeat_url'],
+            ] : []),
             'version' => $payload['version'],
             'protocol_min' => $payload['protocol_min'],
             'protocol_max' => $payload['protocol_max'],

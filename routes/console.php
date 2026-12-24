@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\Anchor\CheckInAnchorsCommand;
 use App\Console\Commands\Anchor\PollAnchorLivenessCommand;
 use App\Console\Commands\Backup\RunDueBackupSchedulesCommand;
 use App\Console\Commands\Maintenance\CheckForUpdatesCommand;
@@ -95,6 +96,10 @@ Schedule::command(CheckNodeVersionsCommand::class)->everyFifteenMinutes()->witho
 // otherwise sit at "Offline" forever. Same reasoning as node polling: the admin
 // list must never probe per row, so a background pass keeps it truthful instead.
 Schedule::command(PollAnchorLivenessCommand::class)->everyMinute()->withoutOverlapping(5);
+
+// An Anchor that no longer calls in may have the panel's old address and nothing there to tell it
+// the new one, so the panel tells it.
+Schedule::command(CheckInAnchorsCommand::class)->everyMinute()->withoutOverlapping(5);
 
 // Port forwards are pushed when they change; this catches a push that failed or
 // a change made without one (an address moved, a server migrated). A node whose
