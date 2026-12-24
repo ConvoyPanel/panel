@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Anchor;
 
 use App\Enums\Anchor\PanelTlsMode;
+use App\Enums\Node\NodeStatus;
 use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Requests\Anchor\HeartbeatRequest;
+use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\ClusterCaService;
@@ -47,6 +49,13 @@ class HeartbeatController
                 'panel_certificate_sha256' => $request->input('panel_tls.certificate_sha256'),
             ] : []),
         ]);
+
+        // Anchor says it's there while the last check says it isn't, or there was none yet: look
+        // now. Hearing from it isn't enough, because the way there may still be broken.
+        if ($installation instanceof Node
+            && ($installation->status_checked_at === null || $installation->status === NodeStatus::UNREACHABLE)) {
+            PollNodeStatusJob::dispatch($installation->id);
+        }
 
         // An agent that doesn't report a fingerprint is taken to have the CA
         // the panel holds.

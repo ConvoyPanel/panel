@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\HasErrorCode;
+use App\Exceptions\Proxmox\NodeDownException;
 use App\Http\Middleware\AdminAuthenticate;
 use App\Http\Middleware\EnforceAccountSuspension;
 use App\Http\Middleware\EnforceAdminPermissions;
@@ -8,6 +9,7 @@ use App\Http\Middleware\EnforceGuestAccess;
 use App\Http\Middleware\EnforceTokenAbilities;
 use App\Http\Middleware\EnforceTokenCreator;
 use App\Http\Middleware\EnforceTokenNetworkRestrictions;
+use App\Http\Middleware\FailFastOnDownNodes;
 use App\Http\Middleware\HandleIdempotencyKeys;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
@@ -15,6 +17,7 @@ use App\Http\Middleware\RequireUserAccount;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Middleware\StatelessTokenRequests;
+use App\Models\Node;
 use App\Models\Server;
 use App\Support\Api\AccountTokenAbilities;
 use App\Support\Locales;
@@ -116,6 +119,8 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->append(FailFastOnDownNodes::class);
+
         // The panel has no route named `login`, which is where Laravel sends a page load whose
         // session has ended.
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/auth/login');
@@ -172,15 +177,28 @@ return Application::configure(basePath: dirname(__DIR__))
             ], $status, $headers);
         });
 
-        // A request about a server whose node didn't answer. The connection error names the
-        // node's address, so it stays in the log and only this goes out.
+        // The status poll logs a node going down once. A request it turned away says nothing new.
+        $exceptions->dontReport(NodeDownException::class);
+
+        // A request about a node that didn't answer. The connection error names the node's
+        // address, so it stays in the log and only this goes out.
         $exceptions->render(function (ConnectionException $e, Request $request) {
-            if (! $request->expectsJson() || ! $request->route('server') instanceof Server) {
+            if (! $request->expectsJson()) {
                 return null;
             }
 
-            return response()->json([
-                'message' => __("Convoy couldn't reach the server's node."),
+            $node = $e instanceof NodeDownException ? $e->node : $request->route('node');
+
+            $message = match (true) {
+                $request->route('server') instanceof Server => __("Convoy couldn't reach the server's node."),
+                // Only the admin area names nodes.
+                $node instanceof Node && ! $request->is('api/client/*') => __("Convoy couldn't reach :node.", ['node' => $node->display_name]),
+                $node instanceof Node => __("Convoy couldn't reach the node."),
+                default => null,
+            };
+
+            return $message === null ? null : response()->json([
+                'message' => $message,
                 'code' => 'node_unreachable',
             ], Response::HTTP_SERVICE_UNAVAILABLE);
         });

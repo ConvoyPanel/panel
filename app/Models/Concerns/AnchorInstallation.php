@@ -11,7 +11,9 @@ use App\Models\Relay;
 use App\Services\Anchor\PanelIdentity;
 use App\Settings\AnchorSettings;
 use App\Support\Anchor\AnchorProtocol;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 
 /**
  * The half of a record that is an Anchor installation.
@@ -201,6 +203,16 @@ trait AnchorInstallation
     public function anchorHttpOptions(): array
     {
         return [];
+    }
+
+    /**
+     * The client for every call the panel makes to this installation. A node's
+     * also remembers when the node isn't answering.
+     */
+    public function anchorHttp(): PendingRequest
+    {
+        return Http::withOptions($this->anchorHttpOptions())
+            ->connectTimeout(config('convoy.guzzle.connect_timeout'));
     }
 
     /**

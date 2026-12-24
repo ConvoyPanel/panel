@@ -1,9 +1,12 @@
 <?php
 
+use App\Enums\Node\NodeStatus;
+use App\Jobs\Node\PollNodeStatusJob;
 use App\Models\Node;
 use App\Services\Api\JWTService;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Signer\Hmac\Sha256;
@@ -172,3 +175,17 @@ it('refuses a console token minted for the agent', function () {
 
     sendHeartbeat($token, $body)->assertUnauthorized();
 });
+
+it('checks a node that was unreachable, or never checked, as soon as its Anchor reports in', function (array $state, bool $polls) {
+    $node = Node::factory()->withAgent()->create();
+    $node->forceFill($state)->save();
+    $body = heartbeatBody($node);
+
+    sendHeartbeat(heartbeatToken($node, $body), $body)->assertOk();
+
+    $polls ? Queue::assertPushed(PollNodeStatusJob::class, 1) : Queue::assertNotPushed(PollNodeStatusJob::class);
+})->with([
+    'unreachable' => [fn () => ['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()], true],
+    'never checked' => [['status_checked_at' => null], true],
+    'online' => [fn () => ['status' => NodeStatus::ONLINE, 'status_checked_at' => now()], false],
+]);

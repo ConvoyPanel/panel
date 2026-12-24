@@ -7,7 +7,6 @@ use App\Services\Api\JWTService;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -86,7 +85,7 @@ class AnchorSchemaService
         }
 
         try {
-            $response = Http::withOptions($node->anchorHttpOptions())
+            $response = $node->anchorHttp()
                 ->timeout(self::TIMEOUT_SECONDS)
                 ->withToken($this->token($node))
                 ->get(rtrim($base, '/').'/api/v1/pve/schema');

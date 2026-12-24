@@ -8,7 +8,6 @@ use App\Services\Api\JWTService;
 use App\Support\Anchor\AnchorPortForwardProtocol;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -41,7 +40,7 @@ class AnchorPortForwardClient
         $url = rtrim((string) $base, '/').AnchorPortForwardProtocol::PORT_FORWARDS;
 
         try {
-            $response = Http::withOptions($node->anchorHttpOptions())
+            $response = $node->anchorHttp()
                 ->timeout(AnchorPortForwardProtocol::TIMEOUT_SECONDS)
                 ->acceptJson()
                 ->withToken($this->token($node, hash('sha256', $body)))

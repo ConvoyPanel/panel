@@ -10,6 +10,7 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Models\Concerns\AnchorInstallation;
+use App\Services\Nodes\NodeReachability;
 use App\Services\Proxmox\ProxmoxClient;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
@@ -18,7 +19,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Staudenmeir\EloquentHasManyDeep\HasManyDeep;
 use Staudenmeir\EloquentHasManyDeep\HasRelationships;
 
@@ -377,6 +380,19 @@ class Node extends Model
     public function anchorHttpOptions(): array
     {
         return $this->agentUrlIsDerived() ? ProxmoxClient::tlsOptions($this) : [];
+    }
+
+    /**
+     * The client for every call the panel makes to this node, whether Anchor
+     * answers it or forwards it to Proxmox. {@see NodeReachability} refuses
+     * the call in a web request when the node isn't answering, with a
+     * NodeDownException.
+     */
+    public function anchorHttp(): PendingRequest
+    {
+        return Http::withOptions($this->anchorHttpOptions())
+            ->connectTimeout(config('convoy.guzzle.connect_timeout'))
+            ->withMiddleware(app(NodeReachability::class)->middleware($this));
     }
 
     /**
