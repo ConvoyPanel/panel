@@ -6,6 +6,8 @@ import {
     useState,
 } from 'react'
 
+import { useOverlayPresence } from '@/lib/overlays.ts'
+
 /**
  * Whether the dialog, drawer or sheet around this content is open. `true`
  * outside one of our roots, so content never holds by accident.
@@ -13,6 +15,16 @@ import {
 const RootOpenContext = createContext(true)
 
 export const RootOpenProvider = RootOpenContext.Provider
+
+/**
+ * Goes inside a popup, which mounts it for as long as the popup is on screen,
+ * and reports that to `lib/overlays.ts`.
+ */
+export const OverlayPresence = () => {
+    useOverlayPresence(useContext(RootOpenContext))
+
+    return null
+}
 
 /**
  * The open state a root reports to its content: the `open` prop when the

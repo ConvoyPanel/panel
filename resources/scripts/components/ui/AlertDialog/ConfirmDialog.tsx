@@ -2,6 +2,10 @@ import { useLingui } from '@lingui/react/macro'
 import * as React from 'react'
 
 import { Button } from '@/components/ui/Button'
+import {
+    OverlayPresence,
+    RootOpenProvider,
+} from '@/components/ui/Dialog/held-content.tsx'
 
 import {
     AlertDialog,
@@ -40,44 +44,54 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     const { t } = useLingui()
 
     return (
-        <AlertDialog open={isOpen} onOpenChange={onOpenChange} {...alertDialog}>
-            <AlertDialogContent {...alertDialogContent}>
-                <AlertDialogHeader {...alertDialogHeader}>
-                    <AlertDialogTitle {...alertDialogTitle}>
-                        {icon && icon}
-                        {title}
-                    </AlertDialogTitle>
+        <RootOpenProvider value={isOpen}>
+            <AlertDialog
+                open={isOpen}
+                onOpenChange={onOpenChange}
+                {...alertDialog}
+            >
+                <AlertDialogContent {...alertDialogContent}>
+                    <OverlayPresence />
+                    <AlertDialogHeader {...alertDialogHeader}>
+                        <AlertDialogTitle {...alertDialogTitle}>
+                            {icon && icon}
+                            {title}
+                        </AlertDialogTitle>
 
-                    <AlertDialogDescription {...alertDialogDescription}>
-                        {description && description}
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter {...alertDialogFooter}>
-                    {customActions ? (
-                        customActions(onConfirm, onCancel)
-                    ) : (
-                        <>
-                            {/* Ghost, like every dialog's Cancel: the
+                        <AlertDialogDescription {...alertDialogDescription}>
+                            {description && description}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter {...alertDialogFooter}>
+                        {customActions ? (
+                            customActions(onConfirm, onCancel)
+                        ) : (
+                            <>
+                                {/* Ghost, like every dialog's Cancel: the
                                 confirming action is the one with weight. */}
-                            <AlertDialogCancel asChild>
-                                <Button
-                                    variant={'ghost'}
-                                    onClick={onCancel}
-                                    {...cancelButton}
-                                >
-                                    {cancelText ?? t`Cancel`}
-                                </Button>
-                            </AlertDialogCancel>
-                            <AlertDialogAction asChild>
-                                <Button onClick={onConfirm} {...confirmButton}>
-                                    {confirmText ?? t`Confirm`}
-                                </Button>
-                            </AlertDialogAction>
-                        </>
-                    )}
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+                                <AlertDialogCancel asChild>
+                                    <Button
+                                        variant={'ghost'}
+                                        onClick={onCancel}
+                                        {...cancelButton}
+                                    >
+                                        {cancelText ?? t`Cancel`}
+                                    </Button>
+                                </AlertDialogCancel>
+                                <AlertDialogAction asChild>
+                                    <Button
+                                        onClick={onConfirm}
+                                        {...confirmButton}
+                                    >
+                                        {confirmText ?? t`Confirm`}
+                                    </Button>
+                                </AlertDialogAction>
+                            </>
+                        )}
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </RootOpenProvider>
     )
 }
 

@@ -9,13 +9,29 @@ import {
 import type { ComponentProps } from 'react'
 
 import {
+    OverlayPresence,
+    RootOpenProvider,
+    useTrackedOpen,
+} from '@/components/ui/Dialog/held-content.tsx'
+import {
     fieldFocus,
     fieldInvalid,
     fieldSurface,
     fieldTransition,
 } from '@/components/ui/Field/field-styles.ts'
 
-const Select = SelectPrimitive.Root
+const Select = <Value, Multiple extends boolean | undefined = false>({
+    onOpenChange,
+    ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) => {
+    const [open, track] = useTrackedOpen(props, onOpenChange)
+
+    return (
+        <RootOpenProvider value={open}>
+            <SelectPrimitive.Root {...props} onOpenChange={track} />
+        </RootOpenProvider>
+    )
+}
 
 const SelectGroup = ({ className, ...props }: SelectPrimitive.Group.Props) => (
     <SelectPrimitive.Group
@@ -118,6 +134,7 @@ const SelectContent = ({
                 )}
                 {...props}
             >
+                <OverlayPresence />
                 <SelectScrollUpButton />
                 {/* Upstream leaves List unpadded and gets the inset from
                     SelectGroup's `p-1`, but every consumer here puts SelectItems

@@ -1,6 +1,11 @@
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { forwardRef, isValidElement } from 'react'
 
+import {
+    RootOpenProvider,
+    useTrackedOpen,
+} from '@/components/ui/Dialog/held-content.tsx'
+
 import DropdownMenuCheckboxItem from './DropdownMenuCheckboxItem'
 import DropdownMenuContent from './DropdownMenuContent'
 import DropdownMenuItem from './DropdownMenuItem'
@@ -11,7 +16,15 @@ import DropdownMenuShortcut from './DropdownMenuShortcut'
 import DropdownMenuSubContent from './DropdownMenuSubContent'
 import DropdownMenuSubTrigger from './DropdownMenuSubTrigger'
 
-const DropdownMenu = MenuPrimitive.Root
+const DropdownMenu = ({ onOpenChange, ...props }: MenuPrimitive.Root.Props) => {
+    const [open, track] = useTrackedOpen(props, onOpenChange)
+
+    return (
+        <RootOpenProvider value={open}>
+            <MenuPrimitive.Root {...props} onOpenChange={track} />
+        </RootOpenProvider>
+    )
+}
 const DropdownMenuGroup = MenuPrimitive.Group
 const DropdownMenuPortal = MenuPrimitive.Portal
 const DropdownMenuSub = MenuPrimitive.SubmenuRoot
