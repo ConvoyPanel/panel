@@ -470,8 +470,13 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   bridge and addresses were written. It now stays off until they are, also after Dismiss or when its node restarts.
   Start and Unsuspend say so. The API returns `is_network_pending` on a server, and refuses what would start it with
   `network_pending`.
+- **A backup could be restored while a server's VM was on another node than the server**, after a migration that
+  couldn't switch it over. That made a second VM on the old node and forgot the one with the data. It's refused now, and
+  so is Dismiss, until the migration is finished. In the API: `is_switch_pending` on a server, and
+  `migration_unfinished`.
 - **Deleting a server left behind what a failed migration had put on another node**, its VM, a copy of it or the export,
-  with the customer's disks. The deletion now removes those too. If that node doesn't answer, it fails and says so.
+  with the customer's disks. The deletion now removes those too, or does once that node answers again. When the server's
+  only VM is there, the dialog says so, and the deletion fails until the node answers.
 - **The old VM could start with its node during a migration** and run beside the copy.
 - **A full disk or a lost connection could leave the panel down.** Redis refused its own file after the disk had been
   full. `convoy up` now cuts out only the damaged bytes. An upgrade whose terminal closed left the worker and scheduler

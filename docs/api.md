@@ -366,8 +366,8 @@ for an hour, and the server stays `migrating`. Then the server is `migration_fai
   VM doesn't start with its node either. This ends once Convoy has written the new settings.
 - **Dismissing:** `DELETE /servers/{server}/migration/failure` makes the server `ready`. That changes nothing about its
   network: while `is_network_pending` is `true` it still can't start, and the migration can still be resumed. When Convoy
-  couldn't switch the server over to its new node at all, `is_switch_pending` is `true`. Dismissing and restoring a
-  backup are then refused with `migration_unfinished`.
+  couldn't switch the server over to its new node at all, `is_switch_pending` is `true`. The server can't start then
+  either, and dismissing and restoring a backup are refused with `migration_unfinished`.
 - **Deleting:** `DELETE /servers/{server}` also deletes the VM and the exports that a migration left on another node. The
   deletion doesn't wait for a node that is away: Convoy deletes what is left there once the node is back. A server whose
   `is_switch_pending` is `true` has its only VM there, so it ends as `deletion_failed` then. Send the deletion again once
