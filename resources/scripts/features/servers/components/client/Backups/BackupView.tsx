@@ -10,6 +10,7 @@ import BackupTable from '@/features/servers/components/client/Backups/BackupTabl
 import CreateBackupModal from '@/features/servers/components/client/Backups/CreateBackupModal.tsx'
 import RestoreFailureNotice from '@/features/servers/components/client/Backups/RestoreFailureNotice.tsx'
 import useBackupActions from '@/features/servers/components/client/Backups/use-backup-actions.tsx'
+import { useServer } from '@/features/servers/detail/api.ts'
 import type { PaginatedBackups } from '@/features/servers/types.ts'
 import usePagination from '@/hooks/use-pagination.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
@@ -18,6 +19,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 
+import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Card, CardContent } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { PageToolbar } from '@/components/ui/PageToolbar'
@@ -45,7 +47,9 @@ const BackupView = () => {
     const quota = useBackupQuota()
     const renderActions = useBackupActions()
 
-    const create = (
+    const { data: server } = useServer(serverUuid)
+    const canCreate = server?.permissions.includes('backup.create') ?? false
+    const create = canCreate && (
         <CreateBackupModal
             serverUuid={serverUuid}
             mutate={mutate}
@@ -89,6 +93,16 @@ const BackupView = () => {
                 <BackupQuota />
             </PageToolbar>
             <RestoreFailureNotice />
+            {quota?.isUnavailable && (
+                <Alert>
+                    <AlertDescription>
+                        <Trans>
+                            This server's backup limit is 0, so no new backups
+                            can be made. Your administrator can raise it.
+                        </Trans>
+                    </AlertDescription>
+                </Alert>
+            )}
             {quota && !quota.isUnavailable && (
                 <ScheduleTray serverUuid={serverUuid} />
             )}
@@ -111,7 +125,11 @@ const BackupView = () => {
                             <SimpleEmptyState
                                 illustration={'backup'}
                                 title={t`No backups`}
-                                description={t`Create one now, or add a schedule to make them automatically.`}
+                                description={
+                                    canCreate
+                                        ? t`Create one now, or add a schedule to make them automatically.`
+                                        : undefined
+                                }
                             />
                         </CardContent>
                     </Card>

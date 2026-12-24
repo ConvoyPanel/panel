@@ -67,7 +67,13 @@ const countMeter = (quota: Quota): MeterProps => {
 
     const { count, countLimit } = quota
 
-    // A limit lowered under existing backups still reads "3 of 0", full.
+    // Lowered to none under existing backups. "1 of 0" isn't a share of
+    // anything; the notice on the page says no more can be made.
+    if (quota.isUnavailable) {
+        return { ...base, figure: String(count), percent: null }
+    }
+
+    // One lowered under existing backups still reads "3 of 2", full.
     return {
         ...base,
         figure: t`${count} of ${countLimit}`,
