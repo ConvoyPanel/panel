@@ -21,7 +21,7 @@ test('a tag that an ended key refuses is sent once, and a new command takes it',
     await page.goto('/admin/nodes/create')
     await expect(page.getByText('Waiting for the node')).toBeVisible()
 
-    await page.getByRole('combobox', { name: 'Tags' }).fill('fra,')
+    await page.getByLabel('Tags', { exact: true }).fill('fra,')
     await expect(page.getByText('the command has ended')).toBeVisible()
     // The field used to send the tag again as soon as it was refused.
     await page.waitForTimeout(1_000)
@@ -43,7 +43,7 @@ test('a pasted list of tags is split, and what is still being typed is saved too
     await page.goto('/admin/server-presets/create')
     await page.getByRole('button', { name: 'Tagged nodes' }).click()
 
-    const field = page.getByRole('combobox', { name: 'Tags' })
+    const field = page.getByLabel('Tags', { exact: true })
     await field.fill('fra,nvme amd')
     await expect(page.getByRole('button', { name: 'Remove fra' })).toBeVisible()
     await expect(

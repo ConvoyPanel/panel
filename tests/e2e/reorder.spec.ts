@@ -144,8 +144,11 @@ test('the boot order changes under a finger, and from the menu', async ({
     )
     await page.goto(`/servers/${uuid}/storage`)
 
+    // The buttons are named after what a device is, and these are alike.
+    const row = (name: string) =>
+        page.getByRole('row').filter({ hasText: name })
     const grip = (name: string) =>
-        page.getByRole('button', { name: `Reorder ${name}` })
+        row(name).getByRole('button', { name: /^Reorder/ })
     await grip('scsi0').scrollIntoViewIfNeeded()
 
     await drag(page, grip('scsi0'), grip('scsi1'))
@@ -153,7 +156,9 @@ test('the boot order changes under a finger, and from the menu', async ({
         .poll(() => order(page, /scsi\d/))
         .toEqual(['scsi1', 'scsi0', 'scsi2'])
 
-    await page.getByRole('button', { name: 'Actions for scsi2' }).click()
+    await row('scsi2')
+        .getByRole('button', { name: /^Actions for/ })
+        .click()
     await page.getByRole('menuitem', { name: 'Move up' }).click()
     await expect
         .poll(() => order(page, /scsi\d/))

@@ -145,8 +145,8 @@ test('the identity check asks for the password alone without a passkey', async (
     await page.goto('/account')
     await page.getByRole('button', { name: 'Change', exact: true }).click()
 
-    const gate = page.getByRole('dialog', { name: 'Authorization required' })
-    const password = gate.getByRole('textbox', { name: 'Password' })
+    const gate = page.getByRole('dialog', { name: "Confirm it's you" })
+    const password = gate.getByRole('textbox', { name: /^Convoy password/ })
     await expect(password).toBeFocused()
     await expect(password).toHaveAttribute('autocomplete', 'current-password')
     await expect(gate.getByRole('tab')).toHaveCount(0)

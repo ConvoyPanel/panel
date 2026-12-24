@@ -218,7 +218,7 @@ test('an open image group is in the address, and Back closes it', async ({
     page,
 }) => {
     await page.goto('/admin/images')
-    await page.getByRole('button', { name: UPLOAD_GROUP }).click()
+    await page.getByRole('button', { name: UPLOAD_GROUP, exact: true }).click()
 
     const sheet = page.getByRole('dialog', { name: UPLOAD_GROUP })
     await expect(sheet).toBeVisible()
