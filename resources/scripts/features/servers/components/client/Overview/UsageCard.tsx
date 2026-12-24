@@ -70,7 +70,7 @@ const UsageCard = ({
     const charts = useServerUsage({
         uuid,
         server,
-        live: held,
+        live: liveUnknown ? undefined : held,
         liveUnknown,
         liveSamples,
         range,

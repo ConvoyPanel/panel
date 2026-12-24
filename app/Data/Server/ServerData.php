@@ -185,6 +185,7 @@ class ServerData extends Data
     {
         $viewer = self::viewer();
         $isNodeUnreachable = $server->node->currentStatus() === NodeStatus::UNREACHABLE;
+        $isGuestMissing = $server->flag_reason === ServerFlagReason::GUEST_MISSING;
         $isGuestUnrecognized = $server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH;
 
         return new self(
@@ -207,9 +208,9 @@ class ServerData extends Data
             flaggedAt: self::viewerIsStaff() ? $server->flagged_at : null,
             flagReason: self::viewerIsStaff() ? $server->flag_reason : null,
             flagProperties: self::viewerIsStaff() ? $server->flag_properties : null,
-            powerState: $isNodeUnreachable || $isGuestUnrecognized ? null : app(GuestStateCache::class)->stateFor($server),
+            powerState: $isNodeUnreachable || $isGuestMissing || $isGuestUnrecognized ? null : app(GuestStateCache::class)->stateFor($server),
             isNodeUnreachable: $isNodeUnreachable,
-            isGuestMissing: $server->flag_reason === ServerFlagReason::GUEST_MISSING,
+            isGuestMissing: $isGuestMissing,
             isGuestUnrecognized: $isGuestUnrecognized,
             limits: ServerLimitsData::fromModel($server),
             bandwidthUsage: (int) ($server->bandwidth_usage ?? 0),

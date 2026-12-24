@@ -8,6 +8,7 @@ use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\UncheckedGuest;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Http\Server\GuestIdentityException;
+use App\Exceptions\Http\Server\GuestMissingException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Address;
 use App\Models\Node;
@@ -182,14 +183,20 @@ class GuestIdentityService
 
     /**
      * Before showing what the guest does, such as its use of the CPU. That is read every few
-     * seconds while somebody looks, so it goes by what the last look at the guest found.
+     * seconds while somebody looks, so it goes by what the last look at the guest found. Where the
+     * server's VM is gone, one with its VMID can be anybody's until the next poll compares it.
      *
      * @throws GuestIdentityException when the guest wasn't recognized as the server's
+     * @throws GuestMissingException when there was none
      */
     public function assertNotFlagged(Server $server): void
     {
         if ($server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH) {
             throw new GuestIdentityException(VmidOwner::UNKNOWN, $server->vmid);
+        }
+
+        if ($server->flag_reason === ServerFlagReason::GUEST_MISSING) {
+            throw new GuestMissingException($server);
         }
     }
 

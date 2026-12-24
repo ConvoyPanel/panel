@@ -1,4 +1,5 @@
 import {
+    GUEST_MISSING,
     GUEST_NOT_RECOGNIZED,
     NODE_UNREACHABLE,
     getApiErrorCode,
@@ -9,7 +10,11 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 /** What makes an earlier reading worthless too. */
-const voids: (string | null)[] = [NODE_UNREACHABLE, GUEST_NOT_RECOGNIZED]
+const voids: (string | null)[] = [
+    NODE_UNREACHABLE,
+    GUEST_MISSING,
+    GUEST_NOT_RECOGNIZED,
+]
 
 export interface StateReading {
     /** Asked, and nobody can say. */
@@ -36,8 +41,8 @@ export interface StateReading {
  * So the failure is latched. It clears on the first success, so a node that
  * comes back repaints on its own. A node known to be unreachable is unknown
  * even with an earlier reading, which would otherwise stay on screen as if the
- * server were still in it. The same goes for one whose VM turned out to be
- * another server's. A node that the server's record says is away isn't
+ * server were still in it. The same goes for one whose VM is gone or turned out
+ * to be another server's. A node that the server's record says is away isn't
  * waited for either: a request to it can take until its timeout.
  */
 const useStateReading = (

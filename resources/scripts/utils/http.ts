@@ -116,6 +116,9 @@ export const NODE_UNREACHABLE = 'node_unreachable'
 /** The `code` for a server whose VM may be another one's. */
 export const GUEST_NOT_RECOGNIZED = 'guest_not_recognized'
 
+/** The `code` for a server whose VM isn't on its node. */
+export const GUEST_MISSING = 'guest_missing'
+
 /**
  * Turns a 404 from a route loader into the router's not-found page. Any other
  * failure is swallowed, and the page shows its own error state.
