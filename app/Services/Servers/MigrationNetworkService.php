@@ -100,6 +100,16 @@ class MigrationNetworkService
             return $snippets;
         }
 
+        if ($interfaces->every(fn (NetworkInterface $interface) => $this->vlanRefusal($server, $interface) !== null)) {
+            return __(':node has no bridge that carries VLAN :tag, which this server uses. Make one VLAN-aware in Proxmox and allow that tag.', ['node' => $target->display_name, 'tag' => $server->vlan_tag]);
+        }
+
+        if (! $interfaces->contains(fn (NetworkInterface $interface) => $interface->poolsServing($server->vlan_tag)->exists())) {
+            return $server->vlan_tag === null
+                ? __('No bridge on :node has an address pool for this server. Attach one in IPAM.', ['node' => $target->display_name])
+                : __('No bridge on :node has an address pool for VLAN :tag, which this server uses. Attach one in IPAM.', ['node' => $target->display_name, 'tag' => $server->vlan_tag]);
+        }
+
         return $server->vlan_tag === null
             ? __(':target has no bridge named ":source_bridge", and no bridge there has enough free addresses to replace this server\'s.', ['target' => $target->display_name, 'source_bridge' => $bridge])
             : __(':node has no bridge named ":bridge", and no bridge there that carries VLAN :tag has enough free addresses to replace this server\'s.', ['node' => $target->display_name, 'bridge' => $bridge, 'tag' => $server->vlan_tag]);
@@ -181,10 +191,23 @@ class MigrationNetworkService
             refusal: match (true) {
                 $vlan !== null => $vlan,
                 $stranded->isEmpty() => null,
-                $this->allocation($server, $interface) === null => __('Not enough free addresses to replace this server\'s.'),
+                $this->allocation($server, $interface) === null => $this->shortage($server, $interface),
                 default => $this->snippetRefusal($server, $interface->node),
             },
         );
+    }
+
+    /** Why the network has no addresses for the server. */
+    private function shortage(Server $server, NetworkInterface $interface): string
+    {
+        $tag = $interface->effectiveVlanTag($server->vlan_tag);
+
+        return match (true) {
+            $interface->poolsServing($server->vlan_tag)->exists() => __('Not enough free addresses to replace this server\'s.'),
+            ! $interface->addressBlockGroups()->exists() => __('No address pool is attached to it.'),
+            $tag === null => __('Its address pools are only for servers on a VLAN.'),
+            default => __('None of its address pools is for VLAN :tag.', ['tag' => $tag]),
+        };
     }
 
     /**
