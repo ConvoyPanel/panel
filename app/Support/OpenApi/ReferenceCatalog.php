@@ -111,6 +111,7 @@ final class ReferenceCatalog
         'DELETE /users/{user}/two-factor' => ['Turn off a user\'s authenticator app'],
 
         // Addresses.
+        'POST /address-block-groups' => ['Create an address pool', 'With `cidr` it gets its first address block, and with `network_interface_id` it is attached to that bridge. Each server gets one address unless `prefix_length_to` says otherwise.'],
         'GET /address-block-groups/summary' => ['Get the address usage of all pools'],
         'GET /address-block-groups/addresses' => ['Search the addresses of all pools'],
         'GET /address-block-groups/{addressBlockGroup}/compatible-servers' => ['List the servers a pool\'s addresses can be given to'],

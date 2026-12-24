@@ -34,29 +34,52 @@ class BlockOverlapService
             : __(':block overlaps :other in the pool :pool, which is on the same node.', $replace);
     }
 
+    /** Why a new pool on the interface, on that VLAN, can't have the range, or null. */
+    public function newPoolRefusal(string $baseIp, int $prefix, NetworkInterface $interface, ?int $vlanTag): ?string
+    {
+        $other = $this->find($baseIp, $prefix, null, collect([$this->onVlan($interface, $vlanTag)]), null);
+
+        return $other === null ? null : $this->overlapOnNode($baseIp, $prefix, $other);
+    }
+
     /** Why the pool can't be attached to the interface, on that VLAN, or null. */
     public function attachRefusal(AddressBlockGroup $pool, NetworkInterface $interface, ?int $vlanTag): ?string
     {
-        $interface = $interface->replicate()->forceFill(['id' => $interface->id]);
-        $interface->setRelation('pivot', (object) ['vlan_tag' => $vlanTag]);
+        $interface = $this->onVlan($interface, $vlanTag);
 
         foreach ($pool->addressBlocks as $block) {
             $other = $this->find($block->base_ip, $block->prefix_length_from, $pool, collect([$interface]), $block, ownPool: false);
 
             if ($other !== null) {
-                return __(':block overlaps :other in the pool :pool, which is on this node.', [
-                    'block' => "{$block->base_ip}/{$block->prefix_length_from}",
-                    'other' => "{$other->base_ip}/{$other->prefix_length_from}",
-                    'pool' => $other->addressBlockGroup->name,
-                ]);
+                return $this->overlapOnNode($block->base_ip, $block->prefix_length_from, $other);
             }
         }
 
         return null;
     }
 
-    /** @param  Collection<int, NetworkInterface>  $interfaces  what the pool is attached to, with its VLAN on each */
-    private function find(string $baseIp, int $prefix, AddressBlockGroup $pool, Collection $interfaces, ?AddressBlock $except, bool $ownPool = true): ?AddressBlock
+    private function overlapOnNode(string $baseIp, int $prefix, AddressBlock $other): string
+    {
+        return __(':block overlaps :other in the pool :pool, which is on this node.', [
+            'block' => "{$baseIp}/{$prefix}",
+            'other' => "{$other->base_ip}/{$other->prefix_length_from}",
+            'pool' => $other->addressBlockGroup->name,
+        ]);
+    }
+
+    /** The interface as a pool attached to it for that VLAN has it. */
+    private function onVlan(NetworkInterface $interface, ?int $vlanTag): NetworkInterface
+    {
+        return $interface->replicate()
+            ->forceFill(['id' => $interface->id])
+            ->setRelation('pivot', (object) ['vlan_tag' => $vlanTag]);
+    }
+
+    /**
+     * @param  ?AddressBlockGroup  $pool  null for one that doesn't exist yet
+     * @param  Collection<int, NetworkInterface>  $interfaces  what the pool is attached to, with its VLAN on each
+     */
+    private function find(string $baseIp, int $prefix, ?AddressBlockGroup $pool, Collection $interfaces, ?AddressBlock $except, bool $ownPool = true): ?AddressBlock
     {
         $reused = $this->isReused($baseIp, $prefix);
 
@@ -65,13 +88,13 @@ class BlockOverlapService
             ->whereRaw('set_masklen(base_ip, prefix_length_from) && set_masklen(?::inet, ?::integer)', [$baseIp, $prefix])
             ->when($except !== null, fn ($query) => $query->whereKeyNot($except->id))
             ->where(fn ($query) => $query
-                ->when($ownPool, fn ($query) => $query->where('address_block_group_id', $pool->id))
+                ->when($ownPool && $pool !== null, fn ($query) => $query->where('address_block_group_id', $pool->id))
                 ->orWhere(fn ($query) => $query
-                    ->where('address_block_group_id', '!=', $pool->id)
+                    ->when($pool !== null, fn ($query) => $query->where('address_block_group_id', '!=', $pool->id))
                     ->whereHas('addressBlockGroup.networkInterfaces', fn ($query) => $query->whereIn('node_id', $interfaces->pluck('node_id')))))
             ->orderBy('id')
             ->get()
-            ->first(fn (AddressBlock $other) => $other->address_block_group_id === $pool->id
+            ->first(fn (AddressBlock $other) => $other->address_block_group_id === $pool?->id
                 || ! $reused
                 || $other->addressBlockGroup->belongsToNatNetwork()
                 || $this->shareNetwork($interfaces, $other->addressBlockGroup->networkInterfaces));

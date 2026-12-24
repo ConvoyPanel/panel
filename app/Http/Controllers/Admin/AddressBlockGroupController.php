@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Ipam\GenerateAddressesAction;
 use App\Data\Ipam\AddressBlockGroupData;
 use App\Data\Ipam\AddressCapacityData;
 use App\Data\Ipam\IpamSummaryData;
@@ -14,6 +15,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\AddressBlockGroups\AddressBlockGroupRequest;
 use App\Http\Requests\Admin\AddressBlockGroups\AttachNodeRequest;
 use App\Http\Requests\Admin\AddressBlockGroups\DetachNodeRequest;
+use App\Http\Requests\Admin\AddressBlockGroups\StoreAddressBlockGroupRequest;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersAddressBlockGroupWildcard;
@@ -27,16 +29,21 @@ use App\Models\Sorts\SortsAddressBlockGroupsByUse;
 use App\Models\Sorts\SortsByExpression;
 use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
+use Throwable;
 
 class AddressBlockGroupController
 {
-    public function __construct() {}
+    public function __construct(
+        private ConnectionInterface $connection,
+        private GenerateAddressesAction $generateAddresses,
+    ) {}
 
     public function index(Request $request)
     {
@@ -154,22 +161,62 @@ class AddressBlockGroupController
 
     public function show(AddressBlockGroup $addressBlockGroup)
     {
-        $addressBlockGroup->loadCount('addressBlocks', 'nodes');
-        $addressBlockGroup->loadCount(AddressBlockGroup::addressStateCounts(denseOnly: true));
-        $addressBlockGroup->load('addressBlocks:id,address_block_group_id,base_ip,prefix_length_from,prefix_length_to');
+        $this->loadForShow($addressBlockGroup);
 
         return AddressBlockGroupData::from($addressBlockGroup);
     }
 
-    public function store(AddressBlockGroupRequest $request)
+    private function loadForShow(AddressBlockGroup $pool): void
     {
-        $addressBlockGroup = AddressBlockGroup::create($request->validated());
+        $pool->loadCount('addressBlocks', 'nodes');
+        $pool->loadCount(AddressBlockGroup::addressStateCounts(denseOnly: true));
+        $pool->load('addressBlocks:id,address_block_group_id,base_ip,prefix_length_from,prefix_length_to');
+    }
+
+    /**
+     * The pool, and in the same request its first block and the bridge that uses it.
+     *
+     * @throws Throwable
+     */
+    public function store(StoreAddressBlockGroupRequest $request)
+    {
+        $attributes = $request->block();
+        $interfaceId = $request->filled('network_interface_id') ? $request->integer('network_interface_id') : null;
+
+        [$addressBlockGroup, $block] = $this->connection->transaction(function () use ($request, $attributes, $interfaceId) {
+            $pool = AddressBlockGroup::create($request->pool());
+            $block = $attributes === null ? null : $pool->addressBlocks()->create($attributes);
+
+            if ($block !== null) {
+                $this->generateAddresses->execute($block);
+            }
+
+            if ($interfaceId !== null) {
+                $pool->networkInterfaces()->attach($interfaceId, ['vlan_tag' => $request->poolVlanTag()]);
+            }
+
+            return [$pool, $block];
+        });
 
         Audit::record(
             AuditEvent::ADMIN_ADDRESS_BLOCK_GROUP_CREATED,
             subject: $addressBlockGroup,
             properties: ['name' => $addressBlockGroup->name],
         );
+
+        if ($block !== null) {
+            Audit::record(
+                AuditEvent::ADMIN_ADDRESS_BLOCK_CREATED,
+                subject: $block,
+                properties: ['base_ip' => $block->base_ip, 'group' => $addressBlockGroup->name],
+            );
+        }
+
+        if ($interfaceId !== null) {
+            $this->recordAttached($addressBlockGroup, $interfaceId, $request->poolVlanTag());
+        }
+
+        $this->loadForShow($addressBlockGroup);
 
         return AddressBlockGroupData::from($addressBlockGroup);
     }
@@ -266,23 +313,28 @@ class AddressBlockGroupController
 
     public function attachNode(AttachNodeRequest $request, AddressBlockGroup $addressBlockGroup)
     {
-        $vlanTag = $request->filled('vlan_tag') ? $request->integer('vlan_tag') : null;
+        $vlanTag = $request->poolVlanTag();
 
         // Attaching again sets the VLAN on the attachment there is.
         $addressBlockGroup->networkInterfaces()->syncWithoutDetaching([
             $request->integer('network_interface_id') => ['vlan_tag' => $vlanTag],
         ]);
 
+        $this->recordAttached($addressBlockGroup, $request->integer('network_interface_id'), $vlanTag);
+
+        return response()->json([], 201);
+    }
+
+    private function recordAttached(AddressBlockGroup $pool, int $interfaceId, ?int $vlanTag): void
+    {
         Audit::record(
             AuditEvent::ADMIN_ADDRESS_BLOCK_GROUP_NODE_ATTACHED,
-            subject: $addressBlockGroup,
+            subject: $pool,
             properties: [
-                'network_interface_id' => $request->integer('network_interface_id'),
+                'network_interface_id' => $interfaceId,
                 ...($vlanTag !== null ? ['vlan_tag' => $vlanTag] : []),
             ],
         );
-
-        return response()->json([], 201);
     }
 
     public function detachNode(DetachNodeRequest $request, AddressBlockGroup $addressBlockGroup, Node $node): Response

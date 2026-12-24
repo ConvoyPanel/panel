@@ -2,15 +2,17 @@
 
 namespace App\Http\Requests\Admin\AddressBlockGroups;
 
+use App\Http\Requests\Admin\AddressBlockGroups\Concerns\ValidatesPoolInterface;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AddressBlockGroup;
-use App\Models\NetworkInterface;
 use App\Services\Addresses\BlockOverlapService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Validator;
 
 class AttachNodeRequest extends BaseApiRequest
 {
+    use ValidatesPoolInterface;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -26,11 +28,7 @@ class AttachNodeRequest extends BaseApiRequest
      */
     public function rules(): array
     {
-        return [
-            'network_interface_id' => 'required|integer|exists:network_interfaces,id',
-            // The VLAN the pool serves on a VLAN-aware bridge. Null is any VLAN.
-            'vlan_tag' => 'sometimes|nullable|integer|min:1|max:4094',
-        ];
+        return $this->poolInterfaceRules();
     }
 
     /**
@@ -51,30 +49,13 @@ class AttachNodeRequest extends BaseApiRequest
                     return;
                 }
 
-                $interface = NetworkInterface::query()->find($this->integer('network_interface_id'));
-
-                if ($interface?->isManagedNat()) {
-                    $validator->errors()->add(
-                        'network_interface_id',
-                        __(':interface is a NAT network, which only uses the pool made with it.', ['interface' => $interface->name]),
-                    );
-
-                    return;
-                }
-
-                if ($this->filled('vlan_tag') && $interface !== null && ! $interface->is_vlan_aware) {
-                    $validator->errors()->add('vlan_tag', __(":interface isn't VLAN-aware, so a pool on it can't be kept to a VLAN.", ['interface' => $interface->name]));
-                }
+                $interface = $this->poolInterface($validator);
 
                 if ($interface === null || $validator->errors()->isNotEmpty()) {
                     return;
                 }
 
-                $refusal = app(BlockOverlapService::class)->attachRefusal(
-                    $pool,
-                    $interface,
-                    $this->filled('vlan_tag') ? $this->integer('vlan_tag') : null,
-                );
+                $refusal = app(BlockOverlapService::class)->attachRefusal($pool, $interface, $this->poolVlanTag());
 
                 if ($refusal !== null) {
                     $validator->errors()->add('network_interface_id', $refusal);
