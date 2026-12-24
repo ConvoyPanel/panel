@@ -88,7 +88,7 @@ new_install() {
     INSTALLS=$(( INSTALLS + 1 ))
     FAKE="$work/$INSTALLS/docker"
     export CONVOY_DIR="$work/$INSTALLS/install"
-    mkdir -p "$FAKE"/{state,image,env,id,log,tags,images,lost,shipped} "$CONVOY_DIR"
+    mkdir -p "$FAKE"/{state,image,name,env,id,log,tags,images,lost,shipped} "$CONVOY_DIR"
     cp "$here/../../compose.yml" "$CONVOY_DIR/compose.yml"
     printf '%s\n' APP_URL=https://panel.example.com APP_DOMAIN=panel.example.com \
         CONVOY_VERSION=6 CONVOY_RELAY_TOKEN=x CACHE_STORE=redis > "$CONVOY_DIR/.env"
@@ -110,6 +110,7 @@ put() {
     printf '%s\n' "$2" > "$FAKE/state/$1"
     [[ -s "$FAKE/id/$1" ]] || printf '%s-1\n' "$1" > "$FAKE/id/$1"
     id_of_tag "$(wanted_image "$1")" > "$FAKE/image/$1"
+    wanted_image "$1" > "$FAKE/name/$1"
     cksum < "$CONVOY_DIR/.env" > "$FAKE/env/$1"
 }
 state() { cat "$FAKE/state/$1" 2>/dev/null; }
@@ -240,8 +241,17 @@ fake_exec() {
         *psql*) fake_psql "$@" ;;
     esac
 }
+# The migrations of DATABASE, which a test writes to $FAKE/ran-DATABASE. Without
+# that it has one that every release has.
+fake_migrations() { cat "$FAKE/ran-$1" 2>/dev/null || echo 2014_10_12_000000_create_users_table; }
 # tests/cli/restore.sh has its own.
-fake_psql() { :; }
+fake_psql() {
+    if [[ -e "$FAKE/psql-error" ]]; then cat "$FAKE/psql-error" >&2; return 2; fi
+    case "$*" in
+        *"to_regclass('public.migrations')"*) echo t ;;
+        *"SELECT migration FROM migrations"*) fake_migrations convoy ;;
+    esac
+}
 
 docker() {
     local service id
@@ -296,6 +306,7 @@ docker() {
             service="$(service_of "$4")"
             case "$3" in
                 *PortBindings*) printf '%s\n' "$PORTS" ;;
+                "{{.Config.Image}}") cat "$FAKE/name/$service" ;;
                 "{{.Image}}") cat "$FAKE/image/$service" ;;
                 "{{.Image}} "*) printf '%s %s\n' "$(cat "$FAKE/image/$service")" "$HEALTH" ;;
                 "{{.RestartCount}}") echo "$RESTARTS" ;;

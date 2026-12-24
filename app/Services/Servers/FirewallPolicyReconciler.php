@@ -13,6 +13,7 @@ use App\Models\FirewallPolicySync;
 use App\Models\Node;
 use App\Models\Server;
 use App\Services\Proxmox\Cluster\ProxmoxClusterFirewallClient;
+use App\Support\FailureReason;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -117,7 +118,7 @@ class FirewallPolicyReconciler
             try {
                 $this->policies->syncGroup($policy, $node, create: $this->policies->reachesClusterOf($policy, $node));
             } catch (RequestException $e) {
-                $errors[$policy->id] = $e->getMessage();
+                $errors[$policy->id] = (string) FailureReason::ofCall($e);
             }
         }
 
@@ -141,7 +142,7 @@ class FirewallPolicyReconciler
                 }
 
                 foreach (FirewallPolicy::appliedTo($server)->pluck('id') as $policyId) {
-                    $errors[$policyId] ??= "{$server->name}: {$e->getMessage()}";
+                    $errors[$policyId] ??= "{$server->name}: ".FailureReason::ofCall($e);
                 }
             }
         }

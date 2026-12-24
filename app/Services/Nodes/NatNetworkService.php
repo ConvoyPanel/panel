@@ -15,6 +15,7 @@ use App\Services\Anchor\GuestNetworkSettings;
 use App\Services\Proxmox\Cluster\ProxmoxSdnClient;
 use App\Services\Proxmox\Node\ProxmoxNetworkClient;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Support\FailureReason;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Log;
@@ -338,7 +339,7 @@ class NatNetworkService
 
     private function reason(Throwable $e): string
     {
-        if ($e instanceof RequestException) {
+        if ($e instanceof RequestException && ! $e->isUnanswered()) {
             $errors = $e->response->json('errors');
 
             if (is_array($errors) && $errors !== []) {
@@ -348,6 +349,6 @@ class NatNetworkService
             return trim((string) ($e->response->json('message') ?? $e->response->reason()));
         }
 
-        return $e->getMessage();
+        return (string) FailureReason::ofCall($e);
     }
 }

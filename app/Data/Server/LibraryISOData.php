@@ -20,7 +20,7 @@ class LibraryISOData extends Data
         public ?MediaMountState $state,
         /** The server restarts from it once it's copied. */
         public bool $isRestartPending,
-        /** Why the mount failed. Only for administrators, as it can name the link. */
+        /** Why the mount failed. Null for a customer when the copy failed, as the reason can name the link. */
         public ?string $error,
     ) {}
 

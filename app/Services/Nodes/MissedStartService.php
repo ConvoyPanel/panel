@@ -111,7 +111,7 @@ class MissedStartService
             ->filter(fn (MissedStart $missed) => $missed->node->currentStatus() === NodeStatus::ONLINE
                 && $missed->server->node_id === $missed->node_id
                 // Started since the last poll.
-                && $this->guestStates->stateFor($missed->server) !== PowerState::RUNNING);
+                && ! $this->guestStates->stateFor($missed->server)?->isOn());
 
         return NodeMissedStartsData::collect(
             $missed

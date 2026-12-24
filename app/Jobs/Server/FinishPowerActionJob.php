@@ -74,7 +74,7 @@ class FinishPowerActionJob implements ShouldQueue
             $pending = $lock->resolve($server, $state);
             $restart = $lock->unfinishedRestart($server);
 
-            $isStarted = $state->powerState === PowerState::RUNNING && $state->uptime < $this->secondsSinceRequest();
+            $isStarted = $state->powerState->isOn() && $state->uptime < $this->secondsSinceRequest();
 
             if ($restart === null || $restart['requested_at'] !== $this->requestedAt) {
                 // Only the shutdown's own task to wait for.

@@ -82,8 +82,13 @@ const CopyStatus = ({
     if (iso.state === 'failed') {
         return (
             <span className={'text-hint text-danger-text'}>
-                <Trans>Couldn't copy it to the server's node.</Trans>{' '}
-                {iso.error}
+                {iso.error ? (
+                    <>
+                        <Trans>Couldn't mount it.</Trans> {iso.error}
+                    </>
+                ) : (
+                    <Trans>Couldn't copy it to the server's node.</Trans>
+                )}
             </span>
         )
     }

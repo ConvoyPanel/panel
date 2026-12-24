@@ -95,7 +95,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
 
 - **`convoy restore` replaces the panel's database with a backup.** The file is checked and loaded next to the current
   database first, so one that's damaged, from a newer release or made with another `APP_KEY` changes nothing.
-  `convoy restore --undo` puts the old database back.
+  `convoy restore --undo` puts the old database back, and no `convoy` command starts an older release on the database of
+  a newer one.
 - **A restored panel waits before it changes anything on the nodes.** Its data is older than the nodes, so it used to
   stop servers and rewrite port forwards by itself. Now every admin page says that changes are paused. Compare servers
   lists servers whose VM is gone, VMs that Convoy has no server for, and what the panel would change. Continue ends the
@@ -517,6 +518,11 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   up without its network settings. Power commands, limits and the hostname are refused with `server_busy` until the
   install is done, and so is what would get in the way of a restore, a migration or a deletion.
 - **The API's power commands `reset` and `resume` always failed**, because Proxmox refused one of their parameters.
+  `suspend` was accepted during a backup and left the server paused after it. It's refused with `server_locked` then.
+- **A paused server said Running.** Proxmox pauses a VM when its storage is full, and the API does with `suspend`. The
+  server's page now says Paused and has Resume, and `GET /servers/{server}/state` returns `paused`. `shutdown` and
+  `restart` are refused with `server_paused` until it's resumed. Resume says so when the server pauses again because
+  the storage is still full. Lists can still say Running.
 - **A rebuild over the API needed a password or SSH keys.** Without either, it keeps the keys the server has.
 - **Build & limits accepted values the server can't start with**: more vCPUs than the node has, or less than 128 MiB of
   memory. A new speed limit or bandwidth quota took up to 10 minutes to apply.
@@ -569,13 +575,14 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   The Relays page didn't count the nodes that use the default relay, which can't be deleted while they do. Moving a
   block's gateway left the new one free to hand out. A server that found no free address didn't say which pools were
   full. The dashboard counts addresses as IPAM does. Errors under `/api/anchor` were an HTML page, so `anchor enroll`
-  couldn't print them.
+  couldn't print them. For a node that doesn't answer, the Import page and a refused migration showed the raw
+  connection error.
 - **Smaller fixes for servers.** Unsuspending an account started a server that was being migrated, and the VM that a
   failed install or deletion had left. When no node has room for a new server, the error says what each one lacks.
   Deleting a server during its first install could leave a VM on the node. An administrator couldn't change the hostname
   of a server without an operating system. An error from Proxmox about a setting now says which one. People who may not
-  reinstall saw the install form. A backup schedule changed with only a `time` in the API answered 200 and did nothing,
-  and is refused now.
+  reinstall saw the install form. An administrator whose role can only view servers didn't see their graphs. A backup
+  schedule changed with only a `time` in the API answered 200 and did nothing, and is refused now.
 - **Smaller fixes for forms.** The first match in a picker wasn't selected when results came in after the last key, so
   Enter did nothing. Buttons were cut off on tablets and narrow phones, most of all in German. When the panel refused a
   new server, the reason was in a message that went away. A preset could be saved with a limit switched on and no number

@@ -19,6 +19,8 @@ use App\Models\User;
 use App\Models\Vlan;
 use App\Models\Webhook;
 use App\Services\Api\CreateApplicationTokenService;
+use App\Support\Admin\AdminPermissions;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
@@ -154,6 +156,18 @@ it('shows a role nothing of a server or an account that it may not read', functi
     }
 
     expect($shown)->toBe([])->and($roles)->toHaveKeys(['Support', 'Billing', 'Network']);
+});
+
+it('refuses a role no page that its permission is for', function () {
+    $reads = array_filter(AdminPermission::cases(), fn (AdminPermission $permission) => str_ends_with($permission->value, '.read'));
+    $refused = array_filter(
+        answersFor(operator(array_values($reads))),
+        fn (array $answer, string $path) => $answer[0] === 403
+            && in_array(AdminPermissions::requiredFor(Request::create("/api/admin/{$path}")), $reads, true),
+        ARRAY_FILTER_USE_BOTH,
+    );
+
+    expect(array_keys($refused))->toBe([])->and(count($reads))->toBeGreaterThan(5);
 });
 
 it('says which server an address is of, and who made a key', function () {

@@ -515,6 +515,74 @@ refuse_new_release() {
     die "this would move the panel from $(image_release "${installed:-$recorded}" "its installed release") to $(image_release "$wanted" "$(web_image)") without backing up the database, so nothing was done. Run 'convoy upgrade' instead."
 }
 
+# Whether the code of the panel in IMAGE contains TEXT, such as the name of a
+# command. Tells what an older release can do better than its version number.
+panel_knows() {
+    local out
+    out="$(docker run --rm --network none --entrypoint sh "$1" \
+        -c "grep -rqs '$2' $IMAGE_APP_DIR/app; echo \$?" < /dev/null 2>&1 || true)"
+    case "${out##*$'\n'}" in
+        0) return 0 ;;
+        1) return 1 ;;
+    esac
+    say "$(tail -n 5 <<<"$out")"
+    die "the panel's image $1 couldn't be started, for the reason above, so nothing was done. CONVOY_VERSION in $INSTALL_DIR/.env sets its release."
+}
+
+# Whether a newer release than the panel in IMAGE has migrated DATABASE: 0 if
+# so, 1 if not, 2 if that can't be found out. By the date the newest migration's
+# name starts with, as in App\Services\Maintenance\DatabaseCheck, because a
+# release can also lack migrations an older one had: 6.x lacks four of 5.x's.
+newer_database() {
+    local image="$1" database="$2" known ran
+    known="$(docker run --rm --network none --entrypoint sh "$image" \
+        -c "cd $IMAGE_APP_DIR/database && ls migrations settings" < /dev/null)" || return 2
+    known="$(sed -nE 's/^([0-9]{4}_.*)\.php$/\1/p' <<<"$known" | LC_ALL=C sort | tail -n 1)"
+    [[ -n "$known" ]] || return 2
+    case "$(db_sql "SELECT to_regclass('public.migrations') IS NOT NULL" "$database")" in
+        t) ;;
+        f) return 1 ;;
+        *) return 2 ;;
+    esac
+    ran="$(db_sql "SELECT migration FROM migrations" "$database")" || return 2
+    [[ -n "$ran" ]] || return 2
+    [[ "$(printf '%s\n' "$known" "$ran" | LC_ALL=C sort | tail -n 1)" != "$known" ]]
+}
+
+# Dies when the release that COMMAND is about to start is older than the one the
+# database was last used with. The old panel doesn't know what the newer one
+# wrote, and acts on the nodes with it. refuse_new_release compares with the
+# container and with .convoy-release, which say nothing after `convoy down` or
+# an upgrade with Docker's own commands.
+refuse_older_panel() {
+    local command="$1" image installed old new release status=0
+    image="$(web_image)"
+    installed="$(running_image || true)"
+    if [[ -n "$installed" ]]; then
+        [[ "$installed" != "$(image_id "$image")" ]] || return 0
+        old="$(image_version "$installed")" new="$(image_version "$image")"
+        refuse_older_release "$old" "$new"
+        [[ "$(compare_versions "$new" "$old")" != newer ]] || return 0
+    fi
+    bundled_postgres || return 0
+    load_db_settings
+    if ! service_running postgres; then
+        info "Starting the database"
+        if ! compose_logged up -d postgres || ! wait_healthy postgres 60; then status=2; fi
+    fi
+    if (( status == 0 )); then
+        newer_database "$image" "$DB_DATABASE" || status=$?
+    fi
+    release="$(image_release "$image" "the release CONVOY_VERSION names")"
+    case "$status" in
+        0)  err "the database was last used with a newer release than $release, so the panel wasn't started. An older release can't use it."
+            say "  To stay on the newer release, set CONVOY_VERSION to it in $INSTALL_DIR/.env, then run 'convoy $command' again."
+            say "  To go back to $release, restore a backup it made: run 'convoy restore <backup>' with CONVOY_VERSION as it is now."
+            exit 1 ;;
+        2)  warn "couldn't find out whether the database was last used with a newer release than $release." ;;
+    esac
+}
+
 # The address and port on this machine that reach the panel over HTTPS.
 https_endpoint() {
     local bound address
@@ -674,6 +742,7 @@ ask_before_move() {
 cmd_up() {
     local since before certificate=0 web
     refuse_new_release
+    refuse_older_panel up
     ask_before_move
     if sync_own_certificate; then certificate=1; fi
     since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -697,6 +766,7 @@ cmd_restart() {
     local service services=("$@") since before old=() restart=()
     for service in "$@"; do known_service "$service"; done
     refuse_new_release
+    refuse_older_panel restart
     (( $# )) || mapfile -t services < <(compose config --services)
     ask_before_move
     sync_own_certificate || true
@@ -1498,7 +1568,7 @@ cmd_upgrade() {
     if [[ -z "${CONVOY_UPGRADE_UPDATED_SELF:-}" ]]; then
         info "Downloading images"
         pull_images
-        refuse_older_release "$(image_version "$(running_image || true)")" "$(image_version "$(web_image)")"
+        refuse_older_panel upgrade
         if update_self; then
             CONVOY_UPGRADE_UPDATED_SELF=1 exec "$(readlink -f "${BASH_SOURCE[0]}")" upgrade
         fi
@@ -1625,6 +1695,22 @@ list_backups() {
     (( found )) || say "There are no backups in $INSTALL_DIR/backups."
 }
 
+# The path of the backup called NAME: a path from where the command was run or
+# from the install, or a file in backups/. The .sql.gz can be left out, as it is
+# where a restore names its backup.
+find_backup() {
+    local name path
+    for name in "$1" "$1.sql.gz"; do
+        for path in "$START_DIR/$name" "$name" "$INSTALL_DIR/backups/$name"; do
+            [[ "$name" != /* || "$path" == "$name" ]] || continue
+            [[ -f "$path" ]] || continue
+            printf '%s\n' "$path"
+            return 0
+        done
+    done
+    return 1
+}
+
 # Until the databases have changed places, a restore that fails or is
 # interrupted leaves the panel as it was.
 RESTORE_DATABASE=""
@@ -1638,14 +1724,44 @@ undo_unfinished_restore() {
     [[ -z "$RESTORE_DATABASE" ]] || db_sql "DROP DATABASE IF EXISTS \"$RESTORE_DATABASE\" WITH (FORCE)" >/dev/null 2>&1 || true
 }
 
-# Checks the loaded backup with the release that is about to run it: whether
-# it's from a newer one, and whether APP_KEY can read it. A release from
-# before the check can't tell, and that isn't a reason to stop.
-check_loaded_backup() {
-    local out status=0
-    out="$(compose run --rm --no-deps -T -e DB_DATABASE="$1" -e LOG_CHANNEL=null --entrypoint php web artisan maintenance:check-database < /dev/null 2>/dev/null)" || status=$?
+# Dies when a newer release than the panel in IMAGE has used DATABASE, called
+# WHAT, with the WAY out, and also when that can't be found out.
+refuse_newer_database() {
+    local image="$1" database="$2" what="$3" way="$4" status=0
+    newer_database "$image" "$database" || status=$?
     case "$status" in
+        0)  err "$what is from a newer release than $(image_release "$image" "the one CONVOY_VERSION names"), so nothing was changed. An older release can't use it."
+            say "  $way"
+            exit 1 ;;
+        2)  die "couldn't find out which release $what is from, for the reason above, so nothing was changed." ;;
+    esac
+}
+
+# What CONVOY_VERSION was for the panel that's still there: its image's tag, or
+# its version number when .env names that tag again. Nothing without a panel.
+previous_version() {
+    local tag
+    tag="$(docker inspect -f '{{.Config.Image}}' "$(compose ps -a -q web 2>/dev/null | head -n 1)" 2>/dev/null || true)"
+    if [[ "$tag" == *:* && "$tag" != *@* && "${tag##*:}" != "$(env_get .env CONVOY_VERSION || echo 6)" ]]; then
+        printf '%s\n' "${tag##*:}"
+    else
+        image_version "$(running_image || true)"
+    fi
+}
+
+# Checks the loaded backup in DATABASE with the release that is about to run it:
+# whether APP_KEY can read it. Releases up to 6.0.0-alpha.8 can't tell.
+check_loaded_backup() {
+    local image="$1" database="$2" out errors status=0
+    panel_knows "$image" maintenance:check-database || return 0
+    errors="$(mktemp)"
+    out="$(compose run --rm --no-deps -T -e DB_DATABASE="$database" -e LOG_CHANNEL=null --entrypoint php web artisan maintenance:check-database < /dev/null 2>"$errors")" || status=$?
+    (( status == 0 || status == 3 || status == 4 )) || say "$(cat "$errors" - <<<"$out" | grep -v '^[[:space:]]*$' | tail -n 5)"
+    rm -f "$errors"
+    case "$status" in
+        0)   ;;
         3|4) die "$(sed 's/^[[:space:]]*//; s/^ERROR[[:space:]]*//' <<<"$out" | grep -v '^$' | tail -n 1) The current database wasn't touched." ;;
+        *)   die "the backup couldn't be checked, for the reason above. The current database wasn't touched." ;;
     esac
 }
 
@@ -1693,21 +1809,6 @@ backup_time() {
     fi
 }
 
-# Whether the panel in IMAGE knows the row that pause_node_changes writes.
-# Releases up to 6.0.0-alpha.8 don't: they act on the nodes at once, and the row
-# would pause the panel after some later upgrade instead.
-can_pause_node_changes() {
-    local out
-    out="$(docker run --rm --network none --entrypoint sh "$1" \
-        -c "grep -rqs node_changes_paused $IMAGE_APP_DIR/app; echo \$?" < /dev/null 2>&1 || true)"
-    case "${out##*$'\n'}" in
-        0) return 0 ;;
-        1) return 1 ;;
-    esac
-    say "$(tail -n 5 <<<"$out")"
-    die "the panel's image $1 couldn't be started, for the reason above, so nothing was done. CONVOY_VERSION in $INSTALL_DIR/.env sets its release."
-}
-
 # Has the panel start without changing anything on the nodes, until an admin
 # has compared the servers and pressed Continue. The panel reads this row in
 # App\Services\Nodes\NodeChangePause.
@@ -1723,7 +1824,8 @@ node_changes_paused() {
 }
 
 cmd_restore() {
-    local file="" yes=0 undo=0 answer="" reason live restored kept made nodes since before url image release can_pause=1 paused=1
+    local file="" path yes=0 undo=0 answer="" reason live restored kept made nodes since before url image release named previous
+    local can_pause=1 paused=1 newer=0 back="run 'convoy restore --undo'"
     while (( $# )); do
         case "$1" in
             --yes|-y)  yes=1 ;;
@@ -1746,22 +1848,21 @@ cmd_restore() {
             list_backups
             die "name the backup to restore, for example 'convoy restore convoy-20261223T030000Z.sql.gz'."
         fi
-        if [[ -e "$START_DIR/$file" && "$file" != /* ]]; then
-            file="$START_DIR/$file"
-        elif [[ ! -e "$file" && -e "$INSTALL_DIR/backups/$file" ]]; then
-            file="$INSTALL_DIR/backups/$file"
-        fi
-        if [[ ! -f "$file" ]]; then
+        named="$file"
+        path="$(find_backup "$file")" || {
             list_backups
             die "there's no backup called $file, so nothing was done."
-        fi
+        }
+        file="$path"
         info "Checking the backup"
         check_backup "$file" || die "$file is damaged or was cut off, so nothing was done. Use another backup."
         made="$(basename "$file" .sql.gz)"
     fi
     image="$(web_image)"
     [[ -n "$(image_id "$image")" ]] || info "Downloading the panel's image"
-    can_pause_node_changes "$image" || can_pause=0 paused=0
+    # A release that doesn't know the row acts on the nodes at once, and the row
+    # would pause the panel after some later upgrade instead.
+    panel_knows "$image" node_changes_paused || can_pause=0 paused=0
     release="$(image_release "$image" "This release")"
 
     if (( ! yes )); then
@@ -1794,6 +1895,8 @@ cmd_restore() {
 
     if (( undo )); then
         db_exists "$kept" || die "there's no database from before a restore, so nothing was done."
+        refuse_newer_database "$image" "$kept" "the database from before the restore" \
+            "Set CONVOY_VERSION in $INSTALL_DIR/.env to the release that used it, then run 'convoy restore --undo' again."
         # Undone before anybody pressed Continue, nothing has changed on the
         # nodes since that database was in use.
         if (( paused )) && node_changes_paused "$live"; then paused=0; fi
@@ -1809,10 +1912,19 @@ cmd_restore() {
         fi
         [[ "$(db_sql "SELECT to_regclass('public.users') IS NOT NULL AND to_regclass('public.migrations') IS NOT NULL" "$restored")" == t ]] \
             || die "$file isn't a backup of a Convoy panel. The current database wasn't touched."
-        check_loaded_backup "$restored"
+        refuse_newer_database "$image" "$restored" "the backup" \
+            "Set CONVOY_VERSION in $INSTALL_DIR/.env to the release that made it, then run 'convoy restore $named' again."
+        check_loaded_backup "$image" "$restored"
         (( ! paused )) || pause_node_changes "$restored" "$(backup_time "$file")"
     fi
     nodes="$(db_sql "SELECT count(*) FROM nodes" "$live" 2>/dev/null || echo 0)"
+    # Going back to an older release: only the newer one can use the database
+    # that's replaced here.
+    if newer_database "$image" "$live" 2>/dev/null; then
+        newer=1
+        previous="$(previous_version)"
+        back="first set CONVOY_VERSION in $INSTALL_DIR/.env to ${previous:-the release that used it}, then run 'convoy restore --undo'"
+    fi
 
     info "Stopping the panel"
     RESTORE_STOPPED=1
@@ -1838,9 +1950,9 @@ cmd_restore() {
     before="$(container_restarts web)"
     since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     record_release "$(image_id "$(web_image)")"
-    compose_up || die "Docker couldn't start every container. The reason is above. Fix that, then run 'convoy up'. To put the previous database back, run 'convoy restore --undo'."
+    compose_up || die "Docker couldn't start every container. The reason is above. Fix that, then run 'convoy up'. To put the previous database back, $back."
     if ! wait_healthy web 300 "$before"; then
-        say "  To put the previous database back, run 'convoy restore --undo'."
+        say "  To put the previous database back, $back."
         panel_failed_to_start "$since"
     fi
     trap on_interrupt INT TERM
@@ -1857,7 +1969,11 @@ cmd_restore() {
         say "  $release can't pause changes to nodes, so the panel already acts on them."
         say "  Look in Proxmox for servers created, deleted or moved since the $( (( undo )) && echo restore || echo backup )."
     fi
-    if (( ! undo )); then
+    if (( newer )); then
+        say "  The previous database is kept as $kept. It's from a newer release, so to put it back,"
+        say "  $back."
+        say "  'convoy shell postgres dropdb -U $DB_USERNAME $kept' deletes it."
+    elif (( ! undo )); then
         say "  The previous database is kept as $kept. 'convoy restore --undo' puts it back, and"
         say "  'convoy shell postgres dropdb -U $DB_USERNAME $kept' deletes it."
     fi

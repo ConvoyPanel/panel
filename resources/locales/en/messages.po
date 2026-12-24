@@ -5520,6 +5520,10 @@ msgstr "Couldn't lock the backup"
 msgid "Couldn't make {bridge} VLAN-aware"
 msgstr "Couldn't make {bridge} VLAN-aware"
 
+#: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
+msgid "Couldn't mount it."
+msgstr "Couldn't mount it."
+
 #: resources/scripts/features/servers/media/use-media-actions.tsx
 msgid "Couldn't mount the ISO"
 msgstr "Couldn't mount the ISO"
@@ -11638,7 +11642,13 @@ msgstr "Pause {name}"
 
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Paused"
+msgstr "Paused"
+
+#: resources/scripts/features/servers/components/live-state.ts
+#: resources/scripts/features/servers/components/PowerStateBadge.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
+msgctxt "virtual machine"
 msgid "Paused"
 msgstr "Paused"
 
@@ -12823,8 +12833,15 @@ msgstr "Restoring from {backup}"
 msgid "Restrict to one device, e.g. net0."
 msgstr "Restrict to one device, e.g. net0."
 
-#: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/images/uploads/DiskUploadField.tsx
+msgid "Resume"
+msgstr "Resume"
+
+#: resources/scripts/features/audit/value-labels.ts
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+#: resources/scripts/features/servers/components/client/Overview/PhoneActions.tsx
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+msgctxt "power action"
 msgid "Resume"
 msgstr "Resume"
 
@@ -12834,9 +12851,18 @@ msgstr "Resume"
 msgid "Resume {name}"
 msgstr "Resume {name}"
 
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+#: resources/scripts/features/servers/components/live-state.ts
+msgid "Resuming"
+msgstr "Resuming"
+
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Resuming server…"
 msgstr "Resuming server…"
+
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+msgid "Resuming…"
+msgstr "Resuming…"
 
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
 msgid "Retire"
@@ -13541,6 +13567,10 @@ msgstr "Server queued to be forced off"
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Server queued to restart"
 msgstr "Server queued to restart"
+
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+msgid "Server queued to resume"
+msgstr "Server queued to resume"
 
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Server queued to shut down"

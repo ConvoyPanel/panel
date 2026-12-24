@@ -50,6 +50,9 @@ class FakeGuest
 
     public bool $isRunning = false;
 
+    /** Whether Proxmox paused it because its storage is full. */
+    public bool $isPaused = false;
+
     /** Whether the guest does what it's asked to when it is asked to shut down. */
     public bool $shutsDown = true;
 
@@ -135,6 +138,7 @@ class FakeGuest
             str_ends_with($path, '/status/current') => [
                 ...json_decode((string) file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json')), true)['data'],
                 'status' => $this->isRunning ? 'running' : 'stopped',
+                ...($this->isPaused ? ['qmpstatus' => 'io-error'] : []),
             ],
             str_ends_with($path, '/status/shutdown') => $this->power(! $this->shutsDown, 'shutdown'),
             str_ends_with($path, '/status/stop') => $this->power(false, 'stop'),

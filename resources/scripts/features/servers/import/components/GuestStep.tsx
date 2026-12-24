@@ -54,7 +54,7 @@ const resources = (guest: ImportableGuest) =>
 const powerLabels: Record<string, MessageDescriptor> = {
     running: msg`Running`,
     stopped: msg`Stopped`,
-    paused: msg`Paused`,
+    paused: msg({ message: 'Paused', context: 'virtual machine' }),
 }
 
 /** Proxmox's `status` (running, stopped, paused) as a dot and a word. */

@@ -5520,6 +5520,10 @@ msgstr "Backup konnte nicht geschützt werden"
 msgid "Couldn't make {bridge} VLAN-aware"
 msgstr "{bridge} konnte nicht VLAN-fähig gemacht werden"
 
+#: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
+msgid "Couldn't mount it."
+msgstr "Das Einlegen ist fehlgeschlagen."
+
 #: resources/scripts/features/servers/media/use-media-actions.tsx
 msgid "Couldn't mount the ISO"
 msgstr "ISO konnte nicht eingelegt werden"
@@ -5923,7 +5927,7 @@ msgstr "Sperren von {names} fehlgeschlagen"
 
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Couldn't suspend the server"
-msgstr "Server konnte nicht gesperrt werden"
+msgstr "Server konnte nicht angehalten werden"
 
 #: resources/scripts/features/servers/components/admin/detail/SuspendServerDialog.tsx
 msgid "Couldn’t suspend the server"
@@ -11638,7 +11642,13 @@ msgstr "{name} pausieren"
 
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Paused"
+msgstr "Pausiert"
+
+#: resources/scripts/features/servers/components/live-state.ts
+#: resources/scripts/features/servers/components/PowerStateBadge.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
+msgctxt "virtual machine"
 msgid "Paused"
 msgstr "Pausiert"
 
@@ -12823,8 +12833,15 @@ msgstr "Wiederherstellung aus {backup}"
 msgid "Restrict to one device, e.g. net0."
 msgstr "Auf ein Gerät beschränken, z. B. net0."
 
-#: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/images/uploads/DiskUploadField.tsx
+msgid "Resume"
+msgstr "Fortsetzen"
+
+#: resources/scripts/features/audit/value-labels.ts
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+#: resources/scripts/features/servers/components/client/Overview/PhoneActions.tsx
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+msgctxt "power action"
 msgid "Resume"
 msgstr "Fortsetzen"
 
@@ -12834,9 +12851,18 @@ msgstr "Fortsetzen"
 msgid "Resume {name}"
 msgstr "{name} fortsetzen"
 
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+#: resources/scripts/features/servers/components/live-state.ts
+msgid "Resuming"
+msgstr "Wird fortgesetzt"
+
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Resuming server…"
 msgstr "Server wird fortgesetzt…"
+
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+msgid "Resuming…"
+msgstr "Wird fortgesetzt…"
 
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
 msgid "Retire"
@@ -13541,6 +13567,10 @@ msgstr "Hartes Ausschalten eingereiht"
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Server queued to restart"
 msgstr "Neustart eingereiht"
+
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+msgid "Server queued to resume"
+msgstr "Fortsetzen eingereiht"
 
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Server queued to shut down"

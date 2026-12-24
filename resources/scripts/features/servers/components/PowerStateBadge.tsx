@@ -9,6 +9,7 @@ type State = App.Enums.Server.PowerState
 export const powerStateLabels: Record<State, MessageDescriptor> = {
     running: msg`Running`,
     stopped: msg`Stopped`,
+    paused: msg({ message: 'Paused', context: 'virtual machine' }),
     starting: msg`Starting`,
     stopping: msg`Stopping`,
     shutting_down: msg`Shutting down`,
@@ -17,6 +18,7 @@ export const powerStateLabels: Record<State, MessageDescriptor> = {
 export const powerStateTones: Record<State, StatusTone> = {
     running: 'success',
     stopped: 'neutral',
+    paused: 'warning',
     starting: 'warning',
     stopping: 'warning',
     shutting_down: 'warning',

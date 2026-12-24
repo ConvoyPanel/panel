@@ -158,16 +158,19 @@ const useMediaActions = (uuid: string) => {
             }
         }
 
-        if (
+        const canRestart =
             can('power.restart') &&
             can('power.start') &&
             !(server && mustStayOff(server))
-        ) {
-            // Also ends a power action the panel still waits for, which would
-            // refuse the restart.
-            const state = await readServerState(uuid).catch(() => undefined)
-            const isOff = state?.powerState === 'stopped'
+        // Also ends a power action the panel still waits for, which would
+        // refuse the restart.
+        const state = canRestart
+            ? await readServerState(uuid).catch(() => undefined)
+            : undefined
 
+        // A paused server refuses a restart until it's resumed.
+        if (canRestart && state?.powerState !== 'paused') {
+            const isOff = state?.powerState === 'stopped'
             const confirmed = await confirm({
                 title: t`Mount ${name}?`,
                 description: isOff

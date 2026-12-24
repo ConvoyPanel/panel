@@ -37,13 +37,16 @@ export const powerPhoneActions = ({
     onAction,
     isRestartNeeded = false,
 }: PowerButtonsProps): PhoneAction[] => {
+    const isPaused = powerState === 'paused'
     const actions = (
-        powerState === 'stopped'
+        powerState === 'stopped' || isPaused
             ? [
                   {
-                      id: 'start',
+                      id: isPaused ? 'resume' : 'start',
                       icon: IconPlayerPlay,
-                      label: t`Start`,
+                      label: isPaused
+                          ? t({ message: 'Resume', context: 'power action' })
+                          : t`Start`,
                       primary: true,
                   },
               ]
@@ -57,7 +60,7 @@ export const powerPhoneActions = ({
                   { id: 'shutdown', icon: IconPower, label: t`Shut down` },
               ]
     ) as (Omit<PhoneAction, 'id' | 'onClick'> & {
-        id: 'start' | 'restart' | 'shutdown'
+        id: 'start' | 'resume' | 'restart' | 'shutdown'
     })[]
 
     return actions
@@ -68,7 +71,7 @@ export const powerPhoneActions = ({
                 busy === action.id ||
                 (action.id === 'restart' && busy === 'reset'),
             disabled:
-                (action.id !== 'start' && powerState !== 'running') ||
+                powerState === undefined ||
                 (action.id !== 'shutdown' && mustStayOff) ||
                 !!busy,
             onClick: () => onAction(action.id),

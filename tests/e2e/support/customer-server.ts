@@ -17,7 +17,7 @@ export const customerServer = async (
 }
 
 interface State {
-    powerState?: 'running' | 'stopped'
+    powerState?: 'running' | 'stopped' | 'paused'
     uptime?: number
     pendingPowerAction?: {
         command: string

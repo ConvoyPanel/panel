@@ -322,7 +322,8 @@ For a server whose installation didn't fail it answers 409 with `no_failed_insta
 A suspended server keeps its `lifecycle` and has `suspended_at` set.
 
 `power_state` on a server is the last one the panel saw, up to a minute ago. After a power command or a suspension it
-follows within a few seconds. `GET /servers/{server}/state` asks the node.
+follows within a few seconds. `GET /servers/{server}/state` asks the node, and is the one to use for a paused server,
+whose `power_state` can still say `running`.
 
 ## Changing a server
 
@@ -386,9 +387,10 @@ for an hour, and the server stays `migrating`. Then the server is `migration_fai
 `pending_power_action` while it runs, with its `waited_seconds`, then `last_power_action` for 30 seconds.
 
 A command is refused with `server_busy` while the server is installing, restored, moved or deleted, and with
-`server_locked` while a backup runs. Try both again when that has finished. While a backup is restored, `kill` is
-accepted. After a failed installation only `shutdown` and `kill` are. A server whose migration failed before its network
-was written can't be started either, see [Failed migrations](#failed-migrations).
+`server_locked` while a backup runs. Try both again when that has finished. A server that's off can be started during
+its backup. While a backup is restored, `kill` is accepted. After a failed installation only `shutdown` and `kill` are.
+A server whose migration failed before its network was written can't be started either, see
+[Failed migrations](#failed-migrations).
 
 The next command is accepted once the one before has ended. Until then it's refused with `power_action_in_progress`, so
 send it again after a second.
@@ -396,6 +398,11 @@ send it again after a second.
 `shutdown` and `restart` ask the operating system and give it five minutes. Meanwhile every other command is refused,
 except the two that cut the power: `kill` turns the server off, and `reset` turns it off and starts it again. Changes to
 the virtual machine, such as its boot order, are refused with `server_locked`.
+
+`suspend` pauses the server and keeps its memory, and `resume` lets it go on. `GET /servers/{server}/state` says `paused`
+in between. It also does when Proxmox paused the server itself, because a storage its disks are on is full. Free some
+space there before you send `resume`, which answers `server_paused` when the server pauses again at once.
+`shutdown` and `restart` are refused with that code while a server is paused, and `kill` turns it off.
 
 If a command fails, `last_power_action` has `ok: false`, and its `error_reason` says why.
 
@@ -636,6 +643,7 @@ These are the ones most requests can get. The [reference](#reference) lists all 
 | 429 | `backup_rate_limited` | The server had two backups in the last 10 minutes. See [Rate limits](#rate-limits). |
 | 502 | `node_error` | Proxmox refused what the panel asked for. |
 | 503 | `node_unreachable` | The node didn't answer. Try again later. |
+| 503 | `server_build_not_saved` | The node didn't take the server's new limits, such as a larger disk during a backup. Nothing changed. Try again later. |
 
 Unknown fields and parameters are only refused for requests with a token.
 

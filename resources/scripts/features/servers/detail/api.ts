@@ -43,7 +43,7 @@ import {
 
 export type TimeRange = 'hour' | 'day' | 'week' | 'month' | 'year'
 export type ConsolidatorFn = 'AVERAGE' | 'MAX'
-export type PowerAction = 'start' | 'shutdown' | 'kill' | 'restart'
+export type PowerAction = 'start' | 'resume' | 'shutdown' | 'kill' | 'restart'
 
 export interface ReinstallServerRequest {
     imageUuid: string

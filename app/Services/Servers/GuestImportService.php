@@ -34,6 +34,7 @@ use App\Services\Nodes\LostGuestService;
 use App\Services\Nodes\NodeChangePause;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Support\FailureReason;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
@@ -95,7 +96,7 @@ class GuestImportService
                 $failures[$scope] ??= new UnreachableScopeData(
                     nodeId: $node->id,
                     nodeName: $node->name,
-                    reason: Str::limit($e->getMessage(), 160),
+                    reason: (string) FailureReason::ofCall($e),
                 );
 
                 continue;

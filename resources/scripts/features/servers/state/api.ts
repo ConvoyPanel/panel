@@ -11,7 +11,7 @@ import { type DataResponse, apiFetch } from '@/lib/api'
 
 export type ServerStateData = App.Data.Server.Proxmox.ServerStateData
 
-export type PowerAction = 'start' | 'shutdown' | 'kill' | 'restart'
+export type PowerAction = 'start' | 'resume' | 'shutdown' | 'kill' | 'restart'
 
 // The admin ServerController is also exposed on the Application (token) API, so
 // Wayfinder emits a URI-keyed dictionary rather than a callable — the panel

@@ -160,6 +160,16 @@ test('an ISO whose size nobody knows has none', async ({ page }) => {
     await expect(page.getByText('0 B')).toHaveCount(0)
 })
 
+test('an ISO is only mounted while the server is paused', async ({ page }) => {
+    const { world } = await openLibrary(page, 'mounted')
+    await mockState(page, () => ({ powerState: 'paused' }))
+    await page.getByRole('button', { name: 'Mount', exact: true }).click()
+
+    await expect(page.getByText('ISO mounted')).toBeVisible()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(world.sentRestart).toBe(false)
+})
+
 test('the ISO library shows a restart that somebody else waits for', async ({
     page,
 }) => {

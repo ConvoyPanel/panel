@@ -26,7 +26,8 @@ const useReadiness = (
         if (!state) return 'checking'
         if (isStarting(state)) return 'starting'
 
-        return state.powerState === 'running' ? 'running' : 'off'
+        // A paused one has a screen too.
+        return state.powerState === 'stopped' ? 'off' : 'running'
     }
 
     return { readiness: readiness(), refusal }

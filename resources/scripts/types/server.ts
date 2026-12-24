@@ -145,10 +145,10 @@ export interface Server {
 export type PaginatedServers = PaginatedResult<Server>
 
 /**
- * The subset of `PowerState` the live status endpoint reports — Proxmox only ever answers
- * running or stopped there; the synthetic transition states are Convoy's own.
+ * The subset of `PowerState` the live status endpoint reports. The synthetic transition states
+ * are Convoy's own.
  */
-export type ObservedPowerState = 'running' | 'stopped'
+export type ObservedPowerState = 'running' | 'stopped' | 'paused'
 
 export interface PendingPowerAction {
     command:

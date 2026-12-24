@@ -124,7 +124,37 @@ expect "also after convoy down, when no container says what ran" "1 " "$STATUS $
 new_install
 take_away "${SERVICES[@]}"
 run up
-expect "a first start has nothing to compare with" "0 up -d --remove-orphans;" "$STATUS $(changed)"
+expect "a first start has nothing to compare with" "0 up -d postgres;up -d --remove-orphans;" "$STATUS $(changed)"
+
+# An older release isn't started on a newer one's database, also when neither a
+# container nor .convoy-release tells what ran.
+newer=2999_01_01_000000_from_later
+for command in up restart upgrade; do
+    new_install
+    take_away "${SERVICES[@]}"
+    echo "$newer" > "$FAKE/ran-convoy"
+    run "$command"
+    expect "convoy $command starts no panel on a newer release's database" "1 up -d postgres;" "$STATUS $(changed | sed 's/^pull;//')"
+    expect_part "and says why" "the database was last used with a newer release than Convoy 6.0.0, so the panel wasn't started." "$OUT"
+    expect_part "and how to go on" "set CONVOY_VERSION to it in $CONVOY_DIR/.env, then run 'convoy $command' again." "$OUT"
+done
+new_install
+echo "$newer" > "$FAKE/ran-convoy"
+run up
+expect "a panel that already runs isn't asked" "0 up -d --remove-orphans;" "$STATUS $(changed)"
+take_away "${SERVICES[@]}"
+echo "psql: error: connection refused" > "$FAKE/psql-error"
+run up
+expect "a database that can't be asked doesn't stop convoy up" "0 up -d postgres;up -d --remove-orphans;" "$STATUS $(changed)"
+expect_part "but it's said" "couldn't find out whether the database was last used with a newer release" "$OUT"
+# Upgraded with Docker's own commands, then set back.
+new_install
+run up
+image "$PANEL:6.0.1" sha256:panel601 6.0.1
+for service in web worker scheduler; do echo sha256:panel601 > "$FAKE/image/$service"; done
+run up
+expect "nor is a newer panel replaced by an older one" "1 " "$STATUS $(changed)"
+expect_part "whatever .convoy-release says" "Convoy 6.0.0 is older than Convoy 6.0.1, which this install runs" "$OUT"
 
 # ---- another domain
 new_install

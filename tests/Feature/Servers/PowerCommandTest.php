@@ -3,6 +3,7 @@
 use App\Enums\Api\ApiKeyType;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerLifecycle;
+use App\Models\Backup;
 use App\Services\Api\CreateApplicationTokenService;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
@@ -159,3 +160,147 @@ it('says that a server without a VM waits for its image', function () {
     $this->actingAs($server->user)->getJson("/api/client/v1/servers/{$server->uuid}/state")
         ->assertConflict()->assertJsonPath('code', 'guest_missing')->assertJsonPath('message', $message);
 });
+
+it('refuses to pause or resume a server during its backup, which Proxmox would do', function (bool $hasBackup, ?string $lock) {
+    fakeProxmox(['*/status/current' => Http::response(['data' => serverStateFixture(array_filter(['lock' => $lock]))])]);
+    [, , $this->server] = createServerModel();
+    if ($hasBackup) {
+        Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id, 'completed_at' => null]);
+    }
+
+    foreach (powerSenders($this) as $sender => $send) {
+        foreach ([PowerCommand::SUSPEND, PowerCommand::RESUME] as $command) {
+            $response = $send($command);
+
+            expect($response->status())->toBe(409, "{$command->value} by {$sender}")
+                ->and($response->json('code'))->toBe('server_locked')
+                ->and($response->json('message'))->toBe('The server is busy with another task on its node, such as a backup. Try again when it finishes.')
+                ->and(app(ServerPowerLockService::class)->pending($this->server))->toBeNull();
+        }
+    }
+
+    Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
+})->with([
+    'one that Convoy made' => [true, null],
+    'one from Proxmox' => [false, 'backup'],
+]);
+
+/** A guest that is paused until it's resumed, and what it is then. */
+function fakePausedGuest(string $qemuStatus, string $afterResume = 'running'): void
+{
+    $now = $qemuStatus;
+
+    fakeProxmox([
+        '*/status/resume' => function () use (&$now, $afterResume) {
+            $now = $afterResume;
+
+            return Http::response(['data' => 'dummy-upid']);
+        },
+        '*/status/current' => function () use (&$now) {
+            return Http::response(['data' => serverStateFixture(['qmpstatus' => $now])]);
+        },
+    ]);
+}
+
+it('resumes a paused server once its backup is over', function () {
+    fakePausedGuest('paused');
+    [, , $server] = createServerModel();
+    Backup::factory()->for($server)->create(['storage_id' => $server->storage_id]);
+
+    $this->actingAs($server->user)
+        ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'resume'])
+        ->assertNoContent();
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/status/resume'));
+});
+
+it('starts a server that is off during its backup', function () {
+    fakeProxmox(['*/status/current' => Http::response(['data' => serverStateFixture(['qmpstatus' => 'prelaunch', 'lock' => 'backup'])])]);
+    [, , $server] = createServerModel();
+    Backup::factory()->for($server)->create(['storage_id' => $server->storage_id, 'completed_at' => null]);
+
+    $this->actingAs($server->user)
+        ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'start'])
+        ->assertNoContent();
+});
+
+it('says that a paused server cannot shut down', function (string $command, string $path) {
+    fakeProxmox(["*/status/{$path}" => Http::response(['data' => null, 'message' => "VM is paused - cannot shutdown\n"], 500)]);
+    [, , $server] = createServerModel();
+
+    $this->actingAs($server->user)
+        ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => $command])
+        ->assertConflict()
+        ->assertJsonPath('code', 'server_paused')
+        ->assertJsonPath('message', 'The server is paused. Resume it, or force it off.');
+
+    expect(app(ServerPowerLockService::class)->pending($server))->toBeNull();
+})->with([['shutdown', 'shutdown'], ['restart', 'reboot']]);
+
+it('sends no shutdown to a paused server, which would get it once it is resumed', function (string $qemuStatus, PowerCommand $command) {
+    fakePausedGuest($qemuStatus);
+    [, , $this->server] = createServerModel();
+
+    foreach (powerSenders($this) as $sender => $send) {
+        $response = $send($command);
+
+        expect($response->status())->toBe(409, $sender)
+            ->and($response->json('code'))->toBe('server_paused')
+            ->and(app(ServerPowerLockService::class)->pending($this->server))->toBeNull();
+    }
+
+    Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
+})->with(['paused', 'io-error', 'suspended'])->with([PowerCommand::SHUTDOWN, PowerCommand::RESTART]);
+
+it('says when a server pauses again right after it was resumed', function () {
+    fakePausedGuest('io-error', afterResume: 'io-error');
+    [, , $this->server] = createServerModel();
+
+    foreach (powerSenders($this) as $sender => $send) {
+        $response = $send(PowerCommand::RESUME);
+
+        expect($response->status())->toBe(409, $sender)
+            ->and($response->json('code'))->toBe('server_paused')
+            ->and($response->json('message'))->toBe(in_array($sender, ['customer', 'account token'], true)
+                ? "The server couldn't be resumed. Contact your provider."
+                : 'The server paused again right after it was resumed. Its storage is probably full.', $sender)
+            // Force off is taken at once.
+            ->and(app(ServerPowerLockService::class)->pending($this->server))->toBeNull();
+    }
+});
+
+it('takes a resume whose result the node cannot say', function () {
+    $isResumed = false;
+    fakeProxmox([
+        '*/status/resume' => function () use (&$isResumed) {
+            $isResumed = true;
+
+            return Http::response(['data' => 'dummy-upid']);
+        },
+        '*/status/current' => function () use (&$isResumed) {
+            return $isResumed ? Http::response([], 595) : Http::response(['data' => serverStateFixture(['qmpstatus' => 'paused'])]);
+        },
+    ]);
+    [, , $server] = createServerModel();
+
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'resume'])
+        ->assertNoContent();
+});
+
+it('says why there is no VM to stop after a failed install', function (string $command) {
+    fakeProxmox([
+        '*/status/current' => Http::response(['data' => null, 'message' => "Configuration file 'nodes/pve/qemu-server/100.conf' does not exist\n"], 500),
+        '*/tasks/*/status' => Http::response(taskStatusFixture([
+            'exitstatus' => "unable to find configuration file for VM 100 on node 'pve'",
+        ])),
+    ]);
+    [, , $server] = createServerModel();
+    $server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
+
+    $this->actingAs(admin())
+        ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => $command])
+        ->assertConflict()
+        ->assertJsonPath('code', 'guest_missing')
+        ->assertJsonPath('message', "This server's installation failed, so it has no virtual machine. Install it again first.");
+})->with(['shutdown', 'kill']);

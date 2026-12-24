@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Server;
 
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\ISOAlreadyMountedException;
@@ -12,6 +13,7 @@ use App\Services\ISOs\ISOResidencyService;
 use App\Services\ISOs\PendingMounts;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Servers\ServerMediaService;
+use App\Support\FailureReason;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -119,6 +121,11 @@ class MountCopiedISOJob implements ShouldQueue
             $this->release(self::POLL_SECONDS);
 
             return;
+        } catch (RefusedException $e) {
+            // Such as for a paused server, which only somebody can resume.
+            $pending->fail($this->server, $this->iso, $e->getMessage(), $e->customerMessage());
+
+            return;
         }
 
         $pending->forget($this->server, $this->iso);
@@ -129,7 +136,7 @@ class MountCopiedISOJob implements ShouldQueue
         app(PendingMounts::class)->fail(
             $this->server,
             $this->iso,
-            $e?->getMessage() ?? __('The download never finished.'),
+            ($e === null ? null : FailureReason::ofCall($e)) ?? __('The download never finished.'),
         );
     }
 }
