@@ -7,10 +7,7 @@ import createModalStore from '@/hooks/create-modal-store.ts'
  * there is no queue and no auth middleware here any more: the gate is a nested
  * <AuthDialog> that opens itself while identity is unconfirmed.
  */
-export const useAuthenticatorModalStore = createModalStore<
-    void,
-    'enable' | 'disable'
->()
+export const useAuthenticatorModalStore = createModalStore<void, 'disable'>()
 
 const AuthenticatorContainer = () => <AuthenticatorMainDialog />
 

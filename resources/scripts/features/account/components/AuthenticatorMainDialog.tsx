@@ -2,7 +2,7 @@ import { useIsAuthenticatorEnabled } from '@/features/account/authenticator/api.
 import AuthSetting from '@/features/account/components/AuthSetting.tsx'
 import { useAuthenticatorModalStore } from '@/features/account/components/AuthenticatorContainer.tsx'
 import AuthenticatorDisableDialog from '@/features/account/components/AuthenticatorDisableDialog.tsx'
-import AuthenticatorEnableDialog from '@/features/account/components/AuthenticatorEnableDialog.tsx'
+import AuthenticatorSetup from '@/features/account/components/AuthenticatorSetup.tsx'
 import AuthenticatorStatus from '@/features/account/components/AuthenticatorStatus.tsx'
 import RecoveryCodesRevealDialog from '@/features/account/components/RecoveryCodesRevealDialog.tsx'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
@@ -21,6 +21,7 @@ import {
     ResponsiveDialogTitle,
     ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
+import { toast } from '@/components/ui/Toast'
 
 const AuthenticatorMainDialog = () => {
     const { t } = useLingui()
@@ -36,6 +37,17 @@ const AuthenticatorMainDialog = () => {
     )
     const { data: isEnabled } = useIsAuthenticatorEnabled()
     const openModal = useOpenModal(useAuthenticatorModalStore)
+
+    const finishSetup = (codes: string[] | null) => {
+        if (codes) {
+            setNewRecoveryCodes(codes)
+
+            return
+        }
+
+        setOpen(false)
+        toast.add({ title: t`Authenticator app set up`, type: 'success' })
+    }
 
     return (
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
@@ -55,51 +67,50 @@ const AuthenticatorMainDialog = () => {
                 }
             />
             <ResponsiveDialogContent>
-                <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>
-                        <Trans>Authenticator app</Trans>
-                    </ResponsiveDialogTitle>
-                </ResponsiveDialogHeader>
+                {isEnabled ? (
+                    <>
+                        <ResponsiveDialogHeader>
+                            <ResponsiveDialogTitle>
+                                <Trans>Authenticator app</Trans>
+                            </ResponsiveDialogTitle>
+                        </ResponsiveDialogHeader>
 
-                <ResponsiveDialogBody>
-                    <AuthenticatorStatus />
-                </ResponsiveDialogBody>
+                        <ResponsiveDialogBody>
+                            <AuthenticatorStatus />
+                        </ResponsiveDialogBody>
 
-                {/* Actions belong in the footer, like every other dialog in the
-                    family. They used to float in the body under the status text
-                    with hand-rolled spacing. */}
-                <ResponsiveDialogFooter>
-                    <ResponsiveDialogClose
-                        render={
-                            <Button variant={'ghost'}>
-                                <Trans>Close</Trans>
+                        <ResponsiveDialogFooter>
+                            <ResponsiveDialogClose
+                                render={
+                                    <Button variant={'ghost'}>
+                                        <Trans>Close</Trans>
+                                    </Button>
+                                }
+                            />
+                            <Button
+                                variant={'destructiveOutline'}
+                                onClick={() => openModal('disable')}
+                            >
+                                <Trans>Turn off</Trans>
                             </Button>
-                        }
-                    />
-                    {isEnabled ? (
-                        <Button
-                            variant={'destructiveOutline'}
-                            onClick={() => openModal('disable')}
-                        >
-                            <Trans>Turn off</Trans>
-                        </Button>
-                    ) : (
-                        <Button onClick={() => openModal('enable')}>
-                            <Trans>Set up</Trans>
-                        </Button>
-                    )}
-                </ResponsiveDialogFooter>
+                        </ResponsiveDialogFooter>
+                    </>
+                ) : (
+                    <AuthenticatorSetup onEnabled={finishSetup} />
+                )}
 
                 {/* Nested inside the parent's content on purpose: Base UI gives
                     these no backdrop of their own, so the parent stays visible
                     (scaled back) underneath instead of being torn down and
                     rebuilt between steps. */}
                 <AuthDialog onCancel={() => setOpen(false)} />
-                <AuthenticatorEnableDialog onEnabled={setNewRecoveryCodes} />
                 <AuthenticatorDisableDialog />
                 <RecoveryCodesRevealDialog
                     codes={newRecoveryCodes}
-                    onClose={() => setNewRecoveryCodes(null)}
+                    onClose={() => {
+                        setNewRecoveryCodes(null)
+                        setOpen(false)
+                    }}
                 />
             </ResponsiveDialogContent>
         </ResponsiveDialog>

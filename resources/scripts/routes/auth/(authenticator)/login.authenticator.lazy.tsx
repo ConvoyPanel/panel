@@ -5,7 +5,7 @@ import {
     verifySecondFactorPasskey,
 } from '@/features/auth/api.ts'
 import { isPasskeyDismissal } from '@/features/auth/passkeys.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorReason, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -132,10 +132,34 @@ const Authenticator = () => {
             }
 
             await finishLogin()
-        } catch (e) {
-            if (handleFormErrors(e, form.setError)) return
 
-            toast.add({ title: t`Couldn't verify the code`, type: 'error' })
+            if (data.type === 'recovery') {
+                toast.add({
+                    title: t`That recovery code is used up`,
+                    description: t`A new one took its place. You find it, and your authenticator app, in your account's security settings.`,
+                    timeout: 20_000,
+                })
+            }
+        } catch (e) {
+            const isRefused = handleFormErrors(e, form.setError)
+
+            // Left in place, every key typed over the old code would send
+            // another wrong one.
+            if (data.type === 'code') {
+                form.setValue('code', '')
+                if (isRefused) {
+                    form.setError('code', {
+                        message: t`That code didn't work. Enter the one your app shows now.`,
+                    })
+                }
+            }
+            if (isRefused) return
+
+            toast.add({
+                title: t`Couldn't verify the code`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            })
         }
     }
 

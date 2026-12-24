@@ -130,11 +130,7 @@ const ResetPassword = () => {
                                 autoComplete={'new-password'}
                                 autoFocus
                             />
-                            {password !== '' && (
-                                <PasswordStrengthIndicator
-                                    password={password}
-                                />
-                            )}
+                            <PasswordStrengthIndicator password={password} />
                         </FieldGroup>
                         <FormButton className={'w-full'}>
                             <Trans>Reset password</Trans>

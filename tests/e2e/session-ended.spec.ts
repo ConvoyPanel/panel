@@ -13,7 +13,7 @@ test('a page whose sign-in has ended goes to the sign-in page and back', async (
 }) => {
     await signIn(page, 'superadmin')
     await page.goto('/admin/users')
-    await expect(page.getByText(users.user)).toBeVisible()
+    await expect(page.getByRole('table').getByText(users.user)).toBeVisible()
 
     await endSession(page)
     await page.getByRole('link', { name: 'Images', exact: true }).click()
