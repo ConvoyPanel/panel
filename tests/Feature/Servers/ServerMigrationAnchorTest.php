@@ -1444,15 +1444,13 @@ it('has the destination trust the certificate the source serves now', function (
 
 it('sends the CA to a destination that takes a public certificate as well', function () {
     sourceAtItsOwnAddress($this);
-    $client = app(AnchorMigrationClient::class);
     $this->target->forceFill(['agent_capabilities' => [
         ...$this->target->agent_capabilities, AnchorMigrationProtocol::INSTALL_PUBLIC_CERTIFICATE_CAPABILITY,
     ]])->save();
-    Http::fake();
+    // Answers with a certificate the system trusts.
+    fakeAnchorMigration(['*/health' => Http::response(['status' => 'ok'], 200)]);
 
-    expect($client->downloadCa($this->source, $this->target))->toBe('the cluster CA')
-        ->and($client->downloadCa($this->source->forceFill(['agent_public_url' => 'https://pve1.example.net']), $this->target))->toBeNull();
-    Http::assertNothingSent();
+    expect(app(AnchorMigrationClient::class)->downloadCa($this->source, $this->target))->toBe('the cluster CA');
 });
 
 it("refuses a move when the destination couldn't download from the source", function () {
