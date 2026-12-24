@@ -11638,9 +11638,13 @@ msgstr "Pause {name}"
 
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Paused"
+msgstr "Paused"
+
 #: resources/scripts/features/servers/components/live-state.ts
 #: resources/scripts/features/servers/components/PowerStateBadge.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
+msgctxt "virtual machine"
 msgid "Paused"
 msgstr "Paused"
 
@@ -12825,11 +12829,15 @@ msgstr "Restoring from {backup}"
 msgid "Restrict to one device, e.g. net0."
 msgstr "Restrict to one device, e.g. net0."
 
-#: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/images/uploads/DiskUploadField.tsx
+msgid "Resume"
+msgstr "Resume"
+
+#: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 #: resources/scripts/features/servers/components/client/Overview/PhoneActions.tsx
 #: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+msgctxt "power action"
 msgid "Resume"
 msgstr "Resume"
 

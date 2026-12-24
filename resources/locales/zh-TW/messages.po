@@ -5688,7 +5688,7 @@ msgstr "無法繼續執行原則。"
 
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Couldn't resume the server"
-msgstr "無法繼續執行伺服器"
+msgstr "無法恢復伺服器執行"
 
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
 msgid "Couldn’t retire the version."
@@ -5923,7 +5923,7 @@ msgstr "無法暫停 {names}"
 
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Couldn't suspend the server"
-msgstr "無法暫停伺服器"
+msgstr "無法掛起伺服器"
 
 #: resources/scripts/features/servers/components/admin/detail/SuspendServerDialog.tsx
 msgid "Couldn’t suspend the server"
@@ -11638,11 +11638,15 @@ msgstr "暫停 {name}"
 
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
+msgid "Paused"
+msgstr "已暫停"
+
 #: resources/scripts/features/servers/components/live-state.ts
 #: resources/scripts/features/servers/components/PowerStateBadge.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
+msgctxt "virtual machine"
 msgid "Paused"
-msgstr "已暫停"
+msgstr "已掛起"
 
 #: resources/scripts/features/webhooks/components/DeliveryDialog.tsx
 msgid "Payload"
@@ -12825,13 +12829,17 @@ msgstr "正在從 {backup} 還原"
 msgid "Restrict to one device, e.g. net0."
 msgstr "限制為單一裝置，例如 net0。"
 
-#: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/images/uploads/DiskUploadField.tsx
+msgid "Resume"
+msgstr "繼續"
+
+#: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 #: resources/scripts/features/servers/components/client/Overview/PhoneActions.tsx
 #: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+msgctxt "power action"
 msgid "Resume"
-msgstr "繼續"
+msgstr "恢復執行"
 
 #: resources/scripts/features/backup-policies/components/PolicyTable.tsx
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
@@ -12842,15 +12850,15 @@ msgstr "繼續 {name}"
 #: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
 #: resources/scripts/features/servers/components/live-state.ts
 msgid "Resuming"
-msgstr "繼續執行中"
+msgstr "恢復執行中"
 
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Resuming server…"
-msgstr "正在繼續執行伺服器…"
+msgstr "正在恢復伺服器執行…"
 
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Resuming…"
-msgstr "繼續執行中…"
+msgstr "恢復執行中…"
 
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
 msgid "Retire"
@@ -13558,7 +13566,7 @@ msgstr "已將伺服器加入重新啟動佇列"
 
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Server queued to resume"
-msgstr "已將伺服器加入繼續執行佇列"
+msgstr "已將伺服器加入恢復執行佇列"
 
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 msgid "Server queued to shut down"
@@ -13582,7 +13590,7 @@ msgstr "伺服器已重新啟動"
 
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Server resumed"
-msgstr "伺服器已繼續執行"
+msgstr "伺服器已恢復執行"
 
 #: resources/scripts/features/subusers/components/ShareServerDialog.tsx
 msgid "Server shared"
@@ -13598,7 +13606,7 @@ msgstr "伺服器已開機"
 
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Server suspended"
-msgstr "伺服器已暫停"
+msgstr "伺服器已掛起"
 
 #: resources/scripts/features/policies/components/AppliesToField.tsx
 msgid "Server tags"
@@ -14668,16 +14676,16 @@ msgstr "暫停"
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 msgctxt "backup mode"
 msgid "Suspend"
-msgstr "暫停"
+msgstr "掛起"
 
 #: resources/scripts/features/audit/value-labels.ts
 msgctxt "power action"
 msgid "Suspend"
-msgstr "暫停"
+msgstr "掛起"
 
 #: resources/scripts/features/servers/components/client/Backups/CreateBackupModal.tsx
 msgid "Suspend (pauses the server)"
-msgstr "暫停（暫停伺服器）"
+msgstr "掛起（會掛起伺服器）"
 
 #: resources/scripts/features/servers/components/admin/detail/SuspendServerDialog.tsx
 #: resources/scripts/features/servers/components/admin/ServerBulkSuspension.tsx
@@ -14698,7 +14706,7 @@ msgstr "已暫停"
 #: resources/scripts/features/servers/import/api.ts
 msgctxt "Proxmox lock"
 msgid "Suspended"
-msgstr "已暫停"
+msgstr "已掛起"
 
 #: resources/scripts/features/servers/components/admin/detail/SuspendServerDialog.tsx
 #: resources/scripts/features/servers/components/admin/ServerBulkSuspension.tsx
@@ -14720,11 +14728,11 @@ msgstr "已暫停，但部分伺服器除外"
 #: resources/scripts/features/servers/components/live-state.ts
 #: resources/scripts/features/servers/import/api.ts
 msgid "Suspending"
-msgstr "暫停中"
+msgstr "掛起中"
 
 #: resources/scripts/features/servers/components/power/PowerActionToast.tsx
 msgid "Suspending server…"
-msgstr "正在暫停伺服器…"
+msgstr "正在掛起伺服器…"
 
 #: resources/scripts/components/ui/Password/PasswordOptions.tsx
 msgid "Symbols"
@@ -15305,7 +15313,7 @@ msgstr "伺服器需要重新啟動"
 
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 msgid "The server pauses while it runs"
-msgstr "備份期間伺服器會暫停"
+msgstr "備份期間伺服器會掛起"
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
 msgid "The server stays on its node, and starts again there if it was running. What was already copied is deleted."

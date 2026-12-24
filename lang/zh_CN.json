@@ -486,7 +486,7 @@
     "The server is installing. Change its addresses once that's done.": "服务器正在安装，请在完成后再更改其地址。",
     "The server is migrating. Change its addresses once that's done.": "服务器正在迁移，请在完成后再更改其地址。",
     "The server is not running. Please start the server to perform this action.": "服务器未运行。请将服务器开机后再执行此操作。",
-    "The server is paused. Resume it, or force it off.": "服务器已暂停运行。请继续运行，或强制停止。",
+    "The server is paused. Resume it, or force it off.": "服务器已挂起。请恢复运行，或强制停止。",
     "The server is restoring a backup. Change its addresses once that's done.": "服务器正在恢复备份，请在完成后再更改其地址。",
     "The server is still shutting down. Try again when it has.": "服务器仍在关机。请在关机完成后重试。",
     "The server was busy with another task on its node, such as a backup.": "服务器正忙于节点上的其他任务，例如备份。",
