@@ -105,7 +105,7 @@ const MissingTable = ({
         const confirmed = await confirm({
             title: t`Delete ${name}?`,
             description: server.isReplaced
-                ? t`VM ${vmid} on ${node} belongs to someone else now. The server is removed from Convoy, and that VM is left alone.`
+                ? t`VM ${vmid} on ${node} is another VM now. The server is removed from Convoy, and that VM is left alone.`
                 : t`Its VM isn't on ${node} anymore. The server is removed from Convoy. Its backups stay on their storage.`,
             confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },

@@ -49,8 +49,8 @@ const ContinueButton = ({ pause, onContinued }: Props) => {
             title: t`Let Convoy change the nodes again?`,
             description: [
                 time
-                    ? t`It goes by the data from ${time}, and backup schedules, port forwards and firewall policies run again.`
-                    : t`It goes by the restored data, and backup schedules, port forwards and firewall policies run again.`,
+                    ? t`Backup schedules, port forwards and firewall policies run again, with the data from ${time}.`
+                    : t`Backup schedules, port forwards and firewall policies run again, with the restored data.`,
                 stopped > 0 &&
                     t`${plural(stopped, {
                         one: '# suspended server is stopped.',
