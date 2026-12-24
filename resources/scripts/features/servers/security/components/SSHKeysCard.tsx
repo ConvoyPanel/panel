@@ -267,9 +267,9 @@ const SSHKeysCard = ({ uuid }: Props) => {
                     <CardFooter>
                         <span>
                             <Trans>
-                                Added now if the guest agent is running,
-                                otherwise on the next boot, which also gives the
-                                server new host keys
+                                New keys are added at once if the guest agent is
+                                running, otherwise on the next boot. That boot
+                                also gives the server new host keys.
                             </Trans>
                         </span>
                         <div className={'flex items-center gap-2'}>

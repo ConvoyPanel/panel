@@ -139,14 +139,14 @@ const PasswordCard = ({ uuid }: Props) => {
                         <span>
                             {isWindows ? (
                                 <Trans>
-                                    Applied now if the guest agent is running,
-                                    otherwise on the next boot
+                                    Applies at once if the guest agent is
+                                    running, otherwise on the next boot.
                                 </Trans>
                             ) : (
                                 <Trans>
-                                    Applied now if the guest agent is running,
-                                    otherwise on the next boot, which also gives
-                                    the server new host keys
+                                    Applies at once if the guest agent is
+                                    running, otherwise on the next boot. That
+                                    boot also gives the server new host keys.
                                 </Trans>
                             )}
                         </span>
