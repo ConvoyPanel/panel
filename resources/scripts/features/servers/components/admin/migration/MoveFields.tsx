@@ -28,6 +28,7 @@ interface Option {
 }
 
 interface PlaceSelectProps {
+    id: string
     label: string
     placeholder: string
     options: Option[]
@@ -36,6 +37,7 @@ interface PlaceSelectProps {
 }
 
 const PlaceSelect = ({
+    id,
     label,
     placeholder,
     options,
@@ -43,16 +45,19 @@ const PlaceSelect = ({
     onChange,
 }: PlaceSelectProps) => (
     <Field>
-        <FieldLabel>{label}</FieldLabel>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
         <Select
             value={value}
-            onValueChange={id => onChange(id as number | null)}
-            items={options.map(({ id, name }) => ({ value: id, label: name }))}
+            onValueChange={next => onChange(next as number | null)}
+            items={options.map(option => ({
+                value: option.id,
+                label: option.name,
+            }))}
         >
-            <SelectTrigger className={'w-full'}>
+            <SelectTrigger id={id} className={'w-full'}>
                 <SelectValue placeholder={placeholder}>
-                    {(id: unknown) => {
-                        const option = options.find(row => row.id === id)
+                    {(picked: unknown) => {
+                        const option = options.find(row => row.id === picked)
 
                         return option ? (
                             <>
@@ -181,6 +186,7 @@ const MoveFields = ({
         <div className={'grid grid-cols-2 gap-3'}>
             {storages.length > 0 && (
                 <PlaceSelect
+                    id={'migration-storage'}
                     label={t`Storage`}
                     placeholder={t`Choose a storage`}
                     options={[...same, ...storageOptions]}
@@ -190,6 +196,7 @@ const MoveFields = ({
             )}
             {networks.length > 0 && (
                 <PlaceSelect
+                    id={'migration-network'}
                     label={t`Network`}
                     placeholder={t`Choose a network`}
                     options={[...same, ...networkOptions]}

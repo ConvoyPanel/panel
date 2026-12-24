@@ -11,6 +11,7 @@ import {
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import { allocatedPercent } from '@/features/servers/components/admin/Create/pickers/NodePicker.tsx'
 import { describeMigrationBlock } from '@/features/servers/flag-copy.ts'
+import useAfterClose from '@/hooks/use-after-close.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import type { Node } from '@/types/node.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
@@ -481,7 +482,7 @@ const ServerRow = ({
 type Props = {
     /** The button that opens it. */
     trigger: ReactElement
-    /** Called once they're on their way. */
+    /** Called once they're on their way and the dialog has closed. */
     onDone?: () => void
 } & (
     | { servers: Server[]; nodeId?: undefined }
@@ -495,20 +496,27 @@ type Props = {
  */
 const MigrateServersDialog = ({ trigger, onDone, servers, nodeId }: Props) => {
     const [open, setOpen] = useState(false)
+    const [afterClose, onOpenChangeComplete] = useAfterClose()
     const { data: onNode } = useQuery({
         ...serverQueries.onNode(nodeId),
         enabled: open && nodeId !== undefined,
     })
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={setOpen}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <ResponsiveDialogTrigger render={trigger} />
             <ResponsiveDialogContent>
                 <Body
                     servers={servers ?? onNode}
                     onDone={() => {
+                        // The selection's bar goes with the selection, and
+                        // takes the dialog along.
+                        afterClose(() => onDone?.())
                         setOpen(false)
-                        onDone?.()
                     }}
                 />
             </ResponsiveDialogContent>
