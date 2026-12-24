@@ -6,6 +6,7 @@ use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
+use App\Exceptions\Service\Server\LeftoverInUseException;
 use App\Exceptions\Service\Server\UnrecognizedLeftoverException;
 use App\Jobs\Server\RemoveLeftoverGuestJob;
 use App\Models\Deployment;
@@ -29,7 +30,8 @@ use Illuminate\Support\Facades\Log;
  * a day at most, and nothing knows of the copy anymore once the server is gone.
  *
  * The deletion doesn't wait for a node that is away and may have nothing: a job goes on without
- * it ({@see RemoveLeftoverGuestJob}). It does for the one that has the server's only VM.
+ * it ({@see RemoveLeftoverGuestJob}). It does for the one that has the server's only VM, and it
+ * fails for a VM that runs.
  *
  * Every method can be repeated, and has to be until it says that nothing is left.
  */
@@ -109,6 +111,7 @@ class MigrationLeftoverService
      *
      * @throws AnchorRequestException
      * @throws ConnectionException
+     * @throws LeftoverInUseException
      * @throws RequestException
      */
     public function removeGuests(Server $server, DeploymentStep $step): bool
@@ -193,13 +196,14 @@ class MigrationLeftoverService
      *
      * @throws AnchorRequestException
      * @throws ConnectionException
+     * @throws LeftoverInUseException
      * @throws RequestException
      */
     private function removeGuest(Server $server, Node $node, int $vmid, DeploymentStep $step, bool $isOnlyVm = false, ?string $installJobId = null): bool
     {
         try {
             return ($installJobId === null || $this->endInstall($node, $installJobId))
-                && $this->guests->remove($server, $node, $vmid, stops: true);
+                && $this->guests->remove($server, $node, $vmid);
         } catch (AnchorRequestException|ConnectionException|RequestException|UnrecognizedLeftoverException $e) {
             if ($e instanceof UnrecognizedLeftoverException && now()->subMinutes(self::REMOVAL_MINUTES)->lt($step->started_at)) {
                 return false;

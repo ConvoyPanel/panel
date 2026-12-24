@@ -373,9 +373,12 @@ for an hour, and the server stays `migrating`. Then the server is `migration_fai
   couldn't switch the server over to its new node at all, `is_switch_pending` is `true`. The server can't start then
   either, and dismissing and restoring a backup are refused with `migration_unfinished`.
 - **Deleting:** `DELETE /servers/{server}` also deletes the VM and the exports that a migration left on another node. The
-  deletion doesn't wait for a node that is away: Convoy deletes what is left there once the node is back. A server whose
-  `is_switch_pending` is `true` has its only VM there, so it ends as `deletion_failed` then. Send the deletion again once
-  the node is back.
+  deletion doesn't wait for a node that is away: Convoy tries again for a day, and leaves the VM alone after that. A
+  server whose `is_switch_pending` is `true` has its only VM there, so it ends as `deletion_failed` then. Send the
+  deletion again once the node is back.
+- **A VM left on another node that is running** may be in use, so Convoy doesn't stop or delete it. The server ends as
+  `deletion_failed`, and the deployment's error names the node and the VMID. Import that VM or stop it in Proxmox, then
+  send the deletion again.
 
 ## Power commands
 

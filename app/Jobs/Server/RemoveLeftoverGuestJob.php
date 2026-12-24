@@ -5,9 +5,11 @@ namespace App\Jobs\Server;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\Node\NodeChangesPausedException;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
+use App\Exceptions\Service\Server\LeftoverInUseException;
 use App\Exceptions\Service\Server\UnrecognizedLeftoverException;
 use App\Models\Node;
 use App\Models\Server;
+use App\Services\Nodes\UnmanagedGuestService;
 use App\Services\Servers\LeftoverGuestService;
 use App\Services\Servers\MigrationLeftoverService;
 use App\Support\Jobs\TransientFailure;
@@ -27,19 +29,19 @@ use function now;
  * deletion couldn't: the node was away, or the VM was half restored.
  *
  * Has all it needs in its payload, because the server and what is known of its migrations are gone
- * by now. An administrator can have imported the VM meanwhile, which leaves it alone
+ * by now. An administrator can have imported or started the VM meanwhile, which leaves it alone
  * ({@see LeftoverGuestService}).
+ *
+ * Tries for a day. The node's page counts the VM among the ones that aren't in Convoy
+ * ({@see UnmanagedGuestService}), so after that an administrator decides.
  */
 class RemoveLeftoverGuestJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
-    /** For a node that waits for a spare part. */
-    private const DAYS = 30;
-
     private const RETRY_SECONDS = 600;
 
-    public int $uniqueFor = self::DAYS * 86400;
+    public int $uniqueFor = 86400;
 
     /** For a reason that Proxmox gave, which waiting doesn't change. */
     public int $maxExceptions = 3;
@@ -62,7 +64,7 @@ class RemoveLeftoverGuestJob implements ShouldBeUnique, ShouldQueue
 
     public function retryUntil(): Carbon
     {
-        return now()->addDays(self::DAYS);
+        return now()->addDay();
     }
 
     public function handle(LeftoverGuestService $guests, MigrationLeftoverService $leftovers): void
@@ -75,7 +77,11 @@ class RemoveLeftoverGuestJob implements ShouldBeUnique, ShouldQueue
 
         try {
             $isGone = ($this->installJobId === null || $leftovers->endInstall($node, $this->installJobId))
-                && $guests->remove($this->server(), $node, $this->vmid, stops: true);
+                && $guests->remove($this->server(), $node, $this->vmid);
+        } catch (LeftoverInUseException $e) {
+            $this->fail($e);
+
+            return;
         } catch (Throwable $e) {
             if (! $this->mayPass($e)) {
                 throw $e;
@@ -93,7 +99,7 @@ class RemoveLeftoverGuestJob implements ShouldBeUnique, ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        Log::error("Couldn't delete the VM that a migration of a deleted server left on another node. Delete it there by hand.", [
+        Log::error("Left the VM alone that a migration of a deleted server left on another node. The node's page counts it among the VMs that aren't in Convoy.", [
             'server' => $this->serverId,
             'node' => Node::find($this->nodeId)?->name,
             'vmid' => $this->vmid,
