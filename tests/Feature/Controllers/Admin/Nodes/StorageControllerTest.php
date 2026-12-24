@@ -2,6 +2,7 @@
 
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
+use App\Models\Backup;
 use App\Models\Cluster;
 use App\Models\Node;
 use App\Models\Server;
@@ -288,6 +289,52 @@ it('takes a shared storage off a node when only another node\'s servers use it',
         ->assertConflict();
     $this->deleteJson("/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}")
         ->assertNoContent();
+});
+
+it('asks before it deletes a storage with backups', function () {
+    $server = Server::factory()->create(['node_id' => $this->node->id]);
+    Backup::factory()->count(2)->create(['server_id' => $server->id, 'storage_id' => $this->storage->id, 'completed_at' => now(), 'is_locked' => true]);
+    // Nothing is lost with one that failed.
+    Backup::factory()->create(['server_id' => $server->id, 'storage_id' => $this->storage->id, 'completed_at' => now(), 'error_code' => 'timeout']);
+    $url = "/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}";
+
+    $this->actingAs($this->user)
+        ->getJson("/api/admin/storages/{$this->storage->id}/consumers")
+        ->assertJsonPath('data.restorableBackups', 2)
+        ->assertJsonPath('data.restorableBackupServers', 1);
+
+    $this->deleteJson($url)
+        ->assertConflict()
+        ->assertJsonPath('code', 'storage_has_backups');
+    expect($this->storage->fresh())->not->toBeNull();
+
+    $this->deleteJson($url, ['delete_backups' => true])->assertNoContent();
+
+    expect($this->storage->fresh())->toBeNull()
+        ->and(Backup::query()->count())->toBe(0)
+        ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_NODE_STORAGE_DELETED)->sole()->properties['backups'])->toBe(2);
+});
+
+it('keeps a storage while a backup to it is running', function () {
+    $server = Server::factory()->create(['node_id' => $this->node->id]);
+    Backup::factory()->create(['server_id' => $server->id, 'storage_id' => $this->storage->id, 'completed_at' => null]);
+
+    $this->actingAs($this->user)
+        ->deleteJson("/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}", ['delete_backups' => true])
+        ->assertConflict()
+        ->assertJsonPath('code', 'backup_in_progress');
+});
+
+it('takes a shared storage with backups off a node without asking', function () {
+    Node::factory()->create()->storages()->attach($this->storage);
+    $server = Server::factory()->create(['node_id' => $this->node->id]);
+    Backup::factory()->create(['server_id' => $server->id, 'storage_id' => $this->storage->id, 'completed_at' => now()]);
+
+    $this->actingAs($this->user)
+        ->deleteJson("/api/admin/nodes/{$this->node->id}/storages/{$this->storage->id}")
+        ->assertNoContent();
+
+    expect(Backup::query()->count())->toBe(1);
 });
 
 it('orders backups per node rather than across all of them', function () {

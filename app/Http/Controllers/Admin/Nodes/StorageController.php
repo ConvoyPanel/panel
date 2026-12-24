@@ -24,6 +24,7 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection as SupportCollection;
 use Spatie\LaravelData\DataCollection;
 use Throwable;
@@ -219,8 +220,14 @@ class StorageController extends Controller
         );
     }
 
-    public function destroy(Node $node, Storage $storage)
+    /**
+     * With `delete_backups`, a storage goes together with the backups on it. They only leave Convoy,
+     * their files aren't touched.
+     */
+    public function destroy(Request $request, Node $node, Storage $storage)
     {
+        $request->validate(['delete_backups' => ['sometimes', 'boolean']]);
+
         abort_unless(
             $node->storages()->whereKey($storage->getKey())->exists(),
             404,
@@ -248,6 +255,20 @@ class StorageController extends Controller
             throw new StorageInUseException($servers);
         }
 
+        // Another node still has it, so its backups stay.
+        $backups = $detachedOnly ? 0 : $storage->backups()->successful()->count();
+
+        if (! $detachedOnly && $storage->backups()->running()->exists()) {
+            throw RefusedException::conflict('backup_in_progress', __('A backup to this storage is running. Wait for it to finish or fail.'));
+        }
+
+        if ($backups > 0 && ! $request->boolean('delete_backups')) {
+            throw RefusedException::conflict('storage_has_backups', trans_choice(
+                ':count backup is on this storage and would be removed from Convoy too. Send `delete_backups` to confirm.|:count backups are on this storage and would be removed from Convoy too. Send `delete_backups` to confirm.',
+                $backups,
+            ));
+        }
+
         if ($detachedOnly) {
             $storage->nodes()->detach($node->id);
         } else {
@@ -259,7 +280,11 @@ class StorageController extends Controller
         Audit::record(
             AuditEvent::ADMIN_NODE_STORAGE_DELETED,
             subject: $node,
-            properties: ['name' => $storage->name, 'detached_only' => $detachedOnly],
+            properties: [
+                'name' => $storage->name,
+                'detached_only' => $detachedOnly,
+                ...($backups > 0 ? ['backups' => $backups] : []),
+            ],
         );
 
         return response()->noContent();

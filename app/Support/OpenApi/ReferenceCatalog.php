@@ -147,6 +147,7 @@ final class ReferenceCatalog
         'GET /nodes/{node}/network-interfaces/{networkInterface}/vlans' => ['List a bridge\'s VLANs'],
         'GET /nodes/{node}/storages/proxmox' => ['List the storages Proxmox has on a node'],
         'PUT /nodes/{node}/storages/backup-order' => ['Change which storage a node backs up to first'],
+        'DELETE /nodes/{node}/storages/{storage}' => ['Remove a storage from a node', 'From Convoy only, nothing on it is erased. A storage with a server\'s disk is refused with `storage_in_use`. One with backups is refused with `storage_has_backups`, unless `delete_backups` is sent: they are removed from Convoy with it.'],
         'GET /storages/{storage}/consumers' => ['List what uses a storage'],
         'POST /clusters/{cluster}/unflag' => ['Confirm a cluster\'s members'],
         'POST /clusters/{cluster}/firewall/enable' => ['Turn on the Proxmox firewall of a cluster'],

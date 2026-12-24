@@ -529,7 +529,26 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     },
     'admin.node.storage-created': { sentence: msg`${actor} added a storage` },
     'admin.node.storage-updated': { sentence: msg`${actor} updated a storage` },
-    'admin.node.storage-deleted': { sentence: msg`${actor} removed a storage` },
+    'admin.node.storage-deleted': {
+        sentence: msg`${actor} removed a storage`,
+        detail: p => {
+            const backups = Number(p.backups)
+
+            return (
+                [
+                    pick(p, 'name'),
+                    backups > 0
+                        ? plural(backups, {
+                              one: 'with # backup',
+                              other: 'with # backups',
+                          })
+                        : null,
+                ]
+                    .filter(Boolean)
+                    .join(', ') || null
+            )
+        },
+    },
     'admin.cluster.unflagged': {
         sentence: msg`${actor} confirmed a cluster's members`,
         detail: defaultDetail,
