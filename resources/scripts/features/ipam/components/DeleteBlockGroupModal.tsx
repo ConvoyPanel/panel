@@ -46,7 +46,7 @@ const DeleteBlockGroupModal = ({ mutate }: Props) => {
                 }
             }, false)
 
-            toast.add({ title: t`Block group deleted`, type: 'success' })
+            toast.add({ title: t`Pool deleted`, type: 'success' })
             close()
         } catch (e) {
             // A 403 carries the policy's reason, such as addresses still
@@ -56,7 +56,7 @@ const DeleteBlockGroupModal = ({ mutate }: Props) => {
                     ? e.response.data.message
                     : undefined
             toast.add({
-                title: message || t`Couldn't delete the block group`,
+                title: message || t`Couldn't delete the pool`,
                 type: 'error',
             })
 
@@ -77,8 +77,8 @@ const DeleteBlockGroupModal = ({ mutate }: Props) => {
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         <Trans>
-                            Deleting this block group also deletes its blocks
-                            and their addresses. This can't be undone.
+                            Deleting this pool also deletes its blocks and their
+                            addresses. This can't be undone.
                         </Trans>
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>

@@ -30,6 +30,7 @@ interface Props {
     addressBlockGroupId: number
     addressBlockId: number
     mutate: Mutator<PaginatedAddresses>
+    onDone?: () => void
     /** The map's version: a note beside Reserve, how many each button acts on, and no Delete on demand. */
     map?: { autoFocusNote: boolean; canDelete: boolean }
 }
@@ -106,6 +107,7 @@ const AddressBulkActions = ({
     addressBlockGroupId,
     addressBlockId,
     mutate,
+    onDone,
     map,
 }: Props) => {
     const confirm = useConfirmationStore(state => state.confirm)
@@ -140,6 +142,7 @@ const AddressBulkActions = ({
                   ),
         onSuccess: async result => {
             await mutate()
+            onDone?.()
 
             const outcome = OUTCOMES[result.action]
 

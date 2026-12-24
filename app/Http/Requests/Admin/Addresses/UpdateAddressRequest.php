@@ -52,7 +52,7 @@ class UpdateAddressRequest extends BaseApiRequest
                     }
 
                     if (! $reachability->isReachable($address, $server->node)) {
-                        $fail(__("This address cannot be assigned to the server because the server's node does not have a network interface assigned to the address block group."));
+                        $fail(__("The address's pool isn't attached to the server's node."));
                     }
                 },
             ],

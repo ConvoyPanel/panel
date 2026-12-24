@@ -104,8 +104,8 @@ const NodeIpam = () => {
             <SimpleEmptyState
                 page
                 illustration={'network'}
-                title={t`No block groups`}
-                description={t`Attach a block group to this node in IPAM.`}
+                title={t`No pools`}
+                description={t`Attach a pool to this node in IPAM.`}
                 action={
                     <Link
                         className={buttonVariants({ variant: 'outline' })}
@@ -126,7 +126,7 @@ const NodeIpam = () => {
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder={t`Search block groups`}
+                searchPlaceholder={t`Search pools`}
                 toolbar
                 data={data}
                 columns={columns}

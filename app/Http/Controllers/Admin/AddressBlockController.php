@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Ipam\GenerateAddressesAction;
 use App\Data\Ipam\AddressBlockData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
@@ -15,6 +16,7 @@ use App\Models\AddressBlockGroup;
 use App\Models\Filters\FiltersAddressBlockWildcard;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Sorts\SortsAddressBlocks;
+use App\Services\Addresses\AddressAllocationService;
 use App\Support\IpAddress;
 use App\Support\PerPage;
 use Gate;
@@ -28,7 +30,11 @@ use Throwable;
 
 class AddressBlockController
 {
-    public function __construct(private ConnectionInterface $connection) {}
+    public function __construct(
+        private ConnectionInterface $connection,
+        private GenerateAddressesAction $generateAddresses,
+        private AddressAllocationService $allocation,
+    ) {}
 
     public function index(Request $request, AddressBlockGroup $addressBlockGroup)
     {
@@ -69,13 +75,21 @@ class AddressBlockController
 
     public function store(StoreAddressBlockRequest $request, AddressBlockGroup $addressBlockGroup)
     {
-        $block = $addressBlockGroup->addressBlocks()->create($request->validated());
+        /** @var AddressBlock $block */
+        $block = $this->connection->transaction(function () use ($request, $addressBlockGroup) {
+            $block = $addressBlockGroup->addressBlocks()->create($request->validated());
+            $this->generateAddresses->execute($block);
+
+            return $block;
+        });
 
         Audit::record(
             AuditEvent::ADMIN_ADDRESS_BLOCK_CREATED,
             subject: $block,
             properties: ['base_ip' => $block->base_ip, 'group' => $addressBlockGroup->name],
         );
+
+        $block->loadCount(AddressBlock::addressStateCounts());
 
         return AddressBlockData::from($block);
     }
@@ -90,15 +104,22 @@ class AddressBlockController
     ) {
         $this->connection->transaction(
             function () use ($request, $addressBlock) {
-                if (
+                $rangeChanged =
                     ! IpAddress::same($addressBlock->base_ip, $request->string('base_ip')->toString()) ||
                     $addressBlock->prefix_length_from !== $request->integer('prefix_length_from') ||
-                    $addressBlock->prefix_length_to !== $request->integer('prefix_length_to')
-                ) {
+                    $addressBlock->prefix_length_to !== $request->integer('prefix_length_to');
+
+                if ($rangeChanged) {
                     $addressBlock->addresses()->delete();
                 }
 
                 $addressBlock->update($request->validated());
+
+                if ($rangeChanged) {
+                    $this->generateAddresses->execute($addressBlock);
+                } elseif ($addressBlock->wasChanged('gateway')) {
+                    $this->allocation->moveSystemReservations($addressBlock);
+                }
 
                 if ($addressBlock->wasChanged(['mac_address', 'gateway'])) {
                     dispatch(new BatchSyncNetworkSettingsJob($addressBlock));

@@ -2,6 +2,7 @@
 
 namespace App\Data\Ipam;
 
+use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -23,6 +24,12 @@ class AddressBlockGroupData extends Data
          */
         public ?NatNetworkRefData $natNetwork,
         /**
+         * The networks of its blocks, such as `203.0.113.0/24`: IPv4 first, then IPv6.
+         *
+         * @var list<string>
+         */
+        public array $ipRanges,
+        /**
          * Nameservers for servers whose first address comes from this pool; null leaves it
          * to the node.
          *
@@ -43,6 +50,7 @@ class AddressBlockGroupData extends Data
             natNetwork: $group->belongsToNatNetwork()
                 ? NatNetworkRefData::fromInterface($group->loadMissing('natNetwork.node')->natNetwork)
                 : null,
+            ipRanges: AddressBlock::ranges($group->addressBlocks),
             nameservers: $group->nameservers ?: null,
         );
     }

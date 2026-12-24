@@ -82,7 +82,7 @@ const DeleteNetworkInterfaceModal = () => {
                     </ResponsiveDialogTitle>
                     <ResponsiveDialogDescription>
                         {networkInterface?.isManagedNat
-                            ? t`This also removes its SDN zone from Proxmox and deletes its address pool.`
+                            ? t`This also removes its SDN zone from Proxmox and deletes its pool.`
                             : t`Deleting this network interface only removes it from Convoy. The bridge stays on the node.`}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>

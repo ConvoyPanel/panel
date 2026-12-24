@@ -2,7 +2,6 @@
 
 namespace App\Data\Node;
 
-use App\Enums\Network\AddressVersion;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
@@ -65,6 +64,8 @@ class NetworkInterfaceData extends Data
          * null for any VLAN. Null anywhere else.
          */
         public ?int $poolVlanTag = null,
+        /** Listed from a pool: the servers here that hold an address of the pool. Null anywhere else. */
+        public ?int $poolServersCount = null,
     ) {}
 
     public static function fromModel(NetworkInterface $interface): self
@@ -102,6 +103,9 @@ class NetworkInterfaceData extends Data
             poolVlanTag: $interface->pivot?->getAttribute('vlan_tag') === null
                 ? null
                 : (int) $interface->pivot->getAttribute('vlan_tag'),
+            poolServersCount: $interface->getAttribute('pool_servers_count') === null
+                ? null
+                : (int) $interface->getAttribute('pool_servers_count'),
         );
     }
 
@@ -114,13 +118,7 @@ class NetworkInterfaceData extends Data
             ? $interface->addressBlockGroups
             : $interface->addressBlockGroups()->with('addressBlocks')->get();
 
-        return $pools
-            ->flatMap(fn (AddressBlockGroup $pool) => $pool->addressBlocks)
-            ->sortBy(fn (AddressBlock $block) => [$block->version === AddressVersion::IPv6 ? 1 : 0, inet_pton($block->base_ip) ?: $block->base_ip])
-            ->map(fn (AddressBlock $block) => "{$block->base_ip}/{$block->prefix_length_from}")
-            ->unique()
-            ->values()
-            ->all();
+        return AddressBlock::ranges($pools->flatMap(fn (AddressBlockGroup $pool) => $pool->addressBlocks));
     }
 
     /**

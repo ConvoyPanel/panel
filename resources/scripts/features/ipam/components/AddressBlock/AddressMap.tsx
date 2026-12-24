@@ -1,4 +1,8 @@
-import { fullAddress, shortAddress } from '@/features/ipam/addressLabel.ts'
+import {
+    fullAddress,
+    shortAddress,
+    systemAddressLabel,
+} from '@/features/ipam/addressLabel.ts'
 import { getAddressMap } from '@/features/ipam/blocks/addresses/api.ts'
 import { AddressBlock } from '@/types/address-block.ts'
 import {
@@ -68,7 +72,9 @@ const FILTERS: AddressMapState[] = [
 const describe = (unit: AddressMapUnit, block: AddressBlock) =>
     [
         fullAddress(block, unit.ip),
-        i18n._(STATE_LABELS[unit.state]),
+        unit.state === 'system'
+            ? systemAddressLabel(block, unit.ip)
+            : i18n._(STATE_LABELS[unit.state]),
         unit.serverName ?? unit.note,
     ]
         .filter(Boolean)

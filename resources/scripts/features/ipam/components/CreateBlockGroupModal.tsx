@@ -9,6 +9,7 @@ import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -36,6 +37,7 @@ interface Props {
 const CreateBlockGroupModal = ({ mutate }: Props) => {
     const { t } = useLingui()
     const [open, setOpen] = useState(false)
+    const navigate = useNavigate()
 
     const form = useForm({
         resolver: zodResolver(addressBlockGroupSchema),
@@ -63,11 +65,16 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
 
             afterClose(() => form.reset())
             setOpen(false)
-            toast.add({ title: t`Block group added`, type: 'success' })
+            toast.add({ title: t`Pool added`, type: 'success' })
+            // Its blocks and nodes come next, and are added on its own page.
+            await navigate({
+                to: '/admin/ipam/$addressBlockGroupId',
+                params: { addressBlockGroupId: String(blockGroup.id) },
+            })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
-                    title: t`Couldn't add the block group`,
+                    title: t`Couldn't add the pool`,
                     type: 'error',
                 })
             }
@@ -84,14 +91,14 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                 render={
                     <Button>
                         <IconPlus className={'size-4'} />{' '}
-                        <Trans>Add block group</Trans>
+                        <Trans>Add pool</Trans>
                     </Button>
                 }
             />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        <Trans>Add block group</Trans>
+                        <Trans>Add pool</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
@@ -121,7 +128,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                                 }
                             />
                             <FormButton>
-                                <Trans>Add block group</Trans>
+                                <Trans>Add pool</Trans>
                             </FormButton>
                         </ResponsiveDialogFooter>
                     </form>

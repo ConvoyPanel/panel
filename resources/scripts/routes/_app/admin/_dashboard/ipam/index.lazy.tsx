@@ -31,6 +31,17 @@ import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import { Heading } from '@/components/ui/Typography'
 
+/** The pool's first networks, and how many more there are. */
+const PoolRanges = ({ ranges }: { ranges: string[] }) => (
+    <span
+        className={'text-muted-foreground whitespace-nowrap tabular-nums'}
+        title={ranges.join(', ')}
+    >
+        {ranges.slice(0, 2).join(', ')}
+        {ranges.length > 2 && ` +${ranges.length - 2}`}
+    </span>
+)
+
 const IpamIndex = () => {
     const { t } = useLingui()
     const { queryParams, tableProps } = useDataTable()
@@ -90,13 +101,8 @@ const IpamIndex = () => {
                 <DataTableColumnHeader column={column} title={t`Blocks`} />
             ),
             accessorKey: 'addressBlocksCount',
-            size: 96,
-            meta: { skeletonWidth: '1.5rem' },
-            cell: ({ row }) => (
-                <span className={'text-muted-foreground tabular-nums'}>
-                    {row.original.addressBlocksCount}
-                </span>
-            ),
+            meta: { skeletonWidth: '9rem' },
+            cell: ({ row }) => <PoolRanges ranges={row.original.ipRanges} />,
         },
         {
             enableSorting: true,
@@ -132,15 +138,15 @@ const IpamIndex = () => {
     const isUnfiltered =
         !tableProps.query && tableProps.columnFilters.length === 0
 
-    // No block groups at all: the empty state is the page (Empty board).
+    // No pools at all: the empty state is the page (Empty board).
     if (data && data.pagination.total === 0 && isUnfiltered) {
         return (
             <>
                 <SimpleEmptyState
                     page
                     illustration={'network'}
-                    title={t`No block groups`}
-                    description={t`Add a block group to hand out addresses.`}
+                    title={t`No pools`}
+                    description={t`A pool holds the addresses your servers get. Add one, then its blocks.`}
                     action={<CreateBlockGroupModal mutate={mutate} />}
                 />
                 <EditBlockGroupModal mutate={mutate} />
@@ -158,7 +164,7 @@ const IpamIndex = () => {
             <DataTable
                 paginated
                 searchable
-                searchPlaceholder={t`Search block groups`}
+                searchPlaceholder={t`Search pools or addresses`}
                 toolbar
                 data={data}
                 columns={columns}
@@ -184,6 +190,11 @@ const IpamIndex = () => {
                                         }
                                     >
                                         {group.description}
+                                    </span>
+                                )}
+                                {group.ipRanges.length > 0 && (
+                                    <span className={'text-hint truncate'}>
+                                        <PoolRanges ranges={group.ipRanges} />
                                     </span>
                                 )}
                                 <AddressCapacityMeter

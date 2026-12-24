@@ -103,9 +103,8 @@ class NatNetworkService
                 'gateway' => $gateway,
             ]);
 
-            // A dense block hands out only addresses that have a row, and
-            // nobody is going to press Generate on a block Convoy made.
-            $this->generateAddresses->executeAll($block);
+            // A dense block hands out only addresses that have a row.
+            $this->generateAddresses->execute($block);
 
             $pool->networkInterfaces()->attach($interface->id);
 

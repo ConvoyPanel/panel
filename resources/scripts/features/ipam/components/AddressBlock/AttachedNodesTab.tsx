@@ -56,8 +56,8 @@ const vlanLabel = ({ isVlanAware, poolVlanTag }: NetworkInterface) =>
     !isVlanAware ? null : poolVlanTag === null ? t`Any` : t`VLAN ${poolVlanTag}`
 
 const AttachedNodesTab = () => {
-    // The Blocks tab on the same page keeps its sort in `sort`.
-    const { queryParams, tableProps } = useDataTable({ sortKey: 'nodesSort' })
+    // The Blocks tab on the same page has `page`, `sort` and `query`.
+    const { queryParams, tableProps } = useDataTable({ urlPrefix: 'nodes' })
     const { addressBlockGroupId } = Route.useParams()
     const { data, isPlaceholderData, isError, refetch } = useAttachedNodes(
         Number(addressBlockGroupId),
@@ -141,7 +141,7 @@ const AttachedNodesTab = () => {
     ]
 
     return (
-        <TabsContent value={'attachedNodes'}>
+        <TabsContent value={'nodes'}>
             <DataTable
                 paginated
                 searchable

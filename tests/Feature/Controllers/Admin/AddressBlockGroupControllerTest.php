@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
+use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AddressBlockGroupToInterface;
 use App\Models\AuditLog;
@@ -105,3 +106,27 @@ it('sets the nameservers a pool\'s servers get', function () {
         'nameservers' => ['1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4'],
     ])->assertJsonValidationErrorFor('nameservers');
 });
+
+it('lists the networks of a pool, and finds it by one or by an address in it', function (string $search, bool $found) {
+    $pool = AddressBlockGroup::factory()->create(['name' => 'public', 'description' => null]);
+    foreach (['2001:db8::' => 64, '203.0.113.0' => 24] as $base => $prefix) {
+        AddressBlock::factory()->for($pool)->create([
+            'base_ip' => $base, 'gateway' => null, 'prefix_length_from' => $prefix, 'prefix_length_to' => str_contains($base, ':') ? 128 : 32,
+        ]);
+    }
+
+    $response = $this->actingAs(admin())->getJson('/api/admin/address-block-groups?filter[*]='.urlencode($search))->assertOk();
+
+    if ($found) {
+        $response->assertJsonPath('items.0.ipRanges', ['203.0.113.0/24', '2001:db8::/64']);
+    } else {
+        $response->assertJsonCount(0, 'items');
+    }
+})->with([
+    ['203.0.113.0/24', true],
+    ['203.0.113.77', true],
+    ['203.0.', true],
+    ['2001:DB8::5', true],
+    ['198.51.100.7', false],
+    ['203.0.113.*', false],
+]);

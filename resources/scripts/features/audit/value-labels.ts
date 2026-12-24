@@ -54,7 +54,7 @@ const fieldLabels: Record<string, MessageDescriptor | undefined> = {
     public_url: msg`public URL`,
     panel_url_override: msg`panel URL`,
 
-    // Address pools and blocks
+    // Pools and blocks
     description: msg`description`,
     base_ip: msg`base IP`,
     gateway: msg`gateway`,
@@ -166,7 +166,7 @@ export const valueLabel = (
 const subjectTypeLabels: Record<string, MessageDescriptor | undefined> = {
     address: msg`Address`,
     addressblock: msg`Address block`,
-    addressblockgroup: msg`Address pool`,
+    addressblockgroup: msg`Pool`,
     adminrole: msg`Admin role`,
     anchorenrollmentkey: msg`Anchor enrollment key`,
     backuppolicy: msg`Backup policy`,

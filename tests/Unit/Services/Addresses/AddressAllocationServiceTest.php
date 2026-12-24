@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Ipam\GenerateAddressesAction;
 use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
 use App\Enums\Network\AddressVersion;
@@ -121,18 +122,30 @@ it('never hands out a reserved address', function () {
 });
 
 it('throws when there are not enough free addresses', function () {
-    ['interface' => $interface] = interfaceWithBlock(AddressVersion::IPv4, free: 2);
+    ['interface' => $interface, 'block' => $block] = interfaceWithBlock(AddressVersion::IPv4, free: 2);
+    $block->addressBlockGroup->update(['name' => 'public']);
 
-    expect(fn () => allocate($interface->id, 3, 0))
-        ->toThrow(InsufficientAddressesException::class);
+    expect(fn () => allocate($interface->id, 3, 0))->toThrow(
+        InsufficientAddressesException::class,
+        'The pool public has 2 of the 3 IPv4 addresses needed. '
+        ."Not every address of {$block->base_ip}/{$block->prefix_length_from} is generated. Generate the rest on its page.",
+    );
+
+    app(GenerateAddressesAction::class)->execute($block);
+    $block->addresses()->update(['state' => AddressState::Reserved]);
+
+    expect(fn () => allocate($interface->id, 1, 0))
+        ->toThrow(InsufficientAddressesException::class, 'The pool public has no free IPv4 addresses.');
 });
 
 it('throws when the interface has no block of the requested version', function () {
     // IPv4-only interface asked for an IPv6 address.
     ['interface' => $interface] = interfaceWithBlock(AddressVersion::IPv4, free: 5);
 
-    expect(fn () => allocate($interface->id, 0, 1))
-        ->toThrow(InsufficientAddressesException::class);
+    expect(fn () => allocate($interface->id, 0, 1))->toThrow(
+        InsufficientAddressesException::class,
+        "No pool attached to {$interface->name} on {$interface->node->name} has IPv6 addresses.",
+    );
 });
 
 it('hands out the numerically-lowest free IP first (inet ordering, not lexical)', function () {

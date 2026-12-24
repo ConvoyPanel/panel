@@ -2,6 +2,7 @@ import {
     addressBlockSchema,
     createAddressBlock,
 } from '@/features/ipam/blocks/api.ts'
+import GatewayNote from '@/features/ipam/components/AddressBlock/GatewayNote.tsx'
 import useAfterClose from '@/hooks/use-after-close.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { AddressVersion } from '@/types/address.ts'
@@ -187,6 +188,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                         max={128}
                                     />
                                 </div>
+                                <GatewayNote />
                                 <InputForm
                                     name={'macAddress'}
                                     label={t`MAC address`}

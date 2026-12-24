@@ -84,7 +84,7 @@ const EditBlockGroupModal = ({ mutate }: Props) => {
             }, false)
 
             close()
-            toast.add({ title: t`Block group updated`, type: 'success' })
+            toast.add({ title: t`Pool updated`, type: 'success' })
         } catch (e) {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({ title: t`Couldn't save changes`, type: 'error' })
@@ -97,7 +97,7 @@ const EditBlockGroupModal = ({ mutate }: Props) => {
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
-                        <Trans>Edit block group</Trans>
+                        <Trans>Edit pool</Trans>
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>

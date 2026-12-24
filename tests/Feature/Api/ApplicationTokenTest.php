@@ -125,19 +125,25 @@ it('attaches and detaches a node with an application token', function () {
     expect($group->networkInterfaces()->exists())->toBeFalse();
 });
 
-it('refuses to detach a node whose servers use the group with an application token', function () {
+it('detaches a node whose servers use the pool, and they keep their addresses', function () {
     [, $node, $server] = createServerModel();
     $interface = NetworkInterface::factory()->for($node)->create();
     $group = AddressBlockGroup::factory()->create();
     $group->networkInterfaces()->attach($interface);
     $block = AddressBlock::factory()->create(['address_block_group_id' => $group->id]);
-    Address::factory()->create(['address_block_id' => $block->id, 'server_id' => $server->id]);
+    $address = Address::factory()->create(['address_block_id' => $block->id, 'server_id' => $server->id]);
+    $token = applicationBearer();
 
-    $this->withToken(applicationBearer())
+    $this->withToken($token)
+        ->getJson("/api/application/address-block-groups/{$group->id}/nodes")
+        ->assertJsonPath('items.0.poolServersCount', 1);
+
+    $this->withToken($token)
         ->deleteJson("/api/application/address-block-groups/{$group->id}/nodes/{$node->id}")
-        ->assertForbidden();
+        ->assertNoContent();
 
-    expect($group->networkInterfaces()->exists())->toBeTrue();
+    expect($group->networkInterfaces()->exists())->toBeFalse()
+        ->and($address->fresh()->server_id)->toBe($server->id);
 });
 
 it('deletes an address block and its group with an application token', function () {

@@ -3,17 +3,20 @@ import {
     addressBlockSchema,
     updateAddressBlock,
 } from '@/features/ipam/blocks/api.ts'
+import GatewayNote from '@/features/ipam/components/AddressBlock/GatewayNote.tsx'
 import { useAddressBlockModal } from '@/features/ipam/hooks/use-address-block-modal.ts'
 import { useModal } from '@/hooks/create-modal-store.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Mutator } from '@/types/query.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
+import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Button } from '@/components/ui/Button'
 import { FieldDescription, FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
@@ -36,6 +39,7 @@ interface Props {
 
 const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
     const { t } = useLingui()
+    const confirm = useConfirmationStore(state => state.confirm)
     const {
         open,
         data: addressBlock,
@@ -77,6 +81,26 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
     const submit = async (data: z.infer<typeof addressBlockSchema>) => {
         try {
             if (!addressBlock) return
+
+            const held = addressBlock.capacity.reservedCount
+            const { baseIp, prefixLengthFrom, prefixLengthTo } = addressBlock
+            const rangeChanged =
+                data.baseIp !== baseIp ||
+                data.prefixLengthFrom !== prefixLengthFrom ||
+                data.prefixLengthTo !== prefixLengthTo
+
+            if (rangeChanged && held > 0) {
+                const confirmed = await confirm({
+                    title: t`Change the block's range?`,
+                    description: plural(held, {
+                        one: 'Its addresses are created again. # reservation and its note are lost.',
+                        other: 'Its addresses are created again. # reservations and their notes are lost.',
+                    }),
+                    confirmText: t`Change range`,
+                    confirmButton: { variant: 'destructive' },
+                })
+                if (!confirmed) return
+            }
 
             const updatedAddressBlock = await updateAddressBlock(
                 addressBlockGroupId,
@@ -154,6 +178,7 @@ const EditAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                                         disabled={!!natNetwork}
                                     />
                                 </div>
+                                <GatewayNote />
                                 {natNetwork && (
                                     <FieldDescription className={'-mt-2'}>
                                         <Trans>

@@ -8,7 +8,6 @@ use App\Http\Requests\BaseApiRequest;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Rules\NoBidiControls;
-use App\Support\IpAddress;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Support\Arr;
 
@@ -34,19 +33,15 @@ class StoreAddressBlockRequest extends BaseApiRequest
                 $validator->errors()->add('base_ip', $refusal);
             }
         });
+
+        /** @var AddressBlockGroup $pool */
+        $pool = $this->parameter('address_block_group', AddressBlockGroup::class);
+        $this->validateNoOverlap($validator, $pool);
     }
 
-    /**
-     * Writes the addresses the way the database hands them back, so an IPv6
-     * typed out in full compares equal to the same address stored short.
-     */
     protected function prepareForValidation(): void
     {
-        if ($this->has('base_ip')) {
-            $this->merge(['base_ip' => IpAddress::normalize($this->input('base_ip'))]);
-        }
-
-        $this->merge(['gateway' => IpAddress::normalize($this->input('gateway'))]);
+        $this->normalizeBlockAddresses();
     }
 
     public function rules(): array

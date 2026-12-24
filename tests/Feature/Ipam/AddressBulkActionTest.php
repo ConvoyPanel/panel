@@ -47,6 +47,22 @@ it('never releases a system reservation', function () {
         ->and($system->refresh()->state)->toBe(AddressState::Reserved);
 });
 
+it('never deletes a system reservation', function () {
+    $system = Address::factory()->for($this->block)->systemReserved()->create(['ip' => '192.0.2.0']);
+    $free = Address::factory()->for($this->block)->create(['ip' => '192.0.2.30']);
+
+    $this->actingAs($this->admin)
+        ->postJson(bulkUrl($this->block), ['action' => 'delete', 'ids' => [$system->id, $free->id]])
+        ->assertJsonPath('data.affected', 1)
+        ->assertJsonPath('data.skipped', 1);
+    $this->deleteJson(str_replace('/bulk', "/{$system->id}", bulkUrl($this->block)))
+        ->assertConflict()
+        ->assertJsonPath('code', 'address_reserved_by_system');
+
+    expect($system->fresh())->not->toBeNull()
+        ->and($free->fresh())->toBeNull();
+});
+
 it('leaves an assigned address alone when deleting a selection', function () {
     $server = Server::factory()
         ->for(Node::factory())

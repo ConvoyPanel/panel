@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin\AddressBlockGroups;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
+use App\Services\Addresses\BlockOverlapService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Validator;
 
@@ -63,6 +64,20 @@ class AttachNodeRequest extends BaseApiRequest
 
                 if ($this->filled('vlan_tag') && $interface !== null && ! $interface->is_vlan_aware) {
                     $validator->errors()->add('vlan_tag', __(":interface isn't VLAN-aware, so a pool on it can't be kept to a VLAN.", ['interface' => $interface->name]));
+                }
+
+                if ($interface === null || $validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                $refusal = app(BlockOverlapService::class)->attachRefusal(
+                    $pool,
+                    $interface,
+                    $this->filled('vlan_tag') ? $this->integer('vlan_tag') : null,
+                );
+
+                if ($refusal !== null) {
+                    $validator->errors()->add('network_interface_id', $refusal);
                 }
             },
         ];

@@ -169,6 +169,22 @@ class AddressBlock extends Model
             ->toString();
     }
 
+    /**
+     * The blocks as CIDRs, each once: IPv4 first, then IPv6.
+     *
+     * @param  Collection<array-key, AddressBlock>  $blocks
+     * @return list<string>
+     */
+    public static function ranges(Collection $blocks): array
+    {
+        return $blocks
+            ->sortBy(fn (AddressBlock $block) => [$block->version === AddressVersion::IPv6 ? 1 : 0, inet_pton($block->base_ip) ?: $block->base_ip])
+            ->map(fn (AddressBlock $block) => "{$block->base_ip}/{$block->prefix_length_from}")
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function containsAddress(string $ip): bool
     {
         $address = IPFactory::parseAddressString($ip);
