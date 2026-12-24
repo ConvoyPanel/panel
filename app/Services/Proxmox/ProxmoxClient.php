@@ -13,7 +13,6 @@ use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -138,11 +137,8 @@ abstract class ProxmoxClient
             throw AgentUnavailableException::for($node);
         }
 
-        return Http::withOptions([
-            ...$node->anchorHttpOptions(),
-            'timeout' => config('convoy.guzzle.timeout'),
-            'connect_timeout' => config('convoy.guzzle.connect_timeout'),
-        ])
+        return $node->anchorHttp()
+            ->timeout(config('convoy.guzzle.timeout'))
             ->baseUrl(rtrim((string) $node->anchorPublicUrl(), '/').AnchorProtocol::PVE_PROXY_PATH)
             ->withHeaders([
                 'Accept' => 'application/json',

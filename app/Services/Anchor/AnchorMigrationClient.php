@@ -11,7 +11,6 @@ use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -227,7 +226,7 @@ class AnchorMigrationClient
      */
     private function request(Node $node, array $action): PendingRequest
     {
-        return Http::withOptions($node->anchorHttpOptions())
+        return $node->anchorHttp()
             ->timeout(AnchorMigrationProtocol::TIMEOUT_SECONDS)
             ->acceptJson()
             ->withToken($this->token($node, $action, CarbonImmutable::now()->addMinutes(2)));

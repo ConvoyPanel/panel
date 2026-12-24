@@ -14,14 +14,13 @@ class NodeConnectionTestService
 {
     public function __construct(
         private ProxmoxStatusClient $client,
+        private NodeReachability $reachability,
     ) {}
 
     public function handle(Node $node): ConnectionResultData
     {
         try {
-            $status = $this->client
-                ->setNode($node)
-                ->getStatus();
+            $status = $this->reachability->probe(fn () => $this->client->setNode($node)->getStatus());
         } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException $exception) {
             $message = $exception->getMessage();
             $errorType = Error::fromException($exception);

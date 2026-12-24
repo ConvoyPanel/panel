@@ -11,7 +11,6 @@ use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\AnchorSessionService;
 use App\Support\Anchor\AnchorProtocol;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Spatie\LaravelData\DataCollection;
 use Throwable;
@@ -29,7 +28,10 @@ class NodeConnectivityService
 {
     private const PROBE_TIMEOUT_SECONDS = 5;
 
-    public function __construct(private AnchorSessionService $sessions) {}
+    public function __construct(
+        private AnchorSessionService $sessions,
+        private NodeReachability $reachability,
+    ) {}
 
     public function describe(Node $node): NodeConnectivityData
     {
@@ -189,10 +191,12 @@ class NodeConnectivityService
     private function probe(Node $node, string $address): ?string
     {
         try {
-            $response = Http::withOptions($node->anchorHttpOptions())
-                ->timeout(self::PROBE_TIMEOUT_SECONDS)
-                ->connectTimeout(self::PROBE_TIMEOUT_SECONDS)
-                ->get(rtrim($address, '/').'/api/v1/info');
+            $response = $this->reachability->probe(
+                fn () => $node->anchorHttp()
+                    ->timeout(self::PROBE_TIMEOUT_SECONDS)
+                    ->connectTimeout(self::PROBE_TIMEOUT_SECONDS)
+                    ->get(rtrim($address, '/').'/api/v1/info'),
+            );
         } catch (Throwable $exception) {
             // cURL's own sentence names the cause (refused, timed out,
             // certificate), and the prefix around it adds nothing.
