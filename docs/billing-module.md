@@ -3,6 +3,7 @@
 This page shows how a billing system creates and manages servers with Convoy's
 [application API](api.md). [`examples/convoy-billing.php`](examples/convoy-billing.php) is a working module as one PHP
 class. Copy it into a module for WHMCS, FOSSBilling, Paymenter or your own shop, and call it from the module's hooks.
+It needs a release newer than 6.0.0-alpha.8.
 
 ## Set up
 

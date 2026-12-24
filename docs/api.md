@@ -1,5 +1,9 @@
 # API
 
+> On the `main` branch, this page describes the next release. For the one you run
+> (`convoy version`), open the page at its tag, such as
+> [6.0.0-alpha.8](https://github.com/ConvoyPanel/panel/blob/v6.0.0-alpha.8/docs/api.md).
+
 Everything the panel does goes through its JSON API, so it can be run without a browser. There are two APIs:
 
 | | Application API | Client API |

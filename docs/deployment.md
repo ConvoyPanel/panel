@@ -1,5 +1,9 @@
 # Deployment
 
+> On the `main` branch, this page describes the next release. For the one you run
+> (`convoy version`), open the page at its tag, such as
+> [6.0.0-alpha.8](https://github.com/ConvoyPanel/panel/blob/v6.0.0-alpha.8/docs/deployment.md).
+
 Convoy is deployed as a container image. The supported install is a dedicated
 host running Docker, with the panel, its queue worker, its scheduler and —
 unless you bring your own — Postgres and Redis on it.
@@ -85,7 +89,7 @@ domain](#moving-to-another-domain).
 ### Your own certificate
 
 To use a certificate from your own CA, or a wildcard one, turn the automatic
-certificate off and put yours next to `.env`:
+certificate off and put yours next to `.env`. 6.0.0-alpha.8 and older don't read it.
 
 ```bash
 cd /opt/convoy
@@ -775,6 +779,9 @@ Copy three things to another machine, and keep them private:
 ```bash
 convoy restore convoy-<time>.sql.gz
 ```
+
+6.0.0-alpha.8 and older don't have this command. Follow [the steps for
+them](https://github.com/ConvoyPanel/panel/blob/v6.0.0-alpha.8/docs/deployment.md#restoring-a-backup).
 
 This replaces everything in the panel's database with the backup, from
 `/opt/convoy/backups` or any path. The file is checked and loaded next to the
