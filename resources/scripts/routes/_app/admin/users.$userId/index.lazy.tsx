@@ -181,28 +181,30 @@ const UserOverview = () => {
             )}
 
             <PageToolbar
+                secondaryActions={[
+                    ...(canManage
+                        ? [
+                              {
+                                  label: t`Delete`,
+                                  onClick: () => void confirmAndDelete(user),
+                                  isDestructive: true,
+                              },
+                          ]
+                        : []),
+                    ...(canSuspend
+                        ? [
+                              {
+                                  label: user.suspendedAt
+                                      ? t`Unsuspend`
+                                      : t`Suspend`,
+                                  onClick: () => void toggleSuspension(),
+                                  isDestructive: !user.suspendedAt,
+                              },
+                          ]
+                        : []),
+                ]}
                 actions={
                     <>
-                        {canManage && (
-                            <Button
-                                variant={'destructiveOutline'}
-                                onClick={() => confirmAndDelete(user)}
-                            >
-                                <Trans>Delete</Trans>
-                            </Button>
-                        )}
-                        {canSuspend && (
-                            <Button
-                                variant={
-                                    user.suspendedAt
-                                        ? 'outline'
-                                        : 'destructiveOutline'
-                                }
-                                onClick={toggleSuspension}
-                            >
-                                {user.suspendedAt ? t`Unsuspend` : t`Suspend`}
-                            </Button>
-                        )}
                         {canSignInAs && (
                             <Button variant={'outline'} onClick={signInAs}>
                                 <Trans>Sign in as</Trans>

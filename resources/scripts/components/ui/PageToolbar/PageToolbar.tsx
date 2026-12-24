@@ -1,9 +1,32 @@
 import { cn } from '@/utils'
+import { useLingui } from '@lingui/react/macro'
+import { IconDots } from '@tabler/icons-react'
 import { ComponentPropsWithoutRef, ReactNode } from 'react'
+
+import { Button } from '@/components/ui/Button'
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/DropdownMenu'
+
+export interface ToolbarAction {
+    label: string
+    onClick: () => void
+    isDestructive?: boolean
+    disabled?: boolean
+}
 
 interface PageToolbarProps extends ComponentPropsWithoutRef<'div'> {
     /** Buttons, menus and dialogs that act on the page. Right-aligned. */
     actions?: ReactNode
+    /**
+     * What the page can do that is rarely wanted, or can't be undone: Suspend,
+     * Delete. Buttons before `actions`, and on a phone a ⋯ menu after them, so
+     * Delete isn't the first thing under a thumb.
+     */
+    secondaryActions?: ToolbarAction[]
 }
 
 /**
@@ -15,6 +38,7 @@ interface PageToolbarProps extends ComponentPropsWithoutRef<'div'> {
  */
 const PageToolbar = ({
     actions,
+    secondaryActions = [],
     className,
     children,
     ...props
@@ -31,9 +55,58 @@ const PageToolbar = ({
             {children}
         </div>
         <div className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden'>
+            {secondaryActions.map(action => (
+                <Button
+                    key={action.label}
+                    variant={
+                        action.isDestructive ? 'destructiveOutline' : 'outline'
+                    }
+                    className='max-sm:hidden'
+                    disabled={action.disabled}
+                    onClick={action.onClick}
+                >
+                    {action.label}
+                </Button>
+            ))}
             {actions}
+            {secondaryActions.length > 0 && (
+                <SecondaryMenu actions={secondaryActions} />
+            )}
         </div>
     </div>
 )
+
+const SecondaryMenu = ({ actions }: { actions: ToolbarAction[] }) => {
+    const { t } = useLingui()
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    variant='outline'
+                    size='icon'
+                    className='sm:hidden'
+                    aria-label={t`More actions`}
+                >
+                    <IconDots className='size-4' aria-hidden />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='min-w-40'>
+                {actions.map(action => (
+                    <DropdownMenuItem
+                        key={action.label}
+                        variant={
+                            action.isDestructive ? 'destructive' : 'default'
+                        }
+                        disabled={action.disabled}
+                        onClick={action.onClick}
+                    >
+                        {action.label}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    )
+}
 
 export default PageToolbar
