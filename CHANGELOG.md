@@ -14,8 +14,9 @@ modules have to be changed.
 
 ### Before you upgrade
 
-- **Change your integrations.** Scripts, billing modules and webhook receivers need the new addresses, names and
-  signature check. The first entries under Changed list them.
+- **Change your integrations.** Scripts, billing modules and webhook receivers need the new addresses and names, bodies
+  sent as JSON, and the new signature check. What the API ignored before, such as a misspelled field, it refuses now.
+  The first entries under Changed list all of it.
 - **Check the encryption in Settings → Mail.** With STARTTLS, no mail goes out if the mail server doesn't offer it. Turn
   it on there, or pick None.
 - **Check Load balancer on each node's Storages page**, which is called Backup order from now on. The order was saved
@@ -87,8 +88,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
 - **Customers no longer see Proxmox's own errors, or the names of nodes and storages.** They were in the answers for
   backups, power commands, ISOs, images and the console, and in a server's activity.
 - **Admin roles and API tokens no longer read more than their permissions say.** The dashboard names servers only with
-  View servers, and a storage's page shows owners' email addresses only with View accounts. Without access to servers,
-  the API no longer tells which ones exist.
+  View servers, and lists of addresses only their servers' names without it. Email addresses are only shown with View
+  accounts. Without access to servers, the API no longer tells which ones exist.
 
 ### Added
 
@@ -132,8 +133,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   Start all. Convoy doesn't start any by itself. `GET /overview` returns them as `missed_starts`, and each gets a
   `server.power.start-missed` event.
 - **A server whose VM is gone from its node says so.** It's flagged with its VMID and node, with links to restore a
-  backup or delete the server, and the customer sees that it's unavailable. Power actions are refused with
-  `guest_missing`. The node's page also counts the VMs that aren't in Convoy, with a link to import them.
+  backup or delete the server, and the customer sees that it's unavailable. Its state, power actions and console are
+  refused with `guest_missing`. The node's page also counts the VMs that aren't in Convoy, with a link to import them.
 - **Stop new servers and Move servers on a node's page.** The node list and Migrate mark a node that takes no new
   servers. In the API: `PATCH /nodes/{node}` with `is_accepting_servers`, which changes only the fields you send.
 - **A notice when a cluster has no quorum.** Start, Restart and Rebuild are refused with `node_without_quorum`, and so
@@ -167,7 +168,7 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   the total of the month that just ended.
 - **A reason for a suspension.** Suspending asks for one, which the customer reads in the panel, and can email the
   owner. The admin's page shows who suspended the server, when and why. In the API, send `reason` and `send_email`.
-  Without `send_email` no email goes out.
+  Without `send_email` no email goes out. `POST /users/{user}/suspend` takes a `reason` for all of a customer's servers.
 - **Shut down and restore.** Restoring a running server takes one step: Convoy shuts it down, restores the backup and
   starts it again, also when the page is closed. It gets five minutes to shut down and can be forced off meanwhile. If
   it keeps running, nothing is restored. The page shows the restore's progress. The API takes `shut_down`, and a
@@ -183,6 +184,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
 - **`convoy reset-access <email>` for someone who is locked out.** It prints a new temporary password. `--disable-2fa`
   also turns off two-factor sign-in, `--admin` makes the account a superadmin, and `--keep-password` leaves the password
   as it is.
+- **`convoy artisan tokens:revoke <name>`** revokes an application token without the panel. `--id` chooses one when
+  several have the name.
 - **"Sign in as" has a way back.** A bar says whose account you're in, with a button back to your own. The audit log
   says "Anna Smith, as Wanda Weber". The customer's activity and sessions say "Staff", or the name if the panel is set
   to show it.
@@ -280,6 +283,7 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   | `/api/client/...` | `/api/client/v1/...` |
   | `externalId`, `createdAt` and all other names in answers | `external_id`, `created_at`: always `snake_case` |
   | `externalId`, `userId`, `occurredAt` and others in webhooks | `external_id`, `user_id`, `occurred_at` |
+  | `2026-12-24T12:00:00Z` as a webhook's `occurredAt` | `2026-12-24T12:00:00.123+00:00`, with milliseconds |
   | `items` of a list with pages | `data`, still with `pagination` next to it |
   | An answer without `data`, such as a short list or an upload | The same under `data` |
   | `backupCount` and `backupSize` next to a server's backups | `meta.backup_count`, `meta.backup_size` |
@@ -292,8 +296,18 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   | `address_ids` there | `limits.addresses` |
   | A preset's sizes in MiB and GiB, its speed in MB/s | Bytes, with the names of a server's `limits` |
   | A storage's `committedByConvoy` | `allocated_by_convoy` |
+  | `serversCount: 0` where nothing was counted, such as in a server's `node` | Left out |
+  | `enabled` in a firewall rule that you send | `is_enabled` |
+  | `order` for `PUT /servers/{server}/settings/hardware/boot-order` | `boot_order` |
+  | `link` for `POST /isos/query-remote-file` | `url` |
+  | `oidc_label` for `PUT /settings/oauth` | `providers.oidc.label` |
+  | `google`, `github`, `gitlab` and `oidc` in `GET /settings/oauth` | The same under `providers` |
+  | `agentUrlOverride`, `panelUrlOverride` in `GET /nodes/{node}/connectivity` | `agent_public_url`, `agent_panel_url_override` |
   | `sort=baseIp`, `sort=inUse` | `sort=base_ip`, `sort=in_use` |
   | `filter[externalId]`, `filter[adminRoleId]` | `filter[external_id]`, `filter[admin_role_id]` |
+  | `filter[node]` of the firewall and backup policies | `filter[node_id]` |
+  | `filter[subject_type]` of the audit log with the name of a PHP class | `server`, `user` and so on, as in its entries |
+  | 20 backups a page, and 25 deliveries or entries of a server's activity | 50 like every other list, and up to 100 |
   | 400 when something can't be done, such as `too_many_backups` | 409 for the state it's in, 422 for what was sent |
   | 200 for a new user or subuser who gets an invite | 201 |
   | `[]` for an empty map, such as an audit entry's `properties` | `{}` |
@@ -304,14 +318,15 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
 - **Breaking: the API refuses requests with mistakes instead of ignoring them.**
   - A `sort` or `filter` a list doesn't have is a 422 with the code `unknown_parameter`, and names the ones it has. Many
     lists ignored `sort` before, and those without pages ignored both and returned everything.
-  - `filter[node]` of the firewall and backup policies is a 422 when no node has that ID. It was a 404, or the whole
-    list for something that isn't an ID.
   - With an API token, a field the endpoint doesn't take is a 422 with the same code, and so is any other parameter of
-    a list with pages.
+    a list with pages. That goes for deletions too, where a misspelled `no_purge` deleted the virtual machine.
   - A filter without a value is a 422. It used to return the whole list.
+  - A filter with a value that can't match, such as `filter[user_id]=abc` or `filter[status]=nope`, is a 422. It used to
+    return an empty list.
   - A `page` or `per_page` that isn't a number is a 422.
   - A disk size that isn't a whole number of GiB is a 422, which also catches one sent in GiB instead of bytes.
-  - A body that isn't valid JSON is a 400, and one sent as plain text or XML a 415.
+  - A body that isn't valid JSON is a 400. One that isn't sent as JSON is a 415, except for uploads. Forms were read,
+    and other types ignored.
 - **Breaking: `Convoy-Signature` has two `v1` signatures for 24 hours after you rotate a webhook's secret**, one with
   each secret. Accept a delivery if either matches. The example in the API guide does.
 - **Breaking: mail is encrypted the way the setting says.** With STARTTLS, the panel no longer sends to a server that
@@ -479,6 +494,11 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
 - **Problems on a node were reported as a 500.** A server that is busy or has no virtual machine is a 409 now, a node
   that can't be reached a 503, and anything else Proxmox refuses a 502. Values that a concurrent request took are a 422
   on their field.
+- **A server could be started or changed while it was being installed**, by an administrator or an API token, and ended
+  up without its network settings. Power commands, limits and the hostname are refused with `server_busy` until the
+  install is done, and so is what would get in the way of a restore, a migration or a deletion.
+- **The API's power commands `reset` and `resume` always failed**, because Proxmox refused one of their parameters.
+- **A rebuild over the API needed a password or SSH keys.** Without either, it keeps the keys the server has.
 - **Build & limits accepted values the server can't start with**: more vCPUs than the node has, or less than 128 MiB of
   memory. A new speed limit or bandwidth quota took up to 10 minutes to apply.
 - **Searching any list for a number, such as `109`, replaced the panel with an error page.**
@@ -525,11 +545,12 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   block's gateway left the new one free to hand out. A server that found no free address didn't say which pools were
   full. The dashboard counts addresses as IPAM does. Errors under `/api/anchor` were an HTML page, so `anchor enroll`
   couldn't print them.
-- **Smaller fixes for servers.** Unsuspending an account started a server that was being migrated. Deleting a server
-  during its first install could leave a VM on the node. An administrator couldn't change the hostname of a server
-  without an operating system. An error from Proxmox about a setting now says which one. People who may not reinstall
-  saw the install form. A backup schedule changed with only a `time` in the API answered 200 and did nothing, and is
-  refused now.
+- **Smaller fixes for servers.** Unsuspending an account started a server that was being migrated, and the VM that a
+  failed install or deletion had left. When no node has room for a new server, the error says what each one lacks.
+  Deleting a server during its first install could leave a VM on the node. An administrator couldn't change the hostname
+  of a server without an operating system. An error from Proxmox about a setting now says which one. People who may not
+  reinstall saw the install form. A backup schedule changed with only a `time` in the API answered 200 and did nothing,
+  and is refused now.
 - **Smaller fixes for forms.** The first match in a picker wasn't selected when results came in after the last key, so
   Enter did nothing. Buttons were cut off on tablets and narrow phones, most of all in German. When the panel refused a
   new server, the reason was in a message that went away. A preset could be saved with a limit switched on and no number
