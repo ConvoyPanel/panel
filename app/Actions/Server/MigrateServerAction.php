@@ -730,6 +730,8 @@ class MigrateServerAction
         );
 
         foreach ($jobs as $job) {
+            // Or it would read how the last start ended instead of sending another.
+            $job->step->update(['task_upid' => null]);
             $job->step->reopen();
         }
 

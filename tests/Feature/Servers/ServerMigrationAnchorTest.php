@@ -1992,7 +1992,9 @@ describe('a move whose new node stops answering after the old VM is gone', funct
         $this->startResult = "storage 'nas' is not online";
         ($this->move)();
 
+        // Convoy sends a second start by itself.
         expect($this->server)->lifecycle->toBe(ServerLifecycle::MIGRATION_FAILED)->isNetworkPending()->toBeFalse()
+            ->and($this->starts)->toBe(2)
             ->and($this->server->deployments()->sole()->steps()->where('name', 'start-vm')->sole()->error_message)
             ->toContain("storage 'nas' is not online");
 
