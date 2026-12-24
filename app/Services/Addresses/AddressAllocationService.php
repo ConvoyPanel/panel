@@ -208,7 +208,7 @@ class AddressAllocationService
             $mintedIds[] = $row->inserted_id;
         }
 
-        return Address::with('addressBlock')->findMany($mintedIds);
+        return Address::with('addressBlock')->orderBy('ip')->findMany($mintedIds);
     }
 
     /** @param  Builder<Address>  $query */
