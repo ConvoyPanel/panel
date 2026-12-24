@@ -18,8 +18,15 @@ CONVOY_REPO="${CONVOY_REPO:-https://raw.githubusercontent.com/$CONVOY_GITHUB_REP
 DOMAIN=""
 ADMIN_EMAIL=""
 ASSUME_YES=0
+HTTP_PORT=80
+HTTPS_PORT=443
+BEHIND_PROXY=0
 
-readonly RED=$'\033[0;31m' GREEN=$'\033[0;32m' YELLOW=$'\033[0;33m' BOLD=$'\033[1m' DIM=$'\033[2m' RESET=$'\033[0m'
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+    readonly RED=$'\033[0;31m' GREEN=$'\033[0;32m' YELLOW=$'\033[0;33m' BOLD=$'\033[1m' DIM=$'\033[2m' RESET=$'\033[0m'
+else
+    readonly RED="" GREEN="" YELLOW="" BOLD="" DIM="" RESET=""
+fi
 
 info() { printf '%s\n' "${GREEN}==>${RESET} $*"; }
 warn() { printf '%s\n' "${YELLOW}warning:${RESET} $*" >&2; }
@@ -35,6 +42,10 @@ Convoy installer
                       newest 6.1.x, an exact release such as 6.0.1, or main
                       for unreleased builds of the main branch
   --dir <path>        Install directory (default: /opt/convoy)
+  --behind-proxy[=<http port>:<https port>]
+                      Leave ports 80 and 443 to a proxy on this machine. The
+                      panel listens on 127.0.0.1 only, on 8080 and 8443 unless
+                      you name other ports
   --yes               Do not prompt; fail instead of asking
   --help              Show this message
 
@@ -50,6 +61,13 @@ while [[ $# -gt 0 ]]; do
         --version) need_value "$@"; CONVOY_VERSION="$2"; shift 2 ;;
         --dir)     need_value "$@"; CONVOY_DIR="$2"; shift 2 ;;
         --yes|-y)  ASSUME_YES=1; shift ;;
+        --behind-proxy|--behind-proxy=*)
+            BEHIND_PROXY=1 HTTP_PORT=8080 HTTPS_PORT=8443
+            if [[ "$1" == *=* ]]; then
+                [[ "$1" =~ =([0-9]{1,5}):([0-9]{1,5})$ ]] || die "--behind-proxy takes two ports, such as --behind-proxy=8080:8443."
+                HTTP_PORT="${BASH_REMATCH[1]}" HTTPS_PORT="${BASH_REMATCH[2]}"
+            fi
+            shift ;;
         --help|-h) usage; exit 0 ;;
         *)         usage; die "unknown option: $1" ;;
     esac
@@ -60,7 +78,18 @@ done
 ##########################################################################
 [[ "$(id -u)" -eq 0 ]] || die "run this as root (prefix the command with sudo)."
 
-[[ -e "$CONVOY_DIR/.env" ]] && die "a Convoy install already exists at $CONVOY_DIR. Use 'convoy upgrade' to update it."
+# The settings of an install that hasn't finished, so running the installer
+# again after a dropped connection finishes it. It holds the administrator's
+# password until that has been printed, and is deleted then.
+UNFINISHED="$CONVOY_DIR/.installing"
+RESUMING=0
+if [[ -e "$CONVOY_DIR/.env" ]]; then
+    [[ -e "$UNFINISHED" ]] || die "a Convoy install already exists at $CONVOY_DIR. Use 'sudo convoy upgrade' to update it."
+    RESUMING=1
+fi
+
+# How to throw away an install that didn't finish.
+start_over="sudo sh -c 'cd $CONVOY_DIR && docker compose down -v; rm -rf $CONVOY_DIR'"
 
 command -v curl >/dev/null 2>&1 || die "curl is required but not installed."
 command -v openssl >/dev/null 2>&1 || die "openssl is required but not installed."
@@ -94,6 +123,9 @@ compose_package() {
 require_compose() {
     local package
     docker compose version >/dev/null 2>&1 && return 0
+    if command -v dpkg >/dev/null 2>&1 && [[ -n "$(dpkg --audit 2>/dev/null)" ]]; then
+        die "a package install on this machine was interrupted, so Docker isn't complete. Run 'sudo dpkg --configure -a', then run the installer again."
+    fi
     package="$(compose_package)"
     [[ -z "$package" ]] || die "Docker is installed without its Compose plugin. Install the $package package, then run the installer again."
     die "Docker is installed without its Compose plugin, and this system's repositories don't have it. Install it as https://docs.docker.com/compose/install/linux/ describes, then run the installer again."
@@ -129,15 +161,29 @@ EOF
 if command -v docker >/dev/null 2>&1; then
     refuse_podman
     require_compose
-    refuse_leftovers
+    (( RESUMING )) || refuse_leftovers
 fi
 
 # Caddy binds the host's 80 and 443. Finding out from a crash loop three minutes
-# from now is a worse experience than finding out here.
-for port in 80 443; do
-    if command -v ss >/dev/null 2>&1 && ss -Hltn "sport = :$port" 2>/dev/null | grep -q .; then
-        die "port $port is already in use. Convoy needs both 80 and 443. Stop the service using it (often an existing nginx or apache), then run the installer again."
+# from now is a worse experience than finding out here. The panel of an install
+# that didn't finish may hold them itself, through Docker's proxy.
+for port in "$HTTP_PORT" "$HTTPS_PORT"; do
+    holder="$(ss -Hltnp "sport = :$port" 2>/dev/null || true)"
+    [[ -n "$holder" ]] || continue
+    (( RESUMING )) && [[ "$holder" == *docker-proxy* ]] && continue
+    used_by=""
+    [[ ! "$holder" =~ \(\(\"([^\"]+)\" ]] || used_by=" by ${BASH_REMATCH[1]}"
+    if (( BEHIND_PROXY )); then
+        die "port $port is already in use$used_by. Name two free ports for the panel, such as --behind-proxy=9080:9443."
     fi
+    die "port $port is already in use$used_by, and Convoy needs both 80 and 443. Stop that program, then run the installer again. If it's a proxy the panel should be behind, pass --behind-proxy instead."
+done
+
+# Before Docker is installed for nothing. Any answer will do: a registry
+# refuses a request without a token.
+for host in ghcr.io registry-1.docker.io; do
+    curl -sS -o /dev/null --max-time 20 "https://$host/v2/" 2>/dev/null \
+        || die "this machine can't reach $host, where the panel's images come from. It needs outbound HTTPS over IPv4 to ghcr.io, registry-1.docker.io, get.docker.com and github.com. Those have no IPv6 addresses, or not all of them do."
 done
 
 # Horizon starts its workers together, and below about 4 GB that start uses up
@@ -176,7 +222,19 @@ newest_release() {
 # doesn't exist fails before anything is asked or installed.
 version="${CONVOY_VERSION#v}"
 prefix=""
+if (( RESUMING )); then
+    asked_domain="$DOMAIN"
+    # Written below by this installer, readable by root alone.
+    # shellcheck source=/dev/null
+    source "$UNFINISHED"
+    version=unfinished
+    if [[ -n "$asked_domain" && "${asked_domain,,}" != "$DOMAIN" ]]; then
+        die "an install for $DOMAIN was started in $CONVOY_DIR and didn't finish. Run the installer again without --domain to finish it. To start over with other settings, run: $start_over"
+    fi
+    info "finishing the install of $DOMAIN that was interrupted"
+fi
 case "$version" in
+    unfinished) ;;
     latest|6)
         prefix=v6.
         ref="$(newest_release "$prefix")"
@@ -296,7 +354,9 @@ prompt_for ADMIN_EMAIL --email "Email address for the administrator account" ema
 # Let's Encrypt cannot issue for a bare IP, so an IP silently means self-signed.
 # Say so now rather than letting the operator wonder why the browser complains.
 AUTO_HTTPS=on
-if [[ "$DOMAIN" =~ ^[0-9.]+$ || "$DOMAIN" == *:* ]]; then
+if (( BEHIND_PROXY )); then
+    AUTO_HTTPS=off
+elif [[ "$DOMAIN" =~ ^[0-9.]+$ || "$DOMAIN" == *:* ]]; then
     AUTO_HTTPS=off
     warn "$DOMAIN is an IP address. Certificate authorities do not issue for bare IPs, so Convoy will serve a self-signed certificate and browsers will show a warning. To move to a domain later, see https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md#tls"
 fi
@@ -330,7 +390,7 @@ wait_for_apt() {
 }
 
 install_docker() {
-    local script log deadline=$(( SECONDS + ${CONVOY_APT_TIMEOUT:-600} ))
+    local script log status deadline=$(( SECONDS + ${CONVOY_APT_TIMEOUT:-600} ))
     script="$(mktemp)"
     log="$(mktemp)"
     curl -fsSL https://get.docker.com -o "$script" \
@@ -339,8 +399,11 @@ install_docker() {
     # script can still run into one. It can be run again when it does.
     while :; do
         wait_for_apt "$deadline" || break
-        info "installing Docker"
-        if sh "$script" >"$log" 2>&1 </dev/null; then
+        info "installing Docker (up to a minute, and Ctrl-C has to wait for it)"
+        # Stopping apt between unpacking and configuring leaves half a Docker.
+        status=0
+        ( trap '' INT HUP TERM; exec sh "$script" >"$log" 2>&1 </dev/null ) || status=$?
+        if (( status == 0 )); then
             rm -f "$script" "$log"
             return 0
         fi
@@ -361,63 +424,82 @@ fi
 systemctl enable --now docker >/dev/null 2>&1 || true
 docker info >/dev/null 2>&1 || die "Docker is installed but isn't running. Start it with 'systemctl start docker', then run the installer again."
 # Docker may only just be running, and its data may be older than this install.
-refuse_leftovers
+(( RESUMING )) || refuse_leftovers
 
 ##########################################################################
 # Files
 ##########################################################################
-info "writing $CONVOY_DIR"
-mkdir -p "$CONVOY_DIR"
-
-curl -fsSL "$CONVOY_REPO/$ref/compose.yml" -o "$CONVOY_DIR/compose.yml" \
-    || die "could not download compose.yml for $ref."
-curl -fsSL "$CONVOY_REPO/$ref/.env.docker.example" -o "$CONVOY_DIR/.env" \
-    || die "could not download the environment template."
-chmod 600 "$CONVOY_DIR/.env"
-
-# From here on .env exists, so running the installer again stops at the
-# "already exists" check. A failure before the panel is up says how to clear
-# the half-finished install.
-start_over_hint() {
+# Until the panel's address and password are printed, a run that stops says how
+# to go on.
+did_not_finish() {
     (( $? )) || return 0
-    printf '%s\n' "The install did not finish. To start over, run: cd $CONVOY_DIR && docker compose down -v; rm -rf $CONVOY_DIR. Then run the installer again." >&2
-}
-trap start_over_hint EXIT
-
-# Neither alphabet below contains `$`, so nothing here can be mangled by
-# Compose's interpolation of .env. 32 bytes is what Laravel's AES-256 key needs.
-app_key="base64:$(openssl rand -base64 32)"
-db_password="$(openssl rand -hex 24)"
-admin_password="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)"
-relay_token="$(openssl rand -hex 32)"
-
-url="https://$DOMAIN"
-[[ "$DOMAIN" != *:* ]] || url="https://[$DOMAIN]"
-# Replaces the first KEY= line, or appends one. awk because minimal Debian
-# installs have no python3. Key and value go through the environment: `awk -v`
-# would expand backslashes in them, and sed would trip on slashes.
-set_env() {
-    local file="$CONVOY_DIR/.env"
-    (
-        umask 077
-        KEY="$1" VALUE="$2" awk '
-            BEGIN { line = ENVIRON["KEY"] "=" ENVIRON["VALUE"] }
-            !done && index($0, ENVIRON["KEY"] "=") == 1 { print line; done = 1; next }
-            { print }
-            END { if (!done) print line }
-        ' "$file" > "$file.tmp"
-    )
-    cat "$file.tmp" > "$file"
-    rm -f "$file.tmp"
+    printf '%s\n' "" "The install didn't finish. To finish it, run the installer again." "To start over, run: $start_over" >&2
 }
 
-set_env APP_KEY "$app_key"
-set_env APP_DOMAIN "$DOMAIN"
-set_env APP_URL "$url"
-set_env CONVOY_AUTO_HTTPS "$AUTO_HTTPS"
-set_env CONVOY_VERSION "$image_tag"
-set_env DB_PASSWORD "$db_password"
-set_env CONVOY_RELAY_TOKEN "$relay_token"
+write_files() {
+    info "writing $CONVOY_DIR"
+    mkdir -p "$CONVOY_DIR"
+    trap did_not_finish EXIT
+
+    # Neither alphabet below contains `$`, so nothing here can be mangled by
+    # Compose's interpolation of .env. 32 bytes is what Laravel's AES-256 key needs.
+    app_key="base64:$(openssl rand -base64 32)"
+    db_password="$(openssl rand -hex 24)"
+    admin_password="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)"
+    relay_token="$(openssl rand -hex 32)"
+
+    url="https://$DOMAIN"
+    [[ "$DOMAIN" != *:* ]] || url="https://[$DOMAIN]"
+
+    ( umask 077; for name in ref image_tag DOMAIN ADMIN_EMAIL AUTO_HTTPS BEHIND_PROXY HTTP_PORT HTTPS_PORT url admin_password; do
+        printf '%s=%q\n' "$name" "${!name}"
+    done > "$UNFINISHED" )
+
+    curl -fsSL "$CONVOY_REPO/$ref/compose.yml" -o "$CONVOY_DIR/compose.yml" \
+        || die "could not download compose.yml for $ref."
+    # Under another name until it's complete, since .env is what an install is
+    # recognized by.
+    env_file="$CONVOY_DIR/.env.new"
+    curl -fsSL "$CONVOY_REPO/$ref/.env.docker.example" -o "$env_file" \
+        || die "could not download the environment template."
+    chmod 600 "$env_file"
+
+    # Replaces the first KEY= line, or appends one. awk because minimal Debian
+    # installs have no python3. Key and value go through the environment: `awk -v`
+    # would expand backslashes in them, and sed would trip on slashes.
+    set_env() {
+        local file="$env_file"
+        (
+            umask 077
+            KEY="$1" VALUE="$2" awk '
+                BEGIN { line = ENVIRON["KEY"] "=" ENVIRON["VALUE"] }
+                !done && index($0, ENVIRON["KEY"] "=") == 1 { print line; done = 1; next }
+                { print }
+                END { if (!done) print line }
+            ' "$file" > "$file.tmp"
+        )
+        cat "$file.tmp" > "$file"
+        rm -f "$file.tmp"
+    }
+
+    set_env APP_KEY "$app_key"
+    set_env APP_DOMAIN "$DOMAIN"
+    set_env APP_URL "$url"
+    set_env CONVOY_AUTO_HTTPS "$AUTO_HTTPS"
+    set_env CONVOY_VERSION "$image_tag"
+    set_env DB_PASSWORD "$db_password"
+    set_env CONVOY_RELAY_TOKEN "$relay_token"
+    if (( BEHIND_PROXY )); then
+        # Loopback only, so nothing can go around the proxy. It reaches the
+        # container from Docker's network, not from 127.0.0.1.
+        set_env CONVOY_HTTP_PORT "127.0.0.1:$HTTP_PORT"
+        set_env CONVOY_HTTPS_PORT "127.0.0.1:$HTTPS_PORT"
+        set_env TRUSTED_PROXIES 172.16.0.0/12
+    fi
+    mv "$env_file" "$CONVOY_DIR/.env"
+}
+(( RESUMING )) || write_files
+trap did_not_finish EXIT
 
 # A released command comes from the release assets, where it carries its
 # version; a branch build from the tree.
@@ -442,7 +524,12 @@ rm -f "$cli_tmp"
 cd "$CONVOY_DIR"
 
 info "pulling images (this takes a minute on a fresh host)"
-docker compose pull --quiet
+if ! docker compose pull --quiet; then
+    if [[ -n "${https_proxy:-}${HTTPS_PROXY:-}" ]]; then
+        die "Docker couldn't download the images. It doesn't use this shell's proxy and needs its own setting: https://docs.docker.com/engine/daemon/proxy/"
+    fi
+    die "Docker couldn't download the images, for the reason above."
+fi
 
 info "starting Convoy"
 docker compose up -d --remove-orphans
@@ -457,7 +544,9 @@ until [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q
     sleep 5
     waited=$(( waited + 5 ))
 done
-trap - EXIT
+# The release `convoy up` and `convoy restart` may start. Another one takes
+# `convoy upgrade`, which backs up the database first.
+docker inspect -f '{{.Image}}' "$(docker compose ps -q web)" > .convoy-release 2>/dev/null || true
 
 ##########################################################################
 # First administrator
@@ -470,7 +559,8 @@ if ! admin_output="$(docker compose exec -T web php artisan users:create \
     --email "$ADMIN_EMAIL" \
     --name "Administrator" \
     --password "$admin_password" \
-    --admin true </dev/null 2>&1)"; then
+    --admin true </dev/null 2>&1)" \
+    && ! { (( RESUMING )) && [[ "$admin_output" == *"already been taken"* ]]; }; then
     printf '%s\n' "$admin_output" | tail -n 20 >&2
     die "couldn't create the administrator, for the reason above. The panel is running, so create one with 'sudo convoy artisan users:create'."
 fi
@@ -479,7 +569,6 @@ fi
 # compared with the commands the browser shows, which on an IP address come
 # through a certificate warning.
 panel_key="$(docker compose exec -T web php artisan anchor:panel-key --fingerprint </dev/null 2>/dev/null || true)"
-
 # The container is healthy whether or not anyone can open the URL: until a
 # certificate authority issues the domain's certificate, every browser gets a
 # TLS error. Caddy asks for one as it starts, which takes a few seconds.
@@ -488,52 +577,57 @@ certificate_ready() {
         --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/up" 2>/dev/null
 }
 
-headline="${GREEN}${BOLD}Convoy is installed.${RESET}"
-has_certificate=1
-if [[ "$AUTO_HTTPS" == "on" ]]; then
-    info "waiting for the certificate for $DOMAIN"
-    waited=0
-    until certificate_ready; do
-        if (( waited >= 60 )); then
-            has_certificate=0
-            headline="${YELLOW}${BOLD}Convoy is running, but $url doesn't open yet.${RESET}"
-            break
-        fi
-        sleep 5
-        waited=$(( waited + 5 ))
-    done
-fi
+# The user sudo ran this for can't read .env, so their commands need sudo too.
+convoy=convoy
+[[ -z "${SUDO_USER:-}" ]] || convoy="sudo convoy"
+# A release from before the key prints that there's no such command.
+[[ "$panel_key" == sha256:* && "$panel_key" != *$'\n'* ]] || panel_key="run '$convoy panel-key' to see it"
 
+# Before the wait for the certificate, which is when people press Ctrl-C: this
+# is the only time the password is shown.
 cat <<EOF
 
-$headline
+${GREEN}${BOLD}Convoy is installed.${RESET}
 
   URL        ${BOLD}$url${RESET}
   Email      $ADMIN_EMAIL
   Password   ${BOLD}$admin_password${RESET}
-  Panel key  ${panel_key:-run 'convoy panel-key' to see it}
+  Panel key  $panel_key
 
-  ${DIM}Change this password after signing in. It is not stored anywhere else.${RESET}
+  ${DIM}Change this password after signing in. It is not stored anywhere else.
+  '$convoy reset-access $ADMIN_EMAIL' makes a new one.${RESET}
 
-Manage the install with ${BOLD}convoy${RESET}:
+Manage the install with ${BOLD}$convoy${RESET}:
 
-  convoy ps                   status of every container
-  convoy logs web             follow the panel's logs
-  convoy upgrade              back up, pull, restart
-  convoy artisan <cmd>        run an Artisan command
-  convoy panel-key            the panel key nodes pin
+  $convoy ps               status of every service
+  $convoy logs web         follow the panel's logs
+  $convoy backup           back up the database and the panel key
+  $convoy upgrade          back up, then move to the newest release
+  $convoy help             everything else
 
 Configuration lives in ${BOLD}$CONVOY_DIR/.env${RESET}.
 EOF
+rm -f "$UNFINISHED"
+trap - EXIT
 
-if [[ "$AUTO_HTTPS" == "off" ]]; then
+if (( BEHIND_PROXY )); then
+    printf '\n%s\n' "${YELLOW}The panel listens on 127.0.0.1, HTTP on port $HTTP_PORT and HTTPS on $HTTPS_PORT. Point your proxy at https://127.0.0.1:$HTTPS_PORT. nginx, Caddy and Traefik examples: https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md#your-own-proxy${RESET}"
+elif [[ "$AUTO_HTTPS" == "off" ]]; then
     printf '\n%s\n' "${YELLOW}The certificate is self-signed. Your browser will warn on first visit. Before you run an enrollment command on a node, check that its --panel-key matches the panel key above.${RESET}"
-fi
-
-if (( ! has_certificate )); then
-    addresses="$(getent ahosts "$DOMAIN" 2>/dev/null | awk '!seen[$1]++ { printf "%s%s", sep, $1; sep = ", " }' || true)"
-    resolves="doesn't resolve to an address"
-    [[ -z "$addresses" ]] || resolves="resolves to $addresses"
-    printf '\n' >&2
-    warn "no certificate has been issued for $DOMAIN, so browsers can't open the panel. $DOMAIN $resolves. Point it at this machine and open ports 80 and 443 to the internet. The panel keeps asking for the certificate, and 'sudo convoy logs web' shows why it was refused."
+else
+    printf '\n'
+    info "waiting for the certificate for $DOMAIN (up to a minute, and Ctrl-C is safe: the panel keeps trying)"
+    waited=0
+    until certificate_ready; do
+        if (( waited >= 60 )); then
+            addresses="$(getent ahosts "$DOMAIN" 2>/dev/null | awk '!seen[$1]++ { printf "%s%s", sep, $1; sep = ", " }' || true)"
+            resolves="doesn't resolve to an address"
+            [[ -z "$addresses" ]] || resolves="resolves to $addresses"
+            warn "no certificate has been issued for $DOMAIN, so browsers can't open the panel yet. $DOMAIN $resolves. Point it at this machine and open ports 80 and 443 to the internet. The panel keeps asking for the certificate, and '$convoy up' shows why it was refused."
+            exit 0
+        fi
+        sleep 5
+        waited=$(( waited + 5 ))
+    done
+    info "$url is ready"
 fi

@@ -40,7 +40,8 @@ jobs:
       - name: Panel key
         run: tests/cli/panel-key.sh
 
-      # What the installer refuses before it writes anything.
+      # What the installer refuses before it writes anything, and whole installs
+      # against stubs.
       - name: Installer checks
         run: tests/cli/install.sh
 
