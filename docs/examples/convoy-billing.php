@@ -1,11 +1,6 @@
 <?php
 
-/**
- * A billing module for Convoy, as one class. Works with PHP 8.1 or newer and its curl extension.
- *
- * `$order` below is the ID of the order or invoice behind a change. It goes into the
- * Idempotency-Key, so a change that is sent twice is made once.
- */
+/** A billing module for Convoy, as one class. Works with PHP 8.1 or newer and its curl extension. */
 final class ConvoyError extends RuntimeException
 {
     /**
@@ -33,13 +28,13 @@ class ConvoyBilling
      */
     public function customer(string $customerId, string $name, string $email, ?string &$invite = null): array
     {
-        if ($user = $this->first('/users', ['external_id' => $customerId])) {
+        if ($user = $this->find('/users', 'external_id', $customerId)) {
             return $user;
         }
 
         // An account from before the billing system. One that is another customer's stays theirs,
         // and the create below fails because its email is taken.
-        $user = $this->first('/users', ['email' => $email]);
+        $user = $this->find('/users', 'email', strtolower(trim($email)));
 
         if ($user !== null && $user['external_id'] === null) {
             return $this->request('PUT', "/users/{$user['id']}", ['external_id' => $customerId])['data'];
@@ -49,7 +44,7 @@ class ConvoyBilling
             'name' => $name,
             'email' => $email,
             'external_id' => $customerId,
-        ], "customer-{$customerId}");
+        ]);
         $invite = $answer['meta']['invite']['link'] ?? null;
 
         return $answer['data'];
@@ -66,7 +61,8 @@ class ConvoyBilling
     /** @param  array<string, mixed>  $plan  See the example below. */
     public function create(string $serviceId, int $userId, string $hostname, array $plan, string $password): array
     {
-        // Looked up first, for a create that is repeated after the 24 hours a key is kept.
+        // Looked up first, so an order that is sent twice gets one server. Its ID is unique in the
+        // panel, which refuses a second one with it.
         return $this->server($serviceId) ?? $this->request('POST', '/servers', [
             'external_id' => $serviceId,
             'user_id' => $userId,
@@ -82,13 +78,13 @@ class ConvoyBilling
             'image_uuid' => $plan['image'],
             'account_password' => $password,
             'should_start_on_completion' => true,
-        ], "create-{$serviceId}")['data'];
+        ])['data'];
     }
 
     /** The service's server, or null when it was never created or is deleted. */
     public function server(string $serviceId): ?array
     {
-        return $this->first('/servers', ['external_id' => $serviceId]);
+        return $this->find('/servers', 'external_id', $serviceId);
     }
 
     /** `completed`, `failed`, or null while the installation is still running. */
@@ -109,11 +105,9 @@ class ConvoyBilling
         ];
     }
 
-    public function changePlan(string $uuid, array $plan, string $order): void
+    public function changePlan(string $uuid, array $plan): void
     {
-        $this->request('PATCH', "/servers/{$uuid}/settings/build", [
-            'limits' => $this->limits($plan),
-        ], "plan-{$order}");
+        $this->request('PATCH', "/servers/{$uuid}/settings/build", ['limits' => $this->limits($plan)]);
     }
 
     private function limits(array $plan): array
@@ -178,22 +172,32 @@ class ConvoyBilling
 
     // Requests
 
-    private function first(string $path, array $filter): ?array
+    /** The one user or server with this value, or null when there is none. */
+    private function find(string $path, string $field, string $value): ?array
     {
-        return $this->request('GET', $path.'?'.http_build_query(['filter' => $filter]))['data'][0] ?? null;
+        $found = $this->request('GET', $path.'?'.http_build_query(['filter' => [$field => $value]]))['data'];
+
+        // Compared here too: with someone else's record, the wrong server would be deleted.
+        foreach ($found as $record) {
+            if ($record[$field] !== $value) {
+                throw new ConvoyError("The panel was asked for {$field} {$value} and returned {$record[$field]}.");
+            }
+        }
+
+        return $found[0] ?? null;
     }
 
     /** Sends a request, and sends it again when it was lost or the panel says to try later. */
-    private function request(string $method, string $path, ?array $body = null, ?string $key = null): ?array
+    private function request(string $method, string $path, ?array $body = null): ?array
     {
         // The same key every time, so a request that did arrive isn't done twice.
-        $key ??= bin2hex(random_bytes(16));
+        $key = bin2hex(random_bytes(16));
 
         for ($attempt = 1; ; $attempt++) {
             [$status, $headers, $answer] = $this->send($method, $path, $body, $key);
             $code = $answer['code'] ?? null;
 
-            if ($status >= 200 && $status < 300) {
+            if ($status === 204 || ($status >= 200 && $status < 300 && $answer !== null)) {
                 return $answer;
             }
 
@@ -201,7 +205,7 @@ class ConvoyBilling
                 || in_array($code, ['idempotency_key_in_progress', 'server_locked', 'conflict'], true);
 
             if (! $isTemporary || $attempt === 5) {
-                throw new ConvoyError($answer['message'] ?? "The panel answered {$status}.", $status, $code, $answer['errors'] ?? []);
+                throw new ConvoyError($answer['message'] ?? "The panel answered {$status}, without JSON.", $status, $code, $answer['errors'] ?? []);
             }
 
             $this->wait((int) ($headers['retry-after'] ?? 2 ** $attempt));
@@ -212,8 +216,7 @@ class ConvoyBilling
     protected function send(string $method, string $path, ?array $body, string $key): array
     {
         $headers = [];
-        $curl = curl_init("{$this->url}/api/application/v1{$path}");
-        curl_setopt_array($curl, [
+        $options = [
             CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => 60,
@@ -229,12 +232,22 @@ class ConvoyBilling
 
                 return strlen($line);
             },
-            ...($body === null ? [] : [CURLOPT_POSTFIELDS => json_encode($body, JSON_THROW_ON_ERROR)]),
-        ]);
-        $content = curl_exec($curl);
-        $status = $content === false ? 0 : curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        ];
 
-        return [$status, $headers, json_decode((string) $content, true)];
+        // Not with `...` above, which gives the option another number.
+        if ($body !== null) {
+            $options[CURLOPT_POSTFIELDS] = json_encode($body, JSON_THROW_ON_ERROR);
+        }
+
+        $curl = curl_init(rtrim($this->url, '/')."/api/application/v1{$path}");
+        curl_setopt_array($curl, $options);
+        $content = curl_exec($curl);
+
+        if ($content === false) {
+            return [0, [], ['message' => curl_error($curl)]];
+        }
+
+        return [curl_getinfo($curl, CURLINFO_RESPONSE_CODE), $headers, json_decode($content, true)];
     }
 
     protected function wait(int $seconds): void

@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\Network\AddressState;
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\ServerLifecycle;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\Deployment;
@@ -17,8 +19,44 @@ use Illuminate\Support\Sleep;
 require_once __DIR__.'/../../../docs/examples/convoy-billing.php';
 
 /*
- * The module people copy from the docs, run against the API it was written for.
+ * The module people copy from the docs, run against the API it was written for. Its requests go to
+ * a real web server on this machine, and what arrived there is what the panel gets here.
  */
+
+/** Where the requests go. It says what it received, or answers with the status in front of the path. */
+function billingServer(): string
+{
+    if (isset($GLOBALS['billingServer'])) {
+        return $GLOBALS['billingServer']['url'];
+    }
+
+    $socket = stream_socket_server('tcp://127.0.0.1:0');
+    $address = stream_socket_get_name($socket, false);
+    fclose($socket);
+
+    $process = proc_open(
+        [PHP_BINARY, '-S', $address, __DIR__.'/../../Fixtures/billing-server.php'],
+        [['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+        $pipes,
+    );
+
+    // Not retry(), whose waiting is faked here.
+    for ($tries = 0; $tries < 100 && ! $connection = @stream_socket_client("tcp://{$address}"); $tries++) {
+        usleep(50_000);
+    }
+
+    fclose($connection);
+    $GLOBALS['billingServer'] = ['url' => "http://{$address}", 'process' => $process];
+
+    return "http://{$address}";
+}
+
+afterAll(function () {
+    if (isset($GLOBALS['billingServer'])) {
+        proc_terminate($GLOBALS['billingServer']['process']);
+        unset($GLOBALS['billingServer']);
+    }
+});
 
 /** @param  list<array{int, array<string, string>, ?array}>  $before  Answers to give before the panel's own. */
 function billingModule(string $token, array $before = []): ConvoyBilling
@@ -28,9 +66,9 @@ function billingModule(string $token, array $before = []): ConvoyBilling
         /** @var list<int> */
         public array $waited = [];
 
-        public function __construct(private string $bearer, private array $before)
+        public function __construct(string $token, private array $before)
         {
-            parent::__construct('https://panel.example.test', $bearer);
+            parent::__construct(billingServer(), $token);
         }
 
         protected function send(string $method, string $path, ?array $body, string $key): array
@@ -39,9 +77,10 @@ function billingModule(string $token, array $before = []): ConvoyBilling
                 return $answer;
             }
 
-            $response = test()->withToken($this->bearer)
-                ->withHeaders($method === 'GET' ? [] : ['Idempotency-Key' => $key])
-                ->json($method, "/api/application/v1{$path}", $body ?? []);
+            [$status, , $sent] = parent::send($method, $path, $body, $key);
+            expect($status)->toBe(200)->and($sent['method'])->toBe($method);
+
+            $response = test()->call($sent['method'], $sent['uri'], server: $sent['headers'], content: $sent['body']);
 
             return [
                 $response->status(),
@@ -121,8 +160,12 @@ it('takes a service from order to cancellation', function () {
     $convoy->unsuspend($server['uuid']);
     expect($convoy->server('service-42')['suspended_at'])->toBeNull();
 
-    $convoy->changePlan($server['uuid'], [...$this->plan, 'cores' => 4, 'traffic_tb' => null], 'invoice-1093');
+    $convoy->changePlan($server['uuid'], [...$this->plan, 'cores' => 4, 'traffic_tb' => null]);
     expect($convoy->server('service-42'))->limits->toMatchArray(['cpu' => 4, 'bandwidth' => -1]);
+
+    // Half a TB is a float in PHP, and a whole number of bytes.
+    $convoy->changePlan($server['uuid'], [...$this->plan, 'memory_gib' => 1.5, 'traffic_tb' => 0.5]);
+    expect($convoy->server('service-42'))->limits->toMatchArray(['memory' => 1536 * 1024 ** 2, 'bandwidth' => 500 * 1000 ** 3]);
 
     expect($convoy->terminate('service-42'))->toBeFalse()
         ->and($convoy->server('service-42')['lifecycle'])->toBe('deleting')
@@ -130,7 +173,26 @@ it('takes a service from order to cancellation', function () {
         ->and($convoy->terminate('service-42'))->toBeFalse();
 
     Server::query()->delete();
-    expect($convoy->terminate('service-42'))->toBeTrue();
+    Address::query()->update(['server_id' => null, 'state' => AddressState::Available]);
+    expect($convoy->terminate('service-42'))->toBeTrue()
+        // A service that is created again gets a server, not the answer about the deleted one.
+        ->and($convoy->create('service-42', $user['id'], 'web-1.example.com', $this->plan, 'Correct-Horse-9')['uuid'])
+        ->not->toBe($server['uuid']);
+});
+
+it('never takes the server of another service for its own', function () {
+    [, , $theirs] = createServerModel();
+    $theirs->update(['external_id' => 'b']);
+    $convoy = billingModule($this->token);
+
+    expect($convoy->server('a,b'))->toBeNull()
+        ->and($convoy->terminate('a,b'))->toBeTrue()
+        ->and($theirs->fresh()->lifecycle)->not->toBe(ServerLifecycle::DELETING);
+
+    // Whatever else the panel returns, nothing is done to it.
+    $other = [200, [], ['data' => [['uuid' => $theirs->uuid, 'external_id' => 'b', 'lifecycle' => 'ready']]]];
+    expect(fn () => billingModule($this->token, [$other])->terminate('a,b'))->toThrow(ConvoyError::class, 'returned b')
+        ->and($theirs->fresh()->lifecycle)->not->toBe(ServerLifecycle::DELETING);
 });
 
 it('links an account the panel already has, unless it is another customer\'s', function () {
@@ -155,4 +217,25 @@ it('tries again when the panel says to, and says why it gave up', function () {
 
     expect(fn () => billingModule($this->token)->create('service-42', $user->id, 'web-1.example.com', $this->plan, 'weak'))
         ->toThrow(fn (ConvoyError $error) => expect($error->fields)->toHaveKey('account_password'));
+});
+
+it('reads the status, headers and body of an answer', function () {
+    $convoy = fn (string $url) => new class($url, 'secret') extends ConvoyBilling
+    {
+        public array $waited = [];
+
+        protected function wait(int $seconds): void
+        {
+            $this->waited[] = $seconds;
+        }
+    };
+
+    $busy = $convoy(billingServer().'/429');
+    expect(fn () => $busy->server('service-42'))
+        ->toThrow(fn (ConvoyError $error) => expect($error->status)->toBe(429)->and($error->error)->toBe('rate_limited')->and($error->getMessage())->toBe('Slow down.'))
+        ->and($busy->waited)->toBe([7, 7, 7, 7]);
+
+    // An address that isn't the panel's, and one where nothing listens.
+    expect(fn () => $convoy(billingServer().'/200/')->terminate('service-42'))->toThrow(ConvoyError::class, 'without JSON')
+        ->and(fn () => $convoy('http://127.0.0.1:1')->terminate('service-42'))->toThrow(ConvoyError::class, 'connect');
 });

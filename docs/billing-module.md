@@ -24,7 +24,7 @@ class. Copy it into a module for WHMCS, FOSSBilling, Paymenter or your own shop,
 
 | Billing event | Method | API |
 | --- | --- | --- |
-| New customer | `customer()` | `GET` and `POST /users` |
+| New customer | `customer()` | `GET` and `POST /users`, `PUT /users/{user}` |
 | Order paid | `create()` | `POST /servers` |
 | Welcome email | `installation()`, `access()` | `GET /servers/{server}/deployment`, `/addresses` and `/settings/auth` |
 | Open the panel | `signInLink()` | `POST /users/{user}/generate-sso-token` |
@@ -42,6 +42,8 @@ $plan = [
     'disk_gib' => 80,
     'traffic_tb' => 20,      // null for unlimited
     'backups' => 3,          // 0 for none, -1 for unlimited
+    'ipv4' => 1,             // how many addresses
+    'ipv6' => 0,
     'node_tags' => ['fra'],  // any node with this tag; [] for any node at all
     'image' => '0197b1c4-...',
 ];
@@ -53,7 +55,10 @@ $server = $convoy->create('service-42', $user['id'], 'web-1.example.com', $plan,
 An image's UUID comes from `GET /image-groups` and `GET /image-groups/{group}/images`. Leave out `image_uuid` and the
 password, and set `deferred_os_selection` to `true`, to let the customer choose the image when they first open the server.
 
-`create()` returns when the server is saved. The installation takes a few minutes more, so check it from a scheduled job
+`create()` looks for a server with this service ID first, so an order that is sent twice gets one server. Every ID you
+look something up by is compared again in the answer, and the class throws if it's another record's.
+
+It returns when the server is saved. The installation takes a few minutes more, so check it from a scheduled job
 instead of keeping the customer waiting:
 
 ```php
@@ -75,13 +80,14 @@ Both carry the server's `external_id`, which is your service ID.
 ```php
 $convoy->suspend($server['uuid'], 'Invoice 1042 is unpaid.');
 $convoy->unsuspend($server['uuid']);
-$convoy->changePlan($server['uuid'], $biggerPlan, order: 'invoice-1093');
+$convoy->changePlan($server['uuid'], $biggerPlan);
 
 // From a scheduled job, until it returns true.
 $convoy->terminate('service-42');
 ```
 
 - A disk can only grow. A plan with a smaller one is refused with 422, so check that before you sell the change.
+- `changePlan()` leaves the server's addresses as they are.
 - CPU and memory change when the server next starts. The panel tells the customer to restart it.
 - The customer reads the reason of a suspension in the panel. Convoy sends no email about it unless the call asks for one
   with `send_email`.
