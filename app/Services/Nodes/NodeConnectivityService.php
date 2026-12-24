@@ -169,7 +169,9 @@ class NodeConnectivityService
         [$state, $detail] = match (true) {
             $outdated => [ConnectivityState::FAILED, __(':relay needs a newer Anchor to reach this node.', ['relay' => $relay->name])],
             default => match ($relay->anchorCompatibility()) {
-                AnchorCompatibility::COMPATIBLE => [ConnectivityState::OK, null],
+                AnchorCompatibility::COMPATIBLE => $this->upgradesBlocked($relay)
+                    ? [ConnectivityState::FAILED, __('The proxy in front of :address blocks WebSockets, so no console opens.', ['address' => $relay->anchorPublicUrl()])]
+                    : [ConnectivityState::OK, null],
                 AnchorCompatibility::OFFLINE => [ConnectivityState::FAILED, __(':relay is offline.', ['relay' => $relay->name])],
                 AnchorCompatibility::INCOMPATIBLE => [ConnectivityState::FAILED, __(':relay needs a newer Anchor.', ['relay' => $relay->name])],
                 AnchorCompatibility::UNENROLLED => [ConnectivityState::WARNING, __(':relay has not enrolled yet.', ['relay' => $relay->name])],
@@ -183,6 +185,37 @@ class NodeConnectivityService
             overridden: $node->relay_id !== null,
             detail: $detail,
         );
+    }
+
+    /**
+     * Whether a proxy drops the WebSocket upgrade on its way to the relay, whose heartbeats don't
+     * go through that proxy. The relay answers 401 to an upgrade without a session token, and 400
+     * when the request that arrives isn't an upgrade. The panel may not reach its own public
+     * address, so any other outcome says nothing.
+     */
+    private function upgradesBlocked(Relay $relay): bool
+    {
+        $address = $relay->anchorPublicUrl();
+
+        if ($address === null) {
+            return false;
+        }
+
+        try {
+            return Http::withoutVerifying()
+                ->timeout(self::PROBE_TIMEOUT_SECONDS)
+                ->connectTimeout(2)
+                ->withHeaders([
+                    'Connection' => 'Upgrade',
+                    'Upgrade' => 'websocket',
+                    'Sec-WebSocket-Version' => '13',
+                    'Sec-WebSocket-Key' => base64_encode(random_bytes(16)),
+                ])
+                ->get(rtrim($address, '/').'/api/v1/console')
+                ->status() === 400;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /** Null when the agent answered as itself, else why not. */
