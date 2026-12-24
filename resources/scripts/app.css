@@ -320,6 +320,11 @@
         @apply isolate h-full w-full;
     }
 
+    /* Focused when the page changes (lib/page-focus.ts), not by Tab. */
+    :is(h1, h2, main)[tabindex='-1'] {
+        outline: none;
+    }
+
     [data-base-ui-inert] {
         pointer-events: none !important;
     }

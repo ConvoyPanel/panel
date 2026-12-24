@@ -7,6 +7,7 @@ import {
     normalizeNav,
 } from '@/components/ui/Navigation/Navigation.types.ts'
 import Sidebar from '@/components/ui/Navigation/Sidebar/Sidebar.tsx'
+import SkipLink from '@/components/ui/Navigation/SkipLink.tsx'
 
 interface Props {
     /** A grouped `SidebarNav`, or a flat `Route[]` for simple screens. */
@@ -25,6 +26,7 @@ const AppLayout = ({ routes, children }: Props) => {
 
     return (
         <div className='bg-background flex min-h-svh w-full min-w-0'>
+            <SkipLink />
             <Sidebar nav={nav} />
             {/*
              * overflow-x-clip, not -hidden: `overflow-x: hidden` forces
@@ -43,7 +45,11 @@ const AppLayout = ({ routes, children }: Props) => {
                      * element so the pages' container queries measure the
                      * column they actually get.
                      */}
-                    <main className='@container mx-auto w-full max-w-[1200px] min-w-0'>
+                    <main
+                        id='content'
+                        tabIndex={-1}
+                        className='@container mx-auto w-full max-w-[1200px] min-w-0'
+                    >
                         <ContentContainer>{children}</ContentContainer>
                     </main>
                 </div>

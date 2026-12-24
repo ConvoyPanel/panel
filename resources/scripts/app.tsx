@@ -15,6 +15,7 @@ import ReactDOM from 'react-dom/client'
 
 import { activateLocale } from '@/lib/i18n.ts'
 import { guardPageChunks } from '@/lib/page-chunks.ts'
+import { installPageFocus } from '@/lib/page-focus.ts'
 import { queryClient } from '@/lib/query-client.ts'
 import { installRouteTransitions } from '@/lib/view-transitions.ts'
 
@@ -32,6 +33,9 @@ const router = createRouter({
     // (lib/prefetch.ts). React Query decides what is fresh, not the router.
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
+    // Back returns to where the page was scrolled to. The lists come from
+    // React Query's cache, so their rows are there to scroll to.
+    scrollRestoration: true,
     defaultNotFoundComponent: NotFoundComponent,
     defaultErrorComponent: ErrorComponent,
 })
@@ -39,6 +43,7 @@ const router = createRouter({
 guardPageChunks(router)
 trackPageViews(router)
 installRouteTransitions(router, queryClient)
+installPageFocus(router)
 
 declare module '@tanstack/react-router' {
     interface Register {

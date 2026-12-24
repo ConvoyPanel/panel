@@ -22,6 +22,7 @@ import OperatingSystemStep from '@/features/servers/components/admin/Create/step
 import OwnerStep from '@/features/servers/components/admin/Create/steps/OwnerStep.tsx'
 import ReviewStep from '@/features/servers/components/admin/Create/steps/ReviewStep.tsx'
 import SizeStep from '@/features/servers/components/admin/Create/steps/SizeStep.tsx'
+import StepFocus from '@/features/servers/components/admin/Create/steps/StepFocus.tsx'
 import StepList from '@/features/servers/components/admin/Create/steps/StepList.tsx'
 import { useStepSummary } from '@/features/servers/components/admin/Create/steps/use-step-summary.ts'
 import useHostnameFromName from '@/features/servers/components/admin/Create/use-hostname-from-name.ts'
@@ -242,6 +243,7 @@ const CreateServerPage = () => {
                             {step === 2 && <NetworkStep />}
                             {step === 3 && <OperatingSystemStep />}
                             {step === REVIEW && <ReviewStep onEdit={goTo} />}
+                            <StepFocus step={step} />
 
                             <div
                                 className={
