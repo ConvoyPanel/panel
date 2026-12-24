@@ -15568,6 +15568,11 @@ msgstr "此通行密钥将立即失效。只有账号持有人可以在自己的
 msgid "This rule will stop being enforced immediately."
 msgstr "此规则将立即停止生效。"
 
+#: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "This server can't be started right now. Contact your provider."
+msgstr "此服务器目前无法启动。请联系服务商。"
+
 #: resources/scripts/features/servers/networking/components/AddressList.tsx
 msgid "This server does not have any IP addresses assigned to it."
 msgstr "此服务器未分配任何 IP 地址。"

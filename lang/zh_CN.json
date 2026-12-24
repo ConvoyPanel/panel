@@ -588,6 +588,7 @@
     "This role cannot be deleted while accounts are assigned to it.": "仍有账号使用此角色，无法删除。",
     "This server can have :limit port forwards.": "此服务器最多可有 :limit 个端口转发。",
     "This server can no longer be migrated to that node.": "此服务器已无法迁移到该节点。",
+    "This server can't be started right now. Contact your provider.": "此服务器目前无法启动。请联系服务商。",
     "This server couldn't be deleted. An administrator has to delete it again.": "无法删除此服务器。需要由管理员重新删除。",
     "This server has :count backup slot left to keep these in.|This server has :count backup slots left to keep these in.": "此服务器仅剩 :count 个备份名额可用于保留这些备份。",
     "This server has no IPv4 address to forward to.": "此服务器没有可供转发的 IPv4 地址。",

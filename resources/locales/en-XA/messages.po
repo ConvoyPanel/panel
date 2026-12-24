@@ -15568,6 +15568,11 @@ msgstr ""
 msgid "This rule will stop being enforced immediately."
 msgstr ""
 
+#: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "This server can't be started right now. Contact your provider."
+msgstr ""
+
 #: resources/scripts/features/servers/networking/components/AddressList.tsx
 msgid "This server does not have any IP addresses assigned to it."
 msgstr ""

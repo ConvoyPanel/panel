@@ -15568,6 +15568,11 @@ msgstr "Esta clave de acceso dejará de funcionar de inmediato. Solo el titular 
 msgid "This rule will stop being enforced immediately."
 msgstr "Esta regla dejará de aplicarse de inmediato."
 
+#: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "This server can't be started right now. Contact your provider."
+msgstr "Este servidor no se puede iniciar en este momento. Contacta con tu proveedor."
+
 #: resources/scripts/features/servers/networking/components/AddressList.tsx
 msgid "This server does not have any IP addresses assigned to it."
 msgstr "Este servidor no tiene ninguna dirección IP asignada."

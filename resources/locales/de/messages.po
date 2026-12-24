@@ -15568,6 +15568,11 @@ msgstr "Dieser Passkey wird sofort ungültig. Nur der Kontoinhaber kann von sein
 msgid "This rule will stop being enforced immediately."
 msgstr "Diese Regel wird sofort unwirksam."
 
+#: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "This server can't be started right now. Contact your provider."
+msgstr "Dieser Server kann derzeit nicht gestartet werden. Wenden Sie sich an Ihren Anbieter."
+
 #: resources/scripts/features/servers/networking/components/AddressList.tsx
 msgid "This server does not have any IP addresses assigned to it."
 msgstr "Diesem Server sind keine IP-Adressen zugewiesen."

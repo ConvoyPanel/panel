@@ -588,6 +588,7 @@
     "This role cannot be deleted while accounts are assigned to it.": "Diese Rolle kann nicht gelöscht werden, solange sie Konten zugewiesen ist.",
     "This server can have :limit port forwards.": "Anzahl möglicher Portweiterleitungen für diesen Server: :limit.",
     "This server can no longer be migrated to that node.": "Dieser Server kann nicht mehr auf diesen Node migriert werden.",
+    "This server can't be started right now. Contact your provider.": "Dieser Server kann derzeit nicht gestartet werden. Wenden Sie sich an Ihren Anbieter.",
     "This server couldn't be deleted. An administrator has to delete it again.": "Dieser Server konnte nicht gelöscht werden. Ein Administrator muss ihn erneut löschen.",
     "This server has :count backup slot left to keep these in.|This server has :count backup slots left to keep these in.": "Dieser Server hat nur noch :count Backup-Platz für diese Backups.|Dieser Server hat nur noch :count Backup-Plätze für diese Backups.",
     "This server has no IPv4 address to forward to.": "Dieser Server hat keine IPv4-Adresse als Ziel für Weiterleitungen.",
