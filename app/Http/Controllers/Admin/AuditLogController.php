@@ -9,6 +9,7 @@ use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersTimestampBound;
 use App\Models\Filters\SearchTerm;
 use App\Support\PerPage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -21,7 +22,11 @@ class AuditLogController
 {
     public function __invoke(Request $request)
     {
-        $logs = QueryBuilder::for(AuditLog::query())
+        // One line for entries recorded together, such as a tag put on 400 servers. Not when asked
+        // about one subject, whose own entry has to show.
+        $collapse = $request->boolean('collapse_batches') && ! $request->filled('filter.subject_id');
+
+        $logs = QueryBuilder::for(AuditLog::query()->when($collapse, fn (Builder $query) => $query->collapseBatches()))
             ->with(['actor', 'subject'])
             ->allowedFilters([
                 'event',

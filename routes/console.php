@@ -8,10 +8,10 @@ use App\Console\Commands\Maintenance\PruneDeploymentsCommand;
 use App\Console\Commands\Maintenance\PruneImageUploadsCommand;
 use App\Console\Commands\Maintenance\PruneOrphanedBackupsCommand;
 use App\Console\Commands\Maintenance\PruneUsersCommand;
+use App\Console\Commands\Node\CatchUpNodesCommand;
 use App\Console\Commands\Node\CheckClusterFirewallsCommand;
 use App\Console\Commands\Node\CheckNodeVersionsCommand;
 use App\Console\Commands\Node\PollNodeStatusesCommand;
-use App\Console\Commands\Node\ReconcileFirewallPoliciesCommand;
 use App\Console\Commands\Node\SyncPortForwardsCommand;
 use App\Console\Commands\Server\ResetUsagesCommand;
 use App\Console\Commands\Server\SweepProvisioningRunsCommand;
@@ -80,9 +80,9 @@ Schedule::command(PollNodeStatusesCommand::class)->everyMinute()->withoutOverlap
 // It changes only when someone changes it, so a quarter-hour is soon enough.
 Schedule::command(CheckClusterFirewallsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
 
-// Compares every node with the firewall policies. Changes are applied as they are made; this
-// catches the ones that failed and anything changed in Proxmox by hand.
-Schedule::command(ReconcileFirewallPoliciesCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
+// Compares every node with the firewall policies and copies the server tags it misses. Changes
+// are sent as they are made; this catches the ones that failed and what was changed by hand.
+Schedule::command(CatchUpNodesCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
 
 // Each node's Proxmox VE version and the updates its repositories have, for the nodes list.
 Schedule::command(CheckNodeVersionsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);

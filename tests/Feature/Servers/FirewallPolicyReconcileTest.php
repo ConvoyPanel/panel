@@ -2,6 +2,7 @@
 
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
+use App\Events\Node\NodeCameBack;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
 use App\Jobs\Node\ReconcileFirewallPoliciesJob;
@@ -24,6 +25,7 @@ use Tests\Support\FakeGuest;
 
 beforeEach(function () {
     Queue::fake();
+    Cache::flush();
     [, $this->node, $this->server] = createServerModel();
     $this->online = fn () => $this->node->forceFill(['status' => NodeStatus::ONLINE, 'status_checked_at' => now()])->save();
     $this->away = fn () => $this->node->forceFill(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()])->save();
@@ -65,7 +67,6 @@ it('says that a node which is away misses a change, and applies it when the node
 });
 
 it('says why Proxmox refused a policy, also on the overview', function () {
-    Cache::flush();
     $policy = FirewallPolicy::factory()->create(['name' => 'Mail']);
     $this->guest->refuse = ["POST /cluster/firewall/groups/{$policy->groupName()}" => 'invalid port'];
 
@@ -152,10 +153,16 @@ it('says why a single server could not be synced after the last try', function (
     expect(($this->unapplied)()[0]['error'])->toContain('got no quorum');
 });
 
+it('brings a node up to date when it is back', function () {
+    NodeCameBack::dispatch($this->node);
+
+    Queue::assertPushed(ReconcileFirewallPoliciesJob::class, 1);
+});
+
 it('checks every node that is online', function () {
     Node::factory()->create(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()]);
 
-    $this->artisan('nodes:reconcile-firewall-policies')->assertSuccessful();
+    $this->artisan('nodes:catch-up')->assertSuccessful();
 
     Queue::assertPushed(ReconcileFirewallPoliciesJob::class, 1);
 });

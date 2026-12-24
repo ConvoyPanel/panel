@@ -3,6 +3,7 @@
 namespace App\Jobs\Server;
 
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Models\Server;
 use App\Services\Servers\ServerTagService;
 use Illuminate\Bus\Queueable;
@@ -48,7 +49,9 @@ class SyncServerProxmoxTagsJob implements ShouldBeUniqueUntilProcessing, ShouldQ
     {
         $server = Server::query()->with('node')->find($this->serverId);
 
-        if ($server !== null) {
+        // While its node is away trying only waits for the timeout. The copy stays
+        // noted on the server, and is made when the node is back.
+        if ($server !== null && $server->hasGuest() && ! SkipIfNodeIsDown::isDown($server->node)) {
             $tags->syncToProxmox($server);
         }
     }

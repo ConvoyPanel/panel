@@ -13,6 +13,7 @@ use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Laravel\Sanctum\PersonalAccessToken;
 use Ramsey\Uuid\Uuid;
@@ -58,18 +59,64 @@ class AuditLogger
         try {
             return $this->write($event, $subject, $properties, $actor);
         } catch (Throwable $exception) {
-            // An audit failure must never take down the action being audited. Outside production
-            // it still throws, so a broken call site fails loudly in development and in tests.
-            if (config('app.env') !== 'production') {
-                throw $exception;
-            }
-
-            Log::error('Failed to record audit entry', [
-                'event' => $event->value,
-                'exception' => $exception,
-            ]);
+            $this->failed($event, $exception);
 
             return null;
+        }
+    }
+
+    /**
+     * An audit failure must never take down the action being audited. Outside production
+     * it still throws, so a broken call site fails loudly in development and in tests.
+     */
+    private function failed(AuditEvent $event, Throwable $exception): void
+    {
+        if (config('app.env') !== 'production') {
+            throw $exception;
+        }
+
+        Log::error('Failed to record audit entry', [
+            'event' => $event->value,
+            'exception' => $exception,
+        ]);
+    }
+
+    /**
+     * Records the same action on many subjects as one batch, written in one go. A webhook still
+     * gets one event for each, from the queue.
+     *
+     * @param  Collection<int, array{subject: Model, properties: array<string, mixed>}>  $entries
+     */
+    public function recordMany(AuditEvent $event, Collection $entries): void
+    {
+        if ($entries->isEmpty()) {
+            return;
+        }
+
+        try {
+            $this->batch(function () use ($event, $entries) {
+                $now = now();
+                $first = AuditLog::query()->max('id') ?? 0;
+
+                $entries
+                    ->map(function (array $entry) use ($event, $now) {
+                        $log = $this->build($event, $entry['subject'], $entry['properties'], null);
+                        $log->created_at = $now;
+
+                        return $log->getAttributes();
+                    })
+                    ->chunk(500)
+                    ->each(fn (Collection $rows) => AuditLog::query()->insert($rows->all()));
+
+                $this->app->make(WebhookDispatcher::class)->auditBatchRecorded($event, fn () => AuditLog::query()
+                    ->where('batch', $this->batchUuid)
+                    ->where('event', $event)
+                    ->where('id', '>', $first)
+                    ->pluck('id')
+                    ->all());
+            });
+        } catch (Throwable $exception) {
+            $this->failed($event, $exception);
         }
     }
 
@@ -102,6 +149,21 @@ class AuditLogger
         array $properties,
         ?Model $actor,
     ): AuditLog {
+        $log = $this->build($event, $subject, $properties, $actor);
+        $log->save();
+
+        // Everything the audit log hears, a webhook can.
+        $this->app->make(WebhookDispatcher::class)->auditRecorded($log);
+
+        return $log;
+    }
+
+    private function build(
+        AuditEvent $event,
+        ?Model $subject,
+        array $properties,
+        ?Model $actor,
+    ): AuditLog {
         $token = $this->apiToken();
 
         $log = new AuditLog([
@@ -129,11 +191,6 @@ class AuditLogger
         if ($subject !== null) {
             $log->subject()->associate($subject);
         }
-
-        $log->save();
-
-        // Everything the audit log hears, a webhook can.
-        $this->app->make(WebhookDispatcher::class)->auditRecorded($log);
 
         return $log;
     }

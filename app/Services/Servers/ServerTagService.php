@@ -10,12 +10,17 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Jobs\Server\SyncServerProxmoxTagsJob;
+use App\Models\AuditLog;
 use App\Models\FirewallPolicy;
+use App\Models\Node;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Support\NodeTags;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * A server's tags: which policies cover it, and a label for admins.
@@ -48,7 +53,7 @@ class ServerTagService
         }
 
         $this->connection->transaction(function () use ($server, $tags, $added, $removed) {
-            $server->update(['tags' => $tags]);
+            $server->forceFill(['tags' => $tags, 'proxmox_tags_pending' => true])->save();
 
             Audit::record(
                 AuditEvent::ADMIN_SERVER_TAGS_UPDATED,
@@ -57,15 +62,115 @@ class ServerTagService
             );
         });
 
-        if ($server->lifecycle !== ServerLifecycle::DELETING) {
+        $this->queueSync(collect([$server]));
+
+        return true;
+    }
+
+    /**
+     * Adds tags to several servers and takes others off, in one go. What each
+     * server has is read under a lock, so two of these at once both count.
+     *
+     * @param  list<string>  $uuids
+     * @param  list<string>  $add  normalized
+     * @param  list<string>  $remove  normalized
+     *
+     * @throws ValidationException
+     */
+    public function change(array $uuids, array $add, array $remove): void
+    {
+        $this->connection->transaction(function () use ($uuids, $add, $remove) {
+            $servers = Server::query()->whereIn('uuid', $uuids)->orderBy('id')->lockForUpdate()->get();
+
+            if ($servers->count() !== count($uuids)) {
+                throw ValidationException::withMessages(['servers' => __("One of these servers doesn't exist anymore.")]);
+            }
+
+            $before = $servers->pluck('tags', 'id');
+            $after = $before->map(fn (array $tags) => NodeTags::normalize([...array_diff($tags, $remove), ...$add]));
+            $changed = $servers->filter(fn (Server $server) => array_diff($after[$server->id], $before[$server->id]) !== []
+                || array_diff($before[$server->id], $after[$server->id]) !== []);
+
+            $full = $servers->first(fn (Server $server) => count($after[$server->id]) > NodeTags::MAX_COUNT);
+
+            if ($full !== null) {
+                throw ValidationException::withMessages(['add' => __(':name would have more than :max tags.', [
+                    'name' => $full->name,
+                    'max' => NodeTags::MAX_COUNT,
+                ])]);
+            }
+
+            // Most of them end up with one of a few lists, and each list is one update.
+            $changed->groupBy(fn (Server $server) => json_encode($after[$server->id]))->each(
+                fn (Collection $group, string $tags) => Server::query()
+                    ->whereKey($group->pluck('id'))
+                    ->update(['tags' => $tags, 'proxmox_tags_pending' => true]),
+            );
+
+            Audit::recordMany(AuditEvent::ADMIN_SERVER_TAGS_UPDATED, $changed->toBase()->map(fn (Server $server) => [
+                'subject' => $server,
+                'properties' => array_filter([
+                    'added' => array_values(array_diff($after[$server->id], $before[$server->id])),
+                    'removed' => array_values(array_diff($before[$server->id], $after[$server->id])),
+                ]),
+            ])->values());
+
+            $this->queueSync($changed);
+        });
+    }
+
+    /**
+     * Copies the tags of the servers on a node that couldn't be written before.
+     */
+    public function retryPending(Node $node): void
+    {
+        $node->servers()
+            ->where('proxmox_tags_pending', true)
+            ->get()
+            ->filter(fn (Server $server) => $server->hasGuest())
+            ->each(fn (Server $server) => SyncServerProxmoxTagsJob::dispatch($server->id));
+    }
+
+    /**
+     * After a restore the guest has the tags it had at the time of the backup,
+     * with some Convoy put there and took off since. Counts every tag the
+     * server ever had here as Convoy's, so the next copy takes those off again.
+     */
+    public function reclaimTags(Server $server): void
+    {
+        $ever = AuditLog::query()
+            ->forEvent(AuditEvent::ADMIN_SERVER_TAGS_UPDATED)
+            ->forSubject($server)
+            ->get()
+            ->flatMap(fn (AuditLog $log) => [
+                ...(array) $log->properties->get('added', []),
+                ...(array) $log->properties->get('removed', []),
+            ]);
+
+        $server->forceFill([
+            'proxmox_tags' => $ever->merge($server->proxmox_tags)->merge($server->tags)->unique()->values()->all(),
+        ])->save();
+    }
+
+    /**
+     * @param  Collection<int, Server>  $servers
+     */
+    private function queueSync(Collection $servers): void
+    {
+        $hasPolicies = FirewallPolicy::query()->whereRaw('jsonb_array_length(server_tags) > 0')->exists();
+
+        foreach ($servers as $server) {
+            // One without a guest gets both when it is built.
+            if ($server->lifecycle === ServerLifecycle::DELETING || ! $server->hasGuest()) {
+                continue;
+            }
+
             SyncServerProxmoxTagsJob::dispatch($server->id)->afterCommit();
 
-            if (FirewallPolicy::query()->whereRaw('jsonb_array_length(server_tags) > 0')->exists()) {
+            if ($hasPolicies) {
                 SyncServerFirewallPoliciesJob::dispatch($server->id)->afterCommit();
             }
         }
-
-        return true;
     }
 
     /**
@@ -86,6 +191,8 @@ class ServerTagService
         $placed = $server->proxmox_tags;
 
         if ($tags === [] && $placed === []) {
+            $this->copied($server);
+
             return;
         }
 
@@ -117,6 +224,7 @@ class ServerTagService
             }
 
             Log::warning("Proxmox refused the tags of server {$server->id}", ['error' => $e->getMessage()]);
+            $this->copied($server);
 
             return;
         }
@@ -124,6 +232,18 @@ class ServerTagService
         if ($ours !== $placed) {
             $server->forceFill(['proxmox_tags' => $ours])->save();
         }
+
+        $this->copied($server);
+    }
+
+    /** Nothing is left to copy, unless the tags changed while this ran. */
+    private function copied(Server $server): void
+    {
+        Server::query()
+            ->whereKey($server->id)
+            ->where('proxmox_tags_pending', true)
+            ->whereRaw('tags = ?::jsonb', [json_encode($server->tags)])
+            ->update(['proxmox_tags_pending' => false]);
     }
 
     /** @return list<string> */

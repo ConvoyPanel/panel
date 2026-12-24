@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Services\Audit\AuditLogger;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Facade;
 
 /**
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Facade;
  * the two would otherwise need aliasing in every file that touches both.
  *
  * @method static AuditLog|null record(AuditEvent $event, ?Model $subject = null, array $properties = [], ?Model $actor = null)
+ * @method static void recordMany(AuditEvent $event, Collection $entries)
  * @method static mixed batch(Closure $callback)
  *
  * @see AuditLogger

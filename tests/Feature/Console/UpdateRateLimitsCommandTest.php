@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Node\NodeStatus;
+use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Node\SyncPortForwardsJob;
 use App\Jobs\Node\SyncServerUsagesJob;
 use App\Jobs\Server\SyncServerRateLimitJob;
@@ -19,6 +20,17 @@ it('fans out a per-server rate-limit job for each server on a node', function ()
     Bus::assertBatched(fn ($batch) => $batch->queue() === JobQueue::SYNC && collect($batch->jobs)->flatten()
         ->contains(fn ($job) => $job instanceof SyncServerRateLimitJob
             && $job->server->is($server)));
+});
+
+it('leaves out a server that waits for its OS', function () {
+    Bus::fake();
+
+    [, , $server] = createServerModel();
+    $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
+
+    $this->artisan('servers:sync-rate-limits')->assertSuccessful();
+
+    Bus::assertNothingBatched();
 });
 
 it('queues nothing for a node with no servers', function () {

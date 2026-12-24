@@ -2,8 +2,8 @@
 
 namespace App\Jobs\Server;
 
-use App\Enums\Node\NodeStatus;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Models\Server;
 use App\Services\Servers\FirewallPolicyReconciler;
 use App\Services\Servers\FirewallPolicyService;
@@ -41,13 +41,14 @@ class SyncServerFirewallPoliciesJob implements ShouldBeUniqueUntilProcessing, Sh
     {
         $server = Server::query()->with('node')->find($this->serverId);
 
-        if ($server === null) {
+        // A server without a guest gets its policies when it's built.
+        if ($server === null || ! $server->hasGuest()) {
             return;
         }
 
         // Trying would only wait for the timeout. The node is brought up to date
         // when it's back.
-        if ($server->node->currentStatus() === NodeStatus::UNREACHABLE) {
+        if (SkipIfNodeIsDown::isDown($server->node)) {
             $reconciler->serverFailed($server, error: null);
 
             return;

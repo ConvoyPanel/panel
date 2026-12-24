@@ -37,6 +37,7 @@ use Illuminate\Support\Str;
  * @property ?string $external_id
  * @property list<string> $tags What policies can cover it by. Only admins see them.
  * @property list<string> $proxmox_tags The ones of these Convoy put on the guest in Proxmox.
+ * @property bool $proxmox_tags_pending The guest in Proxmox doesn't have the latest tags yet.
  * @property ?CarbonImmutable $suspended_at
  * @property ?bool $is_started_on_unsuspend
  * @property bool $is_suspended_with_owner
@@ -85,6 +86,7 @@ class Server extends Model
         'is_suspended_with_owner' => false,
         'tags' => '[]',
         'proxmox_tags' => '[]',
+        'proxmox_tags_pending' => false,
     ];
 
     public static array $validationRules = [
@@ -145,6 +147,7 @@ class Server extends Model
             'host_keys' => 'array',
             'tags' => 'array',
             'proxmox_tags' => 'array',
+            'proxmox_tags_pending' => 'boolean',
             'host_keys_fetched_at' => 'immutable_datetime',
         ];
     }

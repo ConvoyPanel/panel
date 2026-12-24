@@ -33,7 +33,10 @@ class UpdateRateLimitsCommand extends Command
         Node::all()->reject(SkipIfNodeIsDown::isDown(...))->each(function (Node $node) {
             (new Task($this->output))->render("Node {$node->fqdn}", function () use ($node) {
                 $jobs = $node->servers
+                    // One that waits for its OS gets its limit when it's built.
+                    ->filter(fn (Server $server) => $server->hasGuest())
                     ->map(fn (Server $server) => new SyncServerRateLimitJob($server))
+                    ->values()
                     ->all();
 
                 if ($jobs === []) {

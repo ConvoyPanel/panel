@@ -3,9 +3,9 @@
 namespace App\Services\Servers;
 
 use App\Enums\Audit\AuditEvent;
-use App\Enums\Node\NodeStatus;
 use App\Exceptions\Http\Server\FirewallBusyException;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Models\AuditLog;
 use App\Models\FirewallPolicy;
 use App\Models\FirewallPolicySync;
@@ -57,7 +57,7 @@ class FirewallPolicyReconciler
     {
         $requested = FirewallPolicySync::query()->where('node_id', $node->id);
 
-        if ($node->currentStatus() === NodeStatus::UNREACHABLE || ! $node->proxiesProxmox()) {
+        if (SkipIfNodeIsDown::isDown($node) || ! $node->proxiesProxmox()) {
             $requested->update(['error' => null, 'failed_at' => now()]);
 
             return false;
@@ -121,6 +121,10 @@ class FirewallPolicyReconciler
         }
 
         foreach ($node->servers()->whereNotNull('vmid')->orderBy('id')->get() as $server) {
+            if (! $server->hasGuest()) {
+                continue;
+            }
+
             $server->setRelation('node', $node);
 
             try {
