@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\Anchor\CheckInAnchorsCommand;
 use App\Console\Commands\Anchor\PollAnchorLivenessCommand;
 use App\Console\Commands\Backup\RunDueBackupSchedulesCommand;
 use App\Console\Commands\Maintenance\CheckForUpdatesCommand;
@@ -8,6 +9,8 @@ use App\Console\Commands\Maintenance\PruneDeploymentsCommand;
 use App\Console\Commands\Maintenance\PruneImageUploadsCommand;
 use App\Console\Commands\Maintenance\PruneOrphanedBackupsCommand;
 use App\Console\Commands\Maintenance\PruneUsersCommand;
+use App\Console\Commands\Maintenance\ResumeLostBackupsCommand;
+use App\Console\Commands\Maintenance\UndoLostMigrationsCommand;
 use App\Console\Commands\Node\CatchUpNodesCommand;
 use App\Console\Commands\Node\CheckClusterFirewallsCommand;
 use App\Console\Commands\Node\CheckNodeVersionsCommand;
@@ -49,6 +52,13 @@ Schedule::command(PruneCommand::class, ['--model' => [WebhookDelivery::class]])-
 if (config('deployments.stuck_age') || config('deployments.retention_period')) {
     Schedule::command(PruneDeploymentsCommand::class)->hourly();
 }
+
+// A migration whose job was lost keeps the server's old VM stopped, so this doesn't wait for the
+// hourly command above.
+Schedule::command(UndoLostMigrationsCommand::class)->everyFiveMinutes()->withoutOverlapping(5);
+
+// The same for backups, which go on in Proxmox without their job.
+Schedule::command(ResumeLostBackupsCommand::class)->everyFiveMinutes()->withoutOverlapping(5);
 
 // Client backup schedules and admin backup policies. Every minute because a
 // schedule names a minute; the command only reads rows whose next run has come,
@@ -97,6 +107,10 @@ Schedule::command(CheckNodeVersionsCommand::class)->everyFifteenMinutes()->witho
 // otherwise sit at "Offline" forever. Same reasoning as node polling: the admin
 // list must never probe per row, so a background pass keeps it truthful instead.
 Schedule::command(PollAnchorLivenessCommand::class)->everyMinute()->withoutOverlapping(5);
+
+// An Anchor that no longer calls in may have the panel's old address and nothing there to tell it
+// the new one, so the panel tells it.
+Schedule::command(CheckInAnchorsCommand::class)->everyMinute()->withoutOverlapping(5);
 
 // Port forwards are pushed when they change; this catches a push that failed or
 // a change made without one (an address moved, a server migrated). A node whose

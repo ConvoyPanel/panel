@@ -67,13 +67,16 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property Carbon|null $agent_enrollment_expires_at
  * @property Carbon|null $agent_enrolled_at
  * @property Carbon|null $agent_last_seen_at
+ * @property Carbon|null $agent_last_heartbeat_at When it last called the panel itself.
+ * @property string|null $agent_heartbeat_url The address it called.
  * @property string|null $agent_version
  * @property int|null $agent_protocol_min
  * @property int|null $agent_protocol_max
  * @property array<int, string>|null $agent_capabilities
  * @property array<string, mixed>|null $agent_reported_facts
  * @property string|null $agent_config_revision
- * @property array{revision: string, message: string}|null $agent_config_error
+ * @property array{revision: string, message: string, retrying?: bool}|null $agent_config_error
+ * @property int $agent_settings_resent How often the settings were sent again after a hand edit on the node.
  * @property array{revision: ?string, refused: list<array{bridge: string, reason: string}>, allowed: list<array{bridge: string, address: string}>, error: ?string}|null $agent_guest_networks What the agent says about the blocks it was sent.
  * @property string|null $pve_version
  * @property string|null $pve_update_version The newer Proxmox VE its repositories offer.
@@ -109,6 +112,7 @@ class Node extends Model
         'tags' => '[]',
         // The column defaults, so a node made in this request reads them before a refresh.
         'is_accepting_servers' => true,
+        'agent_settings_resent' => 0,
     ];
 
     public static array $validationRules = [
@@ -162,6 +166,7 @@ class Node extends Model
             'agent_enrollment_expires_at' => 'datetime',
             'agent_enrolled_at' => 'datetime',
             'agent_last_seen_at' => 'datetime',
+            'agent_last_heartbeat_at' => 'datetime',
             'agent_protocol_min' => 'integer',
             'agent_protocol_max' => 'integer',
             'agent_capabilities' => 'array',
@@ -180,6 +185,7 @@ class Node extends Model
             'last_seen_at' => 'datetime',
             'status_checked_at' => 'datetime',
             'consecutive_failures' => 'integer',
+            'agent_settings_resent' => 'integer',
             'has_quorum' => 'boolean',
             'pve_updates_count' => 'integer',
             'pending_tls_ca_at' => 'datetime',
@@ -454,6 +460,17 @@ class Node extends Model
         return $this->agent_config_error;
     }
 
+    /** @param  array{revision: string, message: string, retrying?: bool}  $error */
+    public function recordAnchorConfigError(array $error): void
+    {
+        $this->update(['agent_config_error' => $error]);
+    }
+
+    protected function anchorSettingsResent(): int
+    {
+        return $this->agent_settings_resent;
+    }
+
     /** `fqdn` as it goes in a URL: an IPv6 literal needs its brackets. */
     public function urlHost(): string
     {
@@ -482,6 +499,10 @@ class Node extends Model
         // read as a healthy node.
         $this->update([
             'agent_last_seen_at' => now(),
+            ...(array_key_exists('heartbeat_url', $payload) ? [
+                'agent_last_heartbeat_at' => now(),
+                'agent_heartbeat_url' => $payload['heartbeat_url'],
+            ] : []),
             'agent_version' => $payload['version'],
             'agent_protocol_min' => $payload['protocol_min'],
             'agent_protocol_max' => $payload['protocol_max'],

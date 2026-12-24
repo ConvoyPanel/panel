@@ -16,6 +16,7 @@ import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconArrowRight,
+    IconDisc,
     IconExclamationCircle,
     IconServer2,
 } from '@tabler/icons-react'
@@ -211,14 +212,20 @@ const MigrateServerModal = ({ server }: Props) => {
             .filter((id, index, ids) => ids.indexOf(id) !== index)
     )
 
-    // Only a reallocation has addresses to resolve, and resolving them costs a
-    // second preflight call to the node. A preserving pick already knows
-    // everything it needs from the plan.
+    // Only a reallocation has addresses to resolve, and only a copy by Anchor
+    // needs room on the nodes' system disks. Finding out costs more calls to
+    // the nodes, and any other pick has everything it needs in the plan.
+    const needsPreview =
+        candidate !== undefined &&
+        (reallocates ||
+            (candidate.transport === 'anchor' &&
+                candidate.disposition !== 'blocked'))
     const { data: preview, isFetching: previewing } = useMigrationPreview(
-        open && reallocates ? server.uuid : null,
-        reallocates ? candidate.nodeId : null,
-        reallocates ? candidate.transport : null
+        open && needsPreview ? server.uuid : null,
+        needsPreview ? candidate.nodeId : null,
+        needsPreview ? candidate.transport : null
     )
+    const space = needsPreview && !previewing ? preview?.space : null
 
     // Every pick is a different set of addresses, so the acknowledgement it
     // covers is gone the moment the destination changes.
@@ -233,7 +240,9 @@ const MigrateServerModal = ({ server }: Props) => {
         candidate !== undefined &&
         candidate.disposition !== 'blocked' &&
         !short &&
-        (!reallocates || (acknowledged && !previewing))
+        !space?.refusal &&
+        (!needsPreview || !previewing) &&
+        (!reallocates || acknowledged)
 
     const [state, submit] = useAsyncFunction(async () => {
         if (candidate === undefined) return
@@ -347,6 +356,33 @@ const MigrateServerModal = ({ server }: Props) => {
                         </RadioGroup>
                     )}
 
+                    {candidate &&
+                        candidate.disposition !== 'blocked' &&
+                        plan?.transportsEjectingMedia.includes(
+                            candidate.transport
+                        ) && (
+                            <Alert>
+                                <IconDisc className={'size-4'} />
+                                <AlertDescription>
+                                    <Trans>
+                                        The mounted ISO is ejected before the
+                                        move. It stays in the library, so it can
+                                        be mounted again afterwards.
+                                    </Trans>
+                                </AlertDescription>
+                            </Alert>
+                        )}
+
+                    {(space?.refusal || space?.warning) && (
+                        <Alert
+                            variant={space.refusal ? 'destructive' : 'warning'}
+                        >
+                            <AlertDescription>
+                                {space.refusal ?? space.warning}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
                     {reallocates && previewing && (
                         <Skeleton className={'h-24 w-full'} />
                     )}
@@ -433,7 +469,7 @@ const MigrateServerModal = ({ server }: Props) => {
                     />
                     <Button
                         disabled={!ready || state.loading}
-                        loading={state.loading}
+                        loading={state.loading || (needsPreview && previewing)}
                         onClick={() => submit()}
                     >
                         <Trans>Migrate</Trans>

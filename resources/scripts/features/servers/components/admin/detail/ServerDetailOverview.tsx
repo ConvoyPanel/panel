@@ -4,6 +4,7 @@ import DeploymentFailureNotice from '@/features/servers/components/admin/detail/
 import DeploymentProgressCard, {
     isDeploying,
 } from '@/features/servers/components/admin/detail/DeploymentProgressCard.tsx'
+import GuestMissingNotice from '@/features/servers/components/admin/detail/GuestMissingNotice.tsx'
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
 import ServerFlagAlert from '@/features/servers/components/admin/detail/ServerFlagAlert.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
@@ -176,6 +177,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 />
             )}
 
+            {server?.isGuestMissing && <GuestMissingNotice server={server} />}
             {server && <DeploymentFailureNotice server={server} />}
             {server?.lifecycle === ServerLifecycle.DeferredOsSelection && (
                 <AwaitingOSNotice server={server} />
@@ -203,7 +205,8 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 <SpecificationsCard
                     rows={server && specifications(server)}
                     notice={
-                        server?.flagReason && (
+                        server?.flagReason &&
+                        !server.isGuestMissing && (
                             <CardContent>
                                 <ServerFlagAlert server={server} />
                             </CardContent>

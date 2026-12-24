@@ -78,8 +78,10 @@ Route::prefix('/nodes')->group(function () {
     Route::prefix('/{node}')->group(function () {
         Route::get('/', [Admin\Nodes\NodeController::class, 'show']);
         Route::get('/status', Admin\Nodes\NodeStatusController::class);
+        Route::get('/guests', Admin\Nodes\NodeGuestController::class);
         Route::get('/connectivity', [Admin\Nodes\NodeConnectivityController::class, 'show']);
         Route::patch('/connectivity', [Admin\Nodes\NodeConnectivityController::class, 'update']);
+        Route::post('/connectivity/retry', [Admin\Nodes\NodeConnectivityController::class, 'retry']);
         // The VMID range is the node's scope's: on a clustered node, the whole cluster's.
         Route::get('/vmids', [Admin\Nodes\NodeVmidController::class, 'show']);
         Route::put('/vmids', [Admin\Nodes\NodeVmidController::class, 'update']);
@@ -304,6 +306,7 @@ Route::prefix('/servers')->group(function () {
                 Route::get('/{destination}', [Admin\ServerMigrationController::class, 'show'])
                     ->whereNumber('destination');
                 Route::post('/', [Admin\ServerMigrationController::class, 'store']);
+                Route::delete('/', [Admin\ServerMigrationController::class, 'cancel']);
                 Route::delete('/failure', [Admin\ServerMigrationController::class, 'dismissFailure']);
             });
 

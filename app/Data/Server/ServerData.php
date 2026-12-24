@@ -79,6 +79,8 @@ class ServerData extends Data
          * From the poller's record, like `$powerState`; "not checked lately" is false.
          */
         public bool $isNodeUnreachable,
+        /** Whether the node answers but doesn't have the server's VM. Nothing works until it's restored. */
+        public bool $isGuestMissing,
         public int $cpu,
         public int $memory,
         public int $disk,
@@ -150,6 +152,7 @@ class ServerData extends Data
             flagProperties: self::viewerIsStaff() ? $server->flag_properties : null,
             powerState: app(GuestStateCache::class)->stateFor($server),
             isNodeUnreachable: $server->node->currentStatus() === NodeStatus::UNREACHABLE,
+            isGuestMissing: $server->flag_reason === ServerFlagReason::GUEST_MISSING,
             cpu: $server->cpu,
             memory: (int) $server->memory,
             disk: (int) $server->disk,

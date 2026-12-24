@@ -9,6 +9,7 @@ use App\Services\Api\JWTService;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Str;
@@ -30,7 +31,10 @@ use Throwable;
  */
 class AnchorMigrationClient
 {
-    public function __construct(private JWTService $jwt) {}
+    public function __construct(
+        private JWTService $jwt,
+        private AgentAddressCheckService $addresses,
+    ) {}
 
     /**
      * Ask the source to dump a guest. Returns the job to poll.
@@ -140,6 +144,23 @@ class AnchorMigrationClient
         );
     }
 
+    /**
+     * Bytes free where the node keeps archives it exports (`exports`) or
+     * downloads (`downloads`). Null when its Anchor can't say.
+     *
+     * @throws AnchorRequestException
+     */
+    public function freeSpace(Node $node, string $folder): ?int
+    {
+        if (! $node->anchorCan(AnchorMigrationProtocol::SPACE_CAPABILITY)) {
+            return null;
+        }
+
+        $free = $this->send($node, 'get', AnchorMigrationProtocol::SPACE, ['action' => 'space'])->json("{$folder}.free");
+
+        return is_numeric($free) ? (int) $free : null;
+    }
+
     /** Delete one finished archive on the node that produced it. */
     public function discard(Node $source, string $artifact): void
     {
@@ -176,6 +197,35 @@ class AnchorMigrationClient
 
         return AnchorMigrationProtocol::url($base, AnchorMigrationProtocol::FETCH, ['artifact' => $artifact])
             .'?token='.urlencode($token);
+    }
+
+    /**
+     * What the destination has to trust to download from `$source`: its
+     * cluster's CA, or null for a certificate from a public one. Asked of the
+     * source's agent, because Proxmox can have been given another certificate
+     * since the node was enrolled, and the destination trusts only what it's
+     * told to. One that takes either certificate gets the CA in any case, so
+     * a source that changes its certificate during the move doesn't end it.
+     *
+     * @throws AnchorRequestException when the source doesn't answer, or with a certificate that neither covers
+     */
+    public function downloadCa(Node $source, Node $destination): ?string
+    {
+        $ca = $source->agentUrlIsDerived() && filled($source->tls_ca) ? $source->tls_ca : null;
+
+        if ($ca === null) {
+            return null;
+        }
+
+        $check = $this->addresses->find([$source->fqdn], $ca);
+
+        if ($check->reached()) {
+            return $destination->anchorCan(AnchorMigrationProtocol::INSTALL_PUBLIC_CERTIFICATE_CAPABILITY) ? $ca : $check->ca;
+        }
+
+        $reason = $check->attempts[0]->describe();
+
+        throw new AnchorRequestException($reason, previous: new ConnectionException($reason));
     }
 
     /**

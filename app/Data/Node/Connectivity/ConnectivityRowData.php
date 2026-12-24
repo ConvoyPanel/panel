@@ -19,5 +19,11 @@ class ConnectivityRowData extends Data
         public ?string $detail,
         /** Whether the path is encrypted without the certificate being checked. */
         public bool $unverified = false,
+        /** Whether the agent can be asked to try this path again. */
+        public bool $canRetry = false,
+        /** Why the agent's last attempt failed, as it put it. */
+        public ?string $reason = null,
+        /** What to run on the node when it can't get back by itself. */
+        public ?string $command = null,
     ) {}
 }

@@ -1,5 +1,6 @@
 import { useUser } from '@/features/auth/api.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
+import GuestMissingNotice from '@/features/servers/components/client/Status/GuestMissingNotice.tsx'
 import NodeUnreachableNotice from '@/features/servers/components/client/Status/NodeUnreachableNotice.tsx'
 import {
     preloadServer,
@@ -302,7 +303,13 @@ const ServerLayout = () => {
                     />
                 ) : (
                     <>
-                        {server?.isNodeUnreachable && <NodeUnreachableNotice />}
+                        {server?.isGuestMissing ? (
+                            <GuestMissingNotice />
+                        ) : (
+                            server?.isNodeUnreachable && (
+                                <NodeUnreachableNotice />
+                            )
+                        )}
                         <Outlet />
                     </>
                 )}

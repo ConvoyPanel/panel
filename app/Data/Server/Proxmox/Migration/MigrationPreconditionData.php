@@ -78,6 +78,21 @@ class MigrationPreconditionData extends Data
     }
 
     /**
+     * The volumes of CD drives that only this node has, the cloud-init drive
+     * among them.
+     *
+     * @return list<string>
+     */
+    public function localMedia(): array
+    {
+        return collect($this->localDisks)
+            ->filter(fn (LocalDiskData $disk) => $disk->isCdrom)
+            ->map(fn (LocalDiskData $disk) => $disk->volumeId)
+            ->values()
+            ->all();
+    }
+
+    /**
      * @return Collection<int, string>
      */
     public function allowed(): Collection

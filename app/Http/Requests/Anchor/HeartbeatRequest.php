@@ -28,6 +28,8 @@ class HeartbeatRequest extends FormRequest
             'config.error' => ['nullable', 'array'],
             'config.error.revision' => ['required_with:config.error', 'string', 'max:64'],
             'config.error.message' => ['required_with:config.error', 'string', 'max:2000'],
+            // It tries them again by itself. Otherwise they are refused for good.
+            'config.error.retrying' => ['sometimes', 'boolean'],
             // Sent by agents that were told to keep guests off the node.
             'guest_networks' => ['sometimes', 'nullable', 'array'],
             'guest_networks.revision' => ['nullable', 'string', 'max:64'],

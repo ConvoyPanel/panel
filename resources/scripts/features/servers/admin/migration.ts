@@ -22,6 +22,8 @@ const previewRoute =
     ServerMigrationController.show[
         '/api/admin/servers/{server}/migration/{destination}'
     ]
+const cancelRoute =
+    ServerMigrationController.cancel['/api/admin/servers/{server}/migration']
 const dismissFailureRoute =
     ServerMigrationController.dismissFailure[
         '/api/admin/servers/{server}/migration/failure'
@@ -46,6 +48,9 @@ const unwrap = <T>(value: unknown): T[] => {
 const toPlan = (raw: any): MigrationPlan => ({
     ...raw,
     localResources: unwrap<string>(raw.localResources),
+    transportsEjectingMedia: unwrap<MigrationTransport>(
+        raw.transportsEjectingMedia
+    ),
     candidates: unwrap<MigrationCandidate>(raw.candidates),
 })
 
@@ -132,6 +137,14 @@ export const migrateServer = async (
         },
     })
 }
+
+/** Undoes a running migration. The server's page follows its progress. */
+export const useCancelMigration = () =>
+    useMutation({
+        mutationFn: (uuid: string) => apiFetch(cancelRoute(uuid)),
+        onSettled: () =>
+            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+    })
 
 /** Takes a server out of the failed ones once an admin has seen why it didn't move. */
 export const useDismissMigrationFailure = () =>

@@ -9,8 +9,10 @@ use App\Enums\Server\MigrationDisposition;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\Address;
 use App\Models\DeploymentStep;
+use App\Models\FirewallPolicy;
 use App\Models\Node;
 use App\Models\SystemActor;
 use App\Services\Provisioners\ProvisioningService;
@@ -59,7 +61,7 @@ class CommitServerMigrationJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(
@@ -184,6 +186,12 @@ class CommitServerMigrationJob implements ShouldQueue
         }
 
         $forwards->relocate($server, $previous);
+
+        // The guest arrives with the policy groups of the node it left, which
+        // the new one may not have. Without any policy there is nothing to swap.
+        if (FirewallPolicy::query()->exists()) {
+            SyncServerFirewallPoliciesJob::dispatch($server->id);
+        }
 
         if ($this->disposition === MigrationDisposition::Reallocate) {
             $network->syncSettings($server);

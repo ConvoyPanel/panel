@@ -1,11 +1,16 @@
 <?php
 
+use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\DeploymentType;
+use App\Exceptions\Proxmox\NextVMIDRetrievalException;
 use App\Exceptions\Service\Server\Allocation\NoUniqueVmidException;
 use App\Models\Cluster;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerMigrationTransfer;
 use App\Models\VmidScope;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
+use App\Services\Proxmox\Node\ProxmoxAllocationClient;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\VmidAllocator;
 use Illuminate\Database\QueryException;
@@ -253,4 +258,50 @@ it('finds a guest in the cluster by VMID, with its lock', function () {
     expect($client->getGuestIds())->toBe([100, 101])
         ->and($client->getGuest(101))->toMatchArray(['name' => 'ct', 'lock' => 'create'])
         ->and($client->getGuest(102))->toBeNull();
+});
+
+it('tells a VMID that is taken from a node that failed, whatever Proxmox calls it', function (array $body, int $status, ?bool $available) {
+    Http::fake(['*/cluster/nextid*' => Http::response($body, $status)]);
+    $client = app(ProxmoxAllocationClient::class)->setNode(Node::factory()->create());
+
+    if ($available === null) {
+        expect(fn () => $client->isVMIDAvailable(128))->toThrow(NextVMIDRetrievalException::class);
+    } else {
+        expect($client->isVMIDAvailable(128))->toBe($available);
+    }
+})->with([
+    'up to Proxmox VE 9.2' => [['errors' => ['vmid' => 'VM 128 already exists']], 400, false],
+    'from Proxmox VE 9.3' => [['errors' => ['vmid' => 'guest ID 128 is already in use']], 400, false],
+    'free' => [['data' => 128], 200, true],
+    'a failure' => [['message' => 'cluster not ready - no quorum?'], 500, null],
+]);
+
+it('counts the VMID of a migration under way as taken, until it ends', function () {
+    fakeVmids(125, [125]);
+    $node = Node::factory()->create();
+    $source = Node::factory()->create();
+    $server = Server::factory()->create(['node_id' => $source->id, 'vmid' => 126]);
+    $deployment = $server->deployments()->create([
+        'type' => DeploymentType::MIGRATE,
+        'status' => DeploymentStatus::RUNNING,
+        'should_start_on_completion' => false,
+        'requested_at' => now(),
+    ]);
+    ServerMigrationTransfer::create([
+        'deployment_id' => $deployment->id,
+        'server_id' => $server->id,
+        'source_node_id' => $source->id,
+        'destination_node_id' => $node->id,
+        'source_vmid' => 126,
+        'destination_vmid' => 126,
+        'destination_storage' => 'local-lvm',
+        'was_running' => true,
+    ]);
+
+    expect(vmids()->allocate($node))->toBe(127)
+        ->and(fn () => vmids()->claim($node, 126))->toThrow(NoUniqueVmidException::class);
+
+    $deployment->forceFill(['status' => DeploymentStatus::FAILED])->save();
+
+    expect(vmids()->claim($node, 126))->toBe(126);
 });

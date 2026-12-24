@@ -8,6 +8,7 @@ use App\Enums\Server\DeploymentType;
 use App\Models\Deployment;
 use App\Models\SystemActor;
 use App\Models\User;
+use App\Services\Servers\MigrationCancellationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\LoadRelation;
@@ -30,6 +31,10 @@ class DeploymentData extends Data
         public bool $shouldStartOnCompletion,
         public CarbonImmutable $requestedAt,
         public ?CarbonImmutable $completedAt,
+        /** Whether an admin can still cancel it. Only a migration can be, until it deletes the old VM. */
+        public bool $isCancelable,
+        /** It was canceled, and is being undone. */
+        public bool $isCanceling,
         #[LoadRelation]
         public Lazy|ImageDefinitionData|null $image,
         #[LoadRelation]
@@ -53,6 +58,8 @@ class DeploymentData extends Data
             completedAt: $deployment->completed_at
                 ? CarbonImmutable::parse($deployment->completed_at)
                 : null,
+            isCancelable: ! $deployment->isCancelRequested() && app(MigrationCancellationService::class)->isCancelable($deployment),
+            isCanceling: $deployment->isCancelRequested() && ! $deployment->status->isTerminal(),
             image: Lazy::whenLoaded(
                 'imageDefinition',
                 $deployment,

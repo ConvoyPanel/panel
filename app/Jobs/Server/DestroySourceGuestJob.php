@@ -2,16 +2,24 @@
 
 namespace App\Jobs\Server;
 
+use App\Enums\Server\PowerState;
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
 use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
+use App\Services\Proxmox\ProxmoxTaskWatcher;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\ServerBuildService;
+use App\Support\Jobs\TransientFailure;
 use App\Traits\HandlesProxmoxErrors;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\Attributes\WithoutRelations;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\SkipIfBatchCancelled;
@@ -58,6 +66,9 @@ class DestroySourceGuestJob implements ShouldQueue
      */
     public const CONFIRM_MINUTES = 10;
 
+    /** The same, once Proxmox has answered with a refusal that won't pass on its own. */
+    public const REFUSED_MINUTES = 1;
+
     /**
      * Well past the confirmation window, so this job decides when to stop
      * waiting rather than the queue failing it.
@@ -69,7 +80,7 @@ class DestroySourceGuestJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled];
+        return [new SkipIfBatchCancelled, new StopWithMigration];
     }
 
     public function __construct(
@@ -78,8 +89,12 @@ class DestroySourceGuestJob implements ShouldQueue
         public int $transferId,
     ) {}
 
-    public function handle(ServerBuildService $service): void
-    {
+    public function handle(
+        ServerBuildService $service,
+        ProxmoxServerClient $client,
+        ProxmoxTaskWatcher $tasks,
+        GuestIdentityService $identity,
+    ): void {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
 
         if (! $transfer->isVerified()) {
@@ -94,15 +109,78 @@ class DestroySourceGuestJob implements ShouldQueue
             return;
         }
 
-        // Written before the request, never after it: a request that times
-        // out may still have arrived, and from this moment on the rollback
-        // leaves the destination alone.
+        $server = $this->step->deployment->server;
+
         if ($transfer->source_destroy_requested_at === null) {
+            // Started by hand, or by HA, since the copy was made: it has
+            // writes the copy doesn't, so the copy is the one to give up.
+            if ($this->isRunning($client, $server) === true
+                && $identity->identify($server) === VmidOwner::THIS_SERVER) {
+                $this->fail(new RuntimeException(sprintf(
+                    'The VM was started on %s while it was being moved, so its copy is out of date.',
+                    $transfer->sourceNode->name,
+                )));
+
+                return;
+            }
+
+            // Written before the request, never after it: a request that times
+            // out may still have arrived, and from this moment on the rollback
+            // leaves the destination alone.
             $transfer->forceFill(['source_destroy_requested_at' => now()])->save();
         }
 
-        $server = $this->step->deployment->server;
         $failure = null;
+
+        try {
+            if ($this->remove($service, $tasks, $identity, $server)) {
+                $this->commit($transfer);
+
+                return;
+            }
+        } catch (Throwable $e) {
+            // The agent gone, the connection dropped, anything else: all of
+            // it is waited out the same way, because failing here is what
+            // rolled the migration back.
+            $failure = $e;
+        }
+
+        $patience = $failure !== null && $this->isFinal($failure) ? self::REFUSED_MINUTES : self::CONFIRM_MINUTES;
+
+        if ($transfer->source_destroy_requested_at->lte(now()->subMinutes($patience))) {
+            $this->finishWithoutConfirmation($transfer, $server, $failure, $this->isRunning($client, $server) === true);
+
+            return;
+        }
+
+        $this->release($failure === null ? 3 : 15);
+    }
+
+    /**
+     * Whether the source guest is gone. False while its delete runs, and an
+     * exception when something is in the way.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function remove(
+        ServerBuildService $service,
+        ProxmoxTaskWatcher $tasks,
+        GuestIdentityService $identity,
+        Server $server,
+    ): bool {
+        if ($this->step->task_upid === null) {
+            $owner = $identity->identify($server);
+
+            // Deleted by hand, and its number may be someone else's by now.
+            if ($owner === VmidOwner::NO_GUEST || $owner === VmidOwner::ANOTHER_GUEST) {
+                return true;
+            }
+
+            if ($owner === VmidOwner::UNKNOWN) {
+                throw new RuntimeException("Convoy can't tell whether the VM there is this server's");
+            }
+        }
 
         try {
             // Leftover disks are kept here. Nodes outside one cluster can be
@@ -114,34 +192,53 @@ class DestroySourceGuestJob implements ShouldQueue
             $this->step->kickOnce(fn () => $service->delete($server));
 
             if ($service->isVmDeleted($server)) {
-                $this->commit($transfer);
-
-                return;
+                return true;
             }
         } catch (RequestException $e) {
-            if ($this->isNonexistentVMError($e)) {
-                $this->logSwallowedNonexistentVM($server, 'destroy-source');
-
-                $this->commit($transfer);
-
-                return;
+            if (! $this->isNonexistentVMError($e)) {
+                throw $e;
             }
 
-            $failure = $e;
-        } catch (Throwable $e) {
-            // The agent gone, the connection dropped, anything else: all of
-            // it is waited out the same way, because failing here is what
-            // rolled the migration back.
-            $failure = $e;
+            $this->logSwallowedNonexistentVM($server, 'destroy-source');
+
+            return true;
         }
 
-        if ($transfer->source_destroy_requested_at->lte(now()->subMinutes(self::CONFIRM_MINUTES))) {
-            $this->finishWithoutConfirmation($transfer, $server, $failure);
+        $upid = $this->step->task_upid;
+        $task = $upid === null ? null : $tasks->finished($server->node, $upid);
+        $reason = $task === null ? null : $tasks->failureReason($task);
 
-            return;
+        if ($reason !== null) {
+            // A node that restarted has lost the task ("unexpected status"),
+            // and a busy disk or an offline storage fails it. Forgotten, so
+            // the next attempt sends another.
+            $this->step->update(['task_upid' => null]);
+
+            throw new RuntimeException($reason);
         }
 
-        $this->release($failure === null ? 3 : 15);
+        return false;
+    }
+
+    /** Null when the node can't say. */
+    private function isRunning(ProxmoxServerClient $client, Server $server): ?bool
+    {
+        try {
+            return $client->setServer($server)->getState()->powerState !== PowerState::STOPPED;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether Proxmox said no, rather than not yet. The guest is down while
+     * this waits, and its copy is ready. A source that is running isn't final:
+     * going on would leave two servers with one address.
+     */
+    private function isFinal(Throwable $failure): bool
+    {
+        return ! TransientFailure::is($failure)
+            && preg_match('/is running|unexpected status|interrupted by signal/i', $failure->getMessage()) !== 1;
     }
 
     /**
@@ -162,7 +259,7 @@ class DestroySourceGuestJob implements ShouldQueue
      * and the flag keeps it in front of an admin until the source node
      * answers without that VMID.
      */
-    private function finishWithoutConfirmation(ServerMigrationTransfer $transfer, Server $server, ?Throwable $failure): void
+    private function finishWithoutConfirmation(ServerMigrationTransfer $transfer, Server $server, ?Throwable $failure, bool $isRunning): void
     {
         $node = $transfer->sourceNode->name;
 
@@ -174,13 +271,10 @@ class DestroySourceGuestJob implements ShouldQueue
             'error' => $failure?->getMessage(),
         ]);
 
-        $this->step->markFailed(new RuntimeException(sprintf(
-            "Couldn't confirm that %s deleted VMID %d. If it's still on %s, delete it there.",
-            $node,
-            $transfer->source_vmid,
-            $node,
-        )));
+        $this->step->markFailed(new RuntimeException($failure !== null && $this->isFinal($failure)
+            ? sprintf("%s didn't delete VMID %d: %s. Delete it there.", $node, $transfer->source_vmid, rtrim($failure->getMessage(), ". \n"))
+            : sprintf("Couldn't confirm that %s deleted VMID %d. If it's still on %s, delete it there.", $node, $transfer->source_vmid, $node)));
 
-        $transfer->flagSourceForReview();
+        $transfer->flagSourceForReview($isRunning);
     }
 }

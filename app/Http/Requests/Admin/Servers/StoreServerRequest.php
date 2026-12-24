@@ -32,6 +32,7 @@ use App\Rules\WindowsPassword;
 use App\Services\Addresses\AddressAvailabilityService;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Images\OsProfiles;
+use App\Services\Nodes\UnmanagedGuestService;
 use App\Services\Servers\ServerPlacementResolver;
 use App\Support\NodeTags;
 use App\Support\Provisioners\ProvisionerFieldRules;
@@ -53,6 +54,7 @@ class StoreServerRequest extends BaseApiRequest
     public function rules(
         AddressAvailabilityService $addressAvailabilityService,
         AddressReachabilityService $reachability,
+        UnmanagedGuestService $unmanagedGuests,
     ): array {
         $rules = Server::getRules();
 
@@ -144,7 +146,7 @@ class StoreServerRequest extends BaseApiRequest
             'limits.addresses' => 'sometimes|array',
             'limits.addresses.*' => [
                 'integer',
-                function ($attribute, $value, $fail) use ($reachability) {
+                function ($attribute, $value, $fail) use ($reachability, $unmanagedGuests) {
                     $address = Address::with('addressBlock')->find($value);
 
                     if (! $address) {
@@ -159,6 +161,8 @@ class StoreServerRequest extends BaseApiRequest
                         // Assigning skips anything that isn't free, so the
                         // server would be created without it.
                         $fail(__(':ip is reserved.', ['ip' => $address->ip]));
+                    } elseif (($guest = $unmanagedGuests->userOf($address)) !== null) {
+                        $fail($guest->addressRefusal($address));
                     }
 
                     $networkInterfaceId = (int) $this->input('limits.network_interface_id');

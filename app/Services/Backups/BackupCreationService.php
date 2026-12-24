@@ -60,6 +60,8 @@ class BackupCreationService
                 $storage->name,
             );
 
+            $backup->update(['task_upid' => $upid]);
+
             MonitorBackupJob::dispatch($backup, $upid)->afterCommit();
 
             return $backup;

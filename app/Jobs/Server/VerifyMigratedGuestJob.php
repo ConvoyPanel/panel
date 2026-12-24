@@ -2,11 +2,15 @@
 
 namespace App\Jobs\Server;
 
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
+use App\Services\Servers\GuestIdentityService;
+use App\Services\Servers\MigrationOnbootService;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -48,7 +52,7 @@ class VerifyMigratedGuestJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(minutes: 10)];
     }
 
     /** PVE's own disk keys. `efidisk`/`tpmstate` are state, not data, but a
@@ -65,11 +69,11 @@ class VerifyMigratedGuestJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ProxmoxMigrationClient $client): void
+    public function handle(ProxmoxMigrationClient $client, MigrationOnbootService $onboot, GuestIdentityService $identity): void
     {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
 
-        $this->step->run(function () use ($client, $transfer) {
+        $this->step->run(function () use ($client, $onboot, $identity, $transfer) {
             $destination = $client->getGuestConfig($transfer->destinationNode, $transfer->destination_vmid);
 
             if ($destination === []) {
@@ -77,6 +81,14 @@ class VerifyMigratedGuestJob implements ShouldQueue
                     '%s reports no guest at VMID %d after the restore.',
                     $transfer->destinationNode->name,
                     $transfer->destination_vmid,
+                ));
+            }
+
+            if ($identity->compare($transfer->server, $destination) === VmidOwner::ANOTHER_GUEST) {
+                throw new RuntimeException(sprintf(
+                    'The guest at VMID %d on %s belongs to another VM.',
+                    $transfer->destination_vmid,
+                    $transfer->destinationNode->name,
                 ));
             }
 
@@ -111,6 +123,8 @@ class VerifyMigratedGuestJob implements ShouldQueue
                     $transfer->destinationNode->name,
                 ));
             }
+
+            $onboot->giveToCopy($transfer);
 
             $transfer->forceFill(['verified_at' => now()])->save();
         });

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Anchor;
 
 use App\Enums\Anchor\AnchorMode;
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Node\ConnectionErrorCode;
 use App\Facades\Audit;
 use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Requests\Anchor\ConsumeEnrollmentRequest;
@@ -135,7 +136,9 @@ class EnrollmentController
      */
     private function rotate(string $token, ?string $ca, array $report): array
     {
-        $installation = DB::transaction(function () use ($token, $ca, $report) {
+        $replacedCa = null;
+
+        $installation = DB::transaction(function () use ($token, $ca, $report, &$replacedCa) {
             $hash = hash('sha256', $token);
 
             $node = Node::where('agent_enrollment_token_hash', $hash)->lockForUpdate()->first();
@@ -202,6 +205,7 @@ class EnrollmentController
              * its agent and always verify.
              */
             if ($node !== null && $ca !== null && ($node->tls_ca !== null || ! $node->should_verify_tls)) {
+                $replacedCa = $node->tls_ca === $ca ? null : $node->tls_ca;
                 $node->update(['tls_ca' => $ca, 'pending_tls_ca' => null, 'pending_tls_ca_at' => null]);
             }
 
@@ -224,7 +228,17 @@ class EnrollmentController
             return [$installation, $check];
         }
 
-        return [$installation, $this->addressCheck->check($installation)];
+        $check = $this->addressCheck->check($installation);
+
+        // A node that joined a cluster has a new certificate, but the agent
+        // running there serves the old one until this enrollment restarts it.
+        if ($replacedCa !== null && $check->failureCode() === ConnectionErrorCode::TLS_ERROR) {
+            $before = $this->addressCheck->check((clone $installation)->forceFill(['tls_ca' => $replacedCa]));
+
+            return [$installation, $before->reached() ? $before : $check];
+        }
+
+        return [$installation, $check];
     }
 
     /**

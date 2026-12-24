@@ -17,6 +17,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\Servers\MigrateServerRequest;
 use App\Models\Node;
 use App\Models\Server;
+use App\Services\Servers\MigrationCancellationService;
 use App\Services\Servers\ServerMigrationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -36,6 +37,7 @@ class ServerMigrationController
     public function __construct(
         private ServerMigrationService $migration,
         private MigrateServerAction $action,
+        private MigrationCancellationService $cancellation,
     ) {}
 
     /** Every other node, with the verdict for sending this server to it, per transport. */
@@ -92,6 +94,23 @@ class ServerMigrationController
         );
 
         return DeploymentData::from($deployment->load('steps'))->include('steps');
+    }
+
+    /**
+     * Undo a running migration. The server goes back to where it was, which
+     * takes the jobs a moment.
+     */
+    public function cancel(Server $server): Response
+    {
+        $this->cancellation->cancel($server);
+
+        Audit::record(
+            AuditEvent::ADMIN_SERVER_MIGRATION_CANCELED,
+            subject: $server,
+            properties: ['node' => $server->node->name],
+        );
+
+        return response()->noContent();
     }
 
     /**

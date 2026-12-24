@@ -6,9 +6,12 @@ use App\Data\Anchor\AnchorJobData;
 use App\Enums\Anchor\AnchorJobStatus;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
+use App\Services\Servers\MediaEjectService;
+use App\Services\Servers\MigrationOnbootService;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,8 +35,10 @@ use function now;
  * cutover. That is the downtime this transport buys correctness with, and it
  * is why the mode is fixed in the protocol rather than offered as an option.
  *
- * Nothing about the source guest is changed here. The archive is a copy, and
- * the guest it was taken from is what a rollback restarts.
+ * Two things about the source guest change here: `onboot` is off until the
+ * migration is over ({@see MigrationOnbootService}), and a mounted ISO is
+ * ejected. The archive is a copy, and the guest it was taken from is what a
+ * rollback restarts.
  */
 class ExportGuestJob implements ShouldQueue
 {
@@ -47,7 +52,7 @@ class ExportGuestJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(
@@ -59,7 +64,7 @@ class ExportGuestJob implements ShouldQueue
     /**
      * @throws AnchorRequestException
      */
-    public function handle(AnchorMigrationClient $anchor): void
+    public function handle(AnchorMigrationClient $anchor, MigrationOnbootService $onboot, MediaEjectService $media): void
     {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
         $source = $transfer->sourceNode;
@@ -68,7 +73,13 @@ class ExportGuestJob implements ShouldQueue
         // for the cluster transport: on every run after the first it is
         // already set, so the export is issued once however many times this
         // job is retried or released.
-        $this->step->kickOnce(function () use ($anchor, $transfer, $source) {
+        $this->step->kickOnce(function () use ($anchor, $onboot, $media, $transfer, $source) {
+            $onboot->hold($transfer);
+
+            // The ISO isn't in the archive, and a guest whose drive names a
+            // file the new node doesn't have can't start there.
+            $media->eject($transfer->server);
+
             // Addressed to the node that holds the guest, and only ever that
             // one: the agent refuses to dump a VMID that is not in its own
             // `qemu-server` directory, so pointing this at a cluster peer
@@ -94,8 +105,12 @@ class ExportGuestJob implements ShouldQueue
         } catch (AnchorRequestException $exception) {
             // Anchor keeps its jobs in memory, so one that restarted has lost
             // this export. The guest is untouched and can be dumped again.
-            if ($exception->status !== 404 || $transfer->export_attempts >= ServerMigrationTransfer::MAX_EXPORT_ATTEMPTS) {
+            if ($exception->status !== 404) {
                 throw $exception;
+            }
+
+            if ($transfer->export_attempts >= ServerMigrationTransfer::MAX_EXPORT_ATTEMPTS) {
+                throw new RuntimeException(sprintf('Anchor on %s was restarted while it exported the guest.', $source->name));
             }
 
             $this->step->update(['task_upid' => null]);

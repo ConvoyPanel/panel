@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\ServerFlagReason;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -28,7 +30,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?string $sha256
  * @property ?int $size
  * @property int $export_attempts
+ * @property int $install_attempts
  * @property bool $was_running
+ * @property bool $holds_onboot
  * @property ?CarbonImmutable $verified_at
  * @property ?CarbonImmutable $source_destroy_requested_at
  * @property ?CarbonImmutable $source_destroyed_at
@@ -57,6 +61,7 @@ class ServerMigrationTransfer extends Model
         'size' => 'nullable|integer|min:0',
         'export_attempts' => 'sometimes|integer|min:0',
         'was_running' => 'sometimes|boolean',
+        'holds_onboot' => 'sometimes|boolean',
         'verified_at' => 'nullable|date',
         'source_destroy_requested_at' => 'nullable|date',
         'source_destroyed_at' => 'nullable|date',
@@ -70,7 +75,9 @@ class ServerMigrationTransfer extends Model
             'destination_vmid' => 'integer',
             'size' => 'integer',
             'export_attempts' => 'integer',
+            'install_attempts' => 'integer',
             'was_running' => 'boolean',
+            'holds_onboot' => 'boolean',
             'verified_at' => 'datetime',
             'source_destroy_requested_at' => 'datetime',
             'source_destroyed_at' => 'datetime',
@@ -78,8 +85,23 @@ class ServerMigrationTransfer extends Model
         ];
     }
 
+    /**
+     * Transfers whose server isn't on the destination yet and may still get
+     * there, so the destination VMID is spoken for.
+     *
+     * @param  Builder<ServerMigrationTransfer>  $query
+     */
+    public function scopeUnfinished(Builder $query): void
+    {
+        $query->whereNull('rolled_back_at')->whereHas('deployment', fn (Builder $deployment) => $deployment
+            ->whereIn('status', [DeploymentStatus::PENDING, DeploymentStatus::RUNNING]));
+    }
+
     /** How many dumps this transfer is allowed before it gives up. */
     public const MAX_EXPORT_ATTEMPTS = 2;
+
+    /** The same for the restore, which an Anchor that restarts loses. */
+    public const MAX_INSTALL_ATTEMPTS = 2;
 
     /**
      * Whether the destination guest has been checked and found good. The
@@ -116,12 +138,13 @@ class ServerMigrationTransfer extends Model
      * source node deleted its copy. The flag clears itself once the source
      * node answers a poll without that VMID.
      */
-    public function flagSourceForReview(): void
+    public function flagSourceForReview(bool $isRunning = false): void
     {
         $this->server->raiseFlag(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED, [
             'node' => $this->sourceNode->name,
             'node_id' => $this->source_node_id,
             'vmid' => $this->source_vmid,
+            ...($isRunning ? ['is_running' => true] : []),
         ]);
     }
 

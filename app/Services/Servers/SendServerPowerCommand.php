@@ -8,6 +8,7 @@ use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\GuestIdentityException;
+use App\Exceptions\Http\Server\GuestMissingException;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Http\Server\ServerSuspendedException;
@@ -61,6 +62,7 @@ class SendServerPowerCommand
     private const REFUSAL_WAIT_SECONDS = 1;
 
     /**
+     * @throws GuestMissingException
      * @throws PowerActionInProgressException if another power action is in flight
      * @throws GuestIdentityException if the VM isn't the server's
      * @throws NoQuorumException if Proxmox couldn't start the guest
@@ -88,6 +90,11 @@ class SendServerPowerCommand
                 'restore_incomplete',
                 __("This server's network and firewall settings couldn't be applied after its last restore, so it can't be started. An administrator can apply them again."),
             );
+        }
+
+        // Before Proxmox, whose refusal is a file path on the node.
+        if ($server->flag_reason === ServerFlagReason::GUEST_MISSING) {
+            throw new GuestMissingException;
         }
 
         // Claim the per-server lock before touching Proxmox so two concurrent

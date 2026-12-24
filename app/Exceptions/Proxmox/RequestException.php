@@ -3,6 +3,7 @@
 namespace App\Exceptions\Proxmox;
 
 use App\Enums\Server\FailureCause;
+use App\Exceptions\Http\Server\GuestMissingException;
 use GuzzleHttp\Psr7\Message;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\JsonResponse;
@@ -30,11 +31,27 @@ class RequestException extends \Exception
     /**
      * A refusal that passes on its own answers with what is in the way. Proxmox locks a
      * guest while a backup, a move or another task has it, and that isn't the panel
-     * breaking. Anything else stays a 500: its message can name the node's internals.
+     * breaking. Nor is a guest that was deleted in Proxmox. Anything else stays a 500:
+     * its message can name the node's internals.
      */
     public function render(Request $request): ?JsonResponse
     {
-        if (! $request->expectsJson() || FailureCause::classify($this->getMessage()) !== FailureCause::GuestLocked) {
+        if (! $request->expectsJson()) {
+            return null;
+        }
+
+        $cause = FailureCause::classify($this->getMessage());
+
+        if ($cause === FailureCause::GuestMissing) {
+            $missing = new GuestMissingException;
+
+            return new JsonResponse([
+                'message' => $missing->getMessage(),
+                'code' => $missing->errorCode(),
+            ], $missing->getStatusCode());
+        }
+
+        if ($cause !== FailureCause::GuestLocked) {
             return null;
         }
 

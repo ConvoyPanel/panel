@@ -57,6 +57,12 @@ final class AnchorMigrationProtocol
     /** Poll (GET) or cancel (DELETE) one install job. */
     public const INSTALL = '/api/v1/templates/installs/{job}';
 
+    /** How much room the folders of both pipelines have. */
+    public const SPACE = '/api/v1/templates/space';
+
+    /** The agent answers {@see SPACE}. */
+    public const SPACE_CAPABILITY = 'migration.space';
+
     /**
      * A source node must be able to dump and serve a guest.
      *
@@ -78,6 +84,19 @@ final class AnchorMigrationProtocol
      * serving its Proxmox certificate fails partway into the migration.
      */
     public const INSTALL_CA_CAPABILITY = 'migration.install.ca';
+
+    /**
+     * A destination given the cluster CA also accepts a public certificate for
+     * the name in the URL, so it can be sent the CA whichever the source serves.
+     */
+    public const INSTALL_PUBLIC_CERTIFICATE_CAPABILITY = 'migration.install.public_certificate';
+
+    /**
+     * An Anchor that was restarted during a restore removes the unfinished
+     * guest itself, which the Proxmox API can't: it is locked. Came with
+     * {@see SPACE_CAPABILITY} and isn't advertised on its own.
+     */
+    public const CLEANUP_CAPABILITY = self::SPACE_CAPABILITY;
 
     /**
      * How long an artifact download token is good for.

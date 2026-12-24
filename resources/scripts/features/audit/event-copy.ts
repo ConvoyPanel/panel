@@ -439,6 +439,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
             return from && to ? `${from} → ${to}` : null
         },
     },
+    'admin.server.migration-canceled': {
+        sentence: msg`${actor} canceled the server's migration`,
+        detail: p => pick(p, 'node') ?? null,
+    },
     'admin.server.migrated': {
         sentence: msg`${actor} migrated the server`,
         detail: p => {

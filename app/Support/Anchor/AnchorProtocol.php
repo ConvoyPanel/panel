@@ -24,6 +24,11 @@ final class AnchorProtocol
     /** The installation applies the settings a heartbeat reply hands it, and can serve TLS. */
     public const REMOTE_CONFIG_CAPABILITY = 'config.remote';
 
+    /** The installation sends its heartbeat when the panel asks for it at {@see CHECK_IN}. */
+    public const CHECK_IN_CAPABILITY = 'config.check_in';
+
+    public const CHECK_IN = '/api/v1/panel/check-in';
+
     /** The agent is serving HTTPS with the node's Proxmox certificate right now. */
     public const TLS_CAPABILITY = 'api.tls';
 

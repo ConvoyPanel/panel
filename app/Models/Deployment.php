@@ -203,6 +203,12 @@ class Deployment extends Model
         });
     }
 
+    /** An admin canceled the migration, and its chain is to end. */
+    public function isCancelRequested(): bool
+    {
+        return (bool) ($this->context['cancel_requested'] ?? false);
+    }
+
     public function scopeNonCompleted(Builder $query): void
     {
         $query->whereIn('status', [DeploymentStatus::PENDING, DeploymentStatus::RUNNING]);

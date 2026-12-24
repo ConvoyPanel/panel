@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Anchor\AnchorReleaseService;
 use App\Services\Nodes\NodeStatusPollService;
 use App\Services\Nodes\NodeVersionService;
+use App\Services\Nodes\UnmanagedGuestService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -150,9 +151,9 @@ describe('recording a node', function () {
         $poll = $this->mock(NodeStatusPollService::class);
         $poll->shouldReceive('handle')->andReturn(NodeStatus::ONLINE);
 
-        (new PollNodeStatusJob($node->id))->handle($poll);
+        (new PollNodeStatusJob($node->id))->handle($poll, app(UnmanagedGuestService::class));
         $node->update(['pve_version' => '9.2.4']);
-        (new PollNodeStatusJob($node->id))->handle($poll);
+        (new PollNodeStatusJob($node->id))->handle($poll, app(UnmanagedGuestService::class));
 
         Queue::assertPushed(RefreshNodeVersionJob::class, 1);
     });

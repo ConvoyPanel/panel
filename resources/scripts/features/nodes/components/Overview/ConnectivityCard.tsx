@@ -1,4 +1,5 @@
 import { useRelays } from '@/features/anchors/api.ts'
+import CommandBlock from '@/features/anchors/components/CommandBlock.tsx'
 import {
     type ConnectivityPath,
     type ConnectivityRow,
@@ -8,6 +9,7 @@ import {
     panelUrlSchema,
     relaySchema,
     useNodeConnectivity,
+    useRetryNodeConnectivity,
     useUpdateNodeConnectivity,
 } from '@/features/nodes/connectivity.ts'
 import { cn } from '@/utils'
@@ -502,10 +504,34 @@ const Diagram = ({ connectivity }: { connectivity: NodeConnectivity }) => {
     )
 }
 
+const RetryButton = ({ nodeId }: { nodeId: number }) => {
+    const retry = useRetryNodeConnectivity(nodeId)
+
+    return (
+        <Button
+            variant={'outline'}
+            size={'sm'}
+            type={'button'}
+            className={'mt-2'}
+            loading={retry.isPending}
+            onClick={() =>
+                retry.mutate(undefined, {
+                    onError: error =>
+                        toast.add({ title: error.message, type: 'error' }),
+                })
+            }
+        >
+            <Trans>Try again</Trans>
+        </Button>
+    )
+}
+
 const PathRow = ({
+    nodeId,
     row,
     onEdit,
 }: {
+    nodeId: number
     row: ConnectivityRow
     onEdit: (editor: Editor) => void
 }) => {
@@ -551,6 +577,19 @@ const PathRow = ({
                         {note}
                     </p>
                 )}
+                {row.command && (
+                    <CommandBlock command={row.command} className={'mt-1.5'} />
+                )}
+                {row.reason && (
+                    <p
+                        className={
+                            'text-hint text-muted-foreground mt-1 wrap-anywhere'
+                        }
+                    >
+                        {row.reason}
+                    </p>
+                )}
+                {row.canRetry && <RetryButton nodeId={nodeId} />}
             </div>
             <Button
                 variant={'ghost'}
@@ -784,6 +823,7 @@ const ConnectivityCard = ({
                             .map(row => (
                                 <PathRow
                                     key={row.path}
+                                    nodeId={nodeId}
                                     row={row}
                                     onEdit={setEditor}
                                 />

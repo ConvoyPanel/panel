@@ -115,16 +115,24 @@ two files out of the directory and run `convoy up`.
    move from an IP address, set `CONVOY_AUTO_HTTPS=on` as well.
 3. Run `convoy up`.
 
-Nodes don't need to enroll again. They go on calling the old address until their
-next heartbeat, whose signed reply gives them the new one. That takes a few
-minutes, or up to seven after two moves in a row. Requests from people to the old
-address are redirected to the new one, after a certificate warning if it's a
-domain.
+Requests from people to the old address are redirected to the new one, after a
+certificate warning if it's a domain.
 
-Keep the old domain until no node's Connectivity card says that the agent hasn't
-picked up the latest settings. A node that can't resolve the old domain never
-hears of the new one. Run the command that `convoy enrollment-command <node>`
-prints on it.
+Nodes don't need to enroll again. A node still calls the old address at first,
+the [panel key](#the-panel-key) vouches for the new certificate there, and the
+panel's signed reply tells it the new address. It moves within a few minutes, or
+up to seven after two moves in a row. When the old address no longer leads to the
+panel, the panel tells the node itself. That needs the Anchor released with this
+version of the panel, or a newer one. With an older one, keep the old domain until
+no node's Connectivity card says that the agent hasn't picked up the latest
+settings.
+
+A node that can't reach the new address, such as before its DNS has the new
+domain, keeps the old one and tries again every 15 minutes. **Try again** under
+Connectivity on the node's page does it at once. If a node can't be told, that
+page shows which address it still calls, when it was last heard from, and a
+command to run on it. That command sets `panel_url` in `/etc/anchor/anchor.toml`
+and restarts Anchor.
 
 Some things belong to the old address and don't move by themselves:
 
@@ -351,11 +359,11 @@ left alone.
 `CONVOY_VERSION` in `/opt/convoy/.env` sets which releases `convoy upgrade`
 moves to:
 
-| `CONVOY_VERSION` | `convoy upgrade` moves to |
-| --- | --- |
+| `CONVOY_VERSION`                | `convoy upgrade` moves to                                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------- |
 | `6` (what the installer writes) | the newest 6.x release, never 7.0. Until 6.0.0 is out, the newest 6.x alpha or beta |
-| `6.1` | the newest 6.1.x release |
-| `6.0.1` | nothing: that release only |
+| `6.1`                           | the newest 6.1.x release                                                            |
+| `6.0.1`                         | nothing: that release only                                                          |
 
 Changing `CONVOY_VERSION` doesn't move the panel by itself, and `convoy up` stops
 until you run `convoy upgrade`, which makes a backup first. It refuses a release
@@ -405,14 +413,14 @@ moves to 5.x first, with 5.x's `convoy import-v4`.
 
 ## What is actually running
 
-| Service | What it does |
-| --- | --- |
-| `web` | Serves the panel. FrankenPHP (Caddy + PHP in one process), which also terminates TLS. |
-| `worker` | Horizon. Every Proxmox action is a queued job, so nothing works without this. |
+| Service     | What it does                                                                                                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web`       | Serves the panel. FrankenPHP (Caddy + PHP in one process), which also terminates TLS.                                                                |
+| `worker`    | Horizon. Every Proxmox action is a queued job, so nothing works without this.                                                                        |
 | `scheduler` | `schedule:work`. Runs the entries in `routes/console.php`, including the per-minute node and Anchor liveness polls that drive the status indicators. |
-| `postgres` | Bundled database. |
-| `redis` | Bundled Redis, used for the queue, cache and sessions. |
-| `relay` | The bundled Anchor relay. Browsers open server consoles through it at `https://<panel>/relay`, so consoles work without opening a port on any node. |
+| `postgres`  | Bundled database.                                                                                                                                    |
+| `redis`     | Bundled Redis, used for the queue, cache and sessions.                                                                                               |
+| `relay`     | The bundled Anchor relay. Browsers open server consoles through it at `https://<panel>/relay`, so consoles work without opening a port on any node.  |
 
 The first three are the same image with different commands. All application
 configuration lives in `/opt/convoy/.env` and is read by all three.
@@ -696,7 +704,7 @@ of it either, so make one before you upgrade.
 `convoy backup` writes a gzipped `pg_dump` to `/opt/convoy/backups`, and next
 to it the [panel key](#the-panel-key) as `convoy-<time>.identity.key` (and
 `convoy-<time>.identity.next.key` during a rotation). It is run automatically
-before every upgrade. It is *not* run on a schedule — put it in cron if you
+before every upgrade. It is _not_ run on a schedule — put it in cron if you
 want that:
 
 ```
@@ -743,6 +751,17 @@ With your own database, restore it with your provider's tooling while the panel 
 stopped (`docker compose stop web worker scheduler`), run `redis-cli FLUSHDB` on your Redis,
 and then `convoy up`.
 
+Then, before anybody creates a server:
+
+1. Import the servers created since the backup, under **Servers > Import**. A
+   node's page says how many of its VMs aren't in Convoy. An imported server
+   comes back without its backups, port forwards and external ID.
+2. Restore or delete the servers whose VM is gone. Within a few minutes the
+   dashboard lists them under **Needs attention**.
+
+Convoy doesn't give a new server an address that a VM outside Convoy has in its
+cloud-init settings. It can't see an address that was only set inside the VM.
+
 #### On a new machine
 
 1. Run the installer with the old panel's address, and with its release in
@@ -779,6 +798,18 @@ at boot (`systemctl disable --now apache2`), then run `convoy up`.
 
 **Everything looks fine but nothing happens when I act on a server.** The worker
 is down. `convoy horizon` tells you; `convoy logs worker` tells you why.
+
+**A server stays busy although nothing happens on its node.** Its background job
+was lost, such as when Redis lost its data or the panel was restored from a
+backup. A migration is undone after about 15 minutes, or at once with **Cancel
+migration** on the server's page. A backup is followed again within 5 minutes.
+For any other operation, give up on what has been running for more than an hour:
+
+```bash
+convoy artisan maintenance:prune-deployments --stuck-age=60
+```
+
+Convoy does this by itself after 24 hours (`DEPLOYMENT_STUCK_AGE`).
 
 **Status indicators are stale.** The scheduler is down. `convoy logs
 scheduler` should show `nodes:poll` and `anchors:poll` running each minute.

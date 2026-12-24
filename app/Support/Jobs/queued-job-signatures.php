@@ -31,6 +31,9 @@ return [
     'App\\Jobs\\Backup\\WaitUntilBackupIsDeletedJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Node\\CheckInAnchorJob' => [
+        ['name' => 'installation', 'type' => 'App\\Models\\Node|App\\Models\\Relay', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Node\\CloseConsolesJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'selector', 'type' => 'array', 'optional' => false, 'promoted' => true, 'variadic' => false],
@@ -59,6 +62,9 @@ return [
         ['name' => 'clusterId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Node\\RefreshNodeVersionJob' => [
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
+    'App\\Jobs\\Node\\ScanUnmanagedGuestsJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Node\\SyncPortForwardsJob' => [
@@ -158,6 +164,9 @@ return [
     'App\\Jobs\\Server\\PurgeBackupsJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\RemoveMigrationCopyJob' => [
+        ['name' => 'transferId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\ReplaceImageJob' => [
         ['name' => 'deployment', 'type' => 'App\\Models\\Deployment', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
@@ -191,6 +200,9 @@ return [
     ],
     'App\\Jobs\\Server\\SyncServerRateLimitJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
+    'App\\Jobs\\Server\\UndoLostMigrationJob' => [
+        ['name' => 'deploymentId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Server\\UpdatePasswordJob' => [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],

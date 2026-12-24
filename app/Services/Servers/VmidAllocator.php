@@ -7,10 +7,10 @@ use App\Exceptions\Proxmox\NextVMIDRetrievalException;
 use App\Exceptions\Service\Server\Allocation\NoUniqueVmidException;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerMigrationTransfer;
 use App\Models\VmidScope;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Node\ProxmoxAllocationClient;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -28,10 +28,10 @@ use Throwable;
  * scope, counting up from the last one it handed out: a deleted server's VMID
  * isn't given straight to the next one, only once the top of the range is
  * used up. The pick skips every VMID Proxmox has a guest for and every one the
- * panel has given a server. An operator can confine a scope to a range, to
- * keep clear of the VMIDs the Proxmox UI and other panels use. Without one,
- * the floor is Proxmox's `nextid`, which honors the cluster's own `next-id`
- * setting.
+ * panel has given a server or a migration under way. An operator can confine a
+ * scope to a range, to keep clear of the VMIDs the Proxmox UI and other panels
+ * use. Without one, the floor is Proxmox's `nextid`, which honors the
+ * cluster's own `next-id` setting.
  */
 class VmidAllocator
 {
@@ -248,7 +248,8 @@ class VmidAllocator
     }
 
     /**
-     * VMIDs the panel has given servers in the scope, guest or not yet.
+     * VMIDs the panel has given servers in the scope, guest or not yet, and
+     * the ones a server on its way there will have.
      *
      * @return list<int>
      */
@@ -256,13 +257,14 @@ class VmidAllocator
     {
         [$type] = $this->scopeOf($node);
 
+        $nodes = $type === VmidScopeType::CLUSTER
+            ? Node::query()->where('cluster_id', $node->cluster_id)->pluck('id')->all()
+            : [$node->id];
+
         return Server::query()
-            ->when(
-                $type === VmidScopeType::CLUSTER,
-                fn (Builder $query) => $query->whereHas('node', fn (Builder $q) => $q->where('cluster_id', $node->cluster_id)),
-                fn (Builder $query) => $query->where('node_id', $node->id),
-            )
+            ->whereIn('node_id', $nodes)
             ->pluck('vmid')
+            ->concat(ServerMigrationTransfer::query()->unfinished()->whereIn('destination_node_id', $nodes)->pluck('destination_vmid'))
             ->map(fn ($vmid) => (int) $vmid)
             ->all();
     }

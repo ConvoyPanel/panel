@@ -495,6 +495,28 @@ it('reports the address a re-keyed node could not be reached at, and leaves it',
     expect($node->refresh()->fqdn)->toBe($fqdn);
 });
 
+it('takes the certificate from before a node joined a cluster until its Anchor restarts', function (bool $isOldOne) {
+    [, $node] = createServerModel();
+    $node->update([
+        ...Node::factory()->withAgent()->raw(),
+        'agent_public_url' => null,
+        'should_verify_tls' => true,
+        'tls_ca' => 'the CA from before',
+    ]);
+    $before = hash('sha256', 'the CA from before');
+    agentAnswers(fn (string $host, bool|string $verify) => $isOldOne && str_contains((string) $verify, $before) ? 'ok' : 'tls');
+
+    $token = $this->actingAs(admin())
+        ->postJson("/api/admin/nodes/{$node->id}/agent/enrollment")
+        ->json('data.token');
+
+    $this->postJson('/api/anchor/enroll', ['token' => $token, 'report' => hostReport()])
+        ->assertOk()
+        ->assertJsonPath('reachability.address', $isOldOne ? $node->fqdn : null);
+
+    expect($node->refresh()->tls_ca)->toBe(CLUSTER_CA);
+})->with(['the old one' => [true], 'one nobody knows' => [false]]);
+
 it('does not check a re-keyed node behind an agent address override', function () {
     [, $node] = createServerModel();
     $node->update([...Node::factory()->withAgent()->raw(), 'agent_public_url' => 'https://agent.example.net']);

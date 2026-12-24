@@ -21,6 +21,7 @@ use App\Models\Storage;
 use App\Services\Addresses\AddressAllocationService;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Images\OsProfiles;
+use App\Services\Nodes\NodeReachability;
 use App\Services\Nodes\StorageCapacityService;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
@@ -71,8 +72,11 @@ class ServerMigrationService
         private ProxmoxMigrationClient $client,
         private AddressReachabilityService $reachability,
         private AddressAllocationService $allocator,
+        private MigrationSpaceService $space,
         private ConnectionInterface $connection,
         private StorageCapacityService $capacity,
+        private NodeReachability $answering,
+        private MediaEjectService $media,
     ) {}
 
     /**
@@ -99,6 +103,7 @@ class ServerMigrationService
                 sourceNodeName: $source->name,
                 isRunning: false,
                 localResources: [],
+                transportsEjectingMedia: [],
                 candidates: [],
                 emptyReason: __('No other node is registered in Convoy.'),
             );
@@ -122,9 +127,26 @@ class ServerMigrationService
             sourceNodeName: $source->name,
             isRunning: $preconditions->isRunning,
             localResources: $preconditions->localResources,
+            transportsEjectingMedia: $this->transportsEjectingMedia($server, $preconditions),
             candidates: $candidates->all(),
             emptyReason: null,
         );
+    }
+
+    /**
+     * An Anchor copy leaves every mounted ISO behind. `qm migrate` keeps one
+     * on a storage that both nodes share.
+     *
+     * @return list<MigrationTransport>
+     */
+    private function transportsEjectingMedia(Server $server, MigrationPreconditionData $preconditions): array
+    {
+        $mounted = $this->media->mounted($server);
+
+        return array_values(array_filter([
+            $mounted !== [] ? MigrationTransport::Anchor : null,
+            array_intersect($mounted, $preconditions->localMedia()) !== [] ? MigrationTransport::Cluster : null,
+        ]));
     }
 
     /**
@@ -216,6 +238,10 @@ class ServerMigrationService
             $transport,
         );
 
+        $space = $candidate->transport === MigrationTransport::Anchor && $candidate->disposition !== MigrationDisposition::Blocked
+            ? $this->space->check($server, $target)
+            : null;
+
         $held = $server->addresses()->with('addressBlock.addressBlockGroup')->get();
 
         if ($candidate->disposition !== MigrationDisposition::Reallocate) {
@@ -227,6 +253,7 @@ class ServerMigrationService
                 released: [],
                 allocated: [],
                 isShortOnAddresses: false,
+                space: $space,
             );
         }
 
@@ -243,6 +270,7 @@ class ServerMigrationService
             released: $this->present($held),
             allocated: $allocated === null ? [] : $this->present($allocated),
             isShortOnAddresses: $allocated === null,
+            space: $space,
         );
     }
 
@@ -305,6 +333,16 @@ class ServerMigrationService
         // there.
         if (! $target->is_accepting_servers) {
             return $blocked(__("This node isn't taking new servers."));
+        }
+
+        if ($this->answering->isDown($target)) {
+            return $blocked(__("This node isn't answering."));
+        }
+
+        foreach ([$server->node, $target] as $node) {
+            if ($node->has_quorum === false) {
+                return $blocked(__(":node is cut off from most of its cluster, so Proxmox can't start servers there. Try again once the cluster has quorum.", ['node' => $node->name]));
+            }
         }
 
         if ($preconditions->localResources !== []) {

@@ -257,6 +257,8 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                 ? t`Starting the server`
                 : t`The server is ready and stays powered off`
         if (!runningStep) return t`Waiting for the node to pick it up`
+        if (runningStep.wait)
+            return t`The node isn't answering. Convoy is waiting for it.`
         if (
             runningStep.progressTotal > 0 &&
             stepIsBytes(runningStep.name) &&

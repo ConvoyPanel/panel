@@ -5,6 +5,8 @@ namespace App\Jobs\Node;
 use App\Enums\Node\NodeStatus;
 use App\Models\Node;
 use App\Services\Nodes\NodeStatusPollService;
+use App\Services\Nodes\UnmanagedGuestService;
+use App\Support\Jobs\JobQueue;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -28,7 +30,7 @@ class PollNodeStatusJob implements ShouldQueue
 
     public function __construct(protected int $nodeId) {}
 
-    public function handle(NodeStatusPollService $service): void
+    public function handle(NodeStatusPollService $service, UnmanagedGuestService $unmanagedGuests): void
     {
         $node = Node::find($this->nodeId);
 
@@ -42,6 +44,10 @@ class PollNodeStatusJob implements ShouldQueue
         // A node just added shows its version now, not at the next scheduled check.
         if ($status === NodeStatus::ONLINE && $node->pve_version === null) {
             RefreshNodeVersionJob::dispatch($node->id);
+        }
+
+        if ($status === NodeStatus::ONLINE && $unmanagedGuests->needsScan($node)) {
+            ScanUnmanagedGuestsJob::dispatch($node->id)->onQueue(JobQueue::SYNC);
         }
     }
 }

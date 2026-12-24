@@ -62,7 +62,10 @@ function testCreateBackup(
             ->assertJsonPath('data.name', 'Test Backup')
             ->assertJsonPath('data.isLocked', false);
 
-        Queue::assertPushed(MonitorBackupJob::class);
+        Queue::assertPushed(
+            MonitorBackupJob::class,
+            fn (MonitorBackupJob $job) => $job->backup->fresh()->task_upid === $job->upid,
+        );
     };
 }
 

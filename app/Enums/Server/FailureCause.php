@@ -33,11 +33,12 @@ enum FailureCause: string
     /**
      * Case-insensitive patterns, checked in this order. A lock timeout reads
      * as a lock rather than a timeout, and a connection that timed out as an
-     * unreachable node, so those come first.
+     * unreachable node, so those come first. A message can be the JSON Proxmox
+     * answered, which escapes slashes.
      */
     private const PATTERNS = [
         '/belongs to another guest|allow-identity-mismatch/i' => self::IdentityMismatch,
-        "/qemu-server\/\d+\.conf' does not exist|\bVM \d+ does not exist|no such VM/i" => self::GuestMissing,
+        "/qemu-server\\\\?\/\d+\.conf' does not exist|\bVM \d+ does not exist|no such VM/i" => self::GuestMissing,
         "/(volume|storage) '[^']*' does not exist/i" => self::VolumeMissing,
         '/no space left|not enough (free )?space|insufficient free space|quota exceeded|storage is full/i' => self::StorageFull,
         // Ahead of the unreachable node: here it was the image's server that refused or timed out.

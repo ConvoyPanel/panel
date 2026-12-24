@@ -1134,6 +1134,22 @@ it('keeps the flag while the node still has the old VMID', function () {
         ->flag_properties->toBe(['node' => $this->node->name, 'node_id' => $this->node->id, 'vmid' => 107]);
 });
 
+it('says when the old VMID is running beside the server that replaced it', function () {
+    $server = serverWithUnconfirmedSource($this->node);
+    $flag = ['node' => $this->node->name, 'node_id' => $this->node->id, 'vmid' => 107];
+    $status = 'running';
+    Http::fake(['*/api2/json/cluster/resources' => function () use (&$status) {
+        return Http::response(['data' => pollStatusPayload(guests: [guestRow(107, $status, 'pve')])], 200);
+    }]);
+
+    $this->service->handle($this->node);
+    expect($server->fresh()->flag_properties)->toBe([...$flag, 'is_running' => true]);
+
+    $status = 'stopped';
+    $this->service->handle($this->node);
+    expect($server->fresh()->flag_properties)->toBe($flag);
+});
+
 it('leaves the flag to the poll of the node the copy was left on', function () {
     $server = serverWithUnconfirmedSource(Node::factory()->create(['name' => 'elsewhere']));
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
@@ -1195,7 +1211,10 @@ it('keeps the local storages of a node that leaves its cluster', function () {
     $disk = ServerDisk::factory()->create(['server_id' => $mine->id, 'storage_id' => $local->id]);
 
     // No cluster row any more.
-    Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
+    Http::fake([
+        '*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200),
+        "*/qemu/{$mine->vmid}/config" => Http::response(['data' => ['name' => $mine->name]]),
+    ]);
     $this->service->handle($this->node);
 
     $own = $this->node->refresh()->storages()->sole();

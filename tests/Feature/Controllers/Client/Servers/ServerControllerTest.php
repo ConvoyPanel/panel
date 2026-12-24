@@ -4,6 +4,7 @@ use App\Enums\Node\NodeStatus;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerState;
+use App\Enums\Server\ServerFlagReason;
 use App\Models\Deployment;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
@@ -335,6 +336,29 @@ it('says when the server\'s node can\'t be reached', function () {
         ->getJson("/api/client/servers/{$server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.isNodeUnreachable', true);
+});
+
+it("says when the server's VM is gone, and refuses what needs it", function () {
+    [$owner, , $server] = createServerModel();
+    Http::fake(['*' => Http::response(['message' => "Configuration file 'nodes/pve/qemu-server/{$server->vmid}.conf' does not exist"], 500)]);
+
+    // Before the next poll finds out, Proxmox's own answer says it.
+    $this->actingAs($owner)
+        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->assertConflict()
+        ->assertJsonPath('code', 'guest_missing');
+
+    $server->raiseFlag(ServerFlagReason::GUEST_MISSING, ['vmid' => $server->vmid, 'node' => 'pve']);
+
+    $this->getJson("/api/client/servers/{$server->uuid}")
+        ->assertOk()
+        ->assertJsonPath('data.isGuestMissing', true)
+        // The reason names the node, so it stays with admins.
+        ->assertJsonPath('data.flagReason', null);
+
+    $this->postJson("/api/client/servers/{$server->uuid}/power", ['command' => 'start'])
+        ->assertConflict()
+        ->assertJsonPath('code', 'guest_missing');
 });
 
 it('answers 503 without the node\'s address when the node does not respond', function () {

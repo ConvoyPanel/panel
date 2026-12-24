@@ -19,6 +19,10 @@ const showRoute =
     NodeConnectivityController.show['/api/admin/nodes/{node}/connectivity']
 const updateRoute =
     NodeConnectivityController.update['/api/admin/nodes/{node}/connectivity']
+const retryRoute =
+    NodeConnectivityController.retry[
+        '/api/admin/nodes/{node}/connectivity/retry'
+    ]
 
 export const connectivityQueries = {
     all: () => ['admin', 'nodes', 'connectivity'] as const,
@@ -95,4 +99,17 @@ export const useUpdateNodeConnectivity = (nodeId: number) =>
                 queryKey: nodeQueries.details(),
             })
         },
+    })
+
+/** Asks the agent to try the panel's address and settings again. */
+export const useRetryNodeConnectivity = (nodeId: number) =>
+    useMutation({
+        mutationFn: async () =>
+            (await apiFetch<DataResponse<NodeConnectivity>>(retryRoute(nodeId)))
+                .data,
+        onSuccess: data =>
+            queryClient.setQueryData(
+                connectivityQueries.detail(nodeId).queryKey,
+                data
+            ),
     })
