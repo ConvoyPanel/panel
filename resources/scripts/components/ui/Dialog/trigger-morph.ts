@@ -32,8 +32,8 @@ const MARGIN = 8
 /*
  * The color changes over the label's fade, not the whole move: from a dark
  * button (Open console) a 340ms blend leaves the growing card a flat mid gray
- * for most of the way. Closing keeps it white while it shrinks and turns it
- * back as the label returns.
+ * for most of the way. Closing turns it back as the label returns, which starts
+ * while the content is still leaving: the card is never empty.
  */
 const OPEN = {
     box: 'width 340ms var(--ease-drawer), height 340ms var(--ease-drawer), transform 340ms var(--ease-drawer), border-radius 340ms var(--ease-drawer), box-shadow 340ms ease-out, background-color 100ms ease-out',
@@ -43,15 +43,14 @@ const OPEN = {
 }
 
 const CLOSE = {
-    box: 'width 220ms var(--ease-drawer), height 220ms var(--ease-drawer), transform 220ms var(--ease-drawer), border-radius 220ms var(--ease-drawer), box-shadow 220ms ease-out, background-color 120ms ease-in 100ms',
-    label: 'opacity 160ms ease-out 80ms, filter 160ms ease-out 80ms',
-    content: 'opacity 90ms ease-out, filter 90ms ease-out',
+    box: 'width 220ms var(--ease-drawer), height 220ms var(--ease-drawer), transform 220ms var(--ease-drawer), border-radius 220ms var(--ease-drawer), box-shadow 220ms ease-out, background-color 100ms ease-out 50ms',
+    label: 'opacity 130ms ease-out 50ms, filter 130ms ease-out 50ms',
+    content: 'opacity 100ms ease-in, filter 100ms ease-in',
     scrim: 'opacity 220ms ease-out',
 }
 
 const OPEN_MS = 340
-/** The label's return ends last: 80ms delay plus 160ms. */
-const CLOSE_MS = 240
+const CLOSE_MS = 220
 
 const FADE = 'opacity 150ms ease-out'
 const FADE_MS = 150
