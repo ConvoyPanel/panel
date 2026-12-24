@@ -485,7 +485,7 @@ it('says since when a storage is offline, on the storage pages and the dashboard
     };
 
     $poll('available');
-    $this->getJson('/api/admin/storages')->assertJsonPath('data.0.offline_on', []);
+    $this->getJson('/api/admin/storages')->assertJsonPath('data.0.offline_on', [])->assertJsonPath('data.0.online', true);
     $this->getJson('/api/admin/overview')->assertJsonPath('data.offline_storages', []);
 
     $poll('unknown');
@@ -493,7 +493,9 @@ it('says since when a storage is offline, on the storage pages and the dashboard
     $poll('unknown');
 
     expect(linkFor($this->node, $storage)->offline_since->equalTo($since))->toBeTrue();
-    $this->getJson('/api/admin/storages')->assertJsonPath('data.0.offline_on.0.id', $this->node->id);
+    foreach (['/api/admin/storages', "/api/admin/nodes/{$this->node->id}/storages"] as $list) {
+        $this->getJson($list)->assertJsonPath('data.0.offline_on.0.id', $this->node->id)->assertJsonPath('data.0.online', false);
+    }
     $this->getJson('/api/admin/overview')
         ->assertJsonPath('data.offline_storages.0.name', $storage->display_name ?? 'nas')
         ->assertJsonPath('data.offline_storages.0.nodes', [$this->node->display_name])
@@ -501,6 +503,26 @@ it('says since when a storage is offline, on the storage pages and the dashboard
 
     $poll('available');
     expect(linkFor($this->node, $storage)->offline_since)->toBeNull();
+});
+
+it('calls a shared storage offline on the nodes that can\'t read it, and in the whole when none can', function () {
+    $storage = Storage::factory()->create(['pve_content' => 'images', 'is_pve_shared' => true]);
+    $other = Node::factory()->create();
+    foreach ([[$this->node, now()], [$other, null]] as [$node, $offlineSince]) {
+        $node->storages()->attach($storage, [
+            'discovered_total' => 100, 'discovered_used' => 10, 'discovered_at' => now(), 'offline_since' => $offlineSince,
+        ]);
+    }
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]));
+    $isOnline = fn (string $list) => $this->getJson("/api/admin/{$list}")->json('data.0.online');
+
+    expect($isOnline("nodes/{$this->node->id}/storages"))->toBeFalse()
+        ->and($isOnline("nodes/{$other->id}/storages"))->toBeTrue()
+        ->and($isOnline('storages'))->toBeTrue();
+
+    $other->storages()->updateExistingPivot($storage->id, ['offline_since' => now()]);
+
+    expect($isOnline('storages'))->toBeFalse();
 });
 
 it('reports zero storage rather than dividing by zero when nothing is readable', function () {

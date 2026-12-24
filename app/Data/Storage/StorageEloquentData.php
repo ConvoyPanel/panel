@@ -6,6 +6,7 @@ use App\Models\Node;
 use App\Models\Storage;
 use App\Support\StorageBackends;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
@@ -76,7 +77,8 @@ class StorageEloquentData extends Data
         public int $isoUsage,
         // Sum of the three above — "Allocated by Convoy".
         public int $allocatedByConvoy,
-        // Whether the figures below are current: a node reported them to one of the last polls.
+        // Whether Proxmox can read it, on the node it is viewed from or on any of them, and the
+        // figures below are from one of the last polls.
         public bool $online,
         /**
          * Where the physical figures came from: `recorded` by a poll, or
@@ -126,6 +128,12 @@ class StorageEloquentData extends Data
         ['at' => $observedAt, 'total' => $total, 'used' => $used] = $recorded;
         $physicalFree = $total !== null ? max(0, $total - $used) : null;
 
+        $nodes = $viewedFrom !== null || $storage->relationLoaded('nodes') ? $storage->nodes : new Collection;
+        $offlineOn = $nodes->filter(fn (Node $node) => $node->pivot->offline_since !== null);
+        $isOffline = $viewedFrom !== null
+            ? $offlineOn->contains($viewedFrom)
+            : $offlineOn->isNotEmpty() && $offlineOn->count() === $nodes->count();
+
         return new self(
             id: $storage->id,
             displayName: $storage->display_name,
@@ -143,26 +151,21 @@ class StorageEloquentData extends Data
             storesSnippets: (bool) $storage->stores_snippets,
             storesImport: (bool) $storage->stores_import,
             backupOrder: $storage->pivot?->backup_order,
-            sharedWith: $storage->relationLoaded('nodes') || $viewedFrom !== null
-                ? $storage->nodes
-                    ->reject(fn (Node $node) => $viewedFrom !== null && $node->is($viewedFrom))
-                    // Carries the id as well as the name so a list with no node
-                    // in scope can link to each one -- a fleet page you cannot
-                    // navigate from is a dead end.
-                    ->map(fn (Node $node) => [
-                        'id' => $node->id,
-                        'name' => $node->display_name ?? $node->name,
-                    ])
-                    ->values()
-                    ->all()
-                : [],
-            offlineOn: $storage->relationLoaded('nodes') || $viewedFrom !== null
-                ? $storage->nodes
-                    ->filter(fn (Node $node) => $node->pivot->offline_since !== null)
-                    ->map(fn (Node $node) => ['id' => $node->id, 'name' => $node->display_name ?? $node->name])
-                    ->values()
-                    ->all()
-                : [],
+            sharedWith: $nodes
+                ->reject(fn (Node $node) => $viewedFrom !== null && $node->is($viewedFrom))
+                // Carries the id as well as the name so a list with no node
+                // in scope can link to each one -- a fleet page you cannot
+                // navigate from is a dead end.
+                ->map(fn (Node $node) => [
+                    'id' => $node->id,
+                    'name' => $node->display_name ?? $node->name,
+                ])
+                ->values()
+                ->all(),
+            offlineOn: $offlineOn
+                ->map(fn (Node $node) => ['id' => $node->id, 'name' => $node->display_name ?? $node->name])
+                ->values()
+                ->all(),
             sameDatastoreOn: $storage->pve_type !== 'pbs' || $storage->remote_target === null
                 ? []
                 : $storage->nodesOnSameTarget()->pluck('display_name')->all(),
@@ -175,7 +178,7 @@ class StorageEloquentData extends Data
             backupUsage: $backupUsage,
             isoUsage: $isoUsage,
             allocatedByConvoy: $allocated,
-            online: Storage::isCurrent($observedAt),
+            online: ! $isOffline && Storage::isCurrent($observedAt),
             capacitySource: $observedAt === null ? 'unknown' : 'recorded',
             observedAt: $observedAt,
             physicalTotal: $total,

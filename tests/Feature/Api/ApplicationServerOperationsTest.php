@@ -147,6 +147,15 @@ it('holds a read-only token to reads', function () {
         ->assertForbidden();
 });
 
+it('says why a backup failed, which only staff may read', function () {
+    [, , $server] = createServerModel();
+    Backup::factory()->for($server)->create(['completed_at' => now(), 'error_code' => 'other', 'error_message' => 'no such volume']);
+
+    $this->withToken(serverOpsToken(['servers:read']))
+        ->getJson("/api/application/v1/servers/{$server->uuid}/backups")
+        ->assertJsonPath('data.0.error_message', 'no such volume');
+});
+
 it('refuses a token scoped to another resource', function () {
     [, , $server] = createServerModel();
 
