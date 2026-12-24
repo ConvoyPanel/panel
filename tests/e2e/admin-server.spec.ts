@@ -206,7 +206,9 @@ test('a migration that failed on the new node can go on, also once dismissed', a
     const retry = page.getByRole('button', { name: 'Try again' })
     const dismiss = page.getByRole('button', { name: 'Dismiss' })
 
-    await expect(page.getByText('Migration failed')).toBeVisible()
+    await expect(
+        page.getByRole('alert').getByText('Migration failed')
+    ).toBeVisible()
     await expect(page.getByText("The node didn't answer.")).toBeVisible()
     await expect(missing).toHaveCount(1)
     await expect(retry).toHaveCount(1)
