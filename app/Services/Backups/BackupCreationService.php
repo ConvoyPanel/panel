@@ -10,6 +10,7 @@ use App\Jobs\Server\MonitorBackupJob;
 use App\Models\Backup;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxBackupClient;
+use App\Support\Backups\BackupThrottle;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Ramsey\Uuid\Uuid;
@@ -75,17 +76,15 @@ class BackupCreationService
         $limit = config('backups.throttles.limit');
         $period = config('backups.throttles.period');
         if ($throttle && $period > 0) {
-            $previous = $server->backups()
-                ->createdWithinSeconds($period)
-                ->latest('created_at')
-                ->get();
+            $previous = BackupThrottle::startsOf($server, $period);
             if ($previous->count() >= $limit) {
                 $message = __('Only :limit backups may be generated within a :period second span of time.', ['limit' => $limit, 'period' => $period]);
 
                 throw new TooManyRequestsHttpException(
-                    (int) CarbonImmutable::now()->diffInSeconds(
-                        $previous->last()->created_at->addSeconds($period),
-                    ),
+                    // The next is allowed once the oldest that fills the limit no longer counts.
+                    (int) ceil(CarbonImmutable::now()->diffInSeconds(
+                        ($previous->get($previous->count() - $limit) ?? CarbonImmutable::now())->addSeconds($period),
+                    )),
                     $message,
                 );
             }

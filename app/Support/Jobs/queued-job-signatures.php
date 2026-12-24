@@ -31,6 +31,9 @@ return [
         ['name' => 'sourceId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'scheduledFor', 'type' => 'Carbon\\CarbonImmutable', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Backup\\StopRunningBackupJob' => [
+        ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Backup\\WaitUntilBackupIsDeletedJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'upid', 'type' => '?string', 'optional' => true, 'promoted' => false, 'variadic' => false],

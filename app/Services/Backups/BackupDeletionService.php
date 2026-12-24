@@ -2,9 +2,11 @@
 
 namespace App\Services\Backups;
 
+use App\Exceptions\Service\Backup\BackupInProgressException;
 use App\Exceptions\Service\Backup\BackupLockedException;
 use App\Jobs\Backup\WaitUntilBackupIsDeletedJob;
 use App\Models\Backup;
+use App\Support\Backups\BackupThrottle;
 
 /**
  * Deletes a backup: the archive first, and the panel's record of it once the archive is gone.
@@ -16,7 +18,11 @@ class BackupDeletionService
 
     public function handle(Backup $backup): void
     {
-        if ($backup->is_locked && is_null($backup->error_code) && ! is_null($backup->completed_at)) {
+        if ($backup->completed_at === null) {
+            throw new BackupInProgressException;
+        }
+
+        if ($backup->is_locked && $backup->error_code === null) {
             throw new BackupLockedException;
         }
 
@@ -33,6 +39,7 @@ class BackupDeletionService
             return;
         }
 
+        BackupThrottle::remember($backup);
         $backup->delete();
     }
 }

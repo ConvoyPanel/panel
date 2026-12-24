@@ -8,6 +8,7 @@ use App\Models\Backup;
 use App\Models\Node;
 use App\Services\Backups\BackupArchiveService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
+use App\Support\Backups\BackupThrottle;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -59,6 +60,7 @@ class WaitUntilBackupIsDeletedJob implements ShouldQueue
         $task = $node === null || $this->upid === null ? null : $tasks->finished($node, $this->upid);
 
         if ($archives->locate($this->backup) === null) {
+            BackupThrottle::remember($this->backup);
             $this->backup->delete();
 
             return;

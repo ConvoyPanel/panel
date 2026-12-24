@@ -2,13 +2,16 @@
 
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Service\Backup\BackupDeletionRefusedException;
+use App\Jobs\Backup\BatchPurgeServerBackupsJob;
 use App\Jobs\Backup\DeleteBackupJob;
+use App\Jobs\Backup\StopRunningBackupJob;
 use App\Jobs\Backup\WaitUntilBackupIsDeletedJob;
 use App\Jobs\Server\MonitorBackupRestorationJob;
 use App\Models\AuditLog;
 use App\Models\Backup;
 use App\Models\Node;
 use App\Models\Storage;
+use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -180,6 +183,66 @@ describe('deleting', function () {
         $this->actingAs($this->user)->deleteJson($this->url)->assertNoContent();
 
         expect($state->deleted)->toBe(['old local:backup/'.SNAPSHOT])->and($this->backup->fresh())->toBeNull();
+    });
+});
+
+describe('deleting one that still runs', function () {
+    beforeEach(fn () => $this->backup->update(['file_name' => null, 'completed_at' => null]));
+
+    it('is refused, for the customer and for an administrator', function () {
+        $state = fakeArchives([$this->node->name => ['pbs' => []]]);
+
+        $this->actingAs($this->user)->deleteJson($this->url)
+            ->assertConflict()
+            ->assertJsonPath('code', 'backup_in_progress');
+        $this->actingAs(User::factory()->create(['is_root_admin' => true]))
+            ->deleteJson("/api/admin/backups/{$this->backup->uuid}")
+            ->assertConflict();
+
+        expect($this->backup->fresh())->not->toBeNull()->and($state->deleted)->toBe([]);
+    });
+
+    it('stops it when the whole server goes', function () {
+        $stopped = [];
+        fakeArchives([$this->node->name => ['pbs' => []]], overrides: [
+            '*/tasks?*' => function () use (&$stopped) {
+                return Http::response(['data' => $stopped === [] ? [
+                    ['upid' => 'UPID:backup', 'node' => 'node', 'pid' => 1, 'pstart' => 1, 'starttime' => 1, 'type' => 'vzdump', 'id' => '100', 'user' => 'root@pam', 'status' => 'RUNNING'],
+                    ['upid' => 'UPID:done', 'node' => 'node', 'pid' => 1, 'pstart' => 1, 'starttime' => 1, 'endtime' => 2, 'type' => 'vzdump', 'id' => '100', 'user' => 'root@pam', 'status' => 'OK'],
+                ] : []]);
+            },
+            '*/tasks/*' => function (Request $request) use (&$stopped) {
+                $stopped[] = $request->method().' '.rawurldecode(basename($request->url()));
+
+                return Http::response(['data' => null]);
+            },
+        ]);
+
+        [$purge, $batch] = (new BatchPurgeServerBackupsJob($this->server))->withFakeBatch();
+        $purge->handle();
+        $stop = $batch->added[0]->withFakeQueueInteractions();
+        expect($stop)->toBeInstanceOf(StopRunningBackupJob::class);
+
+        [$stop, $batch] = $stop->withFakeBatch();
+        app()->call([$stop, 'handle']);
+        $stop->assertReleased();
+        expect($stopped)->toBe(['DELETE UPID:backup']);
+
+        // The job that follows the backup records that it was stopped, and nothing is left to do.
+        $this->backup->update(['completed_at' => now(), 'error_code' => 'other']);
+        $stop->backup->refresh();
+        app()->call([$stop, 'handle']);
+        expect($batch->added)->toBe([]);
+    });
+
+    it('deletes the archive when it finished before it could be stopped', function () {
+        fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], overrides: ['*/tasks?*' => Http::response(['data' => []])]);
+        $this->backup->update(['file_name' => SNAPSHOT, 'completed_at' => now()]);
+
+        [$stop, $batch] = (new StopRunningBackupJob($this->backup))->withFakeBatch();
+        app()->call([$stop, 'handle']);
+
+        expect($batch->added[0])->toBeInstanceOf(DeleteBackupJob::class);
     });
 });
 

@@ -80,11 +80,16 @@ const StorageConsumerTable = ({
                       key: 'actions',
                       align: 'right' as const,
                       cell: (row: StorageConsumer) => (
-                          // A locked row says why instead of opening onto
-                          // nothing.
+                          // A row that can't be deleted says why instead of
+                          // opening onto nothing. A backup has no detail, its
+                          // age, until it has finished.
                           <Actions
                               disabledReason={
-                                  row.deletable ? undefined : t`Locked`
+                                  row.deletable
+                                      ? undefined
+                                      : row.detail === null
+                                        ? t`Still running`
+                                        : t`Locked`
                               }
                           >
                               <DropdownMenuItem

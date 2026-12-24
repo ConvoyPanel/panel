@@ -425,3 +425,27 @@ it('deletes a failed backup that never got a file, without asking Proxmox', func
     Http::assertNothingSent();
     $this->assertDatabaseMissing('backups', ['id' => $backup->id]);
 });
+
+it('counts deleted backups toward the throttle', function () {
+    config(['backups.throttles.limit' => 2, 'backups.throttles.period' => 600]);
+    fakeProxmox();
+    [$user, , $server] = createServerModel();
+    $server->update(['backup_count_limit' => -1, 'backup_size_limit' => -1]);
+    $url = "/api/client/servers/{$server->uuid}/backups";
+    $body = ['name' => 'One', 'mode' => 'snapshot', 'compression_type' => 'none', 'is_locked' => false];
+    $this->actingAs($user);
+
+    foreach ([1, 2] as $_) {
+        $this->postJson($url, $body)->assertCreated();
+        $backup = Backup::query()->where('server_id', $server->id)->sole();
+        $backup->update(['completed_at' => now(), 'file_name' => 'vzdump-qemu-100-2026_12_24-03_00_00.vma.zst']);
+        $this->deleteJson("{$url}/{$backup->uuid}")->assertNoContent();
+        $this->travel(5)->minutes();
+    }
+
+    // The first is out of the window by now, the second isn't.
+    $this->travel(-1)->minutes();
+    $this->postJson($url, $body)->assertTooManyRequests();
+    $this->travel(2)->minutes();
+    $this->postJson($url, $body)->assertCreated();
+});

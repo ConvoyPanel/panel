@@ -99,9 +99,9 @@ class StorageConsumerController extends Controller
                 size: (int) ($backup->size ?? 0),
                 owner: $backup->server->name,
                 detail: $backup->completed_at?->diffForHumans(),
-                // A locked backup is locked for a reason; saying so on the row
-                // beats offering a button that fails.
-                deletable: ! $backup->is_locked,
+                // A locked backup is locked for a reason, and one that runs has no
+                // file yet; saying so on the row beats offering a button that fails.
+                deletable: ! $backup->is_locked && $backup->completed_at !== null,
             ))
             ->sortByDesc(fn (StorageConsumerData $row) => $row->size)
             ->values()
