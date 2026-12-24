@@ -286,7 +286,7 @@ class GuestImportService
             version: $this->versionOf($ip),
             gateway: $gateway,
             verdict: $verdict,
-            block: $block === null ? null : new ImportRefData($block->id, $block->name),
+            block: $block === null ? null : new ImportRefData($block->id, $block->label()),
             pool: $block?->addressBlockGroup === null
                 ? null
                 : new ImportRefData($block->addressBlockGroup->id, $block->addressBlockGroup->name),
@@ -303,7 +303,7 @@ class GuestImportService
             return $make(
                 AddressImportVerdict::Ambiguous,
                 candidates: $covering
-                    ->map(fn (AddressBlock $block) => new ImportRefData($block->id, $block->name))
+                    ->map(fn (AddressBlock $block) => new ImportRefData($block->id, $block->label()))
                     ->all(),
             );
         }

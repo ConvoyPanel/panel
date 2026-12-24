@@ -225,6 +225,26 @@ it('lists every block an ambiguous address falls in', function () {
         ->toBe(collect([$this->block->id, $wider->id])->sort()->values()->all());
 });
 
+it('calls a block without a name by its network', function () {
+    $this->block->update(['name' => null]);
+    fakeImportReads([importGuest(101, 'pve1')]);
+    $preview = fn () => $this->actingAs(admin())
+        ->getJson("/api/admin/servers/import/guests/{$this->node->id}/101")
+        ->assertOk();
+
+    $preview()->assertJsonPath('data.addresses.0.verdict', 'mint')->assertJsonPath('data.addresses.0.block.name', '1.1.1.0/24');
+
+    $this->bridge->addressBlockGroups()->detach($this->pool->id);
+    $preview()->assertJsonPath('data.addresses.0.verdict', 'unreachable')->assertJsonPath('data.addresses.0.block.name', '1.1.1.0/24');
+
+    $this->bridge->addressBlockGroups()->attach($this->pool->id);
+    AddressBlock::factory()->for($this->pool, 'addressBlockGroup')->create([
+        'name' => null, 'base_ip' => '1.1.0.0', 'gateway' => '1.1.0.1', 'prefix_length_from' => 16, 'prefix_length_to' => 32,
+    ]);
+
+    expect($preview()->json('data.addresses.0.candidates.*.name'))->toEqualCanonicalizing(['1.1.1.0/24', '1.1.0.0/16']);
+});
+
 it('will not import a guest whose addresses Convoy cannot see', function (string $ipconfig) {
     fakeImportReads([importGuest(101, 'pve1')], ['ipconfig0' => $ipconfig]);
 

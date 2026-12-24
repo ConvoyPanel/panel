@@ -1,6 +1,7 @@
 import { useNodeOptions } from '@/features/servers/components/admin/Create/pickers/NodePicker.tsx'
 import { formatBytes } from '@/features/servers/storage/api.ts'
 import { cn } from '@/utils'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
@@ -172,7 +173,6 @@ const GuestStep = ({
     const shown = guests.filter(guest => matches(guest, query))
     const picked = guests.find(guest => guestKey(guest) === selected)
     const pickedName = picked && guestName(picked)
-    const pickedNode = picked?.nodeName
     const blockReason =
         preview?.blockReason &&
         describeBlockReason(preview.blockReason, preview.blockProperties)
@@ -387,9 +387,10 @@ const GuestStep = ({
                     </AlertTitle>
                     <AlertDescription>
                         <p>
-                            <Trans>
-                                Proxmox didn't answer for {pickedNode}.
-                            </Trans>
+                            {getApiErrorMessage(
+                                previewError,
+                                t`Try again. If the problem continues, check your connection.`
+                            )}
                         </p>
                         <Button
                             type={'button'}

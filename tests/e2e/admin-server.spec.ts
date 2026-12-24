@@ -269,3 +269,65 @@ test('a migration that failed at its end says what is missing', async ({
             .getByText(/also deletes its VM on the node it was being moved to/)
     ).toBeVisible()
 })
+
+/** The import page with one VM on it, and what the panel answers when that is read. */
+const openImport = async (
+    page: Page,
+    answer: { status?: number; json: Record<string, unknown> }
+) => {
+    await page.route('**/api/admin/servers/import/guests', route =>
+        route.fulfill({
+            json: {
+                data: {
+                    guests: [
+                        {
+                            nodeId: 1,
+                            nodeName: 'us-west',
+                            vmid: 161,
+                            name: 'shop',
+                            status: 'running',
+                            cpuCount: 2,
+                            memory: 2 * 1024 ** 3,
+                            diskSize: 20 * 1024 ** 3,
+                            uptimeInSeconds: 7200,
+                            blockReason: null,
+                            blockProperties: null,
+                        },
+                    ],
+                    unreachable: [],
+                    containerCount: 0,
+                },
+            },
+        })
+    )
+    await page.route('**/api/admin/servers/import/guests/1/161', route =>
+        route.fulfill(answer)
+    )
+    await page.goto('/admin/servers/import?guest=1:161')
+}
+
+for (const { what, status, code, message, shown } of [
+    {
+        what: 'an error of the panel',
+        status: 500,
+        code: 'server_error',
+        message: 'Server Error',
+        shown: 'Try again. If the problem continues, check your connection.',
+    },
+    {
+        what: 'a node that is away',
+        status: 503,
+        code: 'node_unreachable',
+        message: "Convoy couldn't reach us-west.",
+        shown: "Convoy couldn't reach us-west.",
+    },
+]) {
+    test(`a VM that can't be read for an import: ${what}`, async ({ page }) => {
+        await openImport(page, { status, json: { message, code } })
+
+        const alert = page.getByRole('alert').filter({ hasText: 'shop' })
+        await expect(alert).toContainText("Couldn't read shop")
+        await expect(alert).toContainText(shown)
+        await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
+    })
+}
