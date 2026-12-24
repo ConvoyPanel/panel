@@ -78,7 +78,7 @@ const columns: CardTableColumn<NodeStorage>[] = [
     },
     {
         key: 'nodes',
-        sortBy: storage => storage.sharedWith.length,
+        sortBy: storage => storage.sharedWith.map(node => node.name).join(),
         header: <Trans>Nodes</Trans>,
         fill: true,
         className: 'hidden @3xl:table-cell',

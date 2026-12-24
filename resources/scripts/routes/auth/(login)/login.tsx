@@ -10,6 +10,8 @@ export const searchSchema = z.object({
     // to: the provider, and the account's email to sign in with. The sign-in links it.
     oauth_link: z.string().optional(),
     email: z.string().optional(),
+    // Set when a sign-in link no longer works (SsoController), so the page can say why.
+    link_error: z.string().optional(),
 })
 
 export const Route = createFileRoute('/auth/(login)/login')({

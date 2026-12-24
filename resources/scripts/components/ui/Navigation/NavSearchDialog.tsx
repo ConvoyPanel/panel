@@ -1,29 +1,27 @@
 import { useUser } from '@/features/auth/api.ts'
-import { nodeQueries } from '@/features/nodes/api.ts'
-import { serverQueries as adminServerQueries } from '@/features/servers/admin/api.ts'
-import { serverQueries as clientServerQueries } from '@/features/servers/api.ts'
+import useSignOut from '@/features/auth/use-sign-out.ts'
+import { consoleLink } from '@/features/servers/components/client/Overview/ConsolePicker.tsx'
+import useConsoleType from '@/features/servers/console/use-console-type.ts'
+import { useServer } from '@/features/servers/detail/api.ts'
+import { holdsPermission } from '@/features/users/reach.ts'
+import { useTheme } from '@/providers/theme-provider.tsx'
+import { clientNav } from '@/routes/_app/_dashboard.tsx'
+import { adminNav } from '@/routes/_app/admin/_dashboard.tsx'
+import { settingsNav } from '@/routes/_app/admin/settings.tsx'
 import { cn } from '@/utils'
-import type { I18n } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useDebouncedValue } from '@mantine/hooks'
 import {
-    IconBoxMargin,
-    IconBroadcast,
-    IconChevronLeft,
+    IconDeviceDesktop,
     IconDownload,
-    IconHome,
-    IconKey,
-    IconLock,
-    IconMapPins,
+    IconLogout,
+    IconMoon,
     IconPlus,
     IconSearch,
-    IconServer,
-    IconUser,
+    IconSun,
+    IconTerminal2,
 } from '@tabler/icons-react'
-import { useQuery } from '@tanstack/react-query'
-import { useLocation, useRouter } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useRouter } from '@tanstack/react-router'
+import { useState } from 'react'
 
 import {
     CommandDialog,
@@ -34,22 +32,25 @@ import {
     CommandList,
 } from '@/components/ui/Command'
 import {
-    type NavGroup,
     type Route,
     type SidebarNav,
+    flattenNav,
     navText,
 } from '@/components/ui/Navigation/Navigation.types.ts'
+import matchEntries, {
+    type Searchable,
+    matchScore,
+} from '@/components/ui/Navigation/match-entries.ts'
+import pageKeywords from '@/components/ui/Navigation/page-keywords.ts'
+import useEntitySearch from '@/components/ui/Navigation/use-entity-search.ts'
 
-interface CommandEntry {
+/** A row, which opens a page or does something. */
+export type CommandEntry = Searchable & {
     id: string
     icon: Route['icon']
-    label: string
-    path: string
-    detail?: string
-    keywords?: string[]
-}
+} & ({ to: string; search?: Record<string, string> } | { run: () => void })
 
-interface CommandEntryGroup {
+export interface CommandEntryGroup {
     label: string
     items: CommandEntry[]
 }
@@ -60,381 +61,207 @@ interface Props {
     onOpenChange: (open: boolean) => void
 }
 
-const clientGroups: NavGroup[] = [
-    {
-        label: msg`Customer`,
-        items: [
-            {
-                icon: IconServer,
-                label: msg`Servers`,
-                path: '/',
-                activeOptions: { exact: true },
-            },
-        ],
-    },
-]
+const SERVER_PATH = /^\/servers\/([^/]+)$/
 
-const adminGroups: NavGroup[] = [
-    {
-        label: msg`Admin`,
-        items: [
-            {
-                icon: IconHome,
-                label: msg`Dashboard`,
-                path: '/admin',
-                activeOptions: { exact: true },
-            },
-            {
-                icon: IconServer,
-                label: msg`Nodes`,
-                path: '/admin/nodes',
-            },
-            {
-                icon: IconBroadcast,
-                label: msg`Relays`,
-                path: '/admin/relays',
-            },
-            {
-                icon: IconServer,
-                label: msg`Servers`,
-                path: '/admin/servers',
-            },
-            {
-                icon: IconMapPins,
-                label: msg`IPAM`,
-                path: '/admin/ipam',
-            },
-            {
-                icon: IconBoxMargin,
-                label: msg`Images`,
-                path: '/admin/images',
-            },
-            {
-                icon: IconKey,
-                label: msg`API tokens`,
-                path: '/admin/tokens',
-            },
-        ],
-    },
-]
-
-const uniqueItems = (items: Route[]) => {
-    const paths = new Set<string>()
-
-    return items.filter(item => {
-        if (paths.has(item.path)) {
-            return false
-        }
-
-        paths.add(item.path)
-
-        return true
-    })
-}
-
-const uniqueEntries = (items: CommandEntry[]) => {
-    const paths = new Set<string>()
-
-    return items.filter(item => {
-        if (paths.has(item.path)) {
-            return false
-        }
-
-        paths.add(item.path)
-
-        return true
-    })
-}
-
-const routeToEntry = (
-    i18n: I18n,
-    item: Route,
-    prefix: string
-): CommandEntry => ({
-    id: `${prefix}:${item.path}`,
-    icon: item.icon,
-    label: i18n._(item.label),
-    path: item.path,
-    detail: item.path,
-})
-
-const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
+/** The pages this account can open, starting with the ones around this one. */
+const usePages = (nav: SidebarNav): CommandEntryGroup[] => {
     const { t, i18n } = useLingui()
-    const [search, setSearch] = useState('')
-    const [debouncedSearch] = useDebouncedValue(search.trim(), 200)
-    const router = useRouter()
-    const pathname = useLocation({ select: location => location.pathname })
     const { data: user } = useUser()
-    const entitySearchEnabled = open && debouncedSearch.length > 0
+    const held = user?.adminPermissions ?? []
+    const isStaff = held.length > 0
 
-    const clientServerParams = useMemo(
-        () => ({
-            perPage: 5,
-            filter: debouncedSearch ? { name: debouncedSearch } : undefined,
-        }),
-        [debouncedSearch]
-    )
-    const adminServerParams = useMemo(
-        () => ({
-            page: 1,
-            perPage: 5,
-            filters: { '*': debouncedSearch },
-            sorts: { name: 'asc' as const },
-        }),
-        [debouncedSearch]
-    )
-    const nodeParams = useMemo(
-        () => ({
-            page: 1,
-            perPage: 5,
-            filters: { '*': debouncedSearch },
-            sorts: { display_name: 'asc' as const },
-        }),
-        [debouncedSearch]
-    )
+    const groups: [label: string, nav: SidebarNav][] = [
+        ...(isStaff
+            ? [[t`Admin`, adminNav(held)] as [string, SidebarNav]]
+            : []),
+        ...(holdsPermission(held, 'settings.read')
+            ? [[t`Settings`, settingsNav] as [string, SidebarNav]]
+            : []),
+        [isStaff ? t`Customer area` : t`Pages`, clientNav],
+    ]
 
-    /*
-     * Searching the fleet needs the admin server and node lists, so it is gated on the permission
-     * that opens those endpoints rather than on being an unrestricted admin -- a Support role can
-     * read both and would otherwise search only its own servers.
-     */
-    const canSearchFleet =
-        user?.adminPermissions?.includes('servers.read') === true
-    const canReachAdmin = (user?.adminPermissions?.length ?? 0) > 0
+    // A server's, a node's or a user's own pages, which no other nav has.
+    if (nav.context && nav.key !== settingsNav.key) {
+        groups.unshift([navText(i18n, nav.context.title), nav])
+    } else {
+        // The section on screen comes first; the rest keep their order.
+        groups.sort(
+            ([, a], [, b]) => +(b.key === nav.key) - +(a.key === nav.key)
+        )
+    }
 
-    const clientServers = useQuery({
-        ...clientServerQueries.list(clientServerParams),
-        enabled: entitySearchEnabled,
-    })
-    const adminServers = useQuery({
-        ...adminServerQueries.list(adminServerParams),
-        enabled: entitySearchEnabled && canSearchFleet,
-    })
-    const nodes = useQuery({
-        ...nodeQueries.list(nodeParams),
-        enabled:
-            entitySearchEnabled &&
-            user?.adminPermissions?.includes('nodes.read') === true,
-    })
+    const seen = new Set<string>()
 
-    const groups = useMemo<CommandEntryGroup[]>(() => {
-        const currentItems = nav.groups.flatMap(group => group.items)
-        const globalGroups = canReachAdmin
-            ? [...clientGroups, ...adminGroups]
-            : clientGroups
-        const currentPaths = new Set(currentItems.map(item => item.path))
-        const secondaryGroups = globalGroups
-            .map(group => ({
-                ...group,
-                items: group.items.filter(item => !currentPaths.has(item.path)),
-            }))
-            .filter(group => group.items.length > 0)
-
-        const parent = nav.back ? i18n._(nav.back.label) : ''
-
-        const routeGroups: CommandEntryGroup[] = [
-            ...(currentItems.length > 0
-                ? [
-                      {
-                          label: nav.context
-                              ? navText(i18n, nav.context.title)
-                              : t`Current view`,
-                          items: uniqueItems(currentItems).map(item =>
-                              routeToEntry(i18n, item, 'current')
-                          ),
-                      },
-                  ]
-                : []),
-            ...(nav.back
-                ? [
-                      {
-                          label: t`Context`,
-                          items: [
-                              {
-                                  id: `back:${nav.back.to}`,
-                                  icon: IconChevronLeft,
-                                  label: t`Back to ${parent}`,
-                                  path: nav.back.to,
-                                  detail: t`Return to the parent view`,
-                                  keywords: ['back', 'parent'],
-                              },
-                          ],
-                      },
-                  ]
-                : []),
-            ...secondaryGroups.map((group, index) => ({
-                label: group.label ? i18n._(group.label) : t`Navigation`,
-                items: uniqueItems(group.items).map(item =>
-                    routeToEntry(i18n, item, `global-${index}`)
-                ),
+    return groups.map(([label, { groups }]) => ({
+        label,
+        items: flattenNav({ key: '', groups })
+            .filter(({ path }) => !seen.has(path) && seen.add(path))
+            .map(({ icon, label, path }) => ({
+                id: `page:${path}`,
+                icon,
+                label: i18n._(label),
+                keywords: pageKeywords(i18n, path),
+                to: path,
             })),
-        ]
+    }))
+}
 
-        const actionItems: CommandEntry[] = [
-            ...(user?.adminPermissions?.includes('servers.manage')
+/** Things to do from anywhere. Power stays on the server's own page, which asks first. */
+const useActions = (nav: SidebarNav, open: boolean): CommandEntryGroup => {
+    const { t } = useLingui()
+    const { data: user } = useUser()
+    const { theme, setTheme } = useTheme()
+    const signOut = useSignOut()
+    const router = useRouter()
+    const [consoleType, rememberConsoleType] = useConsoleType()
+    const can = (permission: App.Enums.Admin.AdminPermission) =>
+        holdsPermission(user?.adminPermissions ?? [], permission)
+
+    // A server's admin pages link to its own pages too.
+    const uuid = flattenNav(nav)
+        .map(({ path }) => SERVER_PATH.exec(path)?.[1])
+        .find(Boolean)
+    const { data: server } = useServer(uuid ?? '', {
+        enabled: open && uuid !== undefined,
+    })
+
+    const themes = [
+        {
+            theme: 'light' as const,
+            icon: IconSun,
+            label: t`Use the light theme`,
+        },
+        {
+            theme: 'dark' as const,
+            icon: IconMoon,
+            label: t`Use the dark theme`,
+        },
+        {
+            theme: 'system' as const,
+            icon: IconDeviceDesktop,
+            label: t`Use the system theme`,
+        },
+    ]
+
+    return {
+        label: t`Actions`,
+        items: [
+            ...(server?.permissions.includes('console.session')
                 ? [
                       {
-                          id: 'action:create-server',
+                          id: 'action:console',
+                          icon: IconTerminal2,
+                          label: t`Open console`,
+                          detail: server.name,
+                          keywords: t({
+                              message: 'terminal, vnc, serial, screen',
+                              comment: 'Search words for opening a console',
+                          }),
+                          run: () => {
+                              const type = consoleType ?? 'novnc'
+                              rememberConsoleType(type)
+                              void router.navigate(
+                                  consoleLink(server.uuid, type)
+                              )
+                          },
+                      },
+                  ]
+                : []),
+            ...(can('servers.manage')
+                ? [
+                      {
+                          id: 'action:new-server',
                           icon: IconPlus,
-                          label: t`Create server`,
-                          path: '/admin/servers/create',
-                          detail: t`Admin action`,
-                          keywords: ['add', 'new', 'provision'],
+                          label: t`New server`,
+                          keywords: t({
+                              message: 'create, add, vps, vm, deploy',
+                              comment: 'Search words for creating a server',
+                          }),
+                          to: '/admin/servers/create',
                       },
                       {
                           id: 'action:import-server',
                           icon: IconDownload,
                           label: t`Import server`,
-                          path: '/admin/servers/import',
-                          detail: t`Admin action`,
-                          keywords: ['existing', 'vm', 'guest', 'adopt'],
-                      },
-                      {
-                          id: 'action:create-node',
-                          icon: IconPlus,
-                          label: t`Create node`,
-                          path: '/admin/nodes/create',
-                          detail: t`Admin action`,
-                          keywords: ['add', 'new', 'infrastructure'],
-                      },
-                      {
-                          id: 'action:switch-admin',
-                          icon: IconHome,
-                          label: t`Switch to admin console`,
-                          path: '/admin',
-                          detail: t`Workspace`,
-                          keywords: ['workspace', 'console'],
+                          keywords: t({
+                              message: 'existing, vm, guest, adopt',
+                              comment: 'Search words for importing a VM',
+                          }),
+                          to: '/admin/servers/import',
                       },
                   ]
                 : []),
-            {
-                id: 'action:switch-client',
-                icon: IconServer,
-                label: t`Switch to customer area`,
-                path: '/',
-                detail: t`Workspace`,
-                keywords: ['workspace', 'servers'],
-            },
-            {
-                id: 'action:profile',
-                icon: IconUser,
-                label: t`Edit your profile`,
-                path: '/account',
-                detail: t`Account`,
-                keywords: [
-                    'account',
-                    'profile',
-                    'name',
-                    'email',
-                    'avatar',
-                    'picture',
-                ],
-            },
-            {
-                id: 'action:security',
-                icon: IconLock,
-                label: t`Manage account security`,
-                path: '/account/security',
-                detail: t`Account`,
-                keywords: ['account', 'passkeys', 'sessions', 'tokens'],
-            },
-        ].filter(item => item.path !== pathname)
-
-        return [
-            ...routeGroups,
-            ...(actionItems.length > 0
-                ? [{ label: t`Actions`, items: uniqueEntries(actionItems) }]
+            ...(can('nodes.manage')
+                ? [
+                      {
+                          id: 'action:new-node',
+                          icon: IconPlus,
+                          label: t`Add node`,
+                          keywords: t({
+                              message: 'new, create, enroll, proxmox, host',
+                              comment: 'Search words for adding a node',
+                          }),
+                          to: '/admin/nodes/create',
+                      },
+                  ]
                 : []),
-        ].filter(group => group.items.length > 0)
-    }, [
-        canReachAdmin,
-        nav.back,
-        nav.context?.title,
-        nav.groups,
-        pathname,
-        user?.adminPermissions,
-        i18n,
-        t,
-    ])
-
-    const entityGroups = useMemo<CommandEntryGroup[]>(() => {
-        if (!entitySearchEnabled) {
-            return []
-        }
-
-        const result: CommandEntryGroup[] = []
-
-        if (clientServers.data?.items.length) {
-            result.push({
-                label: t`My servers`,
-                items: clientServers.data.items.map(server => ({
-                    id: `client-server:${server.uuid}`,
-                    icon: IconServer,
-                    label: server.name,
-                    path: `/servers/${server.uuid}`,
-                    detail: server.hostname,
-                    keywords: [
-                        server.hostname,
-                        server.uuid,
-                        server.uuidShort,
-                        server.lifecycle,
-                    ],
+            ...themes
+                .filter(option => option.theme !== theme)
+                .map(option => ({
+                    id: `action:theme-${option.theme}`,
+                    icon: option.icon,
+                    label: option.label,
+                    keywords: t({
+                        message: 'theme, mode, appearance, colors',
+                        comment: 'Search words for changing the theme',
+                    }),
+                    run: () => setTheme(option.theme),
                 })),
-            })
-        }
-
-        if (adminServers.data?.items.length) {
-            result.push({
-                label: t`Admin servers`,
-                items: adminServers.data.items.map(server => ({
-                    id: `admin-server:${server.id}`,
-                    icon: IconServer,
-                    label: server.name,
-                    path: `/admin/servers/${server.id}`,
-                    detail: server.hostname,
-                    keywords: [
-                        server.hostname,
-                        server.uuid,
-                        server.uuidShort,
-                        server.lifecycle,
-                    ],
-                })),
-            })
-        }
-
-        if (nodes.data?.items.length) {
-            result.push({
-                label: t`Nodes`,
-                items: nodes.data.items.map(node => ({
-                    id: `node:${node.id}`,
-                    icon: IconServer,
-                    label: node.displayName,
-                    path: `/admin/nodes/${node.id}`,
-                    detail: node.fqdn,
-                    keywords: [node.name, node.fqdn, String(node.id)],
-                })),
-            })
-        }
-
-        return result
-    }, [
-        adminServers.data?.items,
-        clientServers.data?.items,
-        entitySearchEnabled,
-        nodes.data?.items,
-        t,
-    ])
-
-    const isSearchingEntities =
-        entitySearchEnabled &&
-        (clientServers.isFetching ||
-            (canSearchFleet && (adminServers.isFetching || nodes.isFetching)))
-
-    const selectItem = (item: CommandEntry) => {
-        onOpenChange(false)
-        setSearch('')
-        void router.navigate({ to: item.path })
+            {
+                id: 'action:sign-out',
+                icon: IconLogout,
+                label: t`Sign out`,
+                keywords: t({
+                    message: 'log out, logout, log off, exit',
+                    comment: 'Search words for signing out',
+                }),
+                run: () => void signOut(),
+            },
+        ],
     }
+}
+
+/**
+ * The pages and actions a search is for, the group with the best match first.
+ * They go before what the API finds: they're here at once, so the highlighted
+ * row stays where it is when the rest arrives.
+ */
+const bestGroupsFirst = (groups: CommandEntryGroup[], search: string) => {
+    const best = ({ items }: CommandEntryGroup) =>
+        (items[0] && matchScore(items[0], search)) ?? Infinity
+
+    return groups
+        .map(group => ({ ...group, items: matchEntries(group.items, search) }))
+        .sort((a, b) => best(a) - best(b))
+}
+
+const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
+    const { t } = useLingui()
+    const [search, setSearch] = useState('')
+    const router = useRouter()
+    const { data: user } = useUser()
+    const isStaff = (user?.adminPermissions?.length ?? 0) > 0
+
+    const pages = usePages(nav)
+    const actions = useActions(nav, open)
+    const entities = useEntitySearch({ open, search, isStaff })
+
+    const fixed = [...pages, actions]
+    const groups = (
+        search.trim()
+            ? [...bestGroupsFirst(fixed, search), ...entities.groups]
+            : [...entities.groups, ...fixed]
+    ).filter(({ items }) => items.length > 0)
 
     const handleOpenChange = (value: boolean) => {
         onOpenChange(value)
@@ -444,12 +271,30 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
         }
     }
 
+    const selectItem = (item: CommandEntry) => {
+        handleOpenChange(false)
+
+        if ('run' in item) {
+            item.run()
+        } else {
+            void router.navigate({ to: item.to, search: item.search })
+        }
+    }
+
     return (
-        <CommandDialog open={open} onOpenChange={handleOpenChange}>
+        <CommandDialog
+            open={open}
+            onOpenChange={handleOpenChange}
+            shouldFilter={false}
+        >
             <CommandInput
                 value={search}
                 onValueChange={setSearch}
-                placeholder={t`Search pages, servers and nodes`}
+                placeholder={
+                    isStaff
+                        ? t`Search pages, servers, users and addresses`
+                        : t`Search pages and servers`
+                }
                 trailing={
                     <kbd className='text-meta text-muted-foreground ring-edge/70 rounded-[5px] px-1.5 py-px font-sans ring-1 max-sm:hidden'>
                         esc
@@ -460,21 +305,17 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
                 <CommandEmpty>
                     <Trans>No results</Trans>
                 </CommandEmpty>
-                {[...entityGroups, ...groups].map((group, index) => (
-                    <CommandGroup
-                        key={`${index}-${group.label}`}
-                        heading={group.label}
-                    >
+                {groups.map(group => (
+                    <CommandGroup key={group.label} heading={group.label}>
                         {group.items.map(item => (
                             <CommandItem
                                 key={item.id}
-                                value={`${item.label} ${item.path} ${item.detail ?? ''}`}
-                                keywords={item.keywords}
+                                value={item.id}
                                 onSelect={() => selectItem(item)}
                             >
                                 <EntryTile icon={item.icon} />
                                 <span className='min-w-0 flex-1 truncate font-medium'>
-                                    {item.label}
+                                    <bdi>{item.label}</bdi>
                                 </span>
                                 {item.detail ? (
                                     <span
@@ -485,16 +326,16 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
                                                 : null
                                         )}
                                     >
-                                        {item.detail}
+                                        <bdi>{item.detail}</bdi>
                                     </span>
                                 ) : null}
                             </CommandItem>
                         ))}
                     </CommandGroup>
                 ))}
-                {isSearchingEntities ? (
+                {entities.isSearching ? (
                     <CommandGroup heading={t`Search`}>
-                        <CommandItem disabled value='searching entities'>
+                        <CommandItem disabled value='searching'>
                             <EntryTile icon={IconSearch} />
                             <span className='text-muted-foreground'>
                                 <Trans>Searching…</Trans>

@@ -330,6 +330,19 @@ const DataTable = <TData,>({
         manualFiltering: true,
     })
 
+    // A link can name a sort this list doesn't have, such as a bookmark from
+    // before a column was renamed. The API refuses it, so the list goes back
+    // to its own order.
+    const hasUnknownSort = !!sorting?.some(
+        ({ id }) =>
+            !table
+                .getAllLeafColumns()
+                .some(column => column.id === id && column.getCanSort())
+    )
+    useEffect(() => {
+        if (hasUnknownSort) setSorting([])
+    }, [hasUnknownSort, setSorting])
+
     const selectedRows = Object.entries(rowSelection ?? {}).flatMap(
         ([id, isSelected]) => {
             const row = onPage[id] ?? picked[id]
@@ -378,7 +391,7 @@ const DataTable = <TData,>({
         }
     }
 
-    if (!data && isError) {
+    if (!data && isError && !hasUnknownSort) {
         return (
             <>
                 {errorState ?? (

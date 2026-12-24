@@ -3,6 +3,7 @@
 namespace App\Data\Admin\Overview;
 
 use App\Data\Server\Firewall\UnappliedNodeData;
+use App\Support\OpenApi\Unwrapped;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
@@ -15,6 +16,7 @@ class UnappliedPolicyData extends Data
         public string $uuid,
         public string $name,
         #[DataCollectionOf(UnappliedNodeData::class)]
+        #[Unwrapped]
         public DataCollection $nodes,
     ) {}
 }

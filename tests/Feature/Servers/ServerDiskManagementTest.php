@@ -318,3 +318,30 @@ it('waits for a moving disk before changing any other', function () {
 
     Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
 });
+
+it('refuses a size that is not a whole number of GiB', function (int|string $size) {
+    fakeProxmoxWithStorage();
+    [, $node, $server] = createServerModel();
+    $storage = Storage::factory()->create();
+    $node->storages()->attach($storage);
+    $disk = ServerDisk::factory()->for($server)->secondary()->create([
+        'disk_index' => 1, 'interface' => 'scsi1', 'storage_id' => $storage->id, 'size' => BYTES_PER_GIB,
+    ]);
+    $message = 'Must be a whole number of GiB, at least 1. 1 GiB is 1073741824 bytes.';
+
+    $this->actingAs(admin());
+    $this->postJson("/api/admin/servers/{$server->uuid}/disks", ['storage_id' => $storage->id, 'size' => $size])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.size.0', $message);
+    $this->patchJson("/api/admin/servers/{$server->uuid}/disks/{$disk->id}", ['size' => $size])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.size.0', $message);
+
+    expect($server->disks()->count())->toBe(1);
+})->with([
+    'GiB instead of bytes' => [50],
+    'MiB instead of bytes' => [51200],
+    'half a GiB more' => [50 * BYTES_PER_GIB + BYTES_PER_GIB / 2],
+    'less than one' => [BYTES_PER_GIB / 2],
+    'a fraction' => ['1073741824.5'],
+]);

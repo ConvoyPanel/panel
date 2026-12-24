@@ -6,6 +6,8 @@ use App\Exceptions\ConvoyException;
 use Illuminate\Contracts\Support\MessageProvider;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\MessageBag;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -48,11 +50,27 @@ class DataValidationException extends ConvoyException implements HttpExceptionIn
     }
 
     /**
+     * The same answer as a form request's. It gets this far when two requests race for one unique
+     * value, or when a form request allows something the model doesn't.
+     */
+    public function render(Request $request): ?JsonResponse
+    {
+        if (! $request->expectsJson()) {
+            return null;
+        }
+
+        return new JsonResponse([
+            'message' => $this->getMessageBag()->first(),
+            'errors' => $this->getMessageBag()->getMessages(),
+        ], $this->getStatusCode());
+    }
+
+    /**
      * Return the status code for this request.
      */
     public function getStatusCode(): int
     {
-        return 500;
+        return JsonResponse::HTTP_UNPROCESSABLE_ENTITY;
     }
 
     public function getHeaders(): array

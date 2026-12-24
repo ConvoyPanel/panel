@@ -121,3 +121,13 @@ it('checks the node\'s memory only when a server is given more', function () {
     ($this->save)(['memory' => 3 * 1024 ** 3])
         ->assertJsonValidationErrors(['memory' => 'The node has handed out all the memory its overallocation allows.']);
 });
+
+it('grows a disk to a whole number of GiB', function () {
+    // What an imported disk can be, which saving anything else must not refuse.
+    $imported = 10 * 1024 ** 3 + 512 * 1024 ** 2;
+    $this->server->update(['disk' => $imported]);
+    fakeProxmox();
+
+    ($this->save)(['disk' => $imported])->assertOk();
+    ($this->save)(['disk' => $imported + 1024 ** 2])->assertUnprocessable()->assertJsonValidationErrors('disk');
+});

@@ -1,5 +1,5 @@
 import DeliveryStatusBadge from '@/features/webhooks/components/DeliveryStatusBadge.tsx'
-import type { WebhookDelivery } from '@/features/webhooks/types.ts'
+import { type WebhookDelivery, isRetrying } from '@/features/webhooks/types.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { format } from 'date-fns'
 import { ReactNode, useState } from 'react'
@@ -83,14 +83,20 @@ const DeliveryDialog = ({ delivery, onClose, onRedeliver }: Props) => {
                                 }
                             >
                                 <Row label={t`Status`}>
-                                    <DeliveryStatusBadge
-                                        status={shown.status}
-                                    />
+                                    <DeliveryStatusBadge delivery={shown} />
                                 </Row>
                                 <Row label={t`Response`}>
                                     {shown.responseStatus ?? none}
                                 </Row>
                                 <Row label={t`Attempts`}>{shown.attempts}</Row>
+                                {shown.nextAttemptAt && (
+                                    <Row label={t`Next try`}>
+                                        {format(
+                                            new Date(shown.nextAttemptAt),
+                                            'PPpp'
+                                        )}
+                                    </Row>
+                                )}
                                 <Row label={t`Created`}>
                                     {format(new Date(shown.createdAt), 'PPpp')}
                                 </Row>
@@ -132,7 +138,10 @@ const DeliveryDialog = ({ delivery, onClose, onRedeliver }: Props) => {
                                 }
                             />
                             <Button
-                                disabled={shown.status === 'pending'}
+                                disabled={
+                                    shown.status === 'pending' &&
+                                    !isRetrying(shown)
+                                }
                                 onClick={() => onRedeliver(shown)}
                             >
                                 <Trans>Redeliver</Trans>

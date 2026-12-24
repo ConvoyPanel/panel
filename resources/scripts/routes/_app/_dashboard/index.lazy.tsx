@@ -2,6 +2,7 @@ import { useUser } from '@/features/auth/api.ts'
 import { serverQueries } from '@/features/servers/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
+import ServerMatch from '@/features/servers/components/ServerMatch.tsx'
 import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { sortToken } from '@/hooks/use-url-sort.ts'
@@ -83,6 +84,7 @@ const ServerName = ({ server }: { server: Server }) => (
         >
             <LongText>{server.name}</LongText>
         </Link>
+        <ServerMatch match={server.match ?? null} />
     </span>
 )
 
@@ -144,15 +146,16 @@ const columns: ColumnDef<Server>[] = [
 const Dashboard = () => {
     const { t } = useLingui()
     const { data: user } = useUser()
-    // The client endpoint filters on the name alone, so that is the column the
-    // search box maps to.
-    const { queryParams, tableProps } = useDataTable({ searchKey: 'name' })
-    const name = queryParams.filters?.name
+    const { queryParams, tableProps } = useDataTable()
+    const search = queryParams.filters?.['*']
     const { data, isPlaceholderData, isError, refetch } = useQuery(
         serverQueries.list({
             page: queryParams.page,
             perPage: queryParams.perPage,
-            filter: typeof name === 'string' && name ? { name } : undefined,
+            filter:
+                typeof search === 'string' && search
+                    ? { '*': search }
+                    : undefined,
             sort: sortToken(tableProps.sorting),
         })
     )

@@ -47,8 +47,9 @@ class UpdateUserRequest extends BaseApiRequest
         $rules = User::getRulesForUpdate($user);
 
         return [
-            'name' => [...$rules['name'], new NoBidiControls],
-            'email' => $rules['email'],
+            // Either can be left out, which keeps it.
+            'name' => ['sometimes', ...$rules['name'], new NoBidiControls],
+            'email' => ['sometimes', ...$rules['email']],
             'external_id' => $rules['external_id'],
             'password' => ['nullable', ...PasswordPolicy::rules()],
             'type' => $rules['type'],

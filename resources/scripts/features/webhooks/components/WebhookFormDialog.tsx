@@ -77,6 +77,7 @@ const WebhookFormDialog = ({ target, close }: Props) => {
     })
 
     const allEvents = form.watch('allEvents')
+    const isPlainHttp = /^http:\/\//i.test(form.watch('url').trim())
 
     const { mutateAsync: save } = useMutation({
         mutationFn: (data: WebhookInput) =>
@@ -91,10 +92,10 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                 webhookQueries.detail(webhook.uuid).queryKey,
                 webhook
             )
+            if (!current && created) setSecret(created)
             await mutateLists()
 
             if (!current && created) {
-                setSecret(created)
                 toast.add({ title: t`Webhook added`, type: 'success' })
 
                 return
@@ -176,6 +177,10 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                                         autoComplete={'off'}
                                         placeholder={
                                             'https://example.com/webhooks/convoy'
+                                        }
+                                        description={
+                                            isPlainHttp &&
+                                            t`Without https, anyone on the way can read the deliveries, which include staff IP addresses.`
                                         }
                                     />
                                     <InputForm

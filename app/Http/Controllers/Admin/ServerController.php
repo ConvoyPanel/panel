@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Data\PaginationMeta;
 use App\Data\Server\ServerData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\PowerCommand;
@@ -33,13 +32,13 @@ use App\Services\Servers\ServerDeletionService;
 use App\Services\Servers\ServerOwnershipService;
 use App\Services\Servers\ServerSuspensionService;
 use App\Services\Servers\ServerTagService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class ServerController
 {
@@ -60,6 +59,8 @@ class ServerController
 
     public function index(Request $request)
     {
+        $search = new FiltersServerWildcard;
+
         $servers = QueryBuilder::for(Server::query())
             ->with(['addresses', 'user', 'node', 'imageDefinition.group'])
             ->defaultSort('-id')
@@ -74,7 +75,7 @@ class ServerController
             ])
             ->allowedFilters(
                 [
-                    AllowedFilter::custom('*', new FiltersServerWildcard),
+                    AllowedFilter::custom('*', $search),
                     AllowedFilter::custom('node_id', FiltersExactTyped::bigint()),
                     AllowedFilter::custom('user_id', FiltersExactTyped::bigint()),
                     AllowedFilter::exact('external_id'),
@@ -121,7 +122,7 @@ class ServerController
                 $request->query(),
             );
 
-        return PaginationMeta::paginate($servers, ServerData::class);
+        return $search->paginate($servers, $request);
     }
 
     public function show(Request $request, Server $server)

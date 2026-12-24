@@ -5,6 +5,7 @@ namespace App\Data\Node;
 use App\Data\Node\Updates\AgentUpdateData;
 use App\Data\Node\Updates\PveUpdateData;
 use App\Data\Server\OveragePenaltyData;
+use App\Data\Transformers\JsonObjectTransformer;
 use App\Enums\Anchor\AnchorCompatibility;
 use App\Enums\Anchor\PanelKeyStatus;
 use App\Enums\Anchor\PanelTlsMode;
@@ -16,6 +17,7 @@ use App\Services\Anchor\AnchorReleaseService;
 use App\Services\Anchor\ClusterCaService;
 use App\Services\Servers\OveragePenaltyResolver;
 use Spatie\LaravelData\Attributes\MapInputName;
+use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
@@ -50,6 +52,7 @@ class NodeData extends Data
         public ?string $clusterFlaggedAt,
         public ?ClusterFlagReason $clusterFlagReason,
         /** @var array<string, mixed>|null */
+        #[WithTransformer(JsonObjectTransformer::class)]
         public ?array $clusterFlagProperties,
         /**
          * Whether Proxmox enforces guest firewalls in this node's cluster (the

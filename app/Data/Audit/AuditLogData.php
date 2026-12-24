@@ -2,12 +2,14 @@
 
 namespace App\Data\Audit;
 
+use App\Data\Transformers\JsonObjectTransformer;
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
 use App\Models\SystemActor;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 
 /**
@@ -30,6 +32,7 @@ class AuditLogData extends Data
         public ?AuditTokenData $token,
         public ?AuditSubjectData $subject,
         /** @var array<string, mixed> */
+        #[WithTransformer(JsonObjectTransformer::class)]
         public array $properties,
         public ?string $ip,
         public ?string $userAgent,

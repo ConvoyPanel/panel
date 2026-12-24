@@ -16,6 +16,7 @@ export const rawDataToServer = (data: any): Server => ({
     userId: data.userId,
     owner: data.owner ?? undefined,
     image: data.image,
+    match: data.match ?? null,
     vmid: data.vmid,
     hostname: data.hostname,
     name: data.name,

@@ -14,7 +14,7 @@ import {
     useQueryState,
     useQueryStates,
 } from 'nuqs'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 /** How long after the last key a list searches. */
 export const SEARCH_DELAY_MS = 150
@@ -148,27 +148,20 @@ const useDataTable = ({
         {}
     )
 
-    // Back to the first page whenever the result set changes shape, and no
-    // selection of rows that a new search or filter leaves out.
+    // A new result set starts at its first page. The selection holds until the
+    // search or a filter changes which rows there are.
     // Filters compare by value: the URL-backed ones come back as a new object
     // whenever the URL changes, including on a page change.
-    const filterKey = JSON.stringify(columnFilters)
-    const prev = useRef({ debouncedQuery, perPage, sort, filterKey })
+    const rowsKey = JSON.stringify([debouncedQuery, columnFilters])
+    const listKey = JSON.stringify([rowsKey, perPage, sort])
+    const [paged, setPaged] = useState({ rowsKey, listKey })
     useEffect(() => {
-        const p = prev.current
-        if (
-            p.debouncedQuery !== debouncedQuery ||
-            p.perPage !== perPage ||
-            p.sort !== sort ||
-            p.filterKey !== filterKey
-        ) {
-            void setPage(1)
-        }
-        if (p.debouncedQuery !== debouncedQuery || p.filterKey !== filterKey) {
-            setRowSelection({})
-        }
-        prev.current = { debouncedQuery, perPage, sort, filterKey }
-    }, [debouncedQuery, perPage, sort, filterKey, setPage])
+        if (paged.listKey === listKey) return
+
+        void setPage(1)
+        if (paged.rowsKey !== rowsKey) setRowSelection({})
+        setPaged({ rowsKey, listKey })
+    }, [paged, rowsKey, listKey, setPage])
 
     const filters = useMemo(() => {
         const result: NonNullable<QueryBuilderParams['filters']> = {
@@ -190,7 +183,9 @@ const useDataTable = ({
     }, [sorting])
 
     const queryParams: QueryBuilderParams = {
-        page,
+        // `page` still belongs to the old result set for one render, which
+        // would ask for a page nobody is going to see.
+        page: paged.listKey === listKey ? page : 1,
         perPage,
         filters,
         sorts,

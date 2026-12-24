@@ -1,11 +1,28 @@
-import { adminAuditQueries } from '@/features/audit/api.ts'
+import {
+    type AuditListParams,
+    adminAuditQueries,
+} from '@/features/audit/api.ts'
 import AuditFeed from '@/features/audit/components/AuditFeed.tsx'
+import DateRangeFilter from '@/features/audit/components/DateRangeFilter.tsx'
+import RecordFilter from '@/features/audit/components/RecordFilter.tsx'
+import { SERVER_SUBJECT_TYPE } from '@/features/audit/subject-types.ts'
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
+import { getServers, useServer } from '@/features/servers/admin/api.ts'
+import { matchLabel } from '@/features/servers/components/ServerMatch.tsx'
+import { getUsers, useUser } from '@/features/users/api.ts'
 import usePagination from '@/hooks/use-pagination.ts'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
-import { parseAsString, useQueryState } from 'nuqs'
+import { endOfDay, isValid, parseISO, startOfDay } from 'date-fns'
+import {
+    createParser,
+    parseAsInteger,
+    parseAsString,
+    useQueryState,
+    useQueryStates,
+} from 'nuqs'
 
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { PageToolbar } from '@/components/ui/PageToolbar'
@@ -37,6 +54,15 @@ const AREAS = [
     { value: 'admin.settings', label: msg`Admin: settings` },
 ] as const
 
+/** `YYYY-MM-DD`; anything else in the URL is no date. */
+const parseAsDay = createParser<string>({
+    parse: value =>
+        /^\d{4}-\d{2}-\d{2}$/.test(value) && isValid(parseISO(value))
+            ? value
+            : null,
+    serialize: String,
+})
+
 const AdminAuditLog = () => {
     const { t, i18n } = useLingui()
     const { page, setPage } = usePagination()
@@ -45,18 +71,43 @@ const AdminAuditLog = () => {
         parseAsString.withDefault('all')
     )
 
+    const [records, setRecords] = useQueryStates({
+        user: parseAsInteger,
+        server: parseAsInteger,
+        since: parseAsDay,
+        until: parseAsDay,
+    })
+    const { user, server, since, until } = records
+    const { data: userRecord } = useUser(user)
+    const { data: serverRecord } = useServer(server)
+    const canReadUsers = useAdminPermission('users.read')
+    const canReadServers = useAdminPermission('servers.read')
+
+    // `filters`, not `filter`: withQueryBuilderParams reads the plural key.
+    const filters: AuditListParams['filters'] = {
+        ...(area !== 'all' && { area }),
+        ...(user !== null && { actor_id: user }),
+        ...(server !== null && {
+            subject_id: server,
+            subject_type: SERVER_SUBJECT_TYPE,
+        }),
+        ...(since && { since: startOfDay(parseISO(since)).toISOString() }),
+        ...(until && { until: endOfDay(parseISO(until)).toISOString() }),
+    }
+    const isUnfiltered = Object.keys(filters).length === 0
+
     const { data, isLoading, isError, refetch } = useQuery(
-        adminAuditQueries.list({
-            page,
-            // `filters`, not `filter` — withQueryBuilderParams reads the plural key, and a spread
-            // of an object literal skips TypeScript's excess-property check, so the wrong one just
-            // vanishes and the list comes back unfiltered.
-            ...(area === 'all' ? {} : { filters: { area } }),
-        })
+        adminAuditQueries.list({ page, ...(!isUnfiltered && { filters }) })
     )
 
+    // A narrower filter can leave the reader on a page that no longer exists.
+    const filterBy = (values: Partial<typeof records>) => {
+        void setRecords(values)
+        void setPage(1)
+    }
+
     // Nothing recorded at all: the empty state is the page (Empty board).
-    if (data && data.pagination.total === 0 && area === 'all') {
+    if (data && data.pagination.total === 0 && isUnfiltered) {
         return (
             <SimpleEmptyState
                 page
@@ -108,6 +159,43 @@ const AdminAuditLog = () => {
                         ))}
                     </SelectContent>
                 </Select>
+                {canReadUsers && (
+                    <RecordFilter
+                        title={t`User`}
+                        searchPlaceholder={t`Search users`}
+                        queryKey='users'
+                        fetcher={(search, perPage) =>
+                            getUsers({ perPage, filters: { '*': search } })
+                        }
+                        detail={record => record.email}
+                        value={user}
+                        selected={userRecord?.name}
+                        onChange={id => filterBy({ user: id })}
+                    />
+                )}
+                {canReadServers && (
+                    <RecordFilter
+                        title={t`Server`}
+                        searchPlaceholder={t`Search servers`}
+                        queryKey='servers'
+                        fetcher={(search, perPage) =>
+                            getServers({ perPage, filters: { '*': search } })
+                        }
+                        detail={record =>
+                            record.match
+                                ? matchLabel(record.match)
+                                : record.hostname
+                        }
+                        value={server}
+                        selected={serverRecord?.name}
+                        onChange={id => filterBy({ server: id })}
+                    />
+                )}
+                <DateRangeFilter
+                    since={since}
+                    until={until}
+                    onChange={filterBy}
+                />
             </PageToolbar>
             <AuditFeed
                 data={data}

@@ -17,6 +17,7 @@ use App\Models\Filters\FiltersAddressBlockWildcard;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Sorts\SortsAddressBlocks;
 use App\Services\Addresses\AddressAllocationService;
+use App\Support\Api\QueryBuilder;
 use App\Support\IpAddress;
 use App\Support\PerPage;
 use Gate;
@@ -25,7 +26,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
-use Spatie\QueryBuilder\QueryBuilder;
 use Throwable;
 
 class AddressBlockController

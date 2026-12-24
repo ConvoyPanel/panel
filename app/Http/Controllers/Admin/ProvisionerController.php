@@ -7,9 +7,9 @@ use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Provisioners\ProvisionerRequest;
 use App\Models\Provisioner;
+use App\Support\Api\QueryBuilder;
 use Illuminate\Http\Response;
 use Spatie\LaravelData\DataCollection;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class ProvisionerController
 {

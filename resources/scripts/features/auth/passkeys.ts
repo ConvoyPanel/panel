@@ -1,8 +1,8 @@
+import { afterSignIn } from '@/features/auth/after-sign-in.ts'
 import {
     getPasskeyAuthenticationOptions,
     verifyPasskeyAuthentication,
 } from '@/features/auth/api.ts'
-import { landingPath } from '@/features/auth/landing.ts'
 import { useLingui } from '@lingui/react/macro'
 import {
     WebAuthnAbortService,
@@ -67,7 +67,7 @@ export const usePasskeyLogin = (redirectTo?: string) => {
 
             await assertPasskey()
         },
-        onSuccess: async () => navigate({ to: await landingPath(redirectTo) }),
+        onSuccess: async () => navigate(await afterSignIn(redirectTo)),
         onError: e => {
             if (isPasskeyDismissal(e)) return
 
@@ -100,7 +100,7 @@ export const usePasskeyAutofill = (redirectTo?: string) => {
             return
         }
 
-        await navigate({ to: await landingPath(redirectTo) })
+        await navigate(await afterSignIn(redirectTo))
     }, [navigate, redirectTo])
 
     useEffect(() => {

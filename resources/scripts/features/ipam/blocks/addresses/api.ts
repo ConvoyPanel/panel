@@ -38,6 +38,8 @@ export type AddressInclude = 'server' | 'addressBlock'
 // AddressController is served under both the panel (`/api/admin`) and
 // Application (`/api/application`) prefixes, so Wayfinder emits URI-keyed
 // dictionaries — reference the admin route explicitly.
+const searchRoute =
+    AddressController.search['/api/admin/address-block-groups/addresses']
 const indexRoute =
     AddressController.index[
         '/api/admin/address-block-groups/{address_block_group}/address-blocks/{address_block}/addresses'
@@ -322,3 +324,21 @@ export const deleteAddress = async (
         })
     )
 }
+
+/** Finds addresses in every pool: a whole one, the start of one, or a network. */
+export const addressSearchQuery = (term: string, perPage: number) =>
+    queryOptions({
+        queryKey: ['admin', 'address-search', term, perPage] as const,
+        queryFn: async (): Promise<PaginatedAddresses> => {
+            const res = await apiFetch<PaginatedResponse<unknown>>(
+                searchRoute(),
+                { params: { 'filter[ip]': term, 'per_page': perPage } }
+            )
+
+            return {
+                items: res.items.map(rawDataToAddress),
+                pagination: res.pagination,
+            }
+        },
+        placeholderData: keepPreviousData,
+    })

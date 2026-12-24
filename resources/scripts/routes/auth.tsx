@@ -1,3 +1,4 @@
+import { openPath } from '@/features/auth/after-sign-in.ts'
 import { cacheUser, currentUserQueries } from '@/features/auth/api.ts'
 import { redirectPath } from '@/features/auth/redirect.ts'
 import useTitle from '@/hooks/use-title.ts'
@@ -89,7 +90,7 @@ export const Route = createFileRoute('/auth')({
         )
 
         if (user !== undefined) {
-            throw redirect({ to: redirectPath(search.redirect) })
+            throw redirect(openPath(redirectPath(search.redirect)))
         }
     },
     component: AuthLayout,

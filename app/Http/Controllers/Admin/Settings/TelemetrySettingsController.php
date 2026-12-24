@@ -36,10 +36,19 @@ class TelemetrySettingsController
     /**
      * The report as it would be sent right now, from the same builder the
      * daily job uses. Building it changes nothing: no counter is reset.
+     *
+     * @response array{data: array{schema: int, installation: string, panel: array{version: string, php: string, database: string, database_version: ?string}, users: array{total: int, admins: int, active: array<string, int>, active_admins: array<string, int>}, nodes: list<array{proxmox: ?string, agent: ?string, cpus: int, memory_gib: int, servers: int}>, resources: array<string, int>, features: array<string, bool>, activity: array<string, int>, views: array<string, int>}}
      */
     public function report(TelemetryReportBuilder $builder): JsonResponse
     {
-        return response()->json(['data' => $builder->build(CarbonImmutable::now())->payload]);
+        $report = $builder->build(CarbonImmutable::now())->payload;
+
+        // An empty map is `{}`, like one with something in it.
+        foreach (['resources', 'features', 'activity', 'views'] as $map) {
+            $report[$map] = (object) $report[$map];
+        }
+
+        return response()->json(['data' => $report]);
     }
 
     private function present(TelemetryService $telemetry): TelemetrySettingsData

@@ -8,11 +8,11 @@ use App\Models\AuditLog;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\FiltersTimestampBound;
 use App\Models\Filters\SearchTerm;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 /**
  * The panel-wide audit feed. Unfiltered by visibility — this route is already admin-only, and the

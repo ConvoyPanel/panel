@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Client\Servers;
 
-use App\Data\PaginationMeta;
 use App\Data\Server\Deployments\DeploymentData;
 use App\Data\Server\ServerData;
 use App\Enums\Audit\AuditEvent;
@@ -14,6 +13,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Client\Servers\CreateConsoleSessionRequest;
 use App\Http\Requests\Client\Servers\RetryInstallationRequest;
 use App\Http\Requests\Servers\SendPowerCommandRequest;
+use App\Models\Filters\FiltersServerWildcard;
 use App\Models\Server;
 use App\Models\Sorts\SortsByExpression;
 use App\Services\Anchor\AnchorSessionService;
@@ -21,9 +21,10 @@ use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
-use Spatie\QueryBuilder\QueryBuilder;
+use Spatie\QueryBuilder\AllowedFilter;
 
 class ServerController
 {
@@ -37,10 +38,12 @@ class ServerController
 
     public function index(Request $request)
     {
+        $search = new FiltersServerWildcard(isStaff: false);
+
         $servers = QueryBuilder::for(Server::query()->ownedBy($request->user()))
-            // The list shows each server's OS logo.
-            ->with('imageDefinition.group')
-            ->allowedFilters(['name'])
+            // The list shows each server's OS logo, and what its node can do.
+            ->with(['node', 'imageDefinition.group'])
+            ->allowedFilters(['name', AllowedFilter::custom('*', $search)])
             ->defaultSort('id')
             ->allowedSorts([
                 'id',
@@ -50,7 +53,7 @@ class ServerController
             ->paginate(PerPage::from($request))
             ->appends($request->query());
 
-        return PaginationMeta::paginate($servers, ServerData::class);
+        return $search->paginate($servers, $request);
     }
 
     public function show(Server $server)

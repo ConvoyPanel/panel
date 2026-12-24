@@ -22,7 +22,7 @@ class SortsAddressBlocks implements Sort
         match ($property) {
             // What the Name column shows: the name, or the description when there is none.
             'name' => $query->orderByRaw(
-                "coalesce(nullif(address_blocks.name, ''), nullif(address_blocks.description, '')) {$direction} nulls last",
+                SortsByExpression::alphabetical("coalesce(nullif(address_blocks.name, ''), address_blocks.description)")." {$direction} nulls last",
             ),
             // inet orders v4 before v6, then by address. Same base, smaller prefix first.
             'baseIp' => $query

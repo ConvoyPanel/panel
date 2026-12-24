@@ -2,6 +2,8 @@
 
 namespace App\Data\Admin\Overview;
 
+use App\Data\Transformers\JsonObjectTransformer;
+use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 
 /**
@@ -33,6 +35,7 @@ class ServerBreakdownData extends Data
         public int $flagged,
         /** How many of the flagged ones have no VM on their node anymore. */
         public int $missingGuests,
+        #[WithTransformer(JsonObjectTransformer::class)]
         public array $lifecycles,
     ) {}
 }

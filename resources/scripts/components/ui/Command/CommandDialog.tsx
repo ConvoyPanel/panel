@@ -9,6 +9,8 @@ import { Command } from '.'
 // takes plain nodes, so narrow rather than thread the function form through.
 type CommandDialogProps = Omit<ComponentProps<typeof Dialog>, 'children'> & {
     children?: ReactNode
+    /** False for a list that is filtered before it gets here. */
+    shouldFilter?: boolean
 }
 
 /**
@@ -18,7 +20,11 @@ type CommandDialogProps = Omit<ComponentProps<typeof Dialog>, 'children'> & {
  * tile fits. The scrim is a light frost rather than the dialogs' gray: the
  * bar is a quick look, not a task that takes over the page.
  */
-const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
+const CommandDialog = ({
+    children,
+    shouldFilter,
+    ...props
+}: CommandDialogProps) => {
     return (
         <Dialog {...props}>
             <DialogContent
@@ -34,6 +40,7 @@ const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
                     <Trans>Command menu</Trans>
                 </DialogTitle>
                 <Command
+                    shouldFilter={shouldFilter}
                     className={
                         '[&_[data-slot=command-input-wrapper]]:mb-1 [&_[data-slot=command-input-wrapper]]:px-2.5 [&_[data-slot=command-input-wrapper]]:after:inset-x-1 [&_[data-slot=command-item]]:min-h-10 [&_[data-slot=command-item]]:rounded-[10px] [&_[data-slot=command-item]]:py-1 [&_[data-slot=command-list]]:p-0'
                     }

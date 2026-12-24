@@ -23,6 +23,7 @@ import {
     IconServer2,
     IconShieldOff,
     IconUserPlus,
+    IconWebhook,
     IconX,
 } from '@tabler/icons-react'
 import { Link, type LinkProps } from '@tanstack/react-router'
@@ -436,6 +437,20 @@ const deriveAttention = (
     }
 
     if (data.panel) items.push(...panelItems(data.panel))
+
+    if (data.failingWebhooks > 0) {
+        items.push({
+            id: 'failing-webhooks',
+            tone: 'danger',
+            icon: IconWebhook,
+            title: plural(data.failingWebhooks, {
+                one: '# webhook failing',
+                other: '# webhooks failing',
+            }),
+            detail: t`Every delivery has failed lately.`,
+            action: { label: t`Review`, link: { to: '/admin/webhooks' } },
+        })
+    }
 
     items.push(...panelLinkItems(data))
 

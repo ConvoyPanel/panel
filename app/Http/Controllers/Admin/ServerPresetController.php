@@ -7,9 +7,9 @@ use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Servers\Presets\ServerPresetRequest;
 use App\Models\ServerPreset;
+use App\Support\Api\QueryBuilder;
 use Illuminate\Http\Response;
 use Spatie\LaravelData\DataCollection;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class ServerPresetController
 {

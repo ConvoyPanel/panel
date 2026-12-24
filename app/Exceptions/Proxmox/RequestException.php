@@ -4,10 +4,12 @@ namespace App\Exceptions\Proxmox;
 
 use App\Enums\Server\FailureCause;
 use App\Exceptions\Http\Server\GuestMissingException;
+use App\Models\Server;
 use GuzzleHttp\Psr7\Message;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * Proxmox, or the node's agent on its way there, refused a call.
@@ -23,16 +25,22 @@ class RequestException extends \Exception
 
     private const SUMMARY_LENGTH = 1000;
 
+    /**
+     * Statuses that say Proxmox's API didn't answer: a gateway's own, and pveproxy's for a node or
+     * a daemon it couldn't connect to.
+     */
+    private const UNANSWERED = [502, 503, 504, 595, 596, 599];
+
     public function __construct(public Response $response)
     {
         parent::__construct($this->prepareMessage($response), $response->status());
     }
 
     /**
-     * A refusal that passes on its own answers with what is in the way. Proxmox locks a
-     * guest while a backup, a move or another task has it, and that isn't the panel
-     * breaking. Nor is a guest that was deleted in Proxmox. Anything else stays a 500:
-     * its message can name the node's internals.
+     * Proxmox locks a guest while a backup, a move or another task has it, and has no config for
+     * one that isn't built yet. Neither is the node breaking, so both are a 409. Anything else is
+     * the node's failure rather than the panel's: a 503 when its Proxmox didn't answer Anchor, a
+     * 502 otherwise. Its reason can name the node's internals, so only the admin area gets it.
      */
     public function render(Request $request): ?JsonResponse
     {
@@ -41,24 +49,52 @@ class RequestException extends \Exception
         }
 
         $cause = FailureCause::classify($this->getMessage());
+        $server = $request->route('server');
 
-        if ($cause === FailureCause::GuestMissing) {
-            $missing = new GuestMissingException;
+        [$status, $code, $message] = match (true) {
+            $cause === FailureCause::GuestLocked => [
+                JsonResponse::HTTP_CONFLICT,
+                'server_locked',
+                __('The server is busy with another task on its node, such as a backup. Try again when it finishes.'),
+            ],
+            $cause === FailureCause::GuestMissing => [
+                JsonResponse::HTTP_CONFLICT,
+                'guest_missing',
+                $server instanceof Server && ! $server->lifecycle->isBusy()
+                    ? (new GuestMissingException)->getMessage()
+                    : __("The server has no virtual machine on its node. If it's still installing, try again when that finishes."),
+            ],
+            $cause === FailureCause::NodeUnreachable || in_array($this->response->status(), self::UNANSWERED, true) => [
+                JsonResponse::HTTP_SERVICE_UNAVAILABLE,
+                'node_unreachable',
+                $server instanceof Server
+                    ? __("Convoy couldn't reach the server's node.")
+                    : __("Convoy couldn't reach the node."),
+            ],
+            default => [
+                JsonResponse::HTTP_BAD_GATEWAY,
+                'node_error',
+                $request->is('api/admin/*', 'api/application/*')
+                    ? __('The node refused the request: :reason', ['reason' => $this->reason()])
+                    : FailureCause::Other->summary(),
+            ],
+        };
 
-            return new JsonResponse([
-                'message' => $missing->getMessage(),
-                'code' => $missing->errorCode(),
-            ], $missing->getStatusCode());
+        return new JsonResponse(['message' => $message, 'code' => $code], $status);
+    }
+
+    /** What Proxmox or Anchor gave as the reason, on one line. */
+    public function reason(): string
+    {
+        $errors = $this->parameterErrors();
+
+        if ($errors !== []) {
+            return implode(' ', array_map(fn (string $error, string $parameter) => "{$parameter}: {$error}", $errors, array_keys($errors)));
         }
 
-        if ($cause !== FailureCause::GuestLocked) {
-            return null;
-        }
+        $message = $this->response->json('message');
 
-        return new JsonResponse([
-            'message' => __('The server is busy with another task on its node, such as a backup. Try again when it finishes.'),
-            'code' => 'server_locked',
-        ], JsonResponse::HTTP_CONFLICT);
+        return Str::squish(is_string($message) && trim($message) !== '' ? $message : $this->response->reason());
     }
 
     /**

@@ -49,7 +49,11 @@ const formatSize = (bytes: number) => {
 function IsoLibrary() {
     const { t } = useLingui()
     const [search, setSearch] = useState('')
-    const { sorting, setSorting } = useUrlSort()
+    const { sorting, setSorting } = useUrlSort('sort', [
+        'name',
+        'fileName',
+        'size',
+    ])
     const { data, isLoading, isError, refetch } = useISOs(
         search || undefined,
         sortToken(sorting)

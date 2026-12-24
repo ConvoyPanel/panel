@@ -25,7 +25,7 @@ import { toast } from '@/components/ui/Toast'
 const addDiskSchema = z.object({
     storageId: z.string({ error: () => t`Storage is required.` }).min(1),
     // GiB — PVE allocates data disks in whole GiB.
-    size: z.coerce.number().min(1),
+    size: z.coerce.number().int().min(1),
 })
 
 type AddDiskSchema = z.infer<typeof addDiskSchema>

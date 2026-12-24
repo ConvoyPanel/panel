@@ -3,6 +3,7 @@
 namespace App\Data\Server;
 
 use App\Data\Node\NodeData;
+use App\Data\Transformers\JsonObjectTransformer;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
@@ -16,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\LoadRelation;
 use Spatie\LaravelData\Attributes\MapInputName;
+use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Lazy;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
@@ -63,6 +65,7 @@ class ServerData extends Data
         public ?CarbonImmutable $flaggedAt,
         public ?ServerFlagReason $flagReason,
         /** @var array<string, mixed>|null */
+        #[WithTransformer(JsonObjectTransformer::class)]
         public ?array $flagProperties,
         /**
          * Power state as of the last poll, or null for "we cannot say".
@@ -126,6 +129,8 @@ class ServerData extends Data
          * deployment history this was first copied from.
          */
         public Lazy|ServerImageData|null $image = null,
+        /** What a search found it by, when that isn't its name. */
+        public Optional|ServerMatchData $match = new Optional,
     ) {}
 
     public static function fromModel(Server $server): self

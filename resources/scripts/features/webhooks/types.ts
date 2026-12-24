@@ -25,6 +25,10 @@ export const deliveryStatusLabels: Record<
     failed: msg`Failed`,
 }
 
+/** Tried at least once and waiting for its next try, rather than for its turn. */
+export const isRetrying = (delivery: WebhookDelivery) =>
+    delivery.status === 'pending' && delivery.nextAttemptAt !== null
+
 /** What the list and the detail page call a webhook: its description, else its URL. */
 export const webhookName = (webhook: Webhook) =>
     webhook.description || webhook.url

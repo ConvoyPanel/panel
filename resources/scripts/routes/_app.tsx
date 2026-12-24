@@ -5,10 +5,12 @@ import { z } from 'zod'
 
 import { queryClient } from '@/lib/query-client.ts'
 
+// Every page of the app is under this route, so a value it doesn't accept is
+// dropped: an error here would replace the whole panel.
 const searchSchema = z.object({
-    query: z.string().optional(),
-    page: z.number().optional(),
-    perPage: z.number().optional(),
+    query: z.string().optional().catch(undefined),
+    page: z.coerce.number().int().positive().optional().catch(undefined),
+    perPage: z.coerce.number().int().positive().optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/_app')({

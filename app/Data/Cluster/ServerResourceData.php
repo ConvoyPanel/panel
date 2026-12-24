@@ -17,6 +17,7 @@ class ServerResourceData extends Data
         public readonly int $vmid,
         public readonly ?string $nodeName,
         public readonly ?string $poolName,
+        /** @var list<string> */
         public readonly array $tags,
 
         // CPU

@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
  */
 class ImageSchemaController
 {
+    /** @response array{node_id: ?int, parameters: array<string, array<string, mixed>>, meta_keys: list<string>, defaults: array<string, array<string, mixed>>} */
     public function __invoke(Request $request, AnchorSchemaService $schemas)
     {
         // One that isn't an ID names no node, like one that doesn't exist.

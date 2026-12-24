@@ -1,0 +1,300 @@
+<?php
+
+use App\Enums\Server\ServerFlagReason;
+use App\Models\Address;
+use App\Models\AddressBlock;
+use App\Models\AnchorEnrollmentKey;
+use App\Models\Backup;
+use App\Models\BackupPolicy;
+use App\Models\BackupSchedule;
+use App\Models\FirewallPolicy;
+use App\Models\ISO;
+use App\Models\NetworkInterface;
+use App\Models\Provisioner;
+use App\Models\Relay;
+use App\Models\ServerDisk;
+use App\Models\ServerPreset;
+use App\Models\Vlan;
+use App\Models\Webhook;
+use App\Services\Api\CreateAccountTokenService;
+use App\Services\Api\CreateApplicationTokenService;
+use App\Support\OpenApi\ReferenceCatalog;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\Support\OpenApiDocument;
+
+/*
+ * A client generated from the reference reads what the API sends. Each request here is compared
+ * with the document: its status, and every property of the answer.
+ */
+
+/** @param array<string, string> $requests what to GET, by the document's path */
+function expectDocumented(string $api, string $prefix, array $requests): void
+{
+    $document = OpenApiDocument::for($api);
+    $problems = [];
+
+    foreach ($requests as $path => $url) {
+        foreach ($document->problems("GET {$path}", test()->getJson($prefix.$url)) as $problem) {
+            $problems[] = "GET {$path}: {$problem}";
+        }
+    }
+
+    expect($problems)->toBe([]);
+}
+
+beforeEach(function () {
+    [$this->owner, $this->node, $this->server] = createServerModel();
+    $this->token = app(CreateApplicationTokenService::class)->handle(null, 'reference');
+
+    $this->bridge = NetworkInterface::factory()->for($this->node)->create(['is_vlan_aware' => true]);
+    $this->server->update(['network_interface_id' => $this->bridge->id, 'external_id' => 'whmcs-1']);
+    $this->block = AddressBlock::factory()->create(['base_ip' => '203.0.113.0', 'gateway' => '203.0.113.1', 'prefix_length_from' => 28]);
+    $this->block->addressBlockGroup->networkInterfaces()->attach($this->bridge);
+    Address::factory()->for($this->block, 'addressBlock')->create(['ip' => '203.0.113.5', 'server_id' => $this->server->id, 'state' => 'assigned']);
+    ServerDisk::factory()->for($this->server)->create(['is_primary' => true, 'disk_index' => 0, 'interface' => 'scsi0', 'storage_id' => $this->server->storage_id]);
+    $this->backup = Backup::factory()->for($this->server)->create();
+});
+
+it('describes what the application API answers', function () {
+    // The node is offline; its storages are listed without their live figures.
+    Http::fake(fn () => throw new ConnectionException('node down'));
+    $image = installableImage();
+    $policy = BackupPolicy::factory()->create();
+    $firewall = FirewallPolicy::factory()->create();
+    $iso = ISO::factory()->create();
+    $provisioner = Provisioner::factory()->create();
+    $relay = Relay::factory()->create();
+    $preset = ServerPreset::factory()->create();
+    AnchorEnrollmentKey::factory()->create();
+    Vlan::factory()->for($this->bridge)->create();
+    $webhook = Webhook::create(['url' => 'https://a.test', 'events' => ['*'], 'secret' => Webhook::generateSecret()]);
+    $webhook->deliveries()->forceCreate([
+        'uuid' => (string) Str::uuid(), 'webhook_id' => $webhook->id, 'event' => 'ping', 'payload' => [], 'status' => 'pending',
+    ]);
+    $delivery = $webhook->deliveries()->sole();
+    $this->server->update(['flagged_at' => now(), 'flag_reason' => ServerFlagReason::cases()[0], 'flag_properties' => []]);
+    app(CreateAccountTokenService::class)->handle($this->owner, 'mine');
+
+    $server = "/servers/{$this->server->uuid}";
+    $node = "/nodes/{$this->node->id}";
+    $group = "/address-block-groups/{$this->block->address_block_group_id}";
+    $images = "/image-groups/{$image->group->uuid}";
+
+    $this->withToken($this->token->plainTextToken);
+    expectDocumented('default', '/api/application', [
+        '/servers' => '/servers',
+        '/servers/{server}' => $server,
+        '/servers/{server}/addresses' => "{$server}/addresses",
+        '/servers/{server}/backups' => "{$server}/backups",
+        '/servers/{server}/disks' => "{$server}/disks",
+        '/servers/{server}/port-forwards' => "{$server}/port-forwards",
+        '/servers/{server}/subusers' => "{$server}/subusers",
+        '/servers/tags' => '/servers/tags',
+        '/server-presets' => '/server-presets',
+        '/server-presets/{serverPreset}' => "/server-presets/{$preset->uuid}",
+        '/users' => '/users',
+        '/users/{user}' => "/users/{$this->owner->id}",
+        '/users/{user}/api-keys' => "/users/{$this->owner->id}/api-keys",
+        '/users/{user}/ssh-keys' => "/users/{$this->owner->id}/ssh-keys",
+        '/users/{user}/passkeys' => "/users/{$this->owner->id}/passkeys",
+        '/users/{user}/sessions' => "/users/{$this->owner->id}/sessions",
+        '/users/{user}/oauth-connections' => "/users/{$this->owner->id}/oauth-connections",
+        '/nodes' => '/nodes',
+        '/nodes/tags' => '/nodes/tags',
+        '/nodes/updates' => '/nodes/updates',
+        '/nodes/{node}' => $node,
+        '/nodes/{node}/addresses' => "{$node}/addresses",
+        '/nodes/{node}/network-interfaces' => "{$node}/network-interfaces",
+        '/nodes/{node}/network-interfaces/{networkInterface}/vlans' => "{$node}/network-interfaces/{$this->bridge->id}/vlans",
+        '/nodes/{node}/storages' => "{$node}/storages",
+        '/nodes/{node}/vmids' => "{$node}/vmids",
+        '/storages' => '/storages',
+        '/storages/{storage}/consumers' => "/storages/{$this->server->storage_id}/consumers",
+        '/address-block-groups' => '/address-block-groups',
+        '/address-block-groups/summary' => '/address-block-groups/summary',
+        '/address-block-groups/{addressBlockGroup}' => $group,
+        '/address-block-groups/{addressBlockGroup}/nodes' => "{$group}/nodes",
+        '/address-block-groups/{addressBlockGroup}/address-blocks' => "{$group}/address-blocks",
+        '/address-block-groups/{addressBlockGroup}/address-blocks/{addressBlock}' => "{$group}/address-blocks/{$this->block->id}",
+        '/address-block-groups/{addressBlockGroup}/address-blocks/{addressBlock}/addresses' => "{$group}/address-blocks/{$this->block->id}/addresses",
+        '/address-block-groups/{addressBlockGroup}/address-blocks/{addressBlock}/addresses/map' => "{$group}/address-blocks/{$this->block->id}/addresses/map",
+        '/image-groups' => '/image-groups',
+        '/image-groups/{imageGroup}' => $images,
+        '/image-groups/{imageGroup}/images' => "{$images}/images",
+        '/image-groups/{imageGroup}/images/{imageDefinition}' => "{$images}/images/{$image->uuid}",
+        '/image-groups/{imageGroup}/images/{imageDefinition}/versions' => "{$images}/images/{$image->uuid}/versions",
+        '/images/schema' => '/images/schema',
+        '/isos' => '/isos',
+        '/isos/{iso}' => "/isos/{$iso->uuid}",
+        '/provisioners' => '/provisioners',
+        '/provisioners/{provisioner}' => "/provisioners/{$provisioner->uuid}",
+        '/provisioners/{provisioner}/images' => "/provisioners/{$provisioner->uuid}/images",
+        '/backup-policies' => '/backup-policies',
+        '/backup-policies/{backupPolicy}' => "/backup-policies/{$policy->uuid}",
+        '/firewall-policies' => '/firewall-policies',
+        '/firewall-policies/{firewallPolicy}' => "/firewall-policies/{$firewall->uuid}",
+        '/webhooks' => '/webhooks',
+        '/webhooks/events' => '/webhooks/events',
+        '/webhooks/{webhook}' => "/webhooks/{$webhook->uuid}",
+        '/webhooks/{webhook}/deliveries' => "/webhooks/{$webhook->uuid}/deliveries",
+        '/webhooks/{webhook}/deliveries/{delivery}' => "/webhooks/{$webhook->uuid}/deliveries/{$delivery->uuid}",
+        '/audit-logs' => '/audit-logs',
+        '/admin-roles' => '/admin-roles',
+        '/relays' => '/relays',
+        '/relays/{relay}' => "/relays/{$relay->id}",
+        '/anchors/enrollment-keys' => '/anchors/enrollment-keys',
+        '/anchors/panel-key' => '/anchors/panel-key',
+        '/overview' => '/overview',
+        '/version' => '/version',
+        '/settings/account' => '/settings/account',
+        '/settings/anchor' => '/settings/anchor',
+        '/settings/bandwidth' => '/settings/bandwidth',
+        '/settings/mail' => '/settings/mail',
+        '/settings/oauth' => '/settings/oauth',
+        '/settings/permissions' => '/settings/permissions',
+        '/settings/telemetry' => '/settings/telemetry',
+        '/settings/telemetry/report' => '/settings/telemetry/report',
+    ]);
+});
+
+it('describes what the client API answers', function () {
+    BackupSchedule::factory()->for($this->server)->create();
+    $server = "/servers/{$this->server->uuid}";
+
+    $this->withToken(app(CreateAccountTokenService::class)->handle($this->owner, 'mine')->plainTextToken);
+    expectDocumented('client', '/api/client', [
+        '/user' => '/user',
+        '/servers' => '/servers',
+        '/servers/{server}' => $server,
+        '/servers/{server}/addresses' => "{$server}/addresses",
+        '/servers/{server}/audit-logs' => "{$server}/audit-logs",
+        '/servers/{server}/backups' => "{$server}/backups",
+        '/servers/{server}/backup-schedules' => "{$server}/backup-schedules",
+        '/servers/{server}/firewall/policies' => "{$server}/firewall/policies",
+        '/servers/{server}/port-forwards' => "{$server}/port-forwards",
+        '/servers/{server}/subusers' => "{$server}/subusers",
+        '/servers/{server}/settings/image-groups' => "{$server}/settings/image-groups",
+    ]);
+});
+
+it('answers what the reference says when something is created', function () {
+    $document = OpenApiDocument::for();
+    $this->withToken($this->token->plainTextToken);
+
+    $requests = [
+        'POST /users' => ['/users', ['name' => 'Ann', 'email' => 'ann@example.com', 'password' => 'Correct-Horse-9']],
+        'POST /webhooks' => ['/webhooks', ['url' => 'https://example.com/hook', 'events' => ['*']]],
+        'POST /users/{user}/generate-sso-token' => ["/users/{$this->owner->id}/generate-sso-token", []],
+        'POST /address-block-groups' => ['/address-block-groups', ['name' => 'Pool']],
+        'POST /firewall-policies' => ['/firewall-policies', [
+            'name' => 'No mail', 'applies_to_all_nodes' => true, 'node_tags' => [], 'server_tags' => [], 'rules' => [],
+        ]],
+    ];
+
+    foreach ($requests as $operation => [$url, $body]) {
+        expect($document->problems($operation, $this->postJson('/api/application'.$url, $body)))->toBe([], $operation);
+    }
+
+    // Without a password the answer also has the invite.
+    expect($document->problems('POST /users', $this->postJson('/api/application/users', ['name' => 'Bob', 'email' => 'bob@example.com'])))->toBe([]);
+});
+
+/*
+ * The names come from the controllers, so a list that builds them some other way would be missing
+ * from the reference. Ask each list for a sort and a filter it doesn't have: the error names the
+ * ones it does.
+ */
+it('names every filter and sort a list takes', function (string $api, string $prefix) {
+    $webhook = Webhook::create(['url' => 'https://a.test', 'events' => ['*'], 'secret' => Webhook::generateSecret()]);
+    $group = installableImage()->group;
+    $token = $api === 'default' ? $this->token : app(CreateAccountTokenService::class)->handle($this->owner, 'mine');
+    $ids = [
+        '{server}' => $this->server->uuid,
+        '{node}' => $this->node->id,
+        '{webhook}' => $webhook->uuid,
+        '{imageGroup}' => $group->uuid,
+        '{addressBlockGroup}' => $this->block->address_block_group_id,
+        '{addressBlock}' => $this->block->id,
+    ];
+    $missing = [];
+    $lists = 0;
+
+    foreach (OpenApiDocument::for($api)->operations() as $operation => $documented) {
+        $query = collect($documented['parameters'] ?? [])->where('in', 'query')->keyBy('name');
+        $names = $query->keys()->filter(fn (string $name) => str_starts_with($name, 'filter['));
+
+        if (! $query->has('sort') && $names->isEmpty()) {
+            continue;
+        }
+
+        $url = $prefix.strtr(Str::after($operation, 'GET '), $ids);
+        $lists++;
+
+        foreach (['sort' => 'sort=nothing', 'filter' => 'filter[nothing]=1'] as $kind => $wrong) {
+            $message = (string) $this->withToken($token->plainTextToken)->getJson("{$url}?{$wrong}")->json('message');
+
+            preg_match('/Allowed '.$kind.'\(s\) are `(.*)`/', $message, $match);
+
+            foreach (array_filter(explode(', ', $match[1] ?? '')) as $allowed) {
+                $isDocumented = $kind === 'sort'
+                    ? str_contains($query->get('sort')['description'] ?? '', "`{$allowed}`")
+                    : $query->has("filter[{$allowed}]");
+
+                if (! $isDocumented) {
+                    $missing[] = "{$operation} {$kind} {$allowed}";
+                }
+            }
+        }
+    }
+
+    expect($missing)->toBe([])->and($lists)->toBeGreaterThan(3);
+})->with([
+    'application' => ['default', '/api/application'],
+    'client' => ['client', '/api/client'],
+]);
+
+it('names every endpoint, and describes none with a note about the code', function (string $api) {
+    $document = OpenApiDocument::for($api);
+
+    expect(collect($document->operations())->filter(fn (array $operation) => blank($operation['summary'] ?? null))->keys()->all())->toBe([]);
+
+    foreach (array_intersect_key(ReferenceCatalog::OPERATIONS, $document->operations()) as $endpoint => [$summary]) {
+        expect($document->operations()[$endpoint]['summary'])->toBe($summary);
+    }
+
+    $internal = [];
+    $spec = $document->spec;
+    array_walk_recursive($spec, function (mixed $value, string|int $key) use (&$internal) {
+        if ($key === 'description' && preg_match('/\{@|::|->|\(\)|\bUI\b|[a-z](?:Controller|Service|Request)\b/', (string) $value)) {
+            $internal[] = $value;
+        }
+    });
+
+    expect($internal)->toBe([]);
+})->with(['default', 'client']);
+
+it('has no text for an endpoint or a field that is gone', function () {
+    $documents = [OpenApiDocument::for(), OpenApiDocument::for('client')];
+    $endpoints = array_merge(...array_map(fn (OpenApiDocument $document) => array_keys($document->operations()), $documents));
+    $fields = [];
+
+    $walk = function (array $schema, string $at) use (&$walk, &$fields) {
+        $fields[] = $at;
+        isset($schema['items']) && $walk($schema['items'], $at);
+
+        foreach ($schema['properties'] ?? [] as $name => $property) {
+            $walk($property, "{$at}.{$name}");
+        }
+    };
+
+    foreach ($documents as $document) {
+        foreach ($document->spec['components']['schemas'] as $name => $schema) {
+            $walk($schema, Str::afterLast($name, '.'));
+        }
+    }
+
+    expect(array_values(array_diff(array_keys(ReferenceCatalog::OPERATIONS), $endpoints)))->toBe([])
+        ->and(array_values(array_diff(array_keys(ReferenceCatalog::FIELDS), $fields)))->toBe([]);
+});

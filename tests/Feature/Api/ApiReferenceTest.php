@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use App\Services\Api\CreateAccountTokenService;
+use App\Services\Api\CreateApplicationTokenService;
 
 /**
  * The generated API reference at /api/docs. One generation per test is a few seconds, so this
@@ -45,10 +47,40 @@ it('describes the client api separately', function () {
         ->not->toContain('/webhooks');
 });
 
-it('keeps the reference to signed-in accounts unless made public', function () {
-    $this->getJson('/api/docs/application.json')->assertForbidden();
+describe('who can read it', function () {
+    beforeEach(fn () => $this->documents = ['/api/docs/application.json', '/api/docs/client.json']);
 
-    config(['convoy.api.docs_public' => true]);
+    it('sends a signed-out browser to sign in, and says 401 to a program', function () {
+        $this->get('/api/docs')->assertRedirect(url('/auth/login?redirect=%2Fapi%2Fdocs'));
+        $this->get('/api/docs/client')->assertRedirect(url('/auth/login?redirect=%2Fapi%2Fdocs%2Fclient'));
 
-    $this->getJson('/api/docs/client.json')->assertOk();
+        foreach ($this->documents as $document) {
+            $this->get($document)->assertUnauthorized()->assertJsonStructure(['message']);
+        }
+    });
+
+    it('is open to an account, a token of either kind, and anyone once public', function (Closure $as) {
+        $as();
+
+        $this->get('/api/docs/client.json')->assertOk()->assertJsonStructure(['openapi', 'paths']);
+    })->with([
+        'an account' => [fn () => test()->actingAs(User::factory()->create())],
+        'an application token' => [fn () => test()->withToken(
+            app(CreateApplicationTokenService::class)->handle(null, 'docs', ['servers.view'])->plainTextToken,
+        )],
+        'an API key' => [fn () => test()->withToken(
+            app(CreateAccountTokenService::class)->handle(User::factory()->create(), 'docs')->plainTextToken,
+        )],
+        'anyone' => [fn () => config(['convoy.api.docs_public' => true])],
+    ]);
+
+    it('is closed to a token that no longer works', function (Closure $spoil, int $status) {
+        $token = app(CreateApplicationTokenService::class)->handle(null, 'docs');
+        $spoil($token->accessToken);
+
+        $this->withToken($token->plainTextToken)->get('/api/docs/application.json')->assertStatus($status);
+    })->with([
+        'expired' => [fn ($token) => $token->forceFill(['expires_at' => now()->subDay()])->save(), 401],
+        'used from another network' => [fn ($token) => $token->forceFill(['allowed_networks' => ['10.9.0.0/16']])->save(), 403],
+    ]);
 });

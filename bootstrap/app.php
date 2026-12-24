@@ -11,9 +11,11 @@ use App\Http\Middleware\EnforceTokenAbilities;
 use App\Http\Middleware\EnforceTokenCreator;
 use App\Http\Middleware\EnforceTokenNetworkRestrictions;
 use App\Http\Middleware\FailFastOnDownNodes;
+use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\HandleIdempotencyKeys;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
+use App\Http\Middleware\RefuseMalformedInput;
 use App\Http\Middleware\RequireUserAccount;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SignAnchorResponse;
@@ -25,12 +27,15 @@ use App\Support\Locales;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Arr;
 use Symfony\Component\Console\Exception\ExceptionInterface as ConsoleException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -147,8 +152,6 @@ return Application::configure(basePath: dirname(__DIR__))
         // provisioning routes above.
         $middleware->web(append: SetLocale::class);
         $middleware->api(append: SetLocale::class.':'.Locales::SOURCE);
-        // Ahead of the route bindings, whose "Not found" is translated too.
-        $middleware->appendToPriorityList(AuthenticatesRequests::class, SetLocale::class);
 
         // Outermost in the web group: it has to swap the session driver before StartSession
         // runs, and strip cookies after everything else has added them.
@@ -157,6 +160,32 @@ return Application::configure(basePath: dirname(__DIR__))
         // Ahead of every middleware Laravel sorts by priority, throttling included, which
         // would otherwise be moved in front of it and answer unsigned.
         $middleware->prependToPriorityList(HandlePrecognitiveRequests::class, SignAnchorResponse::class);
+
+        // Ahead of the route bindings, which answer 404 for a record that doesn't exist: a role or
+        // token without access to a resource gets a 403 either way, so it can't tell which records
+        // exist. SetLocale comes first because their refusals are translated.
+        $gates = [
+            SetLocale::class,
+            RequireUserAccount::class,
+            EnforceGuestAccess::class,
+            EnforceAccountSuspension::class,
+            AdminAuthenticate::class,
+            EnforceTokenCreator::class,
+            EnforceTokenNetworkRestrictions::class,
+        ];
+
+        foreach (array_reverse($gates) as $gate) {
+            $middleware->appendToPriorityList(AuthenticatesRequests::class, $gate);
+        }
+
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnforceAdminPermissions::class);
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnforceTokenAbilities::class);
+
+        // Ahead of the whole global stack, so its own refusals (maintenance mode, a body that is
+        // too large) are JSON too.
+        $middleware->prepend(ForceJsonResponse::class);
+
+        $middleware->append(RefuseMalformedInput::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // A mistyped command or option. Artisan prints what's wrong with it, and in the containers,
@@ -201,6 +230,29 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // The status poll logs a node going down once. A request it turned away says nothing new.
         $exceptions->dontReport(NodeDownException::class);
+
+        // Two requests that raced for one value, or a value the form request didn't look for.
+        $exceptions->render(function (UniqueConstraintViolationException $e, Request $request) {
+            if (! $request->expectsJson()) {
+                return null;
+            }
+
+            $field = Arr::last($e->columns, fn (string $column) => $request->filled($column));
+
+            if ($field === null) {
+                return response()->json([
+                    'message' => __('Another request changed the same thing at the same time. Try again.'),
+                    'code' => 'conflict',
+                ], Response::HTTP_CONFLICT);
+            }
+
+            $message = __('validation.unique', ['attribute' => str_replace('_', ' ', $field)]);
+
+            return response()->json([
+                'message' => $message,
+                'errors' => [$field => [$message]],
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        });
 
         // A request about a node that didn't answer. The connection error names the node's
         // address, so it stays in the log and only this goes out.

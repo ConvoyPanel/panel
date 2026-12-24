@@ -191,7 +191,7 @@ const grants = (held: Permission[], required: Permission): boolean => {
     )
 }
 
-const navFor = (held: Permission[]): SidebarNav => ({
+export const adminNav = (held: Permission[]): SidebarNav => ({
     key: 'admin',
     groups: sections
         .map(
@@ -211,7 +211,7 @@ const AdminDashboardLayout = () => {
     const { data: user } = useUser()
 
     return (
-        <AppLayout routes={navFor(user?.adminPermissions ?? [])}>
+        <AppLayout routes={adminNav(user?.adminPermissions ?? [])}>
             <Outlet />
         </AppLayout>
     )

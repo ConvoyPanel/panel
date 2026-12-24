@@ -417,6 +417,7 @@ Route::prefix('/servers')->group(function () {
 Route::prefix('/address-block-groups')->group(function () {
     Route::get('/', [Admin\AddressBlockGroupController::class, 'index']);
     Route::get('/summary', [Admin\AddressBlockGroupController::class, 'summary']);
+    Route::get('/addresses', [Admin\AddressController::class, 'search']);
     Route::post('/', [Admin\AddressBlockGroupController::class, 'store']);
 
     Route::prefix('/{address_block_group}')->group(function () {
@@ -779,6 +780,7 @@ Route::prefix('/webhooks')->group(function () {
         Route::delete('/', [Admin\WebhookController::class, 'destroy']);
         Route::post('/test', [Admin\WebhookController::class, 'test']);
         Route::get('/deliveries', [Admin\WebhookDeliveryController::class, 'index']);
+        Route::get('/deliveries/{delivery}', [Admin\WebhookDeliveryController::class, 'show']);
         Route::post('/deliveries/{delivery}/redeliver', [Admin\WebhookDeliveryController::class, 'redeliver']);
     });
 });
@@ -803,5 +805,6 @@ Route::middleware(DenyApiTokenAccess::class)->group(function () {
     Route::resource('tokens', Admin\TokenController::class)->only(['index']);
     Route::resource('tokens', Admin\TokenController::class)
         ->only(['store', 'update', 'destroy'])
+        ->where(['token' => '[0-9]{1,18}'])
         ->middleware(RequireIdentityConfirmation::class);
 });

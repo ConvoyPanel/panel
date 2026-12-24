@@ -64,6 +64,19 @@ function nodeWithParts(array $attributes = []): Node
     return $node;
 }
 
+it('refuses a disk that is not a whole number of GiB', function (array $limits, string $field) {
+    $node = nodeWithParts();
+
+    $this->withToken($this->token)
+        ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id], $limits))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
+})->with([
+    'MiB instead of bytes' => [['disk' => 20480], 'limits.disk'],
+    'half a GiB more' => [['disk' => 21 * 512 * 1024 ** 2], 'limits.disk'],
+    'a data disk in GiB' => [['disks' => [['storage_id' => 1, 'size' => 50]]], 'limits.disks.0.size'],
+]);
+
 describe('external ids', function () {
     it('stores a server external id and finds the server by it', function () {
         $node = nodeWithParts();
@@ -484,7 +497,7 @@ it('builds the virtual machine whatever the retired should_create_vm says', func
             'deferred_os_selection' => false,
             'should_create_vm' => false,
             'image_uuid' => $image->uuid,
-            'account_password' => 'correct-horse-battery',
+            'account_password' => 'Correct-Horse-9',
         ]))
         ->assertCreated();
 
@@ -504,7 +517,7 @@ it('needs an image unless the owner picks the OS', function () {
             'node_id' => $node->id,
             'deferred_os_selection' => false,
             'should_create_vm' => false,
-            'account_password' => 'correct-horse-battery',
+            'account_password' => 'Correct-Horse-9',
         ]))
         ->assertJsonValidationErrorFor('image_uuid');
 
@@ -521,7 +534,7 @@ it('keeps the image a server was built from on the server', function () {
             'vmid' => 12345,
             'deferred_os_selection' => false,
             'image_uuid' => $image->uuid,
-            'account_password' => 'correct-horse-battery',
+            'account_password' => 'Correct-Horse-9',
         ]))
         ->assertCreated();
 

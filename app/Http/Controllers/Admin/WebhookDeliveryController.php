@@ -9,10 +9,10 @@ use App\Jobs\Webhooks\DeliverWebhookJob;
 use App\Models\Sorts\SortsByExpression;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class WebhookDeliveryController
 {
@@ -36,18 +36,26 @@ class WebhookDeliveryController
         return PaginationMeta::paginate($deliveries, WebhookDeliveryData::class);
     }
 
+    public function show(Webhook $webhook, WebhookDelivery $delivery)
+    {
+        return WebhookDeliveryData::from($delivery);
+    }
+
     /**
      * Sends the same delivery again: same id and body, freshly signed. A receiver that
-     * de-duplicates on the id is safe to point this at.
+     * de-duplicates on the id is safe to point this at. One still waiting for its next try is sent
+     * now, and the tries it had left are replaced by six new ones.
      */
     public function redeliver(Webhook $webhook, WebhookDelivery $delivery)
     {
         $delivery->update([
             'status' => WebhookDeliveryStatus::PENDING,
             'error' => null,
+            'next_attempt_at' => null,
+            'round' => $delivery->round + 1,
         ]);
 
-        DeliverWebhookJob::dispatch($delivery);
+        dispatch((new DeliverWebhookJob($delivery))->byHand());
 
         return WebhookDeliveryData::from($delivery->fresh());
     }

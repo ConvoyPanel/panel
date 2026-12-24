@@ -8,6 +8,7 @@ import {
 } from '@/features/servers/admin/api.ts'
 import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
+import ServerMatch from '@/features/servers/components/ServerMatch.tsx'
 import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
 import ServerBulkTags from '@/features/servers/components/admin/ServerBulkTags.tsx'
@@ -145,6 +146,9 @@ const ServerName = ({ server }: { server: Server }) => (
             >
                 <LongText>{server.name}</LongText>
             </Link>
+            {server.match?.field !== 'hostname' && (
+                <ServerMatch match={server.match} />
+            )}
             {server.flagReason && (
                 <TooltipProvider>
                     <Tooltip>
@@ -226,7 +230,7 @@ const columns = (
     },
     {
         id: 'node',
-        accessorFn: server => server.node?.name,
+        accessorFn: server => server.node?.displayName,
         enableSorting: true,
         header: ({ column }) => (
             <DataTableColumnHeader column={column} title={t`Node`} />
@@ -236,7 +240,7 @@ const columns = (
         },
         cell: ({ row }) => (
             <span className='text-muted-foreground whitespace-nowrap'>
-                <LongText>{row.original.node?.name}</LongText>
+                <LongText>{row.original.node?.displayName}</LongText>
             </span>
         ),
     },

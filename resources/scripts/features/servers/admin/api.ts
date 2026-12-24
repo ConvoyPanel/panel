@@ -23,6 +23,7 @@ import {
 } from '@/types/server'
 import { chunk, settleInTurn } from '@/utils/batches.ts'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
+import { serverPassword } from '@/utils/validation.ts'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
 import ServerTagController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerTagController'
 import BackupController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/BackupController'
@@ -68,11 +69,7 @@ const speedLimitSchema = z.coerce
 
 const optionalAccountPasswordSchema = z.preprocess(
     value => (value === '' || value == null ? undefined : value),
-    z
-        .string()
-        .min(8, { error: () => t`Must be at least 8 characters` })
-        .max(191, { error: () => t`Must be at most 191 characters` })
-        .optional()
+    serverPassword().optional()
 )
 
 const required = () => t`Required`
@@ -244,6 +241,7 @@ export const serverSchema = z
             .max(1024, { error: () => t`Must be at most 1024 GiB` }),
         disk: z.coerce
             .number()
+            .int({ error: () => t`Must be a whole number` })
             .min(1, { error: () => t`Must be at least 1 GiB` })
             .max(10240, { error: () => t`Must be at most 10240 GiB` }),
         bandwidth: serverLimitFields.bandwidth,
@@ -259,6 +257,7 @@ export const serverSchema = z
                         .min(1, { error: required }),
                     size: z.coerce
                         .number()
+                        .int({ error: () => t`Must be a whole number` })
                         .min(1, { error: () => t`Must be at least 1 GiB` }),
                 })
             )

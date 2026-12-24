@@ -65,7 +65,8 @@ class ServerPresetRequest extends BaseApiRequest
             'settings.cpu' => 'nullable|integer|min:1|max:100000',
             // Mebibytes, as typed into the form.
             'settings.memory' => 'nullable|integer|min:128|max:1048576',
-            'settings.disk' => 'nullable|integer|min:1|max:10485760',
+            // A disk is a whole number of GiB.
+            'settings.disk' => 'nullable|integer|min:1024|max:10485760|multiple_of:1024',
             // Mebibytes, as typed into the form; -1 is unmetered.
             'settings.bandwidth' => 'nullable|integer|min:-1',
             // MB/s, with -1 for uncapped — which is why 0 is not allowed: a
@@ -86,7 +87,7 @@ class ServerPresetRequest extends BaseApiRequest
                 new StorageAllows(StorageContentType::KVM),
             ],
             // GiB, as typed into the form.
-            'settings.disks.*.size' => 'required|numeric|min:1',
+            'settings.disks.*.size' => 'required|integer|min:1',
 
             'settings.network_interface_id' => [
                 'nullable',

@@ -24,6 +24,7 @@ use App\Jobs\Server\SyncNetworkSettingsJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
+use App\Models\Filters\AddressSearch;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Filters\SearchTerm;
 use App\Models\Server;
@@ -32,6 +33,7 @@ use App\Services\Addresses\AddressMapService;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Addresses\BlockAddressParser;
 use App\Services\Addresses\BlockAddressService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,7 +41,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class AddressController
 {
@@ -52,6 +53,29 @@ class AddressController
         private BlockAddressParser $parser,
         private ConnectionInterface $connection,
     ) {}
+
+    /** Addresses in every pool. `filter[ip]` takes an address, the start of one, or a network. */
+    public function search(Request $request)
+    {
+        $addresses = QueryBuilder::for(Address::query())
+            ->with(['server.node', 'addressBlock.addressBlockGroup'])
+            ->defaultSort('ip')
+            ->allowedSorts(['id', 'ip'])
+            ->allowedFilters([
+                AllowedFilter::callback('ip', function (Builder $query, $value): void {
+                    $term = trim(SearchTerm::from($value));
+
+                    AddressSearch::isFor($term)
+                        ? AddressSearch::apply($query, $term)
+                        : $query->whereRaw('false');
+                }),
+                AllowedFilter::custom('server_id', FiltersExactTyped::bigint())->nullable(),
+            ])
+            ->paginate(PerPage::from($request))
+            ->appends($request->query());
+
+        return PaginationMeta::paginate($addresses, IpamAddressData::class);
+    }
 
     public function index(Request $request, AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock)
     {

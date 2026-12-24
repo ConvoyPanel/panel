@@ -33,7 +33,7 @@ class WebhookDispatcher
     {
         $webhooks = $only !== null ? collect([$only]) : $this->subscribers($event);
 
-        return $webhooks->map(function (Webhook $webhook) use ($event, $data) {
+        return $webhooks->map(function (Webhook $webhook) use ($event, $data, $only) {
             $delivery = $webhook->deliveries()->create([
                 'event' => $event,
                 'payload' => [],
@@ -49,7 +49,9 @@ class WebhookDispatcher
                 'data' => $data,
             ]]);
 
-            DeliverWebhookJob::dispatch($delivery)->afterCommit();
+            // One webhook in particular is a test somebody asked for.
+            $job = new DeliverWebhookJob($delivery);
+            dispatch($only === null ? $job : $job->byHand())->afterCommit();
 
             return $delivery;
         });

@@ -212,7 +212,7 @@ See [`api.md`](api.md).
 | --- | --- | --- |
 | `API_RATE_LIMIT` | `240` | Requests per minute for each API token. Application tokens restricted to an IP allowlist aren't limited. `0` turns the limit off. |
 | `API_IDEMPOTENCY_TTL_HOURS` | `24` | How long a write sent with an `Idempotency-Key` is remembered. |
-| `API_DOCS_PUBLIC` | `false` | Serve the API reference at `/api/docs` without signing in. |
+| `API_DOCS_PUBLIC` | `false` | Serve the API reference at `/api/docs` and its OpenAPI documents without signing in. Without it they take a signed-in account, and the documents an API token too. |
 
 ## Private destinations for webhooks and ISO links
 
@@ -229,7 +229,8 @@ allowed whatever address it has, so list one only if you control its DNS.
 
 ## SSO deep links (optional)
 
-Minted via `POST /api/application/users/{user}/generate-sso-token`.
+Created with `POST /api/application/users/{user}/generate-sso-token`. See
+[`api.md`](api.md#signing-a-customer-in).
 
 | Variable | Default | Notes |
 | --- | --- | --- |

@@ -9,6 +9,7 @@ class GuestAgentInfoData extends Data
 {
     public function __construct(
         public string $version,
+        /** @var list<array<string, mixed>> */
         public array $supportedCommands,
     ) {}
 

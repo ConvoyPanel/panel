@@ -22,12 +22,14 @@ use App\Rules\NoBidiControls;
 use App\Rules\NodeAcceptsServers;
 use App\Rules\OwnerIsNotAGuest;
 use App\Rules\OwnerIsNotSuspended;
+use App\Rules\Password;
 use App\Rules\ProvisionersCanRunOn;
 use App\Rules\SshPublicKey;
 use App\Rules\StorageAllows;
 use App\Rules\StorageBelongsToNode;
 use App\Rules\VlanIsDeclaredOnInterface;
 use App\Rules\VMIDIsAvailable;
+use App\Rules\WholeGibibytes;
 use App\Rules\WindowsPassword;
 use App\Services\Addresses\AddressAvailabilityService;
 use App\Services\Addresses\AddressReachabilityService;
@@ -98,7 +100,7 @@ class StoreServerRequest extends BaseApiRequest
             'limits' => 'required|array',
             'limits.cpu' => [...$rules['cpu'], new HasSufficientCPU],
             'limits.memory' => [...$rules['memory'], new HasSufficientMemory],
-            'limits.disk' => [...$rules['disk'], new HasSufficientDiskSpace],
+            'limits.disk' => [...$rules['disk'], new WholeGibibytes, new HasSufficientDiskSpace],
             'limits.bandwidth' => $rules['bandwidth_limit'],
             // Persistent NIC speed cap in bytes/s (null = unlimited).
             'limits.speed_limit' => $rules['speed_limit'],
@@ -115,7 +117,7 @@ class StoreServerRequest extends BaseApiRequest
                 new StorageAllows(StorageContentType::KVM),
                 new StorageBelongsToNode($this->input('node_id')),
             ],
-            'limits.disks.*.size' => ['required', 'numeric', 'min:1'],
+            'limits.disks.*.size' => ['bail', 'required', new WholeGibibytes, 'integer'],
 
             // Backup limits
             'limits.backups' => 'required|array',
@@ -181,9 +183,7 @@ class StoreServerRequest extends BaseApiRequest
                 'nullable',
                 Rule::requiredIf(fn () => ! $this->input('deferred_os_selection')
                     && empty($this->input('ssh_keys'))),
-                'string',
-                'min:8',
-                'max:191',
+                ...Password::rules(),
                 ...($this->installsWindows() ? [new WindowsPassword] : []),
             ],
             'image_uuid' => [

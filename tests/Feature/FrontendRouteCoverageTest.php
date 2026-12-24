@@ -30,6 +30,7 @@ const ROUTES_WITHOUT_A_CALLER = [
     'Admin\ProvisionerController@show' => 'the provisioner list carries it',
     'Admin\RelayController@show' => 'the relay list carries it',
     'Admin\ServerPresetController@show' => 'the preset list carries it',
+    'Admin\WebhookDeliveryController@show' => 'the delivery list carries it',
 
     // A failed install is started again with its form, which sends a password along.
     'Client\Servers\ServerController@retryInstallation' => 'the install form does it',

@@ -3,11 +3,13 @@
 namespace App\Data\Image\Registry;
 
 use App\Data\Image\ImageDiskData;
+use App\Data\Transformers\JsonObjectTransformer;
 use App\Enums\Image\ImageDiskRole;
 use App\Enums\Image\RegistryImportStatus;
 use App\Rules\ValidHardwareProfile;
 use App\Services\Images\OsProfiles;
 use Illuminate\Support\Arr;
+use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 
@@ -56,7 +58,8 @@ class RegistryTemplateData extends Data
         public string $builtAt,
         /** @var DataCollection<int, ImageDiskData> */
         public DataCollection $disks,
-        /** The overlay an imported definition gets, already stripped. */
+        /** @var array<string, mixed> The overlay an imported definition gets, already stripped. */
+        #[WithTransformer(JsonObjectTransformer::class)]
         public array $hardware,
         /** Total bytes a node transfers for this entry. */
         public int $size,

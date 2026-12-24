@@ -12,16 +12,20 @@ use App\Models\Sorts\SortsByExpression;
 use App\Models\User;
 use App\Models\Webhook;
 use App\Services\Webhooks\WebhookDispatcher;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Http\Request;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class WebhookController
 {
+    /** Columns the audit log doesn't list as changed: a rotation has its own entry, the rest isn't an edit. */
+    private const UNLISTED_CHANGES = ['secret', 'previous_secret', 'previous_secret_expires_at', 'failed_attempts', 'failing_since'];
+
     public function __construct(private WebhookDispatcher $dispatcher) {}
 
     /** Every event name a webhook can subscribe to. */
+    /** @response array{data: list<string>} */
     public function events()
     {
         return ['data' => WebhookEvents::all()];
@@ -62,7 +66,7 @@ class WebhookController
         Audit::record(
             AuditEvent::ADMIN_WEBHOOK_CREATED,
             subject: $webhook,
-            properties: ['url' => $webhook->url, 'events' => $webhook->events],
+            properties: ['url' => $webhook->displayUrl(), 'events' => $webhook->events],
         );
 
         return WebhookData::withSecret($webhook);
@@ -80,7 +84,12 @@ class WebhookController
         $rotated = $request->boolean('rotate_secret');
 
         if ($rotated) {
-            $webhook->secret = Webhook::generateSecret();
+            $webhook->rotateSecret();
+        }
+
+        // What its last address answered says nothing about the new one.
+        if ($webhook->isDirty('url')) {
+            $webhook->fill(['failed_attempts' => 0, 'failing_since' => null]);
         }
 
         $webhook->save();
@@ -89,7 +98,7 @@ class WebhookController
             AuditEvent::ADMIN_WEBHOOK_UPDATED,
             subject: $webhook,
             properties: array_filter([
-                'changed' => array_values(array_diff($webhook->getChangedAttributeNames(), ['secret'])),
+                'changed' => array_values(array_diff($webhook->getChangedAttributeNames(), self::UNLISTED_CHANGES)),
                 'secret_rotated' => $rotated ?: null,
             ], fn ($value) => $value !== null),
         );
@@ -104,7 +113,7 @@ class WebhookController
         Audit::record(
             AuditEvent::ADMIN_WEBHOOK_DELETED,
             subject: $webhook,
-            properties: ['url' => $webhook->url],
+            properties: ['url' => $webhook->displayUrl()],
         );
 
         $webhook->delete();

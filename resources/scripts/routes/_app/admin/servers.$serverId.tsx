@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { preloadServer, useServer } from '@/features/servers/admin/api.ts'
 import { isDeploying } from '@/features/servers/components/admin/detail/DeploymentProgressCard.tsx'
@@ -11,6 +12,7 @@ import {
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import {
+    IconActivity,
     IconAdjustmentsHorizontal,
     IconArrowUpRight,
     IconDatabase,
@@ -41,6 +43,7 @@ const ServerLayout = () => {
                   : 30_000,
         refetchOnWindowFocus: true,
     })
+    const canReadLog = useAdminPermission('audit-logs.read')
     useTitle(server?.name)
 
     // It was deleted while the page was open.
@@ -77,6 +80,15 @@ const ServerLayout = () => {
                             exact: true,
                         },
                     },
+                    ...(canReadLog
+                        ? [
+                              {
+                                  icon: IconActivity,
+                                  label: msg`Activity`,
+                                  path: `/admin/servers/${serverId}/activity`,
+                              },
+                          ]
+                        : []),
                 ],
             },
             {

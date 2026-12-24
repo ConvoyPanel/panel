@@ -10,6 +10,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\User\UserType;
 use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
+use App\Http\Requests\Admin\Users\CreateSignInLinkRequest;
 use App\Http\Requests\Admin\Users\StoreUserRequest;
 use App\Http\Requests\Admin\Users\UpdateUserRequest;
 use App\Models\Filters\FiltersExactTyped;
@@ -23,6 +24,7 @@ use App\Services\Mail\MailConfigurator;
 use App\Services\Users\UserDeletionService;
 use App\Services\Users\UserInviteService;
 use App\Services\Users\UserSuspensionService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -30,10 +32,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class UserController
 {
+    private const ROLE_ORDER = "(select case when is_superadmin then 'a ' else 'b ' end || admin_roles.name from admin_roles where admin_roles.id = users.admin_role_id)";
+
     public function __construct(
         private UserDeletionService $userDeletion,
         private UserInviteService $invites,
@@ -72,16 +75,14 @@ class UserController
                 'id',
                 SortsByExpression::text('name', 'users.name'),
                 SortsByExpression::text('email', 'users.email'),
-                // `is_root_admin` is not a column, and a query builder cannot see the
-                // accessor that replaced it. Sorting by the role id groups the unassigned
-                // accounts together and the staff by role, which is what the column shows.
-                SortsByExpression::named('isRootAdmin', 'users.admin_role_id'),
-                SortsByExpression::named('adminRoleId', 'users.admin_role_id'),
+                // The Role column: Superadmin first, then the roles by name.
+                SortsByExpression::text('isRootAdmin', self::ROLE_ORDER),
+                SortsByExpression::text('adminRoleId', self::ROLE_ORDER),
                 SortsByExpression::named('type', 'users.type'),
                 SortsByExpression::named('serversCount', 'servers_count'),
                 SortsByExpression::named('createdAt', 'users.created_at'),
             ])
-            ->defaultSort('name')
+            ->defaultSort(SortsByExpression::text('name', 'users.name'))
             ->paginate(PerPage::from($request))->appends(
                 $request->query(),
             );
@@ -133,7 +134,7 @@ class UserController
         $data = UserData::from($user);
 
         return $invited
-            ? ['data' => $data, 'invite' => $this->sendInvite($user)]
+            ? response()->json(['data' => $data, 'invite' => $this->sendInvite($user)], 201)
             : $data;
     }
 
@@ -236,12 +237,10 @@ class UserController
             }
 
             $user->update([
-                'name' => $request->name,
-                'email' => $request->email,
+                // Left alone unless sent.
+                ...$request->safe()->only(['name', 'email', 'external_id']),
                 'type' => $type,
                 'admin_role_id' => $roleId,
-                // Left alone unless sent, so the panel's form need not echo it back.
-                ...($request->has('external_id') ? ['external_id' => $request->input('external_id')] : []),
                 ...(is_null($request->password) ? [] : ['password' => $request->password]),
             ]);
 
@@ -334,6 +333,8 @@ class UserController
     /**
      * Suspend the account and the servers it owns. Answers with the account and the servers
      * whose node didn't take the suspension, which are still running.
+     *
+     * @response array{data: UserData, failed_servers: list<array{id: int, uuid: string, name: string}>}
      */
     public function suspend(Request $request, User $user)
     {
@@ -352,6 +353,7 @@ class UserController
         return $this->suspensionResult($user, $failed);
     }
 
+    /** @response array{data: UserData, failed_servers: list<array{id: int, uuid: string, name: string}>} */
     public function unsuspend(User $user)
     {
         $failed = $this->suspension->unsuspend($user);
@@ -380,7 +382,7 @@ class UserController
         ]);
     }
 
-    public function getSSOToken(Request $request, User $user)
+    public function getSSOToken(CreateSignInLinkRequest $request, User $user)
     {
         // A guest is not a customer of the provider, so there is no billing session for this link
         // to land in. Minting one would put an operator inside an account that exists only because
@@ -402,6 +404,7 @@ class UserController
             array_filter([
                 'uuid' => $user->uuid,
                 'nonce' => Str::random(40),
+                'redirect' => $request->validated('redirect'),
                 // From "Sign in as". A link the integration asks for is the customer's own way in.
                 'admin' => $request->user() instanceof User ? $request->user()->id : null,
             ]),
@@ -412,9 +415,11 @@ class UserController
         // recorded — it is a working credential until it is consumed.
         Audit::record(AuditEvent::ADMIN_USER_SSO_TOKEN_GENERATED, subject: $user);
 
-        return new SSOTokenData(
-            userId: $user->id,
-            link: $link,
-        );
+        $response = (new SSOTokenData(userId: $user->id, link: $link))->toResponse($request);
+
+        // It works once, so an idempotency key must not bring it back (see HandleIdempotencyKeys).
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
     }
 }

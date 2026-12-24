@@ -10,11 +10,11 @@ use App\Models\Filters\FiltersExactTyped;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Services\Addresses\TypedAddressService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class AddressController
 {

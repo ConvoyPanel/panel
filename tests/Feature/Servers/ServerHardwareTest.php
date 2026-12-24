@@ -74,3 +74,17 @@ it('refuses a CPU type that isn\'t a model name', function () {
     $this->actingAs($this->admin)->patchJson($this->url, ['cpu_type' => 'host,flags=+pcid'])
         ->assertJsonValidationErrors(['cpu_type' => 'Use a CPU model name, such as host or x86-64-v2-AES.']);
 });
+
+it("passes on Proxmox's reason for refusing a CPU model", function () {
+    Http::fake([
+        '*/config' => fn (Request $request) => $request->method() === 'GET'
+            ? Http::response(['data' => ['cpu' => 'host', 'digest' => 'abc']])
+            : Http::response(['data' => null, 'message' => "Built-in cputype 'pentium-99' is not defined (missing 'custom-' prefix?)\n"], 500),
+    ]);
+
+    $this->actingAs($this->admin)->patchJson($this->url, ['cpu_type' => 'pentium-99'])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.cpu_type.0', "Proxmox refused the CPU model: Built-in cputype 'pentium-99' is not defined (missing 'custom-' prefix?)");
+
+    expect($this->server->refresh()->hardware_overrides)->toBeNull();
+});

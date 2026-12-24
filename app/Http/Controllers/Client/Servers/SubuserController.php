@@ -61,7 +61,7 @@ class SubuserController
         // The invite link comes back the once, the same way admin user creation returns it: mail
         // is not proof of delivery, and an owner who can copy the link is never blocked by an
         // install with no SMTP.
-        return $invite === null ? $data : ['data' => $data, 'invite' => $invite];
+        return $invite === null ? $data : response()->json(['data' => $data, 'invite' => $invite], 201);
     }
 
     public function update(UpdateSubuserRequest $request, Server $server, ServerSubuser $subuser)

@@ -19,12 +19,12 @@ use App\Services\Anchor\AnchorEnrollmentService;
 use App\Services\Anchor\ClusterCaService;
 use App\Services\Nodes\NodeDeletionService;
 use App\Services\Servers\FirewallPolicyService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class NodeController
 {
@@ -94,6 +94,8 @@ class NodeController
 
     /**
      * Every tag in use, for suggesting one while tagging a node.
+     *
+     * @response array{data: list<string>}
      */
     public function tags()
     {
@@ -108,6 +110,7 @@ class NodeController
     /**
      * How many nodes have an update, by what it is for.
      */
+    /** @response array{data: array<string, int>} */
     public function updates()
     {
         return [

@@ -10,10 +10,10 @@ use App\Models\Filters\FiltersExactTyped;
 use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\Provisioner;
+use App\Support\Api\QueryBuilder;
 use Illuminate\Http\Response;
 use Spatie\LaravelData\DataCollection;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class ImageDefinitionController
 {

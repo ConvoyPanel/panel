@@ -1,0 +1,111 @@
+# Write a billing module
+
+This page shows how a billing system creates and manages servers with Convoy's
+[application API](api.md). [`examples/convoy-billing.php`](examples/convoy-billing.php) is a working module as one PHP
+class. Copy it into a module for WHMCS, FOSSBilling, Paymenter or your own shop, and call it from the module's hooks.
+
+## Set up
+
+1. Create a token on the panel's host, limited to what the module needs and to your billing system's address:
+
+   ```bash
+   php artisan tokens:create --name=billing --ability='servers:*' --ability='users:*' --allow=203.0.113.10
+   ```
+
+   In the container install, use `convoy artisan tokens:create ...`. Add `--ability=image-groups:read` and
+   `--ability=nodes:read` if your order form offers a choice of images or locations.
+2. Give the token and the panel's address to the module:
+
+   ```php
+   $convoy = new ConvoyBilling('https://panel.example.com', $token);
+   ```
+
+## What each step calls
+
+| Billing event | Method | API |
+| --- | --- | --- |
+| New customer | `customer()` | `GET` and `POST /users` |
+| Order paid | `create()` | `POST /servers` |
+| Welcome email | `installation()`, `access()` | `GET /servers/{server}/deployment`, `/addresses` and `/settings/auth` |
+| Open the panel | `signInLink()` | `POST /users/{user}/generate-sso-token` |
+| Upgrade | `changePlan()` | `PATCH /servers/{server}/settings/build` |
+| Overdue and paid | `suspend()`, `unsuspend()` | `POST /servers/{server}/settings/suspend` and `/unsuspend` |
+| Canceled | `terminate()` | `DELETE /servers/{server}` |
+| Daily usage | `usage()` | `GET /servers` |
+
+## Create a server
+
+```php
+$plan = [
+    'cores' => 2,
+    'memory_gib' => 4,
+    'disk_gib' => 80,
+    'traffic_tb' => 20,      // null for unlimited
+    'backups' => 3,          // 0 for none, -1 for unlimited
+    'node_tags' => ['fra'],  // any node with this tag; [] for any node at all
+    'image' => '0197b1c4-...',
+];
+
+$user = $convoy->customer(customerId: 'customer-7', name: 'Ada Lovelace', email: 'ada@example.com');
+$server = $convoy->create('service-42', $user['id'], 'web-1.example.com', $plan, $password);
+```
+
+An image's UUID comes from `GET /image-groups` and `GET /image-groups/{group}/images`. Leave out `image_uuid` and the
+password, and set `deferred_os_selection` to `true`, to let the customer choose the image when they first open the server.
+
+`create()` returns when the server is saved. The installation takes a few minutes more, so check it from a scheduled job
+instead of keeping the customer waiting:
+
+```php
+$status = $convoy->installation($server['uuid']);
+
+if ($status === 'completed') {
+    $access = $convoy->access($server['uuid']);
+    // Send the welcome email.
+} elseif ($status === 'failed') {
+    // The server's page in the admin area shows what went wrong, and can try it again.
+}
+```
+
+You can also subscribe a [webhook](api.md#webhooks) to `server.installation.completed` and `server.installation.failed`.
+Both carry the server's `externalId`, which is your service ID.
+
+## Suspend, change and delete
+
+```php
+$convoy->suspend($server['uuid']);
+$convoy->unsuspend($server['uuid']);
+$convoy->changePlan($server['uuid'], $biggerPlan, order: 'invoice-1093');
+
+// From a scheduled job, until it returns true.
+$convoy->terminate('service-42');
+```
+
+- A disk can only grow. A plan with a smaller one is refused with 422, so check that before you sell the change.
+- CPU and memory change when the server next starts. Tell the customer to restart it.
+- If the node can't be reached, `suspend()` and `unsuspend()` throw and the server stays as it was. Call them again
+  later.
+
+## When a call fails
+
+The class sends a request again when it was lost, when the panel says to wait, and when the node is busy or can't be
+reached. It uses the same `Idempotency-Key` each time, so nothing is done twice. After five tries, or for any other error,
+it throws a `ConvoyError`:
+
+```php
+try {
+    $convoy->create('service-42', $user['id'], 'web-1.example.com', $plan, 'weak');
+} catch (ConvoyError $error) {
+    $error->getMessage();  // For people. It can change between releases.
+    $error->status;        // 422
+    $error->error;         // The `code`, such as server_locked. Null when there is none.
+    $error->fields;        // ['account_password' => ['...']]
+}
+```
+
+[Errors](api.md#errors) lists the codes. The panel's audit log shows what the module did, under the token's name.
+
+## Try it
+
+Order the smallest plan, then run every step in this list before you connect it to real orders: create, sign in, suspend,
+unsuspend, change the plan and delete. Send one create twice with the same service ID. There should be one server.

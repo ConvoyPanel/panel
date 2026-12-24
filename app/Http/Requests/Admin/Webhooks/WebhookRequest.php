@@ -35,9 +35,21 @@ class WebhookRequest extends BaseApiRequest
                 },
             ],
             'is_enabled' => ['sometimes', 'boolean'],
-            // Issues a new signing secret, returned once. The old one stops working at once.
+            // Issues a new signing secret, returned once. Deliveries are also signed with the old one for 24 hours.
             'rotate_secret' => ['sometimes', 'boolean'],
         ];
+    }
+
+    /** The panel shows a URL without its password, so an edit sends it back that way. */
+    protected function prepareForValidation(): void
+    {
+        parent::prepareForValidation();
+
+        $webhook = $this->route('webhook');
+
+        if ($webhook instanceof Webhook && $this->input('url') === $webhook->displayUrl()) {
+            $this->merge(['url' => $webhook->url]);
+        }
     }
 
     private function changesUrl(): bool

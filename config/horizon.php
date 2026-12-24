@@ -1,12 +1,14 @@
 <?php
 
+use App\Jobs\Webhooks\DeliverWebhookJob;
 use App\Support\Jobs\JobQueue;
 use App\Support\Jobs\WorkerProcesses;
 use Illuminate\Support\Str;
 
-// Workers of all queues together. A quarter is for the scheduled syncs.
+// Workers of all queues together. A quarter is for the scheduled syncs, and up to three deliver webhooks.
 $processes = (int) env('HORIZON_MAX_PROCESSES', 0) ?: WorkerProcesses::limit();
 $syncProcesses = max(1, intdiv($processes, 4));
+$webhookProcesses = min(3, max(1, intdiv($processes, 8)));
 
 return [
 
@@ -92,6 +94,7 @@ return [
     'waits' => [
         'redis:default' => 60,
         'redis:'.JobQueue::SYNC => 600,
+        'redis:webhooks' => 300,
     ],
 
     /*
@@ -199,17 +202,37 @@ return [
             'timeout' => 300,
             'nice' => 0,
         ],
+
+        // Webhook deliveries, which wait up to ten seconds for a receiver. On their own workers, so
+        // one that hangs never holds up an install or a power action.
+        'supervisor-webhooks' => [
+            'connection' => 'redis',
+            'queue' => [DeliverWebhookJob::QUEUE],
+            'balance' => 'auto',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
         'production' => [
             'supervisor-1' => [
-                'maxProcesses' => max(1, $processes - $syncProcesses),
+                'maxProcesses' => max(1, $processes - $syncProcesses - $webhookProcesses),
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
             'supervisor-sync' => [
                 'maxProcesses' => $syncProcesses,
+                'balanceMaxShift' => 1,
+                'balanceCooldown' => 3,
+            ],
+            'supervisor-webhooks' => [
+                'maxProcesses' => $webhookProcesses,
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
@@ -220,6 +243,9 @@ return [
                 'maxProcesses' => 3,
             ],
             'supervisor-sync' => [
+                'maxProcesses' => 1,
+            ],
+            'supervisor-webhooks' => [
                 'maxProcesses' => 1,
             ],
         ],

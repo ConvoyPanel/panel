@@ -8,7 +8,7 @@ export type ServerData = App.Data.Server.ServerData
 
 export type ServerListParams = {
     page?: number
-    filter?: { name?: string }
+    filter?: { '*'?: string }
     perPage?: number
     /** A column, with a leading `-` for descending. */
     sort?: string
@@ -16,7 +16,7 @@ export type ServerListParams = {
 
 const buildListParams = (params: ServerListParams = {}) => ({
     'page': params.page,
-    'filter[name]': params.filter?.name,
+    'filter[*]': params.filter?.['*'],
     'per_page': params.perPage,
     'sort': params.sort,
 })

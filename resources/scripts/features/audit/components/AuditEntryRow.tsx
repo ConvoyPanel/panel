@@ -1,4 +1,5 @@
 import type { AuditEntry } from '@/features/audit/api.ts'
+import AuditSubjectLink from '@/features/audit/components/AuditSubjectLink.tsx'
 import BatchEntries from '@/features/audit/components/BatchEntries.tsx'
 import { describeAuditEvent } from '@/features/audit/event-copy.ts'
 import { subjectTypeLabel } from '@/features/audit/value-labels.ts'
@@ -190,7 +191,9 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                                     key='subject'
                                     className='max-w-[60%] shrink-0 truncate'
                                 >
-                                    <bdi>{subject}</bdi>
+                                    <AuditSubjectLink subject={entry.subject!}>
+                                        <bdi>{subject}</bdi>
+                                    </AuditSubjectLink>
                                 </span>
                             )
                         ),

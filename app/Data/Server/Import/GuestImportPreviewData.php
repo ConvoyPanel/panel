@@ -2,7 +2,9 @@
 
 namespace App\Data\Server\Import;
 
+use App\Data\Transformers\JsonObjectTransformer;
 use App\Enums\Server\ImportBlockReason;
+use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
 
 /**
@@ -65,6 +67,7 @@ class GuestImportPreviewData extends Data
         public readonly array $tags,
         public readonly ?ImportBlockReason $blockReason,
         /** @var array<string, mixed>|null */
+        #[WithTransformer(JsonObjectTransformer::class)]
         public readonly ?array $blockProperties,
     ) {}
 }
