@@ -17,7 +17,8 @@ Everything is optional except `manifest.json`. A command that fails, a container
 that doesn't exist: the bundle leaves it out and says so in the manifest rather than failing.
 
 - **Containers**: `docker compose ps --format json`, and each service's logs since `--since` (default 48
-  hours), the last 5 MiB per service, with Docker's timestamps.
+  hours), the last 5 MiB per service, with Docker's timestamps. A log over that size loses its requests
+  that succeeded first, so its errors go back further. The manifest says what was left out.
 - **Log files**: `storage/logs/*.log` from the web container when there are any (the image logs to stderr,
   so these are usually absent). Last 5 MiB each.
 - **Upgrade** (5.x only): the newest `convoy import-v4` log (pgloader output and the row-count comparison),
@@ -50,12 +51,14 @@ Before anything is written to the archive, every collected file is passed throug
   value in JSON, keeping only its scheme (`Token [redacted]`);
 - Laravel keys (`base64:` followed by 40 or more base64 characters);
 - session and XSRF cookies (`convoy_session=…`, `XSRF-TOKEN=…`, `laravel_session=…`);
+- the token in a password reset or invitation link (`/auth/reset-password/…`, `/auth/invite/…`), and
+  `code` and `state` in a query string, which single sign-on callbacks have;
 - anything Laravel encrypted (`eyJpdiI6…`), which is what its cookies and the `X-XSRF-TOKEN` header carry,
   and JSON Web Tokens;
 - the values of JSON fields named `password`, `secret`, `token` or `api_key`, or ending in one of them
   (`X-Xsrf-Token`, `X-Csrf-Token`, `X-Api-Key`), and of `Cookie` and `Set-Cookie`. A value can be a string
-  or a list of strings, which is how the web container's access log writes request and response headers:
-  `"X-Xsrf-Token": ["[redacted]"]`.
+  or a list of strings: `"X-Xsrf-Token": ["[redacted]"]`. (Older panels wrote every request's headers
+  to the access log this way.)
 
 Redaction is a safety net, not a license: the collector still never reads anything it doesn't need.
 

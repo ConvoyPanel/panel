@@ -472,7 +472,7 @@ compose_up() {
     drop_unpublished_web
     "$run" up -d --remove-orphans "$@" && return 0
     if redis_cannot_load; then
-        repair_redis || die "Redis can't load its data, and it couldn't be repaired. See \"The disk was full\" in https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md#troubleshooting."
+        repair_redis || die "Redis can't load its data, and it couldn't be repaired. See https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md#the-disk-is-full."
         "$run" up -d --remove-orphans "$@"
     elif docker_lost_track; then
         info "Docker lost track of a container, as it does on a full disk. Creating the containers again, which keeps their data"

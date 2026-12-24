@@ -28,7 +28,7 @@ class EnrollmentCommandCommand extends Command
     protected $signature = 'anchor:enrollment-command
         {node? : The node to enroll again, by id or name}
         {--relay= : The relay to enroll again, by id or name}
-        {--new= : A name for a new node: prints a single-use command, good for 15 minutes}';
+        {--new= : Print a single-use command for a new node, good for 15 minutes, listed in the panel under this label}';
 
     protected $help = <<<'TEXT'
         Enrolling an existing node or relay again replaces Anchor's credentials, so open consoles
