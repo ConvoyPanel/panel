@@ -1625,6 +1625,22 @@ list_backups() {
     (( found )) || say "There are no backups in $INSTALL_DIR/backups."
 }
 
+# The path of the backup called NAME: a path from where the command was run or
+# from the install, or a file in backups/. The .sql.gz can be left out, as it is
+# where a restore names its backup.
+find_backup() {
+    local name path
+    for name in "$1" "$1.sql.gz"; do
+        for path in "$START_DIR/$name" "$name" "$INSTALL_DIR/backups/$name"; do
+            [[ "$name" != /* || "$path" == "$name" ]] || continue
+            [[ -f "$path" ]] || continue
+            printf '%s\n' "$path"
+            return 0
+        done
+    done
+    return 1
+}
+
 # Until the databases have changed places, a restore that fails or is
 # interrupted leaves the panel as it was.
 RESTORE_DATABASE=""
@@ -1723,7 +1739,7 @@ node_changes_paused() {
 }
 
 cmd_restore() {
-    local file="" yes=0 undo=0 answer="" reason live restored kept made nodes since before url image release can_pause=1 paused=1
+    local file="" path yes=0 undo=0 answer="" reason live restored kept made nodes since before url image release can_pause=1 paused=1
     while (( $# )); do
         case "$1" in
             --yes|-y)  yes=1 ;;
@@ -1746,15 +1762,11 @@ cmd_restore() {
             list_backups
             die "name the backup to restore, for example 'convoy restore convoy-20261223T030000Z.sql.gz'."
         fi
-        if [[ -e "$START_DIR/$file" && "$file" != /* ]]; then
-            file="$START_DIR/$file"
-        elif [[ ! -e "$file" && -e "$INSTALL_DIR/backups/$file" ]]; then
-            file="$INSTALL_DIR/backups/$file"
-        fi
-        if [[ ! -f "$file" ]]; then
+        path="$(find_backup "$file")" || {
             list_backups
             die "there's no backup called $file, so nothing was done."
-        fi
+        }
+        file="$path"
         info "Checking the backup"
         check_backup "$file" || die "$file is damaged or was cut off, so nothing was done. Use another backup."
         made="$(basename "$file" .sql.gz)"

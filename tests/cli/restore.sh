@@ -84,6 +84,24 @@ run restore --undo --yes
 run restore "$backup" --yes
 expect "and restoring twice keeps the newest one" "0 convoy=-- monday convoy_before_restore=-- tuesday " "$STATUS $(databases)"
 
+# ---- how a backup can be named
+mkdir -p "$work/offsite"
+for name in "$backup" "${backup%.sql.gz}" "backups/${backup%.sql.gz}" "$work/offsite/copy.sql.gz" "$work/offsite/copy"; do
+    with_backup
+    cp "$CONVOY_DIR/backups/$backup" "$work/offsite/copy.sql.gz"
+    run restore "$name" --yes
+    expect "a backup is found as ${name#"$work"/}" "0 convoy=-- monday convoy_before_restore=-- tuesday " "$STATUS $(databases)"
+done
+with_backup
+echo 0 > "$FAKE/nodes"
+echo oldkey > "$CONVOY_DIR/backups/${backup%.sql.gz}.identity.key"
+run restore "${backup%.sql.gz}" --yes
+expect "without the ending its key is found too" "oldkey" "$(cat "$FAKE/restored-identity.key")"
+printed="$(sed -nE 's/.*Restored ([^ ]+)\. Everyone.*/\1/p' <<<"$OUT")"
+with_backup
+run restore "$printed" --yes
+expect "the name it prints works" "${backup%.sql.gz} 0" "$printed $STATUS"
+
 # ---- a release that can't pause changes to nodes, as 6.0.0-alpha.8
 with_backup
 ask restore "$backup"
