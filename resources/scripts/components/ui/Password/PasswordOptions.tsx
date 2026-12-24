@@ -3,12 +3,12 @@ import { IconAdjustmentsHorizontal, IconRefresh } from '@tabler/icons-react'
 import { type ReactNode, type RefObject, useId } from 'react'
 
 import { Button } from '@/components/ui/Button'
+import { useHoldDialogDismiss } from '@/components/ui/Dialog/dismissal.ts'
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/Popover'
-import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 import { Slider } from '@/components/ui/Slider'
 import { Switch } from '@/components/ui/Switch'
 import {

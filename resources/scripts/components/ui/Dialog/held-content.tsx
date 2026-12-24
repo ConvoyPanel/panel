@@ -17,14 +17,29 @@ import { useOverlayPresence } from '@/lib/overlays.ts'
  */
 const RootOpenContext = createContext(true)
 
-export const RootOpenProvider = RootOpenContext.Provider
+/** The same for the popup a root sits in: one inside another closes with it. */
+const PopupOpenContext = createContext(true)
+
+export const RootOpenProvider = ({
+    value,
+    children,
+}: {
+    value: boolean
+    children?: ReactNode
+}) => (
+    <RootOpenContext.Provider value={useContext(PopupOpenContext) && value}>
+        {children}
+    </RootOpenContext.Provider>
+)
+
+export const useRootOpen = () => useContext(RootOpenContext)
 
 /**
  * Goes inside a popup, which mounts it for as long as the popup is on screen,
  * and reports that to `lib/overlays.ts`.
  */
 export const OverlayPresence = () => {
-    useOverlayPresence(useContext(RootOpenContext))
+    useOverlayPresence(useRootOpen())
 
     return null
 }
@@ -85,6 +100,12 @@ const Held = memo(
  * fades. Form fields that subscribe to react-hook-form still re-render on a
  * reset; clear those in `onOpenChangeComplete`, after the popup is gone.
  */
-export const HoldWhileClosing = ({ children }: { children?: ReactNode }) => (
-    <Held open={useContext(RootOpenContext)}>{children}</Held>
-)
+export const HoldWhileClosing = ({ children }: { children?: ReactNode }) => {
+    const open = useRootOpen()
+
+    return (
+        <PopupOpenContext.Provider value={open}>
+            <Held open={open}>{children}</Held>
+        </PopupOpenContext.Provider>
+    )
+}

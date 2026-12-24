@@ -49,7 +49,7 @@ const SegmentedFilter = <TData,>({
         // Scrolls sideways on a phone rather than pushing the page wider, its
         // edges fading where there is more; clip-slack leaves room for the
         // focus ring inside the scroll box.
-        <div className='clip-slack no-scrollbar scroll-fade-x max-w-full overflow-x-auto'>
+        <div className='clip-slack no-scrollbar scroll-fade-x max-w-full overflow-x-auto overflow-y-hidden'>
             <SegmentedControl
                 value={value}
                 onValueChange={next =>

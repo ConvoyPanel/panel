@@ -1,4 +1,4 @@
-import { Page, devices, expect, test } from '@playwright/test'
+import { Locator, Page, devices, expect, test } from '@playwright/test'
 
 import { api, findUser } from './support/api'
 import {
@@ -13,7 +13,9 @@ const { defaultBrowserType: _, ...phone } = devices['iPhone 13']
 
 test.use({ ...phone, storageState: storageState('superadmin') })
 
-const limitsServer = async (page: Page): Promise<{ id: number }> => {
+const limitsServer = async (
+    page: Page
+): Promise<{ id: number; uuid: string }> => {
     const response = await api(page).get(
         `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
     )
@@ -43,6 +45,56 @@ test('Back closes a sheet and stays on the page', async ({ page }) => {
         .toBe(0)
     await page.goBack()
     await expect(page).toHaveURL(/\/admin\/roles/)
+})
+
+test('a sheet without buttons at the bottom has one in its corner', async ({
+    page,
+}) => {
+    await page.goto('/admin/users')
+    const { uuid } = await limitsServer(page)
+    await page.goto(`/servers/${uuid}`)
+    await page.getByRole('button', { name: 'Open console' }).tap()
+    const sheet = page.getByRole('dialog', { name: 'Open console' })
+    await sheet.getByRole('button', { name: 'Close' }).tap()
+    await expect(sheet).toBeHidden()
+
+    await page.goto('/admin/users')
+    await page.getByRole('button', { name: 'Add user' }).tap()
+    const form = page.getByRole('dialog', { name: 'Add user' })
+    await expect(form.getByRole('button', { name: 'Cancel' })).toBeVisible()
+    await expect(form.getByRole('button', { name: 'Close' })).toBeHidden()
+})
+
+test('Back asks before it closes a form with something typed in it', async ({
+    page,
+}) => {
+    await page.goto('/admin/roles')
+    await page.goto('/admin/users')
+    await page.getByRole('button', { name: 'Add user' }).tap()
+    const sheet = page.getByRole('dialog', {
+        name: 'Add user',
+        includeHidden: true,
+    })
+    const question = page.getByRole('dialog', {
+        name: 'Discard your changes?',
+    })
+    await sheet.getByLabel('Name').fill('Marta Nowak')
+
+    // Once to be asked, and once to keep the form.
+    await page.goBack()
+    await expect(question).toBeVisible()
+    await page.goBack()
+    await expect(question).toBeHidden()
+    await expect(sheet.getByLabel('Name')).toHaveValue('Marta Nowak')
+    await expect(page).toHaveURL(/\/admin\/users/)
+
+    await page.goBack()
+    await question.getByRole('button', { name: 'Discard', exact: true }).tap()
+    await expect(sheet).toHaveCount(0)
+    await expect(page).toHaveURL(/\/admin\/users/)
+    await expect
+        .poll(() => page.evaluate(() => history.state?.__overlayDepth ?? 0))
+        .toBe(0)
 })
 
 test('a tap anywhere on a row opens the record', async ({ page }) => {
@@ -245,4 +297,225 @@ test('nothing runs off a small phone’s screen', async ({ page }) => {
         )
         expect(cut, `${path} cuts off`).toEqual([])
     }
+})
+
+test.describe('what a finger hits', () => {
+    const heightOf = async (target: Locator) =>
+        Math.round((await target.boundingBox())!.height)
+
+    test('is 44px in menus, pickers, the sidebar and under a sheet', async ({
+        page,
+    }) => {
+        await page.goto('/admin/users')
+
+        await page.getByRole('button', { name: 'Actions for E2E User' }).tap()
+        const edit = page.getByRole('menuitem', { name: 'Edit' })
+        await expect(edit).toBeVisible()
+        await expect.poll(() => heightOf(edit)).toBe(44)
+        await page.keyboard.press('Escape')
+
+        await page.getByRole('button', { name: 'Open menu' }).tap()
+        const link = page
+            .getByRole('navigation', { name: 'Main' })
+            .getByRole('link', { name: 'Users' })
+        await expect(link).toBeVisible()
+        await expect.poll(() => heightOf(link)).toBe(44)
+        await page.keyboard.press('Escape')
+
+        await page.getByRole('button', { name: 'Add user' }).tap()
+        const sheet = page.getByRole('dialog', { name: 'Add user' })
+        for (const name of ['Cancel', 'Add user']) {
+            const button = sheet.getByRole('button', { name })
+            await expect(button).toBeVisible()
+            await expect.poll(() => heightOf(button)).toBe(44)
+        }
+
+        await page.goto('/admin/servers/create')
+        await page.getByRole('button', { name: 'Owner' }).tap()
+        const owner = page.getByRole('option').first()
+        await expect(owner).toBeVisible()
+        await expect.poll(() => heightOf(owner)).toBeGreaterThanOrEqual(44)
+    })
+
+    test('reaches past a small button, up to its neighbor', async ({
+        page,
+    }) => {
+        await page.goto('/admin/users')
+        const actions = page.getByRole('button', {
+            name: 'Actions for E2E User',
+        })
+        const { x, y, width, height } = (await actions.boundingBox())!
+        expect(height).toBeLessThan(30)
+
+        // 7px above the button, on nothing that is drawn.
+        await page.touchscreen.tap(x + width / 2, y - 7)
+        await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect
+            .poll(() => page.evaluate(() => history.state?.__overlayDepth ?? 0))
+            .toBe(0)
+
+        // Whatever is drawn answers for itself, to its last pixel.
+        for (const path of [
+            '/admin/users',
+            '/admin/servers',
+            '/admin/nodes',
+            '/account/security',
+        ]) {
+            await page.goto(path)
+            await page.waitForLoadState('networkidle')
+            const taken = await page.evaluate(() => {
+                const targets = 'a[href], button, [role=button]'
+
+                return Array.from(
+                    document.querySelectorAll<HTMLElement>(
+                        `main :is(${targets})`
+                    )
+                )
+                    .filter(element => {
+                        const box = element.getBoundingClientRect()
+                        if (box.width < 4 || box.bottom > innerHeight) {
+                            return false
+                        }
+
+                        const middle = {
+                            x: box.x + box.width / 2,
+                            y: box.y + box.height / 2,
+                        }
+                        const owner = (x: number, y: number) =>
+                            document.elementFromPoint(x, y)?.closest(targets)
+                        if (owner(middle.x, middle.y) !== element) return false
+
+                        return [
+                            [box.left + 2, middle.y],
+                            [box.right - 2, middle.y],
+                            [middle.x, box.top + 2],
+                            [middle.x, box.bottom - 2],
+                        ].some(([x, y]) => {
+                            const hit = owner(x, y)
+
+                            return !!hit && hit !== element
+                        })
+                    })
+                    .map(element => element.ariaLabel || element.textContent)
+            })
+            expect(taken, path).toEqual([])
+        }
+    })
+})
+
+test('nothing is under the bar at the bottom of the screen', async ({
+    page,
+}) => {
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setSafeAreaInsetsOverride', {
+        insets: { bottom: 34 },
+    })
+    await page.goto('/admin/users')
+    const edge = page.viewportSize()!.height - 34
+    const bottomOf = async (target: Locator) => {
+        const box = (await target.boundingBox())!
+
+        return box.y + box.height
+    }
+
+    await page.getByRole('button', { name: 'Add user' }).tap()
+    const cancel = page
+        .getByRole('dialog', { name: 'Add user' })
+        .getByRole('button', { name: 'Cancel' })
+    await expect(cancel).toBeVisible()
+    await expect.poll(() => bottomOf(cancel)).toBeLessThanOrEqual(edge)
+})
+
+test('a sheet stays above the on-screen keyboard', async ({ page }) => {
+    // A keyboard makes the visual viewport shorter and leaves the window as it
+    // is. Nothing in a headless browser opens one.
+    await page.addInitScript(() => {
+        const viewport = new EventTarget()
+        let keyboard = 0
+        Object.defineProperties(viewport, {
+            height: { get: () => innerHeight - keyboard },
+            width: { get: () => innerWidth },
+            offsetTop: { value: 0 },
+            offsetLeft: { value: 0 },
+            pageTop: { get: () => scrollY },
+            pageLeft: { get: () => scrollX },
+            scale: { value: 1 },
+        })
+        Object.defineProperty(window, 'visualViewport', { value: viewport })
+        Object.assign(window, {
+            openKeyboard: (height: number) => {
+                keyboard = height
+                viewport.dispatchEvent(new Event('resize'))
+            },
+        })
+    })
+    await page.goto('/admin/users')
+    await page.getByRole('button', { name: 'Add user' }).tap()
+    const sheet = page.getByRole('dialog', { name: 'Add user' })
+    const submit = sheet.getByRole('button', { name: 'Add user' })
+    await expect(submit).toBeVisible()
+
+    const password = sheet.getByLabel('Password', { exact: true })
+    await password.tap()
+    await expect(password).toBeFocused()
+    await page.evaluate(() =>
+        (
+            window as unknown as { openKeyboard: (height: number) => void }
+        ).openKeyboard(300)
+    )
+
+    const top = page.viewportSize()!.height - 300
+    await expect
+        .poll(async () => {
+            const box = (await submit.boundingBox())!
+
+            return box.y + box.height
+        })
+        .toBeLessThanOrEqual(top)
+    await expect(password).toBeInViewport({ ratio: 1 })
+    const body = sheet.locator('[data-slot=responsive-dialog-body]')
+    const [field, room] = await Promise.all([
+        password.boundingBox(),
+        body.boundingBox(),
+    ])
+    expect(field!.y).toBeGreaterThanOrEqual(room!.y)
+    expect(field!.y + field!.height).toBeLessThanOrEqual(
+        room!.y + room!.height + 1
+    )
+})
+
+test.describe('with a mouse in a narrow window', () => {
+    test.use({ hasTouch: false, isMobile: false })
+
+    test('a sheet’s checkboxes can be clicked and its grabber dragged', async ({
+        page,
+    }) => {
+        await page.goto('/admin/roles')
+        await page.getByRole('button', { name: 'Add role' }).click()
+        const sheet = page.getByRole('dialog', { name: 'Add role' })
+        const checkbox = sheet.getByRole('checkbox').first()
+        await checkbox.click()
+        await expect(checkbox).toBeChecked()
+
+        const top = async () => Math.round((await sheet.boundingBox())!.y)
+        const x = page.viewportSize()!.width / 2
+        const rest = await top()
+        const drag = async (distance: number) => {
+            await page.mouse.move(x, rest + 14)
+            await page.mouse.down()
+            await page.mouse.move(x, rest + 14 + distance, { steps: 8 })
+        }
+
+        await drag(30)
+        expect(await top()).toBeGreaterThan(rest + 10)
+        await page.mouse.up()
+        await expect.poll(top).toBe(rest)
+
+        await drag(400)
+        await page.mouse.up()
+        await expect(
+            page.getByRole('dialog', { name: 'Discard your changes?' })
+        ).toBeVisible()
+    })
 })

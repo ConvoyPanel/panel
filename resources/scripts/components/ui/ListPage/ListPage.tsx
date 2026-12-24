@@ -56,10 +56,10 @@ const ListPage = ({
                     // The space under the content lifts it above the middle, to
                     // where the Empty board puts it.
                     title &&
-                        'min-h-[calc(100svh-10.5rem-var(--app-bar))] py-0 pb-[142px]',
+                        'min-h-[calc(100svh-10.5rem-var(--app-bar)-var(--safe-bottom))] py-0 pb-[142px]',
                     // One line of notices and the space under it.
                     title &&
-                        '[[data-slot=notice-list]:not(:empty)~&]:min-h-[calc(100svh-13rem-var(--app-bar))]',
+                        '[[data-slot=notice-list]:not(:empty)~&]:min-h-[calc(100svh-13rem-var(--app-bar)-var(--safe-bottom))]',
                     empty.className
                 )}
             />

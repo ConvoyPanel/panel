@@ -27,7 +27,7 @@ import {
  */
 
 const itemVariants = cva(
-    'relative z-10 inline-flex shrink-0 items-center justify-center gap-1.5 rounded-tile px-3 text-hint font-medium whitespace-nowrap text-muted-foreground outline-none transition-[color,box-shadow] duration-150 ease-out select-none hover:text-foreground focus-visible:shadow-focus data-disabled:pointer-events-none data-disabled:text-placeholder data-pressed:text-foreground motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-3.5',
+    'relative z-10 inline-flex shrink-0 items-center justify-center gap-1.5 rounded-tile px-3 text-hint font-medium whitespace-nowrap text-muted-foreground outline-none transition-[color,box-shadow] duration-150 ease-out select-none hover:text-foreground focus-visible:shadow-focus data-disabled:pointer-events-none data-disabled:text-placeholder data-pressed:text-foreground motion-reduce:transition-none pointer-coarse:after:inset-x-0 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-3.5',
     {
         variants: {
             size: {

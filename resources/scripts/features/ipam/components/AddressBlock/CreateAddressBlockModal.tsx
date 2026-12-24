@@ -5,7 +5,6 @@ import {
 } from '@/features/ipam/blocks/api.ts'
 import NetworkFields from '@/features/ipam/components/AddressBlock/NetworkFields.tsx'
 import { ONE_ADDRESS, toBlockRange } from '@/features/ipam/network.ts'
-import useAfterClose from '@/hooks/use-after-close.ts'
 import { PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { Mutator } from '@/types/query.ts'
 import { setFormError } from '@/utils/http.ts'
@@ -53,8 +52,6 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
         },
     })
 
-    const [afterClose, onOpenChangeComplete] = useAfterClose()
-
     const submit = async (data: z.infer<typeof blockFormSchema>) => {
         try {
             const addressBlock = await createAddressBlock(addressBlockGroupId, {
@@ -71,7 +68,6 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                 }
             }, false)
 
-            afterClose(() => form.reset())
             setOpen(false)
             toast.add({ title: t`Block added`, type: 'success' })
         } catch (e) {
@@ -80,11 +76,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
     }
 
     return (
-        <ResponsiveDialog
-            open={open}
-            onOpenChange={setOpen}
-            onOpenChangeComplete={onOpenChangeComplete}
-        >
+        <ResponsiveDialog open={open} onOpenChange={setOpen}>
             <ResponsiveDialogTrigger
                 render={
                     <Button>

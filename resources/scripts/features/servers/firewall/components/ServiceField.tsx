@@ -16,6 +16,7 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/Command'
+import { useHoldDialogDismiss } from '@/components/ui/Dialog/dismissal.ts'
 import {
     FormControl,
     FormDescription,
@@ -29,7 +30,6 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/Popover'
-import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 
 /** What most rules are for, by the names Proxmox gives them. */
 const COMMON = [

@@ -1,23 +1,31 @@
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer'
 
 import {
+    DismissalProvider,
+    useDismissalRoot,
+} from '@/components/ui/Dialog/dismissal.ts'
+import {
     RootOpenProvider,
     useCloseOnBack,
     useTrackedOpen,
 } from '@/components/ui/Dialog/held-content.tsx'
 
-const Drawer = ({ onOpenChange, ...props }: DrawerPrimitive.Root.Props) => {
-    const [open, track] = useTrackedOpen(props, onOpenChange)
-    const actionsRef = useCloseOnBack(open, props.actionsRef)
+const Drawer = (props: DrawerPrimitive.Root.Props) => {
+    const { dismissal, ...root } = useDismissalRoot(props)
+    const [open, track] = useTrackedOpen(props, root.onOpenChange)
+    const actionsRef = useCloseOnBack(open, root.actionsRef)
 
     return (
         <RootOpenProvider value={open}>
-            <DrawerPrimitive.Root
-                swipeDirection={'down'}
-                {...props}
-                actionsRef={actionsRef}
-                onOpenChange={track}
-            />
+            <DismissalProvider value={dismissal}>
+                <DrawerPrimitive.Root
+                    swipeDirection={'down'}
+                    {...props}
+                    actionsRef={actionsRef}
+                    onOpenChange={track}
+                    onOpenChangeComplete={root.onOpenChangeComplete}
+                />
+            </DismissalProvider>
         </RootOpenProvider>
     )
 }

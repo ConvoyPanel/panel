@@ -34,7 +34,7 @@ export function ThemeProvider({
     )
 
     // The head of app.blade.php sets the class for the first paint, the same
-    // way. A layout effect, so the class is on <html> by the time the render that
+    // way, and the color of the browser's bars. A layout effect, so the class is on <html> by the time the render that
     // changed the theme returns: the theme switch below snapshots the page
     // right after it.
     useLayoutEffect(() => {
@@ -47,6 +47,12 @@ export function ThemeProvider({
 
             root.classList.toggle('dark', dark)
             root.classList.toggle('light', !dark)
+            document
+                .querySelector('meta[name=theme-color]')
+                ?.setAttribute(
+                    'content',
+                    getComputedStyle(root).getPropertyValue('--background')
+                )
         }
 
         apply()

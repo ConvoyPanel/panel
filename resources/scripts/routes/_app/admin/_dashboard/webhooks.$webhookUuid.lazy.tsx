@@ -375,7 +375,7 @@ const WebhookDetail = () => {
             >
                 <div
                     className={
-                        'clip-slack no-scrollbar scroll-fade-x max-w-full shrink-0 overflow-x-auto'
+                        'clip-slack no-scrollbar scroll-fade-x max-w-full shrink-0 overflow-x-auto overflow-y-hidden'
                     }
                 >
                     <SegmentedControl

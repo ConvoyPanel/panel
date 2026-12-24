@@ -19,6 +19,7 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/Command'
+import { useHoldDialogDismiss } from '@/components/ui/Dialog/dismissal.ts'
 import {
     FormControl,
     FormField,
@@ -31,7 +32,6 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/Popover'
-import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 import Spinner from '@/components/ui/Spinner.tsx'
 import UserAvatar from '@/components/ui/UserAvatar.tsx'
 

@@ -5,13 +5,13 @@ import { IconArrowRight } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 
 import { Button, buttonVariants } from '@/components/ui/Button'
+import { useHoldDialogDismiss } from '@/components/ui/Dialog/dismissal.ts'
 import {
     ResponsiveDialogBody,
     ResponsiveDialogDescription,
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
-    useHoldDialogDismiss,
 } from '@/components/ui/ResponsiveDialog'
 
 import LoginDetails, { type ServerLogin } from '../LoginDetails'

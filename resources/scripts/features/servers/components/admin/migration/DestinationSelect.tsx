@@ -11,6 +11,7 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/Command'
+import { useHoldDialogDismiss } from '@/components/ui/Dialog/dismissal.ts'
 import { Field, FieldLabel } from '@/components/ui/Field'
 import {
     fieldFocus,
@@ -22,7 +23,6 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/Popover'
-import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 
 export interface Destination {
     key: string

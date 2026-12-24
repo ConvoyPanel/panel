@@ -43,7 +43,7 @@ const CommandDialog = ({
                     'bg-[rgb(250_250_251/0.3)] backdrop-blur-[2px] dark:bg-black/30'
                 }
                 className={
-                    'max-sm:bg-popover overflow-hidden max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:grid-rows-[minmax(0,1fr)] max-sm:rounded-none max-sm:pt-[max(6px,env(safe-area-inset-top))] max-sm:shadow-none'
+                    'max-sm:bg-popover overflow-hidden max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:grid-rows-[minmax(0,1fr)] max-sm:rounded-none max-sm:pt-[max(6px,var(--safe-top))] max-sm:shadow-none'
                 }
             >
                 <DialogTitle className='sr-only'>
@@ -52,7 +52,7 @@ const CommandDialog = ({
                 <Command
                     shouldFilter={shouldFilter}
                     className={
-                        '[&_[data-slot=command-input-wrapper]]:mb-1 [&_[data-slot=command-input-wrapper]]:px-2.5 [&_[data-slot=command-input-wrapper]]:after:inset-x-1 max-sm:[&_[data-slot=command-input-wrapper]]:h-12 max-sm:[&_[data-slot=command-input-wrapper]]:pr-22 [&_[data-slot=command-item]]:min-h-10 [&_[data-slot=command-item]]:rounded-[10px] [&_[data-slot=command-item]]:py-1 [&_[data-slot=command-list]]:p-0 max-sm:[&_[data-slot=command-list]]:max-h-none max-sm:[&_[data-slot=command-list]]:flex-1 max-sm:[&_[data-slot=command-list]]:pb-[env(safe-area-inset-bottom)]'
+                        '[&_[data-slot=command-input-wrapper]]:mb-1 [&_[data-slot=command-input-wrapper]]:px-2.5 [&_[data-slot=command-input-wrapper]]:after:inset-x-1 max-sm:[&_[data-slot=command-input-wrapper]]:h-12 max-sm:[&_[data-slot=command-input-wrapper]]:pr-22 [&_[data-slot=command-item]]:min-h-10 [&_[data-slot=command-item]]:rounded-[10px] [&_[data-slot=command-item]]:py-1 pointer-coarse:[&_[data-slot=command-item]]:min-h-11 [&_[data-slot=command-list]]:p-0 max-sm:[&_[data-slot=command-list]]:max-h-none max-sm:[&_[data-slot=command-list]]:flex-1 max-sm:[&_[data-slot=command-list]]:pb-[var(--safe-bottom)]'
                     }
                 >
                     {children}
@@ -62,7 +62,7 @@ const CommandDialog = ({
                         <Button
                             variant={'ghost'}
                             className={
-                                'absolute top-[max(6px,env(safe-area-inset-top))] right-1.5 h-12 sm:hidden'
+                                'absolute top-[max(6px,var(--safe-top))] right-1.5 h-12 sm:hidden'
                             }
                         >
                             <Trans>Cancel</Trans>

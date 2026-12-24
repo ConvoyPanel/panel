@@ -30,6 +30,8 @@ const Slider = ({
         {...props}
     >
         <SliderPrimitive.Control
+            // In a sheet, or the sheet would follow the finger too.
+            data-base-ui-swipe-ignore={''}
             className={
                 'flex h-6 w-full cursor-pointer touch-none items-center select-none pointer-coarse:h-10'
             }

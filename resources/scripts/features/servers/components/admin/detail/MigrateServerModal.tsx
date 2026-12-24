@@ -37,6 +37,7 @@ import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { DiscardGuard } from '@/components/ui/Dialog/dismissal.ts'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { Field, FieldLabel } from '@/components/ui/Field'
 import { NoticeLine } from '@/components/ui/Notice'
@@ -290,6 +291,7 @@ const MigrateServerModal = ({
                 />
             )}
             <ResponsiveDialogContent>
+                <DiscardGuard isDirty={picked !== null} />
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         <Trans>

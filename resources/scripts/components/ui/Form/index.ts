@@ -1,5 +1,4 @@
-import { FormProvider } from 'react-hook-form'
-
+import Form from './Form'
 import FormButton from './FormButton'
 import FormControl from './FormControl'
 import FormDescription from './FormDescription'
@@ -14,7 +13,7 @@ import useFormField from './use-form-field'
 export {
     useFormField,
     useShownField,
-    FormProvider as Form,
+    Form,
     FormItem,
     FormLabel,
     FormControl,

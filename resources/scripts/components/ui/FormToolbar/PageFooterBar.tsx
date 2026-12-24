@@ -26,7 +26,7 @@ const PageFooterBar = ({ children }: Props) => {
             <div
                 data-slot={'page-footer-bar'}
                 className={
-                    'mx-px bg-(--glass) px-4 pb-[env(safe-area-inset-bottom)] shadow-[inset_0_1px_0_var(--hairline)] backdrop-blur-[18px] backdrop-saturate-[170%] sm:px-8'
+                    'mx-px bg-(--glass) px-4 pb-(--safe-bottom) shadow-[inset_0_1px_0_var(--hairline)] backdrop-blur-[18px] backdrop-saturate-[170%] sm:px-8'
                 }
             >
                 <div

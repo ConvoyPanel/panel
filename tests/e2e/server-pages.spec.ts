@@ -52,6 +52,53 @@ test('a stopped server starts without a question, and says so', async ({
     await expect(page.getByText('Running', { exact: true })).toBeVisible()
 })
 
+test('a question beside its button can be answered with no', async ({
+    page,
+}) => {
+    await mockState(page, () => ({}))
+    let sent = false
+    await page.route('**/api/client/servers/*/power', route => {
+        sent = true
+
+        return route.fulfill({ status: 204 })
+    })
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}`)
+    const restart = page.getByRole('button', { name: 'Restart', exact: true })
+    await restart.click()
+
+    const card = page.getByRole('alertdialog')
+    const cancel = card.getByRole('button', { name: 'Cancel' })
+    const confirm = card.getByRole('button', { name: 'Restart' })
+    await expect(cancel).toBeVisible()
+    await expect(card).toBeFocused()
+
+    // Side by side, half of the card each.
+    const [left, right] = [
+        (await cancel.boundingBox())!,
+        (await confirm.boundingBox())!,
+    ]
+    expect(left.y).toBe(right.y)
+    expect(left.x + left.width).toBeLessThan(right.x)
+    expect(Math.abs(left.width - right.width)).toBeLessThan(2)
+
+    // Tab goes round the two and stays in the card.
+    await page.keyboard.press('Tab')
+    await expect(cancel).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(confirm).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(cancel).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(confirm).toBeFocused()
+
+    await cancel.click()
+    await expect(card).toHaveCount(0)
+    await expect(restart).toBeFocused()
+    expect(sent).toBe(false)
+})
+
 test('a nearly full disk is red on Overview', async ({ page }) => {
     await mockState(page, () => ({}))
     await page.route('**/api/client/servers/*/resources', route =>

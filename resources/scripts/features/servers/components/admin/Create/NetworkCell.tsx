@@ -13,13 +13,13 @@ import { useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 
 import { Command, CommandItem, CommandList } from '@/components/ui/Command'
+import { useHoldDialogDismiss } from '@/components/ui/Dialog/dismissal.ts'
 import { FormControl, FormField } from '@/components/ui/Form'
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/Popover'
-import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 
 interface Props {
     placement: ServerPlacement

@@ -167,7 +167,7 @@ const SidebarContent = ({ nav, collapsed, onNavigate }: Props) => {
                                 collapsed ? i18n._(nav.back.label) : undefined
                             }
                             className={clsx(
-                                'text-hint text-muted-foreground hover:text-foreground ease-drawer focus-visible:shadow-focus flex h-[26px] items-center gap-1.5 self-start rounded-[7px] whitespace-nowrap transition-[padding] duration-240 outline-none motion-reduce:transition-none',
+                                'text-hint text-muted-foreground hover:text-foreground ease-drawer focus-visible:shadow-focus flex h-[26px] items-center gap-1.5 self-start rounded-[7px] whitespace-nowrap transition-[padding] duration-240 outline-none motion-reduce:transition-none pointer-coarse:h-9',
                                 // 6px open; 9px collapsed centers the 14px
                                 // chevron in the rail's 32px column.
                                 collapsed ? 'px-[9px]' : 'px-1.5'

@@ -6,6 +6,7 @@ import { formatBytes } from '@/features/servers/storage/api.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '@/components/ui/Button'
+import { DiscardGuard } from '@/components/ui/Dialog/dismissal.ts'
 import { Input } from '@/components/ui/Input'
 import { LinearProgressBar } from '@/components/ui/Progress'
 
@@ -17,7 +18,13 @@ const DiskUploadField = ({
 }) => {
     const upload = useChunkedUpload({ kind: 'image', onComplete: onUploaded })
 
-    return <UploadField upload={upload} accept={'.qcow2,.img,.raw'} />
+    return (
+        <>
+            {/* Closing would stop the upload. */}
+            <DiscardGuard isDirty={upload.isBusy} />
+            <UploadField upload={upload} accept={'.qcow2,.img,.raw'} />
+        </>
+    )
 }
 
 /**

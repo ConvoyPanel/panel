@@ -5,7 +5,6 @@ import PoolNodeFields, {
 } from '@/features/ipam/components/AddressBlock/PoolNodeFields.tsx'
 import { ONE_ADDRESS } from '@/features/ipam/network.ts'
 import { useNodeOptions } from '@/features/servers/components/admin/Create/pickers/NodePicker.tsx'
-import useAfterClose from '@/hooks/use-after-close.ts'
 import { PaginatedAddressBlockGroups } from '@/types/address-block-group.ts'
 import { Mutator } from '@/types/query.ts'
 import { setFormError } from '@/utils/http.ts'
@@ -63,8 +62,6 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
         },
     })
 
-    const [afterClose, onOpenChangeComplete] = useAfterClose()
-
     const submit = async (data: z.infer<typeof schema>) => {
         try {
             const blockGroup = await createAddressBlockGroup(data)
@@ -78,7 +75,6 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                 }
             }, false)
 
-            afterClose(() => form.reset())
             setOpen(false)
             toast.add({ title: t`Pool added`, type: 'success' })
             await navigate({
@@ -94,11 +90,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
     }
 
     return (
-        <ResponsiveDialog
-            open={open}
-            onOpenChange={setOpen}
-            onOpenChangeComplete={onOpenChangeComplete}
-        >
+        <ResponsiveDialog open={open} onOpenChange={setOpen}>
             <ResponsiveDialogTrigger
                 render={
                     <Button>

@@ -72,18 +72,21 @@ const Toolbar = () => {
         !server || server.permissions.includes(permission)
     const allowed = (action: PowerAction) => can(permissions[action])
 
-    const run = usePowerActions({
+    const onAction = usePowerActions({
         name: server?.name ?? '',
         state,
-        send: action => sendPowerCommand(server?.uuid ?? '', action),
-    })
-    const onAction = async (action: PowerAction) => {
-        if (!server) return
+        // Only once the question is answered: the buttons say what is sent.
+        send: async action => {
+            if (!server) return
 
-        setSending(action)
-        await run(action)
-        setSending(null)
-    }
+            setSending(action)
+            try {
+                await sendPowerCommand(server.uuid, action)
+            } finally {
+                setSending(null)
+            }
+        },
+    })
 
     const powerState = isUnknown ? undefined : state?.powerState
     const isOff = powerState === 'stopped'

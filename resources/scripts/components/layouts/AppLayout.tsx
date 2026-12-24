@@ -34,7 +34,7 @@ const AppLayout = ({ routes, children }: Props) => {
     })
 
     return (
-        <div className='bg-background flex min-h-[calc(100svh-var(--app-bar))] w-full min-w-0'>
+        <div className='bg-background flex min-h-[calc(100svh-var(--app-bar))] w-full min-w-0 pb-(--safe-bottom) has-data-[slot=page-footer-bar]:pb-0'>
             <SkipLink />
             <Sidebar nav={nav} />
             {/*

@@ -1,3 +1,4 @@
+import useDelayedLoading from '@/hooks/use-delayed-loading.ts'
 import { cn } from '@/utils'
 import { useLingui } from '@lingui/react/macro'
 import {
@@ -26,9 +27,9 @@ import type { ConfirmDialogButtonProps } from './ConfirmDialog.types.ts'
  * the button grows into a 256px dialog card centered on it and 14px above it,
  * and closing runs the same path back into the button.
  *
- * There is no Cancel: the scrim, Escape and scrolling the button away all
- * answer "no". Focus goes to the card rather than the button inside it, so
- * Enter can't confirm by accident; Tab reaches the button.
+ * Cancel, the scrim, Escape and scrolling the button away all answer "no".
+ * Focus goes to the card rather than to a button in it, so Enter can't confirm
+ * by accident; Tab reaches Cancel, then the confirming button.
  *
  * `useConfirmationStore().confirm()` picks this or the centered `ConfirmDialog`
  * (see `ConfirmOptions.placement`).
@@ -68,7 +69,10 @@ const TriggerConfirm = ({
     const { t } = useLingui()
     const titleId = useId()
     const descriptionId = useId()
+    const cancelRef = useRef<HTMLButtonElement>(null)
     const confirmRef = useRef<HTMLButtonElement>(null)
+    // Cancel does nothing while the action runs, as in `ConfirmDialog`.
+    const isSlow = useDelayedLoading(isPending)
 
     const returnFocus = useCallback(
         (fromCard: boolean) => {
@@ -134,15 +138,25 @@ const TriggerConfirm = ({
         }
     }, [phase, trigger, onCancel])
 
-    // The confirming button is the card's one stop, so Tab stays on it.
+    // Tab goes round the card's buttons and stays inside it.
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key !== 'Tab') return
 
         event.preventDefault()
 
-        const button = confirmRef.current
+        const buttons = [cancelRef.current, confirmRef.current].filter(
+            button => button !== null && !button.disabled
+        )
+        const focused = buttons.findIndex(
+            button => button === document.activeElement
+        )
+        const next = event.shiftKey
+            ? focused > 0
+                ? focused - 1
+                : buttons.length - 1
+            : (focused + 1) % buttons.length
 
-        if (button && !button.disabled) button.focus()
+        buttons[next]?.focus()
     }
 
     if (phase === 'done') return null
@@ -222,23 +236,39 @@ const TriggerConfirm = ({
                             </p>
                         )}
                     </div>
-                    <Button
-                        ref={confirmRef}
-                        {...confirmProps}
-                        variant={'ghost'}
-                        size={'lg'}
-                        className={cn(
-                            'bg-hover hover:bg-foreground/8 w-full',
-                            variant === 'destructive'
-                                ? 'text-danger-text hover:text-danger-text'
-                                : 'text-foreground hover:text-foreground',
-                            confirmClassName
-                        )}
-                        loading={isPending}
-                        onClick={onConfirm}
-                    >
-                        {confirmText ?? t`Confirm`}
-                    </Button>
+                    {/* Two halves of the card. A longer label takes more of
+                        the row, and one that needs all of it goes on top. */}
+                    <div className={'flex flex-wrap-reverse gap-1.5'}>
+                        <Button
+                            ref={cancelRef}
+                            variant={'ghost'}
+                            size={'lg'}
+                            className={
+                                'text-muted-foreground hover:text-foreground flex-1'
+                            }
+                            disabled={isSlow}
+                            onClick={onCancel}
+                        >
+                            {t`Cancel`}
+                        </Button>
+                        <Button
+                            ref={confirmRef}
+                            {...confirmProps}
+                            variant={'ghost'}
+                            size={'lg'}
+                            className={cn(
+                                'bg-hover hover:bg-foreground/8 flex-1',
+                                variant === 'destructive'
+                                    ? 'text-danger-text hover:text-danger-text'
+                                    : 'text-foreground hover:text-foreground',
+                                confirmClassName
+                            )}
+                            loading={isPending}
+                            onClick={onConfirm}
+                        >
+                            {confirmText ?? t`Confirm`}
+                        </Button>
+                    </div>
                 </div>
             </div>
         </RootOpenProvider>,

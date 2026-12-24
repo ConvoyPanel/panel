@@ -28,6 +28,7 @@ import { queryClient } from '@/lib/query-client.ts'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { DiscardGuard } from '@/components/ui/Dialog/dismissal.ts'
 import { Field, FieldLabel } from '@/components/ui/Field'
 import {
     ResponsiveDialog,
@@ -301,6 +302,7 @@ const Body = ({ servers, onDone }: BodyProps) => {
 
     return (
         <>
+            <DiscardGuard isDirty={nodeId !== null} />
             <ResponsiveDialogHeader>
                 <ResponsiveDialogTitle>
                     {servers ? (

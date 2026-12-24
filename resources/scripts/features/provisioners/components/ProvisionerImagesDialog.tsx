@@ -9,12 +9,13 @@ import type {
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { queryClient } from '@/lib/query-client.ts'
 
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { DiscardGuard } from '@/components/ui/Dialog/dismissal.ts'
 import { CollectionErrorState } from '@/components/ui/EmptyStates'
 import {
     ResponsiveDialog,
@@ -76,11 +77,17 @@ const ProvisionerImagesDialog = ({ provisioner, close }: Props) => {
     })
     const [checked, setChecked] = useState<Set<string>>(new Set())
 
-    useEffect(() => {
+    const reset = useCallback(() => {
         if (images) {
             setChecked(new Set(images.filter(i => i.attached).map(i => i.uuid)))
         }
     }, [images])
+
+    useEffect(reset, [reset])
+
+    const isDirty =
+        images?.some(image => image.attached !== checked.has(image.uuid)) ??
+        false
 
     const save = useMutation({
         mutationFn: () => setProvisionerImages(uuid, [...checked]),
@@ -131,6 +138,7 @@ const ProvisionerImagesDialog = ({ provisioner, close }: Props) => {
             onOpenChange={open => !open && close()}
         >
             <ResponsiveDialogContent className={'sm:max-w-lg'}>
+                <DiscardGuard isDirty={isDirty} reset={reset} />
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>
                         <Trans>

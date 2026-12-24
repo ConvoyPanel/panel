@@ -4,7 +4,6 @@ import {
     imageGroupSchema,
 } from '@/features/images/api.ts'
 import ImageIconSelect from '@/features/images/components/ImageIconSelect.tsx'
-import useAfterClose from '@/hooks/use-after-close.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { ImageGroup } from '@/types/image.ts'
 import { setFormError } from '@/utils/http.ts'
@@ -48,8 +47,6 @@ const CreateImageGroupModal = () => {
         },
     })
 
-    const [afterClose, onOpenChangeComplete] = useAfterClose()
-
     const submit = async (data: z.input<typeof imageGroupSchema>) => {
         try {
             const imageGroup = await createImageGroup(
@@ -63,7 +60,6 @@ const CreateImageGroupModal = () => {
                 )
             }, false)
 
-            afterClose(() => form.reset())
             setOpen(false)
             toast.add({
                 title: t`Image group added`,
@@ -75,11 +71,7 @@ const CreateImageGroupModal = () => {
     }
 
     return (
-        <ResponsiveDialog
-            open={open}
-            onOpenChange={setOpen}
-            onOpenChangeComplete={onOpenChangeComplete}
-        >
+        <ResponsiveDialog open={open} onOpenChange={setOpen}>
             <ResponsiveDialogTrigger
                 render={
                     <Button>
