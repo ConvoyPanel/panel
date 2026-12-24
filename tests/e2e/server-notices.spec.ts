@@ -162,7 +162,9 @@ test.describe('as an admin', () => {
         await dialog.getByRole('button', { name: 'Suspend' }).click()
 
         await expect(
-            page.getByText(/^By .*Anna Smith.* on Dec 23.*Invoice 1042/)
+            page.getByText(
+                /^Suspended by .*Anna Smith.* on Dec 23.*Invoice 1042/
+            )
         ).toBeVisible()
         await expect(
             page.getByRole('button', { name: 'Unsuspend' })

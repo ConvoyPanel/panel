@@ -58,10 +58,10 @@ const SuspendedNotice = ({ server }: { server: Server }) => {
         >
             {by ? (
                 <Trans>
-                    By {by} on {date}.
+                    Suspended by {by} on {date}.
                 </Trans>
             ) : (
-                <Trans>Since {date}.</Trans>
+                <Trans>Suspended on {date}.</Trans>
             )}
             {server.suspensionReason && (
                 <>
