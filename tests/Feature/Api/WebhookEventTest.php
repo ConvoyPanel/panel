@@ -14,6 +14,7 @@ use App\Enums\Webhook\WebhookEvent;
 use App\Facades\Audit;
 use App\Models\Backup;
 use App\Models\Server;
+use App\Models\User;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Services\Servers\RebuildCancellationService;
@@ -91,6 +92,20 @@ it('names the server and its owner with their external IDs', function () {
             'email' => $this->user->email,
         ])
         ->deployment->type->toBe('reinstall');
+});
+
+it('names the new owner when a server changes hands', function () {
+    listenTo(WebhookEvent::SERVER_UPDATED);
+    $owner = User::factory()->create(['external_id' => 'client-10']);
+
+    $this->actingAs(admin())
+        ->patchJson("/api/admin/servers/{$this->server->uuid}", ['user_id' => $owner->id])
+        ->assertOk();
+
+    expect(sentData())
+        ->server->user_id->toBe($owner->id)
+        ->user->id->toBe($owner->id)
+        ->user->external_id->toBe('client-10');
 });
 
 it('says how background work ended', function (DeploymentType $type, DeploymentStatus $status, ?string $event) {

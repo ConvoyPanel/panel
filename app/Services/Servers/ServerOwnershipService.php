@@ -40,11 +40,12 @@ class ServerOwnershipService
         $this->connection->transaction(function () use ($server, $owner) {
             $previous = $server->user;
 
+            // Set before the save, because the webhook about it names the owner.
+            $server->setRelation('user', $owner);
             $server->forceFill([
                 'user_id' => $owner->id,
                 'owner_changed_at' => now(),
             ])->save();
-            $server->setRelation('user', $owner);
 
             // The new owner didn't share this server with anybody, and can't be expected to
             // review a list someone else made. A grant the new owner held goes too: they own it now.
