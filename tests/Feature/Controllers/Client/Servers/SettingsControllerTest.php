@@ -117,6 +117,24 @@ it('accepts ssh keys separated by either kind of line break', function () {
     )->assertOk();
 });
 
+it('says which key is wrong, and names a private key', function (string $wrong, string $message) {
+    fakeProxmox();
+
+    [$user, $_, $server] = createServerModel();
+    $key = EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH');
+
+    $this->actingAs($user)->putJson(
+        "/api/client/servers/{$server->uuid}/settings/auth",
+        ['type' => 'ssh_keys', 'ssh_keys' => $key."\n".$wrong],
+    )->assertUnprocessable()->assertJsonValidationErrors(['ssh_keys' => $message]);
+})->with([
+    'a word' => ['hello', "Key 2 isn't a valid SSH public key."],
+    'a private key' => [
+        "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1r\n-----END OPENSSH PRIVATE KEY-----",
+        'That is a private key. Use the contents of the .pub file instead.',
+    ],
+]);
+
 it('rejects anything that is not a list of OpenSSH public keys', function (mixed $keys) {
     fakeProxmox();
 

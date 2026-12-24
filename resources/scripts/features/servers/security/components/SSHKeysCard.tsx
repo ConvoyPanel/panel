@@ -7,6 +7,7 @@ import {
 } from '@/features/servers/security/api.ts'
 import PasteKeyDialog from '@/features/servers/security/components/PasteKeyDialog.tsx'
 import useUnsavedChanges from '@/hooks/use-unsaved-changes.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconClipboard,
@@ -15,7 +16,6 @@ import {
     IconTrash,
 } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AxiosError } from 'axios'
 import { useEffect, useMemo, useState } from 'react'
 
 import { Badge } from '@/components/ui/Badge'
@@ -49,11 +49,6 @@ import {
 } from '@/components/ui/Item'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
-
-const errorMessage = (e: unknown, fallback: string): string =>
-    e instanceof AxiosError && e.response?.data?.message
-        ? e.response.data.message
-        : fallback
 
 const sameSet = (a: string[], b: string[]) =>
     a.length === b.length &&
@@ -127,7 +122,8 @@ const SSHKeysCard = ({ uuid }: Props) => {
         },
         onError: e =>
             toast.add({
-                title: errorMessage(e, t`Couldn’t update the SSH keys`),
+                title: t`Couldn’t update the SSH keys`,
+                description: getApiErrorReason(e),
                 type: 'error',
             }),
     })

@@ -1,7 +1,9 @@
+import { sshKeyLines, sshKeyProblem } from '@/utils/ssh-key.ts'
 import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
+import { FieldError } from '@/components/ui/Field'
 import { Label } from '@/components/ui/Label'
 import {
     ResponsiveDialog,
@@ -24,14 +26,15 @@ interface Props {
 
 const PasteKeyDialog = ({ open, onOpenChange, onAdd }: Props) => {
     const [value, setValue] = useState('')
+    const [problem, setProblem] = useState<string | null>(null)
 
     const add = () => {
-        const keys = value
-            .split('\n')
-            .map(line => line.trim())
-            .filter(line => line.length > 0)
-
+        const keys = sshKeyLines(value)
         if (keys.length === 0) return
+
+        const found = sshKeyProblem(value)
+        setProblem(found)
+        if (found) return
 
         onAdd(keys)
         onOpenChange(false)
@@ -41,7 +44,12 @@ const PasteKeyDialog = ({ open, onOpenChange, onAdd }: Props) => {
         <ResponsiveDialog
             open={open}
             onOpenChange={onOpenChange}
-            onOpenChangeComplete={open => !open && setValue('')}
+            onOpenChangeComplete={open => {
+                if (open) return
+
+                setValue('')
+                setProblem(null)
+            }}
         >
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
@@ -63,10 +71,16 @@ const PasteKeyDialog = ({ open, onOpenChange, onAdd }: Props) => {
                         id={'paste-key'}
                         rows={4}
                         value={value}
-                        onChange={e => setValue(e.target.value)}
+                        onChange={e => {
+                            setValue(e.target.value)
+                            setProblem(null)
+                        }}
+                        aria-invalid={problem !== null}
+                        aria-describedby={'paste-key-error'}
                         placeholder={'ssh-ed25519 AAAA… user@host'}
                         className={'font-mono text-xs'}
                     />
+                    <FieldError id={'paste-key-error'}>{problem}</FieldError>
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter className={'mt-4'}>
                     <ResponsiveDialogClose

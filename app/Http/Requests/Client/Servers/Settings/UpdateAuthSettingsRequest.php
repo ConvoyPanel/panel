@@ -12,7 +12,6 @@ use App\Rules\SshPublicKey;
 use App\Rules\USKeyboardCharacters;
 use App\Rules\WindowsPassword;
 use App\Services\Servers\ServerOsResolver;
-use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
 
@@ -65,18 +64,23 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
                 }
 
                 // One newline-separated string, as cloud-init stores it, so each line is a key.
-                $lines = array_filter(
+                $lines = array_values(array_filter(
                     preg_split('/\R/', $sshKeys) ?: [],
                     fn (string $line) => trim($line) !== '',
-                );
+                ));
 
-                $keys = ValidatorFacade::make(
-                    ['ssh_keys' => $lines],
-                    ['ssh_keys.*' => [new SshPublicKey]],
-                );
+                foreach ($lines as $index => $line) {
+                    (new SshPublicKey)->validate(
+                        'ssh_keys',
+                        $line,
+                        fn () => $validator->errors()->add('ssh_keys', str_contains($line, 'PRIVATE KEY-----')
+                            ? __('That is a private key. Use the contents of the .pub file instead.')
+                            : __('Key :number isn\'t a valid SSH public key.', ['number' => $index + 1])),
+                    );
 
-                if ($keys->fails()) {
-                    $validator->errors()->add('ssh_keys', __('The SSH key(s) are invalid.'));
+                    if ($validator->errors()->has('ssh_keys')) {
+                        return;
+                    }
                 }
             },
         ];
