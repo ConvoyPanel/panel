@@ -57,6 +57,12 @@ final class AnchorMigrationProtocol
     /** Poll (GET) or cancel (DELETE) one install job. */
     public const INSTALL = '/api/v1/templates/installs/{job}';
 
+    /** How much room the folders of both pipelines have. */
+    public const SPACE = '/api/v1/templates/space';
+
+    /** The agent answers {@see SPACE}. */
+    public const SPACE_CAPABILITY = 'migration.space';
+
     /**
      * A source node must be able to dump and serve a guest.
      *

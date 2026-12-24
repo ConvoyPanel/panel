@@ -72,6 +72,7 @@ class ServerMigrationService
         private ProxmoxMigrationClient $client,
         private AddressReachabilityService $reachability,
         private AddressAllocationService $allocator,
+        private MigrationSpaceService $space,
         private ConnectionInterface $connection,
         private StorageCapacityService $capacity,
         private NodeReachability $answering,
@@ -237,6 +238,10 @@ class ServerMigrationService
             $transport,
         );
 
+        $space = $candidate->transport === MigrationTransport::Anchor && $candidate->disposition !== MigrationDisposition::Blocked
+            ? $this->space->check($server, $target)
+            : null;
+
         $held = $server->addresses()->with('addressBlock.addressBlockGroup')->get();
 
         if ($candidate->disposition !== MigrationDisposition::Reallocate) {
@@ -248,6 +253,7 @@ class ServerMigrationService
                 released: [],
                 allocated: [],
                 isShortOnAddresses: false,
+                space: $space,
             );
         }
 
@@ -264,6 +270,7 @@ class ServerMigrationService
             released: $this->present($held),
             allocated: $allocated === null ? [] : $this->present($allocated),
             isShortOnAddresses: $allocated === null,
+            space: $space,
         );
     }
 

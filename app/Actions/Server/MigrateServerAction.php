@@ -40,6 +40,7 @@ use App\Services\Proxmox\Node\ProxmoxAllocationClient;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
 use App\Services\Servers\GuestIdentityService;
+use App\Services\Servers\MigrationSpaceService;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerMigrationService;
 use App\Services\Servers\VmidAllocator;
@@ -94,6 +95,7 @@ class MigrateServerAction
         private AnchorMigrationClient $anchorClient,
         private GuestIdentityService $identity,
         private NodeQuorumService $quorum,
+        private MigrationSpaceService $space,
     ) {}
 
     /**
@@ -143,6 +145,12 @@ class MigrateServerAction
                     'source' => $server->node->name,
                     'reason' => $exception->getMessage(),
                 ]));
+            }
+
+            $noRoom = $this->space->check($server, $target)->refusal;
+
+            if ($noRoom !== null) {
+                throw new MigrationRefusedException($noRoom);
             }
 
             // The copy replaces this VM, which is deleted at the end.

@@ -33,5 +33,7 @@ class MigrationPreviewData extends Data
          * count it did not ask for.
          */
         public readonly bool $isShortOnAddresses,
+        /** Room for the copy on both nodes. Null for `qm migrate`, which needs none. */
+        public readonly ?MigrationSpaceData $space,
     ) {}
 }

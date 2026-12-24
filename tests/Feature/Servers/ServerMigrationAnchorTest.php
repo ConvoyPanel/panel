@@ -15,6 +15,7 @@ use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Exceptions\Service\Server\MigrationCanceledException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\DestroySourceGuestJob;
@@ -78,6 +79,7 @@ beforeEach(function () {
 
     $this->source = Node::factory()->create([
         'name' => 'pve1',
+        'display_name' => 'pve1',
         'fqdn' => 'pve1.example.com',
         'cluster_id' => $this->sourceCluster->id,
         ...anchorColumns('pve1'),
@@ -85,6 +87,7 @@ beforeEach(function () {
 
     $this->target = Node::factory()->create([
         'name' => 'pve2',
+        'display_name' => 'pve2',
         'fqdn' => 'pve2.example.com',
         'cluster_id' => $this->destinationCluster->id,
         ...anchorColumns('pve2'),
@@ -1366,10 +1369,15 @@ it("doesn't remove the copy of a later move that got the same VMID", function ()
 
 it('restores once more when Anchor restarted and lost the restore', function () {
     $polls = 0;
+    $hasLeftover = false;
     fakeAnchorMigration(['*/api/v1/templates/installs/*' => function () use (&$polls) {
         return ++$polls === 1
             ? Http::response(['error' => 'no such template job'], 404)
             : Http::response(anchorJob('job-install', 'completed'), 200);
+    }, 'https://anchor-pve2.example.com/api/v1/pve/*/qemu/900/config*' => function () use (&$hasLeftover) {
+        return $hasLeftover
+            ? Http::response(['data' => ['lock' => 'create']])
+            : Http::response(['message' => "Configuration file 'nodes/pve2/qemu-server/900.conf' does not exist"], 500);
     }]);
     [, $transfer] = destroyStep($this);
     $transfer->forceFill(['artifact' => 'artifact-1', 'sha256' => str_repeat('a', 64), 'verified_at' => null])->save();
@@ -1381,6 +1389,12 @@ it('restores once more when Anchor restarted and lost the restore', function () 
     app()->call([$job, 'handle']);
     expect($step->fresh()->task_upid)->toBeNull();
 
+    // Not before Anchor has removed what the first restore left.
+    $hasLeftover = true;
+    expect(fn () => app()->call([$job, 'handle']))
+        ->toThrow(AnchorRequestException::class, "hasn't removed the unfinished copy (VM 900) yet");
+
+    $hasLeftover = false;
     app()->call([$job, 'handle']);
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
         ->and($transfer->fresh()->install_attempts)->toBe(2);
@@ -1775,4 +1789,55 @@ it('undoes the move when an admin cancels it, and leaves nothing marked as faile
         ->node_id->toBe($this->source->id)
         ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::FAILED)
         ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATION_CANCELED)->exists())->toBeTrue();
+});
+
+describe('room for the copy', function () {
+    beforeEach(function () {
+        $this->room = function (?int $used, int $sourceFree, int $targetFree) {
+            $space = fn (int $free) => Http::response([
+                'exports' => ['path' => '/var/lib/vz/dump/anchor-exports', 'free' => $free * 1024 ** 3, 'total' => 1024 ** 4],
+                'downloads' => ['path' => '/var/lib/vz/dump/anchor-downloads', 'free' => $free * 1024 ** 3, 'total' => 1024 ** 4],
+            ]);
+            fakeAnchorMigration([
+                '*/nodes/*/storage' => Http::response(['data' => []]),
+                'https://anchor-pve1.example.com/api/v1/templates/space' => $space($sourceFree),
+                'https://anchor-pve2.example.com/api/v1/templates/space' => $space($targetFree),
+                '*/agent/get-fsinfo' => $used === null
+                    ? Http::response(['data' => null, 'message' => "No QEMU guest agent configured\n"], 500)
+                    : Http::response(['data' => ['result' => [
+                        ['name' => 'sda1', 'mountpoint' => '/', 'type' => 'ext4', 'used-bytes' => $used * 1024 ** 3, 'total-bytes' => 34359738368],
+                        // The same one, seen from a container.
+                        ['name' => 'sda1', 'mountpoint' => '/var/lib/docker', 'type' => 'ext4', 'used-bytes' => $used * 1024 ** 3, 'total-bytes' => 34359738368],
+                    ]]]),
+            ]);
+        };
+        Node::query()->each(fn (Node $node) => $node->forceFill([
+            'agent_capabilities' => [...$node->agent_capabilities, AnchorMigrationProtocol::SPACE_CAPABILITY],
+        ])->save());
+        $this->server->load('node');
+        $this->target->refresh();
+        ServerDisk::factory()->create(['server_id' => $this->server->id, 'storage_id' => $this->sourceStorage->id, 'size' => 32 * 1024 ** 3]);
+    });
+
+    it('refuses before the server is stopped when a system disk is too full', function (int $sourceFree, int $targetFree, string $node) {
+        ($this->room)(20, $sourceFree, $targetFree);
+
+        expect(fn () => $this->action->execute($this->server, $this->target, false))
+            ->toThrow(MigrationRefusedException::class, "Moving this server needs up to 20 GiB on {$node}'s system disk, which has 5 GiB free.")
+            ->and($this->service->preview($this->server, $this->target)->space->refusal)->not->toBeNull()
+            ->and(anchorCallSequence())->not->toContain('shutdown', 'export')
+            ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
+    })->with(fn () => [
+        'the source' => [5, 100, 'pve1'],
+        'the target' => [100, 5, 'pve2'],
+    ]);
+
+    it('warns instead when it is unknown how full the disks are', function (int $free, bool $warns) {
+        ($this->room)(null, 100, $free);
+
+        $space = $this->service->preview($this->server, $this->target)->space;
+
+        expect($space->refusal)->toBeNull()
+            ->and($space->warning !== null)->toBe($warns);
+    })->with(['disks that may not fit' => [10, true], 'disks that fit even when full' => [40, false]]);
 });

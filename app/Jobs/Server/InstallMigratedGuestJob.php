@@ -5,12 +5,14 @@ namespace App\Jobs\Server;
 use App\Data\Anchor\AnchorJobData;
 use App\Enums\Anchor\AnchorJobStatus;
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\VmidOwner;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -62,7 +64,7 @@ class InstallMigratedGuestJob implements ShouldQueue
     /**
      * @throws AnchorRequestException
      */
-    public function handle(AnchorMigrationClient $anchor): void
+    public function handle(AnchorMigrationClient $anchor, GuestIdentityService $identity): void
     {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
         $destination = $transfer->destinationNode;
@@ -71,7 +73,18 @@ class InstallMigratedGuestJob implements ShouldQueue
             throw new RuntimeException('The export did not produce an artifact for the destination to install.');
         }
 
-        $this->step->kickOnce(function () use ($anchor, $transfer, $destination) {
+        $this->step->kickOnce(function () use ($anchor, $identity, $transfer, $destination) {
+            // A restore refuses a VMID that is taken. The 503 has this asked
+            // again for as long as a node that doesn't answer.
+            if ($transfer->install_attempts > 0
+                && $identity->identify($transfer->server, $destination, $transfer->destination_vmid) !== VmidOwner::NO_GUEST) {
+                throw new AnchorRequestException(sprintf(
+                    "Anchor on %s was restarted while it copied the guest, and hasn't removed the unfinished copy (VM %d) yet.",
+                    $destination->name,
+                    $transfer->destination_vmid,
+                ), 503);
+            }
+
             $job = $anchor->install(
                 destination: $destination,
                 name: $transfer->server->name,

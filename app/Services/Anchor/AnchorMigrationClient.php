@@ -144,6 +144,23 @@ class AnchorMigrationClient
         );
     }
 
+    /**
+     * Bytes free where the node keeps archives it exports (`exports`) or
+     * downloads (`downloads`). Null when its Anchor can't say.
+     *
+     * @throws AnchorRequestException
+     */
+    public function freeSpace(Node $node, string $folder): ?int
+    {
+        if (! $node->anchorCan(AnchorMigrationProtocol::SPACE_CAPABILITY)) {
+            return null;
+        }
+
+        $free = $this->send($node, 'get', AnchorMigrationProtocol::SPACE, ['action' => 'space'])->json("{$folder}.free");
+
+        return is_numeric($free) ? (int) $free : null;
+    }
+
     /** Delete one finished archive on the node that produced it. */
     public function discard(Node $source, string $artifact): void
     {
