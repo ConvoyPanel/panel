@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Server;
 
+use App\Enums\Server\DeploymentType;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
@@ -10,6 +11,7 @@ use App\Jobs\Middleware\StopWithDeletion;
 use App\Models\DeploymentStep;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Servers\GuestIdentityService;
+use App\Services\Servers\MigrationLeftoverService;
 use App\Services\Servers\ServerBuildService;
 use App\Traits\HandlesProxmoxErrors;
 use App\Traits\Jobs\FailsWithStep;
@@ -30,6 +32,9 @@ use function now;
  * Owns the `delete-vm` step: it issues the destroy exactly once and then waits
  * for its task. A VM that is already gone counts as deleted, and so does another
  * guest at the server's VMID, which is left alone.
+ *
+ * With the server goes what its migrations left on other nodes, or nothing would
+ * know of it anymore.
  */
 class DeleteVmJob implements ShouldQueue
 {
@@ -54,7 +59,34 @@ class DeleteVmJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ServerBuildService $service, ProxmoxTaskWatcher $tasks, GuestIdentityService $identity): void
+    public function handle(
+        ServerBuildService $service,
+        ProxmoxTaskWatcher $tasks,
+        GuestIdentityService $identity,
+        MigrationLeftoverService $leftovers,
+    ): void {
+        if (! $this->isDeleted($service, $tasks, $identity)) {
+            return;
+        }
+
+        $deployment = $this->step->deployment;
+
+        if ($deployment->type === DeploymentType::DELETE && ! $leftovers->removeGuests($deployment->server, $this->step)) {
+            $this->release(3);
+
+            return;
+        }
+
+        $this->step->markCompleted();
+    }
+
+    /**
+     * Whether the VM on the server's own node is gone. If not, the job is released or has failed.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function isDeleted(ServerBuildService $service, ProxmoxTaskWatcher $tasks, GuestIdentityService $identity): bool
     {
         $server = $this->step->deployment->server;
 
@@ -69,9 +101,7 @@ class DeleteVmJob implements ShouldQueue
                 throw $e;
             }
 
-            $this->step->markCompleted();
-
-            return;
+            return true;
         } catch (RequestException $e) {
             if (! $this->isNonexistentVMError($e)) {
                 throw $e;
@@ -80,9 +110,7 @@ class DeleteVmJob implements ShouldQueue
             $this->logSwallowedNonexistentVM($server, 'delete');
 
             // Already gone is already deleted.
-            $this->step->markCompleted();
-
-            return;
+            return true;
         }
 
         $upid = $this->step->task_upid;
@@ -93,14 +121,16 @@ class DeleteVmJob implements ShouldQueue
         if ($reason !== null) {
             $this->fail(new RuntimeException("Proxmox couldn't delete the VM: {$reason}"));
 
-            return;
+            return false;
         }
 
         // The node lists a guest for a few seconds after its task is over.
         if ($task !== null || $service->isVmDeleted($server)) {
-            $this->step->markCompleted();
-        } else {
-            $this->release(3);
+            return true;
         }
+
+        $this->release(3);
+
+        return false;
     }
 }

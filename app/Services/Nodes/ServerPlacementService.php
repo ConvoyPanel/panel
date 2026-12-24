@@ -17,6 +17,7 @@ use App\Models\FirewallPolicy;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerMigrationTransfer;
 use App\Models\SystemActor;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Audit\AuditLogger;
@@ -133,6 +134,13 @@ class ServerPlacementService
             $copy = $guests->first(fn (ServerResourceData $guest) => $guest->vmid === $vmid);
 
             if ($copy === null) {
+                ServerMigrationTransfer::query()
+                    ->whereBelongsTo($server)
+                    ->where('source_node_id', $node->id)
+                    ->where('source_vmid', $vmid)
+                    ->whereNotNull('source_destroy_requested_at')
+                    ->whereNull('source_destroyed_at')
+                    ->update(['source_destroyed_at' => now()]);
                 $server->clearFlag();
 
                 continue;

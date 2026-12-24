@@ -22,6 +22,7 @@ use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\GuestIdentityService;
+use App\Services\Servers\MigrationLeftoverService;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Traits\HandlesProxmoxErrors;
 use App\Traits\Jobs\FailsWithStep;
@@ -100,6 +101,7 @@ class StopVmJob implements ShouldQueue
         GuestIdentityService $identity,
         NodeQuorumService $quorum,
         ServerPowerLockService $powerLock,
+        MigrationLeftoverService $leftovers,
     ): void {
         $server = $this->step->deployment->server;
 
@@ -108,6 +110,17 @@ class StopVmJob implements ShouldQueue
             $this->release(3);
 
             return;
+        }
+
+        // An export that an undone migration couldn't cancel keeps the guest locked.
+        if ($this->step->task_upid === null && $this->step->deployment->type === DeploymentType::DELETE) {
+            $this->step->markRunning();
+
+            if (! $leftovers->removeExports($server)) {
+                $this->release(3);
+
+                return;
+            }
         }
 
         try {
