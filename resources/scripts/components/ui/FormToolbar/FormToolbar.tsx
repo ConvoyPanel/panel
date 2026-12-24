@@ -20,7 +20,8 @@ interface Props {
  * At rest it is the page heading. Once the form starts passing under it, it
  * turns into the Frost board's page header: a 48px glass band the width of
  * the content column, ruled off with a hairline, and the title eases down to
- * 14px. The bar keeps one height throughout so nothing below it moves.
+ * 14px. The bar keeps one height throughout so nothing below it moves. Where
+ * the buttons would leave no room for a title, it has a line of its own.
  */
 const FormToolbar = ({ title, actions }: Props) => {
     const barRef = useRef<HTMLDivElement>(null)
@@ -79,7 +80,7 @@ const FormToolbar = ({ title, actions }: Props) => {
                 ref={barRef}
                 data-stuck={stuck || undefined}
                 className={cn(
-                    'group/toolbar sticky top-14 z-10 flex h-12 items-center justify-between gap-3 sm:top-0',
+                    'group/toolbar sticky top-14 z-10 flex min-h-12 flex-wrap content-center items-center justify-end gap-x-3 gap-y-1 py-1 sm:top-0',
                     /*
                      * The glass is a pseudo-element bleeding out to the edges
                      * of the content column (AppLayout's `<main>`, the nearest
@@ -96,7 +97,7 @@ const FormToolbar = ({ title, actions }: Props) => {
             >
                 <h1
                     className={cn(
-                        'text-foreground text-figure sm:text-heading min-w-0 flex-1 truncate font-medium max-[359px]:text-sm max-[359px]:whitespace-normal',
+                        'text-foreground text-figure sm:text-heading min-w-0 shrink grow basis-20 truncate font-medium max-[359px]:text-sm max-[359px]:whitespace-normal',
                         // Down to 14px once stuck. The size itself moves rather
                         // than a scale, so a title cut short on a phone gets
                         // the room back as it shrinks.
