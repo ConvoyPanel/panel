@@ -17,6 +17,7 @@ use App\Console\Commands\Server\SweepProvisioningRunsCommand;
 use App\Console\Commands\Server\UpdateRateLimitsCommand;
 use App\Console\Commands\Server\UpdateUsagesCommand;
 use App\Jobs\Telemetry\SendTelemetryReportJob;
+use App\Models\AnchorEnrollmentKey;
 use App\Models\SessionRecord;
 use App\Models\WebhookDelivery;
 use App\Services\Telemetry\TelemetryService;
@@ -43,6 +44,9 @@ Schedule::command('sanctum:prune-expired', ['--hours' => 24])->daily();
 
 // Webhook deliveries are kept for WebhookDelivery::RETENTION_DAYS, then dropped.
 Schedule::command(PruneCommand::class, ['--model' => [WebhookDelivery::class]])->daily();
+
+// Every visit to Add node cuts an enrollment key. Those that let nothing in go a day after they end.
+Schedule::command(PruneCommand::class, ['--model' => [AnchorEnrollmentKey::class]])->daily();
 
 if (config('deployments.stuck_age') || config('deployments.retention_period')) {
     Schedule::command(PruneDeploymentsCommand::class)->hourly();

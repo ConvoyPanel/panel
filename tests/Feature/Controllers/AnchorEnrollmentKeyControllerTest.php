@@ -6,6 +6,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Models\AnchorEnrollmentKey;
 use App\Models\AuditLog;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
+use App\Services\Api\CreateApplicationTokenService;
 
 it('shows the token once, at creation, and never again', function () {
     $response = $this->actingAs(admin())
@@ -213,4 +214,31 @@ it('rejects a tag that is not lowercase letters, digits and hyphens', function (
         ->patchJson("/api/admin/anchors/enrollment-keys/{$key->id}", ['tags' => ['fra_1']])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('tags.0');
+});
+
+it('gives an application token a key', function () {
+    $token = app(CreateApplicationTokenService::class)->handle(admin(), 'ci')->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson('/api/application/anchors/enrollment-keys', ['name' => 'Rack 4'])
+        ->assertCreated()
+        ->assertJsonPath('data.createdBy', null);
+
+    expect(AnchorEnrollmentKey::sole()->created_by)->toBeNull();
+});
+
+it('prunes the keys that ended without letting anything in', function () {
+    $key = fn (string $name, array $attributes) => AnchorEnrollmentKey::factory()->create(['name' => $name, ...$attributes]);
+
+    $key('expired', ['uses' => 0, 'expires_at' => now()->subDays(2)]);
+    $key('revoked', ['uses' => 0, 'expires_at' => null, 'revoked_at' => now()->subDays(2)]);
+    $key('just expired', ['uses' => 0, 'expires_at' => now()->subHour()]);
+    $key('usable', ['uses' => 0, 'expires_at' => now()->addHour()]);
+    $key('unlimited', ['uses' => 0, 'expires_at' => null]);
+    $key('used', ['uses' => 1, 'expires_at' => now()->subMonth()]);
+
+    $this->artisan('model:prune', ['--model' => [AnchorEnrollmentKey::class]])->assertSuccessful();
+
+    expect(AnchorEnrollmentKey::query()->orderBy('id')->pluck('name')->all())
+        ->toBe(['just expired', 'usable', 'unlimited', 'used']);
 });
