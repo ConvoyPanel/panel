@@ -150,7 +150,7 @@ const DataTableToolbar = <TData,>({
             {rightActions && (
                 <div
                     className={cn(
-                        'ml-auto flex items-center gap-2',
+                        'ml-auto flex flex-wrap items-center justify-end gap-2',
                         mobileAction && 'max-sm:hidden'
                     )}
                 >
