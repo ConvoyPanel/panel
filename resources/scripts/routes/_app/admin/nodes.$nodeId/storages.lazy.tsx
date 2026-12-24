@@ -12,12 +12,12 @@ import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { formatDayTime } from '@/lib/dates.ts'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Card, CardContent } from '@/components/ui/Card'
 import {
     CollectionErrorState,
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
+import { NoticeLine, NoticeList } from '@/components/ui/Notice'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Heading } from '@/components/ui/Typography'
@@ -43,32 +43,24 @@ const StaleFiguresNotice = ({ storages }: { storages: NodeStorage[] }) => {
 
     if (node.status !== 'online') {
         return (
-            <Alert variant={'warning'}>
-                <AlertTitle>
-                    <Trans>The node isn’t answering</Trans>
-                </AlertTitle>
-                <AlertDescription>
-                    <Trans>These figures are from {at}.</Trans>
-                </AlertDescription>
-            </Alert>
+            <NoticeLine>
+                <Trans>
+                    The node isn’t answering. These figures are from {at}.
+                </Trans>
+            </NoticeLine>
         )
     }
 
     const names = stale.map(storageTitle).join(', ')
 
     return (
-        <Alert variant={'warning'}>
-            <AlertTitle>
-                <Trans>No new figures for {names}</Trans>
-            </AlertTitle>
-            <AlertDescription>
-                <Trans>
-                    Proxmox last read these at {at}. A storage that doesn’t
-                    respond, such as a network share that’s gone, stops it from
-                    reading the node’s other storages too.
-                </Trans>
-            </AlertDescription>
-        </Alert>
+        <NoticeLine>
+            <Trans>
+                Proxmox last read {names} at {at}. A storage that doesn’t
+                respond, such as a network share that’s gone, stops it from
+                reading the node’s other storages too.
+            </Trans>
+        </NoticeLine>
     )
 }
 
@@ -116,9 +108,12 @@ const NodeStorages = () => {
                         <CreateStorageModal />
                     </>
                 }
-            />
+            >
+                <NoticeList>
+                    <StaleFiguresNotice storages={storages ?? []} />
+                </NoticeList>
+            </PageToolbar>
             {dialogs}
-            <StaleFiguresNotice storages={storages ?? []} />
             {isError && !storages ? (
                 <Card>
                     <CardContent>

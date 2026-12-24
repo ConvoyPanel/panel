@@ -137,6 +137,8 @@ class RequestException extends \Exception
     public function isUnanswered(): bool
     {
         return $this->isAgentFailure()
+            // One of Proxmox's own is about the token Anchor uses, so nothing on the node works.
+            || $this->response->status() === 401
             || FailureCause::classify($this->getMessage()) === FailureCause::NodeUnreachable
             || in_array($this->response->status(), self::UNANSWERED, true);
     }

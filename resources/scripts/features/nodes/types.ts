@@ -23,14 +23,14 @@ export interface Storage {
         iso: number
     }
     // Sum of the usages above — "Allocated by Convoy".
-    committedByConvoy: number
+    allocatedByConvoy: number
     // What Proxmox reports this storage is, recorded by the node poll. Null
     // until a node has reported it at least once.
     pveType: string | null
     isPveShared: boolean | null
     pveContent: string | null
     /**
-     * Whether committed may legitimately exceed physical usage — thin backends
+     * Whether what is allocated may exceed physical usage — thin backends
      * and PBS. A large gap there is ordinary, not something to warn about.
      */
     isThin: boolean
@@ -58,7 +58,7 @@ export interface Storage {
     physicalTotal: number | null
     physicalUsed: number | null
     physicalFree: number | null
-    // physicalUsed − committedByConvoy. Null when unknown, and null on thin or
+    // physicalUsed − allocatedByConvoy. Null when unknown, and null on thin or
     // deduplicating backends where the subtraction is not valid.
     untracked: number | null
     // physicalFree − reservedBytes: what a new disk may actually consume.

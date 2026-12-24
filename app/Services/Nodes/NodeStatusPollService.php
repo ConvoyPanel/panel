@@ -6,6 +6,7 @@ use App\Data\Cluster\ClusterResourceSnapshot;
 use App\Data\Cluster\NodeResourceData;
 use App\Data\Cluster\ServerResourceData;
 use App\Data\Cluster\StorageResourceData;
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
@@ -13,8 +14,10 @@ use App\Enums\Server\ProxmoxLock;
 use App\Events\Node\NodeCameBack;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
+use App\Facades\Audit;
 use App\Models\Node;
 use App\Models\Server;
+use App\Services\Anchor\AnchorIdentityService;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\SuspensionEnforcer;
@@ -52,6 +55,9 @@ use Throwable;
  */
 class NodeStatusPollService
 {
+    /** Polls in a row that find a node gone before it counts as gone: one can be a slow answer. */
+    private const FAILURES_TO_REPORT = 2;
+
     public function __construct(
         private ProxmoxResourceClient $client,
         private ClusterIdentityService $clusterIdentity,
@@ -68,6 +74,7 @@ class NodeStatusPollService
         private MissedStartService $missedStarts,
         private NodeComparisonService $comparison,
         private ProxmoxServerClient $servers,
+        private AnchorIdentityService $identity,
     ) {}
 
     public function handle(Node $node): NodeStatus
@@ -79,7 +86,7 @@ class NodeStatusPollService
     private function poll(Node $node): NodeStatus
     {
         try {
-            $resources = $this->client->setNode($node)->getResourceSnapshot();
+            $resources = $this->resourcesFrom($node);
         } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException $e) {
             // The guest map is deliberately left to expire on its own rather
             // than being forgotten here. Until it lapses it is still the last
@@ -139,6 +146,38 @@ class NodeStatusPollService
         $this->bridges->checkNatNetworks($node);
 
         return $status;
+    }
+
+    /**
+     * A node that was enrolled again checks in with its new secret, which is
+     * when the panel starts to use it. One whose heartbeats don't get through
+     * refuses the old secret and never says so, so the new one is tried here.
+     */
+    private function resourcesFrom(Node $node): ClusterResourceSnapshot
+    {
+        try {
+            return $this->client->setNode($node)->getResourceSnapshot();
+        } catch (ConvoyRequestException $refused) {
+            $pending = $node->anchorPendingSecret();
+
+            if ($pending === null || $refused->response->status() !== 401 || ! $refused->isAgentFailure()) {
+                throw $refused;
+            }
+
+            try {
+                $resources = $this->client
+                    ->setNode((clone $node)->forceFill(['agent_secret' => $pending]))
+                    ->getResourceSnapshot();
+            } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException) {
+                throw $refused;
+            }
+
+            $this->identity->checkedIn($node, $pending);
+            $node->refresh();
+            $this->client->setNode($node);
+
+            return $resources;
+        }
     }
 
     /**
@@ -218,6 +257,7 @@ class NodeStatusPollService
     private function markOnline(Node $node): NodeStatus
     {
         $wasUnreachable = $node->status === NodeStatus::UNREACHABLE;
+        $wasReported = $wasUnreachable && $node->consecutive_failures >= self::FAILURES_TO_REPORT;
 
         $node->forceFill([
             'status' => NodeStatus::ONLINE,
@@ -234,6 +274,10 @@ class NodeStatusPollService
             Log::info("Node {$node->name} is answering again.");
 
             NodeCameBack::dispatch($node);
+        }
+
+        if ($wasReported) {
+            Audit::record(AuditEvent::ADMIN_NODE_RECOVERED, subject: $node, properties: ['name' => $node->display_name]);
         }
 
         return NodeStatus::ONLINE;
@@ -266,10 +310,20 @@ class NodeStatusPollService
             Log::warning("Node {$node->name} is unreachable: {$message}");
         }
 
+        if ($node->consecutive_failures === self::FAILURES_TO_REPORT) {
+            Audit::record(AuditEvent::ADMIN_NODE_UNREACHABLE, subject: $node, properties: [
+                'name' => $node->display_name,
+                'code' => $code->value,
+                'message' => $message,
+            ]);
+        }
+
         // A connection that was made and never answered isn't counted by the
         // calls themselves. Two polls in a row is more than one slow answer.
+        // One that failed is, and there the next call that gets through ends it.
         if ($exception instanceof ConnectionException
             && ! $exception instanceof AgentUnavailableException
+            && ! NodeReachability::isFailedConnection($exception)
             && $node->consecutive_failures >= NodeReachability::FAILED_CONNECTIONS) {
             $this->reachability->markDown($node, $code, $message);
         }

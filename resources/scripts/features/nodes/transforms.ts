@@ -20,8 +20,8 @@ export const rawDataToStorage = (raw: any): Storage => ({
         backup: raw.backupUsage ?? raw.usages?.backup,
         iso: raw.isoUsage ?? raw.usages?.iso,
     },
-    committedByConvoy:
-        raw.committedByConvoy ??
+    allocatedByConvoy:
+        raw.allocatedByConvoy ??
         (raw.serverUsage ?? 0) + (raw.backupUsage ?? 0) + (raw.isoUsage ?? 0),
     pveType: raw.pveType ?? null,
     isPveShared: raw.isPveShared ?? null,

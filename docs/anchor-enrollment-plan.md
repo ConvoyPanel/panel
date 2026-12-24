@@ -200,6 +200,13 @@ Cross-check the report once credentials work: if the agent claims node `pve1`
 in cluster X and the PVE API disagrees, flag for a human. The existing
 `member_names` tripwire is the precedent.
 
+As built, an enrollment key only adds hosts that aren't nodes yet. A host that
+is one, by its Proxmox name with the same address or cluster CA, gets a 422
+that names the node and its Install and enroll Anchor command. That command
+enrolls it again: the reply has a new secret, and the panel keeps using the old
+one until Anchor has sent its first heartbeat with the new one
+(`agent_pending_secret`). An enrollment that breaks off changes nothing.
+
 ### 6. `fqdn` and `public_url`
 
 Two different reachability questions, and the agent can only guess at either.

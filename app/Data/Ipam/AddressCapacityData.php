@@ -4,6 +4,7 @@ namespace App\Data\Ipam;
 
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
+use Illuminate\Support\Collection;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
@@ -55,6 +56,41 @@ class AddressCapacityData extends Data
             systemCount: (int) ($block->system_addresses_count ?? 0),
             availableCount: (int) ($block->available_addresses_count ?? 0),
         );
+    }
+
+    /**
+     * Every sized block together, for the figures about the whole panel. A sparse block adds
+     * neither a total nor its minted addresses: counted against the sized blocks' total, they
+     * would read past 100 %.
+     *
+     * @param  Collection<int, AddressBlock>  $blocks  with their address state counts
+     */
+    public static function forBlocks(Collection $blocks): self
+    {
+        $dense = $blocks->reject(fn (AddressBlock $block) => $block->isSparse())->map(self::forBlock(...));
+
+        return new self(
+            totalUnits: $dense->isEmpty() ? null : (int) $dense->sum('totalUnits'),
+            isSparse: $dense->isEmpty() && $blocks->isNotEmpty(),
+            generatedCount: (int) $dense->sum('generatedCount'),
+            assignedCount: (int) $dense->sum('assignedCount'),
+            reservedCount: (int) $dense->sum('reservedCount'),
+            systemCount: (int) $dense->sum('systemCount'),
+            availableCount: (int) $dense->sum('availableCount'),
+            sparseBlockCount: $blocks->count() - $dense->count(),
+        );
+    }
+
+    /** What can ever be handed out: the total without the network's own addresses. Null without a total. */
+    public function usable(): ?int
+    {
+        return $this->totalUnits === null ? null : max($this->totalUnits - $this->systemCount, 0);
+    }
+
+    /** What somebody has taken: assigned, or held by an operator. */
+    public function inUse(): int
+    {
+        return $this->assignedCount + $this->reservedCount;
     }
 
     /**

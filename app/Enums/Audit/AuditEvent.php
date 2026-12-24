@@ -173,6 +173,9 @@ enum AuditEvent: string
     case ADMIN_NODE_CREATED = 'admin.node.created';
     case ADMIN_NODE_UPDATED = 'admin.node.updated';
     case ADMIN_NODE_DELETED = 'admin.node.deleted';
+    // The panel found the node gone, or back. Neither has an actor.
+    case ADMIN_NODE_UNREACHABLE = 'admin.node.unreachable';
+    case ADMIN_NODE_RECOVERED = 'admin.node.recovered';
     case ADMIN_ISO_CREATED = 'admin.iso.created';
     case ADMIN_ISO_UPDATED = 'admin.iso.updated';
     case ADMIN_ISO_DELETED = 'admin.iso.deleted';

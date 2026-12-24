@@ -35,6 +35,12 @@ trait AnchorInstallation
 
     abstract public function anchorSecret(): ?string;
 
+    /**
+     * The secret of an enrollment that hasn't checked in yet. Until it has,
+     * {@see anchorSecret()} is the one before, and keeps working.
+     */
+    abstract public function anchorPendingSecret(): ?string;
+
     abstract public function anchorEnrolledAt(): ?Carbon;
 
     abstract public function anchorLastSeenAt(): ?Carbon;

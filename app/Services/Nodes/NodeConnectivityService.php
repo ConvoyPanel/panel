@@ -11,6 +11,7 @@ use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\AnchorSessionService;
 use App\Support\Anchor\AnchorProtocol;
+use App\Support\FailureReason;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Spatie\LaravelData\DataCollection;
@@ -194,13 +195,16 @@ class NodeConnectivityService
 
         if ($relay === null) {
             // At its own address the agent serves the Proxmox certificate,
-            // which no browser trusts.
+            // which no browser trusts. At another one it can too, which the
+            // panel saw when it checked its own path to the agent just now.
+            $isRefused = $node->agentUrlIsDerived() || $node->agentTrustedCa() !== null;
+
             return new ConnectivityRowData(
                 path: ConnectivityPath::CONSOLE,
-                state: $node->agentUrlIsDerived() ? ConnectivityState::FAILED : ConnectivityState::OK,
+                state: $isRefused ? ConnectivityState::FAILED : ConnectivityState::OK,
                 address: $node->anchorPublicUrl(),
                 overridden: false,
-                detail: $node->agentUrlIsDerived()
+                detail: $isRefused
                     ? __('Browsers don’t trust the Proxmox certificate. Choose a relay.')
                     : __('Browsers connect to the agent directly.'),
             );
@@ -272,14 +276,7 @@ class NodeConnectivityService
                 ->connectTimeout(self::PROBE_TIMEOUT_SECONDS)
                 ->get(rtrim($address, '/').'/api/v1/info');
         } catch (Throwable $exception) {
-            // cURL's own sentence names the cause (refused, timed out,
-            // certificate), and the prefix around it adds nothing.
-            return Str::of($exception->getMessage())
-                ->after('cURL error ')
-                ->before(' (see ')
-                ->replaceMatches('/^\d+:\s*/', '')
-                ->limit(200)
-                ->toString();
+            return Str::limit(FailureReason::withoutCurl($exception->getMessage()), 200);
         }
 
         if (! $response->successful()) {

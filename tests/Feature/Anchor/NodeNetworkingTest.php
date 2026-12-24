@@ -452,6 +452,24 @@ describe('connectivity card', function () {
             ->and($rows['console']['state'])->toBe('failed');
     });
 
+    it('goes by the certificate at the node’s own address for a console without a relay', function (bool $isPublic, string $state) {
+        Cache::flush();
+        $node = remoteConfigAgent(['tls_ca' => 'CA', 'agent_public_url' => 'https://pve-01.example.com:2443']);
+        Http::fake(fn ($request, array $options) => $isPublic || is_string($options['verify'] ?? true)
+            ? Http::response(['mode' => 'agent'])
+            : Http::failedConnection('cURL error 60: SSL certificate problem: unable to get local issuer certificate')($request));
+
+        $rows = collect($this->actingAs(admin())
+            ->getJson("/api/admin/nodes/{$node->id}/connectivity")
+            ->json('data.rows'))->keyBy('path');
+
+        expect($rows['panel_to_agent']['state'])->toBe('ok')
+            ->and($rows['console']['state'])->toBe($state);
+    })->with([
+        'a public one' => [true, 'ok'],
+        'the cluster’s, which no browser trusts' => [false, 'failed'],
+    ]);
+
     it('says when a proxy keeps browsers from opening a console', function (int $status, string $state) {
         Http::fake([
             'pve-01.example.com:2115/*' => Http::response(['mode' => 'agent']),

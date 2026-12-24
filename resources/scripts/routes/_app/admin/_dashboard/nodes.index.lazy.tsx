@@ -69,7 +69,7 @@ const memoryPercent = (node: Node) =>
     node.memory > 0 ? (node.memoryAllocated / node.memory) * 100 : 0
 
 /**
- * Memory committed to servers against the host's memory. The list carries no
+ * Memory allocated to servers against the host's memory. The list carries no
  * live usage, so this is allocation, the figure placement decides on. It can
  * pass 100% on a node that allows overallocation; the bar stops at full and
  * the figures say by how much.

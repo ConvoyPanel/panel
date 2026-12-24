@@ -1,5 +1,6 @@
 import { deleteRelay, relayQueries, useRelays } from '@/features/anchors/api.ts'
 import AnchorStatusCell from '@/features/anchors/components/AnchorStatusCell.tsx'
+import PanelLinkAlerts from '@/features/anchors/components/PanelLinkAlerts.tsx'
 import PanelLinkNotices from '@/features/anchors/components/PanelLinkNotices.tsx'
 import RelayDialog, {
     type RelayDialogTarget,
@@ -26,6 +27,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
+import { NoticeList } from '@/components/ui/Notice'
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
@@ -39,6 +41,15 @@ const lastSeen = (relay: Relay) =>
               addSuffix: true,
           })
         : t`Never`
+
+const panelLink = (relay: Relay) => ({
+    kind: 'relay' as const,
+    name: relay.name,
+    tlsMode: relay.panelTlsMode,
+    keyStatus: relay.panelKeyStatus,
+    pinCommand: relay.panelKeyCommand,
+    bundled: relay.bundled,
+})
 
 const Relays = () => {
     const { data, isLoading } = useRelays({ perPage: 100 })
@@ -54,10 +65,12 @@ const Relays = () => {
         if (count > 0) {
             toast.add({
                 title: t`Couldn't delete ${name}`,
-                description: plural(count, {
-                    one: '# node still uses it. Move the node to another relay first.',
-                    other: '# nodes still use it. Move them to another relay first.',
-                }),
+                description: relay.isDefault
+                    ? t`Nodes without a relay of their own use it. Choose another default relay in Settings first.`
+                    : plural(count, {
+                          one: '# node still uses it. Move the node to another relay first.',
+                          other: '# nodes still use it. Move them to another relay first.',
+                      }),
                 type: 'error',
             })
 
@@ -214,17 +227,18 @@ const Relays = () => {
                     <Heading>
                         <Trans>Relays</Trans>
                     </Heading>
-                    <PageToolbar actions={addButton} />
+                    <PageToolbar actions={addButton}>
+                        <NoticeList>
+                            {relays.map(relay => (
+                                <PanelLinkNotices
+                                    key={relay.id}
+                                    {...panelLink(relay)}
+                                />
+                            ))}
+                        </NoticeList>
+                    </PageToolbar>
                     {relays.map(relay => (
-                        <PanelLinkNotices
-                            key={relay.id}
-                            kind={'relay'}
-                            name={relay.name}
-                            tlsMode={relay.panelTlsMode}
-                            keyStatus={relay.panelKeyStatus}
-                            pinCommand={relay.panelKeyCommand}
-                            bundled={relay.bundled}
-                        />
+                        <PanelLinkAlerts key={relay.id} {...panelLink(relay)} />
                     ))}
                     {isLoading ? (
                         <Skeleton className={'rounded-tray h-40'} />

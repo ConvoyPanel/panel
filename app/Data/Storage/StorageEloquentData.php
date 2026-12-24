@@ -65,7 +65,7 @@ class StorageEloquentData extends Data
         public ?bool $isPveShared,
         public ?string $pveContent,
         /**
-         * Whether committed may legitimately exceed physical usage — thin
+         * Whether what is allocated may exceed physical usage — thin
          * backends and PBS. The UI needs this to know that a large gap is
          * ordinary rather than something to warn about.
          */
@@ -75,7 +75,7 @@ class StorageEloquentData extends Data
         public int $backupUsage,
         public int $isoUsage,
         // Sum of the three above — "Allocated by Convoy".
-        public int $committedByConvoy,
+        public int $allocatedByConvoy,
         // Whether the figures below are current: a node reported them to one of the last polls.
         public bool $online,
         /**
@@ -90,7 +90,7 @@ class StorageEloquentData extends Data
         public ?int $physicalUsed,
         public ?int $physicalFree,
         /**
-         * physicalUsed − committedByConvoy: the slice Convoy cannot account for.
+         * physicalUsed − allocatedByConvoy: the slice Convoy cannot account for.
          *
          * Null when there is nothing to subtract from, and null on thin or
          * deduplicating backends where the subtraction is not valid — there the
@@ -110,7 +110,7 @@ class StorageEloquentData extends Data
         $serverUsage = (int) ($storage->server_usage ?? 0);
         $backupUsage = (int) ($storage->backup_usage ?? 0);
         $isoUsage = (int) ($storage->iso_usage ?? 0);
-        $committed = $serverUsage + $backupUsage + $isoUsage;
+        $allocated = $serverUsage + $backupUsage + $isoUsage;
         $settings = $storage->settingsOn($viewedFrom);
         $reserved = (int) $settings['reserved_bytes'];
         $isThin = StorageBackends::isThin($storage->pve_type);
@@ -174,14 +174,14 @@ class StorageEloquentData extends Data
             serverUsage: $serverUsage,
             backupUsage: $backupUsage,
             isoUsage: $isoUsage,
-            committedByConvoy: $committed,
+            allocatedByConvoy: $allocated,
             online: Storage::isCurrent($observedAt),
             capacitySource: $observedAt === null ? 'unknown' : 'recorded',
             observedAt: $observedAt,
             physicalTotal: $total,
             physicalUsed: $used,
             physicalFree: $physicalFree,
-            untracked: $used !== null && ! $isThin ? max(0, $used - $committed) : null,
+            untracked: $used !== null && ! $isThin ? max(0, $used - $allocated) : null,
             freeForConvoy: $physicalFree !== null
                 ? max(0, $physicalFree - $reserved)
                 : null,

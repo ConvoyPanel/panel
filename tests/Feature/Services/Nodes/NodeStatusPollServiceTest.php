@@ -1,11 +1,13 @@
 <?php
 
 use App\Data\Admin\Overview\NodeResourceSnapshotData;
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
+use App\Models\AuditLog;
 use App\Models\Backup;
 use App\Models\Cluster;
 use App\Models\NetworkInterface;
@@ -21,9 +23,17 @@ use App\Services\Nodes\NodeResourceSnapshotCache;
 use App\Services\Nodes\NodeStatusPollService;
 use App\Services\Nodes\StorageCapacityService;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Lcobucci\JWT\Encoding\JoseEncoder;
+use Lcobucci\JWT\Signer\Hmac\Sha256;
+use Lcobucci\JWT\Signer\Key\InMemory;
+use Lcobucci\JWT\Token\Parser;
+use Lcobucci\JWT\Validation\Constraint\SignedWith;
+use Lcobucci\JWT\Validation\Validator as TokenValidator;
 
 /** A standalone host: `/cluster/status` lists members but carries no `type=cluster` row. */
 const STANDALONE_STATUS = [['type' => 'node', 'name' => 'pve', 'local' => 1, 'online' => 1]];
@@ -227,6 +237,26 @@ it('leaves a 401 from Anchor itself under the agent', function () {
     expect($this->node->refresh()->status_code)->toBe(ConnectionErrorCode::AGENT_UNAVAILABLE);
 });
 
+it('uses the secret of the last enrollment once Anchor refuses the one before', function (bool $enrolledAgain) {
+    // Its heartbeats would have said so, but don't have to get through.
+    $new = str_repeat('n', 64);
+    $old = $this->node->agent_secret;
+    $this->node->update(['agent_pending_secret' => $new]);
+
+    Http::fake(['*/api2/json/cluster/resources' => function (Request $request) use ($new, $enrolledAgain) {
+        $token = Str::after($request->header('Authorization')[0], 'Bearer ');
+        $isNew = (new TokenValidator)->validate((new Parser(new JoseEncoder))->parse($token), new SignedWith(new Sha256, InMemory::plainText($new)));
+
+        return $isNew === $enrolledAgain
+            ? Http::response(['data' => pollStatusPayload()])
+            : Http::response(['error' => 'session is not valid for this Anchor installation'], 401);
+    }]);
+
+    expect($this->service->handle($this->node))->toBe(NodeStatus::ONLINE)
+        ->and($this->node->refresh()->agent_secret)->toBe($enrolledAgain ? $new : $old)
+        ->and($this->node->agent_pending_secret)->toBe($enrolledAgain ? null : $new);
+})->with(['it runs with the new one' => true, 'the enrollment failed' => false]);
+
 it('counts consecutive failures and resets them on recovery', function () {
     // Slice 3 debounces alerting on this counter, so a flap must not reset it
     // and a recovery must. `Http::fake` merges stubs rather than replacing them,
@@ -249,6 +279,43 @@ it('counts consecutive failures and resets them on recovery', function () {
 
     expect($this->node->refresh()->consecutive_failures)->toBe(0)
         ->and($this->node->status)->toBe(NodeStatus::ONLINE);
+});
+
+it('records once that a node is gone, at the second failed poll, and once that it is back', function () {
+    $reachable = false;
+    Http::fake(['*/api2/json/cluster/resources' => function () use (&$reachable) {
+        if (! $reachable) {
+            throw new ConnectionException('Connection refused');
+        }
+
+        return Http::response(['data' => pollStatusPayload()], 200);
+    }]);
+    $poll = function (bool $answers) use (&$reachable) {
+        $reachable = $answers;
+        $this->service->handle($this->node->refresh());
+    };
+    $recorded = fn () => AuditLog::query()
+        ->whereIn('event', [AuditEvent::ADMIN_NODE_UNREACHABLE, AuditEvent::ADMIN_NODE_RECOVERED])
+        ->orderBy('id')
+        ->get();
+
+    // One slow answer says nothing.
+    $poll(false);
+    $poll(true);
+    expect($recorded())->toBeEmpty();
+
+    foreach ([false, false, false, true, true] as $answers) {
+        $poll($answers);
+    }
+
+    expect($recorded()->pluck('event')->all())->toBe([AuditEvent::ADMIN_NODE_UNREACHABLE, AuditEvent::ADMIN_NODE_RECOVERED])
+        ->and($recorded()[0]->properties->all())->toBe([
+            'name' => $this->node->display_name,
+            'code' => ConnectionErrorCode::CONNECTION_REFUSED->value,
+            'message' => 'Connection refused',
+        ])
+        ->and($recorded()[0]->subject->is($this->node))->toBeTrue()
+        ->and($recorded()[0]->actor_id)->toBeNull();
 });
 
 it('keeps last_seen_at pointing at the last successful contact', function () {

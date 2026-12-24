@@ -45,7 +45,7 @@ class DeploymentStepData extends Data
         // Cleaned again on the way out: a step that failed before messages
         // were cleaned when they were stored may still hold a raw one.
         $message = $failed ? FailureReason::clean($step->error_message) : null;
-        $cause = $failed ? FailureReason::cause($step->error_code, $message) : null;
+        $cause = $failed ? FailureReason::cause($step->error_code, $step->error_message) : null;
 
         return new self(
             id: $step->id,

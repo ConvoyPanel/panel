@@ -23,6 +23,7 @@ use App\Http\Middleware\SignAnchorResponse;
 use App\Http\Middleware\StatelessTokenRequests;
 use App\Models\Node;
 use App\Models\Server;
+use App\Services\Nodes\NodeReachability;
 use App\Support\Api\AccountTokenAbilities;
 use App\Support\Locales;
 use Illuminate\Auth\AuthenticationException;
@@ -236,6 +237,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // The status poll logs a node going down once. A request it turned away says nothing new.
         $exceptions->dontReport(NodeDownException::class);
+        $exceptions->dontReportWhen(fn (Throwable $e) => app(NodeReachability::class)->isKnown($e));
 
         // Two requests that raced for one value, or a value the form request didn't look for.
         $exceptions->render(function (UniqueConstraintViolationException $e, Request $request) {

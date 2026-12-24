@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Support\HostnameResolver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
@@ -524,6 +525,26 @@ it('closes a node to new servers and sets its vCPU overallocation', function () 
         ->assertOk()
         ->assertJsonPath('data.isAcceptingServers', false)
         ->assertJsonPath('data.cpuOverallocate', null);
+});
+
+it('changes only the fields that are given', function () {
+    // More is allocated than the node has, which only a change of its memory has to answer for.
+    Server::factory()->for($this->node)->for($this->user)->create(['memory' => $this->node->memory * 2]);
+    $attributes = fn () => Arr::except($this->node->fresh()->getAttributes(), 'updated_at');
+    $before = $attributes();
+    $patch = fn (array $fields) => $this->actingAs($this->user)->patchJson("/api/admin/nodes/{$this->node->id}", $fields);
+
+    $patch(['is_accepting_servers' => false])->assertOk()->assertJsonPath('data.isAcceptingServers', false);
+
+    expect(array_keys(array_diff_assoc($attributes(), $before)))->toBe(['is_accepting_servers'])
+        ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_NODE_UPDATED)->sole()->properties['changed'])
+        ->toBe(['is_accepting_servers']);
+
+    $patch(['is_accepting_servers' => true])->assertOk()->assertJsonPath('data.isAcceptingServers', true);
+    $patch(['memory_overallocate' => 50])->assertJsonValidationErrorFor('memory');
+    $patch(['memory_overallocate' => 100])->assertOk();
+    $patch(['display_name' => ''])->assertJsonValidationErrorFor('display_name');
+    $patch(['fqdn' => 'nowhere.example.com'])->assertJsonValidationErrorFor('fqdn');
 });
 
 it('sets the nameservers servers built on the node get', function () {

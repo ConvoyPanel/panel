@@ -14,7 +14,7 @@ import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
 import { useFirewallPolicies } from '../api.ts'
-import FirewallOffBanner from './FirewallOffBanner.tsx'
+import FirewallOffNotice from './FirewallOffNotice.tsx'
 import FirewallPolicyDialog, {
     type FirewallPolicyDialogTarget,
 } from './FirewallPolicyDialog.tsx'
@@ -72,10 +72,11 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
 
     return (
         <>
-            <PageToolbar actions={addButton} />
-            {data && data.unenforced.length > 0 && (
-                <FirewallOffBanner clusters={data.unenforced} />
-            )}
+            <PageToolbar actions={addButton}>
+                {data && data.unenforced.length > 0 && (
+                    <FirewallOffNotice clusters={data.unenforced} />
+                )}
+            </PageToolbar>
             {isError && !policies ? (
                 <Card>
                     <CardContent>

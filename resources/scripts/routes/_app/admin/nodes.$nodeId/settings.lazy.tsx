@@ -9,9 +9,11 @@ import {
 import NodeStatusIndicator from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import AnchorSection from '@/features/nodes/components/sections/AnchorSection.tsx'
 import ConnectionSection from '@/features/nodes/components/sections/ConnectionSection.tsx'
+import DeleteSection from '@/features/nodes/components/sections/DeleteSection.tsx'
 import GeneralSection from '@/features/nodes/components/sections/GeneralSection.tsx'
 import SpecificationsSection from '@/features/nodes/components/sections/SpecificationsSection.tsx'
 import VmidSection from '@/features/nodes/components/sections/VmidSection.tsx'
+import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Node } from '@/types/node.ts'
 import { handleFormErrors } from '@/utils/http.ts'
@@ -19,11 +21,12 @@ import { formatNameservers } from '@/utils/nameservers.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
-import { createLazyFileRoute } from '@tanstack/react-router'
+import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
+import { Badge } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Form, FormButton } from '@/components/ui/Form'
@@ -56,8 +59,8 @@ const defaultsFromNode = (node: Node): z.input<typeof nodeUpdateSchema> =>
     }) as unknown as z.input<typeof nodeUpdateSchema>
 
 /**
- * The line under the heading: whether Convoy can reach the node, and the
- * address it reaches it at.
+ * The line under the heading: whether Convoy can reach the node and puts new
+ * servers on it, and the address it reaches it at.
  */
 const IdentityLine = ({ node }: { node: Node }) => (
     <div
@@ -69,6 +72,11 @@ const IdentityLine = ({ node }: { node: Node }) => (
             connection test below reads as confirmation rather than the only
             signal on the page. */}
         <NodeStatusIndicator node={node} />
+        {!node.isAcceptingServers && (
+            <Badge variant={'warning'}>
+                <Trans>Not taking servers</Trans>
+            </Badge>
+        )}
         <span
             aria-hidden
             className={'bg-placeholder size-[3px] rounded-full'}
@@ -86,6 +94,11 @@ const NodeSettings = () => {
         nodeQueries.detail(numericNodeId).queryKey
     )
     const mutateNodeLists = useQueryMutator(nodeQueries.lists())
+    const navigate = useNavigate()
+    const { confirmAndDelete, dialog: deleteDialog } = useNodeDeletion({
+        // This page is about to 404, so leave for the list.
+        onDeleted: () => void navigate({ to: '/admin/nodes' }),
+    })
 
     const form = useForm<z.input<typeof nodeUpdateSchema>>({
         resolver: zodResolver(nodeUpdateSchema),
@@ -140,88 +153,100 @@ const NodeSettings = () => {
     }
 
     return (
-        <Form {...form}>
-            <form noValidate onSubmit={form.handleSubmit(submit as any)}>
-                {/* Capped so the fields keep a readable measure: AppLayout gives
+        <>
+            <Form {...form}>
+                <form noValidate onSubmit={form.handleSubmit(submit as any)}>
+                    {/* Capped so the fields keep a readable measure: AppLayout gives
                     the page up to 1600px, and a form stretched that far pulls
                     each label away from its own control. */}
-                <div className={'mx-auto w-full max-w-4xl'}>
-                    <FormToolbar
-                        title={t`Settings`}
-                        actions={
-                            <>
-                                {/* Only offered once there is something to
+                    <div className={'mx-auto w-full max-w-4xl'}>
+                        <FormToolbar
+                            title={t`Settings`}
+                            actions={
+                                <>
+                                    {/* Only offered once there is something to
                                     discard, so the bar stays quiet at rest. */}
-                                {isDirty && (
-                                    <Button
-                                        type={'button'}
-                                        variant={'ghost'}
-                                        onClick={() =>
-                                            form.reset(defaultsFromNode(node))
-                                        }
-                                    >
-                                        <Trans>Discard</Trans>
-                                    </Button>
-                                )}
-                                <FormButton disabled={!isDirty}>
-                                    <Trans>Save changes</Trans>
-                                </FormButton>
-                            </>
-                        }
-                    />
-                    <IdentityLine node={node} />
-
-                    <div className={'flex flex-col gap-4 pt-5'}>
-                        <GeneralSection />
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>
-                                    <Trans>New servers</Trans>
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent variant={'flush'}>
-                                <SwitchRow
-                                    name={'isAcceptingServers'}
-                                    label={t`Take new servers`}
-                                    description={t`Off, no server is created on this node or migrated to it. Its servers keep running, and guests already on it can still be imported.`}
-                                />
-                            </CardContent>
-                            <CardContent className={'border-t'}>
-                                <InputForm
-                                    name={'nameservers'}
-                                    technical
-                                    label={t`Nameservers`}
-                                    placeholder={'1.1.1.1 1.0.0.1'}
-                                    className={'font-mono'}
-                                    description={t`For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank uses the ones in Settings.`}
-                                />
-                            </CardContent>
-                        </Card>
-                        <ConnectionSection
-                            nodeId={numericNodeId}
-                            agentUrlOverride={node.agentPublicUrl}
+                                    {isDirty && (
+                                        <Button
+                                            type={'button'}
+                                            variant={'ghost'}
+                                            onClick={() =>
+                                                form.reset(
+                                                    defaultsFromNode(node)
+                                                )
+                                            }
+                                        >
+                                            <Trans>Discard</Trans>
+                                        </Button>
+                                    )}
+                                    <FormButton disabled={!isDirty}>
+                                        <Trans>Save changes</Trans>
+                                    </FormButton>
+                                </>
+                            }
                         />
-                        <AnchorSection node={node} />
-                        <SpecificationsSection />
-                        <VmidSection nodeId={numericNodeId} />
+                        <IdentityLine node={node} />
 
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>
-                                    <Trans>Bandwidth</Trans>
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <OveragePenaltyFields
-                                    inheritedFrom={node.defaultOveragePenalty}
-                                    inheritedLabel={'global'}
-                                />
-                            </CardContent>
-                        </Card>
+                        <div className={'flex flex-col gap-4 pt-5'}>
+                            <GeneralSection />
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>
+                                        <Trans>New servers</Trans>
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent variant={'flush'}>
+                                    <SwitchRow
+                                        name={'isAcceptingServers'}
+                                        label={t`Take new servers`}
+                                        description={t`Off, no server is created on this node or migrated to it. Its servers keep running, and guests already on it can still be imported.`}
+                                    />
+                                </CardContent>
+                                <CardContent className={'border-t'}>
+                                    <InputForm
+                                        name={'nameservers'}
+                                        technical
+                                        label={t`Nameservers`}
+                                        placeholder={'1.1.1.1 1.0.0.1'}
+                                        className={'font-mono'}
+                                        description={t`For servers built on this node whose pool sets none. Up to 3, separated by spaces. Blank uses the ones in Settings.`}
+                                    />
+                                </CardContent>
+                            </Card>
+                            <ConnectionSection
+                                nodeId={numericNodeId}
+                                agentUrlOverride={node.agentPublicUrl}
+                            />
+                            <AnchorSection node={node} />
+                            <SpecificationsSection />
+                            <VmidSection nodeId={numericNodeId} />
+
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>
+                                        <Trans>Bandwidth</Trans>
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <OveragePenaltyFields
+                                        inheritedFrom={
+                                            node.defaultOveragePenalty
+                                        }
+                                        inheritedLabel={'global'}
+                                    />
+                                </CardContent>
+                            </Card>
+
+                            <DeleteSection
+                                onDelete={() => void confirmAndDelete(node)}
+                            />
+                        </div>
                     </div>
-                </div>
-            </form>
-        </Form>
+                </form>
+            </Form>
+            {/* Outside the form: it has one of its own, whose submit would save this one. */}
+            {deleteDialog}
+        </>
     )
 }
 

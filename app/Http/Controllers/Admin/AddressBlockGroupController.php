@@ -88,42 +88,20 @@ class AddressBlockGroupController
     public function summary()
     {
         $blocks = AddressBlock::query()->withAddressStateCounts()->get();
-
-        $generated = $assigned = $reserved = $system = $available = 0;
-        $totalUnits = 0;
-        $denseBlocks = 0;
-        $sparseBlocks = 0;
         $nearlyFull = [];
 
         foreach ($blocks as $block) {
             $capacity = AddressCapacityData::forBlock($block);
+            $usable = $capacity->usable();
 
-            // A sparse block contributes neither a denominator nor a numerator: counting its
-            // minted addresses against the sized blocks' total would read past 100% full.
-            if ($capacity->totalUnits === null) {
-                $sparseBlocks++;
-
+            // A sparse block, or one with nothing generated, has no ratio, so it cannot be "nearly
+            // full" — the second is not set up yet, which is a different problem and a different
+            // message.
+            if ($usable === null || $usable < 1 || $capacity->generatedCount < 1) {
                 continue;
             }
 
-            $denseBlocks++;
-            $generated += $capacity->generatedCount;
-            $assigned += $capacity->assignedCount;
-            $reserved += $capacity->reservedCount;
-            $system += $capacity->systemCount;
-            $available += $capacity->availableCount;
-
-            $totalUnits += $capacity->totalUnits;
-
-            // A block with nothing generated has no ratio, so it cannot be "nearly full" — it is
-            // not set up yet, which is a different problem and a different message.
-            $usable = $capacity->totalUnits - $capacity->systemCount;
-
-            if ($capacity->generatedCount < 1 || $usable < 1) {
-                continue;
-            }
-
-            $percent = (($capacity->assignedCount + $capacity->reservedCount) / $usable) * 100;
+            $percent = ($capacity->inUse() / $usable) * 100;
 
             if ($percent >= 90) {
                 $nearlyFull[] = new NearlyFullBlockData(
@@ -138,16 +116,7 @@ class AddressBlockGroupController
         usort($nearlyFull, fn (NearlyFullBlockData $a, NearlyFullBlockData $b) => $b->percent <=> $a->percent);
 
         return new IpamSummaryData(
-            capacity: new AddressCapacityData(
-                totalUnits: $denseBlocks > 0 ? $totalUnits : null,
-                isSparse: $denseBlocks === 0 && $sparseBlocks > 0,
-                generatedCount: $generated,
-                assignedCount: $assigned,
-                reservedCount: $reserved,
-                systemCount: $system,
-                availableCount: $available,
-                sparseBlockCount: $sparseBlocks,
-            ),
+            capacity: AddressCapacityData::forBlocks($blocks),
             poolsCount: AddressBlockGroup::query()->count(),
             blocksCount: $blocks->count(),
             nodesCount: NetworkInterface::query()

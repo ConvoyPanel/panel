@@ -15,11 +15,11 @@ import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useState } from 'react'
 
-import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { technicalInput } from '@/components/ui/Input/technical.ts'
 import { Label } from '@/components/ui/Label'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -134,19 +134,17 @@ const DeleteStorageModal = () => {
                     {(!!servers || hasToConfirm) && (
                         <ResponsiveDialogBody>
                             {servers ? (
-                                <Alert variant={'warning'}>
-                                    <AlertDescription>
-                                        <Plural
-                                            value={servers}
-                                            one={
-                                                '# server has a disk on it. Move or delete the server first.'
-                                            }
-                                            other={
-                                                '# servers have a disk on it. Move or delete them first.'
-                                            }
-                                        />
-                                    </AlertDescription>
-                                </Alert>
+                                <NoticeLine>
+                                    <Plural
+                                        value={servers}
+                                        one={
+                                            '# server has a disk on it. Move or delete the server first.'
+                                        }
+                                        other={
+                                            '# servers have a disk on it. Move or delete them first.'
+                                        }
+                                    />
+                                </NoticeLine>
                             ) : (
                                 <div className={'flex flex-col gap-2'}>
                                     <Label htmlFor={'confirm-storage-name'}>

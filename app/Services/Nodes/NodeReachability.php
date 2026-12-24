@@ -3,6 +3,7 @@
 namespace App\Services\Nodes;
 
 use App\Enums\Node\ConnectionErrorCode;
+use App\Enums\Node\NodeStatus;
 use App\Exceptions\Proxmox\NodeDownException;
 use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Jobs\Node\PollNodeStatusJob;
@@ -13,9 +14,11 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
+use WeakMap;
 
 /**
  * Remembers which nodes aren't answering, so requests stop waiting for them.
@@ -50,6 +53,14 @@ class NodeReachability
     private bool $failsFast = false;
 
     private int $probes = 0;
+
+    /** @var WeakMap<Throwable, true> the failed connections it knows of, see {@see isKnown()} */
+    private WeakMap $failures;
+
+    public function __construct()
+    {
+        $this->failures = new WeakMap;
+    }
 
     public function isDown(Node $node): bool
     {
@@ -121,13 +132,15 @@ class NodeReachability
             }
 
             return $promise->then(
-                function (ResponseInterface $response) use ($node) {
+                function (ResponseInterface $response) use ($node, $request) {
                     $this->recordSuccess($node);
+                    $this->recheckAfter($node, $request, $response);
 
                     return $response;
                 },
                 function (mixed $reason) use ($node) {
                     if ($reason instanceof Throwable && self::isFailedConnection($reason)) {
+                        $this->failures[$reason] = true;
                         $this->recordFailure($node, $reason);
                     }
 
@@ -164,6 +177,22 @@ class NodeReachability
         };
     }
 
+    /**
+     * Whether an exception says that a node couldn't be connected to. That is
+     * logged once, here or by the status poll, so a request or a job that ran
+     * into it, and each of the job's retries, needs no error of its own.
+     */
+    public function isKnown(Throwable $exception): bool
+    {
+        for ($cause = $exception; $cause !== null; $cause = $cause->getPrevious()) {
+            if (isset($this->failures[$cause])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function recordFailure(Node $node, Throwable $exception): void
     {
         $failures = $this->cache(function () use ($node) {
@@ -173,6 +202,11 @@ class NodeReachability
 
             return (int) Cache::increment($key);
         }) ?? 0;
+
+        // Once for an outage. The poll says it itself.
+        if ($failures === 1 && $this->probes === 0 && ! $this->isDown($node)) {
+            Log::warning("Couldn't connect to node {$node->name}: {$exception->getMessage()}");
+        }
 
         if ($failures >= self::FAILED_CONNECTIONS || $this->isDown($node)) {
             $this->putDown(
@@ -203,6 +237,27 @@ class NodeReachability
         // So the panel shows it now, not at the next poll. A poll that finds
         // the node back is already doing that.
         if ($this->probes === 0) {
+            PollNodeStatusJob::dispatch($node->id);
+        }
+    }
+
+    /**
+     * Polls the node now instead of within the minute, when Proxmox's answer
+     * to a call says that what the last poll recorded has changed: it refused
+     * the token Anchor uses, or it answers again after it had stopped to.
+     */
+    private function recheckAfter(Node $node, RequestInterface $request, ResponseInterface $response): void
+    {
+        if ($this->probes > 0 || ! $node->exists || ! str_contains($request->getUri()->getPath(), AnchorProtocol::PVE_PROXY_PATH)) {
+            return;
+        }
+
+        $isFromProxmox = $response->getStatusCode() < 400 || $response->hasHeader(AnchorProtocol::PVE_REASON_HEADER);
+        $isChanged = $response->getStatusCode() === 401
+            ? $isFromProxmox && $node->currentStatus() !== NodeStatus::UNREACHABLE
+            : $isFromProxmox && $response->getStatusCode() < 500 && ($this->state($node)['held'] ?? false);
+
+        if ($isChanged && $this->cache(fn () => Cache::add($this->key($node, 'recheck'), true, self::RETRY_SECONDS))) {
             PollNodeStatusJob::dispatch($node->id);
         }
     }

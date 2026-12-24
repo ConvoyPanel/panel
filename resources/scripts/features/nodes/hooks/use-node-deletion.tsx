@@ -61,7 +61,7 @@ const useNodeDeletion = ({ onDeleted }: Options = {}) => {
         const name = isolate(node.displayName)
         const confirmed = await confirm({
             title: t`Delete ${name}?`,
-            description: t`Deleting this node removes it and its storages, network interfaces and ISOs from Convoy. Nothing on the Proxmox host is changed. This can't be undone.`,
+            description: t`Removes its storages, networks and ISOs from Convoy too, not from Proxmox. This can’t be undone.`,
             confirmText: t`Delete`,
             cancelText: t`Cancel`,
             confirmButton: { variant: 'destructive' },

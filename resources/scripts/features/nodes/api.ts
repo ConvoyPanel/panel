@@ -317,6 +317,27 @@ export const useCheckNode = (id: number) =>
             }),
     })
 
+const patchRoute = NodeController.patch['/api/admin/nodes/{node}']
+
+/** Whether new servers go on the node. Everything else about it stays as it is. */
+export const useSetAcceptingServers = (id: number) =>
+    useMutation({
+        mutationFn: (isAcceptingServers: boolean) =>
+            apiFetch(patchRoute(id), {
+                body: { is_accepting_servers: isAcceptingServers },
+            }),
+        onSuccess: (_, isAcceptingServers) => {
+            queryClient.setQueryData(
+                nodeQueries.detail(id).queryKey,
+                node => node && { ...node, isAcceptingServers }
+            )
+
+            return queryClient.invalidateQueries({
+                queryKey: nodeQueries.lists(),
+            })
+        },
+    })
+
 export const updateNode = async (
     id: number,
     payload: z.infer<typeof nodeUpdateSchema>

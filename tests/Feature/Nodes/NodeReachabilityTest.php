@@ -18,6 +18,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -34,10 +35,13 @@ beforeEach(function () {
 
     // What the node does with a call: a connection error's message, or an answer.
     $this->outcome = REFUSED;
+    $this->answer = null;
     Http::fake(function (Request $request) {
-        return is_string($this->outcome)
-            ? Create::rejectionFor(new ConnectException($this->outcome, $request->toPsrRequest()))
-            : Http::response($this->outcome);
+        return match (true) {
+            $this->answer !== null => ($this->answer)(),
+            is_string($this->outcome) => Create::rejectionFor(new ConnectException($this->outcome, $request->toPsrRequest())),
+            default => Http::response($this->outcome),
+        };
     });
 
     $this->call = function (?Node $node = null) {
@@ -288,4 +292,70 @@ it('describes the connections of a node that is down without waiting for it', fu
         ->assertOk()
         ->assertJsonPath('data.rows.1.state', 'failed');
     Http::assertSentCount(2);
+});
+
+it('takes the first call that gets through for the end of an outage the poll saw', function () {
+    $service = app(NodeStatusPollService::class);
+    $service->handle($this->node->refresh());
+    $service->handle($this->node->refresh());
+    expect($this->reachability->isDown($this->node))->toBeTrue();
+
+    // Actions used to be refused until the next poll.
+    Queue::fake([PollNodeStatusJob::class]);
+    $this->reachability->failFast();
+    $this->outcome = ['mode' => 'agent'];
+    $this->travel(NodeReachability::RETRY_SECONDS + 1)->seconds();
+
+    expect(($this->call)())->toBeNull()
+        ->and($this->reachability->isDown($this->node))->toBeFalse();
+    Queue::assertPushed(PollNodeStatusJob::class, 1);
+});
+
+it('polls at once when Proxmox’s answer says that something changed', function () {
+    Queue::fake([PollNodeStatusJob::class]);
+    $ask = fn () => rescue(fn () => app(ProxmoxStatusClient::class)->setNode($this->node)->getStatus(), report: false);
+    $this->node->forceFill(['status' => NodeStatus::ONLINE, 'status_checked_at' => now()])->save();
+
+    // It answers as always.
+    $this->outcome = ['data' => []];
+    $ask();
+    Queue::assertNothingPushed();
+
+    // It doesn't take the token any more. One poll finds out, however many calls ask.
+    $this->answer = fn () => Http::response(['data' => null], 401, ['Proxmox-Reason' => 'Authentication failed!']);
+    $ask();
+    $ask();
+    Queue::assertPushed(PollNodeStatusJob::class, 1);
+
+    // It had stopped answering, which only a poll can end, and does again.
+    Cache::flush();
+    $this->answer = null;
+    $this->reachability->markDown($this->node, ConnectionErrorCode::TIMEOUT, 'timed out');
+    $ask();
+    Queue::assertPushed(PollNodeStatusJob::class, 2);
+});
+
+it('says that the node can’t be reached when Proxmox refuses the token', function () {
+    [, $node, $server] = createServerModel();
+    $this->answer = fn () => Http::response(['data' => null], 401, ['Proxmox-Reason' => 'Authentication failed!']);
+
+    $this->actingAs(admin())
+        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->assertStatus(503)
+        ->assertJson(['code' => 'node_unreachable']);
+});
+
+it('reports no error for a node that can’t be connected to, and one for anything else', function () {
+    Exceptions::fake();
+    Log::spy();
+
+    // A job's retries.
+    foreach (range(1, 4) as $_) {
+        report(($this->call)());
+    }
+    Exceptions::assertNothingReported();
+    Log::shouldHaveReceived('warning')->once();
+
+    report(new ConnectionException('cURL error 7: Failed to connect to images.example.com port 443'));
+    Exceptions::assertReportedCount(1);
 });

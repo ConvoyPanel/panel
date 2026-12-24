@@ -66,6 +66,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property int $disk_overallocate
  * @property string|null $agent_uuid
  * @property string|null $agent_secret
+ * @property string|null $agent_pending_secret Of an enrollment whose Anchor hasn't checked in yet.
  * @property string|null $agent_public_url
  * @property string|null $agent_panel_url_override
  * @property int|null $relay_id
@@ -113,6 +114,7 @@ class Node extends Model
      */
     protected $hidden = [
         'agent_secret',
+        'agent_pending_secret',
         'agent_enrollment_token_hash',
     ];
 
@@ -177,6 +179,7 @@ class Node extends Model
         return [
             'should_verify_tls' => 'boolean',
             'agent_secret' => 'encrypted',
+            'agent_pending_secret' => 'encrypted',
             'agent_enrollment_expires_at' => 'datetime',
             'agent_enrolled_at' => 'datetime',
             'agent_last_seen_at' => 'datetime',
@@ -331,6 +334,11 @@ class Node extends Model
     public function anchorSecret(): ?string
     {
         return $this->agent_secret;
+    }
+
+    public function anchorPendingSecret(): ?string
+    {
+        return $this->agent_pending_secret;
     }
 
     public function anchorEnrolledAt(): ?Carbon

@@ -39,6 +39,7 @@ class RefuseWhileNodeChangesPaused
             // Getting a node to answer, or to be known at all.
             'POST clusters/*/unflag',
             'PUT nodes/*',
+            'PATCH nodes/*',
             'DELETE nodes/*',
             'PATCH nodes/*/connectivity',
             'POST nodes/*/connectivity/retry',

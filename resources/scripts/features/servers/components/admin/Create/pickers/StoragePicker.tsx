@@ -1,5 +1,9 @@
 import { storageTitle } from '@/features/nodes/components/Storages/StorageCells.tsx'
 import { useStorages } from '@/features/nodes/storages/api.ts'
+import {
+    leftToAllocate,
+    storageCapacity,
+} from '@/features/nodes/storages/capacity.ts'
 import { Storage } from '@/features/nodes/types'
 import { Trans, useLingui } from '@lingui/react/macro'
 import byteSize from 'byte-size'
@@ -37,29 +41,6 @@ interface StoragePickerProps {
     bytes?: number
 }
 
-/**
- * What the panel would still put on the storage: what is free there now, and
- * no more than its overallocation leaves. The API checks a new disk against
- * the same two (StorageCapacityService). Null when the node hasn't said.
- */
-const room = (storage: Storage): number | null => {
-    const left =
-        storage.overallocate === null || storage.physicalTotal === null
-            ? null
-            : Math.max(
-                  0,
-                  Math.floor(
-                      storage.physicalTotal * (1 + storage.overallocate / 100)
-                  ) - storage.committedByConvoy
-              )
-
-    if (storage.freeForConvoy === null) return left
-
-    return left === null
-        ? storage.freeForConvoy
-        : Math.min(left, storage.freeForConvoy)
-}
-
 const iec = (bytes: number) => byteSize(bytes, { units: 'iec' }).toString()
 
 const StoragePicker = ({
@@ -72,7 +53,7 @@ const StoragePicker = ({
         : name.replace(/storageId$/, 'size'),
     bytes,
 }: StoragePickerProps) => {
-    const { t } = useLingui()
+    const { t, i18n } = useLingui()
     const { control, setValue } = useFormContext()
     const value = useWatch({ name })
     const entered = Number(useWatch({ name: sizeName })) || 0
@@ -126,9 +107,15 @@ const StoragePicker = ({
                         </FormControl>
                         <SelectContent alignItemWithTrigger={false}>
                             {(filteredStorages ?? []).map(storage => {
-                                const left = room(storage)
+                                const left = leftToAllocate(storage)
                                 const free = left === null ? null : iec(left)
-                                const given = iec(storage.committedByConvoy)
+                                const { allocated: given, timesSize } =
+                                    storageCapacity(storage)
+                                const allocated = iec(given)
+                                const times =
+                                    timesSize === null
+                                        ? null
+                                        : i18n.number(timesSize)
                                 const total = iec(
                                     storage.physicalTotal ?? storage.size
                                 )
@@ -167,10 +154,17 @@ const StoragePicker = ({
                                                     'text-hint text-muted-foreground tabular-nums'
                                                 }
                                             >
-                                                <Trans>
-                                                    {given} of {total} handed
-                                                    out
-                                                </Trans>
+                                                {times === null ? (
+                                                    <Trans>
+                                                        {allocated} of {total}{' '}
+                                                        allocated
+                                                    </Trans>
+                                                ) : (
+                                                    <Trans>
+                                                        {allocated} allocated,{' '}
+                                                        {times}× its size
+                                                    </Trans>
+                                                )}
                                             </span>
                                         </span>
                                     </SelectItem>

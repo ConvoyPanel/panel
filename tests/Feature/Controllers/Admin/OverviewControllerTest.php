@@ -2,6 +2,8 @@
 
 use App\Data\Cluster\NodeResourceData;
 use App\Data\Cluster\StorageResourceData;
+use App\Enums\Network\AddressState;
+use App\Enums\Network\AddressStateReason;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\Backup\BackupErrorCode;
@@ -9,10 +11,12 @@ use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Maintenance\RecordWorkerRunJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
 use App\Models\Backup;
 use App\Models\ISO;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerDisk;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Admin\BackgroundJobs;
@@ -104,11 +108,20 @@ it('returns overview metrics for admins', function () {
     $block = AddressBlock::factory()->create([
         'base_ip' => '10.0.0.0',
         'gateway' => '10.0.0.1',
-        'prefix_length_from' => 24,
-        'prefix_length_to' => 24,
+        'prefix_length_from' => 29,
+        'prefix_length_to' => 32,
     ]);
-    Address::factory()->for($block)->create(['ip' => '10.0.0.5', 'prefix_length' => 24, 'server_id' => $ready->id]);
-    Address::factory()->for($block)->create(['ip' => '10.0.0.6', 'prefix_length' => 24]);
+    // Three that nobody can have, one assigned, one an admin holds and three free.
+    foreach (['10.0.0.0', '10.0.0.1', '10.0.0.7'] as $ip) {
+        Address::factory()->for($block)->systemReserved()->create(['ip' => $ip]);
+    }
+    Address::factory()->for($block)->create(['ip' => '10.0.0.2', 'server_id' => $ready->id]);
+    Address::factory()->for($block)->create(['ip' => '10.0.0.3', 'state' => AddressState::Reserved]);
+    foreach (['10.0.0.4', '10.0.0.5', '10.0.0.6'] as $ip) {
+        Address::factory()->for($block)->create(['ip' => $ip]);
+    }
+    // Addresses are made as needed here, so there is no total to count them against.
+    Address::factory()->for(AddressBlock::factory()->ipv6())->create(['ip' => '2001:db8::5', 'server_id' => $ready->id]);
 
     Backup::factory()->for($ready)->create(['completed_at' => now(), 'error_code' => null]);
     Backup::factory()->for($ready)->create(['completed_at' => now(), 'error_code' => BackupErrorCode::OTHER, 'error_message' => 'boom']);
@@ -128,10 +141,11 @@ it('returns overview metrics for admins', function () {
         ->assertJsonPath('data.memory.total', 64 * 1024 * 1024 * 1024)
         ->assertJsonPath('data.storage.allocated', 48 * 1024 * 1024 * 1024)
         ->assertJsonPath('data.storage.total', 500 * 1024 * 1024 * 1024)
-        ->assertJsonPath('data.addresses.pools', 1)
-        ->assertJsonPath('data.addresses.total', 2)
+        ->assertJsonPath('data.addresses.pools', 2)
+        ->assertJsonPath('data.addresses.total', 5)
+        ->assertJsonPath('data.addresses.inUse', 2)
         ->assertJsonPath('data.addresses.assigned', 1)
-        ->assertJsonPath('data.addresses.available', 1)
+        ->assertJsonPath('data.addresses.available', 3)
         ->assertJsonPath('data.backups.total', 2)
         ->assertJsonPath('data.backups.successful', 1)
         ->assertJsonPath('data.backups.failed', 1)
@@ -294,6 +308,97 @@ it('counts the storages on one disk of a node once', function () {
     $this->actingAs($admin)->getJson('/api/admin/overview')
         ->assertOk()
         ->assertJsonPath('data.storage.total', 1100 * $gib);
+});
+
+it('lists the storages that are nearly full, the fullest first', function () {
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]));
+    $gib = 1024 ** 3;
+    $reading = fn (float $used, int $total, $at = null) => [
+        'discovered_total' => $total * $gib,
+        'discovered_used' => (int) ($used * $gib),
+        'discovered_at' => $at ?? now(),
+    ];
+    $storage = fn (string $name, bool $shared = false) => Storage::factory()->create(['name' => $name, 'display_name' => null, 'is_pve_shared' => $shared]);
+    [$first, $second] = Node::factory()->count(2)->create();
+
+    // One definition, but a disk of its own on each node: only the first one's is full.
+    $local = $storage('local-lvm');
+    $first->storages()->attach($local, $reading(10.6, 12));
+    $second->storages()->attach($local, $reading(2, 12));
+    foreach ([$first, $second] as $node) {
+        ServerDisk::factory()->for(Server::factory()->for($node))->create(['storage_id' => $local->id, 'size' => 26 * $gib]);
+    }
+
+    // One pool, however many nodes read it.
+    $shared = $storage('ceph', shared: true);
+    $first->storages()->attach($shared, $reading(96, 100));
+    $second->storages()->attach($shared, $reading(96, 100));
+
+    $first->storages()->attach($storage('roomy'), $reading(84.9, 100));
+    // A reading from hours ago says nothing about now.
+    $first->storages()->attach($storage('old'), $reading(99, 100, now()->subHours(3)));
+    $first->storages()->attach($storage('never-read'));
+
+    $this->getJson('/api/admin/overview')
+        ->assertOk()
+        ->assertJsonCount(2, 'data.fullStorages')
+        ->assertJsonPath('data.fullStorages.0.name', 'ceph')
+        ->assertJsonPath('data.fullStorages.0.node', null)
+        ->assertJsonPath('data.fullStorages.0.percent', 96)
+        ->assertJsonPath('data.fullStorages.1', [
+            'id' => $local->id,
+            'name' => 'local-lvm',
+            'node' => $first->display_name,
+            'used' => (int) (10.6 * $gib),
+            'total' => 12 * $gib,
+            'percent' => 88.33,
+            'allocated' => 26 * $gib,
+        ]);
+
+    // From the cache as well.
+    expect($this->getJson('/api/admin/overview')->json('data.fullStorages'))->toHaveCount(2)
+        ->and($this->getJson('/api/admin/overview')->json('data.lowAddressPools'))->toBe([]);
+});
+
+it('lists the address pools with less than a tenth left', function () {
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]));
+
+    $pool = function (string $name, int $taken) {
+        $group = AddressBlockGroup::factory()->create(['name' => $name]);
+        $block = AddressBlock::factory()->for($group)->create(['base_ip' => '10.0.0.0', 'gateway' => '10.0.0.1', 'prefix_length_from' => 28, 'prefix_length_to' => 32]);
+        $server = Server::factory()->create();
+
+        foreach (range(0, 15) as $index) {
+            Address::factory()->for($block)->create([
+                'ip' => "10.0.0.{$index}",
+                'prefix_length' => 28,
+                'server_id' => $index > 1 && $index < 15 && $index - 1 <= $taken ? $server->id : null,
+                'state' => match (true) {
+                    in_array($index, [0, 1, 15], true) => AddressState::Reserved,
+                    $index - 1 <= $taken => AddressState::Assigned,
+                    default => AddressState::Available,
+                },
+                'state_reason' => in_array($index, [0, 1, 15], true) ? AddressStateReason::System : null,
+            ]);
+        }
+
+        return $group;
+    };
+
+    // 13 addresses to give out in each.
+    $low = $pool('low', 12);
+    $pool('enough', 11);
+    $empty = $pool('empty', 13);
+    // An IPv6 pool has no size to run out of.
+    AddressBlock::factory()->ipv6()->for($low)->create();
+    AddressBlockGroup::factory()->create();
+
+    $this->getJson('/api/admin/overview')
+        ->assertOk()
+        ->assertJsonPath('data.lowAddressPools', [
+            ['id' => $empty->id, 'name' => 'empty', 'left' => 0, 'total' => 13],
+            ['id' => $low->id, 'name' => 'low', 'left' => 1, 'total' => 13],
+        ]);
 });
 
 it('names the server when only one failed', function () {

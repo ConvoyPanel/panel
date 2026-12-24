@@ -1,3 +1,4 @@
+import PanelLinkAlerts from '@/features/anchors/components/PanelLinkAlerts.tsx'
 import PanelLinkNotices from '@/features/anchors/components/PanelLinkNotices.tsx'
 import {
     useCheckNode,
@@ -12,11 +13,11 @@ import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityC
 import FirewallNotice from '@/features/nodes/components/Overview/FirewallNotice.tsx'
 import MissingGuestsNotice from '@/features/nodes/components/Overview/MissingGuestsNotice.tsx'
 import NodeAccessNotices from '@/features/nodes/components/Overview/NodeAccessNotices.tsx'
+import NodeActions from '@/features/nodes/components/Overview/NodeActions.tsx'
 import QuorumNotice from '@/features/nodes/components/Overview/QuorumNotice.tsx'
 import TechnicalDetails from '@/features/nodes/components/TechnicalDetails.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import { nodeGuestsQuery } from '@/features/nodes/guests.ts'
-import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
 import { cn } from '@/utils'
 import { formatNumber } from '@/utils/format.ts'
@@ -24,7 +25,7 @@ import { getApiErrorCode, getApiErrorReason } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import byteSize from 'byte-size'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { ReactNode } from 'react'
@@ -37,7 +38,7 @@ import {
     AlertDescription,
     AlertTitle,
 } from '@/components/ui/Alert'
-import { Tag } from '@/components/ui/Badge.tsx'
+import { Badge, Tag } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
 import {
     Card,
@@ -47,6 +48,7 @@ import {
     CardTitle,
     cardContentVariants,
 } from '@/components/ui/Card'
+import { NoticeLine, NoticeList } from '@/components/ui/Notice'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Skeleton from '@/components/ui/Skeleton.tsx'
@@ -214,7 +216,7 @@ const Allocation = ({ node }: { node: Node }) => {
             <div className={'flex flex-col gap-2 px-4 pt-3 pb-3.5'}>
                 <div className={'flex items-baseline justify-between gap-3'}>
                     <span className={'text-muted-foreground'}>
-                        <Trans>Memory committed</Trans>
+                        <Trans>Memory allocated</Trans>
                     </span>
                     <span className={'text-right tabular-nums'}>
                         <span className={'text-foreground font-medium'}>
@@ -227,7 +229,7 @@ const Allocation = ({ node }: { node: Node }) => {
                 </div>
                 <LinearProgressBar
                     value={usagePercent(node.memoryAllocated, limit)}
-                    aria-label={t`Committed memory`}
+                    aria-label={t`Memory allocated`}
                     indicatorClassName={'bg-chart-memory'}
                 />
             </div>
@@ -435,11 +437,6 @@ interface NodeOverviewProps {
 
 const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
     const { data: node } = useNode(nodeId)
-    const navigate = useNavigate()
-    const { confirmAndDelete, dialog: deleteDialog } = useNodeDeletion({
-        // This page is about to 404, so leave for the list.
-        onDeleted: () => void navigate({ to: '/admin/nodes' }),
-    })
 
     /*
      * The poller already knows this node does not answer, and it wrote that to
@@ -512,6 +509,11 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                                     : node
                             }
                         />
+                        {!node.isAcceptingServers && (
+                            <Badge variant={'warning'} className={'-my-px'}>
+                                <Trans>Not taking servers</Trans>
+                            </Badge>
+                        )}
                         <span
                             aria-hidden
                             className={'bg-placeholder size-[3px] rounded-full'}
@@ -533,48 +535,42 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                 </div>
             )}
 
-            <PageToolbar
-                secondaryActions={[
-                    {
-                        label: t`Delete`,
-                        onClick: () => void (node && confirmAndDelete(node)),
-                        isDestructive: true,
-                        disabled: !node,
-                    },
-                ]}
-            >
-                {node && <NodeAccessNotices nodeId={node.id} />}
+            <PageToolbar actions={node && <NodeActions node={node} />}>
+                {node && (
+                    <NoticeList>
+                        {node.pendingClusterCaFingerprint && (
+                            <ClusterCaNotice node={node} />
+                        )}
+                        {!node.clusterFirewallError && (
+                            <FirewallNotice node={node} />
+                        )}
+                        {node.addressInUse && (
+                            <NoticeLine>
+                                <Trans>
+                                    The panel can’t look up {node.fqdn} and uses
+                                    the last address that worked,{' '}
+                                    {node.addressInUse}. If the panel’s machine
+                                    has just restarted, run{' '}
+                                    <code>convoy restart</code> there.
+                                </Trans>
+                            </NoticeLine>
+                        )}
+                        <PanelLinkNotices
+                            kind={'node'}
+                            tlsMode={node.agentPanelTlsMode}
+                            keyStatus={node.agentPanelKeyStatus}
+                            pinCommand={node.agentPanelKeyCommand}
+                        />
+                        <NodeAccessNotices nodeId={node.id} />
+                    </NoticeList>
+                )}
             </PageToolbar>
-            {deleteDialog}
-
-            {/* Full width: the fingerprints are long, and every request to
-                the node depends on which CA it is checked against. */}
-            {node?.pendingClusterCaFingerprint && (
-                <ClusterCaNotice node={node} />
-            )}
 
             {node && <QuorumNotice node={node} />}
             {node && <MissingGuestsNotice nodeId={node.id} />}
-
-            {node && <FirewallNotice node={node} />}
-
-            {node?.addressInUse && (
-                <Alert variant={'warning'}>
-                    <AlertTitle>
-                        <Trans>The panel can’t look up {node.fqdn}</Trans>
-                    </AlertTitle>
-                    <AlertDescription>
-                        <Trans>
-                            It uses the last address that worked,{' '}
-                            {node.addressInUse}. If the panel’s machine has just
-                            restarted, run <code>convoy restart</code> there.
-                        </Trans>
-                    </AlertDescription>
-                </Alert>
-            )}
-
+            {node?.clusterFirewallError && <FirewallNotice node={node} />}
             {node && (
-                <PanelLinkNotices
+                <PanelLinkAlerts
                     kind={'node'}
                     tlsMode={node.agentPanelTlsMode}
                     keyStatus={node.agentPanelKeyStatus}

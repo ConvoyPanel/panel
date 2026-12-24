@@ -6,6 +6,7 @@ use App\Enums\Anchor\AnchorMode;
 use App\Enums\Anchor\PanelTlsMode;
 use App\Models\Concerns\AnchorInstallation;
 use App\Services\Anchor\BundledRelayService;
+use App\Settings\AnchorSettings;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $public_url
  * @property string|null $panel_url_override
  * @property string $secret
+ * @property string|null $pending_secret Of an enrollment whose Anchor hasn't checked in yet.
  * @property int|null $enrollment_key_id
  * @property string|null $enrollment_token_hash
  * @property Carbon|null $enrollment_expires_at
@@ -53,7 +55,7 @@ class Relay extends Model
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
-    protected $hidden = ['secret', 'enrollment_token_hash'];
+    protected $hidden = ['secret', 'pending_secret', 'enrollment_token_hash'];
 
     public static array $validationRules = [
         'uuid' => 'required|uuid',
@@ -82,6 +84,7 @@ class Relay extends Model
     {
         return [
             'secret' => 'encrypted',
+            'pending_secret' => 'encrypted',
             'enrollment_expires_at' => 'datetime',
             'enrolled_at' => 'datetime',
             'last_seen_at' => 'datetime',
@@ -100,6 +103,22 @@ class Relay extends Model
     public function nodes(): HasMany
     {
         return $this->hasMany(Node::class, 'relay_id');
+    }
+
+    /** Whether consoles for nodes without a relay of their own go through this one. */
+    public function isDefault(): bool
+    {
+        return app(AnchorSettings::class)->default_relay_id === $this->id;
+    }
+
+    /** How many nodes use it for their consoles. */
+    public function usedByCount(): int
+    {
+        $ownNodes = (int) ($this->nodes_count ?? $this->nodes()->count());
+
+        return $this->isDefault()
+            ? $ownNodes + Node::query()->whereNull('relay_id')->whereNotNull('agent_uuid')->count()
+            : $ownNodes;
     }
 
     /** @return BelongsTo<AnchorEnrollmentKey, $this> */
@@ -121,6 +140,11 @@ class Relay extends Model
     public function anchorSecret(): ?string
     {
         return $this->secret;
+    }
+
+    public function anchorPendingSecret(): ?string
+    {
+        return $this->pending_secret;
     }
 
     public function anchorEnrolledAt(): ?Carbon

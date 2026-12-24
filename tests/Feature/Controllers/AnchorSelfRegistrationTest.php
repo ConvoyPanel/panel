@@ -8,16 +8,23 @@ use App\Enums\Node\NodeStatus;
 use App\Models\AnchorEnrollmentKey;
 use App\Models\AuditLog;
 use App\Models\Node;
+use App\Models\Relay;
 use App\Services\Anchor\AgentAddressCheckService;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
+use App\Services\Anchor\AnchorEnrollmentService;
 use App\Services\Anchor\AnchorSelfRegistrationService;
 use App\Services\Nodes\NodeConnectionTestService;
 use App\Support\Anchor\AnchorProtocol;
+use Carbon\CarbonImmutable;
 use Database\Factories\AnchorEnrollmentKeyFactory;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Lcobucci\JWT\Configuration;
+use Lcobucci\JWT\Signer\Hmac\Sha256;
+use Lcobucci\JWT\Signer\Key\InMemory;
 
 const CLUSTER_CA = "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ29udm95IHRlc3QgY2x1c3RlciBDQTAKBggqhkjOPQQD\n-----END CERTIFICATE-----\n";
 
@@ -453,6 +460,58 @@ it('enrolls a whole rack from one reusable key', function () {
     expect(Node::orderBy('name')->pluck('name')->all())->toBe(['pve-01', 'pve-02', 'pve-03']);
 });
 
+/** A cluster CA the panel can read, unlike CLUSTER_CA. */
+function readableCa(): string
+{
+    $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    openssl_x509_export(openssl_csr_sign(openssl_csr_new(['commonName' => 'Proxmox Virtual Environment'], $key), null, $key, 30), $pem);
+
+    return $pem;
+}
+
+it('refuses a host that is a node already, without spending the key', function (array $node, array $report) {
+    $existing = Node::factory()->withAgent()->create([
+        'name' => 'pve-07',
+        'display_name' => 'us-west',
+        'fqdn' => '192.0.2.44',
+        ...$node,
+    ]);
+    $secret = $existing->agent_secret;
+
+    $this->postJson('/api/anchor/enroll', ['token' => issueKey(), 'mode' => 'agent', 'report' => hostReport($report)])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'This host is already us-west in Convoy. Open its Settings and use Install and enroll Anchor.');
+
+    expect(Node::sole()->agent_secret)->toBe($secret)
+        ->and($existing->refresh()->agent_pending_secret)->toBeNull()
+        ->and(AnchorEnrollmentKey::sole()->uses)->toBe(0)
+        ->and($GLOBALS['agentTries'])->toBe([]);
+})->with([
+    'at the address it reports' => [['fqdn' => 'PVE-07.example.com'], []],
+    'at the address it calls from, and before Anchor' => [['fqdn' => '127.0.0.1', 'agent_uuid' => null, 'agent_secret' => null, 'agent_enrolled_at' => null], []],
+    'with the same cluster CA' => function () {
+        $ca = readableCa();
+
+        return [['tls_ca' => $ca], ['proxmox_ca' => $ca]];
+    },
+]);
+
+it('takes a host that only shares its Proxmox name or its CA with a node', function (array $node) {
+    $ca = readableCa();
+    Node::factory()->withAgent()->create(['fqdn' => '192.0.2.44', ...$node, 'tls_ca' => ($node['tls_ca'] ?? null) === 'same' ? $ca : readableCa()]);
+
+    $this->postJson('/api/anchor/enroll', [
+        'token' => issueKey(),
+        'mode' => 'agent',
+        'report' => hostReport(['proxmox_ca' => $ca]),
+    ])->assertOk();
+
+    expect(Node::count())->toBe(2);
+})->with([
+    'the name every fresh install suggests' => [['name' => 'pve-07']],
+    'another member of its cluster' => [['name' => 'pve-08', 'tls_ca' => 'same']],
+]);
+
 it('lets the enroll page find the node a key created', function () {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
@@ -495,9 +554,97 @@ it('re-keys an existing node', function () {
 
     expect(Node::count())->toBe($nodes)
         ->and($node->fqdn)->toBe($fqdn)
-        ->and($node->agent_secret)->not->toBe($secret)
+        ->and($node->agent_pending_secret)->not->toBeIn([null, $secret])
         ->and($node->agent_capabilities)->toContain(AnchorProtocol::PVE_PROXY_CAPABILITY)
         ->and($GLOBALS['agentTries'])->toHaveCount(1);
+});
+
+/** Calls the panel the way Anchor does, with one of its secrets. */
+function checkInWith(string $uuid, string $secret, string $mode = 'agent', bool $signed = true): TestResponse
+{
+    $json = json_encode([
+        'version' => '0.1.0-alpha.6',
+        'mode' => $mode,
+        'protocol' => ['min' => AnchorProtocol::VERSION, 'max' => AnchorProtocol::VERSION],
+        'capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY],
+    ]);
+    $config = Configuration::forSymmetricSigner(new Sha256, InMemory::plainText($secret));
+    $now = CarbonImmutable::now();
+
+    $bearer = $signed ? $config->builder()
+        ->relatedTo($uuid)
+        ->permittedFor(AnchorProtocol::HEARTBEAT_AUDIENCE)
+        ->identifiedBy(bin2hex(random_bytes(16)))
+        ->issuedAt($now)
+        ->canOnlyBeUsedAfter($now)
+        ->expiresAt($now->addMinutes(2))
+        ->withClaim('sha256', hash('sha256', $json))
+        ->getToken($config->signer(), $config->signingKey())
+        ->toString() : "{$uuid}.{$secret}";
+
+    return test()->call('POST', '/api/anchor/heartbeat', [], [], [], [
+        'HTTP_AUTHORIZATION' => "Bearer {$bearer}",
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => 'application/json',
+    ], $json);
+}
+
+it('keeps the old secret working until the new one has checked in', function (bool $relay, bool $signed) {
+    $installation = $relay
+        ? Relay::factory()->enrolled()->create()
+        : Node::factory()->withAgent()->create(['agent_public_url' => 'https://agent.example.net']);
+    $mode = $installation->anchorMode()->value;
+    $uuid = $installation->anchorUuid();
+    $old = $installation->anchorSecret();
+    $enrolledAt = $installation->anchorEnrolledAt();
+    $this->travel(1)->hours();
+
+    $response = $this->postJson('/api/anchor/enroll', [
+        'token' => app(AnchorEnrollmentService::class)->issue($installation)->token,
+        'report' => hostReport(),
+    ])->assertOk()->assertJsonPath('old_secret_valid', true);
+    $new = $response->json('config.secret');
+
+    // The Anchor that is running goes on, and the panel goes on calling it.
+    checkInWith($uuid, $old, $mode, $signed)->assertOk();
+    expect($new)->not->toBe($old)
+        ->and($installation->refresh()->anchorSecret())->toBe($old)
+        ->and($installation->anchorEnrolledAt()->equalTo($enrolledAt))->toBeTrue();
+
+    checkInWith($uuid, $new, $mode, $signed)->assertOk();
+    expect($installation->refresh()->anchorSecret())->toBe($new)
+        ->and($installation->anchorPendingSecret())->toBeNull()
+        ->and($installation->anchorEnrolledAt()->isAfter($enrolledAt))->toBeTrue();
+
+    checkInWith($uuid, $old, $mode, $signed)->assertUnauthorized();
+})->with(['a node' => false, 'a relay' => true])->with(['signed heartbeats' => true, 'the secret itself' => false]);
+
+it('forgets the secret of an enrollment that never checked in once there is another', function () {
+    $node = Node::factory()->withAgent()->create(['agent_public_url' => 'https://agent.example.net']);
+    $old = $node->agent_secret;
+
+    [$lost, $second] = collect([1, 2])->map(fn () => $this->postJson('/api/anchor/enroll', [
+        'token' => app(AnchorEnrollmentService::class)->issue($node)->token,
+        'report' => hostReport(),
+    ])->assertOk()->json('config.secret'))->all();
+
+    checkInWith($node->agent_uuid, $lost)->assertUnauthorized();
+    checkInWith($node->agent_uuid, $old)->assertOk();
+    checkInWith($node->agent_uuid, $second)->assertOk();
+    expect($node->refresh()->agent_secret)->toBe($second);
+});
+
+it('uses the secret of a first enrollment at once', function () {
+    $relay = Relay::factory()->create();
+
+    $response = $this->postJson('/api/anchor/enroll', [
+        'token' => app(AnchorEnrollmentService::class)->issue($relay)->token,
+        'report' => hostReport(),
+    ])->assertOk()->assertJsonPath('old_secret_valid', false);
+
+    expect($relay->refresh()->secret)->toBe($response->json('config.secret'))
+        ->and($relay->pending_secret)->toBeNull()
+        ->and($relay->enrolled_at)->not->toBeNull();
 });
 
 it('reports the address a re-keyed node could not be reached at, and leaves it', function () {
