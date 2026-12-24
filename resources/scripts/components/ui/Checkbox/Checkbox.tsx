@@ -20,13 +20,14 @@ const Checkbox = ({ className, ...props }: CheckboxProps) => (
         className={cn(
             'peer bg-background dark:bg-input/30 relative flex size-4 shrink-0 items-center justify-center rounded-[5px] shadow-[inset_0_0_0_1px_rgba(0,6,46,0.28)] outline-none dark:not-focus-visible:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.4)]',
             'transition-[background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none',
-            'hover:not-data-disabled:bg-hover dark:hover:not-data-disabled:bg-input/50',
+            // Only while empty: a filled one would go gray and look disabled.
+            'hover:data-unchecked:not-data-disabled:bg-hover dark:hover:data-unchecked:not-data-disabled:bg-input/50',
             // A 16px box is a small target; the pseudo-element widens it.
             'after:absolute after:-inset-x-3 after:-inset-y-2 pointer-coarse:after:-inset-3.5',
             'focus-visible:shadow-focus',
             'aria-invalid:shadow-[inset_0_0_0_1px_var(--danger),0_0_0_3px_color-mix(in_srgb,var(--danger)_12%,transparent)]',
-            'data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary hover:data-checked:bg-primary/88 data-checked:not-focus-visible:shadow-none',
-            'data-indeterminate:bg-primary data-indeterminate:text-primary-foreground hover:data-indeterminate:bg-primary/88 data-indeterminate:not-focus-visible:shadow-none',
+            'data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary hover:data-checked:bg-primary/88 dark:hover:data-checked:bg-primary/88 data-checked:not-focus-visible:shadow-none',
+            'data-indeterminate:bg-primary data-indeterminate:text-primary-foreground dark:data-indeterminate:bg-primary hover:data-indeterminate:bg-primary/88 dark:hover:data-indeterminate:bg-primary/88 data-indeterminate:not-focus-visible:shadow-none',
             'data-disabled:cursor-not-allowed data-disabled:opacity-50',
             className
         )}
