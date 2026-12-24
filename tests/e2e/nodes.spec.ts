@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { api, getItems } from './support/api'
 import { storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -74,4 +75,47 @@ test('the dashboard says when it could not check for updates', async ({
         await expect(failed).toBeVisible({ timeout: 500 })
     }).toPass({ timeout: 20_000 })
     await expect(page.getByText('All clear')).toHaveCount(0)
+})
+
+test('a node stops taking new servers from its page, and is deleted in its settings', async ({
+    page,
+}) => {
+    const nodes = await getItems(page, '/api/admin/nodes?per_page=100')
+    const { id } = nodes.find(node => node.displayName === 'E2E Node')
+    await api(page).patch(`/api/admin/nodes/${id}`, {
+        is_accepting_servers: true,
+    })
+    await page.goto(`/admin/nodes/${id}`)
+    const badge = page.getByText('Not taking servers')
+    await expect(
+        page.getByRole('button', { name: 'Stop new servers' })
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+
+    const saved = page.waitForRequest(
+        request =>
+            request.method() === 'PATCH' &&
+            /\/api\/admin\/nodes\/\d+$/.test(request.url())
+    )
+    await page.getByRole('button', { name: 'Stop new servers' }).click()
+    expect((await saved).postDataJSON()).toEqual({
+        is_accepting_servers: false,
+    })
+    await expect(badge).toBeVisible()
+
+    await page
+        .getByRole('link', { name: 'Settings', exact: true })
+        .first()
+        .click()
+    await expect(badge).toBeVisible()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    const dialog = page.getByRole('alertdialog')
+    // The name is isolated from the text around it.
+    await expect(dialog).toContainText(/Delete .?E2E Node.?\?/)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+
+    await page.getByRole('link', { name: 'Overview', exact: true }).click()
+    await page.getByRole('button', { name: 'Take new servers' }).click()
+    await expect(badge).toHaveCount(0)
 })

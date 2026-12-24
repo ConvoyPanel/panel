@@ -12,11 +12,11 @@ import ClusterCaNotice from '@/features/nodes/components/Overview/ClusterCaNotic
 import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityCard.tsx'
 import FirewallNotice from '@/features/nodes/components/Overview/FirewallNotice.tsx'
 import MissingGuestsNotice from '@/features/nodes/components/Overview/MissingGuestsNotice.tsx'
+import NodeActions from '@/features/nodes/components/Overview/NodeActions.tsx'
 import QuorumNotice from '@/features/nodes/components/Overview/QuorumNotice.tsx'
 import TechnicalDetails from '@/features/nodes/components/TechnicalDetails.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import { nodeGuestsQuery } from '@/features/nodes/guests.ts'
-import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
 import { cn } from '@/utils'
 import { formatNumber } from '@/utils/format.ts'
@@ -24,7 +24,7 @@ import { getApiErrorCode, getApiErrorReason } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import byteSize from 'byte-size'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { ReactNode } from 'react'
@@ -37,7 +37,7 @@ import {
     AlertDescription,
     AlertTitle,
 } from '@/components/ui/Alert'
-import { Tag } from '@/components/ui/Badge.tsx'
+import { Badge, Tag } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
 import {
     Card,
@@ -436,11 +436,6 @@ interface NodeOverviewProps {
 
 const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
     const { data: node } = useNode(nodeId)
-    const navigate = useNavigate()
-    const { confirmAndDelete, dialog: deleteDialog } = useNodeDeletion({
-        // This page is about to 404, so leave for the list.
-        onDeleted: () => void navigate({ to: '/admin/nodes' }),
-    })
 
     /*
      * The poller already knows this node does not answer, and it wrote that to
@@ -513,6 +508,11 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                                     : node
                             }
                         />
+                        {!node.isAcceptingServers && (
+                            <Badge variant={'warning'} className={'-my-px'}>
+                                <Trans>Not taking servers</Trans>
+                            </Badge>
+                        )}
                         <span
                             aria-hidden
                             className={'bg-placeholder size-[3px] rounded-full'}
@@ -534,16 +534,7 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                 </div>
             )}
 
-            <PageToolbar
-                secondaryActions={[
-                    {
-                        label: t`Delete`,
-                        onClick: () => void (node && confirmAndDelete(node)),
-                        isDestructive: true,
-                        disabled: !node,
-                    },
-                ]}
-            >
+            <PageToolbar actions={node && <NodeActions node={node} />}>
                 {node && (
                     <NoticeList>
                         {node.pendingClusterCaFingerprint && (
@@ -572,7 +563,6 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                     </NoticeList>
                 )}
             </PageToolbar>
-            {deleteDialog}
 
             {node && <QuorumNotice node={node} />}
             {node && <MissingGuestsNotice nodeId={node.id} />}
