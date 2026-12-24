@@ -249,7 +249,7 @@ const BlockAccessDialog = ({
                                                             ? t`Wait for them to restart`
                                                             : t`Give them other nameservers first`
                                                     }
-                                                    description={t`From their pool, the node or Settings. A server uses them after a restart in Convoy, not one from inside it, and gets new SSH host keys then. The block starts when all have restarted.`}
+                                                    description={t`From their pool, the node or Settings. A server uses them after a restart, and gets new SSH host keys then. The block starts when all have restarted.`}
                                                 />
                                             </>
                                         )

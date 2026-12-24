@@ -6,6 +6,8 @@ use App\Data\Cluster\ServerResourceData;
 use App\Data\Node\Network\NodeAccessData;
 use App\Data\Node\Network\NodeDnsClientData;
 use App\Enums\Node\Network\NodeAccess;
+use App\Enums\Server\PendingChange;
+use App\Enums\Server\PowerState;
 use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Node\ReconcileNodeAccessJob;
@@ -18,8 +20,12 @@ use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Cluster\ProxmoxSdnClient;
 use App\Services\Proxmox\Node\ProxmoxNetworkClient;
 use App\Services\Proxmox\Server\ProxmoxCloudinitClient;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\CloudinitService;
+use App\Services\Servers\GuestUptimeService;
+use App\Services\Servers\PendingRestartService;
 use App\Services\Servers\ServerNetworkService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -43,6 +49,9 @@ class NodeAccessService
         private ServerNetworkService $serverNetwork,
         private NodeNameservers $nameservers,
         private GuestNetworkSettings $settings,
+        private ProxmoxServerClient $serverClient,
+        private PendingRestartService $pendingRestart,
+        private GuestUptimeService $guestUptime,
     ) {}
 
     /**
@@ -158,12 +167,14 @@ class NodeAccessService
      * The servers on the bridge that couldn't look up names once it is blocked: the nameservers
      * they run with, or get with their next start, are the node's or in its tailnet.
      *
+     * @param  bool  $asksGuests  Notice a restart from inside a guest too. A guest that doesn't
+     *                            answer takes seconds, so not while someone waits for the list.
      * @return Collection<int, NodeDnsClientData>
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function dnsClients(NetworkInterface $interface): Collection
+    public function dnsClients(NetworkInterface $interface, bool $asksGuests = false): Collection
     {
         /** @var Node $node */
         $node = $interface->node;
@@ -178,7 +189,7 @@ class NodeAccessService
 
         return $servers
             ->map(fn (Server $server) => $guests->has($server->vmid)
-                ? $this->dnsClient($interface, $server->setRelation('node', $node), $guests->get($server->vmid), $own)
+                ? $this->dnsClient($interface, $server->setRelation('node', $node), $guests->get($server->vmid), $own, $asksGuests)
                 : null)
             ->filter()
             ->values();
@@ -203,7 +214,8 @@ class NodeAccessService
         $interface->update([
             'is_node_blocked' => ! $replaceNameservers,
             'is_node_block_waiting' => $replaceNameservers,
-            'node_block_waits' => null,
+            // One that waits already goes on with the servers it knows of.
+            'node_block_waits' => $replaceNameservers ? $interface->node_block_waits : null,
             'node_access_allowed' => $allowedAddresses,
         ]);
 
@@ -231,7 +243,11 @@ class NodeAccessService
      */
     public function replaceNameservers(NetworkInterface $interface): void
     {
-        $clients = $this->dnsClients($interface)->reject(fn (NodeDnsClientData $client) => $client->isRestartPending);
+        $readAt = now()->getTimestamp();
+        $clients = $this->dnsClients($interface);
+        // First of all: Proxmox knows only the new nameservers once they are changed.
+        $this->waitFor($interface, $clients, $readAt);
+        $clients = $clients->reject(fn (NodeDnsClientData $client) => $client->isRestartPending);
 
         Server::query()->findMany($clients->pluck('id'))->each(function (Server $server) use ($interface) {
             try {
@@ -249,30 +265,45 @@ class NodeAccessService
     }
 
     /**
-     * Start the blocks that wait, where no server uses the node for DNS anymore.
+     * Start the blocks that wait, where no server uses the node for DNS anymore. The servers are
+     * looked at on a node whose Anchor can't block yet as well, so that it's known what they ran
+     * with when it can.
      *
      * @throws RequestException
      * @throws ConnectionException
      */
     public function settle(Node $node): void
     {
-        if (! $node->anchorCan(GuestNetworkSettings::CAPABILITY)) {
-            return;
-        }
-
         foreach ($node->networkInterfaces()->where('is_node_block_waiting', true)->get() as $interface) {
-            $seen = $interface->node_block_waits ?? [];
-            $clients = $this->dnsClients($interface->setRelation('node', $node));
+            $readAt = now()->getTimestamp();
+            $clients = $this->dnsClients($interface->setRelation('node', $node), asksGuests: true);
 
-            $interface->update($clients->isEmpty()
-                ? ['is_node_blocked' => true, 'is_node_block_waiting' => false, 'node_block_waits' => null]
-                : ['node_block_waits' => $clients->mapWithKeys(fn (NodeDnsClientData $client) => [
-                    // From here on it has to start once more.
-                    $client->id => $client->isRestartPending && isset($seen[$client->id])
-                        ? $seen[$client->id]
-                        : now()->getTimestamp(),
-                ])->all()]);
+            if ($clients->isEmpty() && $node->anchorCan(GuestNetworkSettings::CAPABILITY)) {
+                $interface->update(['is_node_blocked' => true, 'is_node_block_waiting' => false, 'node_block_waits' => null]);
+            } else {
+                $this->waitFor($interface, $clients, $readAt);
+            }
         }
+    }
+
+    /**
+     * Keeps when each server was last seen to use the node for DNS. It has to start once more
+     * from then on.
+     *
+     * @param  Collection<int, NodeDnsClientData>  $clients
+     */
+    private function waitFor(NetworkInterface $interface, Collection $clients, int $readAt): void
+    {
+        $seen = $interface->node_block_waits ?? [];
+
+        $interface->update(['node_block_waits' => $clients->mapWithKeys(fn (NodeDnsClientData $client) => [
+            $client->id => match (true) {
+                $client->isRestartPending => $seen[$client->id] ?? $readAt,
+                $client->nameservers !== [] => $readAt,
+                // It couldn't be read, which is no reason to ask for another restart.
+                default => $seen[$client->id] ?? 0,
+            },
+        ])->all()]);
     }
 
     /** Whether the node's Anchor has yet to say that it took up what the panel sends now. */
@@ -284,13 +315,33 @@ class NodeAccessService
     }
 
     /** @param  list<string>  $own  The node's own nameservers. */
-    private function dnsClient(NetworkInterface $interface, Server $server, ServerResourceData $guest, array $own): ?NodeDnsClientData
+    private function dnsClient(NetworkInterface $interface, Server $server, ServerResourceData $guest, array $own, bool $asksGuest): ?NodeDnsClientData
     {
         /** @var Node $node */
         $node = $server->node;
+        $cutOff = fn (?array $list) => array_values(array_filter(
+            $list ?? $own,
+            fn (string $nameserver) => $this->nameservers->isCutOff($node, $nameserver),
+        ));
+
+        // Proxmox only says what the cloud-init drive has. Convoy makes that again with every
+        // change, under a guest that goes on with what it started with. So what counts is whether
+        // the server has started since it was changed, or since it was last seen here.
+        $change = $this->pendingRestart->find($server, PendingChange::NAMESERVERS);
+        $before = $change === null ? [] : $cutOff($change['from'] ?: null);
+        $since = max(
+            $interface->node_block_waits[$server->id] ?? 0,
+            $before === [] ? 0 : CarbonImmutable::parse($change['changed_at'])->getTimestamp(),
+        );
 
         try {
             $nameservers = $this->cloudinit->setServer($server)->getNameservers();
+            $next = $cutOff($nameservers['next']);
+            $current = $guest->status === 'running' ? $cutOff($nameservers['current']) : [];
+
+            if ($next === [] && $current === [] && ($since === 0 || $this->hasStartedSince($server, $since, $asksGuest))) {
+                return null;
+            }
         } catch (Throwable $e) {
             Log::warning('Could not read a server\'s nameservers.', ['server_id' => $server->id, 'error' => $e->getMessage()]);
 
@@ -298,24 +349,26 @@ class NodeAccessService
             return new NodeDnsClientData($server->id, $server->uuid, $server->name, [], false);
         }
 
-        $cutOff = fn (?array $list) => array_values(array_filter(
-            $list ?? $own,
-            fn (string $nameserver) => $this->nameservers->isCutOff($node, $nameserver),
-        ));
-        $next = $cutOff($nameservers['next']);
-        $current = $guest->status === 'running' ? $cutOff($nameservers['current']) : [];
+        return new NodeDnsClientData($server->id, $server->uuid, $server->name, $next ?: $before ?: $current, $next === []);
+    }
 
-        // A password change makes a new cloud-init drive under a running guest, which then looks as
-        // if it had started with the new nameservers. So it counts from when it was last seen here.
-        $seen = $interface->node_block_waits[$server->id] ?? null;
-        $hasNotStartedSince = $guest->status === 'running' && $seen !== null
-            && now()->getTimestamp() - $guest->uptimeInSeconds <= $seen;
+    /**
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function hasStartedSince(Server $server, int $since, bool $asksGuest): bool
+    {
+        // Not from the list of guests, which is up to some seconds old.
+        $state = $this->serverClient->setServer($server)->getState();
 
-        if ($next === [] && $current === [] && ! $hasNotStartedSince) {
-            return null;
+        if ($state->powerState === PowerState::STOPPED || now()->getTimestamp() - $state->uptime > $since) {
+            return true;
         }
 
-        return new NodeDnsClientData($server->id, $server->uuid, $server->name, $next ?: $current, $next === []);
+        // The VM keeps running when the guest restarts itself.
+        $uptime = $asksGuest ? $this->guestUptime->seconds($server) : null;
+
+        return $uptime !== null && now()->getTimestamp() - $uptime > $since;
     }
 
     private function countWaitingFor(NetworkInterface $interface): int
