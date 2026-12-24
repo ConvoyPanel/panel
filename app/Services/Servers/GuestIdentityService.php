@@ -48,8 +48,9 @@ class GuestIdentityService
     /**
      * Whose guest it is. Only reads. Without a node and VMID, the server's recorded ones.
      *
-     * One where another server is, or is moving to, is that server's whatever it looks like: a
-     * copy of this server's VM that was imported as a server of its own looks the same.
+     * On another node, one where another server is, or is moving to, is that server's whatever it
+     * looks like: a copy of this server's VM that was imported as a server of its own looks the
+     * same.
      *
      * @throws RequestException when Proxmox answers with an error other than "no such VM"
      * @throws ConnectionException when the node doesn't answer
@@ -57,13 +58,20 @@ class GuestIdentityService
     public function identify(Server $server, ?Node $node = null, ?int $vmid = null): VmidOwner
     {
         $config = $this->config($server, $node, $vmid);
-        $owner = match (true) {
-            $config === null => VmidOwner::NO_GUEST,
-            $this->isAnotherServers($server, $node ?? $server->node, $vmid ?? $server->vmid) => VmidOwner::ANOTHER_GUEST,
-            default => $this->compare($server, $config),
-        };
 
-        if ($owner === VmidOwner::THIS_SERVER && $node === null && $vmid === null) {
+        if ($config === null) {
+            return VmidOwner::NO_GUEST;
+        }
+
+        if ($node !== null || $vmid !== null) {
+            return $this->isAnotherServers($server, $node ?? $server->node, $vmid ?? $server->vmid)
+                ? VmidOwner::ANOTHER_GUEST
+                : $this->compare($server, $config);
+        }
+
+        $owner = $this->unlessShared($server, $this->compare($server, $config));
+
+        if ($owner === VmidOwner::THIS_SERVER) {
             $this->recognized->remember($server);
         }
 
@@ -116,9 +124,7 @@ class GuestIdentityService
                 $this->flag($server);
             }
 
-            if ($config !== null && $this->isAnotherServers($server, $server->node, $server->vmid)) {
-                $owner = VmidOwner::ANOTHER_GUEST;
-            }
+            $owner = $this->unlessShared($server, $owner);
         }
 
         if ($owner !== VmidOwner::THIS_SERVER) {
@@ -305,6 +311,22 @@ class GuestIdentityService
         if ($server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH) {
             $server->clearFlag();
         }
+    }
+
+    /**
+     * Whose the guest at the server's own VMID is when another server is on the same node with the
+     * same VMID: nothing says which of the two. One on another node of the cluster has no guest,
+     * because Proxmox has a VMID only once there.
+     */
+    private function unlessShared(Server $server, VmidOwner $owner): VmidOwner
+    {
+        $isShared = $owner === VmidOwner::THIS_SERVER && Server::query()
+            ->whereKeyNot($server->id)
+            ->where('node_id', $server->node_id)
+            ->where('vmid', $server->vmid)
+            ->exists();
+
+        return $isShared ? VmidOwner::UNKNOWN : $owner;
     }
 
     /** Whether another server is at that VMID, anywhere in the node's cluster, or is moving there. */

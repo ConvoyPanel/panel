@@ -328,21 +328,33 @@ it('keeps the old VM of a finished migration that was imported', function () {
         ->and(Server::find($this->server->id))->toBeNull();
 });
 
-it('keeps a VM that another server has too', function (bool $isElsewhereInCluster) {
-    // Such as a server that the panel's database has twice.
-    if ($isElsewhereInCluster) {
-        $this->new->update(['cluster_id' => $this->old->cluster_id]);
-    }
-    Server::factory()->create(['node_id' => ($isElsewhereInCluster ? $this->new : $this->old)->id, 'vmid' => 150, 'smbios_uuid' => LEFTOVER_UUID]);
+it('deletes the server\'s own VM when an old record on another node of the cluster has its VMID', function () {
+    // The other node had a VM 150 as well, until it was reinstalled and joined this cluster.
+    $this->new->update(['cluster_id' => $this->old->cluster_id]);
+    $old = Server::factory()->create(['node_id' => $this->new->id, 'vmid' => 150, 'smbios_uuid' => (string) Str::uuid()]);
+    $this->vms['pve1'][150] = leftoverVm('running');
+    $this->server->update(['lifecycle' => ServerLifecycle::READY]);
+
+    ($this->delete)();
+
+    expect($this->calls)->toBe(['pve1 stop 150', 'pve1 delete 150'])
+        ->and(Server::find($this->server->id))->toBeNull()
+        ->and(Server::find($old->id))->not->toBeNull();
+});
+
+it('does not end the deletion, or free the addresses, when nothing says which of two servers the VM is', function () {
+    Server::factory()->create(['node_id' => $this->old->id, 'vmid' => 150, 'smbios_uuid' => LEFTOVER_UUID]);
+    $address = Address::factory()->create(['server_id' => $this->server->id, 'state' => AddressState::Assigned]);
     $this->vms['pve1'][150] = leftoverVm('running');
     $this->server->update(['lifecycle' => ServerLifecycle::READY]);
 
     ($this->delete)();
 
     expect($this->calls)->toBe([])
-        ->and($this->vms['pve1'])->toHaveKey(150)
-        ->and(Server::find($this->server->id))->toBeNull();
-})->with(['on the same node' => false, 'on another node of the cluster' => true]);
+        ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::DELETION_FAILED)
+        ->and(($this->failure)()->error_message)->toContain('VMID 150')
+        ->and($address->fresh())->server_id->toBe($this->server->id)->state->toBe(AddressState::Assigned);
+});
 
 it('lets an import and a deletion of the same VM wait for each other', function () {
     $this->vms['pve2'][900] = leftoverVm();
