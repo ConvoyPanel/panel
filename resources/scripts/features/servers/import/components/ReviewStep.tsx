@@ -112,9 +112,12 @@ const PreviousServer = ({
     return (
         <NoticeLine>
             <Trans>
-                This is the VM of {name}, which Convoy has on {node}, VMID{' '}
-                {vmid}. After the import, delete that server with "Keep the VM
-                on Proxmox" ticked.
+                This VM has the UUID of {name}, which Convoy has on {node}, VMID{' '}
+                {vmid}. Check that it's the current VM and not an old copy. The
+                old server's addresses above move to the new one. After the
+                import, delete the old server with "Keep the VM on Proxmox"
+                ticked. Its backups stay on their storage, but Convoy no longer
+                lists them.
             </Trans>
         </NoticeLine>
     )

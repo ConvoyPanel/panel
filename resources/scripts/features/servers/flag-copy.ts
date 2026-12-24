@@ -128,3 +128,18 @@ export const describeMigrationBlock = (
         ? t`This server's last migration isn't finished. Try its remaining steps again first.`
         : null
 }
+
+/** The VMs with a server's UUID. Each can be an old copy, so none is called the server's. */
+export const nameGuestLocations = (
+    locations: App.Data.Server.GuestLocationData[]
+): string =>
+    joinList(
+        locations.map(({ nodeName, vmid, state }) => {
+            const node = isolate(nodeName)
+
+            if (state === 'running') return t`VM ${vmid} on ${node} (running)`
+            if (state === 'stopped') return t`VM ${vmid} on ${node} (stopped)`
+
+            return t`VM ${vmid} on ${node}`
+        })
+    )

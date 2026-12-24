@@ -4,6 +4,7 @@ namespace App\Services\Nodes;
 
 use App\Data\Server\GuestLocationData;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Models\Server;
@@ -12,12 +13,13 @@ use App\Services\Servers\UnfinishedMigrationService;
 use Illuminate\Support\Collection;
 
 /**
- * Finds the VM of a server that isn't where Convoy has the server.
+ * Finds the VMs that can be the one of a server which isn't where Convoy has the server.
  *
  * A panel restored from a backup doesn't know how the moves since then ended, and somebody can move
- * or restore a VM in Proxmox. Restoring a backup of the server would then make a second copy. The
- * VM is recognized by its SMBIOS UUID among the ones that have no server
- * ({@see UnmanagedGuestService}), so nothing is asked of a node here.
+ * or restore a VM in Proxmox. Restoring a backup of the server would then make a second copy. They
+ * are recognized by the SMBIOS UUID among the ones that have no server
+ * ({@see UnmanagedGuestService}), so nothing is asked of a node here. An old backup restored by hand
+ * has the UUID too, so an administrator has to look which one is current, also when there is one.
  */
 class LostGuestService
 {
@@ -51,33 +53,37 @@ class LostGuestService
     }
 
     /**
-     * Where the VMs of the servers that lost theirs are, by server ID. Without the ones that aren't
-     * found.
+     * The VMs with the UUIDs of the servers that lost theirs, by server ID.
      *
      * @param  Collection<int, Server>  $servers
-     * @return Collection<int, GuestLocationData>
+     * @return Collection<int, list<GuestLocationData>>
      */
     public function locate(Collection $servers): Collection
     {
-        $uuids = $servers
-            ->filter(fn (Server $server) => $server->smbios_uuid !== null && $this->isLost($server))
-            ->pluck('smbios_uuid', 'id');
+        $lost = $servers->filter(fn (Server $server) => $server->smbios_uuid !== null && $this->isLost($server));
 
-        if ($uuids->isEmpty()) {
+        if ($lost->isEmpty()) {
             return collect();
         }
 
         $guests = UnmanagedGuest::query()
             ->withoutServer()
             ->with('node')
-            ->whereIn('smbios_uuid', $uuids->values())
+            ->whereIn('smbios_uuid', $lost->pluck('smbios_uuid'))
+            ->orderBy('id')
             ->get()
-            ->keyBy('smbios_uuid');
+            ->groupBy('smbios_uuid');
 
-        return $uuids
-            ->map(fn (string $uuid) => $guests->get($uuid))
-            ->filter()
-            ->map(fn (UnmanagedGuest $guest) => GuestLocationData::fromModel($guest));
+        return $lost->mapWithKeys(fn (Server $server) => [
+            $server->id => array_values($guests->get($server->smbios_uuid, collect())
+                ->map(fn (UnmanagedGuest $guest) => new GuestLocationData(
+                    nodeId: $guest->node_id,
+                    nodeName: $guest->node->display_name,
+                    vmid: $guest->vmid,
+                    state: PowerState::tryFrom($this->guestStates->forNodeId($guest->node_id)[$guest->vmid] ?? ''),
+                ))
+                ->all()),
+        ]);
     }
 
     /** The server that lost the VM with this UUID. */

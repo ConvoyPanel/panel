@@ -20,7 +20,11 @@ class ComparedServerData extends Data
         public bool $isReplaced,
         /** Set for a server that changes when the pause ends. */
         public ?NodeChangeKind $change,
-        /** Where its VM is, when Convoy finds it somewhere else. */
-        public ?GuestLocationData $guestLocation,
+        /**
+         * The VMs with its UUID, when its own node doesn't have it.
+         *
+         * @var list<GuestLocationData>
+         */
+        public array $guestLocations,
     ) {}
 }

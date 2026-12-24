@@ -118,7 +118,7 @@ class ServerController
         $server->load(['addresses', 'networkInterface', 'portForwards', 'user']);
 
         $data = ServerData::from($server);
-        $data->guestLocation = $this->lostGuests->locate(collect([$server]))->get($server->id);
+        $data->guestLocations = $this->lostGuests->locate(collect([$server]))->get($server->id, []);
 
         return $data;
     }

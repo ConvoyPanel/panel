@@ -10,11 +10,13 @@ import {
     useDeleteServer,
     useUnsuspendServer,
 } from '@/features/servers/admin/api.ts'
+import { nameGuestLocations } from '@/features/servers/flag-copy.ts'
+import ImportGuestLink from '@/features/servers/import/components/ImportGuestLink.tsx'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { listSeparator } from '@/utils/list.ts'
 import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
+import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, Navigate, createLazyFileRoute } from '@tanstack/react-router'
 
@@ -35,33 +37,19 @@ const refresh = () =>
 
 // The same widths in every table, so the columns line up down the page.
 const NAME = 'w-[30%]'
-const SECOND = 'w-[25%]'
-const ACTION = 'w-[14%]'
+const SECOND = 'w-[21%]'
+const ACTION = 'w-[18%]'
 const muted = 'text-muted-foreground whitespace-nowrap'
 
-/** Which VM the wizard starts with. */
-const ImportLink = ({ nodeId, vmid }: { nodeId: number; vmid: number }) => (
-    <Button size={'sm'} variant={'outline'} asChild>
-        <Link
-            to={'/admin/servers/import'}
-            search={{ guest: `${nodeId}:${vmid}` }}
-        >
-            <Trans>Import</Trans>
-        </Link>
-    </Button>
-)
-
 /** What is known about the VM of a server that isn't at the server's node and VMID. */
-const whereItsVmIs = ({ guestLocation, isReplaced }: ComparedServer) => {
-    if (guestLocation) {
-        const node = isolate(guestLocation.nodeName)
-        const { vmid } = guestLocation
+const whereItsVmMayBe = ({ guestLocations, isReplaced }: ComparedServer) => {
+    if (guestLocations.length > 0) {
+        const vms = nameGuestLocations(guestLocations)
 
-        return (
-            <Trans>
-                Its VM is on {node}, VMID {vmid}
-            </Trans>
-        )
+        return plural(guestLocations.length, {
+            one: `${vms} has its UUID`,
+            other: `${vms} have its UUID`,
+        })
     }
 
     return isReplaced && <Trans>Another VM has its VMID</Trans>
@@ -72,7 +60,7 @@ const nameColumn: CardTableColumn<ComparedServer> = {
     headerClassName: NAME,
     className: NAME,
     cell: server => {
-        const detail = whereItsVmIs(server)
+        const detail = whereItsVmMayBe(server)
 
         return (
             <span className={'flex min-w-0 flex-col items-start'}>
@@ -142,8 +130,8 @@ const MissingTable = ({
         const confirmed = await confirm({
             title: t`Delete ${name}?`,
             description: server.isReplaced
-                ? t`VM ${vmid} on ${node} is another VM now. The server is removed from Convoy, and that VM is left alone.`
-                : t`Its VM isn't on ${node} anymore. The server is removed from Convoy, and its backups stay on their storage.`,
+                ? t`VM ${vmid} on ${node} is another VM now, and is left alone. The server is removed from Convoy. Its backups stay on their storage, but Convoy no longer lists them.`
+                : t`Its VM isn't on ${node} anymore. The server is removed from Convoy. Its backups stay on their storage, but Convoy no longer lists them.`,
             confirmText: t`Delete`,
             confirmButton: { variant: 'destructive' },
             action: () =>
@@ -180,21 +168,23 @@ const MissingTable = ({
                         align: 'right',
                         headerClassName: ACTION,
                         className: ACTION,
-                        // Deleting it before its VM is imported would leave
-                        // nothing that says whose the VM is.
                         cell: server =>
-                            canManage &&
-                            (server.guestLocation ? (
-                                <ImportLink {...server.guestLocation} />
-                            ) : (
-                                <Button
-                                    size={'sm'}
-                                    variant={'destructiveOutline'}
-                                    onClick={() => void askToDelete(server)}
-                                >
-                                    <Trans>Delete</Trans>
-                                </Button>
-                            )),
+                            canManage && (
+                                <span className={'inline-flex gap-2'}>
+                                    {server.guestLocations.length > 0 && (
+                                        <ImportGuestLink
+                                            guests={server.guestLocations}
+                                        />
+                                    )}
+                                    <Button
+                                        size={'sm'}
+                                        variant={'destructiveOutline'}
+                                        onClick={() => void askToDelete(server)}
+                                    >
+                                        <Trans>Delete</Trans>
+                                    </Button>
+                                </span>
+                            ),
                     },
                 ]}
             />
@@ -259,7 +249,8 @@ const UnmanagedTable = ({
                         align: 'right',
                         headerClassName: ACTION,
                         className: ACTION,
-                        cell: guest => canManage && <ImportLink {...guest} />,
+                        cell: guest =>
+                            canManage && <ImportGuestLink guests={[guest]} />,
                     },
                 ]}
             />
@@ -327,8 +318,10 @@ const ChangingTable = ({ servers }: { servers: ComparedServer[] }) => {
                         className: ACTION,
                         cell: server =>
                             canManage &&
-                            (server.guestLocation ? (
-                                <ImportLink {...server.guestLocation} />
+                            (server.guestLocations.length > 0 ? (
+                                <ImportGuestLink
+                                    guests={server.guestLocations}
+                                />
                             ) : (
                                 server.change === 'stop' && (
                                     <Button

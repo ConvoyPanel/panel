@@ -104,7 +104,7 @@ class NodeComparisonService
             ->get();
         $locations = $this->lostGuests->locate($servers);
 
-        return $servers->map(fn (Server $server) => $this->describe($server, location: $locations->get($server->id)))->all();
+        return $servers->map(fn (Server $server) => $this->describe($server, locations: $locations->get($server->id, [])))->all();
     }
 
     /**
@@ -158,7 +158,7 @@ class NodeComparisonService
             $this->lostGuests->isPastUndoing($server)
                 ? NodeChangeKind::FINISH_MIGRATION
                 : NodeChangeKind::UNDO_MIGRATION,
-            $locations->get($server->id),
+            $locations->get($server->id, []),
         ));
 
         $restoring = Deployment::query()
@@ -173,7 +173,8 @@ class NodeComparisonService
         return $suspended->concat($migrating)->concat($restoring)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
     }
 
-    private function describe(Server $server, ?NodeChangeKind $change = null, ?GuestLocationData $location = null): ComparedServerData
+    /** @param  list<GuestLocationData>  $locations */
+    private function describe(Server $server, ?NodeChangeKind $change = null, array $locations = []): ComparedServerData
     {
         return new ComparedServerData(
             id: $server->id,
@@ -185,7 +186,7 @@ class NodeComparisonService
             vmid: $server->vmid,
             isReplaced: $server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH,
             change: $change,
-            guestLocation: $location,
+            guestLocations: $locations,
         );
     }
 

@@ -330,10 +330,12 @@ test.describe('as an admin', () => {
         await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
 
-    test('a missing VM that is on another node is imported, not replaced', async ({
+    test('a missing VM can be imported from another node, restored or deleted', async ({
         page,
     }) => {
-        let isFound = true
+        const found = { nodeId: 2, nodeName: 'us-west', vmid: 162 }
+        const copy = { nodeId: 3, nodeName: 'us-east-2', vmid: 9001 }
+        let guestLocations: object[] = [{ ...found, state: 'running' }]
         await openServer(page, () => ({
             isNodeUnreachable: false,
             isGuestMissing: true,
@@ -341,30 +343,49 @@ test.describe('as an admin', () => {
             flagProperties: { vmid: 161, node: 'us-east' },
             vmid: 161,
             node: { id: 1, displayName: 'us-east' },
-            guestLocation: isFound
-                ? { nodeId: 2, nodeName: 'us-west', vmid: 162 }
-                : null,
+            guestLocations,
         }))
 
         const notice = page.getByRole('alert').filter({ hasText: 'VM' })
-        await expect(notice).toContainText(
-            /This server's VM is on .*us-west.*, VMID 162/
-        )
-        await expect(
-            notice.getByRole('link', { name: 'Import' })
-        ).toHaveAttribute('href', /guest=2(:|%3A)162/)
-        await expect(
-            notice.getByRole('link', { name: 'Restore a backup' })
-        ).toHaveCount(0)
-        await expect(notice.getByRole('button')).toHaveCount(0)
+        const importLink = notice.getByRole('link', { name: 'Import' })
+        const expectOtherWays = async () => {
+            await expect(notice).toContainText("This server's VM is gone")
+            await expect(
+                notice.getByRole('link', { name: 'Restore a backup' })
+            ).toBeVisible()
+            await expect(
+                notice.getByRole('button', { name: 'Delete server' })
+            ).toBeVisible()
+        }
 
-        isFound = false
+        await expect(notice).toContainText(
+            /VM 162 on .*us-west.* \(running\) has this server's UUID\. Check that it's the current one/
+        )
+        await expect(notice).toContainText(
+            'Deleting this server deletes its backups too.'
+        )
+        await expect(importLink).toHaveAttribute('href', /guest=2(:|%3A)162/)
+        await expectOtherWays()
+
+        // One of them is a backup that somebody restored by hand.
+        guestLocations = [
+            { ...found, state: 'running' },
+            { ...copy, state: 'stopped' },
+        ]
         await page.reload()
 
-        await expect(notice).toContainText("This server's VM is gone")
-        await expect(
-            notice.getByRole('link', { name: 'Restore a backup' })
-        ).toBeVisible()
+        await expect(notice).toContainText(
+            /VM 162 on .*us-west.* \(running\) and VM 9001 on .*us-east-2.* \(stopped\) have this server's UUID\. Check which one is current/
+        )
+        await expect(importLink).toHaveAttribute('href', /import$/)
+        await expectOtherWays()
+
+        guestLocations = []
+        await page.reload()
+
+        await expectOtherWays()
+        await expect(importLink).toHaveCount(0)
+        await expect(notice).not.toContainText('UUID')
         await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
 

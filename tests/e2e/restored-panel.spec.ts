@@ -43,7 +43,7 @@ const pretendRestored = async (page: Page) => {
                             vmid: 104,
                             isReplaced: false,
                             change: null,
-                            guestLocation: null,
+                            guestLocations: [],
                         },
                         {
                             id: 5,
@@ -55,11 +55,14 @@ const pretendRestored = async (page: Page) => {
                             vmid: 105,
                             isReplaced: true,
                             change: null,
-                            guestLocation: {
-                                nodeId: 3,
-                                nodeName: 'pve-03',
-                                vmid: 205,
-                            },
+                            guestLocations: [
+                                {
+                                    nodeId: 3,
+                                    nodeName: 'pve-03',
+                                    vmid: 205,
+                                    state: 'running',
+                                },
+                            ],
                         },
                     ],
                     unmanaged: [
@@ -78,14 +81,17 @@ const pretendRestored = async (page: Page) => {
                             id: 4,
                             name: 'interrupted',
                             change: 'undo_migration',
-                            guestLocation: {
-                                nodeId: 3,
-                                nodeName: 'pve-03',
-                                vmid: 114,
-                            },
+                            guestLocations: [
+                                {
+                                    nodeId: 3,
+                                    nodeName: 'pve-03',
+                                    vmid: 114,
+                                    state: 'running',
+                                },
+                            ],
                         },
                     ].map(server => ({
-                        guestLocation: null,
+                        guestLocations: [],
                         ...server,
                         uuid: server.name,
                         ownerName: 'Ada',
@@ -140,24 +146,26 @@ test.describe('as an admin', () => {
             'Its restore is finished'
         )
 
-        // Convoy knows where the VMs of these two are.
-        for (const [row, place, guest] of [
+        // VMs with the UUIDs of these two are on another node.
+        for (const [row, place, guest, buttons] of [
             [
                 missing.getByRole('row', { name: /moved/ }),
-                /Its VM is on .*pve-03.*, VMID 205/,
+                /VM 205 on .*pve-03.* \(running\) has its UUID/,
                 /guest=3(:|%3A)205/,
+                ['Delete'],
             ],
             [
                 changing.getByRole('row', { name: /interrupted/ }),
-                /Its VM is on .*pve-03.*, VMID 114/,
+                /VM 114 on .*pve-03.* \(running\) has its UUID/,
                 /guest=3(:|%3A)114/,
+                [],
             ],
         ] as const) {
             await expect(row).toContainText(place)
             await expect(
                 row.getByRole('link', { name: 'Import' })
             ).toHaveAttribute('href', guest)
-            await expect(row.getByRole('button')).toHaveCount(0)
+            await expect(row.getByRole('button')).toHaveText(buttons)
         }
 
         await page.getByRole('button', { name: 'Continue' }).click()

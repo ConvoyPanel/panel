@@ -135,8 +135,10 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
 - **A server whose VM is gone from its node says so.** It's flagged with its VMID and node, with links to restore a
   backup or delete the server, and the customer sees that it's unavailable. Its state, power actions and console are
   refused with `guest_missing`. The node's page also counts the VMs that aren't in Convoy, with a link to import them.
-  If the VM is on another node, as after restoring a panel backup from before a migration, the server's page and Compare
-  servers say where, and link to its import instead. In the API: `guest_location` on `GET /servers/{server}`.
+  When there's a VM with the server's UUID on another node or with another VMID, the server's page and Compare servers
+  say where it is and whether it runs, and link to its import too. After restoring a panel backup from before a
+  migration, that's the server's VM. It can also be an old copy, so check it first. The import takes over the old
+  server's addresses. In the API: `guest_locations` on `GET /servers/{server}`.
 - **Stop new servers and Move servers on a node's page.** The node list and Migrate mark a node that takes no new
   servers. In the API: `PATCH /nodes/{node}` with `is_accepting_servers`, which changes only the fields you send.
 - **A notice when a cluster has no quorum.** Start, Restart and Rebuild are refused with `node_without_quorum`, and so

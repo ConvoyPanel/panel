@@ -44,7 +44,7 @@ const ContinueButton = ({ pause, onContinued }: Props) => {
         const open =
             (comparison?.missing.length ?? 0) +
             (comparison?.unmanaged.length ?? 0) +
-            (comparison?.changing.filter(server => server.guestLocation)
+            (comparison?.changing.filter(server => server.guestLocations.length)
                 .length ?? 0)
 
         const confirmed = await confirm({

@@ -263,7 +263,7 @@ test('the import says which server to delete after it', async ({ page }) => {
 
     await expect(
         page.getByText(
-            /^This is the VM of .*shop.*, which Convoy has on .*us-east.*, VMID 160\. After the import, delete that server/
+            /^This VM has the UUID of .*shop.*, which Convoy has on .*us-east.*, VMID 160\. Check that it's the current VM/
         )
     ).toBeVisible()
     await expect(page.getByText('10.60.0.0/24')).toBeVisible()

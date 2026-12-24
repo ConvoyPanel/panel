@@ -223,7 +223,7 @@ final class ReferenceCatalog
         'ServerData.power_state' => 'As of the last check, at most a minute ago. Null when Convoy can\'t tell, as when the node doesn\'t answer, or `is_guest_missing` or `is_guest_unrecognized` is true.',
         'ServerData.is_node_unreachable' => 'Whether the server\'s node failed its last check. Power, the console and the firewall don\'t work until it answers again.',
         'ServerData.is_guest_missing' => 'Whether the node doesn\'t have the server\'s virtual machine. Nothing works, and `/state` is refused, until it\'s restored.',
-        'ServerData.guest_location' => 'Where the server\'s virtual machine is, when it isn\'t where Convoy has the server. Null when Convoy doesn\'t find it. Import it and delete this server with `no_purge`, instead of restoring a backup.',
+        'ServerData.guest_locations' => 'The virtual machines with the server\'s UUID on your nodes, while its own node doesn\'t have it. Each can also be an old copy, so check that one is current before you import it and delete this server with `no_purge`.',
         'ServerData.is_guest_unrecognized' => 'Whether the virtual machine with the server\'s VMID may be another one\'s. Nothing works, and `/state` is refused, until an administrator has settled it.',
         'ServerData.limits' => 'What the server may use.',
         'ServerLimitsData.cpu' => 'Cores.',

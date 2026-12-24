@@ -62,25 +62,34 @@ function beginMove(array $transfer = []): void
     ]);
 }
 
-it("says where a missing server's VM is", function () {
-    $location = ['node_id' => $this->west->id, 'node_name' => 'us-west', 'vmid' => 161];
+it("lists the VMs with a missing server's UUID", function () {
+    $location = ['node_id' => $this->west->id, 'node_name' => 'us-west', 'vmid' => 161, 'state' => 'running'];
     $path = "/api/admin/servers/{$this->server->uuid}";
     $this->actingAs(admin());
     pollWest($this->uuid);
 
     // Another VM with the UUID, such as one restored from a backup of it, says nothing yet.
-    $this->getJson($path)->assertOk()->assertJsonPath('data.guest_location', null);
+    $this->getJson($path)->assertOk()->assertJsonPath('data.guest_locations', []);
 
     $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, []);
+    app(GuestStateCache::class)->put($this->west, [161 => 'running']);
 
-    $this->getJson($path)->assertJsonPath('data.guest_location', $location);
+    $this->getJson($path)->assertJsonPath('data.guest_locations', [$location]);
     $this->getJson('/api/admin/node-changes/comparison')
         ->assertJsonPath('data.missing.0.name', 'shop')
-        ->assertJsonPath('data.missing.0.guest_location', $location);
+        ->assertJsonPath('data.missing.0.guest_locations', [$location]);
 
+    // An old backup of it that was restored by hand. Nothing says which of the two is current.
+    UnmanagedGuest::query()->create(['node_id' => $this->east->id, 'vmid' => 9001, 'name' => 'shop', 'addresses' => [], 'smbios_uuid' => $this->uuid]);
+    $copy = ['node_id' => $this->east->id, 'node_name' => $this->east->display_name, 'vmid' => 9001, 'state' => null];
+
+    $this->getJson($path)->assertJsonPath('data.guest_locations', [$location, $copy]);
+    $this->getJson('/api/admin/node-changes/comparison')->assertJsonPath('data.missing.0.guest_locations', [$location, $copy]);
+
+    UnmanagedGuest::query()->where('vmid', 9001)->delete();
     pollWest(null);
 
-    $this->getJson($path)->assertJsonPath('data.guest_location', null);
+    $this->getJson($path)->assertJsonPath('data.guest_locations', []);
 });
 
 it('goes by the UUID only', function () {
@@ -88,12 +97,12 @@ it('goes by the UUID only', function () {
     $this->actingAs(admin());
     pollWest(Str::uuid()->toString());
 
-    $this->getJson("/api/admin/servers/{$this->server->uuid}")->assertJsonPath('data.guest_location', null);
+    $this->getJson("/api/admin/servers/{$this->server->uuid}")->assertJsonPath('data.guest_locations', []);
 
     $this->server->update(['smbios_uuid' => null]);
     UnmanagedGuest::query()->update(['smbios_uuid' => null]);
 
-    $this->getJson("/api/admin/servers/{$this->server->uuid}")->assertJsonPath('data.guest_location', null);
+    $this->getJson("/api/admin/servers/{$this->server->uuid}")->assertJsonPath('data.guest_locations', []);
 });
 
 it("doesn't tell the customer", function () {
@@ -104,7 +113,7 @@ it("doesn't tell the customer", function () {
         ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.is_guest_missing', true)
-        ->assertJsonMissingPath('data.guest_location');
+        ->assertJsonMissingPath('data.guest_locations');
 });
 
 it('finds the copy that an interrupted move left while changes are paused', function (array $transfer, array $onEast, ?int $foundOn) {
@@ -116,7 +125,7 @@ it('finds the copy that an interrupted move left while changes are paused', func
     $data = $this->actingAs(admin())->getJson('/api/admin/node-changes/comparison')->assertOk()->json('data');
 
     expect($data['changing'])->toHaveCount(1)
-        ->and($data['changing'][0]['guest_location']['vmid'] ?? null)->toBe($foundOn)
+        ->and($data['changing'][0]['guest_locations'][0]['vmid'] ?? null)->toBe($foundOn)
         // A copy that may be half made isn't one to import.
         ->and($data['unmanaged'])->toBe([]);
 })->with([
@@ -136,7 +145,7 @@ it('leaves a server alone whose failed move only has to go on', function () {
 
     $this->actingAs(admin())
         ->getJson("/api/admin/servers/{$this->server->uuid}")
-        ->assertJsonPath('data.guest_location', null);
+        ->assertJsonPath('data.guest_locations', []);
 });
 
 it("doesn't keep the VMID of a failed move that can't go on", function (array $transfer, bool $isKept) {

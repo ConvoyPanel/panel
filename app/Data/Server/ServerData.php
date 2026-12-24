@@ -175,10 +175,12 @@ class ServerData extends Data
          */
         public Optional|string|null $waitsToMoveTo = new Optional,
         /**
-         * Where the VM with its UUID is, while its own node doesn't have it. Staff only, and only on
-         * a single server.
+         * The VMs with its UUID, while its own node doesn't have it. Staff only, and only on a
+         * single server.
+         *
+         * @var list<GuestLocationData>
          */
-        public Optional|GuestLocationData|null $guestLocation = new Optional,
+        public Optional|array $guestLocations = new Optional,
         /** The addresses and ports moves replaced. Null once dismissed. */
         public ?ServerAddressChangeData $addressChange = null,
         /**
