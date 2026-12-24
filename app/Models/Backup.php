@@ -214,6 +214,17 @@ class Backup extends Model
             && ($disk->created_at === null || $disk->created_at->greaterThanOrEqualTo($this->created_at)));
     }
 
+    /**
+     * Whether an archive of it may be on its storage. Of a failed one, that is when the panel never
+     * learned how its task ended, or couldn't find what it had written.
+     */
+    public function mayHaveArchive(): bool
+    {
+        return $this->error_code === null
+            || $this->file_name !== null
+            || ($this->task_upid !== null && in_array($this->error_code, [BackupErrorCode::TIMEOUT, BackupErrorCode::ARCHIVE_MISSING], true));
+    }
+
     /** What it counts toward the server's storage limit. Its full size, unless less is known. */
     public function countedSize(): int
     {

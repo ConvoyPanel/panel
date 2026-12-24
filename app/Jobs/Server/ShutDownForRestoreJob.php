@@ -12,6 +12,7 @@ use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Servers\Power\ServerShutdown;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Client\ConnectionException;
@@ -25,7 +26,7 @@ use Throwable;
  * Waits for a server that shuts down for a restore, and then starts the restore. Nothing is
  * restored if the server is still running after the five minutes a shutdown gets.
  */
-class ShutDownForRestoreJob implements ShouldQueue
+class ShutDownForRestoreJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -38,10 +39,18 @@ class ShutDownForRestoreJob implements ShouldQueue
 
     public int $timeout = 120;
 
+    /** As long as it may run. */
+    public int $uniqueFor = ProxmoxPowerClient::SHUTDOWN_TIMEOUT + 600;
+
     public function __construct(
         #[WithoutRelations]
         public DeploymentStep $step,
     ) {}
+
+    public function uniqueId(): string
+    {
+        return (string) $this->step->id;
+    }
 
     public function retryUntil(): CarbonImmutable
     {
@@ -61,10 +70,15 @@ class ShutDownForRestoreJob implements ShouldQueue
     {
         $deployment = $this->step->deployment;
 
-        // Given up on since, or the restore has started and only this job's end was lost.
-        if ($deployment->status->isTerminal()
-            || $deployment->server->lifecycle !== ServerLifecycle::RESTORING_BACKUP
-            || $deployment->steps()->where('name', 'restore-backup')->whereNotNull('task_upid')->exists()) {
+        // Given up on since.
+        if ($deployment->status->isTerminal() || $deployment->server->lifecycle !== ServerLifecycle::RESTORING_BACKUP) {
+            return;
+        }
+
+        // Proxmox has been asked for the restore, and only this job's end was lost.
+        if ($restore->isRequested($deployment)) {
+            $restore->follow($deployment);
+
             return;
         }
 
@@ -103,9 +117,18 @@ class ShutDownForRestoreJob implements ShouldQueue
     public function failed(?Throwable $exception): void
     {
         $deployment = $this->step->deployment;
+        $restore = app(RestoreFromBackupService::class);
 
-        if (! $deployment->status->isTerminal()) {
-            app(RestoreFromBackupService::class)->abandon($deployment, $exception);
+        if ($deployment->status->isTerminal()) {
+            return;
         }
+
+        if ($restore->isRequested($deployment)) {
+            $restore->follow($deployment);
+
+            return;
+        }
+
+        $restore->abandon($deployment, $exception);
     }
 }

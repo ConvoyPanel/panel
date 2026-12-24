@@ -282,6 +282,19 @@ describe('deleting one that still runs', function () {
         expect($batch->added)->toBe([]);
     });
 
+    it('leaves out one that failed, unless it may have an archive', function (array $attributes, bool $isPurged) {
+        $this->backup->update(['file_name' => null, 'completed_at' => now(), ...$attributes]);
+
+        [$purge, $batch] = (new BatchPurgeServerBackupsJob($this->server))->withFakeBatch();
+        $purge->handle();
+
+        expect($batch->added)->toHaveCount($isPurged ? 1 : 0);
+    })->with([
+        'failed' => [['error_code' => 'other', 'task_upid' => 'UPID:backup'], false],
+        'never started' => [['error_code' => 'timeout'], false],
+        'nobody saw it end' => [['error_code' => 'timeout', 'task_upid' => 'UPID:backup'], true],
+    ]);
+
     it('deletes the archive when it finished before it could be stopped', function () {
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], overrides: ['*/tasks?*' => Http::response(['data' => []])]);
         $this->backup->update(['file_name' => SNAPSHOT, 'completed_at' => now()]);

@@ -197,6 +197,7 @@ it('skips the scheduled commands that change nodes, and runs the ones that look'
         'maintenance:prune-deployments',
         'maintenance:undo-lost-migrations',
         'maintenance:resume-lost-backups',
+        'maintenance:resume-lost-restores',
         'maintenance:prune-backups',
         'backups:run-schedules',
         'nodes:catch-up',

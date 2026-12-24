@@ -5,6 +5,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\MonitorBackupJob;
 use App\Models\Backup;
 use Illuminate\Bus\UniqueLock;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -176,6 +177,75 @@ it('follows a backup again once its job is gone, and only then', function () {
     $loseLock();
     $this->artisan('maintenance:resume-lost-backups');
     Queue::assertPushedTimes(MonitorBackupJob::class, 2);
+});
+
+describe('one that takes very long', function () {
+    beforeEach(function () {
+        $this->backup->forceFill(['task_upid' => 'dummy-upid', 'created_at' => now()->subHours(7)])->save();
+        $this->prune = fn () => $this->artisan('maintenance:prune-backups', ['--prune-age' => 360])->assertSuccessful();
+    });
+
+    it('is left alone while Proxmox is still at it', function () {
+        $this->backup->forceFill(['created_at' => now()->subHours(40)])->save();
+        fakeBackupTask('running', []);
+
+        ($this->prune)();
+
+        expect($this->backup->fresh()->completed_at)->toBeNull();
+    });
+
+    it('is marked as failed when Proxmox knows nothing of it', function (?string $upid) {
+        $this->backup->update(['task_upid' => $upid]);
+        fakeProxmox(['*/tasks/*/status' => Http::response(['data' => null, 'message' => 'unable to parse worker upid'], 400)]);
+
+        ($this->prune)();
+
+        expect($this->backup->fresh())
+            ->error_code->toBe(BackupErrorCode::TIMEOUT)
+            ->completed_at->not->toBeNull();
+    })->with(['a task that is gone' => 'dummy-upid', 'no task' => null]);
+
+    it('gets a day when the node does not answer', function (int $hours, bool $isFailed) {
+        $this->backup->forceFill(['created_at' => now()->subHours($hours)])->save();
+        // The second one on the node isn't asked about.
+        Backup::factory()->for($this->backup->server)->create(['storage_id' => $this->backup->storage_id, 'completed_at' => null])
+            ->forceFill(['task_upid' => 'dummy-upid', 'created_at' => $this->backup->created_at])->save();
+        $asked = 0;
+        Http::fake(function () use (&$asked) {
+            $asked++;
+
+            throw new ConnectionException('Connection refused');
+        });
+
+        ($this->prune)();
+
+        expect(Backup::query()->failed()->count())->toBe($isFailed ? 2 : 0)->and($asked)->toBe(1);
+    })->with(['seven hours' => [7, false], 'more than a day' => [25, true]]);
+
+    it('can be used once it has succeeded, though it was marked as failed', function () {
+        $this->backup->update(['error_code' => BackupErrorCode::TIMEOUT, 'error_message' => 'Backup did not complete in time.', 'completed_at' => now()]);
+        fakeBackupTask('stopped', ["INFO: creating vzdump archive '/mnt/dump/".FILE_ARCHIVE."'"], archives: [archive(FILE_ARCHIVE)]);
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh())
+            ->error_code->toBeNull()
+            ->error_message->toBeNull()
+            ->file_name->toBe(FILE_ARCHIVE)
+            ->and(Backup::query()->successful()->count())->toBe(1);
+    });
+
+    it('is put right when that happened on an older version', function () {
+        $late = ['error_code' => BackupErrorCode::TIMEOUT, 'error_message' => 'Backup did not complete in time and was marked as failed.', 'completed_at' => now()];
+        $this->backup->update([...$late, 'file_name' => FILE_ARCHIVE, 'size' => 1234]);
+        $lost = Backup::factory()->for($this->backup->server)->create([...$late, 'storage_id' => $this->backup->storage_id, 'file_name' => null, 'size' => 0]);
+
+        (require database_path('migrations/2026_12_24_300010_put_late_backups_right.php'))->up();
+
+        expect($this->backup->fresh()->error_code)->toBeNull()
+            ->and($this->backup->fresh()->error_message)->toBeNull()
+            ->and($lost->fresh()->error_code)->toBe(BackupErrorCode::TIMEOUT);
+    });
 });
 
 describe('the archive', function () {

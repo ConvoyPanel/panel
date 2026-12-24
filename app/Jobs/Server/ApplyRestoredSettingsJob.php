@@ -14,6 +14,7 @@ use App\Services\Backups\RestoredGuestService;
 use App\Support\Backups\RestorePlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Client\ConnectionException;
@@ -33,13 +34,16 @@ use Throwable;
  * restore has failed, though the backup's data is on the server. It is flagged and can't be
  * started, because the guest still has the backup's network settings.
  */
-class ApplyRestoredSettingsJob implements ShouldQueue
+class ApplyRestoredSettingsJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $timeout = 150;
 
     public int $maxExceptions = 7;
+
+    /** As long as it may run. */
+    public int $uniqueFor = 3600;
 
     /** @var list<int> */
     public array $backoff = [10, 30, 60, 120, 240, 300];
@@ -48,6 +52,11 @@ class ApplyRestoredSettingsJob implements ShouldQueue
         #[WithoutRelations]
         public Deployment $deployment,
     ) {}
+
+    public function uniqueId(): string
+    {
+        return (string) $this->deployment->id;
+    }
 
     public function retryUntil(): CarbonImmutable
     {

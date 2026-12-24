@@ -33,9 +33,8 @@ class BatchPurgeServerBackupsJob implements ShouldQueue
     public function handle(): void
     {
         $this->server->backups()
-            ->whereNull('error_code')
             ->chunkById(100, function (Collection $backups) {
-                $this->batch()->add($backups->map(fn (Backup $backup) => $backup->completed_at === null
+                $this->batch()->add($backups->filter->mayHaveArchive()->map(fn (Backup $backup) => $backup->completed_at === null
                     ? new StopRunningBackupJob($backup)
                     : new DeleteBackupJob($backup)));
             }, column: 'id');

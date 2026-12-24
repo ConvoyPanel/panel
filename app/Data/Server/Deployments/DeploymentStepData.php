@@ -62,7 +62,7 @@ class DeploymentStepData extends Data
                 ? CarbonImmutable::parse($step->completed_at)
                 : null,
             errorCode: $cause,
-            errorReason: $cause === null ? null : FailureReason::sentence($cause, $step->name, hasStarted: $step->task_upid !== null),
+            errorReason: $cause === null ? null : FailureReason::sentence($cause, $step->name, hasStarted: $step->task_upid !== null || isset($step->deployment->context['restore_requested_at'])),
             errorMessage: self::viewerIsStaff() ? $message : null,
             wait: StepWaitData::fromStep($step, self::viewerIsStaff()),
         );

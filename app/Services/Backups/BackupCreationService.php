@@ -32,13 +32,15 @@ class BackupCreationService
         bool $throttle = true,
         // Extra columns for the row, such as which schedule took it.
         array $attributes = [],
+        // The one that goes once this one has succeeded, which doesn't count toward the limits.
+        ?Backup $replacing = null,
     ): ?Backup {
         // The server's row is locked while the limits are checked and the backup is recorded.
         // Requests sent at once would otherwise all count the same backups.
-        return $this->connection->transaction(function () use ($server, $name, $mode, $compressionType, $isLocked, $throttle, $attributes) {
+        return $this->connection->transaction(function () use ($server, $name, $mode, $compressionType, $isLocked, $throttle, $attributes, $replacing) {
             $limits = Server::query()->lockForUpdate()->findOrFail($server->id);
 
-            $this->assertAllowed($limits, $throttle);
+            $this->assertAllowed($limits, $throttle, $replacing);
 
             $storage = $server->backupStorage();
             if (is_null($storage)) {
@@ -70,7 +72,7 @@ class BackupCreationService
         });
     }
 
-    private function assertAllowed(Server $server, bool $throttle): void
+    private function assertAllowed(Server $server, bool $throttle, ?Backup $replacing): void
     {
         // The throttle stops a person from hammering the button. A schedule
         // firing on time is not that, and two of them sharing a minute would
@@ -93,13 +95,17 @@ class BackupCreationService
             }
         }
 
-        $successful = $server->backups()->nonFailed();
-        if ($server->backup_count_limit >= 0 && $successful->count() >= $server->backup_count_limit) {
+        // It may have been deleted or locked since, and one that is locked stays.
+        $replaced = $replacing === null ? null : $server->backups()->successful()->where('is_locked', false)->find($replacing->id);
+        $count = $server->backups()->nonFailed()->count() - ($replaced === null ? 0 : 1);
+        $size = $server->nonFailedBackupSize() - ($replaced?->sizeFreedByDeletion() ?? 0);
+
+        if ($server->backup_count_limit >= 0 && $count >= $server->backup_count_limit) {
             throw new TooManyBackupsException($server->backup_count_limit);
         }
 
         // A backup's size is only known once it is written, so the last one may go over.
-        if ($server->backup_size_limit >= 0 && $server->nonFailedBackupSize() >= $server->backup_size_limit) {
+        if ($server->backup_size_limit >= 0 && $size >= $server->backup_size_limit) {
             throw new BackupStorageFullException($server->backup_size_limit);
         }
     }
