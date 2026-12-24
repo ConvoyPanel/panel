@@ -18,7 +18,7 @@ const transitions: Record<PendingPowerAction['command'], MessageDescriptor> = {
     shutdown: msg`Shutting down`,
     kill: msg`Stopping`,
     reset: msg`Restarting`,
-    resume: msg`Starting`,
+    resume: msg`Resuming`,
     suspend: msg`Suspending`,
 }
 
@@ -33,6 +33,8 @@ export const describeLiveState = ({
             label: transitions[pendingPowerAction.command],
         }
     }
+
+    if (powerState === 'paused') return { tone: 'warning', label: msg`Paused` }
 
     return powerState === 'running'
         ? { tone: 'success', label: msg`Running` }

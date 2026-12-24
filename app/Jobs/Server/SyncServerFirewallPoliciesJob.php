@@ -9,6 +9,7 @@ use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\Server;
 use App\Services\Servers\FirewallPolicyReconciler;
 use App\Services\Servers\FirewallPolicyService;
+use App\Support\FailureReason;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -72,7 +73,7 @@ class SyncServerFirewallPoliciesJob implements ShouldBeUniqueUntilProcessing, Sh
         if ($server !== null) {
             app(FirewallPolicyReconciler::class)->serverFailed(
                 $server,
-                $exception instanceof RequestException ? "{$server->name}: {$exception->getMessage()}" : null,
+                $exception instanceof RequestException ? "{$server->name}: ".FailureReason::ofCall($exception) : null,
             );
         }
     }

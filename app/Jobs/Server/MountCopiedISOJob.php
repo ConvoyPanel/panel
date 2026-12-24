@@ -12,6 +12,7 @@ use App\Services\ISOs\ISOResidencyService;
 use App\Services\ISOs\PendingMounts;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Servers\ServerMediaService;
+use App\Support\FailureReason;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -129,7 +130,7 @@ class MountCopiedISOJob implements ShouldQueue
         app(PendingMounts::class)->fail(
             $this->server,
             $this->iso,
-            $e?->getMessage() ?? __('The download never finished.'),
+            ($e === null ? null : FailureReason::ofCall($e)) ?? __('The download never finished.'),
         );
     }
 }

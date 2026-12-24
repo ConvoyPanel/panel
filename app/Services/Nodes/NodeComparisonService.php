@@ -145,7 +145,7 @@ class NodeComparisonService
             ->filter(fn (Server $server) => $server->hasGuest()
                 && $server->flag_reason !== ServerFlagReason::GUEST_MISSING
                 && ! $server->placementInDoubt()
-                && ($this->guestStates->forNodeId($server->node_id)[$server->vmid] ?? null) === PowerState::RUNNING->value)
+                && PowerState::tryFrom($this->guestStates->forNodeId($server->node_id)[$server->vmid] ?? '')?->isOn())
             ->map(fn (Server $server) => $this->describe($server, NodeChangeKind::STOP));
 
         $migrating = Server::query()

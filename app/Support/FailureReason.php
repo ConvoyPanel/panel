@@ -4,7 +4,9 @@ namespace App\Support;
 
 use App\Enums\Server\FailureCause;
 use App\Exceptions\Proxmox\RequestException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Turns a failure message from Proxmox, Anchor or a job into one that can be
@@ -39,6 +41,18 @@ final class FailureReason
         $message = trim((string) preg_replace('/\s+/u', ' ', $message));
 
         return $message === '' ? null : Str::limit($message, self::MAX_LENGTH - 1, '…');
+    }
+
+    /**
+     * Why a call to a node failed. A node that didn't answer is said to be that: the address and the
+     * error are for the log and the node's own page.
+     */
+    public static function ofCall(Throwable $exception): ?string
+    {
+        return $exception instanceof ConnectionException
+            || ($exception instanceof RequestException && $exception->isUnanswered())
+                ? __("Convoy couldn't reach the node.")
+                : self::clean($exception->getMessage());
     }
 
     /**

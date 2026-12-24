@@ -3,7 +3,7 @@ import { allowsPower } from '@/features/servers/lifecycle.ts'
 import { isWaitingCommand } from '@/features/servers/power-state.ts'
 import { listServerNames } from '@/features/servers/server-names.ts'
 import {
-    type PowerAction,
+    type PowerAction as ServerPowerAction,
     type ServerStateData,
     serverStateQueries,
 } from '@/features/servers/state/api'
@@ -32,6 +32,8 @@ import { toast } from '@/components/ui/Toast'
 
 const sendPowerCommandRoute =
     ServerController.sendPowerCommand['/api/admin/servers/{server}/power']
+
+type PowerAction = Exclude<ServerPowerAction, 'resume'>
 
 const labels: Record<PowerAction, MessageDescriptor> = {
     start: msg`Start`,

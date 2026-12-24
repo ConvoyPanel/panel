@@ -108,6 +108,22 @@ it('says a server is off while a backup holds it paused', function () {
         ->assertJsonMissingPath('data.is_held_paused');
 });
 
+it('says that a server is paused', function (string $qemuStatus) {
+    [$owner, $_, $server] = createServerModel();
+    Http::fake(['*/status/current' => Http::response(['data' => serverStateFixture(['qmpstatus' => $qemuStatus])])]);
+
+    $this->actingAs($owner)
+        ->getJson("/api/client/v1/servers/{$server->uuid}/state")
+        ->assertOk()
+        ->assertJsonPath('data.power_state', 'paused')
+        ->assertJsonMissingPath('data.is_locked');
+    $this->getJson("/api/client/v1/servers/{$server->uuid}")->assertJsonPath('data.power_state', 'paused');
+})->with([
+    'by a command' => 'paused',
+    'because its storage is full' => 'io-error',
+    'by its operating system' => 'suspended',
+]);
+
 it('returns the guest disk and network counters with the live state', function () {
     [$owner, $_, $server] = createServerModel();
 

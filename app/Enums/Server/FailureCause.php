@@ -46,7 +46,7 @@ enum FailureCause: string
      */
     private const PATTERNS = [
         '/belongs to another guest|allow-identity-mismatch/i' => self::IdentityMismatch,
-        "/qemu-server\\\\?\/\d+\.conf' does not exist|\bVM \d+ does not exist|no such VM/i" => self::GuestMissing,
+        "/qemu-server\\\\?\/\d+\.conf' does not exist|unable to find configuration file for VM|\bVM \d+ does not exist|no such VM/i" => self::GuestMissing,
         "/(volume|storage) '[^']*' does not exist/i" => self::VolumeMissing,
         '/no space left|not enough (free )?space|insufficient free space|quota exceeded|storage is full/i' => self::StorageFull,
         // Ahead of the unreachable node: here it was the image's server that refused or timed out.

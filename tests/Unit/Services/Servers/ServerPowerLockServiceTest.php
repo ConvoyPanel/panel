@@ -87,6 +87,7 @@ it('releases the lock when the Proxmox command fails, so it can be retried', fun
         app(ProxmoxTaskWatcher::class),
         Mockery::mock(GuestIdentityService::class)->shouldIgnoreMissing(),
         Mockery::mock(NodeQuorumService::class)->shouldIgnoreMissing(),
+        Mockery::mock(ProxmoxServerClient::class),
     );
 
     expect(fn () => $action->handle($this->server, PowerCommand::START))

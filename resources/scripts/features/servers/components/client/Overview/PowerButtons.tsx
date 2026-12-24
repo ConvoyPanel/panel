@@ -10,11 +10,17 @@ import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import { NoticeDot } from '@/components/ui/Notice'
 
 /** `reset` is Force restart, and is only offered while a restart waits. */
-export type PowerAction = 'start' | 'restart' | 'shutdown' | 'kill' | 'reset'
+export type PowerAction =
+    | 'start'
+    | 'resume'
+    | 'restart'
+    | 'shutdown'
+    | 'kill'
+    | 'reset'
 
-/** The confirmation for each action, naming the server. Starting one needs none. */
+/** The confirmation for each action, naming the server. Starting or resuming one needs none. */
 export const powerConfirmation = (
-    action: Exclude<PowerAction, 'start'>,
+    action: Exclude<PowerAction, 'start' | 'resume'>,
     name: string
 ): ConfirmOptions => {
     const server = isolate(name)
@@ -52,7 +58,7 @@ export const powerConfirmation = (
 }
 
 export interface PowerButtonsProps {
-    /** `running` or `stopped`; undefined while unknown, which disables both. */
+    /** `running`, `stopped` or `paused`; undefined while unknown, which disables both. */
     powerState: string | undefined
     /** The action in flight, from the live state or a request being sent. */
     busy: string | undefined
@@ -66,9 +72,10 @@ export interface PowerButtonsProps {
 
 /**
  * Restart and Shut down while the server runs, Start in their place once it
- * has stopped, as the page's primary. The button for the action in flight says
- * so (Restart becomes Restarting) and the rest wait until it clears. Force off
- * is not here: it goes in the page's ⋯ menu as `KillMenuItem`.
+ * has stopped, or Resume while it's paused, as the page's primary. The button
+ * for the action in flight says so (Restart becomes Restarting) and the rest
+ * wait until it clears. Force off is not here: it goes in the page's ⋯ menu as
+ * `KillMenuItem`.
  *
  * From `sm` up. A phone has the same as large buttons (`PhoneActions`).
  */
@@ -80,17 +87,23 @@ const PowerButtons = ({
     onAction,
     isRestartNeeded = false,
 }: PowerButtonsProps) => {
-    if (powerState === 'stopped') {
-        return allowed('start') ? (
+    if (powerState === 'stopped' || powerState === 'paused') {
+        const action = powerState === 'paused' ? 'resume' : 'start'
+
+        return allowed(action) ? (
             <Button
                 className={'max-sm:hidden'}
                 holdWidth={false}
-                loading={busy === 'start'}
-                pendingLabel={t`Starting`}
+                loading={busy === action}
+                pendingLabel={action === 'resume' ? t`Resuming` : t`Starting`}
                 disabled={!!busy || mustStayOff}
-                onClick={() => onAction('start')}
+                onClick={() => onAction(action)}
             >
-                <Trans>Start</Trans>
+                {action === 'resume' ? (
+                    <Trans>Resume</Trans>
+                ) : (
+                    <Trans>Start</Trans>
+                )}
             </Button>
         ) : null
     }
@@ -149,7 +162,8 @@ export const KillMenuItem = ({
         <DropdownMenuItem
             variant={'destructive'}
             disabled={
-                powerState !== 'running' || (!!busy && !isWaitingCommand(busy))
+                (powerState !== 'running' && powerState !== 'paused') ||
+                (!!busy && !isWaitingCommand(busy))
             }
             onClick={() => onAction('kill')}
         >

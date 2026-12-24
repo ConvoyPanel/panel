@@ -30,6 +30,7 @@ use App\Models\User;
 use App\Services\Nodes\NodeChangePause;
 use App\Services\Servers\GuestImportService;
 use App\Services\Servers\ServerNetworkService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -151,6 +152,19 @@ it('says which node it could not ask', function () {
     expect($list->guests)->toBe([])
         ->and($list->unreachable[0]->nodeName)->toBe('pve1');
 });
+
+it('says in one sentence that a node did not answer', function (Closure $answer, string $reason) {
+    Http::fake(['*/cluster/resources' => $answer]);
+
+    expect($this->service->importable()->unreachable[0]->reason)->toBe($reason);
+})->with([
+    'no connection' => [
+        fn () => fn () => throw new ConnectionException('cURL error 28: Connection timed out after 5001 milliseconds (see https://curl.haxx.se/libcurl/c/libcurl-errors.html) for https://pve1.example.com:2115/api/v1/pve/cluster/resources'),
+        "Convoy couldn't reach the node.",
+    ],
+    'Proxmox does not answer Anchor' => [fn () => Http::response(['error' => 'no route'], 502), "Convoy couldn't reach the node."],
+    'Proxmox refuses' => [fn () => Http::response(['message' => "Permission check failed (/, Sys.Audit)\n"], 403), 'Forbidden: Permission check failed (/, Sys.Audit)'],
+]);
 
 it('mints an address in a block on the guest\'s bridge, keeping its prefix', function () {
     fakeImportReads([importGuest(101, 'pve1')]);

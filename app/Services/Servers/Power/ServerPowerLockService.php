@@ -10,7 +10,6 @@ use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
 use App\Enums\Server\FailureCause;
 use App\Enums\Server\PowerCommand;
-use App\Enums\Server\PowerState;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\FinishPowerActionJob;
@@ -421,7 +420,7 @@ class ServerPowerLockService
      */
     private function isRunningAgain(PendingPowerActionData $pending, ServerStateData $state): bool
     {
-        return $state->powerState === PowerState::RUNNING
+        return $state->powerState->isOn()
             && $state->uptime <= now()->diffInSeconds($pending->requestedAt, absolute: true) + 5;
     }
 
