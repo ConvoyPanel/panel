@@ -1,0 +1,24 @@
+# Added to every site of the panel, at the end of php-app-common.
+
+# The panel's own scripts and styles: one page load asks for dozens, and in the
+# log they pushed out the errors.
+log_skip /build/*
+
+# A file that isn't there is a 404. Without this the panel's page answered under
+# the file's name, with the year of caching that files of that kind get, and a
+# proxy or CDN kept it after an upgrade.
+@convoy-missing {
+	not path /api/* /relay/*
+	not file
+	path /build/* /manifest.json *.js *.mjs *.css *.map *.ico *.png *.jpg *.jpeg *.gif *.webp *.svg *.woff *.woff2 *.webmanifest
+}
+handle @convoy-missing {
+	header Cache-Control "no-store"
+	respond 404
+}
+
+# Where password managers send people to change their password.
+redir /.well-known/change-password /account/security 302
+
+# Alt-Svc, written at start by 42-convoy-web-server.sh.
+import /tmp/convoy-server.caddyfile
