@@ -67,10 +67,12 @@ const DrawerContent = ({
                     'translate-y-[calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)-var(--peek)*var(--nested-drawers,0)-var(--shrink)*var(--stack-height))]',
                     'after:bg-foreground/5 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:transition-opacity data-nested-drawer-open:after:opacity-100',
                     // 340ms in on the shell's easing, faster out.
-                    'ease-drawer transition-[transform,translate,scale,opacity] duration-[340ms] data-ending-style:translate-y-full data-ending-style:duration-[220ms] data-starting-style:translate-y-full',
+                    'ease-drawer transition-[transform,translate,scale,opacity] duration-[340ms] data-ending-style:duration-[220ms] motion-safe:data-ending-style:translate-y-full motion-safe:data-starting-style:translate-y-full',
                     // Follow the finger 1:1 mid-gesture.
                     'data-swiping:transition-none',
-                    'motion-reduce:transition-none',
+                    // Under reduced motion it fades where it rests, with its
+                    // scrim.
+                    'motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:data-ending-style:opacity-0 motion-reduce:data-ending-style:duration-150 motion-reduce:data-starting-style:opacity-0',
                     className
                 )}
                 {...props}
