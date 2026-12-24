@@ -2,7 +2,7 @@ import { imageLoginAccount } from '@/features/images/login-account.ts'
 import type { ImageDefinition } from '@/types/image.ts'
 import { useLingui } from '@lingui/react/macro'
 
-import { InputForm } from '@/components/ui/Forms'
+import NewPasswordForm from '@/components/ui/Password/NewPasswordForm.tsx'
 
 /**
  * The password a new install gets, naming the account it is for. Which account
@@ -10,18 +10,20 @@ import { InputForm } from '@/components/ui/Forms'
  */
 const AccountPasswordField = ({
     image,
+    confirmationName,
 }: {
     image: ImageDefinition | undefined
+    confirmationName?: string
 }) => {
     const { t } = useLingui()
     const account = image ? imageLoginAccount(image) : null
 
     return (
-        <InputForm
+        <NewPasswordForm
             name={'accountPassword'}
             label={account ? t`Password for ${account}` : t`Password`}
-            type={'password'}
-            autoComplete={'new-password'}
+            use={'server'}
+            confirmationName={confirmationName}
             description={
                 image && !account
                     ? t`For the image’s default user, such as debian or ubuntu. The image doesn’t set another account.`

@@ -1,6 +1,7 @@
 import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { preloadServer, useServer } from '@/features/servers/admin/api.ts'
+import ServerStatusDot from '@/features/servers/components/ServerStatusDot.tsx'
 import { isDeploying } from '@/features/servers/components/admin/detail/DeploymentProgressCard.tsx'
 import useTitle from '@/hooks/use-title.ts'
 import { isolate } from '@/utils/bidi.ts'
@@ -63,13 +64,14 @@ const ServerLayout = () => {
         back: { label: msg`Servers`, to: '/admin/servers' },
         context: {
             title: server?.name ?? msg`Server`,
-            subtitle: server?.hostname,
+            subtitle: server?.address ?? server?.hostname,
             icon: IconServer,
             // The OS logo of the image it was installed from, when that has one.
             mark: server?.image?.icon ? (
                 <ImageMark icon={server.image.icon} name={server.image.name} />
             ) : undefined,
             to: `/admin/servers/${serverId}`,
+            status: server && <ServerStatusDot server={server} isAdmin />,
         },
         groups: [
             {

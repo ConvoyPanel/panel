@@ -221,7 +221,10 @@ const OSSelectionForm = ({ server, initial }: OSSelectionFormProps) => {
                             initial={initial?.sshKeys}
                         />
                     )}
-                    <AccountPasswordField image={selectedImage} />
+                    <AccountPasswordField
+                        image={selectedImage}
+                        confirmationName={'accountPasswordConfirmation'}
+                    />
                     <InputForm
                         name={'accountPasswordConfirmation'}
                         label={t`Confirm password`}

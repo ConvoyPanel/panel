@@ -51,6 +51,18 @@ it('finds a server for staff by what a report names it by', function (string $te
     'email' => ['wanda@customer', ['field' => 'owner', 'value' => 'wanda@customer.test']],
 ]);
 
+it('explains a search, not the other filters', function () {
+    $this->actingAs(admin());
+
+    $filter = ['node_id' => $this->node->id, 'user_id' => $this->owner->id];
+    $list = fn (array $filter) => $this->getJson('/api/admin/servers?'.http_build_query(['filter' => $filter]))
+        ->assertOk()
+        ->json('items.0');
+
+    expect($list($filter))->not->toHaveKey('match')
+        ->and($list($filter + ['*' => 'wanda'])['match']['value'])->toBe('Wanda Maximoff');
+});
+
 it('finds a whole address, not the ones that start with it', function () {
     $this->actingAs(admin());
 

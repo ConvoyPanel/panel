@@ -20,6 +20,7 @@ import {
     FormLabel,
     FormMessage,
 } from '@/components/ui/Form'
+import { useShownField } from '@/components/ui/Form/shown-fields.ts'
 import {
     Popover,
     PopoverContent,
@@ -28,7 +29,8 @@ import {
 import { LinearProgressBar } from '@/components/ui/Progress'
 import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
 
-import { formatGib, pickNode } from './form'
+import NetworkCell from './NetworkCell'
+import { formatGib } from './form'
 import {
     NodeList,
     NodeTags,
@@ -37,6 +39,7 @@ import {
     useNodeOptions,
 } from './pickers/NodePicker'
 import { describeAddressChoice } from './steps/use-step-summary'
+import usePlacement from './use-placement'
 
 const GIB = 1024 * 1024 * 1024
 
@@ -54,14 +57,11 @@ const describeAddresses = (ipv4: unknown, ipv6: unknown) => {
  * Where the quick dialog's server lands (NewServerQuick board, "Placement"):
  * the node as a tile with its tags, then what it does to the node.
  *
- * The node is the panel's own pick until one is chosen here: the same rule
- * ServerPlacementResolver applies (reachable, room for the vCPU and memory,
- * emptiest first), worked out from the node list, and marked Auto. Picking it
- * here rather than leaving it to the request is what lets the card name the
- * node and its memory before anything is created. The storage and the bridge
- * are left to the panel, which picks them from the node's live free space,
- * so the card shows the memory meter and the address count and nothing it
- * can't know in advance.
+ * The node is the panel's own pick until one is chosen here, and marked Auto.
+ * Asking the panel for it here rather than leaving it to the request is what
+ * lets the card name the node, its memory and the network before anything is
+ * created. The storage is left to the panel, which picks it from the node's
+ * live free space.
  */
 const PlacementCard = () => {
     const { t } = useLingui()
@@ -69,7 +69,6 @@ const PlacementCard = () => {
         nodeId,
         nodeAuto,
         nodeTags,
-        cpu,
         memory,
         ipv4,
         ipv6,
@@ -80,7 +79,6 @@ const PlacementCard = () => {
             'nodeId',
             'nodeAuto',
             'nodeTags',
-            'cpu',
             'memory',
             'addressesIpv4Count',
             'addressesIpv6Count',
@@ -88,36 +86,60 @@ const PlacementCard = () => {
             'addresses',
         ],
     })
-    const { clearErrors } = useFormContext()
+    const { clearErrors, formState } = useFormContext()
     const { data, isLoading } = useNodeOptions()
     const nodes = data?.items ?? []
+    const {
+        data: placement,
+        network,
+        question,
+        isPlaceholderData,
+    } = usePlacement()
     const changeNode = useChangeNode()
     const [open, setOpen] = useState(false)
 
     useHoldDialogDismiss(open)
+    // Its message shows under the card, whether or not there's a choice.
+    useShownField('vlanTag')
 
     const adding = Math.round((Number(memory) || 0) * 1024) * 1024 * 1024
-    const autoPick = data
-        ? pickNode(nodes, Number(cpu) || 1, adding, nodeTags ?? [])
-        : null
+    const autoPick =
+        nodeAuto === false || !placement
+            ? null
+            : (nodes.find(item => item.id === placement.nodeId) ?? null)
 
     // Follow the size while the pick is the panel's: a bigger preset can move
     // the server to a node with more room.
     useEffect(() => {
-        if (!data || nodeAuto === false) return
+        if (!data || !placement || isPlaceholderData || nodeAuto === false)
+            return
 
         const next = autoPick ? String(autoPick.id) : ''
         if (next !== nodeId) {
             changeNode(autoPick, true)
             clearErrors('nodeId')
         }
-    }, [data, nodeAuto, autoPick, nodeId, changeNode, clearErrors])
+    }, [
+        data,
+        placement,
+        isPlaceholderData,
+        nodeAuto,
+        autoPick,
+        nodeId,
+        changeNode,
+        clearErrors,
+    ])
 
-    const wantedTags = ((nodeTags ?? []) as string[]).join(', ')
     const node = nodes.find(item => String(item.id) === nodeId)
     const now = node ? allocatedPercent(node) : 0
     const after = node ? allocatedPercent(node, adding) : 0
     const over = after > 100
+    // What the panel can't solve by itself, said before the form is sent.
+    const problem =
+        placement && placement.problem !== 'network_not_chosen'
+            ? placement.message
+            : null
+    const networkError = formState.errors.vlanTag?.message
 
     return (
         <FormField
@@ -167,22 +189,10 @@ const PlacementCard = () => {
                                                         'text-faint flex-1 truncate'
                                                     }
                                                 >
-                                                    {isLoading
+                                                    {nodeAuto !== false &&
+                                                    !placement
                                                         ? t`Finding a node`
-                                                        : data && wantedTags
-                                                          ? nodes.some(item =>
-                                                                nodeTags.every(
-                                                                    (
-                                                                        tag: string
-                                                                    ) =>
-                                                                        item.tags.includes(
-                                                                            tag
-                                                                        )
-                                                                )
-                                                            )
-                                                              ? t`No node tagged ${wantedTags} has room`
-                                                              : t`No node is tagged ${wantedTags}`
-                                                          : t`Select a node`}
+                                                        : t`Select a node`}
                                                 </span>
                                             )}
                                             {node && nodeAuto !== false && (
@@ -256,7 +266,7 @@ const PlacementCard = () => {
                         {node && (
                             <div
                                 className={
-                                    'border-hairline grid grid-cols-2 border-t'
+                                    'border-hairline grid grid-cols-2 border-t sm:grid-cols-[1fr_0.7fr_1.2fr]'
                                 }
                             >
                                 <div
@@ -327,10 +337,37 @@ const PlacementCard = () => {
                                             t`None`}
                                     </span>
                                 </div>
+                                {placement && (
+                                    <NetworkCell
+                                        placement={placement}
+                                        network={network}
+                                        counts={question}
+                                        className={
+                                            'border-hairline rounded-b-control col-span-2 border-t px-3 pt-2 pb-2.5 sm:col-span-1 sm:rounded-bl-none sm:border-t-0 sm:border-l'
+                                        }
+                                    />
+                                )}
                             </div>
                         )}
                     </div>
-                    <FormMessage />
+                    {problem && !formState.errors.nodeId && !networkError ? (
+                        <p
+                            role={'alert'}
+                            className={'text-hint text-danger-text'}
+                        >
+                            {problem}
+                        </p>
+                    ) : (
+                        <FormMessage />
+                    )}
+                    {networkError && (
+                        <p
+                            role={'alert'}
+                            className={'text-hint text-danger-text'}
+                        >
+                            {String(networkError)}
+                        </p>
+                    )}
                 </FormItem>
             )}
         />

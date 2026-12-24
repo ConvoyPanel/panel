@@ -6,7 +6,7 @@ import { StatusDot, type StatusTone } from '@/components/ui/Status'
 
 type State = App.Enums.Server.PowerState
 
-const labels: Record<State, MessageDescriptor> = {
+export const powerStateLabels: Record<State, MessageDescriptor> = {
     running: msg`Running`,
     stopped: msg`Stopped`,
     starting: msg`Starting`,
@@ -14,7 +14,7 @@ const labels: Record<State, MessageDescriptor> = {
     shutting_down: msg`Shutting down`,
 }
 
-const tones: Record<State, StatusTone> = {
+export const powerStateTones: Record<State, StatusTone> = {
     running: 'success',
     stopped: 'neutral',
     starting: 'warning',
@@ -36,11 +36,11 @@ const PowerStateBadge = ({ state, strong, className }: Props) => {
 
     return (
         <StatusDot
-            tone={state ? tones[state] : 'unknown'}
+            tone={state ? powerStateTones[state] : 'unknown'}
             strong={strong}
             className={className}
         >
-            {state ? i18n._(labels[state]) : t`Unknown`}
+            {state ? i18n._(powerStateLabels[state]) : t`Unknown`}
         </StatusDot>
     )
 }

@@ -58,6 +58,17 @@ const reasonFor = (node: Subject): string => {
         .title
 }
 
+/** The status as the dot alone, for a phone's top bar. */
+export const NodeStatusDot = ({ node }: { node: Pick<Node, 'status'> }) => {
+    const { i18n } = useLingui()
+
+    return (
+        <StatusDot tone={TONE[node.status]}>
+            <span className={'sr-only'}>{i18n._(LABEL[node.status])}</span>
+        </StatusDot>
+    )
+}
+
 interface Props {
     node: Subject
     /** The time under the status, for a column of a table. */

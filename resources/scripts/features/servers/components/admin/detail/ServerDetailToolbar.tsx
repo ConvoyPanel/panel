@@ -2,13 +2,18 @@ import { useServer } from '@/features/servers/admin/api.ts'
 import { useLeaveMigrationQueue } from '@/features/servers/admin/migration.ts'
 import MigrateServerModal from '@/features/servers/components/admin/detail/MigrateServerModal.tsx'
 import ServerFlagNotice from '@/features/servers/components/admin/detail/ServerFlagNotice.tsx'
-import SuspendServerDialog from '@/features/servers/components/admin/detail/SuspendServerDialog.tsx'
 import SuspendedNotice from '@/features/servers/components/admin/detail/SuspendedNotice.tsx'
+import { canMigrate } from '@/features/servers/components/admin/detail/migration-refusal.ts'
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
+import useServerSuspension, {
+    canSetSuspension,
+} from '@/features/servers/components/admin/use-server-suspension.tsx'
+import PhoneActions, {
+    phoneMenuClass,
+    powerPhoneActions,
+} from '@/features/servers/components/client/Overview/PhoneActions.tsx'
 import PowerButtons, {
     KillMenuItem,
-    PowerMenuItems,
-    phonePowerActions,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import { useAfterRestart } from '@/features/servers/components/notices/RestartButton.tsx'
 import ServerNoticeLines from '@/features/servers/components/notices/ServerNoticeLines.tsx'
@@ -23,7 +28,13 @@ import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { IconDots, IconLock, IconTrash } from '@tabler/icons-react'
+import {
+    IconArrowRight,
+    IconDots,
+    IconLock,
+    IconLockOpen,
+    IconTrash,
+} from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -49,12 +60,14 @@ interface Props {
 /**
  * The admin overview's actions, under the heading: Migrate, Restart and Shut
  * down (Start once stopped), and a ⋯ menu with Force off, Suspend and Delete.
- * What needs a look is on the left, with Unsuspend for a suspended server. On a phone Restart and Shut down are
- * in the ⋯ menu too, so the row fits.
+ * What needs a look is on the left, with Unsuspend for a suspended server. On a
+ * phone Restart, Shut down and Suspend (Unsuspend once suspended) are large
+ * buttons, and Migrate is in the ⋯ menu.
  */
 const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     const power = useSendPowerCommand(server.uuid)
-    const [isSuspending, setSuspending] = useState(false)
+    const suspension = useServerSuspension()
+    const [isMigrating, setMigrating] = useState(false)
     const { refetch } = useServer(server.id)
     useAfterRestart(server, state, refetch)
     const navigate = useNavigate()
@@ -69,37 +82,49 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
         send: action => power.mutateAsync(action),
     })
 
-    // The API refuses a suspension while the server is being deleted or its
-    // deletion failed. A failed deletion can be run again; a running one can't.
-    const deleting =
-        server.lifecycle === ServerLifecycle.Deleting ||
-        server.lifecycle === ServerLifecycle.DeletionFailed
-
+    const suspended = !!server.suspendedAt
     const powerState = unknown ? undefined : state?.powerState
     const busy =
         state?.pendingPowerAction?.command ??
         (power.isPending ? power.variables : undefined)
-    const phonePower = phonePowerActions(powerState, () => true).length > 0
-    const isRestartNeeded = server.pendingChanges.length > 0
+    const buttons = {
+        powerState,
+        busy,
+        allowed: () => true,
+        onAction,
+        isRestartNeeded: server.pendingChanges.length > 0,
+    }
+    const suspend = {
+        icon: suspended ? IconLockOpen : IconLock,
+        label: suspended ? t`Unsuspend` : t`Suspend`,
+        disabled: suspension.isPending || !canSetSuspension(server),
+        onClick: () => suspension.toggle(server),
+    }
 
     return (
         <>
             <PageToolbar
                 actions={
                     <>
-                        <MigrateServerModal server={server} />
-                        <PowerButtons
-                            powerState={powerState}
-                            busy={busy}
-                            allowed={() => true}
-                            onAction={onAction}
-                            isRestartNeeded={isRestartNeeded}
+                        <PhoneActions
+                            actions={[
+                                // A suspended server is off until it's lifted.
+                                ...(suspended
+                                    ? []
+                                    : powerPhoneActions(buttons)),
+                                { id: 'suspend', ...suspend },
+                            ]}
                         />
+                        <span className={'contents max-sm:hidden'}>
+                            <MigrateServerModal server={server} />
+                        </span>
+                        <PowerButtons {...buttons} />
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button
                                     variant={'ghost'}
                                     size={'icon'}
+                                    className={phoneMenuClass}
                                     aria-label={t`More actions`}
                                 >
                                     <IconDots />
@@ -109,32 +134,29 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                                 align={'end'}
                                 className={'w-48'}
                             >
-                                <PowerMenuItems
-                                    powerState={powerState}
-                                    busy={busy}
-                                    allowed={() => true}
-                                    onAction={onAction}
-                                    isRestartNeeded={isRestartNeeded}
-                                />
-                                {phonePower && (
-                                    <DropdownMenuSeparator
-                                        className={'sm:hidden'}
-                                    />
-                                )}
+                                <DropdownMenuItem
+                                    className={'sm:hidden'}
+                                    disabled={!canMigrate(server)}
+                                    onClick={() => setMigrating(true)}
+                                >
+                                    <IconArrowRight />
+                                    <Trans>Migrate</Trans>
+                                </DropdownMenuItem>
                                 <KillMenuItem
                                     powerState={powerState}
                                     busy={busy}
                                     onAction={onAction}
                                 />
                                 <DropdownMenuSeparator />
-                                {!server.suspendedAt && (
+                                {!suspended && (
                                     <DropdownMenuItem
+                                        className={'max-sm:hidden'}
                                         variant={'destructive'}
-                                        disabled={deleting}
-                                        onClick={() => setSuspending(true)}
+                                        disabled={suspend.disabled}
+                                        onClick={suspend.onClick}
                                     >
                                         <IconLock />
-                                        <Trans>Suspend</Trans>
+                                        {suspend.label}
                                     </DropdownMenuItem>
                                 )}
                                 <DropdownMenuItem
@@ -176,10 +198,12 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                 canForce
                 onForce={onAction}
             />
-            <SuspendServerDialog
+            {suspension.dialog}
+            {/* From the phone's menu, which unmounts before it opens. */}
+            <MigrateServerModal
                 server={server}
-                open={isSuspending}
-                onOpenChange={setSuspending}
+                open={isMigrating}
+                onOpenChange={setMigrating}
             />
             {deletion.dialog}
         </>

@@ -3,11 +3,14 @@ import {
     consoleLink,
     useConsoleLauncher,
 } from '@/features/servers/components/client/Overview/ConsolePicker.tsx'
+import PhoneActions, {
+    type PhoneAction,
+    phoneMenuClass,
+    powerPhoneActions,
+} from '@/features/servers/components/client/Overview/PhoneActions.tsx'
 import PowerButtons, {
     KillMenuItem,
     type PowerAction,
-    PowerMenuItems,
-    phonePowerActions,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import RenameServerDialog from '@/features/servers/components/client/Overview/RenameServerDialog.tsx'
 import AddressChangeNotice from '@/features/servers/components/notices/AddressChangeNotice.tsx'
@@ -20,7 +23,6 @@ import {
     useServer,
     useServerState,
 } from '@/features/servers/detail/api.ts'
-import { cn } from '@/utils'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconDots,
@@ -53,9 +55,9 @@ const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
 /**
  * The overview's actions, on the row under the heading: Open console (the
  * page's one primary, until the server is off and Start is), Restart and Shut down, and
- * a ⋯ menu with Rename, the other ways into the console and Force off. On a phone Restart
- * and Shut down are in the ⋯ menu too, so the row fits. Anything the account
- * may not do on this server is left out rather than disabled.
+ * a ⋯ menu with Rename, the other ways into the console and Force off. A phone
+ * has the first three as large buttons. Anything the account may not do on this
+ * server is left out rather than disabled.
  */
 const Toolbar = () => {
     const { t } = useLingui()
@@ -91,28 +93,35 @@ const Toolbar = () => {
     const isConsoleDown = isUnknown && !!server?.isNodeUnreachable
     const canKill = allowed('kill')
     const canRename = can('settings.rename') && !!server
-    const phonePower = phonePowerActions(powerState, allowed).length > 0
-    // Wider than a phone the menu holds only Rename, the console links and
-    // Force off.
-    const desktopMenu = canRename || canConsole || canKill
-    const powerButtons = (
-        <PowerButtons
-            powerState={powerState}
-            busy={busy}
-            allowed={allowed}
-            onAction={onAction}
-            isRestartNeeded={isRestartNeeded}
-        />
-    )
+    const hasMenu = canRename || canConsole || canKill
+    const power = { powerState, busy, allowed, onAction, isRestartNeeded }
+    const powerButtons = <PowerButtons {...power} />
+
+    const consoleAction: PhoneAction = {
+        id: 'console',
+        icon: IconTerminal2,
+        label: t`Console`,
+        primary: !isOff,
+        disabled: !server || isConsoleDown,
+        onClick: launcher.open,
+    }
+    const powerActions = powerPhoneActions(power)
+    const phoneActions = !can('console.session')
+        ? powerActions
+        : isOff
+          ? [...powerActions, consoleAction]
+          : [consoleAction, ...powerActions]
 
     return (
         <>
             <PageToolbar
                 actions={
                     <>
+                        <PhoneActions actions={phoneActions} />
                         {isOff && powerButtons}
                         {can('console.session') && (
                             <Button
+                                className={'max-sm:hidden'}
                                 variant={isOff ? 'outline' : undefined}
                                 disabled={!server || isConsoleDown}
                                 onClick={launcher.open}
@@ -122,15 +131,13 @@ const Toolbar = () => {
                             </Button>
                         )}
                         {!isOff && powerButtons}
-                        {(desktopMenu || phonePower) && (
+                        {hasMenu && (
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <Button
                                         variant={'ghost'}
                                         size={'icon'}
-                                        className={cn(
-                                            !desktopMenu && 'sm:hidden'
-                                        )}
+                                        className={phoneMenuClass}
                                         aria-label={t`More actions`}
                                     >
                                         <IconDots />
@@ -150,16 +157,8 @@ const Toolbar = () => {
                                                 <IconPencil />
                                                 <Trans>Rename…</Trans>
                                             </DropdownMenuItem>
-                                            {(canConsole ||
-                                                canKill ||
-                                                phonePower) && (
-                                                <DropdownMenuSeparator
-                                                    className={cn(
-                                                        !canConsole &&
-                                                            !canKill &&
-                                                            'sm:hidden'
-                                                    )}
-                                                />
+                                            {(canConsole || canKill) && (
+                                                <DropdownMenuSeparator />
                                             )}
                                         </>
                                     )}
@@ -200,24 +199,8 @@ const Toolbar = () => {
                                             </DropdownMenuItem>
                                         </>
                                     )}
-                                    {canConsole && phonePower && (
-                                        <DropdownMenuSeparator
-                                            className={'sm:hidden'}
-                                        />
-                                    )}
-                                    <PowerMenuItems
-                                        powerState={powerState}
-                                        busy={busy}
-                                        allowed={allowed}
-                                        onAction={onAction}
-                                        isRestartNeeded={isRestartNeeded}
-                                    />
-                                    {canKill && (canConsole || phonePower) && (
-                                        <DropdownMenuSeparator
-                                            className={cn(
-                                                !canConsole && 'sm:hidden'
-                                            )}
-                                        />
+                                    {canKill && canConsole && (
+                                        <DropdownMenuSeparator />
                                     )}
                                     {canKill && (
                                         <KillMenuItem

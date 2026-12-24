@@ -1,4 +1,5 @@
 import { PaginatedResult } from '@/utils/http.ts'
+import type { UseQueryOptions } from '@tanstack/react-query'
 import {
     ColumnFiltersState,
     OnChangeFn,
@@ -177,6 +178,12 @@ export interface DataTableFilterField<TData> {
     placeholder?: string
     options?: Option[]
     /**
+     * In place of `options`, for more values than a list can hold, such as
+     * every user: asks for the ones that match what was typed. With nothing
+     * typed it's also given the picked values, whose labels it has to find.
+     */
+    search?: (query: string, picked: string[]) => UseQueryOptions<Option[]>
+    /**
      * `faceted` (the default) is a secondary button opening a multi-select
      * list. `segmented` is a segmented control for a few mutually exclusive
      * values, with an All segment first (the Servers board's status filter);
@@ -190,6 +197,8 @@ export interface DataTableFilterField<TData> {
 export interface Option {
     label: string
     value: string
+    /** Under the label, when labels alone can be the same. */
+    description?: string
     icon?: React.ComponentType<{ className?: string }>
     /** Records with this value. Without it a faceted filter counts the loaded page. */
     count?: number

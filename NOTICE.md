@@ -26,6 +26,16 @@ Convoy adds files alongside these components (`docker/entrypoint.d/`) rather tha
 editing them. If that ever changes, the modified files must be published under
 GPL-3.0-or-later — keep customizations in our own files.
 
+## EFF's Long Wordlist
+
+The passphrase generator picks its words from EFF's Long Wordlist
+(`resources/scripts/components/ui/Password/eff-large-wordlist.ts`).
+
+- Copyright: Electronic Frontier Foundation
+- Source: <https://www.eff.org/dice>
+- License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Changes: the words are unchanged. The dice numbers beside them are left out.
+
 ## Other components
 
 The image also contains, from the upstream layers it is built on:

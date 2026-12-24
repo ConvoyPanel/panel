@@ -6,7 +6,7 @@ import {
 import type { ImageDefinition } from '@/types/image.ts'
 import { cn } from '@/utils'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconCheck } from '@tabler/icons-react'
+import { IconCheck, IconUser } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
@@ -22,6 +22,7 @@ import {
     Popover,
     PopoverBody,
     PopoverContent,
+    PopoverFooter,
     PopoverSearch,
     PopoverTrigger,
     popoverItemClassName,
@@ -52,17 +53,32 @@ const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
     }
 }
 
+const OwnerMark = ({ size }: { size: 'sm' | 'md' }) => (
+    <span
+        aria-hidden
+        className={cn(
+            'bg-hover text-muted-foreground grid shrink-0 place-items-center',
+            size === 'md'
+                ? 'rounded-control size-8 [&_svg]:size-[18px]'
+                : 'rounded-tile size-5 [&_svg]:size-3'
+        )}
+    >
+        <IconUser stroke={1.75} />
+    </span>
+)
+
 /**
  * The image a server is built from (Pickers board, "Image"): groups on the
  * left with how many images each holds, the group's images on the right, one
  * search over both. A group of one is picked in one click. An image the size
- * in the form can't run stays listed, grayed, with what it needs.
+ * in the form can't run stays listed, grayed, with what it needs. Below the
+ * lists, the choice can be left to the server's owner.
  */
 const ImagePicker = () => {
     const { t } = useLingui()
     const { setValue, clearErrors } = useFormContext()
-    const [imageGroupId, imageUuid, disk] = useWatch({
-        name: ['imageGroupId', 'imageUuid', 'disk'],
+    const [imageGroupId, imageUuid, disk, isOwnersChoice] = useWatch({
+        name: ['imageGroupId', 'imageUuid', 'disk', 'deferredOsSelection'],
     })
     const size = { disk }
     const { entries, isLoading, isDeleted } = useImageCatalog()
@@ -73,9 +89,11 @@ const ImagePicker = () => {
 
     useHoldDialogDismiss(open)
 
-    const selectedEntry = entries.find(entry =>
-        entry.images.some(image => image.uuid === imageUuid)
-    )
+    const selectedEntry = isOwnersChoice
+        ? undefined
+        : entries.find(entry =>
+              entry.images.some(image => image.uuid === imageUuid)
+          )
     const selected = selectedEntry?.images.find(
         image => image.uuid === imageUuid
     )
@@ -114,7 +132,14 @@ const ImagePicker = () => {
     const pick = (entry: ImageCatalogEntry, image: ImageDefinition) => {
         setValue('imageGroupId', entry.group.uuid, { shouldDirty: true })
         setValue('imageUuid', image.uuid, { shouldDirty: true })
+        setValue('deferredOsSelection', false, { shouldDirty: true })
         clearErrors('imageUuid')
+        setOpen(false)
+    }
+
+    const leaveToOwner = () => {
+        setValue('deferredOsSelection', true, { shouldDirty: true })
+        clearErrors(['imageUuid', 'accountPassword', 'sshKey'])
         setOpen(false)
     }
 
@@ -208,13 +233,23 @@ const ImagePicker = () => {
                                                         selectedEntry.group.name
                                                     }
                                                 />
+                                            ) : isOwnersChoice ? (
+                                                <OwnerMark size={'md'} />
                                             ) : undefined
                                         }
-                                        title={selected?.name}
+                                        title={
+                                            isOwnersChoice
+                                                ? t`Owner chooses`
+                                                : selected?.name
+                                        }
                                         placeholder={t`Select an image`}
                                         // Always the two-line trigger, empty
                                         // or picked, so it keeps its height.
-                                        summary={selected?.description ?? ''}
+                                        summary={
+                                            isOwnersChoice
+                                                ? t`Installed once they pick an image`
+                                                : (selected?.description ?? '')
+                                        }
                                     />
                                 }
                             />
@@ -434,11 +469,28 @@ const ImagePicker = () => {
                                     })}
                                 </PopoverBody>
                             </div>
+                            <PopoverFooter className={'h-auto px-1 py-1'}>
+                                <button
+                                    type={'button'}
+                                    aria-pressed={!!isOwnersChoice}
+                                    data-selected={
+                                        isOwnersChoice ? '' : undefined
+                                    }
+                                    onClick={leaveToOwner}
+                                    className={cn(
+                                        popoverItemClassName,
+                                        'h-[34px] gap-2 py-0'
+                                    )}
+                                >
+                                    <OwnerMark size={'sm'} />
+                                    <Trans>Owner chooses</Trans>
+                                </button>
+                            </PopoverFooter>
                         </PopoverContent>
                     </Popover>
                     {fieldState.error ? (
                         <FormMessage />
-                    ) : isDeleted(imageUuid) ? (
+                    ) : !isOwnersChoice && isDeleted(imageUuid) ? (
                         <p
                             role={'alert'}
                             className={'text-hint text-danger-text'}

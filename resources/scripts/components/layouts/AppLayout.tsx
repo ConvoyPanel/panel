@@ -2,6 +2,8 @@ import RestoreNotice from '@/features/node-changes/components/RestoreNotice.tsx'
 import { useLocation } from '@tanstack/react-router'
 import { ReactNode, useMemo } from 'react'
 
+import { PAGE_FOOTER_ID } from '@/components/layouts/page-footer.ts'
+
 import ContentContainer from '@/components/ui/ContentContainer.tsx'
 import Header from '@/components/ui/Navigation/Header.tsx'
 import {
@@ -20,8 +22,10 @@ interface Props {
 /**
  * The shell: the sidebar and the top bar sit on the white page, and the page's
  * content sits in a recessed panel beside them (`bg-panel`, radius 12, an inset
- * 1px ring, 8px from the window's right and bottom edges). The window scrolls,
- * not the panel, so `position: sticky` and scroll restoration keep working.
+ * 1px ring, 8px from the window's right and bottom edges). A page with its
+ * buttons along the bottom reaches the window's edge instead, so that they stay
+ * where they are however long the page is. The window scrolls, not the panel,
+ * so `position: sticky` and scroll restoration keep working.
  */
 const AppLayout = ({ routes, children }: Props) => {
     const nav = useMemo(() => normalizeNav(routes), [routes])
@@ -43,7 +47,7 @@ const AppLayout = ({ routes, children }: Props) => {
              */}
             <div className='flex min-w-0 grow flex-col overflow-x-clip'>
                 <Header nav={nav} />
-                <div className='bg-panel shadow-panel rounded-panel short:ml-2 mx-2 mt-2 mb-2 flex min-w-0 grow flex-col sm:mt-0 sm:ml-0'>
+                <div className='bg-panel shadow-panel rounded-panel short:ml-2 mx-2 mt-2 mb-2 flex min-w-0 grow flex-col has-data-[slot=page-footer-bar]:mb-0 has-data-[slot=page-footer-bar]:rounded-b-none sm:mt-0 sm:ml-0'>
                     {/*
                      * The column is capped at 1200px and centered in the panel
                      * (not the viewport). The cap lives on the @container
@@ -60,6 +64,10 @@ const AppLayout = ({ routes, children }: Props) => {
                             {children}
                         </ContentContainer>
                     </main>
+                    <div
+                        id={PAGE_FOOTER_ID}
+                        className='sticky bottom-0 z-20 mt-auto'
+                    />
                 </div>
             </div>
         </div>

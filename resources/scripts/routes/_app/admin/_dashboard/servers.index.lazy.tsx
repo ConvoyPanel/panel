@@ -1,7 +1,5 @@
 import { useUser } from '@/features/auth/api.ts'
 import useAdminPermission from '@/features/auth/use-admin-permission.ts'
-import BandwidthBadge from '@/features/bandwidth/components/BandwidthBadge.tsx'
-import { bandwidthStep } from '@/features/bandwidth/monthly-bandwidth.ts'
 import { nodeQueries } from '@/features/nodes/api.ts'
 import { overviewQueries } from '@/features/overview/api.ts'
 import {
@@ -11,41 +9,42 @@ import {
     useServerTags,
     useServers,
 } from '@/features/servers/admin/api.ts'
-import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import ServerMatch from '@/features/servers/components/ServerMatch.tsx'
+import ServerStatus from '@/features/servers/components/ServerStatus.tsx'
 import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
+import ServerAddresses from '@/features/servers/components/admin/ServerAddresses.tsx'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
+import ServerBulkSuspension from '@/features/servers/components/admin/ServerBulkSuspension.tsx'
 import ServerBulkTags from '@/features/servers/components/admin/ServerBulkTags.tsx'
-import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
+import ServerRowActions from '@/features/servers/components/admin/ServerRowActions.tsx'
+import MigrateServerModal from '@/features/servers/components/admin/detail/MigrateServerModal.tsx'
 import MigrateServersDialog from '@/features/servers/components/admin/migration/MigrateServersDialog.tsx'
+import { ownerFilterQuery } from '@/features/servers/components/admin/owner-filter.ts'
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
+import useServerSuspension from '@/features/servers/components/admin/use-server-suspension.tsx'
+import { formatBytes } from '@/features/servers/components/client/Overview/usage.ts'
 import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import ImportServerButton from '@/features/servers/import/components/ImportServerButton.tsx'
-import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
-import { Server, ServerLifecycle } from '@/types/server.ts'
+import { Server } from '@/types/server.ts'
+import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
 import type { QueryBuilderParams } from '@/utils/http.ts'
 import { i18n } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Trans } from '@lingui/react/macro'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
-import { type ReactNode, useCallback, useMemo } from 'react'
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 
-import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
-import {
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-} from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
@@ -142,100 +141,125 @@ const statusFilter = (
     })),
 })
 
-/**
- * The lifecycle stage when it is not `ready`, and suspension, which is tracked
- * apart from both lifecycle and power state. Conditions are pills: a failure
- * in red, work in progress in blue, a suspension or bandwidth that is running
- * out in amber. A server with no
- * condition reads Ready, quietly (Servers board).
- */
-const ServerStatus = ({ server }: { server: Server }) => {
-    const { i18n } = useLingui()
-    const { usage, limit } = server.bandwidth
+const FlagMark = ({ server }: { server: Server }) =>
+    server.flagReason && (
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger className='text-danger-text flex shrink-0 cursor-help'>
+                    <IconAlertTriangle className='size-3.5' />
+                    <span className='sr-only'>
+                        <Trans>Flagged</Trans>
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent className='max-w-72'>
+                    {describeServerFlag(
+                        server.flagReason,
+                        server.flagProperties
+                    )}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    )
 
-    return server.lifecycle === ServerLifecycle.Ready &&
-        !server.suspendedAt &&
-        !server.waitsToMoveTo &&
-        bandwidthStep(usage, limit) === null ? (
-        <span className='text-faint'>
-            <Trans>Ready</Trans>
-        </span>
-    ) : (
-        <span className='flex items-center gap-1.5'>
-            {server.lifecycle !== ServerLifecycle.Ready && (
-                <Badge
-                    variant={
-                        server.lifecycle.endsWith('_failed') ? 'danger' : 'info'
-                    }
-                >
-                    {i18n._(lifecycleLabels[server.lifecycle])}
-                </Badge>
-            )}
-            {server.waitsToMoveTo && (
-                <Badge variant='secondary'>
-                    <Trans>Waiting to move</Trans>
-                </Badge>
-            )}
-            {server.suspendedAt && (
-                <Badge variant='warning'>
-                    <Trans>Suspended</Trans>
-                </Badge>
-            )}
-            <BandwidthBadge usage={usage} limit={limit} />
+/**
+ * The name, with the hostname in small type under it when that's another one.
+ * Both lines fit the height of a row with one.
+ */
+const ServerName = ({ server }: { server: Server }) => {
+    const { name, hostname, match } = server
+    const hasHostname = hostname !== name
+    // Not again what the row says already.
+    const shown =
+        match?.field === 'hostname' || match?.value === server.address
+            ? null
+            : match
+
+    return (
+        <span className='flex min-w-0 items-center gap-2.5'>
+            <ServerImageMark image={server.image} />
+            <span className='flex min-w-0 flex-col'>
+                <span className='flex min-w-0 items-center gap-1.5'>
+                    <Link
+                        className={cn(
+                            'text-foreground truncate font-medium underline-offset-4 hover:underline',
+                            hasHostname && 'leading-[18px]'
+                        )}
+                        to='/admin/servers/$serverId'
+                        params={{ serverId: String(server.id) }}
+                    >
+                        <LongText>{name}</LongText>
+                    </Link>
+                    <ServerMatch match={shown} />
+                    <FlagMark server={server} />
+                </span>
+                {hasHostname && (
+                    <bdi
+                        title={hostname}
+                        className='text-muted-foreground truncate text-xs leading-[13px] @md:max-w-28 @5xl:max-w-44 @7xl:max-w-72'
+                    >
+                        {hostname}
+                    </bdi>
+                )}
+            </span>
         </span>
     )
 }
 
-const ServerName = ({ server }: { server: Server }) => (
-    <span className='flex min-w-0 items-center gap-2.5'>
-        <ServerImageMark image={server.image} />
-        <span className='flex min-w-0 items-center gap-1.5'>
-            <Link
-                className='text-foreground truncate font-medium underline-offset-4 hover:underline'
-                to='/admin/servers/$serverId'
-                params={{ serverId: String(server.id) }}
-            >
-                <LongText>{server.name}</LongText>
-            </Link>
-            {server.match?.field !== 'hostname' && (
-                <ServerMatch match={server.match} />
-            )}
-            {server.flagReason && (
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger className='text-danger-text flex shrink-0 cursor-help'>
-                            <IconAlertTriangle className='size-3.5' />
-                            <span className='sr-only'>
-                                <Trans>Flagged</Trans>
-                            </span>
-                        </TooltipTrigger>
-                        <TooltipContent className='max-w-72'>
-                            {describeServerFlag(
-                                server.flagReason,
-                                server.flagProperties
-                            )}
-                        </TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
-            )}
-        </span>
-    </span>
-)
+const linkClass =
+    'text-muted-foreground hover:text-foreground underline-offset-4 hover:underline'
 
 /** The owner's picture beside their name (Servers board, Owner). */
-const ServerOwnerName = ({ server }: { server: Server }) =>
-    server.owner ? (
-        <span className='text-muted-foreground flex min-w-0 items-center gap-2 whitespace-nowrap'>
+const ServerOwnerName = ({ server }: { server: Server }) => {
+    const canReadUsers = useAdminPermission('users.read')
+    if (!server.owner) return null
+
+    const owner = (
+        <>
             <UserAvatar
                 name={server.owner.name}
                 src={server.owner.avatarUrl}
                 className='size-5 text-[11px]'
             />
-            <span className='truncate'>
-                <LongText>{server.owner.name}</LongText>
-            </span>
-        </span>
-    ) : null
+            <LongText className='min-w-0 @md:max-w-[20ch]'>
+                {server.owner.name}
+            </LongText>
+        </>
+    )
+    const className = 'flex min-w-0 items-center gap-2 whitespace-nowrap'
+
+    return canReadUsers ? (
+        <Link
+            to='/admin/users/$userId'
+            params={{ userId: String(server.owner.id) }}
+            className={cn(linkClass, className)}
+        >
+            {owner}
+        </Link>
+    ) : (
+        <span className={cn('text-muted-foreground', className)}>{owner}</span>
+    )
+}
+
+const ServerNodeName = ({ server }: { server: Server }) => {
+    const canReadNodes = useAdminPermission('nodes.read')
+    const name = (
+        <LongText className='@md:max-w-[20ch]'>
+            {server.node?.displayName}
+        </LongText>
+    )
+
+    return canReadNodes ? (
+        <Link
+            to='/admin/nodes/$nodeId'
+            params={{ nodeId: String(server.nodeId) }}
+            className={cn(linkClass, 'flex w-fit whitespace-nowrap')}
+        >
+            {name}
+        </Link>
+    ) : (
+        <span className='text-muted-foreground whitespace-nowrap'>{name}</span>
+    )
+}
 
 const columns = (
     renderActions: (server: Server) => ReactNode
@@ -253,18 +277,13 @@ const columns = (
         cell: ({ row }) => <ServerName server={row.original} />,
     },
     {
-        enableSorting: true,
-        header: ({ column }) => (
-            <DataTableColumnHeader column={column} title={t`Hostname`} />
-        ),
-        accessorKey: 'hostname',
+        accessorKey: 'address',
+        header: () => <Trans>Address</Trans>,
         meta: {
-            skeletonWidth: '4rem',
+            skeletonWidth: '6rem',
         },
         cell: ({ row }) => (
-            <span className='text-muted-foreground'>
-                <LongText>{row.original.hostname}</LongText>
-            </span>
+            <ServerAddresses addresses={row.original.addresses} />
         ),
     },
     {
@@ -289,9 +308,17 @@ const columns = (
         meta: {
             skeletonWidth: '4rem',
         },
-        cell: ({ row }) => (
-            <span className='text-muted-foreground whitespace-nowrap'>
-                <LongText>{row.original.node?.displayName}</LongText>
+        cell: ({ row }) => <ServerNodeName server={row.original} />,
+    },
+    {
+        id: 'size',
+        header: () => <Trans>Size</Trans>,
+        meta: {
+            skeletonWidth: '8rem',
+        },
+        cell: ({ row: { original: server } }) => (
+            <span className='text-muted-foreground whitespace-nowrap tabular-nums'>
+                {`${server.cpu} vCPU · ${formatBytes(server.memory)} · ${formatBytes(server.disk)}`}
             </span>
         ),
     },
@@ -306,24 +333,9 @@ const columns = (
         ),
     },
     {
-        header: () => <Trans>Power</Trans>,
-        accessorKey: 'powerState',
-        // The board's 104px column plus the cell's 16px of padding.
-        size: 120,
-        cell: ({ row }) => (
-            <PowerStateBadge
-                state={row.original.powerState}
-                className='text-muted-foreground'
-            />
-        ),
-        meta: {
-            skeletonWidth: '4rem',
-        },
-    },
-    {
         id: 'status',
         header: () => <Trans>Status</Trans>,
-        size: 126,
+        size: 116,
         cell: ({ row }) => <ServerStatus server={row.original} />,
         meta: {
             skeletonWidth: '4rem',
@@ -332,27 +344,55 @@ const columns = (
     actionsColumn<Server>(({ row }) => renderActions(row.original)),
 ]
 
-/** The Node column's filter is by id, and its sort by name. */
-const withNodeId = (params: QueryBuilderParams): ServerQueryParams => {
-    const { node, ...filters } = params.filters ?? {}
+/** The Node and Owner columns filter by id, and sort by name. */
+const withIds = (params: QueryBuilderParams): ServerQueryParams => {
+    const { node, owner, ...filters } = params.filters ?? {}
 
-    return node ? { ...params, filters: { ...filters, node_id: node } } : params
+    return {
+        ...params,
+        filters: {
+            ...filters,
+            ...(node && { node_id: node }),
+            ...(owner && { user_id: owner }),
+        },
+    }
 }
 
 const ServersIndex = () => {
     const { queryParams: tableParams, tableProps } = useDataTable({
-        urlFilters: ['status', 'tags', 'node'],
+        urlFilters: ['status', 'tags', 'node', 'owner'],
     })
-    const queryParams = withNodeId(tableParams)
+    const queryParams = withIds(tableParams)
     const { data, isPlaceholderData, isError, refetch } =
         useServers(queryParams)
-    const counts = useStatusCounts(listRefetchInterval(data))
+    const totals = useStatusCounts(listRefetchInterval(data))
     const isUnfiltered =
         !tableProps.query && tableProps.columnFilters.length === 0
-    // The counts are up to 15 seconds old. The whole list knows its own.
-    if (data && isUnfiltered && !isPlaceholderData)
-        counts.all = data.pagination.total
+    const pickedStatus = tableProps.columnFilters.find(
+        ({ id }) => id === 'status'
+    )?.value
+    const isNarrowed =
+        !!tableProps.query ||
+        tableProps.columnFilters.some(({ id }) => id !== 'status')
+    const segment = Array.isArray(pickedStatus)
+        ? pickedStatus.length === 1
+            ? pickedStatus[0]
+            : null
+        : 'all'
+    // The counts are of every server. With a search or another filter only the
+    // open segment's is known: what the list found. Without, they're up to 15
+    // seconds old, and the whole list knows its own.
+    const counts: StatusCounts = {
+        ...(!isNarrowed && totals),
+        ...(data &&
+            !isPlaceholderData &&
+            segment &&
+            (isNarrowed || isUnfiltered) && {
+                [segment]: data.pagination.total,
+            }),
+    }
     const { data: tags } = useServerTags()
+    const canReadUsers = useAdminPermission('users.read')
     // A role that can't see the nodes gets the list without their filter.
     const canReadNodes = useAdminPermission('nodes.read')
     const { data: nodes } = useQuery({
@@ -360,28 +400,30 @@ const ServersIndex = () => {
         enabled: canReadNodes,
     })
     const { requestDelete, dialog } = useServerDeletion()
+    const { toggle: toggleSuspension, dialog: suspendDialog } =
+        useServerSuspension()
+    // The last one stays while its dialog closes.
+    const [migrating, setMigrating] = useState<Server | null>(null)
+    const [isMigrateOpen, setMigrateOpen] = useState(false)
     // Checkboxes only for a role that can do something with a selection.
     const canPower = useAdminPermission('servers.power')
     const canManage = useAdminPermission('servers.manage')
 
+    // Read when an item is clicked, so the menus don't depend on it.
+    const suspend = useRef(toggleSuspension)
+    suspend.current = toggleSuspension
+
     const renderActions = useCallback(
         (server: Server) => (
-            <>
-                <ServerPowerActions server={server} />
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    variant={'destructive'}
-                    // The API refuses a server being migrated or already being
-                    // deleted. One whose deletion failed can be deleted again.
-                    disabled={
-                        server.lifecycle === ServerLifecycle.Deleting ||
-                        server.lifecycle === ServerLifecycle.Migrating
-                    }
-                    onClick={() => requestDelete(server)}
-                >
-                    <Trans>Delete</Trans>
-                </DropdownMenuItem>
-            </>
+            <ServerRowActions
+                server={server}
+                onMigrate={server => {
+                    setMigrating(server)
+                    setMigrateOpen(true)
+                }}
+                onSuspend={server => suspend.current(server)}
+                onDelete={requestDelete}
+            />
         ),
         [requestDelete]
     )
@@ -419,12 +461,7 @@ const ServersIndex = () => {
                 searchPlaceholder={t`Search servers`}
                 toolbar
                 filterFields={[
-                    statusFilter(
-                        counts,
-                        tableProps.columnFilters.find(
-                            ({ id }) => id === 'status'
-                        )?.value
-                    ),
+                    statusFilter(counts, pickedStatus),
                     {
                         id: 'tags',
                         label: t`Tags`,
@@ -434,6 +471,15 @@ const ServersIndex = () => {
                             count: serverCount,
                         })),
                     },
+                    ...(canReadUsers
+                        ? [
+                              {
+                                  id: 'owner',
+                                  label: t`Owner`,
+                                  search: ownerFilterQuery,
+                              },
+                          ]
+                        : []),
                     ...(nodes && nodes.items.length > 1
                         ? [
                               {
@@ -475,7 +521,16 @@ const ServersIndex = () => {
                             />
                         )}
                         {canManage && (
-                            <ServerBulkTags servers={servers} onDone={clear} />
+                            <>
+                                <ServerBulkSuspension
+                                    servers={servers}
+                                    onDone={clear}
+                                />
+                                <ServerBulkTags
+                                    servers={servers}
+                                    onDone={clear}
+                                />
+                            </>
                         )}
                     </div>
                 )}
@@ -508,13 +563,21 @@ const ServersIndex = () => {
                             )}
                             <div className='flex min-w-0 flex-1 flex-col gap-1'>
                                 <ServerName server={server} />
+                                <ServerAddresses
+                                    fit
+                                    addresses={server.addresses}
+                                    className='text-hint'
+                                />
                                 <span className='text-hint text-muted-foreground truncate'>
-                                    <LongText>{server.hostname}</LongText>
+                                    {[
+                                        server.owner?.name,
+                                        server.node?.displayName,
+                                    ]
+                                        .filter(name => name !== undefined)
+                                        .map(isolate)
+                                        .join(' · ')}
                                 </span>
                                 <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
-                                    <PowerStateBadge
-                                        state={server.powerState}
-                                    />
                                     <ServerStatus server={server} />
                                     <TagList
                                         tags={server.tags}
@@ -529,6 +592,14 @@ const ServersIndex = () => {
                 {...tableProps}
             />
             {dialog}
+            {suspendDialog}
+            {migrating && (
+                <MigrateServerModal
+                    server={migrating}
+                    open={isMigrateOpen}
+                    onOpenChange={setMigrateOpen}
+                />
+            )}
         </>
     )
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { devices, expect, test } from '@playwright/test'
 
 import {
     customerServer,
@@ -600,4 +600,108 @@ test('a first install takes the SSH keys that are ticked', async ({ page }) => {
         .toEqual(['ssh-ed25519 AAAAkey1 laptop'])
     // The page reads the server again, which the test's end would cut off.
     await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test.describe('on a phone', () => {
+    const { defaultBrowserType: _, ...phone } = devices['iPhone SE']
+    test.use({ ...phone, permissions: ['clipboard-read', 'clipboard-write'] })
+
+    test('the address and the main buttons come before the graphs', async ({
+        page,
+    }) => {
+        let command: string | null = null
+        await mockState(page, () => ({
+            pendingPowerAction: command
+                ? { command, requestedAt: new Date().toISOString() }
+                : null,
+        }))
+        await patchServer(page, () => ({ address: '203.0.113.24' }))
+        await page.route('**/api/client/servers/*/power', route => {
+            command = route.request().postDataJSON().command
+
+            return route.fulfill({ status: 204 })
+        })
+
+        const server = await customerServer(page)
+        await page.goto(`/servers/${server.uuidShort}`)
+        const main = page.getByRole('main')
+        const buttons = ['Console', 'Restart', 'Shut down'].map(name =>
+            main.getByRole('button', { name, exact: true })
+        )
+        for (const button of buttons) {
+            await expect(button).toBeInViewport({ ratio: 1 })
+        }
+        const boxes = await Promise.all(buttons.map(b => b.boundingBox()))
+        expect(new Set(boxes.map(box => Math.round(box!.width))).size).toBe(1)
+        expect(boxes[0]!.height).toBeGreaterThanOrEqual(56)
+        const usage = (await main
+            .getByRole('heading', { name: 'Usage' })
+            .boundingBox())!
+        expect(usage.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height)
+
+        await main.getByRole('button', { name: 'Copy 203.0.113.24' }).tap()
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+            '203.0.113.24'
+        )
+
+        await buttons[1]!.tap()
+        await page
+            .getByRole('alertdialog')
+            .getByRole('button', { name: 'Restart' })
+            .tap()
+        // Asked again at once, not at the next look two seconds later.
+        await expect(
+            main.getByText('Restarting').filter({ visible: true })
+        ).toBeVisible({ timeout: 1_500 })
+
+        await main.getByRole('button', { name: 'More actions' }).tap()
+        await expect(
+            page.getByRole('menuitem', { name: 'Force off' })
+        ).toBeVisible()
+        await expect(
+            page.getByRole('menuitem', { name: 'Restart' })
+        ).toHaveCount(0)
+    })
+
+    test('backups come before a schedule list with nothing in it', async ({
+        page,
+    }) => {
+        await page.route(/\/backup-schedules$/, route =>
+            route.request().method() === 'GET'
+                ? route.fulfill({
+                      json: {
+                          data: [],
+                          meta: {
+                              limit: 3,
+                              committed: 0,
+                              canCompress: true,
+                              canManage: true,
+                          },
+                      },
+                  })
+                : route.fallback()
+        )
+        await patchServer(page, () => ({
+            backupCountLimit: 3,
+            hasBackupStorage: true,
+        }))
+
+        const server = await customerServer(page)
+        await page.goto(`/servers/${server.uuidShort}/backups`)
+        const main = page.getByRole('main')
+        const backups = main.getByText('No backups')
+        const schedules = main
+            .getByText('No schedules')
+            .filter({ visible: true })
+        await expect(backups).toBeVisible()
+        await expect(schedules).toHaveCount(1)
+        expect((await schedules.boundingBox())!.y).toBeGreaterThan(
+            (await backups.boundingBox())!.y
+        )
+
+        await main.getByRole('button', { name: 'New schedule' }).tap()
+        await expect(
+            page.getByRole('dialog', { name: 'New schedule' })
+        ).toBeVisible()
+    })
 })

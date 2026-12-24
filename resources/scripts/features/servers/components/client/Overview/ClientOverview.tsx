@@ -3,6 +3,7 @@ import { bandwidthAllowance } from '@/features/bandwidth/monthly-bandwidth.ts'
 import { useBackupQuotaQuery } from '@/features/servers/backups/api.ts'
 import RestoreFailureNotice from '@/features/servers/components/client/Backups/RestoreFailureNotice.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
+import PhoneAddress from '@/features/servers/components/client/Overview/PhoneAddress.tsx'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import SpecificationsCard, {
     type Specification,
@@ -39,6 +40,11 @@ const Heading = () => {
             hostname={server?.hostname}
             state={state}
             unknown={isUnknown}
+            phoneDetails={
+                server?.address
+                    ? [<PhoneAddress key={'ip'} address={server.address} />]
+                    : undefined
+            }
         />
     )
 }

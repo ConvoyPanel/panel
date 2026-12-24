@@ -83,7 +83,10 @@ export const keySequence = (
 ): string => {
     const has = (modifier: Modifier) => modifiers.includes(modifier)
     const modifier =
-        1 + (has('shift') ? 1 : 0) + (has('alt') ? 2 : 0) + (has('ctrl') ? 4 : 0)
+        1 +
+        (has('shift') ? 1 : 0) +
+        (has('alt') ? 2 : 0) +
+        (has('ctrl') ? 4 : 0)
     const letter = letterKeys[key]
     const number = numberKeys[key]
 
@@ -143,7 +146,9 @@ export const characterSequence = (
         value =
             digitControls[character] ??
             (/^[@-_a-z]$/.test(character)
-                ? String.fromCharCode(character.toUpperCase().charCodeAt(0) & 31)
+                ? String.fromCharCode(
+                      character.toUpperCase().charCodeAt(0) & 31
+                  )
                 : character)
     }
 

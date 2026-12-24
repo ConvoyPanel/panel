@@ -64,6 +64,8 @@ class ServerController
     {
         // The sidebar shows the server's OS logo.
         $server->load('imageDefinition.group', 'disks');
+        // Where it's reached, under its name on a phone.
+        $server->load(['addresses', 'networkInterface', 'portForwards']);
 
         return ServerData::from($server);
     }

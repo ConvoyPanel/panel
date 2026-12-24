@@ -2,45 +2,117 @@
 
 namespace App\Services\Addresses;
 
+use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressVersion;
+use App\Models\Address;
+use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
 use App\Models\NetworkInterface;
+use App\Services\Nodes\UnmanagedGuestService;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * How many addresses {@see AddressAllocationService} has left to give a server on a network.
+ *
+ * It counts what that service would hand out: a generated address that's free, and in a sparse
+ * block, whose addresses are made on demand, every one not taken yet. An address held back, or used
+ * by a VM outside the panel, is not free.
+ */
 class AddressAvailabilityService
 {
+    /** Host bits up to which a sparse block's free addresses are counted. An IPv6 /64 has 64. */
+    private const COUNTABLE_HOST_BITS = 32;
+
+    /** @var array<int, ?int> By block id: one pool can serve several VLANs of a node. */
+    private array $counted = [];
+
+    public function __construct(private UnmanagedGuestService $unmanagedGuests) {}
+
     /** @param  ?int  $vlanTag  The server's own tag; the bridge's default stands in for none. */
     public function hasSufficientAddresses(int $networkInterfaceId, int $requestedIpv4, int $requestedIpv6, ?int $vlanTag = null): bool
     {
-        $networkInterface = NetworkInterface::findOrFail($networkInterfaceId);
-        $groups = $networkInterface->poolsServing($vlanTag)->with([
-            'addressBlocks' => fn ($query) => $query->withCount(['addresses' => fn ($q) => $q->whereNotNull('server_id')]),
-        ])->get();
+        $interface = NetworkInterface::query()->with('addressBlockGroups.addressBlocks')->findOrFail($networkInterfaceId);
 
-        $availableIpv4 = gmp_init(0);
-        $availableIpv6 = gmp_init(0);
+        return $this->isEnough($this->countFree($interface, $vlanTag), $requestedIpv4, $requestedIpv6);
+    }
 
-        foreach ($groups as $group) {
-            foreach ($group->addressBlocks as $block) {
-                $isV4 = $block->version === AddressVersion::IPv4;
-                $totalAddressSpace = gmp_pow(2, ($isV4 ? 32 : 128) - $block->prefix_length_from);
+    /** @param  array{ipv4: int, ipv6: ?int}  $free */
+    public function isEnough(array $free, int $ipv4, int $ipv6): bool
+    {
+        return $free['ipv4'] >= $ipv4 && ($free['ipv6'] === null || $free['ipv6'] >= $ipv6);
+    }
 
-                $allocatedCount = gmp_init($block->addresses_count);
-                $sizeOfSingleAllocation = gmp_pow(2, ($isV4 ? 32 : 128) - $block->prefix_length_to);
-                $allocatedAddressSpace = gmp_mul($allocatedCount, $sizeOfSingleAllocation);
+    /**
+     * The free addresses for a server on this bridge with this tag of its own.
+     *
+     * @return array{ipv4: int, ipv6: ?int} IPv6 is null when there are too many to count.
+     */
+    public function countFree(NetworkInterface $interface, ?int $vlanTag): array
+    {
+        $tag = $interface->effectiveVlanTag($vlanTag);
+        $free = ['ipv4' => 0, 'ipv6' => 0];
 
-                $available = gmp_sub($totalAddressSpace, $allocatedAddressSpace);
+        $pools = $interface->addressBlockGroups
+            ->filter(function (AddressBlockGroup $pool) use ($tag) {
+                /** @var ?int $only */
+                $only = $pool->getRelationValue('pivot')->vlan_tag;
 
-                if ($isV4) {
-                    $availableIpv4 = gmp_add($availableIpv4, $available);
-                } else {
-                    $availableIpv6 = gmp_add($availableIpv6, $available);
-                }
+                return $only === null || (int) $only === $tag;
+            });
 
-                if (gmp_cmp($availableIpv4, $requestedIpv4) >= 0 && gmp_cmp($availableIpv6, $requestedIpv6) >= 0) {
-                    return true;
-                }
-            }
+        foreach ($pools->flatMap(fn (AddressBlockGroup $pool) => $pool->addressBlocks) as $block) {
+            $version = $block->version === AddressVersion::IPv4 ? 'ipv4' : 'ipv6';
+            $inBlock = $this->freeIn($block);
+            $free[$version] = $inBlock === null || $free[$version] === null ? null : $free[$version] + $inBlock;
         }
 
-        return gmp_cmp($availableIpv4, $requestedIpv4) >= 0 && gmp_cmp($availableIpv6, $requestedIpv6) >= 0;
+        // An IPv4 block is at most a /0, which is countable.
+        return ['ipv4' => (int) $free['ipv4'], 'ipv6' => $free['ipv6']];
+    }
+
+    private function freeIn(AddressBlock $block): ?int
+    {
+        if (! array_key_exists($block->id, $this->counted)) {
+            $this->counted[$block->id] = match (true) {
+                ! $block->isSparse() => $this->freeRows($block),
+                $block->allocatableHostBits() > self::COUNTABLE_HOST_BITS => null,
+                default => max(0, (1 << $block->allocatableHostBits()) - $this->takenUnits($block)),
+            };
+        }
+
+        return $this->counted[$block->id];
+    }
+
+    private function freeRows(AddressBlock $block): int
+    {
+        return Address::query()
+            ->where('address_block_id', $block->id)
+            ->where('state', AddressState::Available)
+            ->whereRaw('NOT (host(network(set_masklen(ip, ?)))::inet = ANY (?::inet[]))', [
+                $block->prefix_length_to,
+                '{'.implode(',', $this->unmanagedGuests->unitsUsedIn($block)).'}',
+            ])
+            ->count();
+    }
+
+    /** The units of a sparse block that can't be given out, whether or not they have a row yet. */
+    private function takenUnits(AddressBlock $block): int
+    {
+        return (int) DB::scalar(
+            <<<'SQL'
+                SELECT count(*) FROM (
+                    SELECT host(network(set_masklen(ip, ?)))::inet AS unit
+                    FROM addresses WHERE address_block_id = ? AND state <> ?
+                    UNION
+                    SELECT unnest(?::inet[])
+                ) taken
+                SQL,
+            [
+                $block->prefix_length_to,
+                $block->id,
+                AddressState::Available->value,
+                '{'.implode(',', [...$block->systemReservedAddresses(), ...$this->unmanagedGuests->unitsUsedIn($block)]).'}',
+            ],
+        );
     }
 }

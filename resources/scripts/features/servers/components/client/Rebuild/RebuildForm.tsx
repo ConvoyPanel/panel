@@ -311,6 +311,7 @@ const RebuildForm = ({ server }: Props) => {
                         <FieldGroup>
                             <AccountPasswordField
                                 image={selectedImageDefinition}
+                                confirmationName={'accountPasswordConfirmation'}
                             />
                             <InputForm
                                 name={'accountPasswordConfirmation'}

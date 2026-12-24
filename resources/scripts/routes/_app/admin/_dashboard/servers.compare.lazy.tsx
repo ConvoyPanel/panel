@@ -300,8 +300,7 @@ const ChangingTable = ({ servers }: { servers: ComparedServer[] }) => {
                                     variant={'outline'}
                                     loading={
                                         suspension.isPending &&
-                                        suspension.variables ===
-                                            server.uuid
+                                        suspension.variables === server.uuid
                                     }
                                     onClick={() => unsuspend(server)}
                                 >

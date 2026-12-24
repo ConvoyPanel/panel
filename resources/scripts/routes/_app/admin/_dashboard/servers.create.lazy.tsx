@@ -4,9 +4,14 @@ import {
     serverSchema,
 } from '@/features/servers/admin/api.ts'
 import CreateError from '@/features/servers/components/admin/Create/CreateError.tsx'
+import CreatedServer, {
+    type CreatedServerInfo,
+    createdServer,
+} from '@/features/servers/components/admin/Create/CreatedServer.tsx'
 import {
     type ServerFormInput,
     type ServerFormValues,
+    anotherServer,
     checkImageFits,
     clearServerDraft,
     createErrorMapping,
@@ -26,6 +31,7 @@ import SizeStep from '@/features/servers/components/admin/Create/steps/SizeStep.
 import StepFocus from '@/features/servers/components/admin/Create/steps/StepFocus.tsx'
 import StepFooter from '@/features/servers/components/admin/Create/steps/StepFooter.tsx'
 import StepList from '@/features/servers/components/admin/Create/steps/StepList.tsx'
+import StepSlide from '@/features/servers/components/admin/Create/steps/StepSlide.tsx'
 import { useStepSummary } from '@/features/servers/components/admin/Create/steps/use-step-summary.ts'
 import useHostnameFromName from '@/features/servers/components/admin/Create/use-hostname-from-name.ts'
 import SavePresetDialog from '@/features/servers/presets/components/SavePresetDialog.tsx'
@@ -42,12 +48,16 @@ import { queryClient } from '@/lib/query-client.ts'
 
 import { Button, buttonVariants } from '@/components/ui/Button'
 import { Form, FormButton } from '@/components/ui/Form'
-import { toast } from '@/components/ui/Toast'
+import {
+    ResponsiveDialog,
+    ResponsiveDialogContent,
+} from '@/components/ui/ResponsiveDialog'
 import { Heading } from '@/components/ui/Typography'
 
 type Field = FieldPath<ServerFormInput>
 
 const REVIEW = steps.length - 1
+const FORM_ID = 'new-server'
 
 /** The step list, with the summary it reads from inside the form. */
 const CreateStepList = (
@@ -70,6 +80,8 @@ const CreateServerPage = () => {
     const navigate = useNavigate()
     const search = Route.useSearch()
     const [done, setDone] = useState<Set<number>>(() => new Set())
+    const [created, setCreated] = useState<CreatedServerInfo | null>(null)
+    const [isCreatedOpen, setIsCreatedOpen] = useState(false)
     // What the quick dialog held when "More options" was pressed.
     const [draft] = useState(peekServerDraft)
 
@@ -173,16 +185,12 @@ const CreateServerPage = () => {
         if (!checkImageFits(form.getValues(), form.setError)) return goTo(3)
 
         try {
-            await createServer(toCreateValues(data))
-            toast.add({ title: t`Server created`, type: 'success' })
-            // Not waited for: the list loads behind the page it opens on.
+            setCreated(
+                createdServer(await createServer(toCreateValues(data)), data)
+            )
+            setIsCreatedOpen(true)
             void queryClient.invalidateQueries({
-                queryKey: serverQueries.lists(),
-            })
-            await navigate({
-                to: '/admin/servers',
-                replace: true,
-                ignoreBlocker: true,
+                queryKey: serverQueries.all(),
             })
         } catch (e) {
             const keys = Object.keys(serverErrors(e))
@@ -206,6 +214,16 @@ const CreateServerPage = () => {
             )
             goTo(Math.min(...keys.map(stepOfServerError)))
         }
+    }
+
+    const leave = () =>
+        navigate({ to: '/admin/servers', replace: true, ignoreBlocker: true })
+
+    const another = () => {
+        form.reset(anotherServer(form.getValues()))
+        setDone(new Set())
+        setIsCreatedOpen(false)
+        goTo(0)
     }
 
     // Back to the first step with a field the schema refused.
@@ -237,7 +255,7 @@ const CreateServerPage = () => {
 
     return (
         <Form {...form}>
-            <form noValidate onSubmit={onSubmit}>
+            <form id={FORM_ID} noValidate onSubmit={onSubmit}>
                 <div
                     className={
                         'mx-auto flex w-full max-w-[920px] flex-col gap-5'
@@ -261,11 +279,15 @@ const CreateServerPage = () => {
                         <div
                             className={'@container flex min-w-0 flex-col gap-5'}
                         >
-                            {step === 0 && <OwnerStep />}
-                            {step === 1 && <SizeStep onEdit={goTo} />}
-                            {step === 2 && <NetworkStep />}
-                            {step === 3 && <OperatingSystemStep />}
-                            {step === REVIEW && <ReviewStep onEdit={goTo} />}
+                            <StepSlide step={step}>
+                                {step === 0 && <OwnerStep />}
+                                {step === 1 && <SizeStep onEdit={goTo} />}
+                                {step === 2 && <NetworkStep />}
+                                {step === 3 && <OperatingSystemStep />}
+                                {step === REVIEW && (
+                                    <ReviewStep onEdit={goTo} />
+                                )}
+                            </StepSlide>
                             <StepFocus step={step} />
 
                             {form.formState.errors.root && (
@@ -273,61 +295,72 @@ const CreateServerPage = () => {
                                     reason={form.formState.errors.root.message}
                                 />
                             )}
-                            <StepFooter
-                                back={
-                                    step > 0 && (
-                                        <Button
-                                            type={'button'}
-                                            variant={'outline'}
-                                            onClick={() => goTo(step - 1)}
-                                        >
-                                            <Trans>Back</Trans>
-                                        </Button>
-                                    )
-                                }
-                                // On every step: a preset is a partial answer,
-                                // so it can be saved as soon as the build it
-                                // should repeat is filled in.
-                                extra={
-                                    <SavePresetDialog
-                                        trigger={
-                                            <Button
-                                                type={'button'}
-                                                variant={'ghost'}
-                                            >
-                                                <Trans>Save as preset</Trans>
-                                            </Button>
-                                        }
-                                    />
-                                }
-                                cancel={
-                                    <Link
-                                        to={'/admin/servers'}
-                                        className={buttonVariants({
-                                            variant: 'ghost',
-                                        })}
-                                    >
-                                        <Trans>Cancel</Trans>
-                                    </Link>
-                                }
-                            >
-                                {step === REVIEW ? (
-                                    <FormButton pendingLabel={t`Creating`}>
-                                        <Trans>Create server</Trans>
-                                    </FormButton>
-                                ) : (
-                                    <Button type={'submit'}>
-                                        <Trans>Continue</Trans>
-                                        <IconArrowRight
-                                            className={'size-[15px]'}
-                                        />
-                                    </Button>
-                                )}
-                            </StepFooter>
                         </div>
                     </div>
                 </div>
             </form>
+            <StepFooter
+                back={
+                    step > 0 && (
+                        <Button
+                            type={'button'}
+                            variant={'outline'}
+                            onClick={() => goTo(step - 1)}
+                        >
+                            <Trans>Back</Trans>
+                        </Button>
+                    )
+                }
+                // On every step: a preset is a partial answer,
+                // so it can be saved as soon as the build it
+                // should repeat is filled in.
+                extra={
+                    <SavePresetDialog
+                        trigger={
+                            <Button type={'button'} variant={'ghost'}>
+                                <Trans>Save as preset</Trans>
+                            </Button>
+                        }
+                    />
+                }
+                cancel={
+                    <Link
+                        to={'/admin/servers'}
+                        className={buttonVariants({
+                            variant: 'ghost',
+                        })}
+                    >
+                        <Trans>Cancel</Trans>
+                    </Link>
+                }
+            >
+                {step === REVIEW ? (
+                    <FormButton form={FORM_ID} pendingLabel={t`Creating`}>
+                        <Trans>Create server</Trans>
+                    </FormButton>
+                ) : (
+                    <Button type={'submit'} form={FORM_ID}>
+                        <Trans>Continue</Trans>
+                        <IconArrowRight className={'size-[15px]'} />
+                    </Button>
+                )}
+            </StepFooter>
+            <ResponsiveDialog
+                open={isCreatedOpen}
+                onOpenChange={open => {
+                    if (!open) void leave()
+                }}
+            >
+                <ResponsiveDialogContent>
+                    {created && (
+                        <CreatedServer
+                            server={created}
+                            onDone={leave}
+                            onAnother={another}
+                        />
+                    )}
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </Form>
     )
 }

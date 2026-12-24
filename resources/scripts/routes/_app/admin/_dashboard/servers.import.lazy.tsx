@@ -4,6 +4,7 @@ import { serverErrors } from '@/features/servers/components/admin/Create/form.ts
 import StepFocus from '@/features/servers/components/admin/Create/steps/StepFocus.tsx'
 import StepFooter from '@/features/servers/components/admin/Create/steps/StepFooter.tsx'
 import StepList from '@/features/servers/components/admin/Create/steps/StepList.tsx'
+import StepSlide from '@/features/servers/components/admin/Create/steps/StepSlide.tsx'
 import useHostnameFromName from '@/features/servers/components/admin/Create/use-hostname-from-name.ts'
 import {
     type ImportableGuest,
@@ -56,6 +57,8 @@ import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
 type Field = FieldPath<ImportFormInput>
+
+const FORM_ID = 'import-server'
 
 const addressCount = (count: number) =>
     count === 0
@@ -363,7 +366,11 @@ const ImportServerPage = () => {
 
     return (
         <Form {...form}>
-            <form noValidate onSubmit={event => void onSubmit(event)}>
+            <form
+                id={FORM_ID}
+                noValidate
+                onSubmit={event => void onSubmit(event)}
+            >
                 <div
                     className={
                         'mx-auto flex w-full max-w-[920px] flex-col gap-5'
@@ -393,112 +400,110 @@ const ImportServerPage = () => {
                         <div
                             className={'@container flex min-w-0 flex-col gap-5'}
                         >
-                            {step === GUEST && (
-                                <GuestStep
-                                    selected={guest ? guestKey(guest) : null}
-                                    onSelect={pick}
-                                    preview={preview}
-                                    previewError={previewQuery.error}
-                                    onRetryPreview={() =>
-                                        previewQuery.refetch()
-                                    }
-                                />
-                            )}
-                            {step === DETAILS && preview && (
-                                <DetailsStep preview={preview} />
-                            )}
-                            {step === NETWORK && preview && (
-                                <NetworkStep
-                                    preview={preview}
-                                    decisions={decisions}
-                                    onChange={next => {
-                                        setDecisions(next)
-                                        setNetworkError(null)
-                                    }}
-                                    refresh={() => previewQuery.refetch()}
-                                    error={networkError}
-                                />
-                            )}
-                            {step === REVIEW && preview && (
-                                <ReviewStep
-                                    preview={preview}
-                                    decisions={decisions}
-                                    onEdit={goTo}
-                                />
-                            )}
-                            <StepFocus step={step} />
-
-                            <StepFooter
-                                back={
-                                    step > GUEST && (
-                                        <Button
-                                            type={'button'}
-                                            variant={'outline'}
-                                            onClick={() => goTo(step - 1)}
-                                        >
-                                            <Trans>Back</Trans>
-                                        </Button>
-                                    )
-                                }
-                                cancel={
-                                    <Link
-                                        to={'/admin/servers'}
-                                        className={buttonVariants({
-                                            variant: 'ghost',
-                                        })}
-                                    >
-                                        <Trans>Cancel</Trans>
-                                    </Link>
-                                }
-                            >
-                                {step === REVIEW ? (
-                                    <>
-                                        <Button
-                                            type={'submit'}
-                                            variant={'outline'}
-                                            data-another={'true'}
-                                            disabled={isSubmitting}
-                                            loading={
-                                                isSubmitting && addingAnother
-                                            }
-                                            pendingLabel={t`Importing`}
-                                        >
-                                            <Trans>
-                                                Import and add another
-                                            </Trans>
-                                        </Button>
-                                        <Button
-                                            type={'submit'}
-                                            disabled={isSubmitting}
-                                            loading={
-                                                isSubmitting && !addingAnother
-                                            }
-                                            pendingLabel={t`Importing`}
-                                        >
-                                            <Trans>Import server</Trans>
-                                        </Button>
-                                    </>
-                                ) : (
-                                    <Button
-                                        type={'submit'}
-                                        disabled={!canLeave(step)}
-                                        loading={
-                                            step === GUEST &&
-                                            guest !== null &&
-                                            previewQuery.isFetching
+                            <StepSlide step={step}>
+                                {step === GUEST && (
+                                    <GuestStep
+                                        selected={
+                                            guest ? guestKey(guest) : null
                                         }
-                                    >
-                                        <Trans>Continue</Trans>
-                                        <IconArrowRight
-                                            className={'size-[15px]'}
-                                        />
-                                    </Button>
+                                        onSelect={pick}
+                                        preview={preview}
+                                        previewError={previewQuery.error}
+                                        onRetryPreview={() =>
+                                            previewQuery.refetch()
+                                        }
+                                    />
                                 )}
-                            </StepFooter>
+                                {step === DETAILS && preview && (
+                                    <DetailsStep preview={preview} />
+                                )}
+                                {step === NETWORK && preview && (
+                                    <NetworkStep
+                                        preview={preview}
+                                        decisions={decisions}
+                                        onChange={next => {
+                                            setDecisions(next)
+                                            setNetworkError(null)
+                                        }}
+                                        refresh={() => previewQuery.refetch()}
+                                        error={networkError}
+                                    />
+                                )}
+                                {step === REVIEW && preview && (
+                                    <ReviewStep
+                                        preview={preview}
+                                        decisions={decisions}
+                                        onEdit={goTo}
+                                    />
+                                )}
+                            </StepSlide>
+                            <StepFocus step={step} />
                         </div>
                     </div>
                 </div>
             </form>
+            <StepFooter
+                back={
+                    step > GUEST && (
+                        <Button
+                            type={'button'}
+                            variant={'outline'}
+                            onClick={() => goTo(step - 1)}
+                        >
+                            <Trans>Back</Trans>
+                        </Button>
+                    )
+                }
+                cancel={
+                    <Link
+                        to={'/admin/servers'}
+                        className={buttonVariants({
+                            variant: 'ghost',
+                        })}
+                    >
+                        <Trans>Cancel</Trans>
+                    </Link>
+                }
+            >
+                {step === REVIEW ? (
+                    <>
+                        <Button
+                            type={'submit'}
+                            form={FORM_ID}
+                            variant={'outline'}
+                            data-another={'true'}
+                            disabled={isSubmitting}
+                            loading={isSubmitting && addingAnother}
+                            pendingLabel={t`Importing`}
+                        >
+                            <Trans>Import and add another</Trans>
+                        </Button>
+                        <Button
+                            type={'submit'}
+                            form={FORM_ID}
+                            disabled={isSubmitting}
+                            loading={isSubmitting && !addingAnother}
+                            pendingLabel={t`Importing`}
+                        >
+                            <Trans>Import server</Trans>
+                        </Button>
+                    </>
+                ) : (
+                    <Button
+                        type={'submit'}
+                        form={FORM_ID}
+                        disabled={!canLeave(step)}
+                        loading={
+                            step === GUEST &&
+                            guest !== null &&
+                            previewQuery.isFetching
+                        }
+                    >
+                        <Trans>Continue</Trans>
+                        <IconArrowRight className={'size-[15px]'} />
+                    </Button>
+                )}
+            </StepFooter>
         </Form>
     )
 }

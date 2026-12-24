@@ -5,6 +5,7 @@ const server = {
   hostname: '{{ $hostname }}',
   ipv4: '{{ $ipv4 }}',
   ipv6: '{{ $ipv6 }}',
+  user: '{{ $user }}',
   link: '{{ $link }}',
 }
 </script>
@@ -17,11 +18,14 @@ const server = {
       <Paragraph>{{ t(':server has finished installing and is ready to use.', 'server') }}</Paragraph>
       <Spacer class="h-4" />
       <Action :href="server.link">{{ t('Open in Convoy') }}</Action>
+      <Spacer class="h-4" />
+      <Hint>{{ t("Don't have the password? Set a new one on the server's Security page.") }}</Hint>
     </CardContent>
 
     <!--
-      Either address can be missing, so each row is wrapped in Blade's @if. The
-      hostname is always there, which is why it is the last row.
+      Either address can be missing, and the user when the image doesn't name one,
+      so each row is wrapped in Blade's @if. The hostname is always there, which is
+      why it is the last row.
     -->
     <CardContent variant="rows">
       @if ($ipv4)
@@ -29,6 +33,9 @@ const server = {
       @endif
       @if ($ipv6)
       <CardDetail :label="t('IPv6 address')" :value="server.ipv6" />
+      @endif
+      @if ($user)
+      <CardDetail :label="t('User')" :value="server.user" />
       @endif
       <CardDetail :label="t('Hostname')" :value="server.hostname" last />
     </CardContent>

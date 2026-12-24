@@ -22,7 +22,10 @@ export const pressKeystroke = (
     modifiers: Modifier[] = []
 ) => {
     const down = [
-        ...new Set<Modifier>([...modifiers, ...(shift ? ['shift' as const] : [])]),
+        ...new Set<Modifier>([
+            ...modifiers,
+            ...(shift ? ['shift' as const] : []),
+        ]),
     ].map(modifier => modifierKeys[modifier])
 
     down.forEach(key => rfb.sendKey(key.keysym, key.code, true))

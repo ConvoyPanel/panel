@@ -1,4 +1,5 @@
 import { preloadNode, useNode } from '@/features/nodes/api.ts'
+import { NodeStatusDot } from '@/features/nodes/components/NodeStatusIndicator.tsx'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
 import { msg } from '@lingui/core/macro'
@@ -30,6 +31,7 @@ const NodeLayout = () => {
             subtitle: node?.fqdn,
             icon: IconServer,
             to: `/admin/nodes/${nodeId}`,
+            status: node && <NodeStatusDot node={node} />,
         },
         groups: [
             {

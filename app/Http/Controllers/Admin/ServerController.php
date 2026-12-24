@@ -136,6 +136,8 @@ class ServerController
     public function show(Request $request, Server $server)
     {
         $server->load(['node', 'imageDefinition.group', 'queuedMigration.node', 'suspendedBy', 'disks']);
+        // Where it's reached and whose it is, under its name on a phone.
+        $server->load(['addresses', 'networkInterface', 'portForwards', 'user']);
 
         return ServerData::from($server);
     }

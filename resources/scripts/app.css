@@ -337,6 +337,13 @@
         &:has([data-slot='staff-session-bar']) {
             --app-bar: 2.75rem;
         }
+
+        /* And short of the buttons along the bottom edge. */
+        &:has([data-slot='page-footer-bar']) {
+            --page-footer: --spacing(14);
+
+            scroll-padding-bottom: calc(var(--page-footer) + 8px);
+        }
     }
 
     /*

@@ -50,6 +50,7 @@ export const serverFormDefaults: ServerFormInput = {
     addresses: [],
     deferredOsSelection: false,
     accountPassword: '',
+    sshKey: '',
     imageGroupId: '',
     imageUuid: '',
     provisionerFields: {},
@@ -66,13 +67,15 @@ const gibToBytes = (gib: number) => Math.round(gib * 1024) * MIB
 export const limitToBytes = (gib: number) => (gib === -1 ? -1 : gibToBytes(gib))
 
 /**
- * The validated form in the units `createServer` sends: bytes. An image and a
- * password only go with a build; toggling the install off leaves them in the
- * form in case it is toggled back.
+ * The validated form in the units `createServer` sends: bytes. An image, a
+ * password and a key only go with a build; leaving the install to the owner
+ * keeps them in the form in case an image is picked after all.
  */
 export const toCreateValues = (data: ServerFormValues): ServerFormValues => ({
     ...data,
-    ...(data.deferredOsSelection ? { imageUuid: '', accountPassword: '' } : {}),
+    ...(data.deferredOsSelection
+        ? { imageUuid: '', accountPassword: '', sshKey: '' }
+        : {}),
     memory: gibToBytes(data.memory),
     disk: gibToBytes(data.disk),
     bandwidth: limitToBytes(data.bandwidth),
@@ -81,6 +84,22 @@ export const toCreateValues = (data: ServerFormValues): ServerFormValues => ({
         ...disk,
         size: Math.round(disk.size * GIB),
     })),
+})
+
+/**
+ * The form for another server like the one just made: everything but what is
+ * that server's own. The key may be the last owner's, and its addresses are
+ * taken now.
+ */
+export const anotherServer = (values: ServerFormInput): ServerFormInput => ({
+    ...values,
+    userId: '',
+    name: '',
+    hostname: '',
+    vmid: '',
+    accountPassword: '',
+    sshKey: '',
+    addresses: [],
 })
 
 /**
@@ -139,50 +158,6 @@ export const describeBuild = ({
 /** Memory a node can hand out: its own plus the overallocation it allows. */
 export const nodeMemoryCeiling = (node: Node) =>
     node.memory * (1 + node.memoryOverallocate / 100)
-
-/** vCPUs a node can hand out in all, or null when it sets no limit. */
-const nodeCpuCeiling = (node: Node) =>
-    node.cpuOverallocate === null
-        ? null
-        : Math.floor(node.cpuCount * (1 + node.cpuOverallocate / 100))
-
-/**
- * The node the panel would pick for a build, by ServerPlacementResolver's
- * rules: taking servers, reachable, enough threads for the vCPU and room under
- * its vCPU limit, room for the memory on top of what is already allocated,
- * emptiest first.
- */
-export const pickNode = (
-    nodes: Node[],
-    cpu: number,
-    memoryBytes: number,
-    tags: string[] = []
-): Node | null =>
-    nodes
-        .filter(
-            node => node.isAcceptingServers && node.status !== 'unreachable'
-        )
-        .filter(node => tags.every(tag => node.tags.includes(tag)))
-        .map(node => {
-            const ceiling = nodeMemoryCeiling(node)
-
-            return { node, ceiling, free: ceiling - node.memoryAllocated }
-        })
-        .filter(({ node, free }) => {
-            const cpuCeiling = nodeCpuCeiling(node)
-
-            return (
-                cpu <= node.cpuCount &&
-                (cpuCeiling === null ||
-                    node.cpuAllocated + cpu <= cpuCeiling) &&
-                memoryBytes <= free
-            )
-        })
-        .sort(
-            (a, b) =>
-                (b.ceiling > 0 ? b.free / b.ceiling : 0) -
-                (a.ceiling > 0 ? a.free / a.ceiling : 0)
-        )[0]?.node ?? null
 
 /**
  * Why an image can't be built with this size, or null when it can. Only the
@@ -260,6 +235,7 @@ export const createErrorMapping = (
         'limits.addresses_ipv4_count': 'addressesIpv4Count',
         'limits.addresses_ipv6_count': 'addressesIpv6Count',
         'limits.addresses': 'addresses',
+        'ssh_keys.0': 'sshKey',
         ...diskFieldMapping,
         ...provisionerFieldErrorMapping(error),
     }
@@ -339,6 +315,7 @@ export const steps: Step[] = [
             'shouldStartOnCompletion',
             'imageUuid',
             'accountPassword',
+            'sshKey',
             'provisionerFields',
         ],
     },

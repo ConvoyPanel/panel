@@ -1,11 +1,8 @@
 import { useUser } from '@/features/auth/api.ts'
-import BandwidthBadge from '@/features/bandwidth/components/BandwidthBadge.tsx'
-import { bandwidthStep } from '@/features/bandwidth/monthly-bandwidth.ts'
 import { serverQueries } from '@/features/servers/api.ts'
-import PowerStateBadge from '@/features/servers/components/PowerStateBadge.tsx'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import ServerMatch from '@/features/servers/components/ServerMatch.tsx'
-import { lifecycleLabels } from '@/features/servers/lifecycle.ts'
+import ServerStatus from '@/features/servers/components/ServerStatus.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { sortToken } from '@/hooks/use-url-sort.ts'
 import { t } from '@lingui/core/macro'
@@ -15,7 +12,6 @@ import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
 
-import { Badge } from '@/components/ui/Badge'
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
@@ -44,47 +40,18 @@ const describeSize = (server: Server) =>
         formatBytes(server.disk),
     ].join(' · ')
 
-/**
- * The lifecycle stage when it is not `ready`, suspension, a node that doesn't
- * answer, and bandwidth that is running out, as pills. A server with no
- * condition reads Ready, quietly. Same reading as the admin list (Servers board).
- */
-const ServerStatus = ({ server }: { server: Server }) => {
-    const { i18n } = useLingui()
-    const { bandwidthUsage: usage, bandwidthLimit: limit } = server
-
-    return server.lifecycle === 'ready' &&
-        !server.suspendedAt &&
-        !server.isNodeUnreachable &&
-        bandwidthStep(usage, limit) === null ? (
-        <span className='text-faint'>
-            <Trans>Ready</Trans>
-        </span>
-    ) : (
-        <span className='flex items-center gap-1.5'>
-            {server.lifecycle !== 'ready' && (
-                <Badge
-                    variant={
-                        server.lifecycle.endsWith('_failed') ? 'danger' : 'info'
-                    }
-                >
-                    {i18n._(lifecycleLabels[server.lifecycle])}
-                </Badge>
-            )}
-            {server.suspendedAt && (
-                <Badge variant='warning'>
-                    <Trans>Suspended</Trans>
-                </Badge>
-            )}
-            {server.isNodeUnreachable && !server.suspendedAt && (
-                <Badge variant='warning'>
-                    <Trans>Node unreachable</Trans>
-                </Badge>
-            )}
-            <BandwidthBadge usage={usage} limit={limit} />
-        </span>
-    )
-}
+/** The status the admin lists have too, of a server as the API sends it. */
+const Status = ({ server }: { server: Server }) => (
+    <ServerStatus
+        server={{
+            ...server,
+            bandwidth: {
+                usage: server.bandwidthUsage,
+                limit: server.bandwidthLimit,
+            },
+        }}
+    />
+)
 
 const ServerName = ({ server }: { server: Server }) => (
     <span className='flex min-w-0 items-center gap-2.5'>
@@ -131,24 +98,11 @@ const columns: ColumnDef<Server>[] = [
         ),
     },
     {
-        header: () => <Trans>Power</Trans>,
-        accessorKey: 'powerState',
-        // The Servers board's 104px column plus the cell's 16px of padding.
-        size: 120,
-        meta: { skeletonWidth: '4rem' },
-        cell: ({ row }) => (
-            <PowerStateBadge
-                state={row.original.powerState}
-                className='text-muted-foreground'
-            />
-        ),
-    },
-    {
         id: 'status',
         header: () => <Trans>Status</Trans>,
         size: 126,
         meta: { skeletonWidth: '4rem' },
-        cell: ({ row }) => <ServerStatus server={row.original} />,
+        cell: ({ row }) => <Status server={row.original} />,
     },
 ]
 
@@ -235,8 +189,7 @@ const Dashboard = () => {
                                 </span>
                             )}
                             <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
-                                <PowerStateBadge state={server.powerState} />
-                                <ServerStatus server={server} />
+                                <Status server={server} />
                                 <span className='tabular-nums'>
                                     {describeSize(server)}
                                 </span>

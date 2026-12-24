@@ -252,6 +252,8 @@ Route::prefix('/firewall-policies')->group(function () {
 Route::prefix('/servers')->group(function () {
     Route::get('/', [Admin\ServerController::class, 'index']);
     Route::post('/', [Admin\ServerController::class, 'store']);
+    // Before /{server}, like the import wizard below.
+    Route::get('/placement', [Admin\ServerPlacementController::class, 'show']);
     Route::get('/tags', [Admin\ServerTagController::class, 'index']);
     Route::patch('/tags', [Admin\ServerTagController::class, 'update']);
     Route::get('/bandwidth', [Admin\ServerBandwidthController::class, 'index']);

@@ -82,6 +82,16 @@ const PresetActions = ({ preset }: { preset: ServerPreset }) => {
             >
                 <Trans>Edit</Trans>
             </DropdownMenuItem>
+            <DropdownMenuItem
+                onClick={() =>
+                    navigate({
+                        to: '/admin/server-presets/create',
+                        search: { from: preset.uuid },
+                    })
+                }
+            >
+                <Trans>Duplicate</Trans>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
                 variant='destructive'
