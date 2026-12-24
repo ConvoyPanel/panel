@@ -3,7 +3,6 @@
 namespace App\Services\Servers;
 
 use App\Data\Server\Migration\MigrationStorageData;
-use App\Data\Server\Proxmox\Migration\LocalDiskData;
 use App\Data\Server\Proxmox\Migration\MigrationPreconditionData;
 use App\Enums\Server\MigrationTransport;
 use App\Models\Node;
@@ -117,7 +116,7 @@ class MigrationStorageService
 
         // Volumes Convoy keeps no record of, such as the cloud-init drive.
         foreach ($preconditions->localDisks as $disk) {
-            if ($disk instanceof LocalDiskData && ! $disk->isIso() && ! $sizes->has($disk->storage())) {
+            if (! $disk->isIso() && ! $sizes->has($disk->storage())) {
                 $sizes->put($disk->storage(), 0);
             }
         }

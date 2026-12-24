@@ -10,6 +10,8 @@ export type MigrationCandidate =
     App.Data.Server.Migration.MigrationCandidateData
 export type MigrationPreview = App.Data.Server.Migration.MigrationPreviewData
 export type MigrationAddress = App.Data.Server.Migration.MigrationAddressData
+export type MigrationStorage = App.Data.Server.Migration.MigrationStorageData
+export type MigrationNetwork = App.Data.Server.Migration.MigrationNetworkData
 export type MigrationDisposition = App.Enums.Server.MigrationDisposition
 export type MigrationTransport = App.Enums.Server.MigrationTransport
 
@@ -59,7 +61,24 @@ const toPreview = (raw: any): MigrationPreview => ({
     preserved: unwrap<MigrationAddress>(raw.preserved),
     released: unwrap<MigrationAddress>(raw.released),
     allocated: unwrap<MigrationAddress>(raw.allocated),
+    storages: unwrap<MigrationStorage>(raw.storages),
+    networks: unwrap<any>(raw.networks).map(network => ({
+        ...network,
+        missingPools: unwrap<string>(network.missingPools),
+    })),
+    changes: raw.changes && {
+        ...raw.changes,
+        storages: unwrap(raw.changes.storages),
+        addresses: unwrap(raw.changes.addresses),
+        ports: unwrap(raw.changes.ports),
+    },
 })
+
+/** Where on the node a server goes. Null leaves it to the panel, which fills in the same names. */
+export interface MigrationPlacement {
+    storageId: number | null
+    networkId: number | null
+}
 
 const getMigrationPlan = async (uuid: string): Promise<MigrationPlan> =>
     toPlan((await apiFetch<DataResponse<any>>(planRoute(uuid))).data)
@@ -67,12 +86,19 @@ const getMigrationPlan = async (uuid: string): Promise<MigrationPlan> =>
 const getMigrationPreview = async (
     uuid: string,
     nodeId: number,
-    transport: MigrationTransport
+    transport: MigrationTransport | null,
+    { storageId, networkId }: MigrationPlacement
 ): Promise<MigrationPreview> =>
     toPreview(
         (
             await apiFetch<DataResponse<any>>(
-                previewRoute([uuid, nodeId], { query: { transport } })
+                previewRoute([uuid, nodeId], {
+                    query: {
+                        transport: transport ?? undefined,
+                        storage_id: storageId ?? undefined,
+                        network_interface_id: networkId ?? undefined,
+                    },
+                })
             )
         ).data
     )
@@ -92,7 +118,8 @@ export const migrationQueries = {
     preview: (
         uuid: string | null | undefined,
         nodeId: number | null,
-        transport: MigrationTransport | null
+        transport: MigrationTransport | null,
+        placement: MigrationPlacement
     ) =>
         queryOptions({
             queryKey: [
@@ -101,9 +128,11 @@ export const migrationQueries = {
                 uuid,
                 nodeId,
                 transport,
+                placement,
             ] as const,
-            queryFn: () => getMigrationPreview(uuid!, nodeId!, transport!),
-            enabled: !!uuid && nodeId != null && transport != null,
+            queryFn: () =>
+                getMigrationPreview(uuid!, nodeId!, transport, placement),
+            enabled: !!uuid && nodeId != null,
             staleTime: 0,
         }),
 }
@@ -114,8 +143,18 @@ export const useMigrationPlan = (uuid: string | null | undefined) =>
 export const useMigrationPreview = (
     uuid: string | null | undefined,
     nodeId: number | null,
-    transport: MigrationTransport | null
-) => useQuery(migrationQueries.preview(uuid, nodeId, transport))
+    transport: MigrationTransport | null,
+    placement: MigrationPlacement
+) =>
+    useQuery({
+        ...migrationQueries.preview(uuid, nodeId, transport, placement),
+        // Another storage or network on the same node keeps the last answer up
+        // while the new one is fetched, so the dialog keeps its height.
+        placeholderData: (previous, query) =>
+            query?.queryKey[4] === nodeId && query.queryKey[5] === transport
+                ? previous
+                : undefined,
+    })
 
 /**
  * A member of the server's cluster can be listed twice, once per transport, so
@@ -127,12 +166,15 @@ export const candidateKey = (candidate: MigrationCandidate): string =>
 export const migrateServer = async (
     uuid: string,
     candidate: MigrationCandidate,
+    { storageId, networkId }: MigrationPlacement,
     acknowledgeAddressChange: boolean
 ): Promise<void> => {
     await apiFetch(migrateRoute(uuid), {
         body: {
             node_id: candidate.nodeId,
             transport: candidate.transport,
+            storage_id: storageId,
+            network_interface_id: networkId,
             acknowledge_address_change: acknowledgeAddressChange,
         },
     })
