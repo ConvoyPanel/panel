@@ -4,6 +4,7 @@ use App\Enums\Api\ApiKeyType;
 use App\Models\SessionRecord;
 use App\Models\User;
 use App\Notifications\PasswordChanged;
+use App\Settings\MailSettings;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -69,6 +70,11 @@ it('cycles the remember token', function () {
 });
 
 it('notifies the account owner out of band', function () {
+    $mail = app(MailSettings::class);
+    $mail->host = 'smtp.example.com';
+    $mail->from_address = 'panel@example.com';
+    $mail->save();
+
     changePassword($this->user)->assertNoContent();
 
     Notification::assertSentTo($this->user, PasswordChanged::class);

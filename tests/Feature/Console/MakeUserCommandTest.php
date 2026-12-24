@@ -1,27 +1,28 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 
 it('creates a non-admin user when the admin option is false', function () {
     $this->artisan('users:create', [
         '--email' => 'cli@example.com',
         '--name' => 'CLI User',
-        '--password' => 'Password1!',
+        '--password' => 'correct horse battery',
         '--admin' => 'false',
     ])->assertSuccessful();
 
     $user = User::where('email', 'cli@example.com')->firstOrFail();
 
     expect($user->is_root_admin)->toBeFalse()
-        ->and(Hash::check('Password1!', $user->password))->toBeTrue();
+        ->and(Hash::check('correct horse battery', $user->password))->toBeTrue();
 });
 
 it('rejects invalid admin option values', function () {
     $this->artisan('users:create', [
         '--email' => 'invalid-admin@example.com',
         '--name' => 'Invalid Admin',
-        '--password' => 'Password1!',
+        '--password' => 'correct horse battery',
         '--admin' => 'not-a-boolean',
     ])->assertFailed();
 
@@ -32,7 +33,7 @@ it('stores the email lowercase', function () {
     $this->artisan('users:create', [
         '--email' => 'CLI@Example.com',
         '--name' => 'CLI User',
-        '--password' => 'Password1!',
+        '--password' => 'correct horse battery',
         '--admin' => 'false',
     ])->assertSuccessful();
 
@@ -45,7 +46,7 @@ it('refuses an email another account has in another case', function () {
     $this->artisan('users:create', [
         '--email' => 'CLI@example.com',
         '--name' => 'CLI User',
-        '--password' => 'Password1!',
+        '--password' => 'correct horse battery',
         '--admin' => 'false',
     ])->assertFailed();
 
@@ -56,7 +57,7 @@ it('asks whether the user is an administrator, answering no by default', functio
     $this->artisan('users:create', [
         '--email' => 'prompted@example.com',
         '--name' => 'Prompted',
-        '--password' => 'Password1!',
+        '--password' => 'correct horse battery',
     ])
         ->expectsConfirmation('Is this user an administrator?')
         ->assertSuccessful();
@@ -71,7 +72,7 @@ it('asks whether the user is an administrator, answering no by default', functio
 it('names the options it needs when there is no terminal to ask in', function () {
     $this->artisan('users:create', [
         '--email' => 'piped@example.com',
-        '--password' => 'Password1!',
+        '--password' => 'correct horse battery',
         '--no-interaction' => true,
     ])
         ->expectsOutputToContain('pass --name and --admin, or run this in a terminal')
@@ -84,10 +85,35 @@ it('creates the user with no terminal when every option is given', function () {
     $this->artisan('users:create', [
         '--email' => 'piped@example.com',
         '--name' => 'Piped',
-        '--password' => 'Password1!',
+        '--password' => 'correct horse battery',
         '--admin' => 'true',
         '--no-interaction' => true,
     ])->assertSuccessful();
 
     expect(User::where('email', 'piped@example.com')->firstOrFail()->is_root_admin)->toBeTrue();
+});
+
+it('holds a password to the panel\'s own rules', function () {
+    $this->artisan('users:create', [
+        '--email' => 'short@example.com',
+        '--name' => 'Short',
+        '--password' => 'short',
+        '--admin' => 'false',
+    ])
+        ->expectsOutputToContain('at least 12 characters')
+        ->assertFailed();
+
+    expect(User::where('email', 'short@example.com')->exists())->toBeFalse();
+});
+
+it('makes up a password when none is given, and prints it', function () {
+    Artisan::call('users:create', [
+        '--email' => 'generated@example.com',
+        '--name' => 'Generated',
+        '--admin' => 'false',
+        '--no-interaction' => true,
+    ]);
+    preg_match('/Password\s*\|\s*(\S+)/', Artisan::output(), $printed);
+
+    expect(Hash::check($printed[1], User::where('email', 'generated@example.com')->firstOrFail()->password))->toBeTrue();
 });

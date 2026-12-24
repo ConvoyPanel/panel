@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Services\Mail\MailConfigurator;
 use App\Services\Users\PasswordResetService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,11 +24,13 @@ class PasswordChanged extends Notification implements ShouldQueue
     public function __construct(private ?string $ipAddress = null) {}
 
     /**
+     * Nothing on a panel without a mail server, where it could only become a failed job.
+     *
      * @return array<int, string>
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return app(MailConfigurator::class)->isConfigured() ? ['mail'] : [];
     }
 
     public function toMail(object $notifiable): MailMessage
