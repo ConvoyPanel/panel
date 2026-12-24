@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/test'
+import { type Page, expect, test } from '@playwright/test'
 
 import { findUser } from './support/api'
 import { signIn } from './support/auth'
 import { users } from './support/users'
 
-test('staff sign in as a customer and go back', async ({ page }) => {
+const signInAsAndBack = async (page: Page) => {
     await signIn(page, 'superadmin')
     const customer = await findUser(page, users.user)
     await page.goto(`/admin/users/${customer.id}`)
@@ -30,4 +30,18 @@ test('staff sign in as a customer and go back', async ({ page }) => {
     await expect(
         page.getByRole('heading', { name: customer.name })
     ).toBeVisible()
+}
+
+test('staff sign in as a customer and go back', async ({ page }) => {
+    await signInAsAndBack(page)
+})
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 780 } })
+
+    // The confirmation has a history entry of its own there, and taking it
+    // away must not stop the sign-in.
+    test('staff sign in as a customer and go back', async ({ page }) => {
+        await signInAsAndBack(page)
+    })
 })
