@@ -139,6 +139,21 @@ it('leaves a server alone whose failed move only has to go on', function () {
         ->assertJsonPath('data.guest_location', null);
 });
 
+it("doesn't keep the VMID of a failed move that can't go on", function (array $transfer, bool $isKept) {
+    beginMove(['source_destroy_requested_at' => now(), ...$transfer]);
+    $this->server->deployments()->sole()->update(['status' => DeploymentStatus::FAILED, 'completed_at' => now()]);
+    $this->server->update(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
+    pollWest($this->uuid);
+    Http::fake(['*' => Http::response(['data' => []])]);
+
+    expect(UnmanagedGuest::query()->count())->toBe($isKept ? 0 : 1)
+        ->and(app(GuestImportService::class)->preview($this->west, 161)->blockReason === ImportBlockReason::VmidTaken)->toBe($isKept);
+})->with([
+    'one that can' => [[], true],
+    'one of 6.0.0-alpha.8' => [['disposition' => null], false],
+    'an earlier one of a server that has moved since' => [['source_vmid' => 140], false],
+]);
+
 it("leaves the copy of a move out of the VMs without a server when changes aren't paused", function () {
     beginMove();
     pollWest($this->uuid);

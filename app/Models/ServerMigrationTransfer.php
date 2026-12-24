@@ -100,7 +100,8 @@ class ServerMigrationTransfer extends Model
     /**
      * Transfers whose server isn't on the destination yet and may still get
      * there, so the destination VMID is spoken for. Also when only the switch
-     * failed, which can be tried again.
+     * failed, which can be tried again: not one from before that could be, and
+     * not an earlier one of a server that has moved since.
      *
      * @param  Builder<ServerMigrationTransfer>  $query
      */
@@ -111,8 +112,12 @@ class ServerMigrationTransfer extends Model
                 ->whereIn('status', [DeploymentStatus::PENDING, DeploymentStatus::RUNNING]))
             ->orWhere(fn (Builder $failed) => $failed
                 ->whereNotNull('source_destroy_requested_at')
+                ->whereNotNull('disposition')
                 ->whereHas('deployment', fn (Builder $deployment) => $deployment->where('status', DeploymentStatus::FAILED))
-                ->whereHas('server', fn (Builder $server) => $server->where('lifecycle', ServerLifecycle::MIGRATION_FAILED))));
+                ->whereHas('server', fn (Builder $server) => $server
+                    ->where('lifecycle', ServerLifecycle::MIGRATION_FAILED)
+                    ->whereColumn('servers.node_id', 'server_migration_transfers.source_node_id')
+                    ->whereColumn('servers.vmid', 'server_migration_transfers.source_vmid'))));
     }
 
     /** How many dumps this transfer is allowed before it gives up. */
