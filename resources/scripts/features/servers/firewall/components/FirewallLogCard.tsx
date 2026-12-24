@@ -216,7 +216,7 @@ const FirewallLogCard = ({ uuid, canEdit }: Props) => {
                                 size={'sm'}
                                 // Longer than a phone is wide in German.
                                 className={
-                                    'h-auto min-h-7 py-1 whitespace-normal'
+                                    'h-auto min-h-7 shrink py-1 whitespace-normal'
                                 }
                                 loading={isSavingOptions}
                                 onClick={() =>
