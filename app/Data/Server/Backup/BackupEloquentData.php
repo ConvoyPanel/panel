@@ -69,7 +69,8 @@ class BackupEloquentData extends Data
             fileName: $backup->file_name,
             size: $backup->getRawOriginal('size') !== null ? (int) $backup->size : null,
             addedSize: $backup->added_size,
-            progress: $backup->progress,
+            // The last percent it was at is no use once it has ended.
+            progress: $backup->completed_at === null ? $backup->progress : null,
             isMissing: $backup->missing_since !== null,
             leftOnNode: $backup->leftOnNode()?->display_name,
             isUnrecognized: $backup->isOfUnknownGuest(),

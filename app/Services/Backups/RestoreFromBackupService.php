@@ -79,7 +79,7 @@ class RestoreFromBackupService
         $this->assertRestorable($server);
 
         if ($backup->error_code !== null || $backup->completed_at === null) {
-            throw RefusedException::badRequest(
+            throw RefusedException::conflict(
                 'backup_not_restorable',
                 __("This backup isn't finished or it failed, so it can't be restored."),
             );
@@ -100,7 +100,7 @@ class RestoreFromBackupService
         $isRunning = $hasGuest && $this->serverClient->setServer($server)->getState()->powerState !== PowerState::STOPPED;
 
         if ($isRunning && ! $shutsDown) {
-            throw RefusedException::badRequest(
+            throw RefusedException::conflict(
                 'server_not_stopped',
                 __('Shut the server down before restoring a backup.'),
             );
@@ -277,7 +277,7 @@ class RestoreFromBackupService
         $isRestorable = $server->lifecycle->isReady() || $server->lifecycle === ServerLifecycle::INSTALL_FAILED;
 
         if ($server->isSuspended() || ! $isRestorable) {
-            throw RefusedException::badRequest(
+            throw RefusedException::conflict(
                 'server_busy',
                 __("This server is busy or suspended, so a backup can't be restored right now."),
             );

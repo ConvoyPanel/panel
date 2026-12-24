@@ -505,8 +505,8 @@ describe('a running server', function () {
     });
 
     it('has to be shut down first', function () {
-        requestRestore()->assertBadRequest()->assertJsonPath('code', 'server_not_stopped');
-        requestRestore(['shut_down' => false])->assertBadRequest();
+        requestRestore()->assertConflict()->assertJsonPath('code', 'server_not_stopped');
+        requestRestore(['shut_down' => false])->assertConflict();
 
         expect(($this->powerCalls)())->toBe([]);
     });
@@ -626,7 +626,7 @@ describe('a running server', function () {
         $this->user = subuser($this->server, [ServerPermission::BACKUP_READ, ServerPermission::BACKUP_RESTORE]);
 
         requestRestore(['shut_down' => true])->assertForbidden();
-        requestRestore()->assertBadRequest();
+        requestRestore()->assertConflict();
     });
 });
 
