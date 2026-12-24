@@ -232,7 +232,7 @@ class NodeReachability
 
     private function putDown(Node $node, ConnectionErrorCode $error, string $reason, bool $held = false): void
     {
-        if ($node->id === null) {
+        if (! $node->exists) {
             return;
         }
 
@@ -250,7 +250,7 @@ class NodeReachability
     /** @return array{error: ConnectionErrorCode, reason: string, held: bool}|null */
     private function state(Node $node): ?array
     {
-        if ($node->id === null) {
+        if (! $node->exists) {
             return null;
         }
 
