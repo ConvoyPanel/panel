@@ -3,6 +3,7 @@
 use App\Models\Address;
 use App\Models\NetworkInterface;
 use App\Models\PortForward;
+use App\Models\User;
 
 beforeEach(function () {
     [$this->owner, $this->node, $this->server] = createServerModel();
@@ -11,7 +12,28 @@ beforeEach(function () {
         ->getJson('/api/client/servers')
         ->assertOk()
         ->json('items.0.address');
+    $this->all = fn () => $this->actingAs(User::factory()->create(['is_root_admin' => true]))
+        ->getJson('/api/admin/servers')
+        ->assertOk()
+        ->json('items.0.addresses');
+    $this->forward = fn (array $forward) => PortForward::create([
+        'server_id' => $this->server->id,
+        'protocol' => 'tcp',
+        ...$forward,
+    ]);
 });
+
+function putBehindNode($server, ?string $publicAddress = null): void
+{
+    $server->update(['network_interface_id' => NetworkInterface::create([
+        'node_id' => $server->node_id,
+        'name' => 'natnet',
+        'sdn_zone' => 'natnet',
+        'public_address' => $publicAddress,
+        'port_forward_start' => 20000,
+        'port_forward_end' => 20009,
+    ])->id]);
+}
 
 it('lists the public IPv4 address first', function () {
     Address::factory()->ipv6()->create(['server_id' => $this->server->id, 'ip' => '2606:2800:220:1::1']);
@@ -30,36 +52,77 @@ it('prefers the primary among several', function () {
 });
 
 it('lists the forwarded address and port of a server behind its node', function () {
-    $interface = NetworkInterface::create([
-        'node_id' => $this->node->id,
-        'name' => 'natnet',
-        'sdn_zone' => 'natnet',
-        'port_forward_start' => 20000,
-        'port_forward_end' => 20009,
-    ]);
-    $this->server->update(['network_interface_id' => $interface->id]);
+    putBehindNode($this->server);
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '10.98.0.5']);
 
     // Nothing leads to it yet.
     expect(($this->address)())->toBe('10.98.0.5');
 
-    foreach ([[20001, 80], [20002, 22]] as [$public, $private]) {
-        PortForward::create([
-            'server_id' => $this->server->id,
-            'protocol' => 'tcp',
-            'public_port' => $public,
-            'private_port' => $private,
-        ]);
-    }
+    ($this->forward)(['public_port' => 20001, 'private_port' => 80]);
+    ($this->forward)(['public_port' => 20002, 'private_port' => 22]);
 
     expect(($this->address)())->toBe('pve-01.example.com:20002');
 });
 
-it('leaves the address empty when there is none, and out of a single server', function () {
+it('leaves the address empty when there is none', function () {
     expect(($this->address)())->toBeNull();
+});
+
+it('has the address on the server itself, and the owner and every address for staff', function () {
+    Address::factory()->create(['server_id' => $this->server->id, 'ip' => '10.0.0.5']);
+    Address::factory()->create(['server_id' => $this->server->id, 'ip' => '93.184.216.34']);
 
     $this->actingAs($this->owner)
         ->getJson("/api/client/servers/{$this->server->uuid}")
         ->assertOk()
-        ->assertJsonMissingPath('data.address');
+        ->assertJsonPath('data.address', '93.184.216.34')
+        ->assertJsonMissingPath('data.addresses')
+        ->assertJsonMissingPath('data.owner');
+
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]))
+        ->getJson("/api/admin/servers/{$this->server->id}")
+        ->assertOk()
+        ->assertJsonPath('data.address', '93.184.216.34')
+        ->assertJsonCount(2, 'data.addresses')
+        ->assertJsonPath('data.owner.name', $this->owner->name);
+});
+
+it('gives staff every address, the one from the customer\'s list first', function () {
+    Address::factory()->create(['server_id' => $this->server->id, 'ip' => '10.0.0.5']);
+    Address::factory()->ipv6()->create(['server_id' => $this->server->id, 'ip' => '2606:2800:220:1::1']);
+    Address::factory()->create(['server_id' => $this->server->id, 'ip' => '93.184.216.34']);
+
+    expect(collect(($this->all)())->pluck('kind', 'value')->all())->toBe([
+        '93.184.216.34' => 'public',
+        '2606:2800:220:1::1' => 'public',
+        '10.0.0.5' => 'private',
+    ]);
+
+    $this->actingAs($this->owner)
+        ->getJson('/api/client/servers')
+        ->assertOk()
+        ->assertJsonMissingPath('items.0.addresses');
+});
+
+it('lists the port forwards that work, the one to sign in through first', function () {
+    putBehindNode($this->server);
+    Address::factory()->create(['server_id' => $this->server->id, 'ip' => '10.98.0.5']);
+    ($this->forward)(['public_port' => 20001, 'private_port' => 27015, 'protocol' => 'udp']);
+    ($this->forward)(['public_port' => 20002, 'private_port' => 3389]);
+    ($this->forward)(['public_port' => 20003, 'private_port' => 22, 'refused_reason' => 'The port is taken.']);
+    ($this->forward)(['public_port' => 20004, 'private_port' => 80]);
+
+    expect(($this->all)())->toBe([
+        ['kind' => 'forward', 'value' => 'pve-01.example.com:20002', 'port' => 3389, 'protocol' => 'tcp'],
+        ['kind' => 'private', 'value' => '10.98.0.5', 'port' => null, 'protocol' => null],
+        ['kind' => 'forward', 'value' => 'pve-01.example.com:20004', 'port' => 80, 'protocol' => 'tcp'],
+        ['kind' => 'forward', 'value' => 'pve-01.example.com:20001', 'port' => 27015, 'protocol' => 'udp'],
+    ]);
+});
+
+it('puts an IPv6 address in brackets before a port', function () {
+    putBehindNode($this->server, '2606:2800:220:1::1');
+    ($this->forward)(['public_port' => 20001, 'private_port' => 22]);
+
+    expect(($this->address)())->toBe('[2606:2800:220:1::1]:20001');
 });

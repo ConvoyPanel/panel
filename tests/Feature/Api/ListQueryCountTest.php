@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\Address;
+use App\Models\NetworkInterface;
 use App\Models\Node;
+use App\Models\PortForward;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
@@ -31,10 +34,29 @@ it('lists servers without a query per server', function (string $url, Closure $v
     $node->storages()->attach(Storage::factory()->create());
     $viewer = $viewer($owner);
 
-    Server::factory()->for($owner, 'user')->for($node)->create();
+    $interface = NetworkInterface::create([
+        'node_id' => $node->id,
+        'name' => 'natnet',
+        'sdn_zone' => 'natnet',
+        'public_address' => '93.184.216.34',
+        'port_forward_start' => 20000,
+        'port_forward_end' => 20099,
+    ]);
+    $create = fn (int $count) => Server::factory()->count($count)
+        ->for($owner, 'user')->for($node)
+        ->has(Address::factory()->ipv6()->count(2), 'addresses')
+        ->create(['network_interface_id' => $interface->id])
+        ->each(fn (Server $server) => PortForward::create([
+            'server_id' => $server->id,
+            'protocol' => 'tcp',
+            'public_port' => 20000 + $server->id,
+            'private_port' => 22,
+        ]));
+
+    $create(1);
     queriesFor($url, $viewer);
     $one = queriesFor($url, $viewer);
-    Server::factory()->count(9)->for($owner, 'user')->for($node)->create();
+    $create(9);
     $ten = queriesFor($url, $viewer);
 
     expect(array_diff_assoc($ten, $one))->toBe([]);

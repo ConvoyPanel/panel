@@ -14,12 +14,15 @@ use App\Models\SystemActor;
 use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ConnectAddressService;
+use App\Support\OpenApi\Unwrapped;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
+use Spatie\LaravelData\Attributes\DataCollectionOf;
 use Spatie\LaravelData\Attributes\LoadRelation;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Attributes\WithTransformer;
 use Spatie\LaravelData\Data;
+use Spatie\LaravelData\DataCollection;
 use Spatie\LaravelData\Lazy;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 use Spatie\LaravelData\Optional;
@@ -133,10 +136,17 @@ class ServerData extends Data
         /** What a search found it by, when that isn't its name. */
         public Optional|ServerMatchData $match = new Optional,
         /**
-         * Where people reach it, for a list of servers: an address, or an address and port for a
-         * server behind its node's. Only where the caller loaded `addresses`. Null without any.
+         * Where people reach it: an address, or an address and port for a server behind its
+         * node's. Only where the caller loaded `addresses`. Null without any.
          */
         public Lazy|string|null $address = null,
+        /**
+         * Every address and port forward it has, `$address` first. Staff only, and only where the
+         * caller loaded `addresses`.
+         */
+        #[DataCollectionOf(ConnectAddressData::class)]
+        #[Unwrapped]
+        public Lazy|DataCollection|null $addresses = null,
     ) {}
 
     public static function fromModel(Server $server): self
@@ -195,6 +205,13 @@ class ServerData extends Data
                 'addresses',
                 $server,
                 fn () => app(ConnectAddressService::class)->for($server),
+            ),
+            addresses: Lazy::when(
+                fn () => self::viewerIsStaff() && $server->relationLoaded('addresses'),
+                fn () => ConnectAddressData::collect(
+                    app(ConnectAddressService::class)->all($server),
+                    DataCollection::class,
+                )->withoutWrapping(),
             ),
         );
     }
