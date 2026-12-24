@@ -219,7 +219,7 @@ const columns = (
     },
     {
         id: 'node',
-        accessorFn: server => server.node?.name,
+        accessorFn: server => server.node?.displayName,
         enableSorting: true,
         header: ({ column }) => (
             <DataTableColumnHeader column={column} title={t`Node`} />
@@ -229,7 +229,7 @@ const columns = (
         },
         cell: ({ row }) => (
             <span className='text-muted-foreground whitespace-nowrap'>
-                {row.original.node?.name}
+                {row.original.node?.displayName}
             </span>
         ),
     },

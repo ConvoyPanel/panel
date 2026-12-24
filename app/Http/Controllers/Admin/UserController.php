@@ -34,6 +34,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class UserController
 {
+    private const ROLE_ORDER = "(select case when is_superadmin then 'a ' else 'b ' end || admin_roles.name from admin_roles where admin_roles.id = users.admin_role_id)";
+
     public function __construct(
         private UserDeletionService $userDeletion,
         private UserInviteService $invites,
@@ -72,16 +74,14 @@ class UserController
                 'id',
                 SortsByExpression::text('name', 'users.name'),
                 SortsByExpression::text('email', 'users.email'),
-                // `is_root_admin` is not a column, and a query builder cannot see the
-                // accessor that replaced it. Sorting by the role id groups the unassigned
-                // accounts together and the staff by role, which is what the column shows.
-                SortsByExpression::named('isRootAdmin', 'users.admin_role_id'),
-                SortsByExpression::named('adminRoleId', 'users.admin_role_id'),
+                // The Role column: Superadmin first, then the roles by name.
+                SortsByExpression::text('isRootAdmin', self::ROLE_ORDER),
+                SortsByExpression::text('adminRoleId', self::ROLE_ORDER),
                 SortsByExpression::named('type', 'users.type'),
                 SortsByExpression::named('serversCount', 'servers_count'),
                 SortsByExpression::named('createdAt', 'users.created_at'),
             ])
-            ->defaultSort('name')
+            ->defaultSort(SortsByExpression::text('name', 'users.name'))
             ->paginate(PerPage::from($request))->appends(
                 $request->query(),
             );

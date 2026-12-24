@@ -50,7 +50,7 @@ const ServerPicker = ({ addressBlockGroupId }: Props) => {
                                 'text-hint text-muted-foreground truncate'
                             }
                         >
-                            {server.node?.name}
+                            {server.node?.displayName}
                         </dd>
                     </dl>
 

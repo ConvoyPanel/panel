@@ -24,7 +24,16 @@ class SortsByExpression implements Sort
     /** Text in alphabetical order, whatever its case. An empty string counts as no value. */
     public static function text(string $name, string $expression): AllowedSort
     {
-        return self::named($name, "lower(nullif({$expression}, ''))");
+        return self::named($name, self::alphabetical($expression));
+    }
+
+    /**
+     * SQL that puts text in the order a person would: accents with their letter, and numbers by
+     * their value. `lower` is for a PostgreSQL without ICU (see the convoy_natural migration).
+     */
+    public static function alphabetical(string $expression): string
+    {
+        return "lower(nullif({$expression}, '')) collate convoy_natural";
     }
 
     public function __invoke(Builder $query, bool $descending, string $property): void

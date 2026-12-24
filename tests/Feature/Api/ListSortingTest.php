@@ -7,6 +7,7 @@ use App\Enums\Webhook\WebhookDeliveryStatus;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
+use App\Models\AdminRole;
 use App\Models\Backup;
 use App\Models\ISO;
 use App\Models\NetworkInterface;
@@ -72,6 +73,57 @@ describe('servers', function () {
     it('refuses a sort the list does not have', function () {
         $this->actingAs(admin())->getJson('/api/admin/servers?sort=user_id')->assertStatus(400);
     });
+});
+
+describe('names', function () {
+    it('sorts numbers by value and accents with their letter', function (string $sort, array $expected) {
+        foreach (['app 38', 'Zürich', 'app 4', 'Ángel', 'anna', 'zebra'] as $name) {
+            Server::factory()->create(['name' => $name]);
+        }
+
+        expect(sorted('/api/admin/servers', $sort, 'name'))->toBe($expected);
+    })->with([
+        'ascending' => ['name', ['Ángel', 'anna', 'app 4', 'app 38', 'zebra', 'Zürich']],
+        'descending' => ['-name', ['Zürich', 'zebra', 'app 38', 'app 4', 'anna', 'Ángel']],
+    ]);
+
+    it('takes names that differ only in case for the same, and goes by id', function () {
+        $ids = collect(['anna', 'ANNA', 'Anna'])->map(fn (string $name) => Server::factory()->create(['name' => $name])->id);
+
+        expect(sorted('/api/admin/servers', 'name', 'id'))->toBe($ids->all());
+    });
+});
+
+describe('users', function () {
+    it('come by name unless asked otherwise, each once', function () {
+        $users = User::factory()->count(6)->sequence(['name' => 'anna adams'], ['name' => 'Anna Evans'], ['name' => 'Bo'])->create();
+        $viewer = admin();
+        $viewer->forceFill(['name' => 'Zoe'])->save();
+
+        $names = [];
+        $ids = [];
+        foreach ([1, 2, 3, 4] as $page) {
+            $rows = $this->actingAs($viewer)->getJson("/api/admin/users?per_page=2&page={$page}")->json('items');
+            array_push($names, ...array_column($rows, 'name'));
+            array_push($ids, ...array_column($rows, 'id'));
+        }
+
+        expect($names)->toBe(['anna adams', 'anna adams', 'Anna Evans', 'Anna Evans', 'Bo', 'Bo', 'Zoe'])
+            ->and(array_unique($ids))->toHaveCount($users->count() + 1);
+    });
+
+    it('sorts by the name of the role, Superadmin first', function (string $sort) {
+        foreach (['Support', 'Billing', 'NOC 10', 'NOC 2'] as $name) {
+            User::factory()->create(['name' => $name])
+                ->forceFill(['admin_role_id' => (AdminRole::firstWhere('name', $name) ?? AdminRole::forceCreate(['name' => $name, 'permissions' => []]))->id])->save();
+        }
+        User::factory()->create(['name' => 'nobody']);
+        $viewer = admin();
+        $viewer->forceFill(['name' => 'Superadmin'])->save();
+
+        expect(sorted('/api/admin/users', $sort, 'name', $viewer))
+            ->toBe(['Superadmin', 'Billing', 'NOC 2', 'NOC 10', 'Support', 'nobody']);
+    })->with(['isRootAdmin', 'adminRoleId']);
 });
 
 it('sorts nodes', function (string $sort, array $expected) {
