@@ -3,8 +3,10 @@
 namespace App\Services\Servers;
 
 use App\Data\Server\ServerHardwareData;
+use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use Illuminate\Validation\ValidationException;
 
 /**
  * A built guest's CPU type, start on boot and guest agent, which the image set at build time. A
@@ -37,6 +39,8 @@ class ServerHardwareService
     /**
      * @param  array{cpu_type?: string, start_on_boot?: bool, qemu_agent?: bool}  $changes
      * @return list<string> the settings that changed
+     *
+     * @throws ValidationException when Proxmox doesn't know the CPU model
      */
     public function update(Server $server, array $changes): array
     {
@@ -63,7 +67,19 @@ class ServerHardwareService
             return [];
         }
 
-        $this->config->setServer($server)->update($payload, $raw['digest'] ?? null);
+        try {
+            $this->config->setServer($server)->update($payload, $raw['digest'] ?? null);
+        } catch (RequestException $e) {
+            // Proxmox knows which CPU models exist: the ones built into its QEMU and the node's
+            // own custom ones.
+            if (isset($payload['cpu']) && preg_match('/cputype|cpu model|\bcpu:/i', $e->reason()) === 1) {
+                throw ValidationException::withMessages([
+                    'cpu_type' => __('Proxmox refused the CPU model: :reason', ['reason' => $e->reason()]),
+                ]);
+            }
+
+            throw $e;
+        }
 
         // Kept on the server too, so a rebuild, which makes the guest again from its image,
         // keeps them.

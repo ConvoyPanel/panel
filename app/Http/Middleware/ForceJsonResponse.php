@@ -3,22 +3,25 @@
 namespace App\Http\Middleware;
 
 use Closure;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Treats every API request as one that wants JSON, whatever its Accept header says.
+ *
+ * Without it a client that sends none, as curl and many HTTP libraries do, gets a redirect to `/`
+ * for a failed validation and an HTML page for any other error.
+ */
 class ForceJsonResponse
 {
-    /**
-     * Handle an incoming request.
-     *
-     * @param  Closure(Request): (Response|RedirectResponse)  $next
-     */
-    public function handle(
-        Request $request,
-        Closure $next,
-    ): \Symfony\Component\HttpFoundation\Response {
-        $request->headers->set('Accept', 'application/json');
+    /** API routes a person opens in a browser, whose errors are pages. */
+    private const PAGES = ['api/auth/oauth/*', 'api/auth/sso/*', 'api/docs', 'api/docs/*'];
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        if ($request->is('api/*') && ! $request->is(self::PAGES)) {
+            $request->headers->set('Accept', 'application/json');
+        }
 
         return $next($request);
     }

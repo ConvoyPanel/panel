@@ -8,6 +8,7 @@ use App\Http\Middleware\EnforceGuestAccess;
 use App\Http\Middleware\EnforceTokenAbilities;
 use App\Http\Middleware\EnforceTokenCreator;
 use App\Http\Middleware\EnforceTokenNetworkRestrictions;
+use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\HandleIdempotencyKeys;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
@@ -19,12 +20,14 @@ use App\Models\Server;
 use App\Support\Api\AccountTokenAbilities;
 use App\Support\Locales;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -145,6 +148,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Ahead of every middleware Laravel sorts by priority, throttling included, which
         // would otherwise be moved in front of it and answer unsigned.
         $middleware->prependToPriorityList(HandlePrecognitiveRequests::class, SignAnchorResponse::class);
+
+        // Ahead of the whole global stack, so its own refusals (maintenance mode, a body that is
+        // too large) are JSON too.
+        $middleware->prepend(ForceJsonResponse::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // An API request without a session is a 401 whatever it says it accepts: there is no page
@@ -170,6 +177,29 @@ return Application::configure(basePath: dirname(__DIR__))
                 'message' => $e->getMessage(),
                 'code' => $e->errorCode(),
             ], $status, $headers);
+        });
+
+        // Two requests that raced for one value, or a value the form request didn't look for.
+        $exceptions->render(function (UniqueConstraintViolationException $e, Request $request) {
+            if (! $request->expectsJson()) {
+                return null;
+            }
+
+            $field = Arr::last($e->columns, fn (string $column) => $request->filled($column));
+
+            if ($field === null) {
+                return response()->json([
+                    'message' => __('Another request changed the same thing at the same time. Try again.'),
+                    'code' => 'conflict',
+                ], Response::HTTP_CONFLICT);
+            }
+
+            $message = __('validation.unique', ['attribute' => str_replace('_', ' ', $field)]);
+
+            return response()->json([
+                'message' => $message,
+                'errors' => [$field => [$message]],
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
         });
 
         // A request about a server whose node didn't answer. The connection error names the
