@@ -1,3 +1,4 @@
+import { isWaitingCommand } from '@/features/servers/power-state.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -11,7 +12,8 @@ import type { ConfirmOptions } from '@/components/ui/AlertDialog/ConfirmDialog.t
 import { Button } from '@/components/ui/Button'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 
-export type PowerAction = 'start' | 'restart' | 'shutdown' | 'kill'
+/** `reset` is Force restart, and is only offered while a restart waits. */
+export type PowerAction = 'start' | 'restart' | 'shutdown' | 'kill' | 'reset'
 
 /** The confirmation for each action, naming the server. Starting one needs none. */
 export const powerConfirmation = (
@@ -39,6 +41,15 @@ export const powerConfirmation = (
                 description: t`This cuts the power without shutting down. Anything on it that isn't saved is lost.`,
                 confirmText: t`Force off`,
                 confirmButton: { variant: 'destructive' },
+                placement: 'center',
+            }
+        case 'reset':
+            return {
+                title: t`Force restart ${server}?`,
+                description: t`This cuts the power without shutting down. Anything on it that isn't saved is lost.`,
+                confirmText: t`Force restart`,
+                confirmButton: { variant: 'destructive' },
+                placement: 'center',
             }
     }
 }
@@ -85,7 +96,7 @@ const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
                     variant={'outline'}
                     className={'max-sm:hidden'}
                     holdWidth={false}
-                    loading={busy === 'restart'}
+                    loading={busy === 'restart' || busy === 'reset'}
                     pendingLabel={t`Restarting`}
                     disabled={disabled}
                     onClick={() => onAction('restart')}
@@ -161,19 +172,33 @@ export const PowerMenuItems = ({
     })
 }
 
+/** Force off, and Force restart next to it while a restart waits for the server. */
 export const KillMenuItem = ({
     powerState,
     busy,
     onAction,
 }: Pick<Props, 'powerState' | 'busy' | 'onAction'>) => (
-    <DropdownMenuItem
-        variant={'destructive'}
-        disabled={powerState !== 'running' || !!busy}
-        onClick={() => onAction('kill')}
-    >
-        <IconPlayerStop />
-        <Trans>Force off</Trans>
-    </DropdownMenuItem>
+    <>
+        {busy === 'restart' && powerState === 'running' && (
+            <DropdownMenuItem
+                variant={'destructive'}
+                onClick={() => onAction('reset')}
+            >
+                <IconRotateClockwise />
+                <Trans>Force restart</Trans>
+            </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+            variant={'destructive'}
+            disabled={
+                powerState !== 'running' || (!!busy && !isWaitingCommand(busy))
+            }
+            onClick={() => onAction('kill')}
+        >
+            <IconPlayerStop />
+            <Trans>Force off</Trans>
+        </DropdownMenuItem>
+    </>
 )
 
 export default PowerButtons

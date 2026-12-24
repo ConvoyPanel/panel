@@ -382,7 +382,7 @@ export const useServerDeployment = (
 
 export const sendPowerCommand = async (
     uuid: string,
-    command: PowerAction
+    command: PowerAction | 'reset'
 ): Promise<void> => {
     await apiFetch(ServerController.sendPowerCommand(uuid), {
         body: { command },
