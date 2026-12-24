@@ -796,7 +796,9 @@ The database from before is kept. `convoy restore --undo` puts it back, and the
 command prints how to delete it.
 
 A dump restores into the release that made it or a newer one, which migrates it when
-it starts.
+it starts. An older release can't use it, so `convoy restore` refuses that, with
+`--undo` too. If you restored a backup to go back to an older release, `--undo` needs
+the newer one again: first set `CONVOY_VERSION` to it, then run `convoy restore --undo`.
 
 Restoring doesn't change any server on the nodes, so anything created or deleted since
 the backup differs between the panel and Proxmox afterwards. The panel therefore starts

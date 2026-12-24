@@ -119,7 +119,7 @@ expect_part "and says in the log how it went" "Upgrade complete: Convoy 6.0.1" "
 with_new_release
 take_away "${SERVICES[@]}"
 run upgrade
-expect "a stack that's down has its database started for the backup" "0 stop scheduler;stop worker;up -d postgres;pg_dump;up web;up;" "$STATUS $(steps)"
+expect "a stack that's down has its database started for the backup" "0 up -d postgres;stop scheduler;stop worker;pg_dump;up web;up;" "$STATUS $(steps)"
 
 # compose.yml from a release before the one that runs isn't an edit.
 with_new_release
