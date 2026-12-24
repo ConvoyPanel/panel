@@ -39,6 +39,8 @@ const ImageGroupSidebar = ({ group, close }: Props) => {
     if (group && group !== shown) setShown(group)
     const name = shown?.name
     const [isCreating, setIsCreating] = useState(false)
+    // Here rather than on close: Back closes it too.
+    if (!group && isCreating) setIsCreating(false)
 
     const {
         data: definitions,
@@ -58,9 +60,7 @@ const ImageGroupSidebar = ({ group, close }: Props) => {
         <Sheet
             open={group !== null}
             onOpenChange={val => {
-                if (val) return
-                setIsCreating(false)
-                close()
+                if (!val) close()
             }}
         >
             <SheetContent
