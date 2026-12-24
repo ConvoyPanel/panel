@@ -6,6 +6,7 @@ use App\Enums\Server\VmidOwner;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithDeletion;
 use App\Models\DeploymentStep;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Servers\GuestIdentityService;
@@ -41,7 +42,7 @@ class DeleteVmJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithDeletion, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(

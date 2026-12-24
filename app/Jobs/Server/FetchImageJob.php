@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Image\ImageDownloadFailedException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithDeletion;
 use App\Jobs\Middleware\StopWithRebuild;
 use App\Models\DeploymentStep;
 use App\Services\Images\ImageResidencyService;
@@ -63,7 +64,7 @@ class FetchImageJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new StopWithRebuild, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithDeletion, new StopWithRebuild, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(

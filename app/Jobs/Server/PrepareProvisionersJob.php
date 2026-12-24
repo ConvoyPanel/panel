@@ -3,6 +3,7 @@
 namespace App\Jobs\Server;
 
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\StopWithDeletion;
 use App\Models\DeploymentStep;
 use App\Services\Provisioners\ProvisioningService;
 use App\Traits\Jobs\FailsWithStep;
@@ -42,6 +43,7 @@ class PrepareProvisionersJob implements ShouldBeEncrypted, ShouldQueue
     {
         return [
             new SkipIfBatchCancelled,
+            new StopWithDeletion,
             $this->waitsOutNodeFailures(),
             new ExpiringWithoutOverlapping((string) $this->step->deployment->server_id, $this->timeout),
         ];

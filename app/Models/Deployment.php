@@ -143,6 +143,10 @@ class Deployment extends Model
     {
         $this->end(DeploymentStatus::COMPLETED, ServerLifecycle::READY);
 
+        if ($this->status !== DeploymentStatus::COMPLETED) {
+            return;
+        }
+
         // The last step started the guest, or an install or a restore left it off. Without this a
         // list says "Unknown", or what the old guest was, until the node is polled again.
         $state = match (true) {
@@ -217,6 +221,15 @@ class Deployment extends Model
     private function end(DeploymentStatus $status, ServerLifecycle $lifecycle): void
     {
         DB::transaction(function () use ($status, $lifecycle) {
+            $current = Server::query()->lockForUpdate()->find($this->server_id)?->lifecycle;
+
+            // The server is the deletion's by now, and stays that when the deletion failed.
+            if ($this->type !== DeploymentType::DELETE && $current?->isBeingDeleted()) {
+                $this->abandon();
+
+                return;
+            }
+
             $this->server->update(['lifecycle' => $lifecycle]);
 
             $this->update([
@@ -229,6 +242,19 @@ class Deployment extends Model
         if ($this->type === DeploymentType::MIGRATE && QueuedMigration::query()->exists()) {
             StartQueuedMigrationsJob::dispatch();
         }
+    }
+
+    /** Over because the server is being deleted. That isn't a failure anybody is told about. */
+    public function abandon(): void
+    {
+        if ($this->status->isTerminal()) {
+            return;
+        }
+
+        $this->updateQuietly([
+            'status' => DeploymentStatus::FAILED,
+            'completed_at' => now(),
+        ]);
     }
 
     /** Somebody canceled the migration or the rebuild, and its chain is to end. */

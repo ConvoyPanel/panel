@@ -7,6 +7,7 @@ use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\GuestCreationFailedException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithDeletion;
 use App\Models\DeploymentStep;
 use App\Models\ImageVersion;
 use App\Models\Server;
@@ -58,7 +59,7 @@ class ImportVmJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithDeletion, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(
@@ -80,6 +81,7 @@ class ImportVmJob implements ShouldQueue
     {
         if (! $this->isStillWanted()) {
             // Not a failure, and nothing for the steps after this one to do.
+            $this->step->markCanceled();
             $this->chained = [];
 
             return;

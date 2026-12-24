@@ -4,6 +4,7 @@ namespace App\Jobs\Server;
 
 use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
+use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
@@ -11,9 +12,11 @@ use App\Enums\Server\VmidOwner;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithDeletion;
 use App\Jobs\Middleware\StopWithMigration;
 use App\Jobs\Middleware\StopWithRebuild;
 use App\Models\DeploymentStep;
+use App\Models\Server;
 use App\Services\Nodes\NodeQuorumService;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
@@ -54,6 +57,12 @@ class StopVmJob implements ShouldQueue
     /** How long a graceful stop gives the guest to shut down before Proxmox kills it. */
     public const SHUTDOWN_TIMEOUT = 120;
 
+    /** How long an install that was deleted meanwhile gets to end its guest's creation. */
+    private const CREATION_SECONDS = 1800;
+
+    /** How long a step of that install can take that was already running. */
+    private const INSTALL_STEP_SECONDS = 180;
+
     /**
      * Not promoted, so a payload queued before this existed reads the default
      * rather than an uninitialized property (see QueuedJobSignatures).
@@ -63,13 +72,13 @@ class StopVmJob implements ShouldQueue
     public function retryUntil(): Carbon
     {
         // Longer than the ten minutes a node that doesn't answer gets, after the shutdown's own
-        // wait.
-        return now()->addSeconds(($this->graceful ? self::SHUTDOWN_TIMEOUT : 0) + 900);
+        // wait or the one for a guest that is still being created.
+        return now()->addSeconds(($this->graceful ? self::SHUTDOWN_TIMEOUT : self::CREATION_SECONDS) + 900);
     }
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new StopWithMigration, new StopWithRebuild, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithDeletion, new StopWithMigration, new StopWithRebuild, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(
@@ -93,6 +102,13 @@ class StopVmJob implements ShouldQueue
         ServerPowerLockService $powerLock,
     ): void {
         $server = $this->step->deployment->server;
+
+        if ($this->step->task_upid === null && $this->isInstallStillWorking($server)) {
+            $this->step->markRunning();
+            $this->release(3);
+
+            return;
+        }
 
         try {
             $this->step->kickOnce(function () use ($power, $identity, $quorum, $powerLock, $server) {
@@ -118,6 +134,14 @@ class StopVmJob implements ShouldQueue
 
             $state = $client->setServer($server)->getState();
         } catch (GuestIdentityException $e) {
+            // Proxmox only writes whose guest it is once it has made the disks, and locks it until
+            // then. After that the check above decides.
+            if ($e->isBeingCreated && now()->subSeconds(self::CREATION_SECONDS)->lt($this->step->started_at)) {
+                $this->release(3);
+
+                return;
+            }
+
             // Not knowing whose it is ends the step. A guest that is clearly not the server's
             // doesn't stand in the way of deleting or rebuilding it.
             if ($e->owner === VmidOwner::UNKNOWN) {
@@ -162,5 +186,28 @@ class StopVmJob implements ShouldQueue
         }
 
         $this->release(1);
+    }
+
+    /**
+     * Whether a step of an install that the server was deleted during is still running. It could
+     * create the guest, or start it, right after this one found none. The steps after it end
+     * themselves (see StopWithDeletion), and one with a task of its own has already asked for the
+     * guest.
+     */
+    private function isInstallStillWorking(Server $server): bool
+    {
+        if ($this->step->deployment->type !== DeploymentType::DELETE) {
+            return false;
+        }
+
+        return DeploymentStep::query()
+            ->whereIn('deployment_id', $server->deployments()
+                ->whereIn('type', [DeploymentType::INSTALL, DeploymentType::REINSTALL])
+                ->select('id'))
+            ->where('name', '!=', 'fetch-image')
+            ->where('status', DeploymentStatus::RUNNING)
+            ->whereNull('task_upid')
+            ->where('started_at', '>', now()->subSeconds(self::INSTALL_STEP_SECONDS))
+            ->exists();
     }
 }

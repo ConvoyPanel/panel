@@ -4,6 +4,7 @@ namespace App\Jobs\Server;
 
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\StopWithDeletion;
 use App\Models\DeploymentStep;
 use App\Services\Servers\VmSyncService;
 use App\Traits\Jobs\FailsWithStep;
@@ -56,6 +57,7 @@ class ConfigureVmJob implements ShouldQueue
     {
         return [
             new SkipIfBatchCancelled,
+            new StopWithDeletion,
             $this->waitsOutNodeFailures(),
             new ExpiringWithoutOverlapping((string) $this->step->deployment->server_id, $this->timeout),
         ];
