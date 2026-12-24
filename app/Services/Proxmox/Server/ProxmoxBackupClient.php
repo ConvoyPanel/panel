@@ -16,7 +16,7 @@ class ProxmoxBackupClient extends ProxmoxClient
     private const ALLOW_IDENTITY_MISMATCH = 'allow-identity-mismatch';
 
     /**
-     * The archives of one guest on a storage: the server's own VMID unless another is given.
+     * The archives on a storage, of one guest or of all of them.
      *
      * Guests of other nodes are in it too when they share the storage and the VMID, which nodes
      * outside a cluster can. An archive is only the server's when its name says so.
@@ -31,10 +31,10 @@ class ProxmoxBackupClient extends ProxmoxClient
         $response = $this->getHttpClientWithParams([
             'storage' => $storage->name,
         ])
-            ->get('/api2/json/nodes/{node}/storage/{storage}/content', [
+            ->get('/api2/json/nodes/{node}/storage/{storage}/content', array_filter([
                 'content' => 'backup',
-                'vmid' => $vmid ?? $this->getServer()->vmid,
-            ])
+                'vmid' => $vmid,
+            ]))
             ->json();
 
         return collect($this->getData($response))->map(fn (array $backup) => BackupData::fromRaw($backup))->values();

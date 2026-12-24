@@ -194,7 +194,7 @@ describe('the archive', function () {
     });
 
     it('goes by the time and the guest when the log does not name it', function () {
-        $this->backup->server->update(['smbios_uuid' => '11fe2c20-4b5e-48b5-bc59-83a7ce139fbd']);
+        $this->backup->server->update(['vmid' => 100, 'smbios_uuid' => '11fe2c20-4b5e-48b5-bc59-83a7ce139fbd']);
         fakeBackupTask('stopped', ['INFO: something new'], archives: [
             archive('vm/100/2026-12-10T03:00:05Z', ['ctime' => now()->subWeek()->timestamp]),
             archive(PBS_ARCHIVE),

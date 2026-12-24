@@ -76,6 +76,8 @@ export interface Backup {
     size: number
     /** Percent written so far, while it runs. Null before the first report. */
     progress: number | null
+    /** Its file was deleted outside Convoy, so it can't be restored. */
+    isMissing: boolean
     completedAt: Date | null
     createdAt: Date
 }

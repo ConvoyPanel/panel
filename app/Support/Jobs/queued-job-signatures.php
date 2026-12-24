@@ -16,6 +16,9 @@ return [
     'App\\Jobs\\Backup\\BatchPurgeServerBackupsJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Backup\\CheckBackupArchivesJob' => [
+        ['name' => 'storageId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Backup\\DeleteBackupJob' => [
         ['name' => 'backup', 'type' => 'App\\Models\\Backup', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

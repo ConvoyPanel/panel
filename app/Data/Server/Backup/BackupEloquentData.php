@@ -32,6 +32,8 @@ class BackupEloquentData extends Data
         public ?int $size,
         // Percent written so far, while it runs.
         public ?int $progress,
+        // Its archive was deleted outside Convoy, so it can't be restored.
+        public bool $isMissing,
         public ?CarbonImmutable $completedAt,
         public CarbonImmutable $createdAt,
     ) {}
@@ -61,6 +63,7 @@ class BackupEloquentData extends Data
             fileName: $backup->file_name,
             size: $backup->getRawOriginal('size') !== null ? (int) $backup->size : null,
             progress: $backup->progress,
+            isMissing: $backup->missing_since !== null,
             completedAt: $backup->completed_at
                 ? CarbonImmutable::parse($backup->completed_at)
                 : null,

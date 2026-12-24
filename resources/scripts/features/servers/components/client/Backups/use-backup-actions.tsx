@@ -22,6 +22,8 @@ import { toast } from '@/components/ui/Toast'
 const isFinished = (backup: Backup) =>
     backup.errorCode === null && backup.completedAt !== null
 
+const isRestorable = (backup: Backup) => isFinished(backup) && !backup.isMissing
+
 /**
  * Restore and Delete for a row of the Backups tab, each behind its own
  * permission. Returns undefined when the viewer holds neither, so the table
@@ -158,7 +160,9 @@ const useBackupActions = () => {
                   }
                 : {
                       title: t`Delete ${name}?`,
-                      description: t`Deleting this backup removes its file from the backup storage. This can't be undone.`,
+                      description: backup.isMissing
+                          ? t`Its file was already deleted outside Convoy. This takes it off the list.`
+                          : t`Deleting this backup removes its file from the backup storage. This can't be undone.`,
                       confirmText: t`Delete`,
                       confirmButton: { variant: 'destructive' },
                   }
@@ -171,9 +175,9 @@ const useBackupActions = () => {
         <>
             {canRestore && (
                 <DropdownMenuItem
-                    // A failed backup has nothing to restore, and one still
-                    // being written isn't whole yet.
-                    disabled={!isFinished(backup) || restore.isPending}
+                    // A failed or missing backup has nothing to restore, and
+                    // one still being written isn't whole yet.
+                    disabled={!isRestorable(backup) || restore.isPending}
                     onClick={() => confirmRestore(backup)}
                 >
                     <Trans>Restore</Trans>

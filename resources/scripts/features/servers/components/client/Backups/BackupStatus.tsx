@@ -93,6 +93,18 @@ const BackupStatus = ({
         )
     }
 
+    if (backup.isMissing) {
+        return (
+            <StatusDot
+                tone='neutral'
+                className='text-muted-foreground'
+                title={t`Its file was deleted outside Convoy.`}
+            >
+                <Trans>Missing</Trans>
+            </StatusDot>
+        )
+    }
+
     return (
         <StatusDot tone='success' className='text-muted-foreground'>
             <Trans>Ready</Trans>

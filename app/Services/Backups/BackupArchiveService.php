@@ -212,26 +212,9 @@ class BackupArchiveService
     public function identify(Node $node, Backup $backup, Collection $archives): ?BackupData
     {
         $uuid = $backup->server->smbios_uuid;
+        $candidates = $this->candidates($backup, $archives);
 
-        if ($uuid === null) {
-            return null;
-        }
-
-        $from = $backup->created_at->subSeconds(self::CLOCK_TOLERANCE_SECONDS);
-        $until = ($backup->completed_at ?? now())->addSeconds(self::CLOCK_TOLERANCE_SECONDS);
-
-        $candidates = $archives->filter(fn (BackupData $archive) => $archive->isComplete()
-            && $archive->createdAt !== null
-            && $archive->createdAt->between($from, $until));
-
-        $known = Backup::query()
-            ->where('storage_id', $backup->storage_id)
-            ->whereIn('file_name', $candidates->pluck('filename'))
-            ->pluck('file_name');
-
-        $candidates = $candidates->whereNotIn('filename', $known);
-
-        if ($candidates->count() !== 1) {
+        if ($uuid === null || $candidates->count() !== 1) {
             return null;
         }
 
@@ -251,12 +234,37 @@ class BackupArchiveService
     }
 
     /**
+     * Archives of the backup's guest from the time it was written that no other backup has.
+     *
+     * @param  Collection<int, BackupData>  $archives
+     * @return Collection<int, BackupData>
+     */
+    public function candidates(Backup $backup, Collection $archives): Collection
+    {
+        $vmid = $this->vmidOf($backup);
+        $from = $backup->created_at->subSeconds(self::CLOCK_TOLERANCE_SECONDS);
+        $until = ($backup->completed_at ?? now())->addSeconds(self::CLOCK_TOLERANCE_SECONDS);
+
+        $candidates = $archives->filter(fn (BackupData $archive) => $archive->isComplete()
+            && ($archive->vmid ?? $vmid) === $vmid
+            && $archive->createdAt !== null
+            && $archive->createdAt->between($from, $until));
+
+        $known = Backup::query()
+            ->where('storage_id', $backup->storage_id)
+            ->whereIn('file_name', $candidates->pluck('filename'))
+            ->pluck('file_name');
+
+        return $candidates->whereNotIn('filename', $known)->values();
+    }
+
+    /**
      * @return Collection<int, BackupData>
      *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function archivesOn(Node $node, Storage $storage, ?int $vmid): Collection
+    public function archivesOn(Node $node, Storage $storage, ?int $vmid = null): Collection
     {
         return $this->client->setNode($node)->getBackups($storage, $vmid);
     }
@@ -301,7 +309,7 @@ class BackupArchiveService
     }
 
     /** Proxmox has no such storage on the node, as opposed to one it can't reach. */
-    private function isWithoutStorage(RequestException|ConnectionException $e): bool
+    public function isWithoutStorage(RequestException|ConnectionException $e): bool
     {
         return preg_match("/storage '[^']*' (does not exist|is not available on node)/i", $e->getMessage()) === 1;
     }
