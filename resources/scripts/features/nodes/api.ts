@@ -15,6 +15,7 @@ import NodeConnectionTestController from '@/wayfinder/actions/App/Http/Controlle
 import NodeController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeController'
 import NodeStatusController from '@/wayfinder/actions/App/Http/Controllers/Admin/Nodes/NodeStatusController'
 import { t } from '@lingui/core/macro'
+import { useDebouncedValue } from '@mantine/hooks'
 import {
     keepPreviousData,
     queryOptions,
@@ -246,6 +247,20 @@ export const useNodeUpdateCounts = () => useQuery(nodeUpdateCountsQuery)
 
 export const useNodes = (params: NodeQueryParams) =>
     useQuery(nodeQueries.list(params))
+
+/**
+ * How many nodes have every one of the tags, or undefined until that is known.
+ * The API counts them, since there can be more nodes than a page holds.
+ */
+export const useTaggedNodeCount = (tags: string[]): number | undefined => {
+    const [asked] = useDebouncedValue(tags, 300)
+    const { data } = useQuery({
+        ...nodeQueries.list({ page: 1, perPage: 1, filters: { tags: asked } }),
+        enabled: asked.length > 0,
+    })
+
+    return data?.pagination.total
+}
 
 /** Loads the node before its page renders, so a 404 can become the not-found page. */
 export const preloadNode = (id: number) =>

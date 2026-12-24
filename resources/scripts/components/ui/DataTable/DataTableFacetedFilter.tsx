@@ -50,7 +50,11 @@ const DataTableFacetedFilter = <TData, TValue>({
                     <IconChevronDown className='text-faint size-3.5' />
                 </Button>
             </PopoverTrigger>
-            <PopoverContent className='w-[200px] p-0' align='start'>
+            <PopoverContent
+                aria-label={title}
+                className='w-[200px] p-0'
+                align='start'
+            >
                 <Command>
                     <CommandInput placeholder={title} />
                     <CommandList>

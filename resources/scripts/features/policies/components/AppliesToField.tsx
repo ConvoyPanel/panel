@@ -1,7 +1,8 @@
-import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
+import { useNodeTags, useTaggedNodeCount } from '@/features/nodes/api.ts'
 import { serverQueries, useServerTags } from '@/features/servers/admin/api.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useWatch } from 'react-hook-form'
 
@@ -58,15 +59,12 @@ const describeServers = (count: number, tags: number) => {
 const NodeTagsField = () => {
     const tags = useWatch({ name: 'nodeTags' }) as string[]
     const { data: suggestions } = useNodeTags()
-    const { data: nodes } = useNodes({ perPage: 100 })
-
-    const count = nodes?.items.filter(node =>
-        tags.every(tag => node.tags.includes(tag))
-    ).length
+    const count = useTaggedNodeCount(tags)
 
     return (
         <TagsForm
             name='nodeTags'
+            aria-label={t`Node tags`}
             placeholder='fra, nvme'
             suggestions={suggestions}
             description={
@@ -81,21 +79,27 @@ const NodeTagsField = () => {
 const ServerTagsField = () => {
     const tags = useWatch({ name: 'serverTags' }) as string[]
     const { data: suggestions } = useServerTags()
+    const [asked] = useDebouncedValue(tags, 300)
     // Only the total is used. The list can be longer than a page, so the API
     // counts them.
     const { data: servers } = useQuery({
-        ...serverQueries.list({ page: 1, perPage: 1, filters: { tags } }),
-        enabled: tags.length > 0,
+        ...serverQueries.list({
+            page: 1,
+            perPage: 1,
+            filters: { tags: asked },
+        }),
+        enabled: asked.length > 0,
     })
 
     return (
         <TagsForm
             name='serverTags'
+            aria-label={t`Server tags`}
             placeholder='nomail'
             suggestions={suggestions?.map(({ tag }) => tag)}
             description={
                 tags.length > 0 && servers
-                    ? describeServers(servers.pagination.total, tags.length)
+                    ? describeServers(servers.pagination.total, asked.length)
                     : undefined
             }
         />

@@ -1,4 +1,4 @@
-import { useNodeTags, useNodes } from '@/features/nodes/api.ts'
+import { useNodeTags, useTaggedNodeCount } from '@/features/nodes/api.ts'
 import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
 import ImagePicker from '@/features/servers/components/admin/Create/pickers/ImagePicker.tsx'
 import NetworkInterfacePicker from '@/features/servers/components/admin/Create/pickers/NetworkInterfacePicker.tsx'
@@ -94,11 +94,7 @@ const Placement = () => {
         ['placement', 'nodeId', 'nodeTags']
     >({ name: ['placement', 'nodeId', 'nodeTags'] })
     const { data: suggestions } = useNodeTags()
-    const { data: nodes } = useNodes({ perPage: 100 })
-
-    const matching = nodes?.items.filter(node =>
-        tags.every(tag => node.tags.includes(tag))
-    ).length
+    const matching = useTaggedNodeCount(tags)
 
     // Storage, bridge, VLAN and extra disks are ids on one node.
     const choose = (next: PresetEditorValues['placement']) => {

@@ -1,4 +1,11 @@
+import { plural, t } from '@lingui/core/macro'
+
 import { Tag } from '@/components/ui/Badge'
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/Popover'
 
 interface Props {
     tags: string[]
@@ -21,12 +28,30 @@ const TagList = ({ tags, max = 2 }: Props) => {
                 </Tag>
             ))}
             {more.length > 0 && (
-                <span
-                    className='text-hint text-muted-foreground pl-1 whitespace-nowrap'
-                    title={more.join(', ')}
-                >
-                    +{more.length}
-                </span>
+                <Popover>
+                    <PopoverTrigger
+                        aria-label={plural(more.length, {
+                            one: '# more tag',
+                            other: '# more tags',
+                        })}
+                        className='text-hint text-muted-foreground hover:text-foreground focus-visible:shadow-focus rounded-tile px-1 leading-5 whitespace-nowrap outline-none'
+                    >
+                        +{more.length}
+                    </PopoverTrigger>
+                    <PopoverContent
+                        aria-label={t`Tags`}
+                        className='flex w-auto max-w-72 flex-row flex-wrap gap-1 p-3'
+                    >
+                        {tags.map(tag => (
+                            <Tag
+                                key={tag}
+                                className='text-muted-foreground max-w-full'
+                            >
+                                {tag}
+                            </Tag>
+                        ))}
+                    </PopoverContent>
+                </Popover>
             )}
         </span>
     )
