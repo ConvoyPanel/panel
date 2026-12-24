@@ -63,6 +63,7 @@ FREE=50000               # free megabytes
 HEALTH=healthy           # health of a running container
 RESTARTS=0
 PULL_FAILS=0 MANIFEST="manifest unknown"
+REGISTRY=""              # images it has, one word each; asking for any other says MANIFEST
 JOBS=""                  # queued jobs, by name
 QUEUE_SIZE=0             # and how many
 RUNNING_JOBS=0           # what counting the reserved jobs says, one word per call
@@ -252,7 +253,10 @@ docker() {
     case "$1" in
         compose) shift; fake_compose "$@" ;;
         info) return 1 ;;
-        manifest) printf '%s\n' "$MANIFEST" >&2; return 1 ;;
+        manifest)
+            [[ " $REGISTRY " != *" $3 "* ]] || return 0
+            printf '%s\n' "$MANIFEST" >&2
+            return 1 ;;
         images)
             if [[ "${!#}" == *anchor ]]; then id=anchor; else id=panel; fi
             find "$FAKE/images" -name "sha256:$id*" -printf '%f\n' ;;

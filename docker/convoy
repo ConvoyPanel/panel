@@ -1381,9 +1381,26 @@ compare_versions() {
 
 RELEASES_URL=https://github.com/ConvoyPanel/panel/releases
 
+# Whether the registry says that it doesn't have an image.
+is_missing() {
+    local out
+    out="$(docker manifest inspect "$1" 2>&1 >/dev/null </dev/null)" && return 1
+    grep -qiE 'manifest unknown|not found|no such manifest' <<<"$out"
+}
+# The first image of the compose file that its registry doesn't have.
+missing_image() {
+    local image
+    while read -r image; do
+        if is_missing "$image"; then
+            printf '%s' "$image"
+            return
+        fi
+    done < <(service_images | awk '!seen[$2]++ { print $2 }')
+}
+
 # Downloads the images, and says what's wrong in Convoy's words when it can't.
 pull_images() {
-    local pin out
+    local pin image
     pin="$(env_get .env CONVOY_VERSION || true)"
     # GitHub's name for a release, which the installer takes too.
     if [[ "$pin" =~ ^v[0-9] ]]; then
@@ -1392,9 +1409,14 @@ pull_images() {
         pin="${pin#v}"
     fi
     compose pull "$@" && return 0
-    out="$(docker manifest inspect "$(web_image)" 2>&1 >/dev/null || true)"
-    if grep -qiE 'manifest unknown|not found|no such manifest' <<<"$out"; then
+    if is_missing "$(web_image)"; then
         die "there's no Convoy release called ${pin:-6}, so nothing was changed. Set CONVOY_VERSION in $INSTALL_DIR/.env to one that exists. They're listed at $RELEASES_URL."
+    fi
+    image="$(missing_image)"
+    if [[ "$image" == */anchor:* ]]; then
+        die "there's no image $image, so nothing was changed. Set CONVOY_ANCHOR_VERSION in $INSTALL_DIR/.env to a release of Anchor that exists, or remove it to run the one that belongs to this release of Convoy."
+    elif [[ -n "$image" ]]; then
+        die "there's no image $image, so nothing was changed. Correct its name in $INSTALL_DIR/compose.yml, then run 'convoy upgrade' again."
     fi
     die "couldn't download the images, so nothing was changed. Check that this machine can reach ghcr.io and Docker Hub and has enough disk space, then run 'convoy upgrade' again."
 }

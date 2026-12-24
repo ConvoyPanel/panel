@@ -65,6 +65,11 @@ expect "a release that doesn't exist stops nothing" "1 " "$STATUS $(steps)"
 expect_part "and is named" "there's no Convoy release called 6.0.99, so nothing was changed." "$OUT"
 PULL_FAILS=1 MANIFEST="dial tcp: lookup ghcr.io: no such host" run upgrade
 expect_part "a registry that can't be reached is something else" "Check that this machine can reach ghcr.io" "$OUT"
+REGISTRY="$PANEL:6.0.99 postgres:1 redis:1" PULL_FAILS=1 run upgrade
+expect "an Anchor image that doesn't exist stops nothing" "1 " "$STATUS $(steps)"
+expect_part "and is named, not the release" "there's no image $(wanted_image relay), so nothing was changed. Set CONVOY_ANCHOR_VERSION in" "$OUT"
+REGISTRY="$PANEL:6.0.99 $(wanted_image relay)" PULL_FAILS=1 run upgrade
+expect_part "nor is any other" "there's no image $(wanted_image postgres), so nothing was changed. Correct its name in $CONVOY_DIR/compose.yml" "$OUT"
 
 with_new_release
 FREE=900 run upgrade
