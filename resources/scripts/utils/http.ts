@@ -1,5 +1,5 @@
 import { notFound } from '@tanstack/react-router'
-import { AxiosError } from 'axios'
+import { type AxiosError, isAxiosError } from 'axios'
 import type { FieldValues, UseFormSetError } from 'react-hook-form'
 
 export interface FractalResponseData {
@@ -115,6 +115,18 @@ export const isConflictError = (error: unknown): boolean =>
 /** Whether the account may not do or see what the request asked for. */
 export const isForbiddenError = (error: unknown): boolean =>
     (error as AxiosError | null)?.response?.status === 403
+
+/** Whether a request failed because nobody is signed in. */
+export const isUnauthenticatedError = (error: unknown): boolean =>
+    (error as AxiosError | null)?.response?.status === 401
+
+/**
+ * Whether a request never reached the panel: no connection, or a proxy in
+ * front of a panel that is down or restarting.
+ */
+export const isUnreachableError = (error: unknown): boolean =>
+    isAxiosError(error) &&
+    (!error.response || [502, 503, 504].includes(error.response.status))
 
 /** The error code of a request about a server whose node didn't answer. */
 export const NODE_UNREACHABLE = 'node_unreachable'

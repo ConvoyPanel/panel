@@ -1,5 +1,6 @@
 import { Route as ClientDashboardRoute } from '@/routes/_app/_dashboard.tsx'
 import { Route as AdminDashboardRoute } from '@/routes/_app/admin/_dashboard.tsx'
+import { isUnreachableError } from '@/utils/http.ts'
 import { Trans } from '@lingui/react/macro'
 import {
     ErrorComponentProps,
@@ -7,6 +8,8 @@ import {
     useLocation,
     useRouter,
 } from '@tanstack/react-router'
+
+import { isChunkError } from '@/lib/page-chunks.ts'
 
 import ErrorPageLayout, {
     ErrorCode,
@@ -17,13 +20,22 @@ import ErrorPageLayout, {
 
 import { Button, buttonVariants } from '@/components/ui/Button'
 
+import { MissingPageState, UnreachableState } from './PageErrorState.tsx'
+
 const ErrorComponent = ({ error, reset }: ErrorComponentProps) => {
     const router = useRouter()
     const isAdmin = useLocation({
         select: location => location.pathname,
     }).startsWith('/admin')
 
-    console.log({ error })
+    if (isChunkError(error)) return <MissingPageState />
+
+    // Loads the page again, which also clears an error from its route.
+    if (isUnreachableError(error)) {
+        return <UnreachableState onRetry={() => router.invalidate()} />
+    }
+
+    console.error(error)
 
     return (
         <ErrorPageLayout>

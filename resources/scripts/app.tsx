@@ -14,17 +14,15 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 
 import { activateLocale } from '@/lib/i18n.ts'
+import { guardPageChunks } from '@/lib/page-chunks.ts'
 import { queryClient } from '@/lib/query-client.ts'
 import { installRouteTransitions } from '@/lib/view-transitions.ts'
 
-import { routeTree } from './routeTree.gen'
+// Not loaded on demand like the pages: they are what shows when that fails.
+import ErrorComponent from '@/components/ui/Navigation/ErrorPages/ErrorComponent.tsx'
+import NotFoundComponent from '@/components/ui/Navigation/ErrorPages/NotFoundComponent.tsx'
 
-const ErrorComponent = React.lazy(
-    () => import('@/components/ui/Navigation/ErrorPages/ErrorComponent.tsx')
-)
-const NotFoundComponent = React.lazy(
-    () => import('@/components/ui/Navigation/ErrorPages/NotFoundComponent.tsx')
-)
+import { routeTree } from './routeTree.gen'
 
 const router = createRouter({
     routeTree,
@@ -38,6 +36,7 @@ const router = createRouter({
     defaultErrorComponent: ErrorComponent,
 })
 
+guardPageChunks(router)
 trackPageViews(router)
 installRouteTransitions(router, queryClient)
 
