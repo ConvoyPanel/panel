@@ -20,6 +20,8 @@ class RequestException extends \Exception
 {
     public const AGENT_PREFIX = 'Anchor: ';
 
+    private const SUMMARY_LENGTH = 1000;
+
     public function __construct(public Response $response)
     {
         parent::__construct($this->prepareMessage($response), $response->status());
@@ -63,7 +65,8 @@ class RequestException extends \Exception
             return $reason;
         }
 
-        $summary = Message::bodySummary($response->toPsrResponse());
+        // Long enough for the names of the parameters it refused, which come last.
+        $summary = Message::bodySummary($response->toPsrResponse(), self::SUMMARY_LENGTH);
 
         return $summary === null ? $reason : "{$reason}:\n{$summary}\n";
     }

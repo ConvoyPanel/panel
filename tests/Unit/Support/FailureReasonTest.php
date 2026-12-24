@@ -25,6 +25,13 @@ describe('cleaning', function () {
             ->toBe('Parameter verification failed: net0: invalid format - missing bridge');
     });
 
+    it('puts the parameters behind the message', function () {
+        $raw = "Parameter verification failed.:\n{\"message\":\"Parameter verification failed.\\n\",\"errors\":{\"name\":\"invalid format - value does not look like a valid DNS name\\n\"},\"data\":null}\n";
+
+        expect(FailureReason::clean($raw))
+            ->toBe('Parameter verification failed: name: invalid format - value does not look like a valid DNS name');
+    });
+
     it('reads the message out of a body Guzzle cut short', function () {
         $raw = "Proxmox could not do it: {\"data\":null,\"message\":\"unable to create VM 120 - no space left on device on storage 'lo (truncated...)";
 

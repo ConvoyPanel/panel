@@ -13,6 +13,7 @@ use App\Rules\HasSufficientAddresses;
 use App\Rules\HasSufficientCPU;
 use App\Rules\HasSufficientDiskSpace;
 use App\Rules\HasSufficientMemory;
+use App\Rules\Hostname;
 use App\Rules\ImageFitsStorage;
 use App\Rules\ImageIsAvailable;
 use App\Rules\NetworkInterfaceBelongsToNode;
@@ -89,7 +90,7 @@ class StoreServerRequest extends BaseApiRequest
             ],
             'user_id' => [...$rules['user_id'], new OwnerIsNotAGuest, new OwnerIsNotSuspended],
             'vmid' => ['nullable', 'integer', 'min:100', 'max:999999999', new VMIDIsAvailable($this->input('node_id'))],
-            'hostname' => [...$rules['hostname'], new NoBidiControls],
+            'hostname' => [...$rules['hostname'], new NoBidiControls, new Hostname],
 
             // Resource limits
             'limits' => 'required|array',

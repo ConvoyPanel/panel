@@ -141,13 +141,21 @@ final class FailureReason
                 }
             }
 
+            $errors = [];
+
             if (is_array($decoded['errors'] ?? null)) {
                 foreach ($decoded['errors'] as $name => $error) {
-                    $parts[] = is_string($error) ? "{$name}: ".trim($error) : (string) $name;
+                    $errors[] = is_string($error) ? "{$name}: ".trim($error) : (string) $name;
                 }
             }
 
-            return implode('; ', $parts);
+            $message = implode('; ', $parts);
+
+            return match (true) {
+                $errors === [] => $message,
+                $message === '' => implode('; ', $errors),
+                default => rtrim($message, '. ').': '.implode('; ', $errors),
+            };
         }
 
         // Cut short: read the message out of what there is.
