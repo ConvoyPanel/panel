@@ -7,6 +7,7 @@ use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\AddressImportVerdict;
 use App\Enums\Server\ImportBlockReason;
+use App\Enums\Server\ServerFlagReason;
 use App\Exceptions\Service\Server\GuestImportRefusedException;
 use App\Exceptions\Service\Server\GuestImportStaleException;
 use App\Jobs\Node\ReconcileFirewallPoliciesJob;
@@ -458,6 +459,33 @@ it('removes the extra NICs on the guest, then syncs its network', function () {
         && str_ends_with($request->url(), '/config')
         && $request['delete'] === 'net1,ipconfig1');
 });
+
+it("gives a copy of another server's VM a UUID of its own, and leaves every other one's alone", function (bool $isCopy) {
+    $smbios = $original = 'base64=1,uuid='.FIXTURE_GUEST_UUID.',serial=YWJj';
+    Http::fake([
+        '*/config' => function ($request) use (&$smbios) {
+            $smbios = $request['smbios1'] ?? $smbios;
+
+            return Http::response(serverConfigFixture(['smbios1' => $smbios]));
+        },
+        '*' => Http::response(['data' => []]),
+    ]);
+    $this->mock(ServerNetworkService::class)->shouldReceive('syncSettings')->once();
+    Server::factory()->create(['smbios_uuid' => $isCopy ? FIXTURE_GUEST_UUID : (string) Str::uuid()]);
+    $server = Server::factory()->create([
+        'node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 101,
+        'smbios_uuid' => $isCopy ? null : FIXTURE_GUEST_UUID,
+    ]);
+    // A poll can look at the VM before the job does.
+    $server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, ['vmid' => 101, 'node' => 'pve1']);
+
+    app()->call([new FinishGuestImportJob($server), 'handle']);
+
+    $uuid = $server->fresh()->smbios_uuid;
+    expect($uuid === FIXTURE_GUEST_UUID)->toBe(! $isCopy)
+        ->and($smbios)->toBe(str_replace(FIXTURE_GUEST_UUID, $uuid, $original))
+        ->and($server->fresh()->flag_reason)->toBeNull();
+})->with(['a copy' => true, 'any other VM' => false]);
 
 /** The finish job against a guest whose firewall has these options and whose net0 has or lacks `firewall=1`. */
 function finishImportOf(Server $server, array $options, bool $isNicFiltered): void

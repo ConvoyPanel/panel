@@ -13,6 +13,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Models\Address;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Support\MacAddress;
 use App\Traits\HandlesProxmoxErrors;
@@ -47,13 +48,20 @@ class GuestIdentityService
     /**
      * Whose guest it is. Only reads. Without a node and VMID, the server's recorded ones.
      *
+     * One where another server is, or is moving to, is that server's whatever it looks like: a
+     * copy of this server's VM that was imported as a server of its own looks the same.
+     *
      * @throws RequestException when Proxmox answers with an error other than "no such VM"
      * @throws ConnectionException when the node doesn't answer
      */
     public function identify(Server $server, ?Node $node = null, ?int $vmid = null): VmidOwner
     {
         $config = $this->config($server, $node, $vmid);
-        $owner = $config === null ? VmidOwner::NO_GUEST : $this->compare($server, $config);
+        $owner = match (true) {
+            $config === null => VmidOwner::NO_GUEST,
+            $this->isAnotherServers($server, $node ?? $server->node, $vmid ?? $server->vmid) => VmidOwner::ANOTHER_GUEST,
+            default => $this->compare($server, $config),
+        };
 
         if ($owner === VmidOwner::THIS_SERVER && $node === null && $vmid === null) {
             $this->recognized->remember($server);
@@ -106,6 +114,10 @@ class GuestIdentityService
 
             if ($owner === VmidOwner::UNKNOWN && ! $isBeingCreated) {
                 $this->flag($server);
+            }
+
+            if ($config !== null && $this->isAnotherServers($server, $server->node, $server->vmid)) {
+                $owner = VmidOwner::ANOTHER_GUEST;
             }
         }
 
@@ -260,6 +272,51 @@ class GuestIdentityService
         if ($server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH) {
             $server->clearFlag();
         }
+    }
+
+    /**
+     * Gives the server's guest a UUID of its own when it came with another server's, which a copy
+     * of that server's VM does. The guest's config has it at once, and a guest that runs gets it
+     * the next time it starts.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function separate(Server $server): void
+    {
+        $config = $this->config($server);
+        $copied = self::uuidIn($config ?? []);
+
+        if ($copied === null || Server::query()->whereKeyNot($server->id)->where('smbios_uuid', $copied)->doesntExist()) {
+            return;
+        }
+
+        $own = Str::lower(Str::uuid()->toString());
+
+        $this->configClient->setServer($server)
+            ->unchecked(UncheckedGuest::GETS_ITS_UUID)
+            ->update(['smbios1' => preg_replace('/(^|,)uuid=[^,]*/', '${1}uuid='.$own, (string) $config['smbios1'])], $config['digest'] ?? null);
+
+        // Backups made before the guest started with the new one have the other.
+        $server->rememberFormerGuest($copied);
+        $server->forceFill(['smbios_uuid' => $own])->save();
+
+        // A poll that looked before this didn't recognize it.
+        if ($server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH) {
+            $server->clearFlag();
+        }
+    }
+
+    /** Whether another server is at that VMID, anywhere in the node's cluster, or is moving there. */
+    private function isAnotherServers(Server $server, Node $node, int $vmid): bool
+    {
+        return ! Server::isUniqueVmId($node, $vmid, except: $server)
+            || ServerMigrationTransfer::query()
+                ->unfinished()
+                ->where('server_id', '!=', $server->id)
+                ->where('destination_node_id', $node->id)
+                ->where('destination_vmid', $vmid)
+                ->exists();
     }
 
     /** The node of a flag raised about a guest that isn't on the server's own node. */

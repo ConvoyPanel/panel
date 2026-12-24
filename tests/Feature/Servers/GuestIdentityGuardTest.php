@@ -233,8 +233,8 @@ it('knows every place that sends something to a VM that may not be the server\'s
         // Restores a server whose VM is gone.
         'Services/Proxmox/Server/ProxmoxBackupClient.php' => ['NEW'],
         'Services/Proxmox/Server/ProxmoxServerClient.php' => ['NEW'],
-        // An administrator confirmed the VM, and the comparison itself.
-        'Services/Servers/GuestIdentityService.php' => ['GETS_ITS_UUID', 'COMPARED_BY_CALLER'],
+        // An administrator confirmed or imported the VM, and the comparison itself.
+        'Services/Servers/GuestIdentityService.php' => ['GETS_ITS_UUID', 'GETS_ITS_UUID', 'COMPARED_BY_CALLER'],
         // What a migration left on another node, compared right before.
         'Services/Servers/MigrationLeftoverService.php' => ['MIGRATION_COPY'],
         // A copy that VerifyMigratedGuestJob compared.

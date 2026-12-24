@@ -716,9 +716,11 @@ class Server extends Model
      * cluster would make that lookup ambiguous. A standalone or not-yet-
      * resolved node falls back to checking itself alone.
      */
-    public static function isUniqueVmId(Node $node, int $vmid): bool
+    public static function isUniqueVmId(Node $node, int $vmid, ?self $except = null): bool
     {
-        $query = static::query()->where('vmid', $vmid);
+        $query = static::query()
+            ->where('vmid', $vmid)
+            ->when($except?->getKey(), fn (Builder $q, int $id) => $q->whereKeyNot($id));
 
         if ($node->cluster_id !== null && ! $node->cluster->isStandalone()) {
             $query->whereHas('node', fn (Builder $q) => $q->where('cluster_id', $node->cluster_id));
