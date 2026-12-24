@@ -12,6 +12,7 @@ import {
 
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
+import ChartSummary from './ChartSummary.tsx'
 import type { ChartAxis } from './axis.ts'
 import { ChartHoverContext } from './hover.ts'
 
@@ -433,6 +434,15 @@ const MetricChart = ({
                             <span>&nbsp;</span>
                         )}
                     </div>
+
+                    {drawable && (
+                        <ChartSummary
+                            from={formatStamp(timestamps[0])}
+                            to={formatStamp(timestamps[timestamps.length - 1])}
+                            series={series}
+                            formatValue={formatValue}
+                        />
+                    )}
                 </div>
             )}
         </div>
