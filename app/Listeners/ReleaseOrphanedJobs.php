@@ -69,14 +69,8 @@ class ReleaseOrphanedJobs
         $jobs = $redis->zrangebyscore($reserved, '-inf', '('.($this->startedAt + $config['retry_after']));
 
         foreach ($jobs as $job) {
-            // Not zAdd: that would bring back a job that has gone in the meantime.
-            $redis->eval(
-                "if redis.call('zscore', KEYS[1], ARGV[1]) then redis.call('zadd', KEYS[1], ARGV[2], ARGV[1]) end",
-                1,
-                $reserved,
-                $job,
-                now()->getTimestamp(),
-            );
+            // XX: a job that has gone in the meantime isn't brought back.
+            $redis->zadd($reserved, 'XX', now()->getTimestamp(), $job);
         }
     }
 }

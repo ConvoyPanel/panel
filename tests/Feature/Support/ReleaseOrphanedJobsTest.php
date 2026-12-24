@@ -25,8 +25,9 @@ beforeEach(function () {
             return array_keys(array_filter($this->reserved, fn (int $score) => $score < (int) substr($max, 1)));
         }
 
-        public function eval(string $script, int $keys, string $key, string $job, int $score): void
+        public function zadd(string $key, string $option, int $score, string $job): void
         {
+            expect($option)->toBe('XX');
             $this->reserved[$job] = $score;
         }
     };
