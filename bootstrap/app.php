@@ -16,6 +16,7 @@ use App\Http\Middleware\HandleIdempotencyKeys;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
 use App\Http\Middleware\RefuseMalformedInput;
+use App\Http\Middleware\RefuseWhileNodeChangesPaused;
 use App\Http\Middleware\RequireUserAccount;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SignAnchorResponse;
@@ -66,6 +67,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     EnforceGuestAccess::class,
                     EnforceAccountSuspension::class,
                     EnforceTokenAbilities::class.':'.AccountTokenAbilities::class,
+                    RefuseWhileNodeChangesPaused::class.':client',
                     HandleIdempotencyKeys::class,
                 ])->prefix('/api/client')
                     ->as('client.')
@@ -78,6 +80,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     EnforceAccountSuspension::class,
                     AdminAuthenticate::class,
                     EnforceAdminPermissions::class,
+                    RefuseWhileNodeChangesPaused::class.':admin',
                 ])
                     ->prefix('/api/admin')
                     ->as('admin.')
@@ -105,6 +108,9 @@ return Application::configure(basePath: dirname(__DIR__))
                     // role scopes the account. A request needs to satisfy each.
                     EnforceAdminPermissions::class,
                     EnforceTokenAbilities::class,
+                    // Ahead of the idempotency keys, which would go on answering with the refusal
+                    // after the pause.
+                    RefuseWhileNodeChangesPaused::class.':admin',
                     // Last, so a replay is only ever served to a request that would have been
                     // let through to do the work in the first place.
                     HandleIdempotencyKeys::class,

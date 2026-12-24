@@ -36,7 +36,10 @@ class TransportFailure
             $says('Connection refused') => __(':host refused the connection on port :port. Check the port, and that the mail server accepts connections from the panel.', $server),
             $says('timed out') => __(':host didn\'t answer on port :port. Check the port, and that no firewall blocks it. Many hosting providers block port 25.', $server),
             $says('No route to host', 'Network is unreachable') => __('The panel can\'t reach :host. Check its network and the host.', $server),
-            $says('certificate') => __('The certificate of :host isn\'t valid for that name, or isn\'t trusted. Use the name the certificate was made for.', $server),
+            $says('certificate') => __('The certificate of :host isn\'t valid for that name, or isn\'t trusted. Use the name the certificate was made for, or accept a self-signed certificate.', $server),
+            $says('TLS required') => __(':host doesn\'t offer STARTTLS, so nothing was sent. Turn on STARTTLS there, or set encryption to None.', $server),
+            // "530 Must issue a STARTTLS command first"
+            $encryption === MailEncryption::NONE && $says('STARTTLS') => __(':host only takes encrypted mail. Set encryption to STARTTLS.', $server),
             $says('wrong version number', 'STARTTLS', 'SSL operation failed') => __(':host doesn\'t use this encryption on port :port. STARTTLS usually goes with port 587, implicit TLS with 465 and none with 25.', $server),
             $says('Failed to authenticate') => self::withAnswer(__('The mail server refused the username or password.'), $message),
             $says('Failed to find an authenticator') => __('The mail server doesn\'t offer a way to sign in here. Check the encryption, or leave the username blank.'),

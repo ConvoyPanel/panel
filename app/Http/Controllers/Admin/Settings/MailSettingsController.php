@@ -35,6 +35,7 @@ class MailSettingsController
             $settings->host = '';
             $settings->username = '';
             $settings->password = '';
+            $settings->accept_self_signed_certificate = false;
             $settings->from_address = '';
             $settings->from_name = '';
         } else {
@@ -42,6 +43,7 @@ class MailSettingsController
             $settings->port = (int) $request->input('port');
             $settings->username = (string) $request->input('username', '');
             $settings->encryption = $request->enum('encryption', MailEncryption::class);
+            $settings->accept_self_signed_certificate = $request->boolean('accept_self_signed_certificate');
             $settings->from_address = (string) $request->input('from_address');
             $settings->from_name = (string) $request->input('from_name');
 
@@ -62,6 +64,7 @@ class MailSettingsController
                 'host' => $settings->host ?: null,
                 'port' => $settings->host ? $settings->port : null,
                 'encryption' => $settings->host ? $settings->encryption->value : null,
+                'accept_self_signed_certificate' => $settings->accept_self_signed_certificate ?: null,
                 'from_address' => $settings->from_address ?: null,
                 'cleared' => $settings->host === '' ?: null,
             ], fn ($value) => $value !== null),
@@ -72,6 +75,17 @@ class MailSettingsController
         $configurator->applyAndPurge();
 
         return $this->present($settings, $configurator);
+    }
+
+    /** Takes "Set up mail" off the dashboard's setup steps. */
+    public function skip(MailSettings $settings)
+    {
+        $settings->is_skipped = true;
+        $settings->save();
+
+        Audit::record(AuditEvent::ADMIN_SETTINGS_MAIL_UPDATED, properties: ['skipped' => true]);
+
+        return response()->noContent();
     }
 
     /**
@@ -98,6 +112,7 @@ class MailSettingsController
             username: (string) $request->input('username', ''),
             password: $password,
             encryption: $encryption,
+            acceptSelfSignedCertificate: $request->boolean('accept_self_signed_certificate'),
         );
 
         try {
@@ -148,6 +163,7 @@ class MailSettingsController
             port: $settings->port,
             username: $settings->username,
             encryption: $settings->encryption,
+            acceptSelfSignedCertificate: $settings->accept_self_signed_certificate,
             fromAddress: $settings->from_address,
             fromName: $settings->from_name,
             passwordSet: $settings->password !== '',

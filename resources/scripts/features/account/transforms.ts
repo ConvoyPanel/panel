@@ -5,4 +5,5 @@ export const rawDataToPasskey = (data: any): Passkey => ({
     name: data.name,
     lastUsedAt: data.lastUsedAt ? new Date(data.lastUsedAt) : null,
     createdAt: new Date(data.createdAt),
+    formerAddress: data.formerAddress ?? null,
 })

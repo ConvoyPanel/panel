@@ -47,5 +47,7 @@ class OverviewData extends Data
          */
         #[Unwrapped]
         public ?DataCollection $missedStarts = null,
+        /** The first steps on a new panel, until they're all done. */
+        public ?SetupData $setup = null,
     ) {}
 }

@@ -3,6 +3,7 @@
 namespace App\Jobs\Node;
 
 use App\Exceptions\Service\Anchor\AnchorRequestException;
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Services\Anchor\AnchorCheckInService;
@@ -42,6 +43,12 @@ class ReconcileNodeAccessJob implements ShouldBeUniqueUntilProcessing, ShouldQue
     public function uniqueId(): string
     {
         return $this->nodeId.':'.($this->replaceNameserversOn ?? '');
+    }
+
+    /** @return list<object> */
+    public function middleware(): array
+    {
+        return [new SkipWhileNodeChangesPaused];
     }
 
     public function handle(NodeAccessService $access, AnchorCheckInService $checkIns): void

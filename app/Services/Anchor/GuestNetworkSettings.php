@@ -4,6 +4,7 @@ namespace App\Services\Anchor;
 
 use App\Models\NetworkInterface;
 use App\Models\Node;
+use App\Services\Nodes\NodeChangePause;
 use App\Services\Nodes\NodeNameservers;
 use Illuminate\Support\Collection;
 
@@ -25,17 +26,18 @@ class GuestNetworkSettings
     /** The agent refuses a longer list. */
     private const MAX_NETWORKS = 256;
 
-    public function __construct(private NodeNameservers $nameservers) {}
+    public function __construct(private NodeNameservers $nameservers, private NodeChangePause $pause) {}
 
     /**
-     * Null when there is nothing to say: the agent can't do it, or the node has nothing to block
-     * or fix and the agent doesn't report anything from before.
+     * Null when there is nothing to say: the agent can't do it, the node has nothing to block
+     * or fix and the agent doesn't report anything from before, or changes to nodes are paused.
      *
      * @return array{revision: string, resolver?: string, zone_firewall_bridges: bool, networks: list<array{bridge: string, block_node: bool, block_tailscale: bool, allow: list<string>, isolate_guests?: bool, block_tunnels?: bool}>}|null
      */
     public function for(Node $node): ?array
     {
-        if (! $node->anchorCan(self::CAPABILITY)) {
+        // The agent leaves its networks as they are.
+        if (! $node->anchorCan(self::CAPABILITY) || $this->pause->isActive()) {
             return null;
         }
 

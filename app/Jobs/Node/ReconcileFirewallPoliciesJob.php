@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Node;
 
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\Node;
 use App\Services\Servers\FirewallPolicyReconciler;
 use Illuminate\Bus\Queueable;
@@ -32,6 +33,12 @@ class ReconcileFirewallPoliciesJob implements ShouldBeUniqueUntilProcessing, Sho
     public function uniqueId(): string
     {
         return (string) $this->nodeId;
+    }
+
+    /** @return list<object> */
+    public function middleware(): array
+    {
+        return [new SkipWhileNodeChangesPaused];
     }
 
     public function handle(FirewallPolicyReconciler $reconciler): void

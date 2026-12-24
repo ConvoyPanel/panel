@@ -25,6 +25,7 @@ class MailSettingsData extends Data
         public int $port,
         public string $username,
         public MailEncryption $encryption,
+        public bool $acceptSelfSignedCertificate,
         public string $fromAddress,
         public string $fromName,
         public bool $passwordSet,

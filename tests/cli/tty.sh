@@ -50,12 +50,18 @@ case "$1 $2 $3" in
         printf 'networks:\n  default:\n'
         exit 0 ;;
     "image inspect -f") echo "${STUB_PULLED:-sha256:new}"; exit 0 ;;
+    "inspect -f {{range .Config.Env}}{{println .}}{{end}}") echo "APP_URL=${STUB_URL:-}"; exit 0 ;;
+    "inspect -f {{.State.Status}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{end}}") echo "running 0 healthy"; exit 0 ;;
     "inspect -f {{.Image}}") echo "${STUB_CURRENT:-sha256:new}"; exit 0 ;;
     "inspect -f {{.Image}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}")
         echo "${STUB_CURRENT:-sha256:new} ${STUB_HEALTH:-healthy}"; exit 0 ;;
 esac
 if [[ "$1 $2" == "compose exec" && "$*" == *config/app.php ]]; then
     echo "    'version' => '6.0.0-alpha.2',"
+    exit 0
+fi
+if [[ "$*" == "compose exec -T web php artisan users:check-passkeys panel.example.com" ]]; then
+    echo "3 accounts have a passkey as their only second step and will need a recovery code, including sam@example.com."
     exit 0
 fi
 printf '%s\n' "$*" >> "$STUB_LOG"
@@ -138,6 +144,19 @@ expect "a shell in another service" \
     "compose exec -it worker sh" "$(call tty 'convoy shell worker')"
 expect "a command after the service runs instead of the shell" \
     "compose exec -T web php -v" "$(call no-tty 'convoy shell web php -v')"
+
+# Moving the panel asks first, if that leaves somebody without a second step.
+printf 'APP_URL=https://panel.example.com\n' > "$work/install/.env"
+move() { { sleep 1; printf '%s\n' "$1"; sleep 1; } | STUB_URL="$2" call tty 'convoy up' | grep '^compose up' || true; }
+expect "a panel that stays at its domain asks nothing" \
+    "compose up -d --remove-orphans" "$(move '' https://PANEL.example.com/)"
+expect "an answer other than yes leaves it where it is" \
+    "" "$(move '' https://cloud.example.org)"
+expect_said "after saying what changes" "the panel moves from cloud.example.org to panel.example.com. Passkeys only work on the old address."
+expect_said "and for whom" "3 accounts have a passkey as their only second step and will need a recovery code, including sam@example.com."
+expect_said "and where the new address is" "the panel stays at cloud.example.org until the next 'convoy up'. Its new address is in $work/install/.env."
+expect "a yes moves it" \
+    "compose up -d --remove-orphans" "$(move y https://cloud.example.org)"
 
 # An upgrade where `compose pull` brought nothing new stops nothing. The first
 # service an upgrade stops is the scheduler.

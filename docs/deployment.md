@@ -137,8 +137,11 @@ and restarts Anchor.
 Some things belong to the old address and don't move by themselves:
 
 - Passkeys. Browsers offer one only at the domain it was made at, so everyone adds
-  a new one. Someone who signs in with nothing else, or uses one as the second
-  factor, needs `convoy reset-access <email> --disable-2fa`.
+  a new one. Until then they sign in with their password and, unless they have an
+  authenticator app, a recovery code. `convoy up` says how many accounts that is
+  before it moves the panel. For someone without a recovery code, an administrator
+  turns two-factor off on the user's Security page. For an administrator, use
+  `convoy reset-access <email> --keep-password --disable-2fa`.
 - Single sign-on. Add the new callback URL at each provider.
 - The From address in Settings → Mail, and the panel URL in Settings → Anchor if
   you entered one there.
@@ -779,23 +782,41 @@ The database from before is kept. `convoy restore --undo` puts it back, and the
 command prints how to delete it.
 
 A dump restores into the release that made it or a newer one, which migrates it when
-it starts. Restoring doesn't change any server on the nodes, so anything created or
-deleted since the backup differs between the panel and Proxmox afterwards.
+it starts.
 
-With your own database, restore it with your provider's tooling while the panel is
-stopped (`docker compose stop web worker scheduler`), run `redis-cli FLUSHDB` on your Redis,
-and then `convoy up`.
+Restoring doesn't change any server on the nodes, so anything created or deleted since
+the backup differs between the panel and Proxmox afterwards. The panel therefore starts
+with changes to nodes paused. Everyone can sign in and look, but creating, starting,
+stopping, deleting and moving servers is refused, and so is everything else that reaches
+a node. The panel doesn't act by itself either: no backup schedules, no suspensions, no
+port forwards.
 
-Then, before anybody creates a server:
+Sign in to the admin area and open **Compare servers**. Within a minute or two of the
+start it lists:
 
-1. Import the servers created since the backup, under **Servers > Import**. A
-   node's page says how many of its VMs aren't in Convoy. An imported server
-   comes back without its backups, port forwards and external ID.
-2. Restore or delete the servers whose VM is gone. Within a few minutes the
-   dashboard lists them under **Needs attention**.
+1. **Missing on the node**: servers whose VM was deleted after the backup, or whose VMID
+   belongs to another VM now. **Delete** takes such a server out of Convoy and leaves
+   the node alone.
+2. **Not in Convoy**: VMs created after the backup. **Import** makes a server of one.
+   It comes back without its backups, port forwards and external ID, and its VM is
+   changed only after the pause.
+3. **Changes when you continue**: servers that run although they're suspended in the
+   backup, which would be stopped, and servers that were being migrated when it was made.
+
+Then press **Continue**. The panel sends the nodes the port forwards, firewall policies
+and speed limits it has, and backup schedules run again.
 
 Convoy doesn't give a new server an address that a VM outside Convoy has in its
 cloud-init settings. It can't see an address that was only set inside the VM.
+
+With your own database:
+
+1. Stop the panel: `docker compose stop web worker scheduler`.
+2. Restore the database with your provider's tooling, and run `redis-cli FLUSHDB` on
+   your Redis.
+3. Pause changes to nodes, with the time the backup was made:
+   `docker compose run --rm --entrypoint php web artisan nodes:pause-changes --backup-time=2026-12-23T07:44:00Z`
+4. Start it with `convoy up`, then compare the servers.
 
 #### On a new machine
 

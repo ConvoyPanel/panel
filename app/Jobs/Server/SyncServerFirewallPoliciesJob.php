@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\LeaveReplacedGuest;
 use App\Jobs\Middleware\SkipIfNodeIsDown;
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\Server;
 use App\Services\Servers\FirewallPolicyReconciler;
 use App\Services\Servers\FirewallPolicyService;
@@ -41,7 +42,7 @@ class SyncServerFirewallPoliciesJob implements ShouldBeUniqueUntilProcessing, Sh
     /** @return list<object> */
     public function middleware(): array
     {
-        return [new LeaveReplacedGuest];
+        return [new SkipWhileNodeChangesPaused, new LeaveReplacedGuest];
     }
 
     public function handle(FirewallPolicyService $service, FirewallPolicyReconciler $reconciler): void

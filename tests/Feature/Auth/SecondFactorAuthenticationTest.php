@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Auth\StorePasskeyAction;
+use App\Data\User\PasskeyData;
 use App\Models\User;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Fortify;
@@ -46,7 +47,45 @@ it('reports the methods belonging to the pending login', function () {
             'authenticator' => false,
             'passkey' => true,
             'recovery' => true,
+            'old_passkey_address' => null,
         ]);
+});
+
+it('names the old address of passkeys the panel has moved away from', function () {
+    $user = User::factory()->create();
+    config(['passkeys.relying_party.id' => 'cloud.example.org']);
+    $passkey = secondFactorPasskey($user);
+    config(['passkeys.relying_party.id' => 'panel.example.com']);
+
+    // It still counts as the second step.
+    $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'])
+        ->assertExactJson(['two_factor' => true]);
+    $this->getJson('/api/auth/second-factor')
+        ->assertJsonPath('passkey', false)
+        ->assertJsonPath('old_passkey_address', 'cloud.example.org');
+    // The browser wouldn't find it, so it isn't asked.
+    $this->getJson('/api/auth/second-factor/passkey-options')->assertBadRequest();
+
+    expect(PasskeyData::from($passkey)->formerAddress)->toBe('cloud.example.org');
+
+    // One for the new address is enough again.
+    $new = secondFactorPasskey($user);
+    $this->getJson('/api/auth/second-factor')
+        ->assertJsonPath('passkey', true)
+        ->assertJsonPath('old_passkey_address', null);
+    expect(PasskeyData::from($new)->formerAddress)->toBeNull();
+});
+
+it('takes the address of a passkey that just worked', function () {
+    config(['passkeys.relying_party.id' => 'cloud.example.org']);
+    $passkey = secondFactorPasskey(User::factory()->create());
+    config(['passkeys.relying_party.id' => 'panel.example.com']);
+
+    $passkey->update(['name' => 'Renamed']);
+    expect($passkey->formerAddress())->toBe('cloud.example.org');
+
+    $passkey->update(['last_used_at' => now()]);
+    expect($passkey->formerAddress())->toBeNull();
 });
 
 it('logs in only when the asserted passkey belongs to the pending user', function () {

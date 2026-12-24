@@ -23,6 +23,7 @@ class TestMailSettingsRequest extends BaseApiRequest
             // sender change without retyping a secret the screen never showed them.
             'password' => 'sometimes|nullable|string|max:1024',
             'encryption' => ['required', Rule::enum(MailEncryption::class)],
+            'accept_self_signed_certificate' => 'sometimes|boolean',
             'from_address' => 'required|email|max:255',
             'from_name' => ['required', 'string', 'max:255', new NoBidiControls],
             // Defaults to the acting admin's own address in the controller.

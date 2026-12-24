@@ -126,6 +126,21 @@ take_away "${SERVICES[@]}"
 run up
 expect "a first start has nothing to compare with" "0 up -d --remove-orphans;" "$STATUS $(changed)"
 
+# ---- another domain
+new_install
+STRANDED="sam@example.com has a passkey as the only second step and will need a recovery code."
+RUNNING_URL=https://cloud.example.org
+run up
+expect "without a terminal, a move is announced and goes on" "0 up -d --remove-orphans;" "$STATUS $(changed)"
+expect_part "with who needs a recovery code" "$STRANDED" "$OUT"
+run restart
+expect_part "a restart that moves the panel says it too" "moves from cloud.example.org to panel.example.com" "$OUT"
+STRANDED="" run up
+expect_not "nobody is named if nobody is locked out" "Passkeys" "$OUT"
+STRANDED=none run up
+expect "a release that can't tell moves without a word" "0 up -d --remove-orphans;" "$STATUS $(changed)"
+STRANDED="" RUNNING_URL=https://panel.example.com
+
 # ---- restart
 new_install
 run restart

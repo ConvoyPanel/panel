@@ -101,6 +101,7 @@ class MailConfigurator
             $this->settings->username,
             $this->settings->password,
             $this->settings->encryption,
+            $this->settings->accept_self_signed_certificate,
         );
     }
 
@@ -113,10 +114,12 @@ class MailConfigurator
         string $username,
         string $password,
         MailEncryption $encryption,
+        bool $acceptSelfSignedCertificate = false,
     ): array {
         return [
             'transport' => 'smtp',
-            'scheme' => $encryption->scheme(),
+            ...$encryption->transportOptions(),
+            'verify_peer' => ! $acceptSelfSignedCertificate,
             'host' => $host,
             'port' => $port,
             // Empty strings rather than nulls would make Symfony attempt an AUTH

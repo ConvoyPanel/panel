@@ -31,6 +31,7 @@ export const KeyGlyph = () => (
 const Passkey = ({ passkey }: Props) => {
     const openModal = useOpenModal(usePasskeysModalStore)
     const addedOn = format(passkey.createdAt, 'PP')
+    const { formerAddress } = passkey
 
     return (
         <CardRow role={'listitem'}>
@@ -45,7 +46,13 @@ const Passkey = ({ passkey }: Props) => {
                             'text-hint text-muted-foreground tabular-nums'
                         }
                     >
-                        <Trans>Added {addedOn}</Trans>
+                        {formerAddress ? (
+                            <Trans>
+                                Made for {formerAddress}. It doesn't work here.
+                            </Trans>
+                        ) : (
+                            <Trans>Added {addedOn}</Trans>
+                        )}
                     </span>
                 </span>
             </span>

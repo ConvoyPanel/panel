@@ -52,9 +52,15 @@ class MailSettings extends Settings
     // getDocComment(), which leaves the native type — the real source of truth — in charge.
     public MailEncryption $encryption = MailEncryption::TLS;
 
+    // The certificate isn't checked at all then: neither who signed it nor its name.
+    public bool $accept_self_signed_certificate = false;
+
     public string $from_address = '';
 
     public string $from_name = '';
+
+    // The admin goes without mail, so the setup steps on the dashboard don't ask for it.
+    public bool $is_skipped = false;
 
     /**
      * The host is the load-bearing field — without one there is nothing to connect to, so a

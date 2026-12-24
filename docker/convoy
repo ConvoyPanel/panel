@@ -643,9 +643,38 @@ sync_own_certificate() {
     [[ "$out" == *changed* ]]
 }
 
+host_of() {
+    local host="${1#*://}"
+    host="${host%%/*}"
+    host="${host%:[0-9]*}"
+    printf '%s' "${host,,}"
+}
+
+# Browsers offer a passkey only at the domain it was made at, so moving the panel
+# locks out whoever has no other second step. The running panel still has the
+# old address.
+ask_before_move() {
+    local id old new affected answer
+    id="$(compose ps -q --status running web 2>/dev/null | head -n 1)"
+    [[ -n "$id" ]] || return 0
+    old="$(host_of "$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id" 2>/dev/null | sed -n 's/^APP_URL=//p')")"
+    new="$(host_of "$(env_get .env APP_URL || true)")"
+    [[ -n "$old" && -n "$new" && "$old" != "$new" ]] || return 0
+    info "Checking the panel's address"
+    # A release without this command says nothing.
+    affected="$(compose exec -T web php artisan users:check-passkeys "$new" < /dev/null 2>/dev/null)" || return 0
+    [[ -n "$affected" ]] || return 0
+    warn "the panel moves from $old to $new. Passkeys only work on the old address."
+    say "$affected"
+    [[ -t 0 && -t 2 ]] || return 0
+    read -rp "Continue? [y/N] " answer
+    [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || die "canceled, so the panel stays at $old until the next 'convoy up'. Its new address is in $INSTALL_DIR/.env."
+}
+
 cmd_up() {
     local since before certificate=0 web
     refuse_new_release
+    ask_before_move
     if sync_own_certificate; then certificate=1; fi
     since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     before="$(container_restarts web)"
@@ -669,6 +698,7 @@ cmd_restart() {
     for service in "$@"; do known_service "$service"; done
     refuse_new_release
     (( $# )) || mapfile -t services < <(compose config --services)
+    ask_before_move
     sync_own_certificate || true
     since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     before="$(container_restarts web)"
@@ -1632,8 +1662,31 @@ restore_panel_key() {
     [[ -z "$volume" ]] || docker volume rm "$volume" >/dev/null 2>&1 || true
 }
 
+# When a backup was made, from its name, or from the file if it was renamed.
+backup_time() {
+    if [[ "$(basename "$1")" =~ ([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z ]]; then
+        printf '%s-%s-%sT%s:%s:%sZ' "${BASH_REMATCH[@]:1:6}"
+    else
+        date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ
+    fi
+}
+
+# Has the panel start without changing anything on the nodes, until an admin
+# has compared the servers and pressed Continue. The panel reads this row in
+# App\Services\Nodes\NodeChangePause.
+pause_node_changes() {
+    local made="${2:+, \"backup_made_at\": \"$2\"}"
+    db_sql "INSERT INTO settings (\"group\", name, locked, payload, created_at, updated_at)
+        VALUES ('install', 'node_changes_paused', false, '{\"since\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"$made}', now(), now())
+        ON CONFLICT (\"group\", name) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at" "$1" \
+        || die "the restored database couldn't be prepared, for the reason above. The current database wasn't touched."
+}
+node_changes_paused() {
+    [[ "$(db_sql "SELECT count(*) FROM settings WHERE \"group\" = 'install' AND name = 'node_changes_paused'" "$1" 2>/dev/null)" == 1 ]]
+}
+
 cmd_restore() {
-    local file="" yes=0 undo=0 answer="" reason live restored kept made nodes since before
+    local file="" yes=0 undo=0 answer="" reason live restored kept made nodes since before url paused=1
     while (( $# )); do
         case "$1" in
             --yes|-y)  yes=1 ;;
@@ -1677,8 +1730,8 @@ cmd_restore() {
         else
             say "This replaces the panel's database with $made. The current one is kept."
         fi
-        say "It doesn't change any server by itself, but the panel then goes by the older data: within a few"
-        say "minutes it stops servers that were suspended then, and applies the port forwards from then."
+        say "No server is changed. The panel starts with changes to nodes paused, until an admin has"
+        say "compared the servers with it and pressed Continue."
         read -rp "Restore it? [y/N] " answer
         [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || die "canceled, so nothing was done."
     fi
@@ -1696,6 +1749,9 @@ cmd_restore() {
 
     if (( undo )); then
         db_exists "$kept" || die "there's no database from before a restore, so nothing was done."
+        # Undone before anybody pressed Continue, nothing has changed on the
+        # nodes since that database was in use.
+        if node_changes_paused "$live"; then paused=0; else pause_node_changes "$kept"; fi
     else
         info "Loading the backup next to the current database"
         RESTORE_DATABASE="$restored"
@@ -1708,6 +1764,7 @@ cmd_restore() {
         [[ "$(db_sql "SELECT to_regclass('public.users') IS NOT NULL AND to_regclass('public.migrations') IS NOT NULL" "$restored")" == t ]] \
             || die "$file isn't a backup of a Convoy panel. The current database wasn't touched."
         check_loaded_backup "$restored"
+        pause_node_changes "$restored" "$(backup_time "$file")"
     fi
     nodes="$(db_sql "SELECT count(*) FROM nodes" "$live" 2>/dev/null || echo 0)"
 
@@ -1742,10 +1799,16 @@ cmd_restore() {
     fi
     trap on_interrupt INT TERM
     report_panel "$since" "$before"
+    url="$(env_get .env APP_URL || true)"
     if (( undo )); then
         info "The database from before the restore is back. The one it replaced is kept as $kept."
     else
         info "Restored $made. Everyone has to sign in again."
+    fi
+    if (( paused )); then
+        say "  Changes to nodes are paused. Sign in at ${url%/}/admin, compare the servers and press Continue."
+    fi
+    if (( ! undo )); then
         say "  The previous database is kept as $kept. 'convoy restore --undo' puts it back, and"
         say "  'convoy shell postgres dropdb -U $DB_USERNAME $kept' deletes it."
     fi
@@ -2623,6 +2686,9 @@ convoy restore <backup> -- replace the panel's database with a backup
 The backup is checked and loaded next to the current database first, so a file
 that's damaged, cut off or from a newer release changes nothing. The current
 database is kept as <name>_before_restore. Everyone has to sign in again.
+
+The panel then starts with changes to nodes paused. An admin compares the
+servers with what's on the nodes, and ends the pause with Continue.
 
   --undo   put back the database from before the last restore
   --yes    don't ask

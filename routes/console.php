@@ -28,10 +28,15 @@ use App\Models\AnchorEnrollmentKey;
 use App\Models\SessionRecord;
 use App\Models\WebhookDelivery;
 use App\Services\Admin\BackgroundJobs;
+use App\Services\Nodes\NodeChangePause;
 use App\Services\Telemetry\TelemetryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Console\PruneCommand;
 use Illuminate\Support\Facades\Schedule;
+
+// Everything below that may change something on a node has this. While the database can't answer,
+// nothing is changed either.
+$nodeChangesPaused = fn (NodeChangePause $pause) => rescue(fn () => $pause->isActive(), true, report: false);
 
 // What the dashboard goes by to say that background jobs have stopped.
 Schedule::call(function (BackgroundJobs $jobs) {
@@ -63,20 +68,20 @@ Schedule::command(PruneCommand::class, ['--model' => [WebhookDelivery::class]])-
 Schedule::command(PruneCommand::class, ['--model' => [AnchorEnrollmentKey::class]])->daily();
 
 if (config('deployments.stuck_age') || config('deployments.retention_period')) {
-    Schedule::command(PruneDeploymentsCommand::class)->hourly();
+    Schedule::command(PruneDeploymentsCommand::class)->hourly()->skip($nodeChangesPaused);
 }
 
 // A migration whose job was lost keeps the server's old VM stopped, so this doesn't wait for the
 // hourly command above.
-Schedule::command(UndoLostMigrationsCommand::class)->everyFiveMinutes()->withoutOverlapping(5);
+Schedule::command(UndoLostMigrationsCommand::class)->everyFiveMinutes()->withoutOverlapping(5)->skip($nodeChangesPaused);
 
 // The same for backups, which go on in Proxmox without their job.
-Schedule::command(ResumeLostBackupsCommand::class)->everyFiveMinutes()->withoutOverlapping(5);
+Schedule::command(ResumeLostBackupsCommand::class)->everyFiveMinutes()->withoutOverlapping(5)->skip($nodeChangesPaused);
 
 // Client backup schedules and admin backup policies. Every minute because a
 // schedule names a minute; the command only reads rows whose next run has come,
 // so a quiet minute is one indexed query.
-Schedule::command(RunDueBackupSchedulesCommand::class)->everyMinute()->withoutOverlapping(5);
+Schedule::command(RunDueBackupSchedulesCommand::class)->everyMinute()->withoutOverlapping(5)->skip($nodeChangesPaused);
 
 // Whether finished backups still have an archive: a retention rule of the storage or somebody at
 // the node can delete one.
@@ -84,7 +89,7 @@ Schedule::command(CheckBackupArchivesCommand::class)->hourly()->withoutOverlappi
 
 if (config('backups.prune_age')) {
     // Every 30 minutes, run the backup pruning command so that any abandoned backups can be deleted.
-    Schedule::command(PruneOrphanedBackupsCommand::class)->everyThirtyMinutes();
+    Schedule::command(PruneOrphanedBackupsCommand::class)->everyThirtyMinutes()->skip($nodeChangesPaused);
 }
 
 // Audit log retention. Not Laravel's generic PruneCommand: events the AuditEvent catalog marks
@@ -114,7 +119,7 @@ Schedule::command(RecordGuestIdentitiesCommand::class)->hourly()->withoutOverlap
 
 // Compares every node with the firewall policies and copies the server tags it misses. Changes
 // are sent as they are made; this catches the ones that failed and what was changed by hand.
-Schedule::command(CatchUpNodesCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
+Schedule::command(CatchUpNodesCommand::class)->everyFifteenMinutes()->withoutOverlapping(5)->skip($nodeChangesPaused);
 
 // Each node's Proxmox VE version and the updates its repositories have, for the nodes list.
 Schedule::command(CheckNodeVersionsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
@@ -132,7 +137,7 @@ Schedule::command(CheckInAnchorsCommand::class)->everyMinute()->withoutOverlappi
 // Port forwards are pushed when they change; this catches a push that failed or
 // a change made without one (an address moved, a server migrated). A node whose
 // agent already has the current set is skipped without a request.
-Schedule::command(SyncPortForwardsCommand::class)->everyFiveMinutes()->withoutOverlapping(5);
+Schedule::command(SyncPortForwardsCommand::class)->everyFiveMinutes()->withoutOverlapping(5)->skip($nodeChangesPaused);
 
 // Whether newer releases of the panel and Anchor exist. Same rule as the pollers above:
 // the admin area reads only what this writes, so nothing an admin loads ever
@@ -142,7 +147,7 @@ Schedule::command(CheckForUpdatesCommand::class)->hourly()->withoutOverlapping(5
 
 // Provisioner snippets hold customer field values on a node, so one the guest
 // never reported back on comes off within a minute of its deadline.
-Schedule::command(SweepProvisioningRunsCommand::class)->everyMinute()->withoutOverlapping(5);
+Schedule::command(SweepProvisioningRunsCommand::class)->everyMinute()->withoutOverlapping(5)->skip($nodeChangesPaused);
 
 // The anonymous daily report (docs/telemetry.md). Checked every minute, but due in only one of
 // them: each install takes its own minute of the UTC day from its random id, which spreads the
@@ -160,6 +165,6 @@ if (config('convoy.telemetry.enabled') && config('convoy.telemetry.url')) {
 // the resulting speed caps / overage penalties onto the VMs' NICs.
 Schedule::command(UpdateUsagesCommand::class)->everyFiveMinutes();
 Schedule::command(ResetUsagesCommand::class)->dailyAt('00:05');
-Schedule::command(UpdateRateLimitsCommand::class)->everyTenMinutes();
+Schedule::command(UpdateRateLimitsCommand::class)->everyTenMinutes()->skip($nodeChangesPaused);
 
 // Schedule::command(PruneUsersCommand::class)->daily();

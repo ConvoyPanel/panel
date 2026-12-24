@@ -189,6 +189,8 @@ enum AuditEvent: string
     case ADMIN_NODE_CLUSTER_CA_HELD = 'admin.node.cluster-ca-held';
     case ADMIN_NODE_CLUSTER_CA_APPROVED = 'admin.node.cluster-ca-approved';
     // The operator cleared the cluster identity tripwire (see ClusterIdentityService).
+    /** An admin ended the pause after a restore of the panel. */
+    case ADMIN_NODE_CHANGES_RESUMED = 'admin.node-changes.resumed';
     case ADMIN_CLUSTER_UNFLAGGED = 'admin.cluster.unflagged';
     // The operator approved turning on Proxmox's datacenter firewall (see ClusterFirewallService).
     case ADMIN_CLUSTER_FIREWALL_APPROVED = 'admin.cluster.firewall-approved';
@@ -352,6 +354,7 @@ enum AuditEvent: string
             self::ADMIN_WEBHOOK_DELETED,
             self::ADMIN_SERVER_DELETED,
             self::ADMIN_NODE_DELETED,
+            self::ADMIN_NODE_CHANGES_RESUMED,
             // Which certificate authority the panel trusts for a node.
             self::ADMIN_NODE_CLUSTER_CA_UPDATED,
             self::ADMIN_NODE_CLUSTER_CA_HELD,

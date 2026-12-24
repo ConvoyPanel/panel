@@ -49,6 +49,9 @@ return [
         ['name' => 'selector', 'type' => 'array', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'before', 'type' => 'float', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Node\\CompareNodeGuestsJob' => [
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Node\\EnableClusterFirewallJob' => [
         ['name' => 'clusterId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

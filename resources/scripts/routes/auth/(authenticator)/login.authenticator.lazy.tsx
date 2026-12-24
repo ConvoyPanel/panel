@@ -80,6 +80,7 @@ const Authenticator = () => {
         } as z.input<typeof schema>,
     })
 
+    const oldAddress = methods?.oldPasskeyAddress
     const type = form.watch('type')
     const code = form.watch('code')
 
@@ -135,7 +136,9 @@ const Authenticator = () => {
             if (data.type === 'recovery') {
                 toast.add({
                     title: t`That recovery code is used up`,
-                    description: t`A new one took its place. You find it, and your authenticator app, in your account's security settings.`,
+                    description: oldAddress
+                        ? t`A new one took its place. You find it in your account's security settings, where you can also add a passkey for this address.`
+                        : t`A new one took its place. You find it, and your authenticator app, in your account's security settings.`,
                     timeout: 20_000,
                 })
             }
@@ -263,13 +266,27 @@ const Authenticator = () => {
                                 }}
                             />
                         ) : type === 'recovery' ? (
-                            <InputForm
-                                name={'recoveryCode'}
-                                technical
-                                label={t`Recovery code`}
-                                autoComplete={'one-time-code'}
-                                autoFocus
-                            />
+                            <>
+                                {oldAddress && !methods.authenticator && (
+                                    <p>
+                                        <Trans>
+                                            Your passkey only works on{' '}
+                                            {oldAddress}, this panel's old
+                                            address. Sign in with a recovery
+                                            code. If you have none, ask your
+                                            administrator to turn two-factor
+                                            off.
+                                        </Trans>
+                                    </p>
+                                )}
+                                <InputForm
+                                    name={'recoveryCode'}
+                                    technical
+                                    label={t`Recovery code`}
+                                    autoComplete={'one-time-code'}
+                                    autoFocus
+                                />
+                            </>
                         ) : (
                             <div className={'flex items-center gap-3'}>
                                 <span

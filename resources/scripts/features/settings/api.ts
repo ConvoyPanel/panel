@@ -250,6 +250,8 @@ const mailUpdateRoute =
     MailSettingsController.update['/api/admin/settings/mail']
 const mailTestRoute =
     MailSettingsController.test['/api/admin/settings/mail/test']
+const mailSkipRoute =
+    MailSettingsController.skip['/api/admin/settings/mail/skip']
 
 /**
  * Blank host means "not set here", handing delivery back to MAIL_* in the
@@ -265,6 +267,7 @@ export const mailSettingsSchema = z
         // An untouched field submits nothing and the stored secret survives.
         password: z.string(),
         encryption: z.enum(['tls', 'ssl', 'none']),
+        acceptSelfSignedCertificate: z.boolean(),
         fromAddress: z.string().trim(),
         fromName: z.string().trim(),
     })
@@ -315,6 +318,7 @@ const mailBody = (payload: MailSettingsForm, includePassword: boolean) => ({
     port: Number(payload.port) || null,
     username: payload.username,
     encryption: payload.encryption,
+    accept_self_signed_certificate: payload.acceptSelfSignedCertificate,
     from_address: payload.fromAddress,
     from_name: payload.fromName,
     ...(includePassword ? { password: payload.password } : {}),
@@ -343,6 +347,11 @@ export const updateMailSettings = async ({
             body: mailBody(payload, includePassword),
         })
     ).data
+
+/** Goes without mail, so the dashboard's setup steps stop asking for it. */
+export const skipMail = async (): Promise<void> => {
+    await apiFetch(mailSkipRoute())
+}
 
 /**
  * Sends through the submitted form rather than what is stored, so credentials can

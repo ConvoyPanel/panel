@@ -12,6 +12,7 @@ import LifecycleCard from './LifecycleCard'
 import MetricTiles from './MetricTiles'
 import NeedsAttentionCard from './NeedsAttentionCard'
 import NodesCard from './NodesCard'
+import SetupCard from './SetupCard'
 
 type OverviewData = App.Data.Admin.Overview.OverviewData
 
@@ -26,13 +27,17 @@ const Dashboard = ({ data }: { data: OverviewData }) => (
     <>
         <MetricTiles data={data} />
 
+        {/* The setup steps take its place, so a problem gets a row of its own. */}
+        {data.setup && <NeedsAttentionCard data={data} hideWhenClear />}
+
         <div
             className={`${pair} @4xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]`}
         >
-            <NeedsAttentionCard
-                data={data}
-                isFresh={data.summary.servers === 0}
-            />
+            {data.setup ? (
+                <SetupCard setup={data.setup} />
+            ) : (
+                <NeedsAttentionCard data={data} />
+            )}
             <FleetCapacityCard data={data} />
         </div>
 

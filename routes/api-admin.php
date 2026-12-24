@@ -53,6 +53,24 @@ Route::post('/version/check', [Admin\VersionController::class, 'check'])
 
 /*
 |--------------------------------------------------------------------------
+| Node Change Routes
+|--------------------------------------------------------------------------
+|
+| Endpoint: /api/admin/node-changes
+|
+| After a backup of the panel is restored, changes to nodes are paused until
+| an admin has compared its servers with the VMs on the nodes. That takes a
+| person, so no token gets here.
+|
+*/
+Route::prefix('/node-changes')->middleware(DenyApiTokenAccess::class)->group(function () {
+    Route::get('/', [Admin\NodeChangeController::class, 'show']);
+    Route::get('/comparison', [Admin\NodeChangeController::class, 'comparison']);
+    Route::post('/resume', [Admin\NodeChangeController::class, 'resume']);
+});
+
+/*
+|--------------------------------------------------------------------------
 | Node Controller Routes
 |--------------------------------------------------------------------------
 |
@@ -750,6 +768,10 @@ Route::prefix('/settings')->group(function () {
     Route::post(
         '/mail/test',
         [Admin\Settings\MailSettingsController::class, 'test'],
+    );
+    Route::post(
+        '/mail/skip',
+        [Admin\Settings\MailSettingsController::class, 'skip'],
     );
 
     Route::get(

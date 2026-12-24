@@ -121,6 +121,11 @@ Set the SMTP server and the From address in **Settings → Mail**, which can als
 send a test message. The panel says mail isn't set up until a server is saved
 there.
 
+With STARTTLS or implicit TLS, a message is encrypted or it isn't sent. None never
+encrypts. For a mail server with a certificate of its own making, turn on **Accept a
+self-signed certificate**: mail is still encrypted, but the panel no longer checks
+that it's talking to your server.
+
 `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`
 and `MAIL_FROM_NAME` are read once, when the panel is installed or an upgrade
 creates those settings, so a panel that configured SMTP in `.env` keeps it.

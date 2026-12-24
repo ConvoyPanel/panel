@@ -62,6 +62,7 @@ class NodeStatusPollService
         private UnmanagedGuestService $unmanagedGuests,
         private NodeCertificateTrust $certificates,
         private MissedStartService $missedStarts,
+        private NodeComparisonService $comparison,
     ) {}
 
     public function handle(Node $node): NodeStatus
@@ -111,6 +112,8 @@ class NodeStatusPollService
 
         // After the placement too: a server that followed its VM here is no longer without one.
         $this->unmanagedGuests->record($node, $cluster, $resources->servers);
+
+        $this->comparison->polled($node);
 
         // After the placement is settled, so it stops the suspended server's own guest.
         $this->suspensions->handle($node, $resources->servers);
