@@ -324,10 +324,18 @@
 
         /* What scrolls into view stops 8px short of the window's edge, or of
            the top bar, which is pinned below sm. */
-        scroll-padding-top: calc(--spacing(14) + 8px);
+        scroll-padding-top: calc(--spacing(14) + 8px + var(--app-bar));
 
         @media (width >= 40rem) {
-            scroll-padding-top: 8px;
+            scroll-padding-top: calc(8px + var(--app-bar));
+        }
+
+        /* How far the bar above every page pushes down what is pinned to the
+           top of the window (features/auth/components/StaffSessionBar.tsx). */
+        --app-bar: 0px;
+
+        &:has([data-slot='staff-session-bar']) {
+            --app-bar: 2.75rem;
         }
     }
 

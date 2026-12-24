@@ -1,5 +1,6 @@
 import { currentUserQueries } from '@/features/auth/api.ts'
 import SessionEnded from '@/features/auth/components/SessionEnded.tsx'
+import StaffSessionBar from '@/features/auth/components/StaffSessionBar.tsx'
 import { isForbiddenError, isUnauthenticatedError } from '@/utils/http.ts'
 import { Outlet, createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -16,6 +17,7 @@ const searchSchema = z.object({
 
 const AppLayout = () => (
     <>
+        <StaffSessionBar />
         <Outlet />
         <SessionEnded />
     </>

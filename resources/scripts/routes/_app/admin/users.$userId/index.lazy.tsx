@@ -127,7 +127,7 @@ const UserOverview = () => {
 
         await confirm({
             title: t`Sign in as ${name}?`,
-            description: t`You'll be signed out of your own account.`,
+            description: t`You'll see the panel as they do. A button at the top takes you back to your own account.`,
             confirmText: t`Sign in`,
             action: async () =>
                 window.location.assign(await getSignInLink(user.id)),

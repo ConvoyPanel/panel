@@ -13,6 +13,7 @@ import {
     IconDeviceLaptop,
     IconDeviceMobile,
     IconDeviceTablet,
+    IconShieldLock,
 } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
@@ -74,7 +75,8 @@ const lastActive = (session: Session) => {
     return t`Active ${when}`
 }
 
-const address = (session: Session) => session.ipAddress ?? t`Unknown address`
+const address = (session: Session) =>
+    session.isStaff ? null : (session.ipAddress ?? t`Unknown address`)
 
 const SessionListCard = () => {
     const { i18n } = useLingui()
@@ -135,7 +137,13 @@ const SessionListCard = () => {
             className: 'max-w-0',
             cell: session => (
                 <span className={'flex min-w-0 items-center gap-3'}>
-                    <DeviceGlyph icon={deviceIcons[session.deviceKind]} />
+                    <DeviceGlyph
+                        icon={
+                            session.isStaff
+                                ? IconShieldLock
+                                : deviceIcons[session.deviceKind]
+                        }
+                    />
                     <span className={'flex min-w-0 flex-col'}>
                         <span className={'flex min-w-0 items-center gap-2'}>
                             <span className={'truncate font-medium'}>
@@ -155,7 +163,9 @@ const SessionListCard = () => {
                                 'text-hint text-muted-foreground wrap-anywhere @2xl:hidden'
                             }
                         >
-                            {lastActive(session)} · {address(session)}
+                            {[lastActive(session), address(session)]
+                                .filter(Boolean)
+                                .join(' · ')}
                         </span>
                     </span>
                 </span>

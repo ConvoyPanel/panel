@@ -76,7 +76,12 @@ const SessionsCard = ({ userId }: Props) => {
             emptyTitle={t`No sessions`}
             items={sessions}
             rowKey={session => session.id}
-            name={session => session.device}
+            name={session => {
+                const { device } = session
+
+                // Somebody of the staff, with "Sign in as".
+                return session.isStaff ? t`Staff, ${device}` : device
+            }}
             details={[
                 session => session.ipAddress ?? t`Unknown address`,
                 session => {

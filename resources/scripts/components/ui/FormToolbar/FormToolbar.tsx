@@ -45,7 +45,7 @@ const FormToolbar = ({ title, actions }: Props) => {
         const observe = () => {
             observer?.disconnect()
 
-            // The pin offset is responsive (top-14 below sm, top-0 from sm up),
+            // The pin offset is responsive (under the Header below sm, at the top from sm up),
             // so read it back off the element instead of restating the
             // breakpoint here and letting the two drift apart.
             const offset = parseFloat(getComputedStyle(bar).top) || 0
@@ -73,14 +73,14 @@ const FormToolbar = ({ title, actions }: Props) => {
                 it costs the layout nothing. */}
             <div ref={sentinelRef} aria-hidden className={'-mb-px h-px'} />
             {/*
-             * top-14 clears the global Header, which is `sticky top-0 h-14`
-             * below sm; from sm up it is `static`, so we pin to 0 there.
+             * 14 clears the global Header, which is `sticky h-14` below sm;
+             * from sm up it is `static`, so we pin to the top there.
              */}
             <div
                 ref={barRef}
                 data-stuck={stuck || undefined}
                 className={cn(
-                    'group/toolbar sticky top-14 z-10 flex min-h-12 flex-wrap content-center items-center justify-end gap-x-3 gap-y-1 py-1 sm:top-0',
+                    'group/toolbar sticky top-[calc(--spacing(14)+var(--app-bar))] z-10 flex min-h-12 flex-wrap content-center items-center justify-end gap-x-3 gap-y-1 py-1 sm:top-(--app-bar)',
                     /*
                      * The glass is a pseudo-element bleeding out to the edges
                      * of the content column (AppLayout's `<main>`, the nearest

@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $session_id
  * @property int $user_id
+ * @property ?int $staff_id Whoever of the staff is in the account in this session, see StaffSession
  * @property ?string $ip_address
  * @property ?string $user_agent
  * @property Carbon $last_active_at
@@ -22,6 +23,7 @@ class SessionRecord extends Model
     protected $fillable = [
         'session_id',
         'user_id',
+        'staff_id',
         'ip_address',
         'user_agent',
         'last_active_at',

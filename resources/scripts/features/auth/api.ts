@@ -1,5 +1,6 @@
 import { rawDataToAuthenticatedUser } from '@/features/auth/transforms.ts'
 import PasskeyLoginController from '@/wayfinder/actions/App/Http/Controllers/Auth/PasskeyLoginController'
+import ReturnToOwnAccountController from '@/wayfinder/actions/App/Http/Controllers/Auth/ReturnToOwnAccountController'
 import SecondFactorChallengeController from '@/wayfinder/actions/App/Http/Controllers/Auth/SecondFactorChallengeController'
 import SessionController from '@/wayfinder/actions/App/Http/Controllers/Client/SessionController'
 import AuthenticatedSessionController from '@/wayfinder/actions/Laravel/Fortify/Http/Controllers/AuthenticatedSessionController'
@@ -76,6 +77,11 @@ export const login = async ({
 
 export const logout = async (): Promise<void> => {
     await apiFetch(logoutRoute())
+}
+
+/** Out of the account that staff are in with "Sign in as". */
+export const returnToOwnAccount = async (): Promise<void> => {
+    await apiFetch(ReturnToOwnAccountController())
 }
 
 export const getPasskeyAuthenticationOptions =

@@ -51,7 +51,7 @@ const Sidebar = ({ nav }: Props) => {
                 onMouseEnter={() => collapsed && setRailHovered(true)}
                 onMouseLeave={() => setRailHovered(false)}
                 className={cn(
-                    'bg-sidebar fixed inset-y-0 left-0 z-40 flex flex-col gap-4 overflow-hidden px-2.5 pt-3.5 pb-2.5',
+                    'bg-sidebar fixed top-(--app-bar) bottom-0 left-0 z-40 flex flex-col gap-4 overflow-hidden px-2.5 pt-3.5 pb-2.5',
                     width,
                     expanded ? 'w-60' : 'w-[52px]',
                     collapsed && railHovered ? 'shadow-glass' : null

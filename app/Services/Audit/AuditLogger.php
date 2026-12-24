@@ -7,6 +7,7 @@ use App\Facades\Audit;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Providers\AuditServiceProvider;
+use App\Services\Auth\StaffSession;
 use App\Services\Webhooks\WebhookDispatcher;
 use Closure;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
@@ -40,6 +41,7 @@ class AuditLogger
     public function __construct(
         private readonly AuthFactory $auth,
         private readonly Application $app,
+        private readonly StaffSession $staffSession,
     ) {}
 
     /**
@@ -181,11 +183,20 @@ class AuditLogger
 
         $actor ??= $this->auth->guard()->user();
 
+        // Staff in somebody else's account act as themselves, and the entry says in whose.
+        $staff = $actor instanceof User ? $this->staffSession->staff($actor) : null;
+
+        if ($staff !== null) {
+            $log->acted_as_id = $actor->getKey();
+            $log->acted_as_label = $this->labelFor($actor);
+            $actor = $staff;
+        }
+
         if ($actor instanceof Model) {
             $log->actor()->associate($actor);
             $log->actor_label = $this->labelFor($actor);
             // Kept with the label, because the account can lose its role or be deleted later.
-            $log->is_staff_actor = $actor instanceof User && $actor->isAdmin();
+            $log->is_staff_actor = $staff !== null || ($actor instanceof User && $actor->isAdmin());
         }
 
         if ($subject !== null) {

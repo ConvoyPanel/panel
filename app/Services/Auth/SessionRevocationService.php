@@ -52,6 +52,13 @@ class SessionRevocationService
         return $this->revokeForUser($user, $exceptSessionId);
     }
 
+    /** Takes somebody of the staff out of the accounts they are in with "Sign in as". */
+    public function endStaffSessions(User $staff): void
+    {
+        SessionRecord::query()->where('staff_id', $staff->getKey())->get()
+            ->each(fn (SessionRecord $record) => $this->destroy($record));
+    }
+
     /**
      * Keep a session signed in after its account's password changed. `auth.session` compares the
      * password hash kept in the session with the account's, and signs out one that differs.
@@ -68,7 +75,10 @@ class SessionRevocationService
         $this->cycleRememberToken($user->id);
 
         $records = SessionRecord::query()
-            ->where('user_id', $user->getKey())
+            // With the ones in which they are in somebody else's account.
+            ->where(fn ($query) => $query
+                ->where('user_id', $user->getKey())
+                ->orWhere('staff_id', $user->getKey()))
             ->when($exceptSessionId !== null, fn ($query) => $query->where('session_id', '!=', $exceptSessionId))
             ->get();
 

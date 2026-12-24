@@ -348,7 +348,7 @@ final class ReferenceCatalog
         'since' => 'From this time on, in ISO 8601.',
         'until' => 'Up to this time, in ISO 8601.',
         'batch' => 'Only the entries one request made.',
-        'actor_id' => 'Only what this user did.',
+        'actor_id' => 'Only what this user did, and what staff did in their account after "Sign in as".',
         'api_token_id' => 'Only what this API token did.',
         'subject_id' => 'Only what was done to this record. Use it with `subject_type`.',
         'subject_type' => 'Only what was done to this kind of record, such as `server` or `user`.',

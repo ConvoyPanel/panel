@@ -25,7 +25,7 @@ const AppLayout = ({ routes, children }: Props) => {
     const nav = useMemo(() => normalizeNav(routes), [routes])
 
     return (
-        <div className='bg-background flex min-h-svh w-full min-w-0'>
+        <div className='bg-background flex min-h-[calc(100svh-var(--app-bar))] w-full min-w-0'>
             <SkipLink />
             <Sidebar nav={nav} />
             {/*

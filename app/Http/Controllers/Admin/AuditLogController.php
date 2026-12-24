@@ -31,7 +31,14 @@ class AuditLogController
             ->allowedFilters([
                 'event',
                 AllowedFilter::custom('batch', FiltersExactTyped::uuid()),
-                AllowedFilter::custom('actor_id', FiltersExactTyped::bigint()),
+                // What this person did, and what staff did in their account.
+                AllowedFilter::callback('actor_id', function (Builder $query, $value): void {
+                    $is = FiltersExactTyped::bigint();
+
+                    $query->where(fn (Builder $either) => $either
+                        ->where(fn (Builder $actor) => $is($actor, $value, 'actor_id'))
+                        ->orWhere(fn (Builder $actedAs) => $is($actedAs, $value, 'acted_as_id')));
+                }),
                 // Everything one token did, while it still exists. After it is revoked its
                 // entries keep the name but lose the id, so they are found by actor and time.
                 AllowedFilter::custom('api_token_id', FiltersExactTyped::bigint()),

@@ -4,8 +4,8 @@ namespace App\Listeners;
 
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
-use App\Http\Controllers\Auth\SsoController;
 use App\Models\User;
+use App\Services\Auth\StaffSession;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -38,7 +38,8 @@ class AuditAuthenticationSubscriber
             properties: [
                 'guard' => $event->guard,
                 'remember' => $event->remember,
-                ...array_filter(['admin_id' => request()->attributes->get(SsoController::ADMIN_ATTRIBUTE)]),
+                // Not the customer's visit, see UserData::detail().
+                ...array_filter(['admin_id' => $event->user instanceof User ? app(StaffSession::class)->staff($event->user)?->id : null]),
             ],
             actor: $event->user instanceof User ? $event->user : null,
         );

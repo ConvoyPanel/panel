@@ -28,6 +28,8 @@ class AuditLogData extends Data
         /** How many entries were recorded with it, where the list shows a batch as one line. */
         public ?int $batchSize,
         public AuditActorData $actor,
+        /** The account staff were signed in to with "Sign in as" when they did it. Only staff are told. */
+        public ?AuditActedAsData $actedAs,
         /** The API token the action came in over. Null for a browser session, or when hidden from the viewer. */
         public ?AuditTokenData $token,
         public ?AuditSubjectData $subject,
@@ -75,6 +77,7 @@ class AuditLogData extends Data
             batch: $model->batch,
             batchSize: $model->batch_size,
             actor: AuditActorData::forViewer($model, $viewer, $viewerIsAdmin),
+            actedAs: $viewerIsAdmin ? AuditActedAsData::fromLog($model) : null,
             token: $canSeeOrigin ? AuditTokenData::fromLog($model) : null,
             subject: AuditSubjectData::fromModel($model),
             properties: $model->properties->toArray(),

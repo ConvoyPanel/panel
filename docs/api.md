@@ -324,6 +324,9 @@ the page it opens, such as `{"redirect": "/servers/<uuid>"}`, and has to be a pa
 A link that was used, has expired or isn't valid leads to the sign-in page, which says so. If the user is already signed
 in to the same account in that browser, it opens the page anyway.
 
+The customer is signed in as themselves. "Sign in as" in the admin area is different: the audit log says which staff
+member was in the account, in `actor`, and whose it was, in `actedAs`.
+
 ## Webhooks
 
 A webhook is a URL the panel POSTs events to. Create webhooks under Admin → Webhooks, or with

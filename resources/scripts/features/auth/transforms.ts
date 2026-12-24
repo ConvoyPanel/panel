@@ -27,4 +27,5 @@ export const rawDataToAuthenticatedUser = (data: any): AuthenticatedUser => ({
     // section to somebody who cannot reach it.
     adminPermissions: data.adminPermissions ?? [],
     locale: data.locale ?? null,
+    isStaffSession: data.isStaffSession ?? false,
 })

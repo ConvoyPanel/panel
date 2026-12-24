@@ -29,4 +29,6 @@ export interface AuthenticatedUser extends BaseUser {
     adminPermissions: App.Enums.Admin.AdminPermission[]
     /** The language the account picked, or null to follow the browser and the panel default. */
     locale: string | null
+    /** Whether staff are in this account with "Sign in as", instead of its owner. */
+    isStaffSession: boolean
 }
