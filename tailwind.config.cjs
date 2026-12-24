@@ -96,6 +96,7 @@ const config = {
                 },
                 'danger': {
                     DEFAULT: 'var(--danger)',
+                    solid: 'var(--danger-solid)',
                     text: 'var(--danger-text)',
                     tint: 'var(--danger-tint)',
                 },
