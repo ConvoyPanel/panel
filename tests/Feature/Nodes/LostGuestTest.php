@@ -7,12 +7,15 @@ use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Enums\Server\VmidOwner;
 use App\Models\Node;
+use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
 use App\Models\UnmanagedGuest;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Nodes\NodeChangePause;
 use App\Services\Nodes\UnmanagedGuestService;
+use App\Services\Servers\GuestIdentityService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -139,4 +142,19 @@ it("leaves the copy of a move out of the VMs without a server when changes aren'
     pollWest($this->uuid);
 
     expect(UnmanagedGuest::query()->count())->toBe(0);
+});
+
+it("recognizes the VM of an interrupted move once it's imported, and not as the old server's", function () {
+    beginMove();
+    pollWest($this->uuid);
+    $imported = Server::factory()->create([
+        'node_id' => $this->west->id,
+        'storage_id' => $this->server->storage_id,
+        'vmid' => 161,
+        'smbios_uuid' => $this->uuid,
+    ]);
+    $identity = app(GuestIdentityService::class);
+
+    expect($identity->identify($imported))->toBe(VmidOwner::THIS_SERVER)
+        ->and($identity->identify($this->server, $this->west, 161))->toBe(VmidOwner::ANOTHER_GUEST);
 });

@@ -307,16 +307,21 @@ class GuestIdentityService
         }
     }
 
-    /** Whether another server is at that VMID, anywhere in the node's cluster, or is moving there. */
+    /**
+     * Whether another server is at that VMID, anywhere in the node's cluster, or is moving there.
+     *
+     * One that is there itself was imported: a panel restored in the middle of the move doesn't
+     * know that it's over.
+     */
     private function isAnotherServers(Server $server, Node $node, int $vmid): bool
     {
         return ! Server::isUniqueVmId($node, $vmid, except: $server)
-            || ServerMigrationTransfer::query()
+            || (($server->node_id !== $node->id || $server->vmid !== $vmid) && ServerMigrationTransfer::query()
                 ->unfinished()
                 ->where('server_id', '!=', $server->id)
                 ->where('destination_node_id', $node->id)
                 ->where('destination_vmid', $vmid)
-                ->exists();
+                ->exists());
     }
 
     /** The node of a flag raised about a guest that isn't on the server's own node. */
