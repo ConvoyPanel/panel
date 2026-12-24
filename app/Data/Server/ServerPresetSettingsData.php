@@ -40,6 +40,12 @@ class ServerPresetSettingsData extends Data
          * @var list<string>|null
          */
         public ?array $nodeTags = null,
+        /**
+         * The server's own tags.
+         *
+         * @var list<string>|null
+         */
+        public ?array $tags = null,
         public ?int $storageId = null,
         public ?int $cpu = null,
         /** Mebibytes. */

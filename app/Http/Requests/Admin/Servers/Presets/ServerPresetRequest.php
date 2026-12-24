@@ -52,6 +52,9 @@ class ServerPresetRequest extends BaseApiRequest
                 'max:'.NodeTags::MAX_COUNT,
                 'prohibited_unless:settings.node_id,null',
             ],
+            // The server's own tags, which policies can cover.
+            ...NodeTags::rules('settings.tags'),
+            'settings.tags' => ['nullable', 'array', 'max:'.NodeTags::MAX_COUNT],
             'settings.storage_id' => [
                 'nullable',
                 'integer',
@@ -121,10 +124,12 @@ class ServerPresetRequest extends BaseApiRequest
             'settings.network_interface_id' => 'nullable|integer',
         ]);
 
-        if ($this->has('settings.node_tags')) {
-            $settings = $this->input('settings');
-            $settings['node_tags'] = NodeTags::normalize($settings['node_tags']);
-            $this->merge(['settings' => $settings]);
+        foreach (['tags', 'node_tags'] as $key) {
+            if ($this->has("settings.{$key}")) {
+                $settings = $this->input('settings');
+                $settings[$key] = NodeTags::normalize($settings[$key]);
+                $this->merge(['settings' => $settings]);
+            }
         }
     }
 

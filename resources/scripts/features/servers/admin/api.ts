@@ -129,6 +129,12 @@ export const serverBuildSchema = refineOveragePenalty(
     })
 )
 
+export const tagsSchema = z.array(z.string()).superRefine((tags, ctx) => {
+    const message = tagsProblem(tags)
+
+    if (message) ctx.addIssue({ code: 'custom', message })
+})
+
 export const serverGeneralSchema = z.object({
     name: z
         .string()
@@ -146,11 +152,7 @@ export const serverGeneralSchema = z.object({
         .string()
         .trim()
         .max(191, { error: () => t`Must be at most 191 characters` }),
-    tags: z.array(z.string()).superRefine((tags, ctx) => {
-        const message = tagsProblem(tags)
-
-        if (message) ctx.addIssue({ code: 'custom', message })
-    }),
+    tags: tagsSchema,
 })
 
 /**
@@ -175,6 +177,7 @@ export const serverIdentityFields = {
         .min(1, { error: required })
         .max(191, { error: () => t`Must be at most 191 characters` }),
     userId: z.string({ error: required }).min(1, { error: required }),
+    tags: tagsSchema,
 }
 
 /**
@@ -585,6 +588,7 @@ export const createServer = async ({
     storageId,
     userId,
     vmid,
+    tags,
     cpu,
     memory,
     disk,
@@ -617,6 +621,7 @@ export const createServer = async ({
                     storage_id: storageId ? Number(storageId) : undefined,
                     user_id: Number(userId),
                     vmid: vmid ? Number(vmid) : undefined,
+                    tags,
                     limits: {
                         cpu,
                         memory,

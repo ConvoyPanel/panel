@@ -183,7 +183,8 @@ It doesn't read tags back from Proxmox.
   error is on `node_tags`. `GET /api/application/nodes/tags` lists the tags in use.
 - **`node_id` alone.** If you leave out `storage_id` or `limits.network_interface_id`, the panel picks them on that
   node.
-- **`server_preset_uuid`.** Fills in everything a saved preset holds. Anything you also send overrides the preset.
+- **`server_preset_uuid`.** Fills in everything a saved preset holds, the server's `tags` too. Anything you also send
+  overrides the preset.
   A preset places a server on one node (`settings.node_id`) or by tag (`settings.node_tags`, where an empty list is
   any node). A `node_id` in the request overrides either. Presets are edited with
   `PUT /api/application/server-presets/{uuid}`, which keeps the uuid.

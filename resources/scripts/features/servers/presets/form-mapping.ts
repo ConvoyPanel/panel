@@ -23,6 +23,8 @@ export interface PresetFormValues {
     /** The preset editor's own choice. The create form has none: see placementOf. */
     placement?: PresetPlacement
     nodeTags?: string[]
+    /** The server's own. */
+    tags?: string[]
     /** The create form's: whether the node is the panel's pick rather than the operator's. */
     nodeAuto?: boolean
     nodeId?: string
@@ -118,6 +120,7 @@ export const presetSettingsFromForm = (
     return {
         nodeId,
         nodeTags,
+        tags: values.tags?.length ? values.tags : null,
         storageId: nodeId == null ? null : numberOrNull(values.storageId),
         cpu: numberOrNull(values.cpu),
         memory: mibOrNull(values.memory),
@@ -274,6 +277,7 @@ export const presetFormValues = (
                   ? 'tags'
                   : 'any',
         nodeTags: settings?.nodeTags ?? [],
+        tags: settings?.tags ?? [],
         nodeId: text(settings?.nodeId),
         storageId: text(settings?.storageId),
         cpu: text(settings?.cpu),

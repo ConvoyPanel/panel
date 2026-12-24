@@ -1,6 +1,7 @@
 import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { imageLoginAccount } from '@/features/images/login-account.ts'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
+import { listSeparator } from '@/utils/list.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 
@@ -119,6 +120,11 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                 </CardDetail>
                 <CardDetail label={t`VM ID`}>
                     {values.vmid || t`Next free ID`}
+                </CardDetail>
+                <CardDetail label={t`Tags`}>
+                    {values.tags?.length > 0
+                        ? values.tags.join(listSeparator())
+                        : t`None`}
                 </CardDetail>
             </ReviewCard>
 

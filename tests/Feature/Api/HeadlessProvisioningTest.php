@@ -306,6 +306,20 @@ describe('presets', function () {
             ->assertJsonPath('data.nodeId', $fra->id);
     });
 
+    it('gives a server the preset tags unless the request names its own', function () {
+        nodeWithParts(['tags' => ['fra']]);
+        $preset = ServerPreset::factory()->create(['settings' => ['node_tags' => ['fra'], 'tags' => ['nomail']]]);
+        $create = fn (array $extra) => $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid, ...$extra]))
+            ->assertCreated();
+
+        $create([]);
+        expect(Server::query()->latest('id')->first()->tags)->toBe(['nomail']);
+
+        $create(['tags' => ['managed']]);
+        expect(Server::query()->latest('id')->first()->tags)->toBe(['managed']);
+    });
+
     it('lets a node named in the request win over the preset tags', function () {
         $ams = nodeWithParts(['tags' => ['ams']]);
         nodeWithParts(['tags' => ['fra']]);

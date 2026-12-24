@@ -44,7 +44,7 @@ import { useHoldDialogDismiss } from '@/components/ui/ResponsiveDialog'
  */
 const PresetPicker = () => {
     const { t } = useLingui()
-    const { setValue } = useFormContext()
+    const { getValues, setValue } = useFormContext()
     const [presetUuid, cpu, memory, disk, disks] = useWatch({
         name: ['presetUuid', 'cpu', 'memory', 'disk', 'disks'],
     })
@@ -58,6 +58,17 @@ const PresetPicker = () => {
 
     const apply = (preset: ServerPreset) => {
         applyPresetSettings(preset.settings, setValue)
+        // Its tags take the place of the last preset's, next to the ones
+        // typed in, which are on another step.
+        const last = selected?.settings.tags ?? []
+        const typed = (getValues('tags') as string[]).filter(
+            tag => !last.includes(tag)
+        )
+        setValue(
+            'tags',
+            [...new Set([...typed, ...(preset.settings.tags ?? [])])],
+            { shouldDirty: true }
+        )
         setValue('presetUuid', preset.uuid, { shouldDirty: true })
         // A preset that names a node has made the placement choice.
         if (preset.settings.nodeId != null) setValue('nodeAuto', false)

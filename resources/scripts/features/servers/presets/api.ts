@@ -1,3 +1,4 @@
+import { tagsSchema } from '@/features/servers/admin/api.ts'
 import type { ServerPreset, ServerPresetSettings } from '@/types/server-preset'
 import ServerPresetController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerPresetController'
 import { t } from '@lingui/core/macro'
@@ -64,6 +65,7 @@ export const presetEditorSchema = z
             .max(191, { error: () => t`Must be at most 191 characters` }),
         placement: z.enum(['any', 'tags', 'node']),
         nodeTags: z.array(z.string()),
+        tags: tagsSchema,
         nodeId: z.string(),
         storageId: z.string(),
         cpu: wholeFrom(1, 100000),
@@ -158,6 +160,7 @@ const settingsPayload = (settings: Partial<ServerPresetSettings>) => {
     const payload: Record<string, unknown> = {
         node_id: settings.nodeId,
         node_tags: settings.nodeTags,
+        tags: settings.tags,
         storage_id: settings.storageId,
         cpu: settings.cpu,
         memory: settings.memory,

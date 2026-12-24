@@ -211,6 +211,20 @@ it('saves node tags, lowercased, as the placement', function () {
         ->assertJsonPath('data.settings.nodeTags', ['fra', 'nvme']);
 });
 
+it('saves tags for the server, lowercased', function () {
+    $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
+        'name' => 'No mail',
+        'settings' => ['tags' => ['NoMail '], 'cpu' => 2],
+    ])->assertCreated()
+        ->assertJsonPath('data.settings.tags', ['nomail'])
+        ->assertJsonPath('data.settings.nodeTags', null);
+
+    $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
+        'name' => 'Bad tag',
+        'settings' => ['tags' => ['no mail']],
+    ])->assertJsonValidationErrorFor('settings.tags.0');
+});
+
 it('keeps an empty tag list, which means any node', function () {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Anywhere',
