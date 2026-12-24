@@ -487,7 +487,7 @@ describe('deleting a server', function () {
         Bus::assertNothingDispatched();
     });
 
-    it('refuses a purging deletion while a backup is unfinished', function () {
+    it('stops an unfinished backup when it deletes the server with its backups', function () {
         Bus::fake();
         [, , $server] = createServerModel();
         Backup::factory()->for($server)->create(['storage_id' => $server->storage_id, 'completed_at' => null]);
@@ -495,11 +495,11 @@ describe('deleting a server', function () {
 
         $this->actingAs($admin)
             ->deleteJson("/api/admin/servers/{$server->uuid}")
-            ->assertConflict();
+            ->assertNoContent();
 
-        expect($server->fresh()->lifecycle)->not->toBe(ServerLifecycle::DELETING)
-            ->and($server->deployments()->count())->toBe(0);
-        Bus::assertNothingDispatched();
+        // The purge's first step has it to do. How it stops one is in BackupArchiveTest.
+        expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::DELETING)
+            ->and($server->deployments()->sole()->steps()->where('name', 'delete-backups')->sole()->progress_total)->toBe(2);
     });
 
     it('refuses while a deletion is still running', function () {
