@@ -79,10 +79,13 @@ class StartMigratedGuestJob implements ShouldQueue
             return;
         }
 
+        // Read either way, so that the lists don't say "Stopped" until the node is polled again.
+        $state = $client->setServer($server)->getState();
+
         // Proxmox also fails the task for a guest that is already running.
         if ($task !== null
             && ! $task->exitStatus instanceof TaskExitStatus
-            && $client->setServer($server)->getState()->powerState === PowerState::STOPPED) {
+            && $state->powerState === PowerState::STOPPED) {
             throw new RuntimeException(sprintf(
                 'The guest was moved to %s, but Proxmox could not start it there: %s',
                 $server->node->name,

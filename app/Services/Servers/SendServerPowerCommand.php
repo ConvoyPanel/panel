@@ -14,6 +14,7 @@ use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Http\Server\ServerSuspendedException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\FinishPowerActionJob;
+use App\Jobs\Server\ReadGuestStateJob;
 use App\Models\ProvisioningRun;
 use App\Models\Server;
 use App\Services\Nodes\NodeQuorumService;
@@ -130,6 +131,11 @@ class SendServerPowerCommand
         } elseif (in_array($command, [PowerCommand::SHUTDOWN, PowerCommand::RESTART], true)) {
             FinishPowerActionJob::dispatch($server->id, $pending->requestedAt)
                 ->delay(ProxmoxPowerClient::SHUTDOWN_TIMEOUT + self::STOP_SECONDS);
+        }
+
+        // A guest that restarts is off for a moment and then runs again, as it did before.
+        if ($command !== PowerCommand::RESTART && ! $isStartedAfter) {
+            ReadGuestStateJob::afterCommand($server, $upid);
         }
 
         $this->startProvisioningClock($server, $command);

@@ -184,6 +184,10 @@ return [
     'App\\Jobs\\Server\\PurgeBackupsJob' => [
         ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\ReadGuestStateJob' => [
+        ['name' => 'serverId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'upid', 'type' => '?string', 'optional' => true, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\RemoveMigrationCopyJob' => [
         ['name' => 'transferId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

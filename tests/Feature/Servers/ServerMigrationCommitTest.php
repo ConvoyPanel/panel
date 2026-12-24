@@ -437,6 +437,7 @@ it('gives the addresses back and starts the guest again when Proxmox refuses the
         '*/status/current' => Http::response(['data' => [
             'status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
         ]], 200),
+        '*/tasks/*/status' => Http::response(taskStatusFixture()),
         ...answeringNode(),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);

@@ -9,6 +9,7 @@ use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Server\ReadGuestStateJob;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
@@ -108,7 +109,7 @@ class ServerSuspensionService
 
             // Sent to a stopped guest too: one a backup has locked can read as stopped while it
             // is being brought up, and stopping a stopped guest does nothing.
-            $this->powerClient->setServer($server)->send(PowerCommand::KILL);
+            ReadGuestStateJob::afterCommand($server, $this->powerClient->setServer($server)->send(PowerCommand::KILL));
         } catch (GuestIdentityException) {
             // Another guest has the VMID, so there is nothing of this server's to stop.
             $server->update(['is_started_on_unsuspend' => false]);
@@ -147,6 +148,6 @@ class ServerSuspensionService
             return;
         }
 
-        $this->powerClient->setServer($server)->send(PowerCommand::START);
+        ReadGuestStateJob::afterCommand($server, $this->powerClient->setServer($server)->send(PowerCommand::START));
     }
 }
