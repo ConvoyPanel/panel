@@ -27,7 +27,6 @@ use App\Models\Sorts\SortsAddressBlockGroupsByUse;
 use App\Models\Sorts\SortsByExpression;
 use App\Support\PerPage;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -213,9 +212,11 @@ class AddressBlockGroupController
     public function getAttachedNodes(Request $request, AddressBlockGroup $addressBlockGroup)
     {
         $interfaces = QueryBuilder::for($addressBlockGroup->networkInterfaces())
-            ->with(['node' => function ($query) {
-                $query->withCount('servers');
-            }])
+            ->with([
+                'node' => fn ($query) => $query->forList(),
+                'vlans',
+                'addressBlockGroups.addressBlocks',
+            ])
             ->defaultSort('-id')
             ->allowedSorts([
                 'id',
@@ -241,6 +242,8 @@ class AddressBlockGroupController
             ])
             ->paginate(PerPage::from($request))
             ->appends($request->query());
+
+        NetworkInterface::loadVlanUsage($interfaces->getCollection());
 
         return PaginationMeta::paginate($interfaces, NetworkInterfaceData::class);
     }
@@ -290,9 +293,7 @@ class AddressBlockGroupController
     public function getCompatibleServers(Request $request, AddressBlockGroup $addressBlockGroup)
     {
         $servers = QueryBuilder::for(Server::query())
-            ->with(['node' => function (BelongsTo $query): void {
-                $query->withCount('servers');
-            }])
+            ->with(['node' => fn ($query) => $query->forList()])
             ->whereHas('node.networkInterfaces.addressBlockGroups', function (Builder $query) use ($addressBlockGroup): void {
                 $query->where('address_block_groups.id', $addressBlockGroup->id);
             })

@@ -36,8 +36,8 @@ class ServerController
     public function index(Request $request)
     {
         $servers = QueryBuilder::for(Server::query()->ownedBy($request->user()))
-            // The list shows each server's OS logo.
-            ->with('imageDefinition.group')
+            // The list shows each server's OS logo, and what its node can do.
+            ->with(['imageDefinition.group', 'node' => fn ($query) => $query->forList()])
             ->allowedFilters(['name'])
             ->defaultSort('id')
             ->allowedSorts([

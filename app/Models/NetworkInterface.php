@@ -183,6 +183,21 @@ class NetworkInterface extends Model
     }
 
     /**
+     * Gives each bridge of a list its counts, so that none asks for its own
+     * while the list is being built.
+     *
+     * @param  iterable<NetworkInterface>  $interfaces
+     */
+    public static function loadVlanUsage(iterable $interfaces): void
+    {
+        $usage = self::vlanUsageFor($interfaces);
+
+        foreach ($interfaces as $interface) {
+            $interface->resolvedVlanUsage = $usage->get($interface->id) ?? collect();
+        }
+    }
+
+    /**
      * The same counts for many bridges in one query, since a node's whole
      * interface list needs them at once.
      *
