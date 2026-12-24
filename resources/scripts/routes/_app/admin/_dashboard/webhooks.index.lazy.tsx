@@ -176,20 +176,12 @@ const WebhooksIndex = () => {
         </Button>
     )
 
-    const dialogs = (
+    // The dialogs stay mounted when the first webhook turns the empty state into
+    // the table, or the new webhook's secret would be gone with the old dialog.
+    return (
         <>
-            <WebhookFormDialog
-                target={editing}
-                close={() => setEditing(null)}
-            />
-            <WebhookSecretDialog secret={secret} onClose={clearSecret} />
-        </>
-    )
-
-    // No webhooks at all: the empty state is the page (Empty board).
-    if (data && data.pagination.total === 0) {
-        return (
-            <>
+            {data && data.pagination.total === 0 ? (
+                // No webhooks at all: the empty state is the page (Empty board).
                 <SimpleEmptyState
                     page
                     illustration={'link'}
@@ -197,65 +189,72 @@ const WebhooksIndex = () => {
                     description={t`Add a webhook to send panel events to a URL.`}
                     action={addButton}
                 />
-                {dialogs}
-            </>
-        )
-    }
+            ) : (
+                <>
+                    <Heading>
+                        <Trans>Webhooks</Trans>
+                    </Heading>
+                    <DataTable
+                        data={data}
+                        columns={columns}
+                        paginated
+                        toolbar
+                        isPlaceholderData={isPlaceholderData}
+                        isError={isError}
+                        onRetry={refetch}
+                        rightActions={addButton}
+                        mobileRow={row => {
+                            const webhook = row.original
 
-    return (
-        <>
-            <Heading>
-                <Trans>Webhooks</Trans>
-            </Heading>
-            <DataTable
-                data={data}
-                columns={columns}
-                paginated
-                toolbar
-                isPlaceholderData={isPlaceholderData}
-                isError={isError}
-                onRetry={refetch}
-                rightActions={addButton}
-                mobileRow={row => {
-                    const webhook = row.original
-
-                    return (
-                        <div
-                            role={'listitem'}
-                            className={'flex items-center gap-3 py-3 pr-2 pl-4'}
-                        >
-                            <div
-                                className={'flex min-w-0 flex-1 flex-col gap-1'}
-                            >
-                                <WebhookLink webhook={webhook} />
-                                {webhook.description && (
-                                    <span
-                                        className={
-                                            'text-hint text-muted-foreground truncate'
-                                        }
-                                    >
-                                        {webhook.description}
-                                    </span>
-                                )}
-                                <span
+                            return (
+                                <div
+                                    role={'listitem'}
                                     className={
-                                        'text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'
+                                        'flex items-center gap-3 py-3 pr-2 pl-4'
                                     }
                                 >
-                                    <WebhookState webhook={webhook} />
-                                    <span>
-                                        {summarizeEvents(webhook.events)}
-                                    </span>
-                                    <LatestDelivery webhook={webhook} />
-                                </span>
-                            </div>
-                            <Actions>{renderActions(webhook)}</Actions>
-                        </div>
-                    )
-                }}
-                {...tableProps}
+                                    <div
+                                        className={
+                                            'flex min-w-0 flex-1 flex-col gap-1'
+                                        }
+                                    >
+                                        <WebhookLink webhook={webhook} />
+                                        {webhook.description && (
+                                            <span
+                                                className={
+                                                    'text-hint text-muted-foreground truncate'
+                                                }
+                                            >
+                                                {webhook.description}
+                                            </span>
+                                        )}
+                                        <span
+                                            className={
+                                                'text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'
+                                            }
+                                        >
+                                            <WebhookState webhook={webhook} />
+                                            <span>
+                                                {summarizeEvents(
+                                                    webhook.events
+                                                )}
+                                            </span>
+                                            <LatestDelivery webhook={webhook} />
+                                        </span>
+                                    </div>
+                                    <Actions>{renderActions(webhook)}</Actions>
+                                </div>
+                            )
+                        }}
+                        {...tableProps}
+                    />
+                </>
+            )}
+            <WebhookFormDialog
+                target={editing}
+                close={() => setEditing(null)}
             />
-            {dialogs}
+            <WebhookSecretDialog secret={secret} onClose={clearSecret} />
         </>
     )
 }

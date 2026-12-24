@@ -91,10 +91,10 @@ const WebhookFormDialog = ({ target, close }: Props) => {
                 webhookQueries.detail(webhook.uuid).queryKey,
                 webhook
             )
+            if (!current && created) setSecret(created)
             await mutateLists()
 
             if (!current && created) {
-                setSecret(created)
                 toast.add({ title: t`Webhook added`, type: 'success' })
 
                 return
