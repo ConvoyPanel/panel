@@ -30,9 +30,9 @@ import { Switch } from '@/components/ui/Switch'
 const PAGE_SIZE = 50
 
 const actionStyles = {
-    ACCEPT: 'text-success',
-    DROP: 'text-destructive',
-    REJECT: 'text-destructive/80',
+    ACCEPT: 'text-success-text',
+    DROP: 'text-danger-text',
+    REJECT: 'text-danger-text',
 } as const
 
 const formatTime = (value: string | null): string => {
@@ -201,9 +201,9 @@ const FirewallLogCard = ({ uuid, canEdit }: Props) => {
                         'flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3'
                     }
                 >
-                    <h3 className={'font-medium'}>
+                    <h2 className={'font-medium'}>
                         <Trans>Recent activity</Trans>
-                    </h3>
+                    </h2>
                     <span className={'text-muted-foreground text-xs'}>
                         {status}
                     </span>

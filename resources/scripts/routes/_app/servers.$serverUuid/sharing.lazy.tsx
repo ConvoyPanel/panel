@@ -149,6 +149,7 @@ const Sharing = () => {
             ) : (
                 <Card>
                     <CardTable
+                        stackOnPhone
                         caption={t`People this server is shared with`}
                         rows={subusers ?? []}
                         rowKey={subuser => subuser.uuid}

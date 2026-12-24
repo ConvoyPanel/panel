@@ -29,6 +29,7 @@ import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
@@ -82,12 +83,13 @@ const Relays = () => {
                     }
                     onClick={() => setTarget({ mode: 'edit', relay })}
                 >
-                    <bdi>{relay.name}</bdi>
+                    <LongText>{relay.name}</LongText>
                 </button>
             ),
         },
         {
             key: 'role',
+            phone: 'title',
             header: '',
             cell: relay => (
                 <span className={'flex gap-1'}>
@@ -122,6 +124,7 @@ const Relays = () => {
         },
         {
             key: 'lastSeen',
+            phone: 'labeled',
             sortBy: relay => relay.lastSeenAt,
             header: t`Last seen`,
             className:
@@ -131,6 +134,7 @@ const Relays = () => {
         },
         {
             key: 'nodes',
+            phone: 'labeled',
             sortBy: relay => relay.nodesCount,
             header: t`Nodes`,
             align: 'right',
@@ -218,6 +222,7 @@ const Relays = () => {
                     ) : (
                         <Card>
                             <CardTable
+                                stackOnPhone
                                 caption={t`Relays`}
                                 rows={relays}
                                 rowKey={relay => String(relay.id)}

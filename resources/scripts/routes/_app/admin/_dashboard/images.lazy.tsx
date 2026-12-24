@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { Heading } from '@/components/ui/Typography'
 
 const ImageGroupName = ({ group }: { group: ImageGroup }) => {
@@ -40,7 +41,7 @@ const ImageGroupName = ({ group }: { group: ImageGroup }) => {
                 className='text-foreground truncate text-left font-medium underline-offset-4 hover:underline'
                 onClick={() => openModal('show', group)}
             >
-                <bdi>{group.name}</bdi>
+                <LongText>{group.name}</LongText>
             </button>
             {group.isAdminOnly && (
                 <Tag>

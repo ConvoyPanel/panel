@@ -37,6 +37,7 @@ import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
@@ -114,7 +115,7 @@ const Roles = () => {
             cell: role => (
                 <span className={'flex items-center gap-2 whitespace-nowrap'}>
                     <span className={'text-foreground font-medium'}>
-                        <bdi>{role.name}</bdi>
+                        <LongText>{role.name}</LongText>
                     </span>
                     {role.isSystem && (
                         <Tag>
@@ -148,6 +149,7 @@ const Roles = () => {
         },
         {
             key: 'users',
+            phone: 'labeled',
             sortBy: role => role.usersCount ?? 0,
             header: t`Accounts`,
             align: 'right',
@@ -229,6 +231,7 @@ const Roles = () => {
             ) : (
                 <Card>
                     <CardTable
+                        stackOnPhone
                         caption={t`Admin roles`}
                         rows={roles}
                         rowKey={role => role.uuid}

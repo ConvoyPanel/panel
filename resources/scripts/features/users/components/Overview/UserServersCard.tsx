@@ -23,6 +23,7 @@ import {
     SimpleEmptyState,
 } from '@/components/ui/EmptyStates'
 import Skeleton from '@/components/ui/Skeleton.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 
 interface Props {
     userId: number
@@ -51,7 +52,7 @@ const columns: CardTableColumn<Server>[] = [
                     to={'/admin/servers/$serverId'}
                     params={{ serverId: String(server.id) }}
                 >
-                    <bdi>{server.name}</bdi>
+                    <LongText>{server.name}</LongText>
                 </Link>
                 {/* Separate from power state, not a value of it: a
                     suspended server can be running. */}
@@ -65,6 +66,7 @@ const columns: CardTableColumn<Server>[] = [
     },
     {
         key: 'power',
+        phone: 'line',
         header: <Trans>Power</Trans>,
         className: 'text-muted-foreground',
         cell: server => <PowerStateBadge state={server.powerState} />,
@@ -72,11 +74,8 @@ const columns: CardTableColumn<Server>[] = [
     {
         key: 'size',
         header: <Trans>Size</Trans>,
-        // Too wide for a phone beside the name and power; the Servers tab
-        // has it.
-        headerClassName: 'max-sm:hidden',
-        className:
-            'text-muted-foreground whitespace-nowrap tabular-nums max-sm:hidden',
+        phone: 'line',
+        className: 'text-muted-foreground whitespace-nowrap tabular-nums',
         cell: server =>
             `${server.cpu} vCPU · ${format(server.memory)} · ${format(server.disk)}`,
     },
@@ -152,6 +151,7 @@ const UserServersCard = ({ userId, resources }: Props) => {
             <CardTable
                 title={t`Servers`}
                 caption={t`Servers this account owns`}
+                stackOnPhone
                 rows={data.items}
                 rowKey={server => server.id}
                 columns={columns}

@@ -34,6 +34,7 @@ import {
 import PageToolbar from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
@@ -93,7 +94,7 @@ const Provisioners = () => {
                     }
                     onClick={() => edit(provisioner)}
                 >
-                    <bdi>{provisioner.name}</bdi>
+                    <LongText>{provisioner.name}</LongText>
                 </button>
             ),
         },
@@ -110,6 +111,7 @@ const Provisioners = () => {
         },
         {
             key: 'fields',
+            phone: 'labeled',
             header: t`Fields`,
             cell: provisioner =>
                 provisioner.fields.length === 0 ? (
@@ -126,6 +128,7 @@ const Provisioners = () => {
         },
         {
             key: 'images',
+            phone: 'labeled',
             sortBy: provisioner => provisioner.imageCount,
             header: t`Images`,
             align: 'right',
@@ -225,6 +228,7 @@ const Provisioners = () => {
             ) : (
                 <Card>
                     <CardTable
+                        stackOnPhone
                         caption={t`Provisioners`}
                         rows={provisioners}
                         rowKey={provisioner => provisioner.uuid}

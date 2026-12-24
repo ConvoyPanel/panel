@@ -24,6 +24,7 @@ import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { TabsContent } from '@/components/ui/Tabs'
 
 /** The node's mark and name, as the Nodes list draws them. */
@@ -104,7 +105,7 @@ const AttachedNodesTab = () => {
             meta: { skeletonWidth: '8rem' },
             cell: ({ row }) => (
                 <span className={'text-muted-foreground'}>
-                    {row.original.node?.fqdn}
+                    <LongText>{row.original.node?.fqdn}</LongText>
                 </span>
             ),
         },
@@ -117,7 +118,7 @@ const AttachedNodesTab = () => {
             meta: { skeletonWidth: '3rem' },
             cell: ({ row }) => (
                 <span className={'text-muted-foreground'}>
-                    {row.original.name}
+                    <LongText>{row.original.name}</LongText>
                 </span>
             ),
         },

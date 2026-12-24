@@ -185,6 +185,7 @@ const ImageVersionsSheet = ({
                 </SheetHeader>
                 <Form {...form}>
                     <form
+                        noValidate
                         className={'flex grow flex-col gap-5'}
                         onSubmit={form.handleSubmit(submit)}
                     >
@@ -249,6 +250,7 @@ const ImageVersionsSheet = ({
                             </p>
                             <InputForm
                                 name={'version'}
+                                technical
                                 label={t`Version`}
                                 placeholder={'1.0.0'}
                             />
@@ -410,7 +412,7 @@ const VersionRow = ({
                     ].join(' · ')}
                 </span>
             </div>
-            <Actions>
+            <Actions name={label}>
                 <DropdownMenuItem onClick={() => void onToggle()}>
                     {version.isActive ? t`Retire` : t`Restore`}
                 </DropdownMenuItem>

@@ -59,6 +59,7 @@ const columns: CardTableColumn<NodeStorage>[] = [
     },
     {
         key: 'id',
+        phone: 'hide',
         sortBy: storage => storage.name,
         header: <Trans>Proxmox ID</Trans>,
         className:
@@ -68,6 +69,7 @@ const columns: CardTableColumn<NodeStorage>[] = [
     },
     {
         key: 'type',
+        phone: 'hide',
         sortBy: storage => backendLabel(storage.pveType),
         header: <Trans>Type</Trans>,
         className: 'text-muted-foreground hidden @2xl:table-cell',
@@ -93,6 +95,7 @@ const columns: CardTableColumn<NodeStorage>[] = [
     },
     {
         key: 'free',
+        phone: 'labeled',
         sortBy: freeBytes,
         header: <Trans>Free</Trans>,
         align: 'right',
@@ -113,6 +116,7 @@ const StorageInventory = ({ storages }: Props) => {
     return (
         <Card>
             <CardTable
+                stackOnPhone
                 caption={t`Storages across all nodes`}
                 rows={[...storages].sort(byFullness)}
                 rowKey={storage => storage.id}

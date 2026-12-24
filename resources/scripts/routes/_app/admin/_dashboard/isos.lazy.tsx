@@ -32,6 +32,7 @@ import { SearchInput } from '@/components/ui/Input'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import Actions from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
@@ -100,7 +101,7 @@ function IsoLibrary() {
                             'text-foreground max-w-[16rem] truncate font-medium'
                         }
                     >
-                        <bdi>{iso.name}</bdi>
+                        <LongText>{iso.name}</LongText>
                     </span>
                     {iso.isAdminOnly && (
                         <Tag>
@@ -210,6 +211,7 @@ function IsoLibrary() {
             ) : (
                 <Card>
                     <CardTable
+                        stackOnPhone
                         caption={t`ISOs`}
                         rows={isos}
                         rowKey={iso => iso.uuid}

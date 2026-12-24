@@ -36,6 +36,7 @@ import {
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import {
     Tooltip,
     TooltipContent,
@@ -110,7 +111,7 @@ const NodeName = ({ node, className }: { node: Node; className?: string }) => (
             to='/admin/nodes/$nodeId'
             params={{ nodeId: String(node.id) }}
         >
-            <bdi>{node.displayName}</bdi>
+            <LongText>{node.displayName}</LongText>
         </Link>
         {/* The cluster identity tripwire; the node's own page carries the
             confirm action. */}
@@ -226,7 +227,7 @@ const NodesIndex = () => {
             },
             cell: ({ row }) => (
                 <span className='text-muted-foreground'>
-                    {row.original.fqdn}
+                    <LongText>{row.original.fqdn}</LongText>
                 </span>
             ),
         },

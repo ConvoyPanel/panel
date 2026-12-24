@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/DropdownMenu'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { Heading } from '@/components/ui/Typography'
 
 export const useServerPresetsModalStore = createModalStore<
@@ -38,7 +39,7 @@ const PresetName = ({ preset }: { preset: ServerPreset }) => (
         params={{ presetUuid: preset.uuid }}
         className='text-foreground block max-w-full truncate text-left font-medium underline-offset-4 hover:underline'
     >
-        <bdi>{preset.name}</bdi>
+        <LongText>{preset.name}</LongText>
     </Link>
 )
 

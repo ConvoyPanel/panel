@@ -2,6 +2,7 @@ import { useControllableState } from '@/hooks/use-controllable-state.ts'
 import useRowTransition from '@/hooks/use-row-transition.ts'
 import { cn } from '@/utils'
 import { type SortValue, sortRows } from '@/utils/sort-rows.ts'
+import { useMediaQuery } from '@mantine/hooks'
 import type { SortingState } from '@tanstack/react-table'
 import { clsx } from 'clsx'
 import { Key, ReactNode, useLayoutEffect, useRef, useState } from 'react'
@@ -21,6 +22,10 @@ import {
     TableRow,
 } from '@/components/ui/Table'
 import SortButton, { ariaSort } from '@/components/ui/Table/SortButton.tsx'
+import SortMenu from '@/components/ui/Table/SortMenu.tsx'
+import { RowNameProvider, rowName } from '@/components/ui/Table/row-name.ts'
+
+import PhoneRows from './PhoneRows.tsx'
 
 /**
  * A list of records as a tray's content: the column labels in the tray, the
@@ -44,7 +49,8 @@ import SortButton, { ariaSort } from '@/components/ui/Table/SortButton.tsx'
  *  - **A label sorts when its column says by what** (`sortBy`): ascending,
  *    descending, then back to the order the rows came in.
  *  - **It scrolls rather than overhangs.** Labels and rows scroll sideways
- *    together inside the tray.
+ *    together inside the tray. On a phone nothing says that more is past the
+ *    edge, so a table wider than one sets `stackOnPhone`.
  *
  * @example
  * <Card>
@@ -80,6 +86,13 @@ export interface CardTableColumn<T> {
      */
     sortable?: boolean
     cell: (row: T) => ReactNode
+    /**
+     * Where the value goes in a stacked row on a phone (`stackOnPhone`): the
+     * first line, the lines under it, with the column's label before it, or
+     * the row's end. The first column is the title, a column without a label
+     * goes to the end, and the rest are lines.
+     */
+    phone?: 'title' | 'line' | 'labeled' | 'end' | 'hide'
 }
 
 interface Props<T> {
@@ -110,6 +123,12 @@ interface Props<T> {
      * should cut the list instead and link out.
      */
     maxHeight?: string
+    /**
+     * On a phone, one row of two or three lines per record in place of the
+     * table, for one whose columns don't fit in 340px. `phone` on a column
+     * says where its value goes.
+     */
+    stackOnPhone?: boolean
     /**
      * Fill the tray's height when a grid row stretches it beside a taller
      * card: the rows share out the spare height, as `CardContent
@@ -198,6 +217,7 @@ const CardTable = <T,>({
     footer,
     maxHeight,
     stretch = false,
+    stackOnPhone = false,
     sorting: _sorting,
     setSorting: _setSorting,
     className,
@@ -230,13 +250,18 @@ const CardTable = <T,>({
     const footerStrip = footer && <CardFooter>{footer}</CardFooter>
 
     const { tableRef, capped } = useCappedRows(stretch, givenRows.length)
+    const phoneRef = useRef<HTMLDivElement>(null)
+    const isPhone = useMediaQuery('(max-width: 639px)', false, {
+        getInitialValueInEffect: false,
+    })
+    const isStacked = stackOnPhone && isPhone
 
     // Rows are only seen to move in a table that can be sorted.
     const isSortable = columns.some(column => column.sortBy || column.sortable)
     const rows = useRowTransition(
         sortedRows,
         isSortable ? sortedRows.map(row => String(rowKey(row))) : null,
-        tableRef
+        isStacked ? phoneRef : tableRef
     )
 
     if (rows.length === 0 && empty) {
@@ -255,6 +280,36 @@ const CardTable = <T,>({
 
     const sortedBy = (key: string) =>
         sort?.id === key ? (sort.desc ? 'desc' : 'asc') : false
+
+    if (isStacked) {
+        return (
+            <>
+                {title !== undefined && (
+                    <CardHeader>
+                        <CardTitle>{title}</CardTitle>
+                    </CardHeader>
+                )}
+                <SortMenu
+                    sort={sort}
+                    onSort={next => setSorting(next ? [next] : [])}
+                    columns={columns
+                        .filter(column => column.sortBy || column.sortable)
+                        .map(column => ({
+                            id: column.key,
+                            title: column.header,
+                        }))}
+                />
+                <PhoneRows
+                    ref={phoneRef}
+                    rows={rows}
+                    columns={columns}
+                    rowKey={rowKey}
+                    caption={caption}
+                />
+                {footerStrip}
+            </>
+        )
+    }
 
     const width = (index: number) => (index === fill ? 'w-full' : 'w-px')
 
@@ -339,25 +394,27 @@ const CardTable = <T,>({
                 )}
                 <TableBody>
                     {rows.map(row => (
-                        <TableRow key={rowKey(row)}>
-                            {columns.map((column, index) => (
-                                <TableCell
-                                    key={column.key}
-                                    className={cn(
-                                        width(index),
-                                        column.align === 'right' &&
-                                            'text-right',
-                                        capped && 'h-[4.5rem]',
-                                        column.className
-                                    )}
-                                >
-                                    {column.cell(row)}
-                                </TableCell>
-                            ))}
-                            {/* Nothing to fill with: an empty cell takes the
+                        <RowNameProvider key={rowKey(row)} value={rowName(row)}>
+                            <TableRow>
+                                {columns.map((column, index) => (
+                                    <TableCell
+                                        key={column.key}
+                                        className={cn(
+                                            width(index),
+                                            column.align === 'right' &&
+                                                'text-right',
+                                            capped && 'h-[4.5rem]',
+                                            column.className
+                                        )}
+                                    >
+                                        {column.cell(row)}
+                                    </TableCell>
+                                ))}
+                                {/* Nothing to fill with: an empty cell takes the
                                 slack so a one-column table stays a column. */}
-                            {fill < 0 && <td className={'w-full'} />}
-                        </TableRow>
+                                {fill < 0 && <td className={'w-full'} />}
+                            </TableRow>
+                        </RowNameProvider>
                     ))}
                     {/* The spare height past the rows' cap: the card goes on
                         under the last row, its edge and corners drawn here. */}
@@ -365,7 +422,9 @@ const CardTable = <T,>({
                         <tr aria-hidden data-slot={'table-filler'}>
                             <td
                                 colSpan={columns.length + (fill < 0 ? 1 : 0)}
-                                className={'pointer-events-none p-0'}
+                                // Its height is what makes Firefox put the
+                                // spare height here rather than in the labels.
+                                className={'pointer-events-none h-full p-0'}
                             />
                         </tr>
                     )}

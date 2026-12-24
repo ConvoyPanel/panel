@@ -35,6 +35,21 @@ const trayTable = [
     '[&>tbody>tr[data-state=selected]>td]:bg-[color-mix(in_srgb,var(--focus)_5%,var(--card))]',
 ].join(' ')
 
+/**
+ * For a table whose columns don't fit on a phone: there, a row's cells wrap
+ * into lines instead of running past the card's edge. The cells stay in order
+ * on the first line; one with `max-sm:order-1` ends it, and those with
+ * `max-sm:order-2` or more go under it.
+ */
+const foldedRows = [
+    'max-sm:block max-sm:[&>thead]:hidden max-sm:[&>tbody]:block',
+    'max-sm:[&>tbody>tr]:flex max-sm:[&>tbody>tr]:flex-wrap max-sm:[&>tbody>tr]:items-center max-sm:[&>tbody>tr]:gap-x-3 max-sm:[&>tbody>tr]:gap-y-1 max-sm:[&>tbody>tr]:px-4 max-sm:[&>tbody>tr]:py-3',
+    // Ends the first line.
+    "max-sm:[&>tbody>tr]:after:order-1 max-sm:[&>tbody>tr]:after:basis-full max-sm:[&>tbody>tr]:after:content-['']",
+    'max-sm:[&>tbody>tr>td]:block max-sm:[&>tbody>tr>td]:h-auto max-sm:[&>tbody>tr>td]:w-auto max-sm:[&>tbody>tr>td]:max-w-full max-sm:[&>tbody>tr>td]:p-0',
+    'max-sm:[&>tbody>tr>td:empty]:hidden',
+].join(' ')
+
 interface TableProps extends HTMLAttributes<HTMLTableElement> {
     /**
      * `tray` when the table is the content of a `Card` (labels in the tray,
@@ -74,5 +89,5 @@ const Table = forwardRef<HTMLTableElement, TableProps>(
 )
 Table.displayName = 'Table'
 
-export { trayTable }
+export { foldedRows, trayTable }
 export default Table

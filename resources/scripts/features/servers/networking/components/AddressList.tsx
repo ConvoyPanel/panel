@@ -113,6 +113,7 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
             ? [
                   {
                       key: 'gateway',
+                      phone: 'labeled' as const,
                       header: t`Gateway`,
                       className:
                           'text-muted-foreground text-xs whitespace-nowrap',
@@ -126,6 +127,7 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
             ? [
                   {
                       key: 'mac',
+                      phone: 'labeled' as const,
                       header: t`MAC address`,
                       className:
                           'text-muted-foreground text-xs whitespace-nowrap',
@@ -161,6 +163,7 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
 
     return (
         <CardTable
+            stackOnPhone
             caption={t`IP addresses allocated to this server`}
             rows={visible}
             rowKey={address => address.id}

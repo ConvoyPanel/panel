@@ -17,9 +17,9 @@ import {
 import { type FirewallPolicyForm, blankRule } from '../api.ts'
 
 const actionStyles = {
-    ACCEPT: 'text-success',
-    DROP: 'text-destructive',
-    REJECT: 'text-destructive/80',
+    ACCEPT: 'text-success-text',
+    DROP: 'text-danger-text',
+    REJECT: 'text-danger-text',
 } as const
 
 /**

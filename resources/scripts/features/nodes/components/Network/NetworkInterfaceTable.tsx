@@ -184,7 +184,7 @@ const VlanRow = ({
             </TableCell>
             <TableCell className={'text-right'}>
                 {isDeclared ? (
-                    <Actions>
+                    <Actions name={t`VLAN ${tag}`}>
                         {/* A bridge that isn't VLAN-aware refuses edits to
                             its VLANs; they can only be deleted. */}
                         {networkInterface.isVlanAware && (
@@ -294,7 +294,7 @@ const InterfaceRow = ({
                 <Count value={networkInterface.serversCount} />
             </TableCell>
             <TableCell className={'text-right'}>
-                <Actions>
+                <Actions name={networkInterface.name}>
                     <DropdownMenuItem
                         onClick={() => openModal('edit', networkInterface)}
                     >

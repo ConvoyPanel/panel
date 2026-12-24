@@ -11,6 +11,7 @@ import DeviceRow, {
     deviceRowId,
 } from '@/features/servers/storage/components/DeviceRow.tsx'
 import useDragAccessibility from '@/hooks/use-drag-accessibility.ts'
+import { cn } from '@/utils'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import {
     type CollisionDetection,
@@ -54,6 +55,7 @@ import {
     TableHead,
     TableHeader,
     TableRow,
+    foldedRows,
 } from '@/components/ui/Table'
 import { toast } from '@/components/ui/Toast'
 
@@ -328,7 +330,7 @@ const DevicesCard = ({ uuid }: Props) => {
                             }
                             onDragEnd={onDragEnd}
                         >
-                            <Table>
+                            <Table className={foldedRows}>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead className={'w-9 pl-4'}>
@@ -415,9 +417,10 @@ const DevicesCard = ({ uuid }: Props) => {
                             <DragOverlay>
                                 {activeDevice && (
                                     <table
-                                        className={
-                                            'bg-card ring-foreground/10 [table-layout:fixed] cursor-grabbing overflow-hidden rounded-lg text-sm shadow-lg ring-1'
-                                        }
+                                        className={cn(
+                                            'bg-card ring-foreground/10 [table-layout:fixed] cursor-grabbing overflow-hidden rounded-lg text-sm shadow-lg ring-1',
+                                            foldedRows
+                                        )}
                                     >
                                         <colgroup>
                                             {dragging.columns.map(

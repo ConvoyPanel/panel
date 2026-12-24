@@ -39,9 +39,9 @@ import {
  * the packet -- it is just polite enough to say so.
  */
 const actionStyles = {
-    ACCEPT: 'text-success',
-    DROP: 'text-destructive',
-    REJECT: 'text-destructive/80',
+    ACCEPT: 'text-success-text',
+    DROP: 'text-danger-text',
+    REJECT: 'text-danger-text',
 } as const
 
 /** A field the user left unconstrained, in the ruleset's own vocabulary. */
@@ -115,23 +115,33 @@ const RuleCells = ({
                     disabled={isMutating || !canEdit}
                     onCheckedChange={onToggle}
                     aria-label={
-                        rule.isEnabled ? t`Turn rule off` : t`Turn rule on`
+                        rule.isEnabled
+                            ? t`Turn off rule ${ordinal}`
+                            : t`Turn on rule ${ordinal}`
                     }
                 />
             </TableCell>
 
             <TableCell
                 className={cn(
-                    'w-24 font-semibold tracking-wide',
+                    'w-24 font-semibold tracking-wide max-sm:flex-1',
                     rule.isEnabled ? style : 'text-muted-foreground'
                 )}
             >
                 {rule.action}
             </TableCell>
 
-            <TableCell className={'w-40'}>{traffic ?? <Any />}</TableCell>
+            <TableCell className={'w-40 max-sm:order-2'}>
+                {traffic ?? <Any />}
+            </TableCell>
 
-            <TableCell className={'w-48'}>
+            <TableCell className={'w-48 max-sm:order-2'}>
+                {/* The column's label, which a phone doesn't show. */}
+                <span className={'text-muted-foreground font-sans sm:hidden'}>
+                    {rule.direction === 'in'
+                        ? t({ context: 'firewall rule', message: 'from' })
+                        : t({ context: 'firewall rule', message: 'to' })}{' '}
+                </span>
                 {peer ?? <Any />}
                 {nearEnd && (
                     <span className={'text-muted-foreground'}>
@@ -142,13 +152,15 @@ const RuleCells = ({
             </TableCell>
 
             <TableCell
-                className={'text-muted-foreground max-w-0 truncate font-sans'}
+                className={
+                    'text-muted-foreground max-w-0 truncate font-sans max-sm:order-3 max-sm:basis-full'
+                }
                 title={rule.comment ?? undefined}
             >
                 {rule.comment}
             </TableCell>
 
-            <TableCell className={'w-10 text-right'}>
+            <TableCell className={'w-10 text-right max-sm:order-1'}>
                 {canEdit && (
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -314,7 +326,7 @@ export const PolicyRuleRow = ({
         <TableRow className={cn('font-mono text-xs', !isOn && 'opacity-60')}>
             <TableCell className={'w-8 pl-5'}>
                 <Tooltip>
-                    <TooltipTrigger asChild>
+                    <TooltipTrigger asChild openOnTap>
                         <button
                             type={'button'}
                             className={
@@ -353,20 +365,26 @@ export const PolicyRuleRow = ({
 
             <TableCell
                 className={cn(
-                    'w-24 font-semibold tracking-wide',
+                    'w-24 font-semibold tracking-wide max-sm:flex-1',
                     isOn ? actionStyles[rule.action] : 'text-muted-foreground'
                 )}
             >
                 {rule.action}
             </TableCell>
 
-            <TableCell className={'w-40'}>
+            <TableCell className={'w-40 max-sm:order-2'}>
                 {describeRuleTraffic(rule as unknown as FirewallRule) ?? (
                     <Any />
                 )}
             </TableCell>
 
-            <TableCell className={'w-48'}>
+            <TableCell className={'w-48 max-sm:order-2'}>
+                {/* The column's label, which a phone doesn't show. */}
+                <span className={'text-muted-foreground font-sans sm:hidden'}>
+                    {rule.direction === 'in'
+                        ? t({ context: 'firewall rule', message: 'from' })
+                        : t({ context: 'firewall rule', message: 'to' })}{' '}
+                </span>
                 {peer ?? <Any />}
                 {nearEnd && (
                     <span className={'text-muted-foreground'}>
@@ -377,7 +395,9 @@ export const PolicyRuleRow = ({
             </TableCell>
 
             <TableCell
-                className={'text-muted-foreground max-w-0 truncate font-sans'}
+                className={
+                    'text-muted-foreground max-w-0 truncate font-sans max-sm:order-3 max-sm:basis-full'
+                }
                 title={policy.name}
             >
                 {policy.name}

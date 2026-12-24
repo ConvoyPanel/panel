@@ -33,9 +33,9 @@ import {
 } from '../api.ts'
 
 const actionStyles = {
-    ACCEPT: 'text-success',
-    DROP: 'text-destructive',
-    REJECT: 'text-destructive/80',
+    ACCEPT: 'text-success-text',
+    DROP: 'text-danger-text',
+    REJECT: 'text-danger-text',
 } as const
 
 /** The first rule, and how many more. */
@@ -232,21 +232,25 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         },
         {
             key: 'rules',
+            phone: 'labeled',
             header: t`Rules`,
             cell: policy => <Rules policy={policy} />,
         },
         {
             key: 'applies',
+            phone: 'labeled',
             header: t`Applies to`,
             cell: policy => <AppliesTo policy={policy} />,
         },
         {
             key: 'clients',
+            phone: 'labeled',
             header: t`Clients can`,
             cell: policy => <ClientsCan policy={policy} />,
         },
         {
             key: 'servers',
+            phone: 'labeled',
             header: t`Servers`,
             cell: policy => <Servers policy={policy} />,
         },
@@ -294,6 +298,7 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
 
     return (
         <CardTable
+            stackOnPhone
             caption={t`Firewall policies`}
             rows={policies}
             rowKey={policy => policy.uuid}

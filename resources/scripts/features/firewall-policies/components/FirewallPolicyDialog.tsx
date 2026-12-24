@@ -127,7 +127,7 @@ const FirewallPolicyDialog = ({ target, close }: Props) => {
                     </ResponsiveDialogTitle>
                 </ResponsiveDialogHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)}>
+                    <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <ResponsiveDialogBody className='space-y-4'>
                             <InputForm
                                 name='name'

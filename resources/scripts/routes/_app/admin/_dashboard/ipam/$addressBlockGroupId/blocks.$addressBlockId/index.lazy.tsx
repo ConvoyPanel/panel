@@ -53,6 +53,7 @@ import {
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
+import LongText from '@/components/ui/Table/LongText.tsx'
 import { toast } from '@/components/ui/Toast'
 import { Heading } from '@/components/ui/Typography'
 
@@ -102,7 +103,7 @@ const ServerLink = ({ server }: { server: { id: number; name: string } }) => (
         to={'/admin/servers/$serverId'}
         params={{ serverId: String(server.id) }}
     >
-        <bdi>{server.name}</bdi>
+        <LongText>{server.name}</LongText>
     </Link>
 )
 
