@@ -353,6 +353,9 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   with an upload to send the parts to, the same as `images/uploads`. Mounting answers with `state`, such as `mounted`,
   `at_restart` or `copying`, instead of an empty 204. `GET` and `DELETE .../settings/hardware/media` list and eject what
   is in the drives.
+- **The admin area shows a limited role only what it can use.** Buttons, menu items, pages and tabs that the role
+  doesn't include are left out, and forms it can only read are disabled. A page opened by its address says that the role
+  doesn't include it. Before, the API refused the click, or the page said to check your connection.
 - **A node that is down no longer slows the panel.** After two failed connections, everything about that node says so at
   once, and Convoy keeps checking on its own. The API answers 503 with `node_unreachable`. Scheduled syncs skip the
   node, and the log has one line for the outage.
@@ -573,10 +576,10 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   last page instead of nothing.
 - **Smaller fixes for nodes and pools.** A node that enrolled again didn't get its port forwards back until one changed.
   The Relays page didn't count the nodes that use the default relay, which can't be deleted while they do. Moving a
-  block's gateway left the new one free to hand out. A server that found no free address didn't say which pools were
-  full. The dashboard counts addresses as IPAM does. Errors under `/api/anchor` were an HTML page, so `anchor enroll`
-  couldn't print them. For a node that doesn't answer, the Import page and a refused migration showed the raw
-  connection error.
+  block's gateway left the new one free to hand out. A block's address map left an address held for a move out of its
+  counts. A server that found no free address didn't say which pools were full. The dashboard counts addresses as IPAM
+  does. Errors under `/api/anchor` were an HTML page, so `anchor enroll` couldn't print them. For a node that doesn't
+  answer, the Import page and a refused migration showed the raw connection error.
 - **Smaller fixes for servers.** Unsuspending an account started a server that was being migrated, and the VM that a
   failed install or deletion had left. When no node has room for a new server, the error says what each one lacks.
   Deleting a server during its first install could leave a VM on the node. An administrator couldn't change the hostname
@@ -588,11 +591,14 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   new server, the reason was in a message that went away. A preset could be saved with a limit switched on and no number
   in it. The identity check offered a passkey to accounts that have none. A phone's keyboard covered the lower fields of
   a sheet. Checkboxes in a sheet didn't react to a mouse in a narrow window. Errors in a new image version weren't shown
-  next to their field, and importing one image blocked the others.
+  next to their field, and importing one image blocked the others. The ISO form said nothing when a link couldn't be
+  checked, and gives the reason now, such as an address that isn't public.
 - **Smaller fixes for the look.** The dark theme no longer opens with a white flash. Dialogs and pages don't jump while
-  their content loads. A long name or many tags don't push the other columns out of a list. Each tab of a server, node
-  or user has its own title. Numbers and sizes are written the way the chosen language does it, and a few texts that
-  were still English are translated. Row menus, checkboxes and graphs have names for screen readers.
+  their content loads. A long name or many tags don't push the other columns out of a list. Long titles in Needs
+  attention, names above graphs and the reason a node isn't listed in Import servers are no longer cut off. An ISO of
+  unknown size doesn't say "0 B". Each tab of a server, node or user has its own title. Numbers and sizes are written
+  the way the chosen language does it, and a few texts that were still English are translated. Row menus, checkboxes and
+  graphs have names for screen readers.
 - **Documentation.** The docs now cover moving the panel to another domain, what to do after restoring a backup, nodes
   that only have an IPv6 address, and how to free a server whose background job was lost. `BACKUP_PRUNE_AGE` is in
   minutes, not days.
