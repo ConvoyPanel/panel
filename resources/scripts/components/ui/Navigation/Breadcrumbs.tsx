@@ -75,7 +75,7 @@ const Breadcrumbs = ({ nav }: Props) => {
 
     return (
         <Breadcrumb className='hidden min-w-0 md:flex'>
-            <BreadcrumbList className='text-muted-foreground flex-nowrap gap-2 sm:gap-2'>
+            <BreadcrumbList className='text-muted-foreground min-w-0 flex-nowrap gap-2 sm:gap-2'>
                 {crumbs.map((crumb, index) => (
                     <Fragment key={crumb.path}>
                         <BreadcrumbItem className='min-w-0'>

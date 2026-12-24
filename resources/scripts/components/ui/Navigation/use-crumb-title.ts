@@ -5,6 +5,8 @@ import { create } from 'zustand'
 interface CrumbTitles {
     /** Keyed by route match id. */
     titles: Record<string, string>
+    /** What an error page in the current route's place says. */
+    error?: string
 }
 
 export const useCrumbTitles = create<CrumbTitles>(() => ({ titles: {} }))

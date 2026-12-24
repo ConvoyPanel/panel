@@ -2,7 +2,6 @@ import {
     preloadAddressBlockGroup,
     useAddressBlockGroup,
 } from '@/features/ipam/api.ts'
-import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
 import { msg } from '@lingui/core/macro'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
@@ -12,7 +11,6 @@ import useCrumbTitle from '@/components/ui/Navigation/use-crumb-title.ts'
 const BlockGroupLayout = () => {
     const { data: group } = useAddressBlockGroup()
 
-    useTitle(group?.name)
     useCrumbTitle(group?.name)
 
     return <Outlet />

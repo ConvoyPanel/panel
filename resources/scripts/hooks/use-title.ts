@@ -1,36 +1,57 @@
-import { isolate } from '@/utils/bidi.ts'
+import { plain } from '@/utils/bidi.ts'
 import { useLingui } from '@lingui/react'
 import { useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
-const useTitle = (middleText?: string) => {
-    const { i18n } = useLingui()
-    const matches = useRouterState({
-        select: state => {
-            return state.matches
-        },
-    })
+import { navText } from '@/components/ui/Navigation/Navigation.types.ts'
+import { useCrumbTitles } from '@/components/ui/Navigation/use-crumb-title.ts'
 
-    const titles = matches
-        .map(match => match.staticData?.title)
+/** What the current page and the layouts around it are called, the page first. */
+export const usePageNames = (): string[] => {
+    const { i18n } = useLingui()
+    const matches = useRouterState({ select: state => state.matches })
+    const named = useCrumbTitles(state => state.titles)
+
+    return matches
+        .map(match => named[match.id] ?? match.staticData?.title)
         .filter(title => title !== undefined)
-        .map(title => i18n._(title))
+        .map(title => plain(navText(i18n, title)))
         .reverse()
+}
+
+/**
+ * Titles the tab after the page: "Storages | pve-ams-02 | Convoy". The parts
+ * are the route titles, or a record's own name where the page supplies one
+ * (`useCrumbTitle`), then `subject`: the record a whole layout is about.
+ */
+const useTitle = (subject?: string) => {
+    const error = useCrumbTitles(state => state.error)
+    const titles = usePageNames()
 
     if (titles.length > 1) {
         titles.pop()
     }
 
-    // The record's own name, so it can't reorder the rest of the title.
-    if (middleText) {
-        titles.push(isolate(middleText))
+    if (subject) {
+        titles.push(plain(subject))
     }
 
-    titles.push('Convoy')
+    const title = [...(error ? [error] : new Set(titles)), 'Convoy'].join(' | ')
 
     useEffect(() => {
-        document.title = titles.join(' | ')
-    }, [titles, middleText])
+        document.title = title
+    }, [title])
+}
+
+/** The title while an error page stands in for a page, layouts included. */
+export const useErrorTitle = (error: string) => {
+    useTitle()
+
+    useEffect(() => {
+        useCrumbTitles.setState({ error })
+
+        return () => useCrumbTitles.setState({ error: undefined })
+    }, [error])
 }
 
 export default useTitle

@@ -190,7 +190,7 @@ it('isolates the names it prints, so an override in one stays inside it', functi
 
     $message = (new ServerReady($server->fresh()))->toMail($owner->fresh());
 
-    expect($message->subject)->toBe("\u{2068}web-\u{202E}01\u{2069} is ready")
+    expect($message->subject)->toBe('web-01 is ready')
         ->and($message->render())
         ->toContain("\u{2068}web-\u{202E}01\u{2069} has finished installing")
         // An isolate already in the name would unbalance the wrapper, so it's dropped.

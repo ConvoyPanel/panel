@@ -1,3 +1,4 @@
+import { usePageNames } from '@/hooks/use-title.ts'
 import { cn } from '@/utils'
 import { ComponentProps, ReactNode } from 'react'
 
@@ -52,17 +53,23 @@ interface Props extends ComponentProps<'div'> {
     action?: ReactNode
     /**
      * The whole page is this empty state (Empty board): it fills the content
-     * area and centers in it, and its heading is the page's `h1`, since a page
-     * whose subject is empty has no title above it. Leave the `Heading` and
-     * the toolbar out when you pass it.
+     * area and centers in it. Leave the `Heading` and the toolbar out when
+     * you pass it: the page's name is an `h1` only a screen reader meets, and
+     * the message comes under it.
      */
     page?: boolean
     /**
      * Renders the title as a heading of this level without changing the
      * layout, for an empty state that is the page's only title but sits in a
-     * card (an auth screen's expired link). `page` implies 1.
+     * card (an auth screen's expired link). `page` implies 2.
      */
     headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
+}
+
+const PageName = () => {
+    const [name] = usePageNames()
+
+    return name ? <h1 className={'sr-only'}>{name}</h1> : null
 }
 
 /**
@@ -76,7 +83,7 @@ const SimpleEmptyState = ({
     description,
     action,
     page = false,
-    headingLevel = page ? 1 : undefined,
+    headingLevel = page ? 2 : undefined,
     className,
     ...props
 }: Props) => (
@@ -103,6 +110,7 @@ const SimpleEmptyState = ({
             )
         )}
         <EmptyHeader>
+            {page && <PageName />}
             <EmptyTitle as={headingLevel ? `h${headingLevel}` : 'div'}>
                 {title}
             </EmptyTitle>

@@ -1,6 +1,7 @@
+import { useErrorTitle } from '@/hooks/use-title.ts'
 import { Route as ClientDashboardRoute } from '@/routes/_app/_dashboard.tsx'
 import { Route as AdminDashboardRoute } from '@/routes/_app/admin/_dashboard.tsx'
-import { Trans } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, useLocation, useRouter } from '@tanstack/react-router'
 
 import ErrorPageLayout, {
@@ -13,10 +14,13 @@ import ErrorPageLayout, {
 import { Button, buttonVariants } from '@/components/ui/Button'
 
 const NotFoundComponent = () => {
+    const { t } = useLingui()
     const router = useRouter()
     const isAdmin = useLocation({
         select: location => location.pathname,
     }).startsWith('/admin')
+
+    useErrorTitle(t`Page not found`)
 
     return (
         <ErrorPageLayout>
