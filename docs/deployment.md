@@ -313,9 +313,12 @@ too. Only one command that changes the install runs at a time.
 everywhere and deletes its API keys. `--disable-2fa` also turns off two-factor sign-in,
 and `--admin` makes the account a superadmin. It's recorded in the audit log.
 
-Before you reboot the machine, run `convoy down`, and `convoy up` afterwards. It
-lets the worker finish or hand back its job. When Docker stops everything at once,
-that job waits up to six minutes after the reboot before it goes on.
+Before you reboot the machine, run `convoy down`, and `convoy up` afterwards: the
+panel doesn't start by itself then. `convoy down` gives the worker up to a minute
+to finish the steps it's on, and stops the database and Redis last. Installs,
+backups and migrations that aren't done go on after `convoy up`. If you reboot
+without it, Docker stops everything at once. The worker can't finish, which can
+hold up the reboot for a minute, and its steps are picked up again afterwards.
 
 Nothing here is magic — if you know Docker, `cd /opt/convoy` and use
 `docker compose` directly.
