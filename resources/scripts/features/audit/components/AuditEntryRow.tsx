@@ -181,9 +181,9 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                             />
                         ) : (
                             subject && (
-                            <span key='subject' className='truncate'>
-                                <bdi>{subject}</bdi>
-                            </span>
+                                <span key='subject' className='truncate'>
+                                    <bdi>{subject}</bdi>
+                                </span>
                             )
                         ),
                         // Every application token acts as System, so the token

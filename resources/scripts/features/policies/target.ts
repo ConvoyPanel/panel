@@ -22,7 +22,6 @@ export const targetKind = (policy: PolicyTarget): PolicyTargetKind =>
           ? 'servers'
           : 'nodes'
 
-
 const tagPattern = /^[a-z0-9][a-z0-9-]{0,62}$/
 
 /** What is wrong with a list of tags, or null. The API checks the same things. */

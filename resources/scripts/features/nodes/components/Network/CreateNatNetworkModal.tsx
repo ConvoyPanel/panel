@@ -155,7 +155,11 @@ const CreateNatNetworkModal = () => {
                                 />
                                 <PortForwardingFields />
                                 {warnings?.rerunsCommands && (
-                                    <p className={'text-hint text-warning-text'}>
+                                    <p
+                                        className={
+                                            'text-hint text-warning-text'
+                                        }
+                                    >
                                         <Trans>
                                             This node has post-up commands in
                                             /etc/network/interfaces. Creating
