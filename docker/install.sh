@@ -406,7 +406,7 @@ wait_for_apt() {
 }
 
 install_docker() {
-    local script log status deadline=$(( SECONDS + ${CONVOY_APT_TIMEOUT:-600} ))
+    local script log status interrupted=0 deadline=$(( SECONDS + ${CONVOY_APT_TIMEOUT:-600} ))
     script="$(mktemp)"
     log="$(mktemp)"
     curl -fsSL https://get.docker.com -o "$script" \
@@ -417,9 +417,14 @@ install_docker() {
         wait_for_apt "$deadline" || break
         info "installing Docker (up to a minute, and Ctrl-C has to wait for it)"
         # Stopping apt between unpacking and configuring leaves half a Docker.
+        # Its hooks don't all ignore Ctrl-C, so it runs away from the terminal.
         status=0
-        ( trap '' INT HUP TERM; exec sh "$script" >"$log" 2>&1 </dev/null ) || status=$?
-        if (( status == 0 )); then
+        trap 'interrupted=1' INT
+        ( trap '' INT HUP TERM; exec setsid -w sh "$script" >"$log" 2>&1 </dev/null ) || status=$?
+        trap - INT
+        if (( status == 0 && interrupted )); then
+            die "stopped, now that Docker is installed. To go on, run the installer again."
+        elif (( status == 0 )); then
             rm -f "$script" "$log"
             return 0
         fi

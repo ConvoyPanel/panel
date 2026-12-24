@@ -46,6 +46,7 @@ stub sleep ''
 stub curl '
 case "$*" in
     *ghcr.io*) [[ -z "${STUB_OFFLINE:-}" ]]; exit ;;
+    *get.docker.com*) cp "$STUB_GET_DOCKER" "$4"; exit ;;
     *"/up") echo >> "$STUB_TREE_CALLS"; (( $(wc -l < "$STUB_TREE_CALLS") >= ${STUB_CERTIFICATE:-1} )); exit ;;
     *" -o /dev/null "*) exit 0 ;;
 esac
@@ -163,6 +164,29 @@ if [[ "$out" == *"without https://"*"'nope' isn't an email address"*"could not d
     pass "a prompt asks again until the answer works"
 else
     fail "a prompt asks again until the answer works"
+    printf '%s\n' "$out" >&2
+fi
+
+# Ctrl-C while Docker is being installed, on a machine without it. dpkg's hooks
+# don't ignore the key like the shell around them does.
+mkdir -p "$work/no-docker"
+find /usr/bin -maxdepth 1 ! -name docker ! -name bin -exec ln -s -t "$work/no-docker" {} +
+for file in "$work"/bin/*; do
+    [[ "$file" == */docker ]] || ln -sf "$file" "$work/no-docker"
+done
+cat > "$work/get-docker" <<EOF
+: > "$work/installing-docker"
+env --default-signal=INT /usr/bin/sleep 2 || exit 1
+cp "$work/bin/docker" "$work/no-docker/docker"
+EOF
+out="$( { until [[ -e "$work/installing-docker" ]]; do sleep 0.2; done; sleep 0.5; printf '\003'; sleep 4; } \
+    | timeout 60 env PATH="$work/no-docker" CONVOY_DIR="$work/stopped" CONVOY_ALLOW_LOW_MEMORY=1 \
+        STUB_GET_DOCKER="$work/get-docker" TMPDIR="$work" \
+        script -qec "bash '$installer' --version main ${ok[*]}" /dev/null || true )"
+if [[ -e "$work/no-docker/docker" && "$out" == *"now that Docker is installed"* && ! -e "$work/stopped" ]]; then
+    pass "Ctrl-C waits for Docker's install, then stops"
+else
+    fail "Ctrl-C waits for Docker's install, then stops"
     printf '%s\n' "$out" >&2
 fi
 
