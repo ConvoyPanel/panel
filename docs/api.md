@@ -282,6 +282,19 @@ A suspended server keeps its `lifecycle` and has `suspendedAt` set.
   on Linux, while a running Windows server gets it at once if its guest agent answers.
 - **Rebuild:** `POST /servers/{server}/settings/reinstall` erases the system disk and installs an image.
 
+## Power commands
+
+`POST /servers/{server}/power` answers once Proxmox has taken the command. `GET /servers/{server}/state` follows it:
+`pendingPowerAction` while it runs, with its `waitedSeconds`, then `lastPowerAction` for 30 seconds.
+
+`shutdown` and `restart` ask the operating system and give it five minutes. Meanwhile every other command is refused with
+`power_action_in_progress`, except the two that cut the power: `kill` turns the server off, and `reset` turns it off and
+starts it again. Changes to the virtual machine, such as its boot order, are refused with `server_locked`.
+
+After five minutes `lastPowerAction` has `ok: false` and `timedOut: true`, and the server may still be running. Nothing
+is forced. A server that was told to restart is started again if it shuts down within the next hour, unless another
+power command was sent.
+
 ## Suspending and deleting servers
 
 `POST /servers/{server}/settings/suspend` stops the server and keeps its owner out of it. `.../unsuspend` lifts that, and
@@ -423,10 +436,10 @@ the ones most requests can get. A few endpoints have more, such as `relay_in_use
 | 403 | `token_creator_blocked` | The administrator who created the token lost their access. |
 | 403 | | The token doesn't have the ability for this endpoint. |
 | 404 | | There's no such record. |
-| 409 | `server_locked` | Another task on the node has the server, such as a backup. Try again when it finishes. |
+| 409 | `server_locked` | Another task on the node has the server, such as a backup or a shutdown. Try again when it finishes. |
 | 409 | `guest_missing` | The server has no virtual machine, because it isn't installed yet or was deleted in Proxmox. |
 | 409 | `server_suspended` | The server is suspended. |
-| 409 | `power_action_in_progress` | The last power command is still running. |
+| 409 | `power_action_in_progress` | The last power command is still running. See [Power commands](#power-commands). |
 | 409 | `conflict` | Another request changed the same thing at the same time. Try again. |
 | 409 | `idempotency_key_in_progress` | The first request with this key is still running. Try again after `Retry-After`. |
 | 409 | `server_busy` | The server is being installed, moved or deleted. |

@@ -10,6 +10,12 @@ use Illuminate\Http\Client\ConnectionException;
 class ProxmoxPowerClient extends ProxmoxClient
 {
     /**
+     * Seconds Proxmox gives the guest to shut down, for a shutdown and for a restart. When they run
+     * out it stops waiting and leaves the guest as it is. It holds the guest's lock meanwhile.
+     */
+    public const SHUTDOWN_TIMEOUT = 300;
+
+    /**
      * Issue the command and return the UPID of the Proxmox task it spawned, so
      * the caller can track the action to completion.
      *
@@ -33,7 +39,11 @@ class ProxmoxPowerClient extends ProxmoxClient
             'action' => $parsedAction,
         ])
             ->post('/api2/json/nodes/{node}/qemu/{server}/status/{action}', [
-                ...($parsedAction !== 'suspend' ? ['timeout' => 30] : ['skiplock' => false]),
+                ...match ($action) {
+                    PowerCommand::SUSPEND => ['skiplock' => false],
+                    PowerCommand::RESTART, PowerCommand::SHUTDOWN => ['timeout' => self::SHUTDOWN_TIMEOUT],
+                    default => ['timeout' => 30],
+                },
             ])
             ->json();
 

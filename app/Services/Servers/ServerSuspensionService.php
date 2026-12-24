@@ -12,6 +12,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\Power\ServerPowerLockService;
 use App\Traits\HandlesProxmoxErrors;
 use Exception;
 use Illuminate\Http\Client\ConnectionException;
@@ -25,6 +26,7 @@ class ServerSuspensionService
         private ProxmoxServerClient $serverClient,
         private ConsoleCloser $consoles,
         private GuestIdentityService $identity,
+        private ServerPowerLockService $powerLock,
     ) {}
 
     /**
@@ -100,6 +102,9 @@ class ServerSuspensionService
             $isRunning = $this->serverClient->setServer($server)->getState()->powerState !== PowerState::STOPPED;
 
             $server->update(['is_started_on_unsuspend' => $isRunning]);
+
+            // A shutdown that waits for the guest would keep Proxmox from stopping it for minutes.
+            $this->powerLock->endWait($server);
 
             // Sent to a stopped guest too: one a backup has locked can read as stopped while it
             // is being brought up, and stopping a stopped guest does nothing.
