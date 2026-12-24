@@ -67,6 +67,8 @@ export interface Server {
     image?: ServerImage | null
     vmid: number
     hostname: string
+    /** Where people reach it. Only a list of servers has it. */
+    address: string | null
     name: string
     description: string | null
     /** Convoy's provisioning stage. Says nothing about suspension or power. */

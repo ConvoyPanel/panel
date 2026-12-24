@@ -14,6 +14,7 @@ import byteSize from 'byte-size'
 import { Badge } from '@/components/ui/Badge'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
+import { Button } from '@/components/ui/Button'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { Heading } from '@/components/ui/Typography'
 
@@ -92,15 +93,12 @@ const columns: ColumnDef<Server>[] = [
         cell: ({ row }) => <ServerName server={row.original} />,
     },
     {
-        enableSorting: true,
-        header: ({ column }) => (
-            <DataTableColumnHeader column={column} title={t`Hostname`} />
-        ),
-        accessorKey: 'hostname',
+        header: () => <Trans>Address</Trans>,
+        accessorKey: 'address',
         meta: { skeletonWidth: '7rem' },
         cell: ({ row }) => (
-            <span className='text-muted-foreground'>
-                <bdi>{row.original.hostname}</bdi>
+            <span className='text-muted-foreground tabular-nums'>
+                {row.original.address}
             </span>
         ),
     },
@@ -152,13 +150,21 @@ const Dashboard = () => {
     )
 
     // No servers at all: the empty state is the page, with no title over it
-    // (Empty board). A client cannot create one, so there is no next action.
+    // (Empty board). A client cannot create one, but can get ready for it.
     if (data && data.pagination.total === 0 && !tableProps.query) {
         return (
             <SimpleEmptyState
                 page
                 illustration={'server'}
                 title={t`No servers`}
+                description={t`Your provider creates your servers. An SSH key you add now can be used when you install one.`}
+                action={
+                    <Button variant={'outline'} asChild>
+                        <Link to={'/account/security'}>
+                            <Trans>Add an SSH key</Trans>
+                        </Link>
+                    </Button>
+                }
             />
         )
     }
@@ -187,9 +193,11 @@ const Dashboard = () => {
                             className='flex min-w-0 flex-col gap-1 px-4 py-3'
                         >
                             <ServerName server={server} />
-                            <span className='text-hint text-muted-foreground truncate'>
-                                <bdi>{server.hostname}</bdi>
-                            </span>
+                            {server.address && (
+                                <span className='text-hint text-muted-foreground truncate tabular-nums'>
+                                    {server.address}
+                                </span>
+                            )}
                             <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
                                 <PowerStateBadge state={server.powerState} />
                                 <ServerStatus server={server} />

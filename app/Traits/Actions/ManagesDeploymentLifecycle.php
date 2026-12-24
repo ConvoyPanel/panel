@@ -3,8 +3,10 @@
 namespace App\Traits\Actions;
 
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerLifecycle;
 use App\Models\Deployment;
+use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ServerReadyNotifier;
 use Illuminate\Support\Facades\DB;
 
@@ -33,6 +35,12 @@ trait ManagesDeploymentLifecycle
                 ]);
                 $deployment->server->update(['lifecycle' => ServerLifecycle::READY]);
             });
+
+            // Its last step started it. Without this a list reads "Unknown", or "Stopped" after a
+            // rebuild, until the node is polled again.
+            if ($deployment->should_start_on_completion && ! $deployment->server->isSuspended()) {
+                app(GuestStateCache::class)->observe($deployment->server, PowerState::RUNNING);
+            }
 
             // After the commit, so the email never announces a server the UI still shows as
             // installing. Resolved here rather than injected: this closure runs on a queue

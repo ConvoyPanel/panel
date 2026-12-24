@@ -12,6 +12,7 @@ use App\Models\Server;
 use App\Models\SystemActor;
 use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
+use App\Services\Servers\ConnectAddressService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\LoadRelation;
@@ -124,6 +125,11 @@ class ServerData extends Data
          * deployment history this was first copied from.
          */
         public Lazy|ServerImageData|null $image = null,
+        /**
+         * Where people reach it, for a list of servers: an address, or an address and port for a
+         * server behind its node's. Only where the caller loaded `addresses`. Null without any.
+         */
+        public Lazy|string|null $address = null,
     ) {}
 
     public static function fromModel(Server $server): self
@@ -176,6 +182,11 @@ class ServerData extends Data
                 'imageDefinition',
                 $server,
                 fn () => $server->imageDefinition ? ServerImageData::fromModel($server->imageDefinition) : null,
+            ),
+            address: Lazy::whenLoaded(
+                'addresses',
+                $server,
+                fn () => app(ConnectAddressService::class)->for($server),
             ),
         );
     }

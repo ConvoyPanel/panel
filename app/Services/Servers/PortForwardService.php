@@ -37,15 +37,23 @@ class PortForwardService
             rangeStart: $interface?->port_forward_start,
             rangeEnd: $interface?->port_forward_end,
             limit: $interface?->port_forward_limit,
-            publicAddress: $interface?->forwardsPorts()
-                ? ($interface->public_address ?: $this->publicNodeAddress($server->node))
-                : null,
+            publicAddress: $this->publicAddress($server),
             privateAddress: $this->privateAddress($server)?->ip,
             forwards: PortForwardData::collect(
                 $forwards->map(fn (PortForward $forward) => PortForwardData::fromModel($forward)),
                 DataCollection::class,
             )->withoutWrapping(),
         );
+    }
+
+    /** The address a server's forwards answer on, or null when it has no forwards or none is known. */
+    public function publicAddress(Server $server): ?string
+    {
+        $interface = $server->networkInterface;
+
+        return $interface?->forwardsPorts()
+            ? ($interface->public_address ?: $this->publicNodeAddress($server->node))
+            : null;
     }
 
     /**
