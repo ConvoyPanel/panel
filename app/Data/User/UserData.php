@@ -8,6 +8,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\User\UserType;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\Users\EmailChangeService;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -78,6 +79,13 @@ class UserData extends Data
          * panel default. Filled by {@see self::forSelf()} alone.
          */
         public string|Optional|null $locale = new Optional,
+        /**
+         * The address the account is changing to, until the link sent there is opened or runs out.
+         * Filled by {@see self::forSelf()} alone, like the next one.
+         */
+        public string|Optional|null $pendingEmail = new Optional,
+        /** Whether a new email has to be confirmed. Not on a panel that can't send mail. */
+        public bool|Optional $needsEmailConfirmation = new Optional,
     ) {}
 
     public static function fromModel(User $user): self
@@ -119,6 +127,8 @@ class UserData extends Data
         $base->accountCapabilities = $capabilities;
         $base->adminPermissions = $user->adminPermissions();
         $base->locale = $user->locale;
+        $base->pendingEmail = $user->pending_email_expires_at?->isFuture() ? $user->pending_email : null;
+        $base->needsEmailConfirmation = app(EmailChangeService::class)->needsConfirmation();
 
         return $base;
     }

@@ -50,6 +50,13 @@ Route::middleware('throttle:'.config('fortify.limiters.login'))->group(function 
 Route::get('/sso/{uuid}', [Auth\SsoController::class, 'consume'])
     ->name('auth.sso.consume');
 
+/*
+ | The link sent to an account's new address. Outside the guest group: it is usually opened in the
+ | browser the change was made in.
+ */
+Route::post('/email-confirmations/{token}', Auth\EmailConfirmationController::class)
+    ->middleware('throttle:'.config('fortify.limiters.login'));
+
 Route::middleware('guest')->group(function () {
     $loginLimiter = config('fortify.limiters.login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])

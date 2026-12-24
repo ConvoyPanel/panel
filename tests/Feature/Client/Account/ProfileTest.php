@@ -44,7 +44,7 @@ it('records what an email change changed', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->patchJson('/api/client/account/email', ['email' => 'new@example.com'])
+        ->patchJson('/api/client/account/email', ['email' => 'new@example.com', 'email_confirmation' => 'new@example.com'])
         ->assertSuccessful();
 
     $entry = AuditLog::query()->where('event', '=', AuditEvent::ACCOUNT_PROFILE_UPDATED)->sole();
@@ -65,7 +65,7 @@ it('changes the email once identity is confirmed', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->patchJson('/api/client/account/email', ['email' => 'new@example.com'])
+        ->patchJson('/api/client/account/email', ['email' => 'new@example.com', 'email_confirmation' => 'new@example.com'])
         ->assertSuccessful()
         ->assertJsonPath('data.email', 'new@example.com');
 
@@ -76,7 +76,7 @@ it('refuses an email change on an unconfirmed session', function () {
     $user = User::factory()->create(['email' => 'old@example.com']);
 
     $this->actingAs($user)
-        ->patchJson('/api/client/account/email', ['email' => 'new@example.com'])
+        ->patchJson('/api/client/account/email', ['email' => 'new@example.com', 'email_confirmation' => 'new@example.com'])
         ->assertForbidden();
 
     expect($user->refresh()->email)->toBe('old@example.com');
@@ -97,6 +97,6 @@ it('lets an account keep its own email', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->patchJson('/api/client/account/email', ['email' => 'mine@example.com'])
+        ->patchJson('/api/client/account/email', ['email' => 'mine@example.com', 'email_confirmation' => 'mine@example.com'])
         ->assertSuccessful();
 });

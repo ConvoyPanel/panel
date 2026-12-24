@@ -36,6 +36,9 @@ use Spatie\LaravelPasskeys\Models\Concerns\HasPasskeys;
  * @property string $email
  * @property string|null $avatar_path
  * @property Carbon|null $suspended_at
+ * @property ?string $pending_email The address it is changing to. See EmailChangeService.
+ * @property ?string $pending_email_token Hash of the token in the link sent there.
+ * @property ?CarbonImmutable $pending_email_expires_at
  * @property UserType $type
  * @property ?int $admin_role_id
  * @property ?AdminRole $adminRole
@@ -88,6 +91,7 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
     protected $hidden = [
         'password',
         'remember_token',
+        'pending_email_token',
         'email_verified_at',
         'two_factor_secret',
         'two_factor_recovery_codes',
@@ -123,6 +127,7 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
             'type' => UserType::class,
             'last_active_at' => 'datetime',
             'suspended_at' => 'datetime',
+            'pending_email_expires_at' => 'immutable_datetime',
             'dismissed_update_notices' => 'array',
         ];
     }
@@ -413,6 +418,18 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
 
         static::creating(function (User $user) {
             $user->uuid = Str::uuid()->toString();
+        });
+
+        // Somebody else may have asked for the address that waits. Whoever takes the account back
+        // sets a password or corrects the email, and the link must not undo that.
+        static::updating(function (User $user) {
+            if ($user->pending_email !== null && $user->isDirty(['email', 'password'])) {
+                $user->forceFill([
+                    'pending_email' => null,
+                    'pending_email_token' => null,
+                    'pending_email_expires_at' => null,
+                ]);
+            }
         });
     }
 }

@@ -33,7 +33,8 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
     Route::patch('/locale', [Client\Account\LocaleController::class, 'update']);
 
     Route::middleware(RequireIdentityConfirmation::class)->group(function () {
-        Route::patch('/email', [Client\Account\ProfileController::class, 'updateEmail']);
+        Route::patch('/email', [Client\Account\ProfileController::class, 'updateEmail'])
+            ->middleware('throttle:email-change');
     });
 
     // Reads stay ungated: both lists render straight onto the security page, so

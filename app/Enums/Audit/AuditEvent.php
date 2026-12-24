@@ -39,6 +39,8 @@ enum AuditEvent: string
     // Account and credential management. Subject is the User.
     // -----------------------------------------------------------------------------------------
     case ACCOUNT_PROFILE_UPDATED = 'account.profile.updated';
+    // The new address is in `email`. It counts once the link sent to it is opened.
+    case ACCOUNT_EMAIL_CHANGE_REQUESTED = 'account.email.change-requested';
     case ACCOUNT_AVATAR_UPDATED = 'account.avatar.updated';
     case ACCOUNT_PASSWORD_UPDATED = 'account.password.updated';
     case ACCOUNT_TWO_FACTOR_ENABLED = 'account.two-factor.enabled';
@@ -315,6 +317,7 @@ enum AuditEvent: string
             self::AUTH_PASSWORD_RESET_REQUESTED,
             self::AUTH_PASSWORD_RESET_COMPLETED,
             self::ACCOUNT_PROFILE_UPDATED,
+            self::ACCOUNT_EMAIL_CHANGE_REQUESTED,
             self::ACCOUNT_PASSWORD_UPDATED,
             self::ACCOUNT_TWO_FACTOR_ENABLED,
             self::ACCOUNT_TWO_FACTOR_CONFIRMED,
