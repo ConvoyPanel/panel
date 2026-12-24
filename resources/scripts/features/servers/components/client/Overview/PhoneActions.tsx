@@ -44,7 +44,9 @@ export const powerPhoneActions = ({
                   {
                       id: isPaused ? 'resume' : 'start',
                       icon: IconPlayerPlay,
-                      label: isPaused ? t`Resume` : t`Start`,
+                      label: isPaused
+                          ? t({ message: 'Resume', context: 'power action' })
+                          : t`Start`,
                       primary: true,
                   },
               ]

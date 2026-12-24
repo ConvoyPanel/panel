@@ -149,7 +149,7 @@ const valueLabels = {
         start: msg`Start`,
         restart: msg`Restart`,
         reset: msg`Force restart`,
-        resume: msg`Resume`,
+        resume: msg({ message: 'Resume', context: 'power action' }),
         shutdown: msg`Shut down`,
         kill: msg`Force off`,
         suspend: msg({ message: 'Suspend', context: 'power action' }),

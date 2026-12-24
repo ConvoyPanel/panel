@@ -100,7 +100,7 @@ const PowerButtons = ({
                 onClick={() => onAction(action)}
             >
                 {action === 'resume' ? (
-                    <Trans>Resume</Trans>
+                    <Trans context='power action'>Resume</Trans>
                 ) : (
                     <Trans>Start</Trans>
                 )}

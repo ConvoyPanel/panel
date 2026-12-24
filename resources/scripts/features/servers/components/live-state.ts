@@ -34,7 +34,11 @@ export const describeLiveState = ({
         }
     }
 
-    if (powerState === 'paused') return { tone: 'warning', label: msg`Paused` }
+    if (powerState === 'paused')
+        return {
+            tone: 'warning',
+            label: msg({ message: 'Paused', context: 'virtual machine' }),
+        }
 
     return powerState === 'running'
         ? { tone: 'success', label: msg`Running` }

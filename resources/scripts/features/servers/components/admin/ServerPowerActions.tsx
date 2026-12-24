@@ -31,7 +31,7 @@ const actions: Record<
         toastText: msg`Server queued to start`,
     },
     resume: {
-        label: msg`Resume`,
+        label: msg({ message: 'Resume', context: 'power action' }),
         pending: msg`Resuming…`,
         toastText: msg`Server queued to resume`,
     },
