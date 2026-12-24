@@ -91,11 +91,7 @@ interface Props {
     serverUuid: string
 }
 
-/**
- * The tray while it loads, with everything around its rows already in place.
- * Two rows are as tall as "No schedules", so what is under the tray stays put
- * for a server without any.
- */
+/** The tray while it loads, with everything around its rows already in place. */
 export const ScheduleTraySkeleton = () => (
     <Card>
         <CardHeader>
@@ -104,7 +100,7 @@ export const ScheduleTraySkeleton = () => (
             </CardTitle>
         </CardHeader>
         <CardContent variant='rows'>
-            {[0, 1].map(index => (
+            {[0, 1, 2].map(index => (
                 <CardRow key={index} className='min-h-12'>
                     <Skeleton className='h-4 w-48' />
                     <Skeleton className='h-4 w-24' />

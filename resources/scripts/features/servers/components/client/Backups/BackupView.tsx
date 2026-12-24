@@ -1,3 +1,4 @@
+import { scheduleQueries } from '@/features/backup-schedules/api.ts'
 import ScheduleTray, {
     ScheduleTraySkeleton,
 } from '@/features/backup-schedules/components/ScheduleTray.tsx'
@@ -49,6 +50,12 @@ const BackupView = () => {
     // The quota comes with the list. When that failed, the table says so and
     // nothing else is on its way.
     const isLoading = !quota && !isError
+    // How many schedules there are decides where the backups start, so they
+    // come after them.
+    const { isPending: isLoadingSchedules } = useQuery(
+        scheduleQueries.list(serverUuid)
+    )
+    const hasSchedules = !!quota && !quota.isUnavailable
     const renderActions = useBackupActions()
 
     const create = (
@@ -104,34 +111,34 @@ const BackupView = () => {
             </PageToolbar>
             <RestoreFailureNotice />
             {isLoading && <ScheduleTraySkeleton />}
-            {quota && !quota.isUnavailable && (
-                <ScheduleTray serverUuid={serverUuid} />
+            {hasSchedules && <ScheduleTray serverUuid={serverUuid} />}
+            {!isLoading && !(hasSchedules && isLoadingSchedules) && (
+                <BackupTable
+                    data={data}
+                    page={page}
+                    onPageChange={setPage}
+                    sorting={sorting}
+                    onSortingChange={next => {
+                        setSorting(next)
+                        void setPage(1)
+                    }}
+                    isPlaceholderData={isPlaceholderData}
+                    isError={isError}
+                    onRetry={refetch}
+                    renderActions={renderActions}
+                    emptyState={
+                        <Card>
+                            <CardContent>
+                                <SimpleEmptyState
+                                    illustration={'backup'}
+                                    title={t`No backups`}
+                                    description={t`Create one now, or add a schedule to make them automatically.`}
+                                />
+                            </CardContent>
+                        </Card>
+                    }
+                />
             )}
-            <BackupTable
-                data={data}
-                page={page}
-                onPageChange={setPage}
-                sorting={sorting}
-                onSortingChange={next => {
-                    setSorting(next)
-                    void setPage(1)
-                }}
-                isPlaceholderData={isPlaceholderData}
-                isError={isError}
-                onRetry={refetch}
-                renderActions={renderActions}
-                emptyState={
-                    <Card>
-                        <CardContent>
-                            <SimpleEmptyState
-                                illustration={'backup'}
-                                title={t`No backups`}
-                                description={t`Create one now, or add a schedule to make them automatically.`}
-                            />
-                        </CardContent>
-                    </Card>
-                }
-            />
         </>
     )
 }
