@@ -69,6 +69,21 @@ const defaults: ScheduleForm = {
     compressionType: 'zstd',
 }
 
+/** A new schedule keeps a week of backups, or as many as still fit. */
+const newSchedule = (schedules: ServerSchedules): ScheduleForm => ({
+    ...defaults,
+    keep:
+        schedules.limit < 0
+            ? defaults.keep
+            : Math.max(
+                  1,
+                  Math.min(
+                      Number(defaults.keep),
+                      schedules.limit - schedules.committed
+                  )
+              ),
+})
+
 const toForm = (row: ScheduleRow): ScheduleForm => ({
     name: row.name,
     ...cadenceToForm(row),
@@ -128,6 +143,13 @@ const LimitMeter = ({ schedules, row }: LimitProps) => {
                 aria-label={t`Backup limit: ${total} of ${limit}`}
                 indicatorClassName={isOver ? 'bg-danger' : 'bg-chart-cpu'}
             />
+            {held >= limit && (
+                <p className='text-hint text-muted-foreground'>
+                    <Trans>
+                        Delete a backup or ask your provider for more.
+                    </Trans>
+                </p>
+            )}
         </div>
     )
 }
@@ -163,7 +185,11 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
     useEffect(() => {
         if (!target) return
 
-        form.reset(target.mode === 'edit' ? toForm(target.row) : defaults)
+        form.reset(
+            target.mode === 'edit' ? toForm(target.row) : newSchedule(schedules)
+        )
+        // Only when it opens: a refetch must not undo what somebody typed.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [target, form])
 
     const submit = async (values: ScheduleForm) => {
@@ -239,7 +265,11 @@ const ScheduleDialog = ({ serverUuid, schedules, target, close }: Props) => {
                             )}
                             <CadenceFields />
                             <LimitMeter schedules={schedules} row={row} />
-                            {!isPolicy && <AdvancedFields />}
+                            {!isPolicy && (
+                                <AdvancedFields
+                                    canCompress={schedules.canCompress}
+                                />
+                            )}
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className='mt-4'>
                             <ResponsiveDialogClose

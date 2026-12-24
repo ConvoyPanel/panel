@@ -343,6 +343,12 @@ class Storage extends Model
         return StorageContentType::flagsFor($this->pve_content)[$type->toModelAttributeName()] ?? false;
     }
 
+    /** A Proxmox Backup Server compresses what it stores in its own way, whatever is asked for. */
+    public function compressesBackups(): bool
+    {
+        return $this->pve_type !== 'pbs';
+    }
+
     /**
      * The same question, asked of the database.
      *

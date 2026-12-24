@@ -57,6 +57,7 @@ class BackupController
             ...PaginationMeta::paginate($backups, BackupEloquentData::class),
             'backupCount' => $server->backups()->nonFailed()->count(),
             'backupSize' => $server->nonFailedBackupSize(),
+            'canCompress' => $server->node->backupStorage()?->compressesBackups() ?? true,
         ];
     }
 

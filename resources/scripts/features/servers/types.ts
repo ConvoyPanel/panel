@@ -96,4 +96,6 @@ export type PaginatedBackups = PaginatedResult<Backup> & {
     // Quota figures spanning every non-failed backup, not just the current page.
     backupCount: number
     backupSize: number
+    /** False when backups go to a Proxmox Backup Server, which has no such option. */
+    canCompress: boolean
 }

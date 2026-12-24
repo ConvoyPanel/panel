@@ -27,6 +27,7 @@ export type BackupListParams = QueryBuilderParams<
 type RawBackupsResponse = PaginatedResponse<unknown> & {
     backupCount: number
     backupSize: number
+    canCompress: boolean
 }
 
 export const backupQueries = {
@@ -51,17 +52,18 @@ export const backupQueries = {
                     pagination: res.pagination,
                     backupCount: res.backupCount,
                     backupSize: res.backupSize,
+                    canCompress: res.canCompress,
                 }
             },
             placeholderData: keepPreviousData,
             // While a backup is being written, check back for its progress
-            // and for it finishing.
+            // and for it finishing. Otherwise for one a schedule started.
             refetchInterval: query =>
                 query.state.data?.items.some(
                     backup => backup.completedAt === null
                 )
                     ? 3000
-                    : false,
+                    : 30_000,
         }),
 }
 

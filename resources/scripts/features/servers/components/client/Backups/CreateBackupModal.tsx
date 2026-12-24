@@ -77,6 +77,8 @@ interface Props {
      * only ever surfaced as a toast after the user had filled the form in.
      */
     blockedReason?: string
+    /** False when the backup goes to a Proxmox Backup Server. */
+    canCompress?: boolean
 }
 
 const CreateBackupModal = ({
@@ -84,6 +86,7 @@ const CreateBackupModal = ({
     mutate,
     trigger,
     blockedReason,
+    canCompress = true,
 }: Props) => {
     const { t, i18n } = useLingui()
     const [open, setOpen] = useState(false)
@@ -131,13 +134,13 @@ const CreateBackupModal = ({
         return (
             <Tooltip>
                 <TooltipTrigger asChild>
-                    {/* aria-disabled rather than disabled: a disabled button
-                        receives no pointer events, so the tooltip explaining
-                        why it is disabled would never open. */}
+                    {/* aria-disabled rather than disabled, and with pointer
+                        events: without them the tooltip explaining why it is
+                        disabled would never open. */}
                     <Button
                         aria-disabled
                         className={
-                            'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
+                            'aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
                         }
                         onClick={event => event.preventDefault()}
                     >
@@ -213,16 +216,18 @@ const CreateBackupModal = ({
                                                 })
                                             )}
                                         />
-                                        <SelectForm
-                                            name={'compressionType'}
-                                            label={t`Compression`}
-                                            items={compressionItems.map(
-                                                ({ value, label }) => ({
-                                                    value,
-                                                    label: i18n._(label),
-                                                })
-                                            )}
-                                        />
+                                        {canCompress && (
+                                            <SelectForm
+                                                name={'compressionType'}
+                                                label={t`Compression`}
+                                                items={compressionItems.map(
+                                                    ({ value, label }) => ({
+                                                        value,
+                                                        label: i18n._(label),
+                                                    })
+                                                )}
+                                            />
+                                        )}
                                         <CheckboxForm
                                             name={'isLocked'}
                                             label={t`Lock this backup`}

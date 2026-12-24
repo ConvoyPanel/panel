@@ -1,3 +1,4 @@
+import { scheduleQueries } from '@/features/backup-schedules/api.ts'
 import ScheduleTray from '@/features/backup-schedules/components/ScheduleTray.tsx'
 import {
     backupQueries,
@@ -15,8 +16,9 @@ import usePagination from '@/hooks/use-pagination.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import useUrlSort from '@/hooks/use-url-sort.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
 
 import { Card, CardContent } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
@@ -45,11 +47,27 @@ const BackupView = () => {
     const quota = useBackupQuota()
     const renderActions = useBackupActions()
 
+    // The schedules show how many slots are taken, which every backup that
+    // comes or goes changes.
+    const queryClient = useQueryClient()
+    const backupCount = data?.backupCount
+    const previousCount = useRef(backupCount)
+    useEffect(() => {
+        const previous = previousCount.current
+        previousCount.current = backupCount
+        if (previous === undefined || previous === backupCount) return
+
+        void queryClient.invalidateQueries({
+            queryKey: scheduleQueries.all(serverUuid),
+        })
+    }, [backupCount, queryClient, serverUuid])
+
     const create = (
         <CreateBackupModal
             serverUuid={serverUuid}
             mutate={mutate}
             blockedReason={quotaBlockedReason(quota)}
+            canCompress={data?.canCompress}
         />
     )
 

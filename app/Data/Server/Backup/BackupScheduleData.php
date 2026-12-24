@@ -34,6 +34,8 @@ class BackupScheduleData extends Data
         public ?int $dayOfMonth,
         public string $time,
         public int $keep,
+        /** Its backups that count toward the server's limit now, at most `keep` once it runs. */
+        public int $existing,
         public BackupMode $mode,
         public BackupCompressionType $compressionType,
         public bool $isEnabled,
@@ -44,7 +46,7 @@ class BackupScheduleData extends Data
         public ?CarbonImmutable $lastRunAt,
     ) {}
 
-    public static function fromSchedule(BackupSchedule $schedule): self
+    public static function fromSchedule(BackupSchedule $schedule, int $existing): self
     {
         return new self(
             uuid: $schedule->uuid,
@@ -55,6 +57,7 @@ class BackupScheduleData extends Data
             dayOfMonth: $schedule->day_of_month,
             time: $schedule->time,
             keep: $schedule->keep,
+            existing: $existing,
             mode: $schedule->mode,
             compressionType: $schedule->compression_type,
             isEnabled: $schedule->is_enabled,
@@ -66,7 +69,7 @@ class BackupScheduleData extends Data
         );
     }
 
-    public static function fromPolicy(EffectiveBackupPolicy $effective): self
+    public static function fromPolicy(EffectiveBackupPolicy $effective, int $existing): self
     {
         $policy = $effective->policy;
         $cadence = $effective->cadence;
@@ -80,6 +83,7 @@ class BackupScheduleData extends Data
             dayOfMonth: $cadence->dayOfMonth,
             time: $cadence->time,
             keep: $effective->keep,
+            existing: $existing,
             mode: $policy->mode,
             compressionType: $policy->compression_type,
             isEnabled: $effective->isEnabled,
