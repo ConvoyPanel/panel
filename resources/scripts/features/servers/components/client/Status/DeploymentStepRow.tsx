@@ -4,6 +4,7 @@ import {
     ProgressMode,
 } from '@/features/servers/types'
 import { cn } from '@/utils'
+import { formatNumber } from '@/utils/format.ts'
 import { type MessageDescriptor, i18n } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { IconCheck, IconLoader, IconX } from '@tabler/icons-react'
@@ -136,7 +137,7 @@ export const formatStepDuration = (start: Date, end: Date): string => {
     if (duration.hours) parts.push(`${duration.hours}h`)
     if (duration.minutes) parts.push(`${duration.minutes}m`)
     if (seconds > 0 || parts.length === 0) {
-        parts.push(`${seconds.toFixed(1)}s`)
+        parts.push(`${formatNumber(seconds, 1, { fixed: true })}s`)
     }
 
     return parts.join(' ')
@@ -179,7 +180,7 @@ const DeploymentStepRow = ({
         if (stepIsBytes(step.name) && step.progressTotal > 0) {
             const current = byteSize(step.progressCurrent, { units: 'iec' })
             const total = byteSize(step.progressTotal, { units: 'iec' })
-            return `${current.value}${current.unit} / ${total.value}${total.unit}`
+            return `${current} / ${total}`
         }
         return `${progressPercent}%`
     }

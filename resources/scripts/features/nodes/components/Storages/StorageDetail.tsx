@@ -200,7 +200,10 @@ const CapacityCard = ({ storage }: { storage: NodeStorage }) => {
                             </Trans>
                         </span>
                     </div>
-                    <SegmentedProgressBar segments={view.segments} />
+                    <SegmentedProgressBar
+                        aria-label={t`Storage used`}
+                        segments={view.segments}
+                    />
                 </div>
                 <dl
                     className={

@@ -1,4 +1,5 @@
 import { type Messages, i18n } from '@lingui/core'
+import byteSize from 'byte-size'
 import { type Locale as DateLocale, setDefaultOptions } from 'date-fns'
 import { z } from 'zod'
 import englishZod from 'zod/v4/locales/en.js'
@@ -36,7 +37,7 @@ export const resolveLocale = (requested: string): string =>
     catalogPath(requested) in catalogs ? requested : SOURCE_LOCALE
 
 /**
- * Loads the catalog and the date and validation wording for a locale, then makes it active.
+ * Loads the catalog and the date, number and validation wording for a locale, then makes it active.
  * Called once before the first render: changing language reloads the page.
  */
 export const activateLocale = async (requested: string): Promise<string> => {
@@ -55,6 +56,7 @@ export const activateLocale = async (requested: string): Promise<string> => {
     // error without its own message reads "Invalid input".
     z.config((zodLocale ?? englishZod)())
 
+    byteSize.defaultOptions({ locale })
     i18n.loadAndActivate({ locale, messages })
 
     return locale

@@ -1,4 +1,5 @@
 import { cn } from '@/utils'
+import { formatNumber } from '@/utils/format.ts'
 import { Progress } from '@base-ui/react/progress'
 import { forwardRef } from 'react'
 
@@ -69,7 +70,8 @@ const SegmentedProgressBar = forwardRef<
                             </TooltipTrigger>
                             <TooltipContent>
                                 <p>
-                                    {segment.label}: {segment.value.toFixed(1)}%
+                                    {segment.label}:{' '}
+                                    {formatNumber(segment.value, 1)}%
                                 </p>
                             </TooltipContent>
                         </Tooltip>

@@ -1,4 +1,4 @@
-import { i18n } from '@lingui/core'
+import { formatNumber } from '@/utils/format.ts'
 import byteSize from 'byte-size'
 
 /**
@@ -12,9 +12,6 @@ export interface ChartAxis {
 }
 
 const IEC_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']
-
-const formatNumber = (value: number) =>
-    value.toLocaleString(i18n.locale, { maximumFractionDigits: 2 })
 
 const quarters = (max: number, label: (value: number) => string) =>
     [4, 3, 2, 1, 0].map(step => label((max * step) / 4))
