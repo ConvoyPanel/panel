@@ -3,6 +3,7 @@ import {
     useApplyRestoredSettings,
 } from '@/features/servers/admin/api.ts'
 import { useDismissMigrationFailure } from '@/features/servers/admin/migration.ts'
+import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import { stepFailedLabel } from '@/features/servers/components/client/Status/DeploymentStepRow.tsx'
 import StepFailure from '@/features/servers/components/client/Status/StepFailure.tsx'
 import { DeploymentStatus, DeploymentType } from '@/features/servers/types'
@@ -12,6 +13,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 
 import {
@@ -36,7 +38,8 @@ const titles: Record<DeploymentType, MessageDescriptor> = {
  * The server's last deployment, when it failed: the step, why, and what the
  * node said. It stays until the next one. A failed migration can also be
  * dismissed, since the server is still usable and may need nothing else, and a
- * restore whose settings weren't applied can be finished from here.
+ * restore whose settings weren't applied can be finished from here. So can a
+ * failed deletion, and a failed install on the owner's page.
  */
 const DeploymentFailureNotice = ({ server }: { server: Server }) => {
     const { t, i18n } = useLingui()
@@ -46,8 +49,12 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
 
     const dismissal = useDismissMigrationFailure()
     const settings = useApplyRestoredSettings()
+    const deletion = useServerDeletion()
 
     if (deployment?.status !== DeploymentStatus.Failed) return null
+
+    // Back to choosing a system, so what failed before is over.
+    if (server.lifecycle === ServerLifecycle.DeferredOsSelection) return null
 
     const isMigration = deployment.type === DeploymentType.Migrate
 
@@ -78,6 +85,15 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
                     </p>
                 )}
                 <StepFailure step={step} />
+                {deployment.type === DeploymentType.Reinstall &&
+                    server.lifecycle === ServerLifecycle.Ready && (
+                        <p>
+                            <Trans>
+                                The server wasn't changed. It still has the
+                                system it had.
+                            </Trans>
+                        </p>
+                    )}
             </AlertDescription>
             {server.flagReason === 'restore_incomplete' && (
                 <AlertAction>
@@ -100,6 +116,30 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
                     >
                         <Trans>Apply settings again</Trans>
                     </Button>
+                </AlertAction>
+            )}
+            {server.lifecycle === ServerLifecycle.InstallFailed && (
+                <AlertAction>
+                    <Button variant={'outline'} size={'sm'} asChild>
+                        <Link
+                            to={'/servers/$serverUuid'}
+                            params={{ serverUuid: server.uuid }}
+                        >
+                            <Trans>Try again</Trans>
+                        </Link>
+                    </Button>
+                </AlertAction>
+            )}
+            {server.lifecycle === ServerLifecycle.DeletionFailed && (
+                <AlertAction>
+                    <Button
+                        variant={'outline'}
+                        size={'sm'}
+                        onClick={() => deletion.requestDelete(server)}
+                    >
+                        <Trans>Try again</Trans>
+                    </Button>
+                    {deletion.dialog}
                 </AlertAction>
             )}
             {isMigration && (

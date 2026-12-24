@@ -184,8 +184,11 @@ const MigrateServerModal = ({ server }: Props) => {
     const [picked, setPicked] = useState<string | null>(null)
     // An install, a restore or another migration owns the guest's config while
     // it runs; the API refuses anyway, and a button that always errors is worse
-    // than one that is plainly unavailable.
+    // than one that is plainly unavailable. Before the first install there is no
+    // guest to move.
     const busy =
+        server.lifecycle === ServerLifecycle.DeferredOsSelection ||
+        server.lifecycle === ServerLifecycle.InstallFailed ||
         server.lifecycle === ServerLifecycle.Installing ||
         server.lifecycle === ServerLifecycle.RestoringBackup ||
         server.lifecycle === ServerLifecycle.Migrating ||

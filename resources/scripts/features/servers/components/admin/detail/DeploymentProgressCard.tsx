@@ -1,11 +1,10 @@
-import {
-    serverDeploymentQuery,
-    serverQueries,
-} from '@/features/servers/admin/api.ts'
+import { serverDeploymentQuery } from '@/features/servers/admin/api.ts'
 import DeploymentStepRow from '@/features/servers/components/client/Status/DeploymentStepRow.tsx'
 import { DeploymentType } from '@/features/servers/types'
-import type { Server } from '@/types/server.ts'
-import { Trans } from '@lingui/react/macro'
+import { type Server, ServerLifecycle } from '@/types/server.ts'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 
@@ -20,24 +19,38 @@ import {
 } from '@/components/ui/Card'
 import Skeleton from '@/components/ui/Skeleton'
 
+/** The lifecycles something is under way in, and which deployments that can be. */
+const running: Partial<
+    Record<ServerLifecycle, [MessageDescriptor, DeploymentType[]]>
+> = {
+    [ServerLifecycle.Installing]: [
+        msg`Installation`,
+        [DeploymentType.Install, DeploymentType.Reinstall],
+    ],
+    [ServerLifecycle.RestoringBackup]: [msg`Restore`, [DeploymentType.Restore]],
+    [ServerLifecycle.Migrating]: [msg`Migration`, [DeploymentType.Migrate]],
+    [ServerLifecycle.Deleting]: [msg`Deletion`, [DeploymentType.Delete]],
+}
+
+export const isDeploying = (lifecycle: ServerLifecycle) => lifecycle in running
+
 /**
- * The steps of a running migration. The server is polled with them, so the
- * overview moves on when it's done; a failure is shown by
- * `DeploymentFailureNotice` in this card's place.
+ * The steps of what is running on a server, as its owner sees them. The page
+ * polls the server, so the overview moves on when it's done; a failure is
+ * shown by `DeploymentFailureNotice` in this card's place.
  */
-const MigrationProgressCard = ({ server }: { server: Server }) => {
+const DeploymentProgressCard = ({ server }: { server: Server }) => {
+    const { i18n } = useLingui()
     const { data } = useQuery({
         ...serverDeploymentQuery(server.uuid, server.lifecycle),
         refetchInterval: pollUntilNotFound(2_000),
         refetchOnWindowFocus: true,
     })
-    useQuery({
-        ...serverQueries.detail(server.id),
-        refetchInterval: pollUntilNotFound(5_000),
-        refetchOnWindowFocus: true,
-    })
 
-    const deployment = data?.type === DeploymentType.Migrate ? data : undefined
+    const [title, types] = running[server.lifecycle] ?? []
+    if (!title) return null
+
+    const deployment = data && types?.includes(data.type) ? data : undefined
     const steps = [...(deployment?.steps ?? [])].sort(
         (a, b) => a.sequence - b.sequence
     )
@@ -48,9 +61,7 @@ const MigrationProgressCard = ({ server }: { server: Server }) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>
-                    <Trans>Migration</Trans>
-                </CardTitle>
+                <CardTitle>{i18n._(title)}</CardTitle>
                 {deployment && (
                     <CardAction
                         className={
@@ -80,4 +91,4 @@ const MigrationProgressCard = ({ server }: { server: Server }) => {
     )
 }
 
-export default MigrationProgressCard
+export default DeploymentProgressCard

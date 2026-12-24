@@ -128,6 +128,13 @@ class ServerMigrationController
             );
         }
 
+        if (! $server->hasGuest()) {
+            throw RefusedException::conflict(
+                'server_without_os',
+                __('This server has no operating system yet, so there is no VM to migrate. Install one first.'),
+            );
+        }
+
         // A restore that isn't finished still has disks and settings to put back on this node.
         if ($server->placementInDoubt() || $server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE) {
             throw new ServerFlaggedException($server);

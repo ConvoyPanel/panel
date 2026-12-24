@@ -1,6 +1,9 @@
 import { useServer } from '@/features/servers/admin/api.ts'
+import AwaitingOSNotice from '@/features/servers/components/admin/detail/AwaitingOSNotice.tsx'
 import DeploymentFailureNotice from '@/features/servers/components/admin/detail/DeploymentFailureNotice.tsx'
-import MigrationProgressCard from '@/features/servers/components/admin/detail/MigrationProgressCard.tsx'
+import DeploymentProgressCard, {
+    isDeploying,
+} from '@/features/servers/components/admin/detail/DeploymentProgressCard.tsx'
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
 import ServerFlagAlert from '@/features/servers/components/admin/detail/ServerFlagAlert.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
@@ -174,8 +177,11 @@ const ServerDetailOverview = ({ serverId }: Props) => {
             )}
 
             {server && <DeploymentFailureNotice server={server} />}
-            {server?.lifecycle === ServerLifecycle.Migrating && (
-                <MigrationProgressCard server={server} />
+            {server?.lifecycle === ServerLifecycle.DeferredOsSelection && (
+                <AwaitingOSNotice server={server} />
+            )}
+            {server && isDeploying(server.lifecycle) && (
+                <DeploymentProgressCard server={server} />
             )}
 
             {server && isReady && (

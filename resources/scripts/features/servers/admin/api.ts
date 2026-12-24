@@ -29,6 +29,7 @@ import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Admin/S
 import StatisticController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/StatisticController'
 import { t } from '@lingui/core/macro'
 import {
+    type UseQueryOptions,
     keepPreviousData,
     queryOptions,
     useMutation,
@@ -104,9 +105,22 @@ const unlimitedOrNonNegativeMib = filledNumber(
 
 export const serverBuildSchema = refineOveragePenalty(
     z.object({
-        cpu: z.coerce.number().int().min(1),
-        memory: z.coerce.number().int().min(16),
-        disk: z.coerce.number().int().min(1),
+        cpu: z.coerce
+            .number()
+            .int()
+            .min(1, { error: () => t`A server needs at least 1 vCPU.` }),
+        // The API wants 128 MiB when the memory changes, and leaves an older
+        // server with less alone.
+        memory: z.coerce
+            .number()
+            .int()
+            .min(16, {
+                error: () => t`A server needs at least 128 MiB of memory.`,
+            }),
+        disk: z.coerce
+            .number()
+            .int()
+            .min(1, { error: () => t`A server needs at least 1 GiB of disk.` }),
         backupCountLimit: unlimitedOrNonNegative,
         backupSizeLimit: unlimitedOrNonNegativeMib,
         bandwidthLimit: unlimitedOrNonNegativeMib,
@@ -475,8 +489,17 @@ export const useUpdateServerTags = () =>
 export const useServers = (params: ServerQueryParams) =>
     useQuery(serverQueries.list(params))
 
-export const useServer = (id: number | null) =>
-    useQuery(serverQueries.detail(id))
+export const useServer = (
+    id: number | null,
+    options?: Pick<
+        UseQueryOptions<Server>,
+        'refetchInterval' | 'refetchOnWindowFocus'
+    >
+) =>
+    useQuery({
+        ...serverQueries.detail(id),
+        ...options,
+    } as UseQueryOptions<Server>)
 
 /**
  * Starts deleting a server. The VM is destroyed in the background, and the

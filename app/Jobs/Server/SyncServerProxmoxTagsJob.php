@@ -48,7 +48,8 @@ class SyncServerProxmoxTagsJob implements ShouldBeUniqueUntilProcessing, ShouldQ
     {
         $server = Server::query()->with('node')->find($this->serverId);
 
-        if ($server !== null) {
+        // Without a guest there is nothing to tag. The build tags the one it makes.
+        if ($server !== null && ($server->hasGuest() || $server->lifecycle->isBusy())) {
             $tags->syncToProxmox($server);
         }
     }
