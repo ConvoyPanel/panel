@@ -8,7 +8,7 @@ it('reports storage usage from the guest agent', function () {
     ]]])]);
     [$user, $_, $server] = createServerModel();
 
-    $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/resources")
+    $this->actingAs($user)->getJson("/api/client/v1/servers/{$server->uuid}/resources")
         ->assertOk()
         ->assertJsonPath('data.used_bytes', 1024)
         ->assertJsonPath('data.total_bytes', 4096);
@@ -20,7 +20,7 @@ it('says the guest agent is unavailable when it is off in the config', function 
     fakeProxmox(['*/agent/get-fsinfo' => Http::response(['data' => null, 'message' => "No QEMU guest agent configured\n"], 500)]);
     [$user, $_, $server] = createServerModel();
 
-    $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/resources")
+    $this->actingAs($user)->getJson("/api/client/v1/servers/{$server->uuid}/resources")
         ->assertConflict()
         ->assertJsonPath('code', 'guest_agent_unavailable');
 });

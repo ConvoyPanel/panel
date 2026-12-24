@@ -39,7 +39,7 @@ it('says on which node a backup stayed when its server moved', function () {
     $here = Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id, 'node_id' => $this->east->id]);
 
     $left = collect($this->actingAs($this->server->user)
-        ->getJson("/api/client/servers/{$this->server->uuid}/backups")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/backups")
         ->assertOk()
         ->json('data'))->pluck('left_on_node', 'uuid');
 

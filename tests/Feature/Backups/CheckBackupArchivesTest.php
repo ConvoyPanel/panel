@@ -72,7 +72,7 @@ it('marks a backup whose archive is gone, and stops counting it', function () {
         ->and($running->fresh()->missing_since)->toBeNull()
         ->and($this->server->backups()->nonFailed()->pluck('id')->all())->toEqualCanonicalizing([$kept->id, $running->id]);
 
-    $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups?sort=created_at")
+    $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/backups?sort=created_at")
         ->assertOk()
         ->assertJsonPath('meta.backup_count', 2)
         ->assertJsonPath('data.1.is_missing', true);

@@ -42,7 +42,7 @@ function customerActivity(): array
     test()->flushSession();
 
     return test()->actingAs(test()->customer)
-        ->getJson('/api/client/servers/'.test()->server->uuid.'/audit-logs')
+        ->getJson('/api/client/v1/servers/'.test()->server->uuid.'/audit-logs')
         ->assertOk()
         ->json('data.0');
 }
@@ -50,16 +50,16 @@ function customerActivity(): array
 function renameServer(): void
 {
     $server = test()->server;
-    test()->postJson("/api/client/servers/{$server->uuid}/settings/rename", ['name' => 'New name', 'hostname' => $server->hostname])->assertSuccessful();
+    test()->postJson("/api/client/v1/servers/{$server->uuid}/settings/rename", ['name' => 'New name', 'hostname' => $server->hostname])->assertSuccessful();
 }
 
 it('says that staff are in the account', function () {
     signInAsCustomer();
-    $this->getJson('/api/client/user')->assertJsonPath('data.name', 'Wanda Weber')->assertJsonPath('data.is_staff_session', true);
+    $this->getJson('/api/client/v1/user')->assertJsonPath('data.name', 'Wanda Weber')->assertJsonPath('data.is_staff_session', true);
 
     auth()->forgetGuards();
     $this->flushSession();
-    $this->actingAs($this->customer)->getJson('/api/client/user')->assertJsonPath('data.is_staff_session', false);
+    $this->actingAs($this->customer)->getJson('/api/client/v1/user')->assertJsonPath('data.is_staff_session', false);
 });
 
 it('records who it was, and in whose account', function () {
@@ -107,7 +107,7 @@ it('tells the customer that staff did it', function (bool $isNamed, array $actor
 it('leaves a link from a billing system alone', function () {
     $token = app(CreateApplicationTokenService::class)->handle($this->staff, 'Billing')->plainTextToken;
     $link = $this->withToken($token)
-        ->postJson("/api/application/users/{$this->customer->id}/generate-sso-token")
+        ->postJson("/api/application/v1/users/{$this->customer->id}/generate-sso-token")
         ->assertCreated()
         ->json('data.link');
 
@@ -118,7 +118,7 @@ it('leaves a link from a billing system alone', function () {
     expect(AuditLog::query()->where('event', AuditEvent::SERVER_RENAMED)->sole())
         ->actor_id->toBe($this->customer->id)
         ->acted_as_id->toBeNull();
-    $this->getJson('/api/client/user')->assertJsonPath('data.is_staff_session', false);
+    $this->getJson('/api/client/v1/user')->assertJsonPath('data.is_staff_session', false);
 
     // Nothing to go back to: they stay signed in.
     $this->postJson('/api/auth/return-to-own-account')->assertNoContent();
@@ -129,13 +129,13 @@ describe('the way back', function () {
     it('leads to the account staff came from', function () {
         $this->customer->forceFill(['remember_token' => 'their-other-devices'])->save();
         signInAsCustomer();
-        $this->getJson('/api/client/user');
+        $this->getJson('/api/client/v1/user');
         $this->mock(ConsoleCloser::class)->shouldReceive('forSession')->once();
 
         $this->postJson('/api/auth/return-to-own-account')->assertNoContent();
 
         $this->assertAuthenticatedAs($this->staff);
-        $this->getJson('/api/client/user')->assertJsonPath('data.is_staff_session', false);
+        $this->getJson('/api/client/v1/user')->assertJsonPath('data.is_staff_session', false);
         $this->getJson('/api/admin/users')->assertOk();
         expect($this->customer->fresh()->remember_token)->toBe('their-other-devices');
     });
@@ -183,13 +183,13 @@ describe('the way back', function () {
 
 it('hides where staff are from the customer\'s sessions', function () {
     signInAsCustomer();
-    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->getJson('/api/client/user')->assertOk();
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->getJson('/api/client/v1/user')->assertOk();
 
     expect(SessionRecord::query()->where('user_id', $this->customer->id)->pluck('staff_id')->unique()->all())->toBe([$this->staff->id])
         // The customer wasn't there.
         ->and($this->customer->fresh()->last_active_at)->toBeNull();
 
-    $this->getJson('/api/client/account/sessions')
+    $this->getJson('/api/client/v1/account/sessions')
         ->assertJsonPath('data.0.is_staff', true)
         ->assertJsonPath('data.0.ip_address', null)
         ->assertJsonPath('data.0.user_agent', null);
@@ -203,7 +203,7 @@ it('hides where staff are from the customer\'s sessions', function () {
 
 it('ends with the staff member\'s own sessions and with their role', function (Closure $end) {
     signInAsCustomer();
-    $this->getJson('/api/client/user')->assertOk();
+    $this->getJson('/api/client/v1/user')->assertOk();
     expect(SessionRecord::query()->where('staff_id', $this->staff->id)->exists())->toBeTrue();
 
     auth()->forgetGuards();

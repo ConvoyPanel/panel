@@ -50,13 +50,13 @@ it('reaches the same answer through the HTTP endpoints', function () {
     $deleter = subuser($this->server, [ServerPermission::BACKUP_DELETE]);
 
     assertReached($this->actingAs($deleter)->deleteJson(
-        "/api/client/servers/{$this->server->uuid}/backups/{$this->backup->uuid}",
+        "/api/client/v1/servers/{$this->server->uuid}/backups/{$this->backup->uuid}",
     ));
 
     $creator = subuser($this->server, [ServerPermission::BACKUP_CREATE]);
 
     $this->actingAs($creator)
-        ->postJson("/api/client/servers/{$this->server->uuid}/backups", [
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/backups", [
             'name' => 'From a sub-user',
             'mode' => 'snapshot',
             'compression_type' => 'none',

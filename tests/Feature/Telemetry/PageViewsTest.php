@@ -63,7 +63,7 @@ it('counts no pages when the route tree has not been built', function () {
 
 it('counts the pages the browser reports', function () {
     $this->actingAs(User::factory()->create())
-        ->postJson('/api/client/telemetry/page-views', [
+        ->postJson('/api/client/v1/telemetry/page-views', [
             '/_app/servers/$serverUuid/backups' => 3,
             '/_app/_dashboard/' => 1,
             '/_app/admin/nodes/$nodeId/' => 2,
@@ -79,7 +79,7 @@ it('counts the pages the browser reports', function () {
 
 it('drops route ids the frontend does not have, and the sign-in screens', function () {
     $this->actingAs(User::factory()->create())
-        ->postJson('/api/client/telemetry/page-views', [
+        ->postJson('/api/client/v1/telemetry/page-views', [
             '/_app/jane-doe-was-here' => 5,
             'servers.backups' => 5,
             '/auth/(login)/login' => 1,
@@ -92,7 +92,7 @@ it('drops route ids the frontend does not have, and the sign-in screens', functi
 
 it('caps what one batch can add to a page', function () {
     $this->actingAs(User::factory()->create())
-        ->postJson('/api/client/telemetry/page-views', ['/_app/_dashboard/' => 1_000_000])
+        ->postJson('/api/client/v1/telemetry/page-views', ['/_app/_dashboard/' => 1_000_000])
         ->assertNoContent();
 
     expect(app(ViewCounter::class)->peek())->toBe(['index' => RecordPageViewsRequest::MAX_VIEWS_PER_PAGE]);
@@ -104,13 +104,13 @@ it('refuses a batch with more pages than a tab opens', function () {
         ->all();
 
     $this->actingAs(User::factory()->create())
-        ->postJson('/api/client/telemetry/page-views', $batch)
+        ->postJson('/api/client/v1/telemetry/page-views', $batch)
         ->assertUnprocessable();
 });
 
 it('refuses counts that are not whole numbers above zero', function (mixed $count) {
     $this->actingAs(User::factory()->create())
-        ->postJson('/api/client/telemetry/page-views', ['/_app/_dashboard/' => $count])
+        ->postJson('/api/client/v1/telemetry/page-views', ['/_app/_dashboard/' => $count])
         ->assertUnprocessable();
 
     expect(app(ViewCounter::class)->peek())->toBe([]);
@@ -120,10 +120,10 @@ it('limits how often one account can send', function () {
     $user = User::factory()->create();
 
     foreach (range(1, 10) as $attempt) {
-        $this->actingAs($user)->postJson('/api/client/telemetry/page-views', ['/_app/_dashboard/' => 1])->assertNoContent();
+        $this->actingAs($user)->postJson('/api/client/v1/telemetry/page-views', ['/_app/_dashboard/' => 1])->assertNoContent();
     }
 
-    $this->actingAs($user)->postJson('/api/client/telemetry/page-views', ['/_app/_dashboard/' => 1])->assertTooManyRequests();
+    $this->actingAs($user)->postJson('/api/client/v1/telemetry/page-views', ['/_app/_dashboard/' => 1])->assertTooManyRequests();
 
     expect(app(ViewCounter::class)->peek())->toBe(['index' => 10]);
 });
@@ -134,7 +134,7 @@ it('counts nothing while telemetry is off', function () {
     $settings->save();
 
     $this->actingAs(User::factory()->create())
-        ->postJson('/api/client/telemetry/page-views', ['/_app/_dashboard/' => 1])
+        ->postJson('/api/client/v1/telemetry/page-views', ['/_app/_dashboard/' => 1])
         ->assertNoContent();
 
     expect(app(ViewCounter::class)->peek())->toBe([]);
@@ -145,13 +145,13 @@ it('refuses an API token, since a script is not someone using the panel', functi
     $token = app(CreateAccountTokenService::class)->handle($user, 'cli', ['servers:read'])->plainTextToken;
 
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->postJson('/api/client/telemetry/page-views', ['/_app/_dashboard/' => 1])
+        ->postJson('/api/client/v1/telemetry/page-views', ['/_app/_dashboard/' => 1])
         ->assertForbidden();
 
     expect(app(ViewCounter::class)->peek())->toBe([]);
 });
 
 it('refuses a signed-out request', function () {
-    $this->postJson('/api/client/telemetry/page-views', ['/_app/_dashboard/' => 1])
+    $this->postJson('/api/client/v1/telemetry/page-views', ['/_app/_dashboard/' => 1])
         ->assertUnauthorized();
 });

@@ -21,7 +21,7 @@ beforeEach(function () {
     ($this->withMail)();
     $this->change = fn (array $payload) => $this->actingAs($this->user)
         ->withSession(confirmedSession())
-        ->patchJson('/api/client/account/email', $payload);
+        ->patchJson('/api/client/v1/account/email', $payload);
     /** The token in the link that was sent. */
     $this->token = function (): string {
         $link = null;

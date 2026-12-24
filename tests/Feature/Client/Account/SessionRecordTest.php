@@ -31,7 +31,7 @@ beforeEach(fn () => $this->freezeSecond());
 it('records the current web session on an authenticated request', function () {
     $user = User::factory()->create();
 
-    $this->actingAs($user)->getJson('/api/client/user')->assertOk();
+    $this->actingAs($user)->getJson('/api/client/v1/user')->assertOk();
 
     expect(SessionRecord::query()->where('user_id', $user->id)->count())->toBe(1);
 });
@@ -60,7 +60,7 @@ it('makes remember-me cookies useless when one session is revoked', function () 
     $record = seedSession($user, 'other-device');
 
     $this->actingAs($user)->withSession(confirmedSession())
-        ->deleteJson("/api/client/account/sessions/{$record->id}")
+        ->deleteJson("/api/client/v1/account/sessions/{$record->id}")
         ->assertNoContent();
 
     expect($user->fresh()->remember_token)->not->toBe('stale-remember-token');
@@ -68,12 +68,12 @@ it('makes remember-me cookies useless when one session is revoked', function () 
 
 it('answers a signed-out request with a 401 whatever it accepts', function (string $path) {
     $this->get($path)->assertUnauthorized()->assertJsonPath('message', 'Unauthenticated.');
-})->with(['/api/client/user', '/api/admin/users', '/api/auth/identity', '/api/application/users']);
+})->with(['/api/client/v1/user', '/api/admin/users', '/api/auth/identity', '/api/application/v1/users']);
 
 it('marks the account active on a session request, without touching updated_at', function () {
     $user = User::factory()->create(['updated_at' => now()->subWeek()]);
 
-    $this->actingAs($user)->getJson('/api/client/user')->assertOk();
+    $this->actingAs($user)->getJson('/api/client/v1/user')->assertOk();
 
     $user->refresh();
 
@@ -85,7 +85,7 @@ it('writes the account\'s activity at most once a minute across sessions', funct
     $user = User::factory()->create(['last_active_at' => now()->subSeconds(30)]);
     seedSession($user, 'another-tab', ['last_active_at' => now()->subMinutes(5)]);
 
-    $this->actingAs($user)->getJson('/api/client/user')->assertOk();
+    $this->actingAs($user)->getJson('/api/client/v1/user')->assertOk();
 
     expect($user->refresh()->last_active_at->toDateTimeString())->toBe(now()->subSeconds(30)->toDateTimeString());
 });
@@ -96,7 +96,7 @@ it('does not mark the account active from a bearer-token request', function () {
         ->handle($user, 'cli', ['servers:read'])->plainTextToken;
 
     $this->withHeader('Authorization', "Bearer {$plain}")
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk();
 
     expect($user->refresh()->last_active_at)->toBeNull();
@@ -108,7 +108,7 @@ it('does not record a bearer-token (sessionless) request', function () {
         ->handle($user, 'cli', ['servers:read'])->plainTextToken;
 
     $this->withHeader('Authorization', "Bearer {$plain}")
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk();
 
     expect(SessionRecord::query()->count())->toBe(0);
@@ -124,7 +124,7 @@ it('lists only the current user\'s sessions', function () {
     // The current session is recorded *after* the response (middleware runs post-controller), so
     // this first request sees only the seeded row — which must be the user's own, not the other's.
     $this->actingAs($user)
-        ->getJson('/api/client/account/sessions')
+        ->getJson('/api/client/v1/account/sessions')
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', SessionRecord::where('session_id', 'sess-mine')->value('id'));
@@ -139,7 +139,7 @@ it('prunes rows whose session no longer exists in the store', function () {
     $ghost = seedSession($user, 'evicted-session'); // never written to the store
 
     $this->actingAs($user)
-        ->getJson('/api/client/account/sessions')
+        ->getJson('/api/client/v1/account/sessions')
         ->assertOk()
         ->assertJsonMissing(['id' => $ghost->id]);
 
@@ -153,7 +153,7 @@ it('revokes another session', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->deleteJson("/api/client/account/sessions/{$record->id}")
+        ->deleteJson("/api/client/v1/account/sessions/{$record->id}")
         ->assertNoContent();
 
     expect(SessionRecord::query()->whereKey($record->id)->exists())->toBeFalse();
@@ -165,7 +165,7 @@ it('needs a confirmed identity to revoke a session', function () {
     storeSession('other-device');
 
     $this->actingAs($user)
-        ->deleteJson("/api/client/account/sessions/{$record->id}")
+        ->deleteJson("/api/client/v1/account/sessions/{$record->id}")
         ->assertForbidden();
 
     expect(SessionRecord::query()->whereKey($record->id)->exists())->toBeTrue()
@@ -179,7 +179,7 @@ it('only lets a user revoke their own session', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->deleteJson("/api/client/account/sessions/{$record->id}")
+        ->deleteJson("/api/client/v1/account/sessions/{$record->id}")
         ->assertNotFound();
 
     expect(SessionRecord::query()->whereKey($record->id)->exists())->toBeTrue();
@@ -204,7 +204,7 @@ it('revokes every other session and keeps this one', function () {
         ->withSession(confirmedSession())
         ->withCredentials()
         ->withCookie(config('session.cookie'), $currentId)
-        ->deleteJson('/api/client/account/sessions')
+        ->deleteJson('/api/client/v1/account/sessions')
         ->assertNoContent();
 
     expect(SessionRecord::query()->where('user_id', $user->id)->pluck('id')->all())->toBe([$current->id])
@@ -224,7 +224,7 @@ it('cycles the remember token when revoking the other sessions', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->deleteJson('/api/client/account/sessions')
+        ->deleteJson('/api/client/v1/account/sessions')
         ->assertNoContent();
 
     // A remember-me cookie signs a device back in on its own, so the revocation would otherwise
@@ -239,7 +239,7 @@ it('needs a confirmed identity to revoke the other sessions', function () {
     $user = User::factory()->create(['remember_token' => 'stale-remember-token']);
     $record = seedSession($user, 'device-a');
 
-    $this->actingAs($user)->deleteJson('/api/client/account/sessions')->assertForbidden();
+    $this->actingAs($user)->deleteJson('/api/client/v1/account/sessions')->assertForbidden();
 
     expect(SessionRecord::query()->whereKey($record->id)->exists())->toBeTrue()
         ->and($user->refresh()->remember_token)->toBe('stale-remember-token');
@@ -252,7 +252,7 @@ it('records how many sessions it revoked', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->deleteJson('/api/client/account/sessions')
+        ->deleteJson('/api/client/v1/account/sessions')
         ->assertNoContent();
 
     expect(AuditLog::query()->forEvent(AuditEvent::ACCOUNT_OTHER_SESSIONS_REVOKED)->sole()->properties->all())

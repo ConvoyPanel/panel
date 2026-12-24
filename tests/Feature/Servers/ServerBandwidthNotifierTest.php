@@ -187,7 +187,7 @@ it('sends customers what really happens at the limit', function () {
     $this->server->node->update(['overage_penalty' => ['action' => 'disconnect', 'rate' => null]]);
 
     $this->actingAs($this->owner)
-        ->getJson("/api/client/servers/{$this->server->uuid}")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.overage_penalty', null)
         ->assertJsonPath('data.effective_overage_penalty.action', 'disconnect');

@@ -12,7 +12,7 @@ test('a finger reads a graph, and the readout stays', async ({ page }) => {
     const { uuid } = await findServer(page, LIMITS_SERVER)
     const now = Date.now()
     await page.route(
-        url => url.pathname === `/api/client/servers/${uuid}/statistics`,
+        url => url.pathname === `/api/client/v1/servers/${uuid}/statistics`,
         route =>
             route.fulfill({
                 json: {

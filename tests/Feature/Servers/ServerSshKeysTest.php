@@ -10,7 +10,7 @@ const OLD_KEY = 'ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHA
 beforeEach(function () {
     Sleep::fake();
     [$this->user, $this->node, $this->server] = createServerModel();
-    $this->url = "/api/client/servers/{$this->server->uuid}/settings/auth";
+    $this->url = "/api/client/v1/servers/{$this->server->uuid}/settings/auth";
     $this->save = fn (string $keys) => $this->actingAs($this->user)
         ->putJson($this->url, ['type' => 'ssh_keys', 'ssh_keys' => $keys]);
 });
@@ -79,7 +79,7 @@ it('goes back to the default nameservers when a server\'s own are cleared', func
     $this->node->update(['nameservers' => ['9.9.9.9']]);
 
     $this->actingAs($this->user)
-        ->putJson("/api/client/servers/{$this->server->uuid}/settings/network", ['nameservers' => []])
+        ->putJson("/api/client/v1/servers/{$this->server->uuid}/settings/network", ['nameservers' => []])
         ->assertOk();
 
     Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
@@ -88,7 +88,7 @@ it('goes back to the default nameservers when a server\'s own are cleared', func
 
 it('takes at most the three nameservers a resolver reads', function () {
     $this->actingAs($this->user)
-        ->putJson("/api/client/servers/{$this->server->uuid}/settings/network", [
+        ->putJson("/api/client/v1/servers/{$this->server->uuid}/settings/network", [
             'nameservers' => ['1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4'],
         ])
         ->assertJsonValidationErrors('nameservers');

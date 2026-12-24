@@ -63,7 +63,7 @@ describe('servers', function () {
     ]);
 
     it('sorts the owner\'s own list', function (string $sort, array $expected) {
-        expect(sorted('/api/client/servers', $sort, 'name', $this->zoe))->toBe($expected);
+        expect(sorted('/api/client/v1/servers', $sort, 'name', $this->zoe))->toBe($expected);
     })->with([
         'name' => ['name', ['bravo', 'charlie']],
         'name, descending' => ['-name', ['charlie', 'bravo']],
@@ -315,7 +315,7 @@ it('sorts a server\'s backups', function (string $sort, array $expected) {
             ->forceFill(['created_at' => now()->subDays($daysAgo)])->saveQuietly();
     }
 
-    expect(sorted("/api/client/servers/{$server->uuid}/backups", $sort, 'name', $owner))->toBe($expected);
+    expect(sorted("/api/client/v1/servers/{$server->uuid}/backups", $sort, 'name', $owner))->toBe($expected);
 })->with([
     'name' => ['name', ['Alpha', 'bravo', 'charlie']],
     'size, unfinished last' => ['size', ['Alpha', 'bravo', 'charlie']],

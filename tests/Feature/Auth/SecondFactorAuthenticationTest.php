@@ -174,7 +174,7 @@ it('issues recovery codes with the first passkey', function () {
         ->withSession(confirmedSession() + [
             'passkeys.registration-options' => '{}',
         ])
-        ->postJson('/api/client/account/passkeys/verify-registration', ['id' => 'credential'])
+        ->postJson('/api/client/v1/account/passkeys/verify-registration', ['id' => 'credential'])
         ->assertSuccessful()
         ->assertJsonCount(8, 'meta.recovery_codes');
 

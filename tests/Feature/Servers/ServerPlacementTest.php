@@ -78,7 +78,7 @@ function placementPool(NetworkInterface $bridge, ?int $vlan, int $free = 3): Add
 
 function placeServer(array $overrides = [], array $limits = [])
 {
-    return test()->postJson('/api/application/servers', array_filter(array_replace([
+    return test()->postJson('/api/application/v1/servers', array_filter(array_replace([
         'user_id' => test()->owner->id,
         'hostname' => 'web-1',
         'name' => 'Web 1',
@@ -198,7 +198,7 @@ it('counts only what can be given out as free', function () {
         'base_ip' => '2001:db8::', 'gateway' => '2001:db8::1', 'prefix_length_from' => 64, 'prefix_length_to' => 128,
     ]);
 
-    $this->getJson("/api/application/servers/placement?node_id={$this->node->id}&addresses_ipv4_count=1&disk=".PLACEMENT_GIB)
+    $this->getJson("/api/application/v1/servers/placement?node_id={$this->node->id}&addresses_ipv4_count=1&disk=".PLACEMENT_GIB)
         ->assertOk()
         ->assertJsonPath('data.node_id', $this->node->id)
         ->assertJsonPath('data.network.vlan_tag', 10)
@@ -209,14 +209,14 @@ it('counts only what can be given out as free', function () {
         ->assertJsonPath('data.networks.*.has_enough', [false, true, false]);
 
     // One chosen by hand is checked for the server, and the others stay listed to change to.
-    $this->getJson("/api/application/servers/placement?node_id={$this->node->id}&addresses_ipv4_count=1&network_interface_id={$this->bridge->id}&vlan_tag=")
+    $this->getJson("/api/application/v1/servers/placement?node_id={$this->node->id}&addresses_ipv4_count=1&network_interface_id={$this->bridge->id}&vlan_tag=")
         ->assertOk()
         ->assertJsonPath('data.network', null)
         ->assertJsonPath('data.problem', 'no_addresses')
         ->assertJsonCount(3, 'data.networks');
 
     // IPv6 only comes from the other one.
-    $this->getJson('/api/application/servers/placement?node_tags[]=FRA&addresses_ipv6_count=1')
+    $this->getJson('/api/application/v1/servers/placement?node_tags[]=FRA&addresses_ipv6_count=1')
         ->assertOk()
         ->assertJsonPath('data.network.vlan_tag', 20);
 });
@@ -225,13 +225,13 @@ it('answers with the problem instead of failing', function () {
     placementPool($this->bridge, 10);
     placementPool($this->bridge, 20);
 
-    $this->getJson('/api/application/servers/placement?addresses_ipv4_count=1')
+    $this->getJson('/api/application/v1/servers/placement?addresses_ipv4_count=1')
         ->assertOk()
         ->assertJsonPath('data.node_id', $this->node->id)
         ->assertJsonPath('data.network', null)
         ->assertJsonPath('data.problem', 'network_not_chosen');
 
-    $this->getJson('/api/application/servers/placement?node_tags[]=ams')
+    $this->getJson('/api/application/v1/servers/placement?node_tags[]=ams')
         ->assertOk()
         ->assertJsonPath('data.node_id', null)
         ->assertJsonPath('data.problem', null)

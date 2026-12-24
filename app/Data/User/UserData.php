@@ -42,7 +42,7 @@ class UserData extends Data
         public ?CarbonImmutable $suspendedAt,
         /*
          * Everything below belongs to the admin detail page and is Optional on purpose. This same
-         * object is the payload of `/api/client/user` and of `createdBy` on an API key, and those
+         * object is the payload of `/api/client/v1/user` and of `createdBy` on an API key, and those
          * responses have no business carrying an account's credential inventory — an Optional that
          * is never filled is omitted from the JSON entirely, so they stay exactly as they were.
          *

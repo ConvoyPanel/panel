@@ -18,7 +18,7 @@ beforeEach(function () {
     Notification::fake();
 
     [$this->owner, , $this->server] = createServerModel();
-    $this->endpoint = "/api/client/servers/{$this->server->uuid}/subusers";
+    $this->endpoint = "/api/client/v1/servers/{$this->server->uuid}/subusers";
 });
 
 it('shares a server with an account that already exists', function () {
@@ -138,7 +138,7 @@ it('edits and revokes a grant', function () {
         ->assertJsonPath('data.permissions', ['backup.read']);
 
     $this->actingAs($invitee)
-        ->postJson("/api/client/servers/{$this->server->uuid}/power", ['command' => 'start'])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/power", ['command' => 'start'])
         ->assertForbidden();
 
     $this->actingAs($this->owner)

@@ -17,7 +17,7 @@ use App\Services\Api\CreateApplicationTokenService;
 function createWebhookWithToken(string $token): void
 {
     test()->withToken($token)
-        ->postJson('/api/application/webhooks', [
+        ->postJson('/api/application/v1/webhooks', [
             'url' => 'https://billing.example.test/hooks',
             'events' => ['admin.webhook.*'],
         ])
@@ -93,7 +93,7 @@ it('shows a customer the token on their own changes only', function () {
     $system->forceFill(['api_token_name' => 'Billing'])->save();
 
     $items = collect($this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertOk()
         ->json('data'))
         ->keyBy(fn (array $item) => $item['actor']['type']);
@@ -102,7 +102,7 @@ it('shows a customer the token on their own changes only', function () {
         ->and($items['system']['token'])->toBeNull();
 
     $names = collect($this->actingAs(admin())
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertOk()
         ->json('data'))
         ->pluck('token.name')
@@ -137,7 +137,7 @@ it('leaves the token empty for a browser session', function () {
     expect($log->api_token_id)->toBeNull()
         ->and($log->api_token_name)->toBeNull();
 
-    $this->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+    $this->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertOk()
         ->assertJsonPath('data.0.token', null);
 });

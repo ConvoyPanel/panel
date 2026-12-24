@@ -41,7 +41,7 @@ function billingModule(string $token, array $before = []): ConvoyBilling
 
             $response = test()->withToken($this->bearer)
                 ->withHeaders($method === 'GET' ? [] : ['Idempotency-Key' => $key])
-                ->json($method, "/api/application{$path}", $body ?? []);
+                ->json($method, "/api/application/v1{$path}", $body ?? []);
 
             return [
                 $response->status(),

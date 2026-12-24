@@ -61,7 +61,7 @@ it('gives the owner a sentence and no detail', function () {
     $step->markFailed(new RuntimeException(missingConfigMessage()));
 
     $this->actingAs($server->user)
-        ->getJson("/api/client/servers/{$server->uuid}/deployment")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/deployment")
         ->assertOk()
         ->assertJsonPath('data.steps.0.error_code', 'guest_missing')
         ->assertJsonPath('data.steps.0.error_reason', "The server's virtual machine wasn't found on its node.")
@@ -85,7 +85,7 @@ it('gives an application token the detail too', function () {
     $token = app(CreateApplicationTokenService::class)->handle(admin(), 'billing')->plainTextToken;
 
     $this->withToken($token)
-        ->getJson("/api/application/servers/{$server->uuid}/deployment")
+        ->getJson("/api/application/v1/servers/{$server->uuid}/deployment")
         ->assertOk()
         ->assertJsonPath('data.steps.0.error_code', 'guest_locked')
         ->assertJsonPath('data.steps.0.error_message', 'VM is locked (backup)');

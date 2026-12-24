@@ -41,7 +41,7 @@ it('resolves the {passkey} route binding and renames the passkey', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson("/api/client/account/passkeys/{$passkey->id}/rename", ['name' => 'Renamed'])
+        ->postJson("/api/client/v1/account/passkeys/{$passkey->id}/rename", ['name' => 'Renamed'])
         ->assertSuccessful()
         ->assertJsonPath('data.name', 'Renamed');
 
@@ -54,7 +54,7 @@ it('resolves the {passkey} route binding and deletes the passkey', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->deleteJson("/api/client/account/passkeys/{$passkey->id}")
+        ->deleteJson("/api/client/v1/account/passkeys/{$passkey->id}")
         ->assertNoContent();
 
     expect(Passkey::query()->whereKey($passkey->id)->exists())->toBeFalse();
@@ -67,7 +67,7 @@ it('forbids managing another user\'s passkey', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson("/api/client/account/passkeys/{$passkey->id}/rename", ['name' => 'X'])
+        ->postJson("/api/client/v1/account/passkeys/{$passkey->id}/rename", ['name' => 'X'])
         ->assertNotFound();
 
     expect($passkey->refresh()->name)->toBe('Test Key');

@@ -424,7 +424,7 @@ describe('assigning a role', function () {
         $token = admin()->createToken('integration', ApiKeyType::APPLICATION)->plainTextToken;
 
         $this->withToken($token)
-            ->patchJson("/api/application/users/{$target->id}", [
+            ->patchJson("/api/application/v1/users/{$target->id}", [
                 'name' => $target->name,
                 'email' => $target->email,
                 'is_root_admin' => true,
@@ -455,11 +455,11 @@ it('intersects a token\'s abilities with its owner\'s role', function () {
     $token = $operator->createToken('scoped', ApiKeyType::ACCOUNT, ['*']);
 
     $this->withHeader('Authorization', "Bearer {$token->plainTextToken}")
-        ->getJson('/api/application/isos')
+        ->getJson('/api/application/v1/isos')
         ->assertOk();
 
     // The wildcard ability does not widen what the account may do.
     $this->withHeader('Authorization', "Bearer {$token->plainTextToken}")
-        ->getJson('/api/application/nodes')
+        ->getJson('/api/application/v1/nodes')
         ->assertForbidden();
 });

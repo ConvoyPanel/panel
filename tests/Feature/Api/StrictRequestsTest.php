@@ -17,7 +17,7 @@ describe('filters', function () {
     it('refuses an empty one rather than listing everything', function (string $query, string $field) {
         User::factory()->count(2)->create();
 
-        $this->getJson("/api/application/{$query}")
+        $this->getJson("/api/application/v1/{$query}")
             ->assertUnprocessable()
             ->assertJsonValidationErrors($field);
     })->with([
@@ -38,23 +38,23 @@ describe('filters', function () {
     });
 
     it('takes an empty one that means none', function () {
-        $this->getJson('/api/application/nodes?filter[relay_id]=')->assertOk();
+        $this->getJson('/api/application/v1/nodes?filter[relay_id]=')->assertOk();
     });
 
     it('keeps 0 as a value', function () {
-        $this->getJson('/api/application/users?filter[external_id]=0')
+        $this->getJson('/api/application/v1/users?filter[external_id]=0')
             ->assertOk()
             ->assertJsonPath('pagination.total', 0);
     });
 
     it('refuses filters and sorts a list never reads', function () {
-        $this->getJson('/api/application/webhooks?filter[url]=x')->assertUnprocessable();
-        $this->getJson('/api/application/server-presets?sort=shoe_size')->assertUnprocessable();
+        $this->getJson('/api/application/v1/webhooks?filter[url]=x')->assertUnprocessable();
+        $this->getJson('/api/application/v1/server-presets?sort=shoe_size')->assertUnprocessable();
     });
 });
 
 it('refuses a list parameter it does not know', function () {
-    $this->getJson('/api/application/users?external_id=whmcs-1&perpage=5')
+    $this->getJson('/api/application/v1/users?external_id=whmcs-1&perpage=5')
         ->assertUnprocessable()
         ->assertJsonPath('code', 'unknown_parameter')
         ->assertJsonValidationErrors(['external_id', 'perpage']);
@@ -66,13 +66,13 @@ it('refuses a list parameter it does not know', function () {
 });
 
 it('refuses a page that is not a number', function (string $query, string $field) {
-    $this->getJson("/api/application/users?{$query}")->assertUnprocessable()->assertJsonValidationErrors($field);
+    $this->getJson("/api/application/v1/users?{$query}")->assertUnprocessable()->assertJsonValidationErrors($field);
 })->with([['per_page=abc', 'per_page'], ['page=next', 'page'], ['page[]=1', 'page']]);
 
 it('refuses fields the endpoint does not take', function () {
     $body = ['name' => 'Ada', 'email' => 'ada@example.com', 'externalId' => 'whmcs-1', 'password' => 'correct horse battery staple'];
 
-    $this->postJson('/api/application/users', $body)
+    $this->postJson('/api/application/v1/users', $body)
         ->assertUnprocessable()
         ->assertJsonPath('code', 'unknown_parameter')
         ->assertJsonPath('message', "This endpoint doesn't take externalId.")
@@ -97,7 +97,7 @@ it('tells an unknown field from one a rule covers', function (array $input, arra
 
 describe('a body it cannot read', function () {
     it('says so', function (string $type, string $body, int $status, string $code) {
-        $this->call('POST', '/api/application/users', server: [
+        $this->call('POST', '/api/application/v1/users', server: [
             'CONTENT_TYPE' => $type, 'HTTP_AUTHORIZATION' => "Bearer {$this->token}",
         ], content: $body)->assertStatus($status)->assertJsonPath('code', $code);
     })->with([
@@ -107,13 +107,13 @@ describe('a body it cannot read', function () {
     ]);
 
     it('takes an empty one', function () {
-        $this->call('GET', '/api/application/users', server: [
+        $this->call('GET', '/api/application/v1/users', server: [
             'CONTENT_TYPE' => 'application/json', 'HTTP_AUTHORIZATION' => "Bearer {$this->token}",
         ])->assertOk();
     });
 
     it('refuses a NUL character', function () {
-        $this->postJson('/api/application/users', ['name' => "Ada\0Lovelace", 'email' => 'ada@example.com'])
+        $this->postJson('/api/application/v1/users', ['name' => "Ada\0Lovelace", 'email' => 'ada@example.com'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('name');
     });
@@ -122,11 +122,11 @@ describe('a body it cannot read', function () {
 it('changes a user by the fields that change', function (string $method) {
     $user = User::factory()->create(['name' => 'Ada', 'email' => 'ada@example.com', 'external_id' => 'whmcs-1']);
 
-    $this->json($method, "/api/application/users/{$user->id}", ['external_id' => 'whmcs-2'])
+    $this->json($method, "/api/application/v1/users/{$user->id}", ['external_id' => 'whmcs-2'])
         ->assertOk()
         ->assertJsonPath('data.name', 'Ada')
         ->assertJsonPath('data.external_id', 'whmcs-2');
-    $this->json($method, "/api/application/users/{$user->id}", ['name' => ''])
+    $this->json($method, "/api/application/v1/users/{$user->id}", ['name' => ''])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('name');
 

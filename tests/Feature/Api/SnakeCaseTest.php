@@ -89,10 +89,10 @@ it('documents nothing in camelCase', function (string $api) {
 it('refuses the old name of a sort or a filter', function () {
     $token = app(CreateApplicationTokenService::class)->handle(User::factory()->create(['is_root_admin' => true]), 'test')->plainTextToken;
 
-    $this->withToken($token)->getJson('/api/application/users?sort=-created_at')->assertOk();
-    $this->withToken($token)->getJson('/api/application/users?sort=-createdAt')
+    $this->withToken($token)->getJson('/api/application/v1/users?sort=-created_at')->assertOk();
+    $this->withToken($token)->getJson('/api/application/v1/users?sort=-createdAt')
         ->assertUnprocessable()->assertJsonPath('code', 'unknown_parameter');
-    $this->withToken($token)->getJson('/api/application/users?filter[externalId]=1')
+    $this->withToken($token)->getJson('/api/application/v1/users?filter[externalId]=1')
         ->assertUnprocessable()->assertJsonPath('code', 'unknown_parameter');
 });
 

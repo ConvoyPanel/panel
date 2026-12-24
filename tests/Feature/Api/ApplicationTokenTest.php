@@ -55,7 +55,7 @@ it('keeps the token working after the creating admin is deleted', function () {
 
     // It still authenticates and reaches the admin surface.
     $this->withHeader('Authorization', "Bearer {$plain}")
-        ->getJson('/api/application/isos')
+        ->getJson('/api/application/v1/isos')
         ->assertOk();
 });
 
@@ -65,7 +65,7 @@ it('forbids an application token from managing tokens', function () {
         ->handle($admin, 'no-self-manage')->plainTextToken;
 
     $this->withHeader('Authorization', "Bearer {$plain}")
-        ->getJson('/api/application/tokens')
+        ->getJson('/api/application/v1/tokens')
         ->assertForbidden();
 });
 
@@ -90,7 +90,7 @@ it('creates a network interface with an application token', function () {
     $node = Node::factory()->create();
 
     $this->withToken(applicationBearer())
-        ->postJson("/api/application/nodes/{$node->id}/network-interfaces", [
+        ->postJson("/api/application/v1/nodes/{$node->id}/network-interfaces", [
             'name' => 'vmbr1',
             'is_vlan_aware' => false,
         ])
@@ -102,7 +102,7 @@ it('deletes a network interface with an application token', function () {
     $interface = NetworkInterface::factory()->for($node)->create();
 
     $this->withToken(applicationBearer())
-        ->deleteJson("/api/application/nodes/{$node->id}/network-interfaces/{$interface->id}")
+        ->deleteJson("/api/application/v1/nodes/{$node->id}/network-interfaces/{$interface->id}")
         ->assertNoContent();
 });
 
@@ -113,13 +113,13 @@ it('attaches and detaches a node with an application token', function () {
     $token = applicationBearer();
 
     $this->withToken($token)
-        ->postJson("/api/application/address-block-groups/{$group->id}/nodes", [
+        ->postJson("/api/application/v1/address-block-groups/{$group->id}/nodes", [
             'network_interface_id' => $interface->id,
         ])
         ->assertNoContent();
 
     $this->withToken($token)
-        ->deleteJson("/api/application/address-block-groups/{$group->id}/nodes/{$node->id}")
+        ->deleteJson("/api/application/v1/address-block-groups/{$group->id}/nodes/{$node->id}")
         ->assertNoContent();
 
     expect($group->networkInterfaces()->exists())->toBeFalse();
@@ -135,11 +135,11 @@ it('detaches a node whose servers use the pool, and they keep their addresses', 
     $token = applicationBearer();
 
     $this->withToken($token)
-        ->getJson("/api/application/address-block-groups/{$group->id}/nodes")
+        ->getJson("/api/application/v1/address-block-groups/{$group->id}/nodes")
         ->assertJsonPath('data.0.pool_servers_count', 1);
 
     $this->withToken($token)
-        ->deleteJson("/api/application/address-block-groups/{$group->id}/nodes/{$node->id}")
+        ->deleteJson("/api/application/v1/address-block-groups/{$group->id}/nodes/{$node->id}")
         ->assertNoContent();
 
     expect($group->networkInterfaces()->exists())->toBeFalse()
@@ -152,17 +152,17 @@ it('deletes an address block and its group with an application token', function 
     $token = applicationBearer();
 
     $this->withToken($token)
-        ->deleteJson("/api/application/address-block-groups/{$group->id}/address-blocks/{$block->id}")
+        ->deleteJson("/api/application/v1/address-block-groups/{$group->id}/address-blocks/{$block->id}")
         ->assertNoContent();
 
     $this->withToken($token)
-        ->deleteJson("/api/application/address-block-groups/{$group->id}")
+        ->deleteJson("/api/application/v1/address-block-groups/{$group->id}")
         ->assertNoContent();
 });
 
 it('creates an admin role with an application token', function () {
     $this->withToken(applicationBearer())
-        ->postJson('/api/application/admin-roles', [
+        ->postJson('/api/application/v1/admin-roles', [
             'name' => 'Provisioning',
             'description' => null,
             'permissions' => [AdminPermission::SERVERS_MANAGE->value],
@@ -175,7 +175,7 @@ it('sends a power command with an application token', function () {
     [, , $server] = createServerModel();
 
     $this->withToken(applicationBearer())
-        ->postJson("/api/application/servers/{$server->uuid}/power", ['command' => 'start'])
+        ->postJson("/api/application/v1/servers/{$server->uuid}/power", ['command' => 'start'])
         ->assertNoContent();
 });
 
@@ -190,7 +190,7 @@ it('keeps an application token out of the client server API', function () {
     Server::query()->whereKey($server->id)->update(['user_id' => $owner->id]);
 
     $this->withToken($token)
-        ->postJson("/api/client/servers/{$server->uuid}/power", ['command' => 'start'])
+        ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'start'])
         ->assertForbidden();
 
     Http::assertNothingSent();
@@ -214,7 +214,7 @@ it('refuses an empty list of abilities instead of giving full access', function 
 
     $this->actingAs($admin)->withSession(confirmedSession());
     $this->postJson('/api/admin/tokens', ['name' => 'x', 'abilities' => []])->assertJsonValidationErrorFor('abilities');
-    $this->postJson('/api/client/account/api-keys', ['name' => 'x', 'abilities' => []])
+    $this->postJson('/api/client/v1/account/api-keys', ['name' => 'x', 'abilities' => []])
         ->assertJsonValidationErrorFor('abilities');
 });
 
@@ -225,7 +225,7 @@ it('refuses a token while its creator is suspended or can\'t manage tokens', fun
     $call = function () use ($token) {
         $this->app['auth']->forgetGuards();
 
-        return $this->withToken($token)->getJson('/api/application/isos');
+        return $this->withToken($token)->getJson('/api/application/v1/isos');
     };
 
     $call()->assertOk();
@@ -256,6 +256,6 @@ it('keeps a deleted admin\'s tokens only if they still worked', function () {
 it('turns an application token away from the client API', function () {
     $token = app(CreateApplicationTokenService::class)->handle(null, 'ci')->plainTextToken;
 
-    $this->withToken($token)->getJson('/api/client/user')->assertForbidden();
-    $this->withToken($token)->getJson('/api/client/servers')->assertForbidden();
+    $this->withToken($token)->getJson('/api/client/v1/user')->assertForbidden();
+    $this->withToken($token)->getJson('/api/client/v1/servers')->assertForbidden();
 });

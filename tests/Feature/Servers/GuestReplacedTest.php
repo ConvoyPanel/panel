@@ -64,11 +64,11 @@ it('refuses to act on another guest and flags the server', function (Closure $ac
         ->and($this->server->deployments()->count())->toBe(0);
 })->with([
     'power' => [fn () => $this->actingAs($this->user)
-        ->postJson("/api/client/servers/{$this->server->uuid}/power", ['command' => 'kill'])],
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/power", ['command' => 'kill'])],
     'console' => [fn () => $this->actingAs($this->user)
-        ->postJson("/api/client/servers/{$this->server->uuid}/create-console-session", ['type' => 'novnc'])],
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/create-console-session", ['type' => 'novnc'])],
     'rebuild' => [fn () => $this->actingAs($this->user)->withSession(confirmedSession())
-        ->postJson("/api/client/servers/{$this->server->uuid}/settings/reinstall", [
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall", [
             'image_uuid' => installableImage()->uuid,
             'account_password' => 'Correct-Horse-9!',
             'should_start_on_completion' => true,
@@ -77,7 +77,7 @@ it('refuses to act on another guest and flags the server', function (Closure $ac
         $backup = Backup::factory()->create(['server_id' => $this->server->id, 'storage_id' => $this->server->storage_id]);
 
         return $this->actingAs($this->user)
-            ->postJson("/api/client/servers/{$this->server->uuid}/backups/{$backup->uuid}/restore");
+            ->postJson("/api/client/v1/servers/{$this->server->uuid}/backups/{$backup->uuid}/restore");
     }],
 ]);
 
@@ -177,12 +177,12 @@ it('refuses a start, a restart and a rebuild without quorum, before it stops any
     Bus::fake([DeleteVmJob::class]);
 
     $power = fn (string $command) => $this->actingAs($this->user)
-        ->postJson("/api/client/servers/{$this->server->uuid}/power", ['command' => $command]);
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/power", ['command' => $command]);
 
     $power('start')->assertConflict()->assertJsonPath('code', 'node_without_quorum');
     $power('restart')->assertConflict()->assertJsonPath('code', 'node_without_quorum');
     $this->actingAs($this->user)->withSession(confirmedSession())
-        ->postJson("/api/client/servers/{$this->server->uuid}/settings/reinstall", [
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall", [
             'image_uuid' => installableImage()->uuid,
             'account_password' => 'Correct-Horse-9!',
             'should_start_on_completion' => true,

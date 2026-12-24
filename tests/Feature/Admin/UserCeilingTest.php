@@ -91,7 +91,7 @@ function writesOn(User $target, string $prefix = 'api/admin'): array
 
 it('puts the ceiling on every write route under an account', function () {
     $missing = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn (RoutingRoute $route) => Str::is(['api/admin/users/{user}*', 'api/application/users/{user}*'], $route->uri()))
+        ->filter(fn (RoutingRoute $route) => Str::is(['api/admin/users/{user}*', 'api/application/v1/users/{user}*'], $route->uri()))
         ->reject(fn (RoutingRoute $route) => $route->methods() === ['GET', 'HEAD'])
         ->reject(fn (RoutingRoute $route) => in_array('can:administer,user', $route->gatherMiddleware(), true))
         ->map(fn (RoutingRoute $route) => implode('|', $route->methods()).' '.$route->uri())
@@ -400,7 +400,7 @@ function everyScopedAbility(): array
 describe('an API token', function () {
     it('can\'t make a Superadmin without full access, however it is asked', function (array $payload) {
         $this->withToken(ceilingToken(['users:write']))
-            ->postJson('/api/application/users', [
+            ->postJson('/api/application/v1/users', [
                 'name' => 'Escalated',
                 'email' => 'escalated@example.test',
                 'password' => 'meandering copper thistle vault',
@@ -412,7 +412,7 @@ describe('an API token', function () {
         $customer = User::factory()->create();
 
         $this->withToken(ceilingToken(everyScopedAbility()))
-            ->patchJson("/api/application/users/{$customer->id}", [
+            ->patchJson("/api/application/v1/users/{$customer->id}", [
                 'name' => $customer->name,
                 'email' => $customer->email,
                 ...$payload,
@@ -432,7 +432,7 @@ describe('an API token', function () {
         $customer = User::factory()->create();
 
         $this->withToken(ceilingToken(['users:write']))
-            ->patchJson("/api/application/users/{$customer->id}", [
+            ->patchJson("/api/application/v1/users/{$customer->id}", [
                 'name' => $customer->name,
                 'email' => $customer->email,
                 'admin_role_id' => $billing->id,
@@ -455,7 +455,7 @@ describe('an API token', function () {
             $customer = User::factory()->create();
 
             $this->withToken($token)
-                ->patchJson("/api/application/users/{$customer->id}", [
+                ->patchJson("/api/application/v1/users/{$customer->id}", [
                     'name' => $customer->name,
                     'email' => $customer->email,
                     'admin_role_id' => $roleId,
@@ -469,7 +469,7 @@ describe('an API token', function () {
         $password = $root->password;
         $token = ceilingToken(everyScopedAbility());
 
-        foreach (writesOn($root, 'api/application') as [$method, $uri]) {
+        foreach (writesOn($root, 'api/application/v1') as [$method, $uri]) {
             $this->withToken($token)
                 ->json($method, $uri, [
                     'name' => $root->name,
@@ -500,7 +500,7 @@ describe('an API token', function () {
         $customer = User::factory()->create();
 
         $this->withToken($token)
-            ->patchJson("/api/application/users/{$customer->id}", [
+            ->patchJson("/api/application/v1/users/{$customer->id}", [
                 'name' => $customer->name,
                 'email' => $customer->email,
                 'admin_role_id' => $narrow->admin_role_id,
@@ -508,7 +508,7 @@ describe('an API token', function () {
             ->assertOk();
 
         $this->withToken($token)
-            ->postJson('/api/application/users', [
+            ->postJson('/api/application/v1/users', [
                 'name' => 'Colleague',
                 'email' => 'colleague@example.test',
                 'password' => 'meandering copper thistle vault',
@@ -517,15 +517,15 @@ describe('an API token', function () {
             ->assertSuccessful();
 
         $this->withToken($token)
-            ->patchJson("/api/application/users/{$narrow->id}", [
+            ->patchJson("/api/application/v1/users/{$narrow->id}", [
                 'name' => $narrow->name,
                 'email' => $narrow->email,
                 'password' => 'meandering copper thistle vault',
             ])
             ->assertOk();
-        $this->withToken($token)->postJson("/api/application/users/{$narrow->id}/invite")->assertOk();
-        $this->withToken($token)->postJson("/api/application/users/{$narrow->id}/generate-sso-token")->assertSuccessful();
-        $this->withToken($token)->postJson("/api/application/users/{$narrow->id}/suspend")->assertOk();
+        $this->withToken($token)->postJson("/api/application/v1/users/{$narrow->id}/invite")->assertOk();
+        $this->withToken($token)->postJson("/api/application/v1/users/{$narrow->id}/generate-sso-token")->assertSuccessful();
+        $this->withToken($token)->postJson("/api/application/v1/users/{$narrow->id}/suspend")->assertOk();
 
         expect($customer->fresh()->admin_role_id)->toBe($narrow->admin_role_id)
             ->and(User::query()->where('email', 'colleague@example.test')->sole()->admin_role_id)->toBe($narrow->admin_role_id)
@@ -538,7 +538,7 @@ describe('an API token', function () {
         $token = ceilingToken(['users:write', 'admin-roles:read']);
 
         $this->withToken($token)
-            ->patchJson("/api/application/users/{$network->id}", [
+            ->patchJson("/api/application/v1/users/{$network->id}", [
                 'name' => $network->name,
                 'email' => $network->email,
                 'password' => 'meandering copper thistle vault',
@@ -546,8 +546,8 @@ describe('an API token', function () {
             ->assertForbidden()
             ->assertJsonPath('message', "This account's role has permissions this token doesn't, so it can't manage it.");
 
-        $this->withToken($token)->postJson("/api/application/users/{$network->id}/generate-sso-token")->assertForbidden();
-        $this->withToken($token)->deleteJson("/api/application/users/{$network->id}")->assertForbidden();
+        $this->withToken($token)->postJson("/api/application/v1/users/{$network->id}/generate-sso-token")->assertForbidden();
+        $this->withToken($token)->deleteJson("/api/application/v1/users/{$network->id}")->assertForbidden();
 
         expect(Hash::check('password', $network->fresh()->password))->toBeTrue();
     });
@@ -558,7 +558,7 @@ describe('an API token', function () {
         $token = ceilingToken(['users:write', 'admin-roles:write']);
 
         $this->withToken($token)
-            ->postJson('/api/application/admin-roles', [
+            ->postJson('/api/application/v1/admin-roles', [
                 'name' => 'Everything',
                 'description' => null,
                 'permissions' => AdminPermission::values(),
@@ -567,7 +567,7 @@ describe('an API token', function () {
             ->assertJsonPath('message', 'Only a token with full access can author roles.');
 
         $this->withToken($token)
-            ->putJson("/api/application/admin-roles/{$role->uuid}", [
+            ->putJson("/api/application/v1/admin-roles/{$role->uuid}", [
                 'name' => $role->name,
                 'description' => null,
                 'permissions' => AdminPermission::values(),
@@ -581,7 +581,7 @@ describe('an API token', function () {
         $token = admin()->createToken('integration', ApiKeyType::APPLICATION, ['users:write'])->plainTextToken;
 
         $this->withToken($token)
-            ->postJson('/api/application/users', [
+            ->postJson('/api/application/v1/users', [
                 'name' => 'Escalated',
                 'email' => 'escalated@example.test',
                 'is_root_admin' => true,
@@ -596,30 +596,30 @@ describe('an API token', function () {
         $token = ceilingToken(['*']);
 
         $this->withToken($token)
-            ->postJson('/api/application/users', [
+            ->postJson('/api/application/v1/users', [
                 'name' => 'Another root',
                 'email' => 'another-root@example.test',
                 'is_root_admin' => true,
             ])
             ->assertSuccessful();
         $this->withToken($token)
-            ->patchJson("/api/application/users/{$customer->id}", [
+            ->patchJson("/api/application/v1/users/{$customer->id}", [
                 'name' => $customer->name,
                 'email' => $customer->email,
                 'admin_role_id' => AdminRole::superadmin()->id,
             ])
             ->assertOk();
         $this->withToken($token)
-            ->patchJson("/api/application/users/{$root->id}", [
+            ->patchJson("/api/application/v1/users/{$root->id}", [
                 'name' => $root->name,
                 'email' => $root->email,
                 'password' => 'meandering copper thistle vault',
             ])
             ->assertOk();
-        $this->withToken($token)->deleteJson("/api/application/users/{$root->id}/two-factor")->assertNoContent();
-        $this->withToken($token)->postJson("/api/application/users/{$root->id}/invite")->assertOk();
-        $this->withToken($token)->postJson("/api/application/users/{$root->id}/generate-sso-token")->assertSuccessful();
-        $this->withToken($token)->postJson("/api/application/users/{$root->id}/suspend")->assertOk();
+        $this->withToken($token)->deleteJson("/api/application/v1/users/{$root->id}/two-factor")->assertNoContent();
+        $this->withToken($token)->postJson("/api/application/v1/users/{$root->id}/invite")->assertOk();
+        $this->withToken($token)->postJson("/api/application/v1/users/{$root->id}/generate-sso-token")->assertSuccessful();
+        $this->withToken($token)->postJson("/api/application/v1/users/{$root->id}/suspend")->assertOk();
 
         expect(User::query()->where('email', 'another-root@example.test')->sole()->is_root_admin)->toBeTrue()
             ->and($customer->fresh()->is_root_admin)->toBeTrue()

@@ -11,7 +11,7 @@ it('adds a key to the keychain', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/ssh-keys', [
+        ->postJson('/api/client/v1/account/ssh-keys', [
             'name' => 'laptop',
             'public_key' => VALID_KEY,
         ])
@@ -26,7 +26,7 @@ it('rejects a malformed public key', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/ssh-keys', [
+        ->postJson('/api/client/v1/account/ssh-keys', [
             'name' => 'bad',
             'public_key' => 'ssh-ed25519 not-base64!!!',
         ])
@@ -41,7 +41,7 @@ it('rejects a key whose embedded algorithm is mismatched', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/ssh-keys', [
+        ->postJson('/api/client/v1/account/ssh-keys', [
             'name' => 'spoofed',
             'public_key' => "ssh-rsa {$body}",
         ])
@@ -55,7 +55,7 @@ it('lists only the current user\'s keys', function () {
     $other->sshKeys()->create(['name' => 'theirs', 'public_key' => VALID_KEY]);
 
     $this->actingAs($user)
-        ->getJson('/api/client/account/ssh-keys')
+        ->getJson('/api/client/v1/account/ssh-keys')
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.name', 'mine');
@@ -68,7 +68,7 @@ it('only lets a user delete their own key', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->deleteJson("/api/client/account/ssh-keys/{$victim->id}")
+        ->deleteJson("/api/client/v1/account/ssh-keys/{$victim->id}")
         ->assertNotFound();
 
     expect(SSHKey::query()->whereKey($victim->id)->exists())->toBeTrue();
@@ -80,7 +80,7 @@ it('deletes the user\'s own key', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->deleteJson("/api/client/account/ssh-keys/{$key->id}")
+        ->deleteJson("/api/client/v1/account/ssh-keys/{$key->id}")
         ->assertNoContent();
 
     expect(SSHKey::query()->whereKey($key->id)->exists())->toBeFalse();
@@ -94,7 +94,7 @@ it('refuses to add a key without a confirmed identity', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->postJson('/api/client/account/ssh-keys', [
+        ->postJson('/api/client/v1/account/ssh-keys', [
             'name' => 'unconfirmed',
             'public_key' => VALID_KEY,
         ])
@@ -109,7 +109,7 @@ it('adds a 4096-bit RSA key and refuses a second line', function () {
     $rsa = 'ssh-rsa '.base64_encode($field('ssh-rsa').$field("\1\0\1").$field("\0".str_repeat("\xc5", 512))).' user@example';
     $add = fn (string $key) => $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/ssh-keys', ['name' => 'laptop', 'public_key' => $key]);
+        ->postJson('/api/client/v1/account/ssh-keys', ['name' => 'laptop', 'public_key' => $key]);
 
     expect(strlen($rsa))->toBeGreaterThan(700);
     $add($rsa."\n")->assertSuccessful();

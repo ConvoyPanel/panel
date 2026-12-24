@@ -59,7 +59,7 @@ const answers: [RegExp, unknown][] = [
 /** Opens a server page with every answer held back, each a little longer. */
 const openSlowly = async (page: Page, path: string) => {
     const { data } = await readJson(
-        await page.request.get('/api/client/servers')
+        await page.request.get('/api/client/v1/servers')
     )
     const server = data.find(
         (item: { name: string }) => item.name === LIMITS_SERVER
@@ -92,7 +92,7 @@ const openSlowly = async (page: Page, path: string) => {
     })
 
     let held = 300
-    await page.route(/\/api\/client\/servers\/[^/]+\/.+/, async route => {
+    await page.route(/\/api\/client\/v1\/servers\/[^/]+\/.+/, async route => {
         const path = new URL(route.request().url()).pathname
         const answer = answers.find(([url]) => url.test(path))
         held += 60
@@ -103,7 +103,7 @@ const openSlowly = async (page: Page, path: string) => {
     })
 
     // The server's node has no backup storage, which has a page of its own.
-    await page.route(`**/api/client/servers/${server.uuid}`, async route => {
+    await page.route(`**/api/client/v1/servers/${server.uuid}`, async route => {
         const response = await route.fetch()
         const { data } = await readJson(response)
 
@@ -164,7 +164,7 @@ test('another range keeps the old graphs until it has its own', async ({
     page,
 }) => {
     const { data } = await readJson(
-        await page.request.get('/api/client/servers')
+        await page.request.get('/api/client/v1/servers')
     )
     const { uuid } = data.find(
         (item: { name: string }) => item.name === LIMITS_SERVER
@@ -173,7 +173,7 @@ test('another range keeps the old graphs until it has its own', async ({
     let answer = () => {}
     const asked = new Promise<void>(resolve => (answer = resolve))
     await page.route(
-        `**/api/client/servers/${uuid}/statistics?*`,
+        `**/api/client/v1/servers/${uuid}/statistics?*`,
         async route => {
             const isDay = route.request().url().includes('from=day')
             if (isDay) await asked

@@ -28,14 +28,14 @@ describe('expiry', function () {
         $user = User::factory()->create();
 
         $this->actingAs($user)->withSession(confirmedSession())
-            ->postJson('/api/client/account/api-keys', ['name' => 'cli', 'expires_at' => now()->subDay()->toIso8601String()])
+            ->postJson('/api/client/v1/account/api-keys', ['name' => 'cli', 'expires_at' => now()->subDay()->toIso8601String()])
             ->assertJsonValidationErrorFor('expires_at');
     });
 
     it('stops authenticating an expired token', function () {
         $user = User::factory()->create();
         $plain = $this->actingAs($user)->withSession(confirmedSession())
-            ->postJson('/api/client/account/api-keys', ['name' => 'cli', 'expires_at' => now()->addHour()->toIso8601String()])
+            ->postJson('/api/client/v1/account/api-keys', ['name' => 'cli', 'expires_at' => now()->addHour()->toIso8601String()])
             ->assertSuccessful()
             ->json('data.plain_text_token');
 
@@ -43,7 +43,7 @@ describe('expiry', function () {
         $this->flushSession();
         $this->travel(2)->hours();
 
-        $this->withToken($plain)->getJson('/api/client/servers')->assertUnauthorized();
+        $this->withToken($plain)->getJson('/api/client/v1/servers')->assertUnauthorized();
     });
 });
 
@@ -78,7 +78,7 @@ describe('the tokens:create command', function () {
         Artisan::call('tokens:create', ['--name' => 'bootstrap', '--plain' => true]);
 
         $this->withToken(trim(Artisan::output()))
-            ->getJson('/api/application/isos')
+            ->getJson('/api/application/v1/isos')
             ->assertOk();
     });
 
@@ -98,7 +98,7 @@ describe('personal tokens on the client api', function () {
         $token = $user->createToken('cli', ApiKeyType::ACCOUNT, ['servers:read'])->plainTextToken;
 
         $this->withToken($token)
-            ->getJson('/api/client/user')
+            ->getJson('/api/client/v1/user')
             ->assertOk()
             ->assertJsonPath('data.id', $user->id);
     });
@@ -107,7 +107,7 @@ describe('personal tokens on the client api', function () {
         $user = User::factory()->create();
         $token = $user->createToken('cli', ApiKeyType::ACCOUNT, ['servers:read'])->plainTextToken;
 
-        $response = $this->withToken($token)->getJson('/api/client/servers')->assertOk();
+        $response = $this->withToken($token)->getJson('/api/client/v1/servers')->assertOk();
 
         $names = collect($response->headers->getCookies())->map->getName()->all();
         expect($names)->not->toContain(config('session.cookie'))
@@ -117,7 +117,7 @@ describe('personal tokens on the client api', function () {
     it('still sets them for the panel session', function () {
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->getJson('/api/client/servers')->assertOk();
+        $response = $this->actingAs($user)->getJson('/api/client/v1/servers')->assertOk();
 
         expect(collect($response->headers->getCookies())->map->getName()->all())
             ->toContain(config('session.cookie'));

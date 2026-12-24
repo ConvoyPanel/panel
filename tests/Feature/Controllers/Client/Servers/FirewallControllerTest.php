@@ -78,7 +78,7 @@ function testListFirewallRules(
         }
 
         $response = $this->actingAs($user)->getJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules",
         );
 
         if ($useSecondUser && ! $secondUserIsAdmin) {
@@ -113,7 +113,7 @@ function testCreateFirewallRule(
         }
 
         $response = $this->actingAs($user)->postJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules",
             [
                 'direction' => 'in',
                 'action' => 'ACCEPT',
@@ -172,7 +172,7 @@ function testDeleteFirewallRule(
         }
 
         $response = $this->actingAs($user)->deleteJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules/1",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules/1",
         );
 
         if ($useSecondUser && ! $secondUserIsAdmin) {
@@ -212,7 +212,7 @@ describe('rules', function () {
 
         // Rule 0 has a comment and a source; this update keeps neither.
         $response = $this->actingAs($user)->putJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules/0",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules/0",
             [
                 'direction' => 'in',
                 'action' => 'ACCEPT',
@@ -242,7 +242,7 @@ describe('rules', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->putJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules/1/move",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules/1/move",
             ['position' => 0],
         )->assertNoContent();
 
@@ -265,7 +265,7 @@ describe('rules', function () {
         // Rule 0 to the bottom of a two-rule set: the user means index 1, but
         // `moveto` is read against the list before the rule is lifted out.
         $this->actingAs($user)->putJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules/0/move",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules/0/move",
             ['position' => 1],
         )->assertNoContent();
 
@@ -280,7 +280,7 @@ describe('rules', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->deleteJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules/99",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules/99",
         )->assertNotFound();
     });
 
@@ -290,7 +290,7 @@ describe('rules', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->postJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules",
             [
                 'direction' => 'in',
                 'action' => 'ACCEPT',
@@ -307,7 +307,7 @@ describe('rules', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->postJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules",
             [
                 'direction' => 'in',
                 'action' => 'ACCEPT',
@@ -329,7 +329,7 @@ describe('options', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->getJson(
-            "/api/client/servers/{$server->uuid}/firewall/options",
+            "/api/client/v1/servers/{$server->uuid}/firewall/options",
         )
             ->assertOk()
             // Absent is Proxmox's default for a guest: DROP inbound, ACCEPT outbound.
@@ -344,14 +344,14 @@ describe('options', function () {
 
         [$user, $_, $server] = createServerModel();
 
-        $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/firewall/options")
+        $this->actingAs($user)->getJson("/api/client/v1/servers/{$server->uuid}/firewall/options")
             ->assertOk()
             ->assertJsonPath('data.is_enforced', null);
 
         $cluster = Cluster::factory()->standalone()->create(['firewall_enforced' => false]);
         $server->node->forceFill(['cluster_id' => $cluster->id])->save();
 
-        $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/firewall/options")
+        $this->actingAs($user)->getJson("/api/client/v1/servers/{$server->uuid}/firewall/options")
             ->assertJsonPath('data.is_enforced', false);
     });
 
@@ -361,7 +361,7 @@ describe('options', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->putJson(
-            "/api/client/servers/{$server->uuid}/firewall/options",
+            "/api/client/v1/servers/{$server->uuid}/firewall/options",
             [
                 'inbound_policy' => 'DROP',
                 'outbound_policy' => 'ACCEPT',
@@ -398,7 +398,7 @@ describe('the activity of options', function () {
         [$user, $_, $server] = createServerModel();
 
         $test->actingAs($user)->putJson(
-            "/api/client/servers/{$server->uuid}/firewall/options",
+            "/api/client/v1/servers/{$server->uuid}/firewall/options",
             [
                 'inbound_policy' => 'DROP',
                 'outbound_policy' => 'ACCEPT',
@@ -432,7 +432,7 @@ describe('rule concurrency', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->deleteJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules/0",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules/0",
             ['digest' => 'ruleset-v1'],
         )->assertNoContent();
 
@@ -456,7 +456,7 @@ describe('rule concurrency', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->deleteJson(
-            "/api/client/servers/{$server->uuid}/firewall/rules/0",
+            "/api/client/v1/servers/{$server->uuid}/firewall/rules/0",
             ['digest' => 'ruleset-v1'],
         )->assertStatus(409);
     });
@@ -469,7 +469,7 @@ describe('options concurrency', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->putJson(
-            "/api/client/servers/{$server->uuid}/firewall/options",
+            "/api/client/v1/servers/{$server->uuid}/firewall/options",
             [
                 'inbound_policy' => 'DROP',
                 'outbound_policy' => 'ACCEPT',
@@ -497,7 +497,7 @@ describe('options concurrency', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->putJson(
-            "/api/client/servers/{$server->uuid}/firewall/options",
+            "/api/client/v1/servers/{$server->uuid}/firewall/options",
             [
                 'inbound_policy' => 'DROP',
                 'outbound_policy' => 'ACCEPT',
@@ -523,7 +523,7 @@ describe('log', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->getJson(
-            "/api/client/servers/{$server->uuid}/firewall/log",
+            "/api/client/v1/servers/{$server->uuid}/firewall/log",
         )
             ->assertOk()
             ->assertJsonCount(0, 'data');
@@ -543,7 +543,7 @@ describe('log', function () {
         [$user, $_, $server] = createServerModel();
 
         $raw = fn (int $start, int $limit) => $this->actingAs($user)->getJson(
-            "/api/client/servers/{$server->uuid}/firewall/log?start={$start}&limit={$limit}",
+            "/api/client/v1/servers/{$server->uuid}/firewall/log?start={$start}&limit={$limit}",
         )->assertOk()->json('data.*.raw');
 
         expect($raw(0, 3))->toBe(['line 7', 'line 6', 'line 5'])
@@ -559,7 +559,7 @@ describe('log', function () {
         [$user, $_, $server] = createServerModel();
 
         $this->actingAs($user)->getJson(
-            "/api/client/servers/{$server->uuid}/firewall/log",
+            "/api/client/v1/servers/{$server->uuid}/firewall/log",
         )
             ->assertOk()
             ->assertJsonPath('data.0.action', 'DROP')

@@ -101,13 +101,13 @@ it('lists every code in the API reference', function () {
 });
 
 it('gives an error without a code of its own the one of its status', function () {
-    Route::get('/api/client/__gone', fn () => abort(404));
-    Route::get('/api/client/__broken', fn () => throw new LogicException('secret'));
+    Route::get('/api/client/v1/__gone', fn () => abort(404));
+    Route::get('/api/client/v1/__broken', fn () => throw new LogicException('secret'));
     config(['app.debug' => false]);
 
-    getJson('/api/client/__gone')->assertNotFound()->assertJsonPath('code', 'not_found');
-    getJson('/api/client/__broken')->assertStatus(500)->assertExactJson(['message' => 'Server Error', 'code' => 'server_error']);
-    getJson('/api/client/servers')->assertUnauthorized()->assertExactJson(['message' => 'Unauthenticated.', 'code' => 'unauthenticated']);
+    getJson('/api/client/v1/__gone')->assertNotFound()->assertJsonPath('code', 'not_found');
+    getJson('/api/client/v1/__broken')->assertStatus(500)->assertExactJson(['message' => 'Server Error', 'code' => 'server_error']);
+    getJson('/api/client/v1/servers')->assertUnauthorized()->assertExactJson(['message' => 'Unauthenticated.', 'code' => 'unauthenticated']);
 });
 
 it('answers with the status, the message and the code', function () {

@@ -109,7 +109,7 @@ describe('one server', function () {
             ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_UPDATED)->exists())->toBeFalse();
 
         $this->actingAs($this->owner)
-            ->getJson("/api/client/servers/{$this->server->uuid}/audit-logs")
+            ->getJson("/api/client/v1/servers/{$this->server->uuid}/audit-logs")
             ->assertOk()
             ->assertJsonCount(0, 'data');
     });
@@ -118,12 +118,12 @@ describe('one server', function () {
         $this->server->update(['tags' => ['nomail']]);
 
         $this->actingAs($this->owner)
-            ->getJson("/api/client/servers/{$this->server->uuid}")
+            ->getJson("/api/client/v1/servers/{$this->server->uuid}")
             ->assertOk()
             ->assertJsonPath('data.tags', null)
             ->assertDontSee('nomail');
 
-        $this->actingAs($this->owner)->getJson('/api/client/servers')->assertOk()->assertDontSee('nomail');
+        $this->actingAs($this->owner)->getJson('/api/client/v1/servers')->assertOk()->assertDontSee('nomail');
     });
 });
 

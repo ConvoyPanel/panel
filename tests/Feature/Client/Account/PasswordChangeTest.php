@@ -33,7 +33,7 @@ function changePassword(User $user, array $overrides = []): TestResponse
     // check *errored* rather than because it succeeded.
     Http::fake(['https://api.pwnedpasswords.com/*' => Http::response('', 200)]);
 
-    return test()->actingAs($user)->putJson('/api/client/account/password', array_merge([
+    return test()->actingAs($user)->putJson('/api/client/v1/account/password', array_merge([
         'current_password' => 'Password123!',
         'password' => NEW_PASSPHRASE,
         'password_confirmation' => NEW_PASSPHRASE,
@@ -157,7 +157,7 @@ it('keeps the tab signed in on its next page load', function () {
         ->assertSuccessful();
     $this->get('/')->assertOk();
 
-    $this->putJson('/api/client/account/password', [
+    $this->putJson('/api/client/v1/account/password', [
         'current_password' => 'Password123!',
         'password' => NEW_PASSPHRASE,
         'password_confirmation' => NEW_PASSPHRASE,
@@ -165,7 +165,7 @@ it('keeps the tab signed in on its next page load', function () {
 
     $this->app['auth']->forgetGuards();
     $this->get('/')->assertOk();
-    $this->getJson('/api/client/user')->assertOk();
+    $this->getJson('/api/client/v1/user')->assertOk();
 });
 
 it('sends a page load whose password changed elsewhere to the sign-in page', function () {

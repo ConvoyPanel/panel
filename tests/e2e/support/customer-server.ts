@@ -9,7 +9,7 @@ export const customerServer = async (
 ): Promise<{ uuid: string; uuidShort: string; name: string }> => {
     const servers = await getData<
         { uuid: string; uuidShort: string; name: string }[]
-    >(page, '/api/client/servers')
+    >(page, '/api/client/v1/servers')
     const server = servers.find(item => item.name === LIMITS_SERVER)
     if (!server) throw new Error(`No ${LIMITS_SERVER}; did the seeder run?`)
 
@@ -30,7 +30,7 @@ interface State {
 
 /** Its node isn't a real one, so its live state is answered here. */
 export const mockState = async (page: Page, state: () => State) => {
-    await page.route('**/api/client/servers/*/state', route =>
+    await page.route('**/api/client/v1/servers/*/state', route =>
         route.fulfill({
             json: {
                 data: {
@@ -57,7 +57,7 @@ export const patchServer = async (
     page: Page,
     patch: () => Record<string, unknown>
 ) => {
-    await page.route(/\/api\/client\/servers\/[\w-]+$/, async route => {
+    await page.route(/\/api\/client\/v1\/servers\/[\w-]+$/, async route => {
         const response = await route.fetch()
         const { data } = await readJson(response)
         const { limits, ...rest } = patch()

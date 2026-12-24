@@ -135,7 +135,7 @@ it('accepts the next command once the one before has ended, without the state be
 
     $send('kill')->assertNoContent();
     expect(app(ServerPowerLockService::class)->pending($server)->command)->toBe(PowerCommand::KILL);
-})->with(['/api/admin/servers/%s/power', '/api/client/servers/%s/power']);
+})->with(['/api/admin/servers/%s/power', '/api/client/v1/servers/%s/power']);
 
 it('marks the entry of a failed action that the next command found to have ended', function () {
     fakeProxmoxTaskFailing("command 'qm shutdown 100' failed: got timeout", 'stopped');
@@ -327,7 +327,7 @@ it('keeps a restart pending until the guest runs again', function (string $url) 
     $guest = ['status' => 'running', 'uptime' => 1];
     $state()->assertJsonPath('data.pending_power_action', null)
         ->assertJsonPath('data.last_power_action.ok', true);
-})->with(['/api/admin/servers/%s', '/api/client/servers/%s']);
+})->with(['/api/admin/servers/%s', '/api/client/v1/servers/%s']);
 
 it('stops waiting for a guest that does not come back from a restart', function () {
     fakeProxmoxTask(fn () => ['status' => 'stopped', 'uptime' => 0], 'stopped');

@@ -113,7 +113,7 @@ it('closes a server\'s consoles when it is suspended or changes hands', function
 it('closes a subuser\'s consoles on that server when they lose the console or the server', function () {
     $user = subuser($this->server, [ServerPermission::CONSOLE_SESSION, ServerPermission::BACKUP_READ]);
     $subuser = $this->server->subusers()->sole();
-    $url = "/api/client/servers/{$this->server->uuid}/subusers/{$subuser->getRouteKey()}";
+    $url = "/api/client/v1/servers/{$this->server->uuid}/subusers/{$subuser->getRouteKey()}";
     $selector = [$this->node->id, ['subject' => $user->uuid, 'vm_id' => $this->server->vmid]];
 
     $this->actingAs($this->owner)

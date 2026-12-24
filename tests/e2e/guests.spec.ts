@@ -61,12 +61,12 @@ test('turning guest accounts off signs a signed-in guest out', async ({
 
     const guest = await guestSession(browser)
     await signIn(guest, 'guest')
-    expect((await api(guest).get('/api/client/user')).status()).toBe(200)
+    expect((await api(guest).get('/api/client/v1/user')).status()).toBe(200)
 
     await setGuestAccounts(page, false)
 
     // The session cookie is still there; every request it makes is refused.
-    const refused = await api(guest).get('/api/client/user')
+    const refused = await api(guest).get('/api/client/v1/user')
     expect(refused.status()).toBe(403)
     expect((await readJson(refused)).message).toBe(LOCKED_OUT)
 
@@ -84,6 +84,6 @@ test('a standard account is unaffected by the switch', async ({
         storageState: storageState('user'),
     })
     const userPage = await user.newPage()
-    expect((await api(userPage).get('/api/client/user')).status()).toBe(200)
+    expect((await api(userPage).get('/api/client/v1/user')).status()).toBe(200)
     await user.close()
 })

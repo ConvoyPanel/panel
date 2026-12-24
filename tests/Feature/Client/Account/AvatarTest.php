@@ -27,7 +27,7 @@ it('stores an uploaded picture and points the account at it', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->post('/api/client/account/avatar', ['avatar' => avatarUpload()])
+        ->post('/api/client/v1/account/avatar', ['avatar' => avatarUpload()])
         ->assertSuccessful()
         ->assertJsonPath('data.id', $user->id);
 
@@ -43,7 +43,7 @@ it('downscales a large picture to a square within the size cap', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->post('/api/client/account/avatar', ['avatar' => avatarUpload(2400, 1600)])
+        ->post('/api/client/v1/account/avatar', ['avatar' => avatarUpload(2400, 1600)])
         ->assertSuccessful();
 
     [$width, $height] = getimagesizefromstring(storedAvatar($user));
@@ -56,7 +56,7 @@ it('re-encodes to webp whatever format it was given', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->post('/api/client/account/avatar', ['avatar' => avatarUpload(600, 600, 'me.png')])
+        ->post('/api/client/v1/account/avatar', ['avatar' => avatarUpload(600, 600, 'me.png')])
         ->assertSuccessful();
 
     expect(getimagesizefromstring(storedAvatar($user))[2])->toBe(IMAGETYPE_WEBP);
@@ -66,7 +66,7 @@ it('leaves a picture smaller than the cap at its own size', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->post('/api/client/account/avatar', ['avatar' => avatarUpload(200, 300)])
+        ->post('/api/client/v1/account/avatar', ['avatar' => avatarUpload(200, 300)])
         ->assertSuccessful();
 
     expect(getimagesizefromstring(storedAvatar($user))[0])->toBe(200);
@@ -76,10 +76,10 @@ it('deletes the previous file when the picture is replaced', function () {
     $user = User::factory()->create();
     $disk = Filesystem::disk(config('convoy.avatars.disk'));
 
-    $this->actingAs($user)->post('/api/client/account/avatar', ['avatar' => avatarUpload(400, 400)]);
+    $this->actingAs($user)->post('/api/client/v1/account/avatar', ['avatar' => avatarUpload(400, 400)]);
     $first = $user->refresh()->avatar_path;
 
-    $this->actingAs($user)->post('/api/client/account/avatar', ['avatar' => avatarUpload(600, 600)]);
+    $this->actingAs($user)->post('/api/client/v1/account/avatar', ['avatar' => avatarUpload(600, 600)]);
     $second = $user->refresh()->avatar_path;
 
     expect($second)->not->toBe($first);
@@ -91,11 +91,11 @@ it('removes the picture and its file', function () {
     $user = User::factory()->create();
     $disk = Filesystem::disk(config('convoy.avatars.disk'));
 
-    $this->actingAs($user)->post('/api/client/account/avatar', ['avatar' => avatarUpload()]);
+    $this->actingAs($user)->post('/api/client/v1/account/avatar', ['avatar' => avatarUpload()]);
     $path = $user->refresh()->avatar_path;
 
     $this->actingAs($user)
-        ->deleteJson('/api/client/account/avatar')
+        ->deleteJson('/api/client/v1/account/avatar')
         ->assertSuccessful()
         ->assertJsonPath('data.avatar_url', null);
 
@@ -107,7 +107,7 @@ it('refuses a file that is not an image', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->postJson('/api/client/account/avatar', [
+        ->postJson('/api/client/v1/account/avatar', [
             'avatar' => UploadedFile::fake()->create('notes.pdf', 20, 'application/pdf'),
         ])
         ->assertJsonValidationErrors('avatar');
@@ -117,7 +117,7 @@ it('serves a stored picture to a signed-in browser and nobody else', function ()
     $user = User::factory()->create();
 
     $response = $this->actingAs($user)
-        ->post('/api/client/account/avatar', ['avatar' => avatarUpload(300, 300)]);
+        ->post('/api/client/v1/account/avatar', ['avatar' => avatarUpload(300, 300)]);
 
     // The URL the account actually hands the frontend, not one rebuilt here:
     // an accessor that prefixed the path twice still passed a test that did.
@@ -169,7 +169,7 @@ it('cuts the square the user framed rather than the middle', function () {
 
     // The blue half: 400px square starting at x=400 on an 800x400 source.
     $this->actingAs($user)
-        ->post('/api/client/account/avatar', [
+        ->post('/api/client/v1/account/avatar', [
             'avatar' => splitUpload(),
             'crop_x' => 400,
             'crop_y' => 0,
@@ -186,7 +186,7 @@ it('still centers the crop when none is given', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->post('/api/client/account/avatar', ['avatar' => splitUpload()])
+        ->post('/api/client/v1/account/avatar', ['avatar' => splitUpload()])
         ->assertSuccessful();
 
     // The centered 400px square of an 800px-wide split image straddles the seam,
@@ -207,7 +207,7 @@ it('pulls an out-of-bounds crop back inside the picture', function () {
     // refused, since the browser measures a scaled copy and can disagree by a
     // pixel at the edge.
     $this->actingAs($user)
-        ->post('/api/client/account/avatar', [
+        ->post('/api/client/v1/account/avatar', [
             'avatar' => splitUpload(),
             'crop_x' => 5000,
             'crop_y' => 5000,
@@ -224,7 +224,7 @@ it('refuses a half-specified crop', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->postJson('/api/client/account/avatar', [
+        ->postJson('/api/client/v1/account/avatar', [
             'avatar' => avatarUpload(),
             'crop_x' => 10,
         ])

@@ -44,7 +44,7 @@ function testCreateBackup(
         }
 
         $response = $this->actingAs($user)->postJson(
-            "/api/client/servers/{$server->uuid}/backups",
+            "/api/client/v1/servers/{$server->uuid}/backups",
             [
                 'name' => 'Test Backup',
                 'mode' => 'snapshot',
@@ -92,7 +92,7 @@ function testRestoreBackups(
         ]);
 
         $response = $this->actingAs($user)->postJson(
-            "/api/client/servers/{$server->uuid}/backups/{$backup->uuid}/restore",
+            "/api/client/v1/servers/{$server->uuid}/backups/{$backup->uuid}/restore",
         );
 
         if ($useSecondUser && ! $secondUserIsAdmin) {
@@ -128,7 +128,7 @@ function testDeleteBackups(
         ]);
 
         $response = $this->actingAs($user)->deleteJson(
-            "/api/client/servers/{$server->uuid}/backups/{$backup->uuid}",
+            "/api/client/v1/servers/{$server->uuid}/backups/{$backup->uuid}",
         );
 
         if ($useSecondUser && ! $secondUserIsAdmin) {
@@ -152,7 +152,7 @@ it('persists the requested backup lock', function () {
     [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/backups",
+        "/api/client/v1/servers/{$server->uuid}/backups",
         [
             'name' => 'Locked Backup',
             'mode' => 'snapshot',
@@ -178,7 +178,7 @@ it('can delete backups', testDeleteBackups());
  * Nothing in the restore/delete path compares the backup's owner to the server
  * in the URL: neither form request inspects {backup}, BackupController passes
  * both straight through, and BackupDeletionService::handle() isn't even given
- * the server. The scoped route-model binding on the /api/client group
+ * the server. The scoped route-model binding on the /api/client/v1 group
  * (RouteServiceProvider) is the only thing that resolves {backup} through
  * {server}, so these tests assert the 404 *and* that nothing reached Proxmox —
  * a status code alone wouldn't catch a regression that 404s after acting.
@@ -202,7 +202,7 @@ describe('other servers', function () {
         [$user, $_, $server] = createServerModel();
 
         $response = $this->actingAs($user)->postJson(
-            "/api/client/servers/{$server->uuid}/backups/{$this->backup->uuid}/restore",
+            "/api/client/v1/servers/{$server->uuid}/backups/{$this->backup->uuid}/restore",
         );
 
         $response->assertNotFound();
@@ -221,7 +221,7 @@ describe('other servers', function () {
         [$user, $_, $server] = createServerModel();
 
         $response = $this->actingAs($user)->deleteJson(
-            "/api/client/servers/{$server->uuid}/backups/{$this->backup->uuid}",
+            "/api/client/v1/servers/{$server->uuid}/backups/{$this->backup->uuid}",
         );
 
         $response->assertNotFound();
@@ -260,7 +260,7 @@ describe('another server owned by the same user', function () {
         fakeStoppedServer();
 
         $response = $this->actingAs($this->user)->postJson(
-            "/api/client/servers/{$this->server->uuid}/backups/{$this->backup->uuid}/restore",
+            "/api/client/v1/servers/{$this->server->uuid}/backups/{$this->backup->uuid}/restore",
         );
 
         $response->assertNotFound();
@@ -277,7 +277,7 @@ describe('another server owned by the same user', function () {
         ]);
 
         $response = $this->actingAs($this->user)->deleteJson(
-            "/api/client/servers/{$this->server->uuid}/backups/{$this->backup->uuid}",
+            "/api/client/v1/servers/{$this->server->uuid}/backups/{$this->backup->uuid}",
         );
 
         $response->assertNotFound();
@@ -323,7 +323,7 @@ describe('index quota totals', function () {
         ]);
 
         $response = $this->actingAs($user)->getJson(
-            "/api/client/servers/{$server->uuid}/backups?per_page=1",
+            "/api/client/v1/servers/{$server->uuid}/backups?per_page=1",
         );
 
         $response->assertOk()
@@ -337,7 +337,7 @@ it('says how far a backup is only while it runs', function (?string $completedAt
     [$user, , $server] = createServerModel();
     Backup::factory()->for($server)->create(['completed_at' => $completedAt, 'progress' => 83]);
 
-    $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/backups")
+    $this->actingAs($user)->getJson("/api/client/v1/servers/{$server->uuid}/backups")
         ->assertOk()
         ->assertJsonPath('data.0.progress', $progress);
 })->with([
@@ -347,7 +347,7 @@ it('says how far a backup is only while it runs', function (?string $completedAt
 
 describe('limits', function () {
     $store = fn () => test()->actingAs(test()->user)->postJson(
-        '/api/client/servers/'.test()->server->uuid.'/backups',
+        '/api/client/v1/servers/'.test()->server->uuid.'/backups',
         ['name' => 'One more', 'mode' => 'snapshot', 'compression_type' => 'zstd', 'is_locked' => false],
     );
 
@@ -413,7 +413,7 @@ describe('locking', function () {
         fakeProxmox();
         [$this->user, , $this->server] = createServerModel();
         $this->backup = Backup::factory()->for($this->server)->create(['is_locked' => true]);
-        $this->url = "/api/client/servers/{$this->server->uuid}/backups/{$this->backup->uuid}";
+        $this->url = "/api/client/v1/servers/{$this->server->uuid}/backups/{$this->backup->uuid}";
     });
 
     it('unlocks a locked backup, which can then be deleted', function () {
@@ -450,7 +450,7 @@ it('deletes a failed backup that never got a file, without asking Proxmox', func
     $backup = Backup::factory()->for($server)->create(['file_name' => null, 'error_code' => 'other', 'is_locked' => false]);
 
     $this->actingAs($user)
-        ->deleteJson("/api/client/servers/{$server->uuid}/backups/{$backup->uuid}")
+        ->deleteJson("/api/client/v1/servers/{$server->uuid}/backups/{$backup->uuid}")
         ->assertNoContent();
 
     Http::assertNothingSent();
@@ -462,7 +462,7 @@ it('counts deleted backups toward the throttle', function () {
     fakeProxmox();
     [$user, , $server] = createServerModel();
     $server->update(['backup_count_limit' => -1, 'backup_size_limit' => -1]);
-    $url = "/api/client/servers/{$server->uuid}/backups";
+    $url = "/api/client/v1/servers/{$server->uuid}/backups";
     $body = ['name' => 'One', 'mode' => 'snapshot', 'compression_type' => 'none', 'is_locked' => false];
     $this->actingAs($user);
 

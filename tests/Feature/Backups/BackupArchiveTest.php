@@ -52,7 +52,7 @@ beforeEach(function () {
         'created_at' => '2026-12-17 03:00:02',
         'completed_at' => '2026-12-17 03:02:00',
     ]);
-    $this->url = "/api/client/servers/{$this->server->uuid}/backups/{$this->backup->uuid}";
+    $this->url = "/api/client/v1/servers/{$this->server->uuid}/backups/{$this->backup->uuid}";
 });
 
 afterEach(fn () => Sleep::fake(false));

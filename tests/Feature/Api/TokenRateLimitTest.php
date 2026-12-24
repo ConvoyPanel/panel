@@ -16,12 +16,12 @@ it('limits an application token per minute', function () {
     $token = app(CreateApplicationTokenService::class)->handle($admin, 'ci')->plainTextToken;
 
     foreach (range(1, 3) as $_) {
-        $this->withToken($token)->getJson('/api/application/isos')
+        $this->withToken($token)->getJson('/api/application/v1/isos')
             ->assertOk()
             ->assertHeader('X-RateLimit-Limit', 3);
     }
 
-    $this->withToken($token)->getJson('/api/application/isos')
+    $this->withToken($token)->getJson('/api/application/v1/isos')
         ->assertTooManyRequests()
         ->assertHeader('Retry-After');
 });
@@ -31,10 +31,10 @@ it('limits a personal token on the client api', function () {
     $token = $user->createToken('cli', ApiKeyType::ACCOUNT, ['servers:read'])->plainTextToken;
 
     foreach (range(1, 3) as $_) {
-        $this->withToken($token)->getJson('/api/client/servers')->assertOk();
+        $this->withToken($token)->getJson('/api/client/v1/servers')->assertOk();
     }
 
-    $this->withToken($token)->getJson('/api/client/servers')->assertTooManyRequests();
+    $this->withToken($token)->getJson('/api/client/v1/servers')->assertTooManyRequests();
 });
 
 it('counts each token separately', function () {
@@ -44,19 +44,19 @@ it('counts each token separately', function () {
     $second = $service->handle($admin, 'two')->plainTextToken;
 
     foreach (range(1, 3) as $_) {
-        $this->withToken($first)->getJson('/api/application/isos')->assertOk();
+        $this->withToken($first)->getJson('/api/application/v1/isos')->assertOk();
     }
 
     $this->app['auth']->forgetGuards();
 
-    $this->withToken($second)->getJson('/api/application/isos')->assertOk();
+    $this->withToken($second)->getJson('/api/application/v1/isos')->assertOk();
 });
 
 it('does not limit the panel session', function () {
     $user = User::factory()->create();
 
     foreach (range(1, 5) as $_) {
-        $this->actingAs($user)->getJson('/api/client/servers')->assertOk();
+        $this->actingAs($user)->getJson('/api/client/v1/servers')->assertOk();
     }
 });
 
@@ -67,7 +67,7 @@ it('does not limit an application token restricted to an allowlist', function ()
         ->plainTextToken;
 
     foreach (range(1, 5) as $_) {
-        $this->withToken($token)->getJson('/api/application/isos')
+        $this->withToken($token)->getJson('/api/application/v1/isos')
             ->assertOk()
             ->assertHeaderMissing('X-RateLimit-Limit');
     }
@@ -79,7 +79,7 @@ it('refuses an allowlisted token from elsewhere before the limit is skipped', fu
         ->handle($admin, 'billing', allowedNetworks: ['203.0.113.0/24'])
         ->plainTextToken;
 
-    $this->withToken($token)->getJson('/api/application/isos')
+    $this->withToken($token)->getJson('/api/application/v1/isos')
         ->assertForbidden()
         ->assertJsonPath('code', 'token_ip_not_allowed');
 });
@@ -90,6 +90,6 @@ it('can be turned off', function () {
     $token = app(CreateApplicationTokenService::class)->handle($admin, 'ci')->plainTextToken;
 
     foreach (range(1, 5) as $_) {
-        $this->withToken($token)->getJson('/api/application/isos')->assertOk();
+        $this->withToken($token)->getJson('/api/application/v1/isos')->assertOk();
     }
 });

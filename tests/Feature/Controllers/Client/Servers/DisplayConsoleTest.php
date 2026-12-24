@@ -22,7 +22,7 @@ it('reports the display the graphical console would attach to', function () {
     [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/settings/hardware/display-console")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/settings/hardware/display-console")
         ->assertOk()
         ->assertJsonPath('data.enabled', false)
         ->assertJsonPath('data.display', 'serial0');
@@ -34,7 +34,7 @@ it('can give a server a display', function () {
     [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)
-        ->postJson("/api/client/servers/{$server->uuid}/settings/hardware/display-console")
+        ->postJson("/api/client/v1/servers/{$server->uuid}/settings/hardware/display-console")
         ->assertCreated();
 
     Http::assertSent(fn ($request) => str_contains($request->url(), '/config')

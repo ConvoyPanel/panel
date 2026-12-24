@@ -379,7 +379,7 @@ describe('the admin api', function () {
 
     it('creates a webhook and shows its secret once', function () {
         $created = $this->withToken($this->token)
-            ->postJson('/api/application/webhooks', [
+            ->postJson('/api/application/v1/webhooks', [
                 'url' => 'https://billing.example.test/hooks',
                 'events' => ['server.*', 'admin.user.created'],
             ])
@@ -389,7 +389,7 @@ describe('the admin api', function () {
         expect($created->json('data.secret'))->toStartWith('whsec_');
 
         $this->withToken($this->token)
-            ->getJson('/api/application/webhooks/'.$created->json('data.uuid'))
+            ->getJson('/api/application/v1/webhooks/'.$created->json('data.uuid'))
             ->assertOk()
             ->assertJsonMissingPath('data.secret');
     });
@@ -398,12 +398,12 @@ describe('the admin api', function () {
         fakeDns(['billing.example.test' => ['10.20.0.7']]);
         $hook = webhook();
         $save = fn (string $url) => $this->withToken($this->token)
-            ->postJson('/api/application/webhooks', ['url' => $url, 'events' => ['*']]);
+            ->postJson('/api/application/v1/webhooks', ['url' => $url, 'events' => ['*']]);
 
         $save('https://billing.example.test/hooks')->assertJsonValidationErrorFor('url');
         $save('http://127.0.0.1:8006/')->assertJsonValidationErrorFor('url');
         $this->withToken($this->token)
-            ->putJson("/api/application/webhooks/{$hook->uuid}", ['url' => 'http://[::1]/'])
+            ->putJson("/api/application/v1/webhooks/{$hook->uuid}", ['url' => 'http://[::1]/'])
             ->assertJsonValidationErrorFor('url');
 
         config(['convoy.outbound.allowed_hosts' => '10.20.0.0/16']);
@@ -414,20 +414,20 @@ describe('the admin api', function () {
         $hook = webhook(['*'], ['url' => 'http://10.0.0.5/hooks']);
 
         $this->withToken($this->token)
-            ->putJson("/api/application/webhooks/{$hook->uuid}", ['url' => $hook->url, 'is_enabled' => false])
+            ->putJson("/api/application/v1/webhooks/{$hook->uuid}", ['url' => $hook->url, 'is_enabled' => false])
             ->assertOk()
             ->assertJsonPath('data.is_enabled', false);
     });
 
     it('refuses events nested in a list', function () {
         $this->withToken($this->token)
-            ->postJson('/api/application/webhooks', ['url' => 'https://billing.example.test/hooks', 'events' => [['*']]])
+            ->postJson('/api/application/v1/webhooks', ['url' => 'https://billing.example.test/hooks', 'events' => [['*']]])
             ->assertJsonValidationErrorFor('events.0');
     });
 
     it('rejects an event that does not exist', function () {
         $this->withToken($this->token)
-            ->postJson('/api/application/webhooks', [
+            ->postJson('/api/application/v1/webhooks', [
                 'url' => 'https://billing.example.test/hooks',
                 'events' => ['server.exploded'],
             ])
@@ -439,7 +439,7 @@ describe('the admin api', function () {
         $old = $hook->secret;
 
         $response = $this->withToken($this->token)
-            ->putJson("/api/application/webhooks/{$hook->uuid}", ['rotate_secret' => true])
+            ->putJson("/api/application/v1/webhooks/{$hook->uuid}", ['rotate_secret' => true])
             ->assertOk();
 
         expect($response->json('data.secret'))->not->toBe($old)
@@ -451,15 +451,15 @@ describe('the admin api', function () {
         $shown = 'https://convoy:********@hooks.example.test/in';
 
         $this->withToken($this->token)
-            ->getJson("/api/application/webhooks/{$hook->uuid}")
+            ->getJson("/api/application/v1/webhooks/{$hook->uuid}")
             ->assertJsonPath('data.url', $shown);
 
         $this->withToken($this->token)
-            ->putJson("/api/application/webhooks/{$hook->uuid}", ['url' => $shown, 'description' => 'Billing'])
+            ->putJson("/api/application/v1/webhooks/{$hook->uuid}", ['url' => $shown, 'description' => 'Billing'])
             ->assertOk();
         expect($hook->fresh()->url)->toBe('https://convoy:hunter2@hooks.example.test/in');
 
-        $this->withToken($this->token)->deleteJson("/api/application/webhooks/{$hook->uuid}")->assertNoContent();
+        $this->withToken($this->token)->deleteJson("/api/application/v1/webhooks/{$hook->uuid}")->assertNoContent();
         expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_WEBHOOK_DELETED)->sole()->properties['url'])->toBe($shown);
     });
 
@@ -467,7 +467,7 @@ describe('the admin api', function () {
         $hook = webhook(['*'], ['failed_attempts' => 9, 'failing_since' => now()]);
 
         $this->withToken($this->token)
-            ->putJson("/api/application/webhooks/{$hook->uuid}", ['url' => 'https://hooks.example.test/new'])
+            ->putJson("/api/application/v1/webhooks/{$hook->uuid}", ['url' => 'https://hooks.example.test/new'])
             ->assertOk()
             ->assertJsonPath('data.failing_since', null);
         expect($hook->fresh()->failed_attempts)->toBe(0);
@@ -478,7 +478,7 @@ describe('the admin api', function () {
         $delivery = delivery($hook);
 
         $this->withToken($this->token)
-            ->getJson("/api/application/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}")
+            ->getJson("/api/application/v1/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}")
             ->assertOk()
             ->assertJsonPath('data.uuid', $delivery->uuid)
             ->assertJsonPath('data.next_attempt_at', null);
@@ -490,7 +490,7 @@ describe('the admin api', function () {
         $this->travel(5)->seconds();
 
         $this->withToken($this->token)
-            ->putJson("/api/application/webhooks/{$hook->uuid}", [
+            ->putJson("/api/application/v1/webhooks/{$hook->uuid}", [
                 'description' => 'Billing',
                 'rotate_secret' => true,
             ])
@@ -506,7 +506,7 @@ describe('the admin api', function () {
         $hook = webhook(['server.backup.completed']);
 
         $this->withToken($this->token)
-            ->postJson("/api/application/webhooks/{$hook->uuid}/test")
+            ->postJson("/api/application/v1/webhooks/{$hook->uuid}/test")
             ->assertCreated()
             ->assertJsonPath('data.event', 'webhook.ping');
 
@@ -523,12 +523,12 @@ describe('the admin api', function () {
         ]);
 
         $this->withToken($this->token)
-            ->getJson("/api/application/webhooks/{$hook->uuid}/deliveries")
+            ->getJson("/api/application/v1/webhooks/{$hook->uuid}/deliveries")
             ->assertOk()
             ->assertJsonPath('data.0.uuid', $delivery->uuid);
 
         $this->withToken($this->token)
-            ->postJson("/api/application/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}/redeliver")
+            ->postJson("/api/application/v1/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}/redeliver")
             ->assertSuccessful()
             ->assertJsonPath('data.status', 'pending');
 
@@ -545,7 +545,7 @@ describe('the admin api', function () {
         ]);
 
         $this->withToken($this->token)
-            ->postJson("/api/application/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}/redeliver")
+            ->postJson("/api/application/v1/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}/redeliver")
             ->assertNotFound();
     });
 

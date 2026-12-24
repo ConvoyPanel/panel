@@ -33,19 +33,19 @@ beforeEach(function () {
         'speed_limit' => null,
         'backups' => ['count' => 3, 'size' => -1],
     ];
-    $this->preset = fn (array $settings = []) => $this->postJson('/api/application/server-presets', [
+    $this->preset = fn (array $settings = []) => $this->postJson('/api/application/v1/server-presets', [
         'name' => fake()->unique()->word(), 'settings' => ['limits' => $this->plan, ...$settings],
     ])->assertCreated();
 });
 
 it('takes one plan for a new server, a change and a preset, and answers with it', function () {
-    $created = $this->postJson('/api/application/servers', [
+    $created = $this->postJson('/api/application/v1/servers', [
         'name' => 'Web', 'hostname' => 'web-1', 'user_id' => $this->server->user_id, 'deferred_os_selection' => true, 'should_start_on_completion' => false,
         'node_id' => $this->node->id, 'storage_id' => $this->server->storage_id,
         'limits' => [...$this->plan, 'network_interface_id' => $this->bridge->id, 'vlan_tag' => null],
     ])->assertCreated()->json('data.limits');
 
-    $changed = $this->patchJson("/api/application/servers/{$this->server->uuid}/settings/build", ['limits' => $this->plan])
+    $changed = $this->patchJson("/api/application/v1/servers/{$this->server->uuid}/settings/build", ['limits' => $this->plan])
         ->assertOk()->json('data.limits');
 
     $saved = ($this->preset)()->json('data.settings.limits');
@@ -60,7 +60,7 @@ it('changes a plan by its preset', function () {
     $this->server->update(['speed_limit' => 5_000_000, 'vlan_tag' => null]);
     $uuid = ($this->preset)(['node_tags' => ['elsewhere'], 'tags' => ['nomail'], 'should_start_on_completion' => true])->json('data.uuid');
 
-    $this->patchJson("/api/application/servers/{$this->server->uuid}/settings/build", [
+    $this->patchJson("/api/application/v1/servers/{$this->server->uuid}/settings/build", [
         'server_preset_uuid' => $uuid, 'limits' => ['cpu' => 6],
     ])->assertOk();
 
@@ -81,7 +81,7 @@ it('leaves what the preset does not say', function () {
     $this->server->update(['speed_limit' => 5_000_000, 'backup_count_limit' => 7]);
     $preset = ServerPreset::factory()->create(['settings' => ['limits' => ['cpu' => 2]]]);
 
-    $this->patchJson("/api/application/servers/{$this->server->uuid}/settings/build", ['server_preset_uuid' => $preset->uuid])->assertOk();
+    $this->patchJson("/api/application/v1/servers/{$this->server->uuid}/settings/build", ['server_preset_uuid' => $preset->uuid])->assertOk();
 
     expect($this->server->fresh())->cpu->toBe(2)->speed_limit->toBe(5_000_000)->backup_count_limit->toBe(7)->memory->toBe($this->server->memory);
 });
@@ -89,7 +89,7 @@ it('leaves what the preset does not say', function () {
 it('says when the disk of a smaller plan would shrink', function () {
     $this->server->update(['disk' => 100 * 1024 ** 3]);
     $preset = ServerPreset::factory()->create();
-    $change = fn (array $body) => $this->patchJson("/api/application/servers/{$this->server->uuid}/settings/build", ['server_preset_uuid' => $preset->uuid, ...$body]);
+    $change = fn (array $body) => $this->patchJson("/api/application/v1/servers/{$this->server->uuid}/settings/build", ['server_preset_uuid' => $preset->uuid, ...$body]);
 
     $change([])->assertJsonValidationErrorFor('limits.disk');
     $change(['limits' => ['disk' => 100 * 1024 ** 3]])->assertOk();
@@ -98,7 +98,7 @@ it('says when the disk of a smaller plan would shrink', function () {
 });
 
 it('refuses a preset that is not there and the names from before', function () {
-    $url = "/api/application/servers/{$this->server->uuid}/settings/build";
+    $url = "/api/application/v1/servers/{$this->server->uuid}/settings/build";
 
     $this->patchJson($url, ['server_preset_uuid' => fake()->uuid()])->assertJsonValidationErrorFor('server_preset_uuid');
 
@@ -106,7 +106,7 @@ it('refuses a preset that is not there and the names from before', function () {
         $this->patchJson($url, [$name => 1])->assertJsonPath('code', 'unknown_parameter')->assertJsonValidationErrorFor($name);
     }
 
-    $this->postJson('/api/application/server-presets', ['name' => 'Old', 'settings' => ['memory' => 2048]])
+    $this->postJson('/api/application/v1/server-presets', ['name' => 'Old', 'settings' => ['memory' => 2048]])
         ->assertJsonPath('code', 'unknown_parameter');
 });
 
@@ -119,7 +119,7 @@ it('saves a preset unchanged when what was read is sent back', function () {
         ])->all();
     };
 
-    $this->putJson('/api/application/server-presets/'.$answer->json('data.uuid'), [
+    $this->putJson('/api/application/v1/server-presets/'.$answer->json('data.uuid'), [
         'name' => $answer->json('data.name'), 'settings' => $snake($answer->json('data.settings')),
     ])->assertOk();
 

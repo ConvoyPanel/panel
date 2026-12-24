@@ -42,7 +42,7 @@ it('names each server\'s owner in the admin server list only', function () {
         ->assertJsonPath('data.0.owner.name', $owner->name);
 
     $this->actingAs($owner)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonMissingPath('data.0.owner');
 });
@@ -60,7 +60,7 @@ it('names each server\'s image in the server lists', function () {
         ->assertJsonPath('data.0.image.name', $image->name);
 
     $this->actingAs($owner)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonPath('data.0.image.uuid', $image->uuid);
 });
@@ -79,7 +79,7 @@ it('sends the server\'s image and its logo on the server\'s own page', function 
         ->assertJsonPath('data.image.icon', ImageIcon::DEBIAN->value);
 
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}")
+        ->getJson("/api/client/v1/servers/{$server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.image.name', $image->name)
         ->assertJsonPath('data.image.icon', ImageIcon::DEBIAN->value);
@@ -327,7 +327,7 @@ it('hides the flag reason from the owning client', function () {
 
     // The properties name physical nodes; the owner sees none of the fields.
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}")
+        ->getJson("/api/client/v1/servers/{$server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.flagged_at', null)
         ->assertJsonPath('data.flag_reason', null)

@@ -43,7 +43,7 @@ const device = (name: string) => ({
 const stubFirewall = async (page: Page, uuid: string) => {
     let rules = ['first', 'second', 'third'].map((name, i) => rule(i, name))
 
-    await page.route(`**/api/client/servers/${uuid}/firewall/**`, route => {
+    await page.route(`**/api/client/v1/servers/${uuid}/firewall/**`, route => {
         const { pathname } = new URL(route.request().url())
         const path = pathname.split('/firewall/')[1]!
 
@@ -133,7 +133,7 @@ test('the boot order changes under a finger, and from the menu', async ({
 }) => {
     const { uuid } = await findServer(page, LIMITS_SERVER)
     const names = ['scsi0', 'scsi1', 'scsi2']
-    await page.route(`**/api/client/servers/${uuid}/**`, route =>
+    await page.route(`**/api/client/v1/servers/${uuid}/**`, route =>
         new URL(route.request().url()).pathname.endsWith('/storage')
             ? route.fulfill({
                   json: {

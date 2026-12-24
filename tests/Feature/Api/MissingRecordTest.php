@@ -18,7 +18,7 @@ it('says it in the language of the person asking', function () {
     app('translator')->addLines(['*.Not found' => 'Nicht gefunden'], 'de');
 
     $this->actingAs(User::factory()->create(['locale' => 'de']))
-        ->getJson('/api/client/servers/00000000-0000-0000-0000-000000000000')
+        ->getJson('/api/client/v1/servers/00000000-0000-0000-0000-000000000000')
         ->assertNotFound()
         ->assertExactJson(['message' => 'Nicht gefunden', 'code' => 'not_found']);
 });

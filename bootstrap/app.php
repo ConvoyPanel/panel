@@ -27,6 +27,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Services\Nodes\NodeReachability;
 use App\Support\Api\AccountTokenAbilities;
+use App\Support\Api\Area;
 use App\Support\Api\ErrorCode;
 use App\Support\Locales;
 use Illuminate\Auth\AuthenticationException;
@@ -74,7 +75,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     EnforceTokenAbilities::class.':'.AccountTokenAbilities::class,
                     RefuseWhileNodeChangesPaused::class.':client',
                     HandleIdempotencyKeys::class,
-                ])->prefix('/api/client')
+                ])->prefix(Area::CLIENT->value)
                     ->as('client.')
                     ->scopeBindings()
                     ->group(base_path('routes/api-client.php'));
@@ -87,7 +88,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     EnforceAdminPermissions::class,
                     RefuseWhileNodeChangesPaused::class.':admin',
                 ])
-                    ->prefix('/api/admin')
+                    ->prefix(Area::ADMIN->value)
                     ->as('admin.')
                     ->scopeBindings()
                     ->group(base_path('routes/api-admin.php'));
@@ -120,7 +121,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     // let through to do the work in the first place.
                     HandleIdempotencyKeys::class,
                 ])
-                    ->prefix('/api/application')
+                    ->prefix(Area::APPLICATION->value)
                     ->as('application.')
                     ->scopeBindings()
                     ->group(base_path('routes/api-admin.php'));
@@ -217,6 +218,14 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A record that doesn't exist. The framework's own message names the model's class.
         $exceptions->render(function (NotFoundHttpException $e, Request $request) {
+            // An address from before the version was part of it.
+            if (($address = Area::withVersion($request->path())) !== null) {
+                return response()->json([
+                    'message' => __('This address needs a version: :address', ['address' => $address]),
+                    'code' => 'api_version_missing',
+                ], Response::HTTP_NOT_FOUND);
+            }
+
             return $request->expectsJson() && $e->getPrevious() instanceof ModelNotFoundException
                 ? response()->json(['message' => __('Not found')], Response::HTTP_NOT_FOUND)
                 : null;
@@ -287,7 +296,7 @@ return Application::configure(basePath: dirname(__DIR__))
             $message = match (true) {
                 $request->route('server') instanceof Server => __("Convoy couldn't reach the server's node."),
                 // Only the admin area names nodes.
-                $node instanceof Node && ! $request->is('api/client/*') => __("Convoy couldn't reach :node.", ['node' => $node->display_name]),
+                $node instanceof Node && Area::of($request) !== Area::CLIENT => __("Convoy couldn't reach :node.", ['node' => $node->display_name]),
                 $node instanceof Node => __("Convoy couldn't reach the node."),
                 default => null,
             };

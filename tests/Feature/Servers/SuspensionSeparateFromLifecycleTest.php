@@ -60,7 +60,7 @@ it('blocks client API access to a suspended server that is otherwise ready', fun
     // `isReady()` is true here. Before the split, suspension lived in the same column and
     // made it false; now the gate has to check both axes or this request sails through.
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}/backups")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/backups")
         ->assertConflict();
 });
 
@@ -73,7 +73,7 @@ it('blocks reinstalling a suspended server', function () {
 
     // Exempt from the access middleware, so its own authorize() carries the check.
     $this->actingAs($owner)
-        ->postJson("/api/client/servers/{$server->uuid}/settings/reinstall", [])
+        ->postJson("/api/client/v1/servers/{$server->uuid}/settings/reinstall", [])
         ->assertConflict()
         ->assertJsonPath('code', 'server_suspended');
 });
@@ -86,7 +86,7 @@ it('blocks retrying installation on a suspended server', function () {
     ]);
 
     $this->actingAs($owner)
-        ->postJson("/api/client/servers/{$server->uuid}/retry-installation")
+        ->postJson("/api/client/v1/servers/{$server->uuid}/retry-installation")
         ->assertForbidden();
 });
 

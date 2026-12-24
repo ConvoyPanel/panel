@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Exceptions\Http\Node\NodeChangesPausedException;
 use App\Services\Nodes\NodeChangePause;
+use App\Support\Api\Area;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -133,7 +134,7 @@ class RefuseWhileNodeChangesPaused
     {
         return [
             implode('|', array_diff($methods, ['GET', 'HEAD', 'OPTIONS'])),
-            (string) preg_replace(['#^api/[^/]+/#', '#\{[^}]+\}#'], ['', '*'], $uri),
+            (string) preg_replace('#\{[^}]+\}#', '*', Area::pathIn($uri)),
         ];
     }
 }

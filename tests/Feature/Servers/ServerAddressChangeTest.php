@@ -52,7 +52,7 @@ it('emails the owner, shows it on the server\'s page and records an event', func
     });
 
     $this->actingAs($this->owner)
-        ->getJson("/api/client/servers/{$this->server->uuid}")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.address_change.changed_at', fn (string $at) => str_starts_with($at, '2026-12-23T12:00:00'))
         ->assertJsonPath('data.address_change.addresses.0.from', '203.0.113.24')
@@ -124,11 +124,11 @@ it('lets the owner dismiss the notice, and nobody they shared the server with', 
     $this->server->subusers()->create(['user_id' => $subuser->id, 'permissions' => ['settings.network']]);
 
     $this->actingAs($subuser)
-        ->deleteJson("/api/client/servers/{$this->server->uuid}/address-change")
+        ->deleteJson("/api/client/v1/servers/{$this->server->uuid}/address-change")
         ->assertForbidden();
 
     $this->actingAs($this->owner)
-        ->deleteJson("/api/client/servers/{$this->server->uuid}/address-change")
+        ->deleteJson("/api/client/v1/servers/{$this->server->uuid}/address-change")
         ->assertNoContent();
 
     expect($this->server->fresh()->address_change)->toBeNull();

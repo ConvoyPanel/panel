@@ -129,7 +129,7 @@ it('says that the storage couldn\'t be reached, and which one, to an administrat
         ->error_code->toBe(BackupErrorCode::STORAGE_UNREACHABLE)
         ->error_message->toStartWith("Couldn't reach {$this->backup->storage->name} from {$server->node->display_name}: ");
 
-    $this->actingAs($server->user)->getJson("/api/client/servers/{$server->uuid}/backups")
+    $this->actingAs($server->user)->getJson("/api/client/v1/servers/{$server->uuid}/backups")
         ->assertJsonPath('data.0.error_code', 'storage_unreachable')
         ->assertJsonPath('data.0.error_message', null);
 })->with([

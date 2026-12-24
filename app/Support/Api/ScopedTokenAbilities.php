@@ -20,16 +20,13 @@ use Illuminate\Support\Str;
 abstract class ScopedTokenAbilities
 {
     /**
-     * Top-level resources of this API (the first path segment after {@see static::PATH_PREFIX}).
+     * Top-level resources of this API (the first path segment in its {@see Area}).
      *
      * @var list<string>
      */
     public const RESOURCES = [];
 
     public const ACTIONS = ['read', 'write'];
-
-    /** The path prefix stripped before reading the resource segment (e.g. `api/application/`). */
-    protected const PATH_PREFIX = '';
 
     /**
      * Top-level segments any token of this vocabulary may read, whatever it is scoped to. Only
@@ -65,7 +62,7 @@ abstract class ScopedTokenAbilities
      */
     public static function requiredFor(Request $request): ?string
     {
-        $path = Str::of($request->path())->after(static::PATH_PREFIX)->trim('/');
+        $path = Str::of(Area::pathIn($request->path()));
         $resource = $path->before('/')->toString();
         $action = in_array($request->method(), ['GET', 'HEAD'], true) ? 'read' : 'write';
 

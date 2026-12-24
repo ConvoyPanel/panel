@@ -116,7 +116,7 @@ it('turns a suspended account away from the API and the login form', function ()
 
     $this->assertGuest();
 
-    $this->withToken($token)->getJson('/api/client/servers')->assertForbidden();
+    $this->withToken($token)->getJson('/api/client/v1/servers')->assertForbidden();
 });
 
 it('says an account is suspended only once the password was right', function () {

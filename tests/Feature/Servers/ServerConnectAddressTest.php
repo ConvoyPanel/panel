@@ -9,7 +9,7 @@ beforeEach(function () {
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->node->forceFill(['fqdn' => 'pve-01.example.com'])->save();
     $this->address = fn () => $this->actingAs($this->owner)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->json('data.0.address');
     $this->all = fn () => $this->actingAs(User::factory()->create(['is_root_admin' => true]))
@@ -73,7 +73,7 @@ it('has the address on the server itself, and the owner and every address for st
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '93.184.216.34']);
 
     $this->actingAs($this->owner)
-        ->getJson("/api/client/servers/{$this->server->uuid}")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.address', '93.184.216.34')
         ->assertJsonMissingPath('data.addresses')
@@ -99,7 +99,7 @@ it('gives staff every address, the one from the customer\'s list first', functio
     ]);
 
     $this->actingAs($this->owner)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonMissingPath('data.0.addresses');
 });

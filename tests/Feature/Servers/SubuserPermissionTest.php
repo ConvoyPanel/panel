@@ -55,7 +55,7 @@ it('allows a sub-user holding the permission', function (
     $user = subuser($this->server, [$permission]);
 
     assertReached($this->actingAs($user)->{$method}(
-        "/api/client/servers/{$this->server->uuid}{$path}",
+        "/api/client/v1/servers/{$this->server->uuid}{$path}",
         $body,
     ));
 })->with('gated endpoints');
@@ -76,7 +76,7 @@ it('denies a sub-user holding a different permission', function (
     $user = subuser($this->server, [$unrelated]);
 
     $this->actingAs($user)
-        ->{$method}("/api/client/servers/{$this->server->uuid}{$path}", $body)
+        ->{$method}("/api/client/v1/servers/{$this->server->uuid}{$path}", $body)
         ->assertForbidden();
 })->with('gated endpoints');
 
@@ -87,7 +87,7 @@ it('lets the owner do everything without a stored grant', function (
     array $body,
 ) {
     assertReached($this->actingAs($this->owner)->{$method}(
-        "/api/client/servers/{$this->server->uuid}{$path}",
+        "/api/client/v1/servers/{$this->server->uuid}{$path}",
         $body,
     ));
 })->with('gated endpoints');
@@ -98,7 +98,7 @@ it('hides the server from somebody it was never shared with', function () {
     // 404 rather than 403: whether a server exists is itself something only the people who can
     // reach it should learn.
     $this->actingAs($stranger)
-        ->getJson("/api/client/servers/{$this->server->uuid}")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertNotFound();
 });
 
@@ -106,7 +106,7 @@ it('splits the power endpoint four ways', function () {
     $user = subuser($this->server, [ServerPermission::POWER_START]);
 
     $send = fn (string $command) => $this->actingAs($user)->postJson(
-        "/api/client/servers/{$this->server->uuid}/power",
+        "/api/client/v1/servers/{$this->server->uuid}/power",
         ['command' => $command],
     );
 
@@ -125,11 +125,11 @@ it('gates each backup action separately', function () {
     $reader = subuser($this->server, [ServerPermission::BACKUP_READ]);
 
     assertReached($this->actingAs($reader)->getJson(
-        "/api/client/servers/{$this->server->uuid}/backups",
+        "/api/client/v1/servers/{$this->server->uuid}/backups",
     ));
 
     $this->actingAs($reader)
-        ->postJson("/api/client/servers/{$this->server->uuid}/backups", [
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/backups", [
             'name' => 'Nope',
             'mode' => 'snapshot',
             'compression_type' => 'none',
@@ -138,11 +138,11 @@ it('gates each backup action separately', function () {
         ->assertForbidden();
 
     $this->actingAs($reader)
-        ->postJson("/api/client/servers/{$this->server->uuid}/backups/{$backup->uuid}/restore")
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/backups/{$backup->uuid}/restore")
         ->assertForbidden();
 
     $this->actingAs($reader)
-        ->deleteJson("/api/client/servers/{$this->server->uuid}/backups/{$backup->uuid}")
+        ->deleteJson("/api/client/v1/servers/{$this->server->uuid}/backups/{$backup->uuid}")
         ->assertForbidden();
 });
 
@@ -152,13 +152,13 @@ it('lets a sub-user with no permissions see the server and nothing else', functi
     $user = subuser($this->server, []);
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$this->server->uuid}")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.is_owner', false)
         ->assertJsonPath('data.permissions', []);
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$this->server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/audit-logs")
         ->assertForbidden();
 });
 
@@ -166,14 +166,14 @@ it('reports the caller\'s own permissions on the server payload', function () {
     $user = subuser($this->server, [ServerPermission::POWER_START, ServerPermission::BACKUP_READ]);
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$this->server->uuid}")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.permissions', ['power.start', 'backup.read']);
 
     // The owner gets the whole catalog rather than a stored subset, so the frontend has one shape
     // to read instead of an ownership special case.
     $this->actingAs($this->owner)
-        ->getJson("/api/client/servers/{$this->server->uuid}")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.is_owner', true)
         ->assertJsonCount(count(ServerPermission::cases()), 'data.permissions');
@@ -183,7 +183,7 @@ it('lists a shared server alongside the ones they own', function () {
     $user = subuser($this->server, []);
 
     $this->actingAs($user)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.uuid', $this->server->uuid);
@@ -192,7 +192,7 @@ it('lists a shared server alongside the ones they own', function () {
     [, , $other] = createServerModel();
 
     $this->actingAs($user)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonCount(1, 'data');
 
@@ -205,6 +205,6 @@ it('stops a revoked sub-user at the door', function () {
     $this->server->subusers()->where('user_id', '=', $user->id)->delete();
 
     $this->actingAs($user)
-        ->postJson("/api/client/servers/{$this->server->uuid}/power", ['command' => 'start'])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/power", ['command' => 'start'])
         ->assertNotFound();
 });

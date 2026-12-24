@@ -29,13 +29,13 @@ it('keeps a guest out of every server but the shared one', function () {
     [, , $other] = createServerModel();
 
     $this->actingAs($this->guest)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.uuid', $this->server->uuid);
 
     $this->actingAs($this->guest)
-        ->getJson("/api/client/servers/{$other->uuid}")
+        ->getJson("/api/client/v1/servers/{$other->uuid}")
         ->assertNotFound();
 });
 
@@ -139,7 +139,7 @@ it('keeps the account when its only shared server goes away', function () {
         ->and($this->guest->serverShares()->count())->toBe(0);
 
     $this->actingAs($this->guest)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonCount(0, 'data');
 });
@@ -153,7 +153,7 @@ describe('the global switch', function () {
         // Off means off in both directions. A switch that only stopped new guests would leave an
         // operator with no way to close the door on the ones already through.
         $this->actingAs($this->guest)
-            ->getJson("/api/client/servers/{$this->server->uuid}")
+            ->getJson("/api/client/v1/servers/{$this->server->uuid}")
             ->assertForbidden();
     });
 
@@ -174,14 +174,14 @@ describe('the global switch', function () {
         // Shares are kept while the switch is off rather than deleted, so flipping it back
         // restores exactly what was there.
         $this->actingAs($this->guest)
-            ->getJson("/api/client/servers/{$this->server->uuid}")
+            ->getJson("/api/client/v1/servers/{$this->server->uuid}")
             ->assertOk()
             ->assertJsonPath('data.permissions', ['power.start']);
     });
 
     it('never touches a provisioned account', function () {
         $this->actingAs($this->owner)
-            ->getJson("/api/client/servers/{$this->server->uuid}")
+            ->getJson("/api/client/v1/servers/{$this->server->uuid}")
             ->assertOk();
     });
 });
@@ -189,7 +189,7 @@ describe('the global switch', function () {
 it('lets a guest manage its own account', function () {
     // Securing the account is the guest's own job: nothing here is a step towards the panel.
     $this->actingAs($this->guest)
-        ->patchJson('/api/client/account/profile', ['name' => 'Renamed'])
+        ->patchJson('/api/client/v1/account/profile', ['name' => 'Renamed'])
         ->assertSuccessful();
 
     expect($this->guest->fresh()->name)->toBe('Renamed');
@@ -201,7 +201,7 @@ it('never lets the client server list leak a server it was not shared', function
     // The share survives an owner change made directly in the database; what the guest can see is
     // still exactly the one server, which is what `scopeOwnedBy` is the single source of truth for.
     $this->actingAs($this->guest)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonCount(1, 'data');
 });

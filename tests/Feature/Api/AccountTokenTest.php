@@ -20,7 +20,7 @@ it('mints an account token owned by the user', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/api-keys', ['name' => 'cli'])
+        ->postJson('/api/client/v1/account/api-keys', ['name' => 'cli'])
         ->assertSuccessful()
         ->assertJsonPath('data.name', 'cli')
         ->assertJsonPath('data.type', ApiKeyType::ACCOUNT->value);
@@ -40,7 +40,7 @@ it('lists only the current user\'s account tokens', function () {
     mintAccountToken($other, name: 'theirs');
 
     $this->actingAs($user)
-        ->getJson('/api/client/account/api-keys')
+        ->getJson('/api/client/v1/account/api-keys')
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.name', 'mine');
@@ -51,7 +51,7 @@ it('reaches the owner\'s servers with a bearer token', function () {
     $token = mintAccountToken($user, ['servers:read']);
 
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk();
 });
 
@@ -61,7 +61,7 @@ it('denies a read-scoped token from a write on servers', function () {
     $token = mintAccountToken($user, ['servers:read']);
 
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->postJson("/api/client/servers/{$server->uuid}/settings/rename", ['name' => 'x'])
+        ->postJson("/api/client/v1/servers/{$server->uuid}/settings/rename", ['name' => 'x'])
         ->assertForbidden();
 });
 
@@ -71,11 +71,11 @@ it('forbids an account token from managing the account', function () {
 
     // Even a wildcard token can't touch account/security or mint more tokens.
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/client/account/api-keys')
+        ->getJson('/api/client/v1/account/api-keys')
         ->assertForbidden();
 
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->putJson('/api/client/account/password', [])
+        ->putJson('/api/client/v1/account/password', [])
         ->assertForbidden();
 });
 
@@ -87,7 +87,7 @@ it('only lets a token delete its owner\'s tokens', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->deleteJson("/api/client/account/api-keys/{$victim->id}")
+        ->deleteJson("/api/client/v1/account/api-keys/{$victim->id}")
         ->assertNotFound();
 
     expect(PersonalAccessToken::query()->whereKey($victim->id)->exists())->toBeTrue();
@@ -100,7 +100,7 @@ it('deletes the current user\'s own token', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->deleteJson("/api/client/account/api-keys/{$token->id}")
+        ->deleteJson("/api/client/v1/account/api-keys/{$token->id}")
         ->assertNoContent();
 
     expect(PersonalAccessToken::query()->whereKey($token->id)->exists())->toBeFalse();
@@ -111,7 +111,7 @@ it('rejects an unknown ability at mint time', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/api-keys', ['name' => 'bad', 'abilities' => ['nodes:read']])
+        ->postJson('/api/client/v1/account/api-keys', ['name' => 'bad', 'abilities' => ['nodes:read']])
         ->assertJsonValidationErrors('abilities.0');
 });
 
@@ -125,7 +125,7 @@ it('refuses to mint a token without a confirmed identity', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->postJson('/api/client/account/api-keys', ['name' => 'unconfirmed'])
+        ->postJson('/api/client/v1/account/api-keys', ['name' => 'unconfirmed'])
         ->assertForbidden();
 
     expect(PersonalAccessToken::query()->where('name', 'unconfirmed')->exists())->toBeFalse();
@@ -136,7 +136,7 @@ it('refuses to revoke a token without a confirmed identity', function () {
     $token = app(CreateAccountTokenService::class)->handle($user, 'existing')->accessToken;
 
     $this->actingAs($user)
-        ->deleteJson("/api/client/account/api-keys/{$token->id}")
+        ->deleteJson("/api/client/v1/account/api-keys/{$token->id}")
         ->assertForbidden();
 
     expect(PersonalAccessToken::query()->whereKey($token->id)->exists())->toBeTrue();
@@ -147,7 +147,7 @@ it('still lists tokens without a confirmed identity, so the page renders', funct
     app(CreateAccountTokenService::class)->handle($user, 'existing');
 
     $this->actingAs($user)
-        ->getJson('/api/client/account/api-keys')
+        ->getJson('/api/client/v1/account/api-keys')
         ->assertSuccessful()
         ->assertJsonCount(1, 'data');
 });
@@ -157,6 +157,6 @@ it('lets identity confirmation expire after the 300s window', function () {
 
     $this->actingAs($user)
         ->withSession(['auth.identity_confirmed_at' => now()->subSeconds(301)->timestamp])
-        ->postJson('/api/client/account/api-keys', ['name' => 'stale'])
+        ->postJson('/api/client/v1/account/api-keys', ['name' => 'stale'])
         ->assertForbidden();
 });

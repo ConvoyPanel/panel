@@ -23,7 +23,7 @@ it('returns the audit feed for a server the caller owns', function () {
     recordFor($server, AuditEvent::SERVER_POWER_SENT, $user);
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
         ->assertJsonPath('data.0.event', 'server.power.sent')
         ->assertJsonPath('data.0.actor.label', $user->name)
@@ -36,7 +36,7 @@ it('hides admin-only events from the owner', function () {
     recordFor($server, AuditEvent::ADMIN_USER_SSO_TOKEN_GENERATED, admin());
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.event', 'server.power.sent');
@@ -50,7 +50,7 @@ it('masks the admin who acted on a customer server by default', function () {
     recordFor($server, AuditEvent::ADMIN_SERVER_SUSPENDED, $staff);
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
         // The action is visible; the individual is not.
         ->assertJsonPath('data.0.event', 'admin.server.suspended')
@@ -65,7 +65,7 @@ it('keeps the admin masked after they lose their role or their account', functio
     $staff->forceFill(['name' => 'Alex Staffer'])->save();
 
     recordFor($server, AuditEvent::ADMIN_SERVER_SUSPENDED, $staff);
-    $feed = fn () => $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+    $feed = fn () => $this->actingAs($user)->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
         ->assertJsonPath('data.0.actor', ['type' => 'staff', 'label' => 'Staff', 'id' => null]);
 
@@ -85,7 +85,7 @@ it('names the admin once the operator turns identity reveal on', function () {
     revealStaffIdentity(true);
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
         ->assertJsonPath('data.0.actor.type', 'user')
         ->assertJsonPath('data.0.actor.label', 'Alex Staffer');
@@ -100,7 +100,7 @@ it('never masks anything from an admin viewer', function () {
     revealStaffIdentity(false);
 
     $this->actingAs(admin())
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
         ->assertJsonPath('data.0.actor.label', 'Alex Staffer');
 });
@@ -116,7 +116,7 @@ it('shows a viewer their own address but not anyone else\'s', function () {
     $theirs->forceFill(['ip' => '198.51.100.8'])->save();
 
     $items = collect($this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
         ->json('data'))
         ->keyBy('event');
@@ -133,7 +133,7 @@ it('keeps one server\'s feed out of another\'s', function () {
     recordFor($otherServer, AuditEvent::SERVER_POWER_SENT, $user);
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")
         ->assertSuccessful()
         ->assertJsonCount(1, 'data');
 });

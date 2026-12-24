@@ -154,7 +154,7 @@ describe('the client ruleset', function () {
         fakePolicyHttp([groupRow(0, 'convoy-p1'), clientRule(1)]);
 
         $this->actingAs($user)
-            ->getJson("/api/client/servers/{$server->uuid}/firewall/rules")
+            ->getJson("/api/client/v1/servers/{$server->uuid}/firewall/rules")
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.position', 1);
@@ -165,7 +165,7 @@ describe('the client ruleset', function () {
         fakePolicyHttp([groupRow(0, 'convoy-p1'), clientRule(1)]);
 
         $this->actingAs($user)
-            ->deleteJson("/api/client/servers/{$server->uuid}/firewall/rules/0")
+            ->deleteJson("/api/client/v1/servers/{$server->uuid}/firewall/rules/0")
             ->assertNotFound();
     });
 
@@ -174,7 +174,7 @@ describe('the client ruleset', function () {
         fakePolicyHttp([groupRow(0, 'convoy-p1'), clientRule(1), clientRule(2)]);
 
         $this->actingAs($user)
-            ->putJson("/api/client/servers/{$server->uuid}/firewall/rules/2/move", ['position' => 0])
+            ->putJson("/api/client/v1/servers/{$server->uuid}/firewall/rules/2/move", ['position' => 0])
             ->assertNoContent();
 
         Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
@@ -187,7 +187,7 @@ describe('the client ruleset', function () {
         fakePolicyHttp([groupRow(0, 'convoy-p1'), groupRow(1, 'convoy-p2')]);
 
         $this->actingAs($user)
-            ->postJson("/api/client/servers/{$server->uuid}/firewall/rules", [
+            ->postJson("/api/client/v1/servers/{$server->uuid}/firewall/rules", [
                 'direction' => 'in', 'action' => 'ACCEPT', 'enabled' => true, 'protocol' => 'tcp', 'destination_port' => '443', 'position' => 0,
             ])
             ->assertNoContent();
@@ -226,7 +226,7 @@ describe('a rule above a policy', function () {
         $guest = guestWithRules([clientRule(0), clientRule(1), groupRow(2, $this->group), clientRule(3)]);
 
         $this->actingAs($this->user)
-            ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", $this->allow)
+            ->postJson("/api/client/v1/servers/{$this->server->uuid}/firewall/rules", $this->allow)
             ->assertNoContent();
 
         expect(rulesetOf($guest))->toBe([$this->group, '9999', '1000', '1001', '1003']);
@@ -236,7 +236,7 @@ describe('a rule above a policy', function () {
         $guest = guestWithRules([clientRule(0), clientRule(1), groupRow(2, $this->group)]);
 
         $this->actingAs($this->user)
-            ->deleteJson("/api/client/servers/{$this->server->uuid}/firewall/rules/1")
+            ->deleteJson("/api/client/v1/servers/{$this->server->uuid}/firewall/rules/1")
             ->assertNoContent();
 
         expect(rulesetOf($guest))->toBe([$this->group, '1000']);
@@ -258,7 +258,7 @@ describe('a rule above a policy', function () {
         $guest->refuse = ['POST /cluster/firewall/groups' => 'no quorum'];
 
         $this->actingAs($this->user)
-            ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", $this->allow)
+            ->postJson("/api/client/v1/servers/{$this->server->uuid}/firewall/rules", $this->allow)
             ->assertNoContent();
 
         expect(rulesetOf($guest))->toBe(['1000', $this->group, '9999']);
@@ -268,7 +268,7 @@ describe('a rule above a policy', function () {
         $guest = guestWithRules([groupRow(0, $this->group)]);
 
         $this->actingAs($this->user)
-            ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", [...$this->allow, 'comment' => 'Web'])
+            ->postJson("/api/client/v1/servers/{$this->server->uuid}/firewall/rules", [...$this->allow, 'comment' => 'Web'])
             ->assertNoContent();
 
         $writes = collect(Http::recorded())
@@ -287,7 +287,7 @@ describe('a rule above a policy', function () {
         $guest->refuse = ['PUT /firewall/rules/0' => 'got timeout'];
 
         $this->actingAs($this->user)
-            ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", $this->allow)
+            ->postJson("/api/client/v1/servers/{$this->server->uuid}/firewall/rules", $this->allow)
             ->assertServerError();
 
         expect(rulesetOf($guest))->toBe([$this->group]);
@@ -303,7 +303,7 @@ describe('a rule above a policy', function () {
         ]);
 
         $this->actingAs($this->user)
-            ->getJson("/api/client/servers/{$this->server->uuid}/firewall/rules")
+            ->getJson("/api/client/v1/servers/{$this->server->uuid}/firewall/rules")
             ->assertJsonCount(1, 'data');
 
         app(FirewallPolicyService::class)->syncServer($this->server->fresh());
@@ -317,7 +317,7 @@ describe('a rule above a policy', function () {
         Cache::lock("server:{$this->server->id}:firewall-rules", 300)->get();
 
         $this->actingAs($this->user)
-            ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", $this->allow)
+            ->postJson("/api/client/v1/servers/{$this->server->uuid}/firewall/rules", $this->allow)
             ->assertConflict()
             ->assertJsonPath('code', 'firewall_busy');
 
@@ -360,7 +360,7 @@ describe('the client policies list', function () {
         FirewallPolicy::factory()->create(['is_enabled' => false]);
 
         $this->actingAs($user)
-            ->getJson("/api/client/servers/{$server->uuid}/firewall/policies")
+            ->getJson("/api/client/v1/servers/{$server->uuid}/firewall/policies")
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.uuid', $shown->uuid)
@@ -374,7 +374,7 @@ describe('the client policies list', function () {
         $policy = FirewallPolicy::factory()->create();
 
         $this->actingAs($user)
-            ->putJson("/api/client/servers/{$server->uuid}/firewall/policies/{$policy->uuid}", ['is_enabled' => false])
+            ->putJson("/api/client/v1/servers/{$server->uuid}/firewall/policies/{$policy->uuid}", ['is_enabled' => false])
             ->assertForbidden();
     });
 
@@ -384,7 +384,7 @@ describe('the client policies list', function () {
         $policy = FirewallPolicy::factory()->create(['clients_can_disable' => true]);
 
         $this->actingAs($user)
-            ->putJson("/api/client/servers/{$server->uuid}/firewall/policies/{$policy->uuid}", ['is_enabled' => false])
+            ->putJson("/api/client/v1/servers/{$server->uuid}/firewall/policies/{$policy->uuid}", ['is_enabled' => false])
             ->assertOk()
             ->assertJsonPath('data.is_on', false);
 
@@ -397,7 +397,7 @@ describe('the client policies list', function () {
         $policy = FirewallPolicy::factory()->forTags(['ams'])->create(['clients_can_disable' => true]);
 
         $this->actingAs($user)
-            ->putJson("/api/client/servers/{$server->uuid}/firewall/policies/{$policy->uuid}", ['is_enabled' => false])
+            ->putJson("/api/client/v1/servers/{$server->uuid}/firewall/policies/{$policy->uuid}", ['is_enabled' => false])
             ->assertNotFound();
     });
 });

@@ -8,7 +8,7 @@ beforeEach(function () {
 });
 
 it('leaves the node out for a customer', function () {
-    foreach (['/api/client/servers' => 'data.0', "/api/client/servers/{$this->server->uuid}" => 'data'] as $url => $path) {
+    foreach (['/api/client/v1/servers' => 'data.0', "/api/client/v1/servers/{$this->server->uuid}" => 'data'] as $url => $path) {
         $response = $this->actingAs($this->owner)->getJson($url)->assertOk();
 
         expect($response->getContent())->not->toContain('100.105.148.78')
@@ -20,7 +20,7 @@ it('leaves the node out for a customer', function () {
 
 it('still includes it for staff', function () {
     $this->actingAs(admin())
-        ->getJson("/api/client/servers/{$this->server->uuid}")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.node.fqdn', '100.105.148.78');
 });

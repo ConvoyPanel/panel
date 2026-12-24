@@ -179,7 +179,7 @@ it('answers a web request about a node that is down without calling it', functio
     Http::assertSentCount(2);
 
     $this->actingAs(admin())
-        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/state")
         ->assertStatus(503)
         ->assertJson(['code' => 'node_unreachable', 'message' => "Convoy couldn't reach the server's node."]);
 
@@ -340,7 +340,7 @@ it('says that the node can’t be reached when Proxmox refuses the token', funct
     $this->answer = fn () => Http::response(['data' => null], 401, ['Proxmox-Reason' => 'Authentication failed!']);
 
     $this->actingAs(admin())
-        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/state")
         ->assertStatus(503)
         ->assertJson(['code' => 'node_unreachable']);
 });

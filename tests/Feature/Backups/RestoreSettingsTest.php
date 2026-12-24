@@ -85,7 +85,7 @@ function secondaryDisk(Server $server, string $slot, int $gib, mixed $createdAt)
 function requestRestore(array $payload = [])
 {
     return test()->actingAs(test()->user)
-        ->postJson('/api/client/servers/'.test()->server->uuid.'/backups/'.test()->backup->uuid.'/restore', $payload);
+        ->postJson('/api/client/v1/servers/'.test()->server->uuid.'/backups/'.test()->backup->uuid.'/restore', $payload);
 }
 
 /** Runs the last job of a kind that was queued, the way a worker would. */
@@ -136,7 +136,7 @@ describe('disks', function () {
     it('says before a restore whether a disk was added after the backup', function (int $hours, bool $expected) {
         secondaryDisk($this->server, 'scsi1', 10, $this->backup->created_at->addHours($hours));
 
-        $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups")
+        $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/backups")
             ->assertOk()
             ->assertJsonPath('data.0.has_newer_disks', $expected);
     })->with([
@@ -410,14 +410,14 @@ describe('when the settings cannot be applied', function () {
             ->flag_reason->toBe(ServerFlagReason::RESTORE_INCOMPLETE)
             ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::FAILED);
 
-        $steps = $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+        $steps = $this->getJson("/api/client/v1/servers/{$this->server->uuid}/deployment")
             ->assertJsonPath('data.status', 'failed')
             ->json('data.steps');
 
         expect($steps[0]['status'])->toBe('completed')
             ->and($steps[1]['error_reason'])->toContain("The backup was restored, but the server's plan, network and firewall settings weren't applied");
 
-        $this->postJson("/api/client/servers/{$this->server->uuid}/power", ['command' => 'start'])->assertConflict();
+        $this->postJson("/api/client/v1/servers/{$this->server->uuid}/power", ['command' => 'start'])->assertConflict();
 
         expect(collect($this->guest->calls)->filter(fn (string $call) => str_contains($call, 'status/start')))->toBeEmpty();
     });
@@ -556,7 +556,7 @@ describe('a running server', function () {
             ->and(($this->powerCalls)())->toBe(['POST status/shutdown', 'POST status/start'])
             ->and(array_column(($this->steps)(), 1))->each->toBe('completed');
 
-        $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+        $this->getJson("/api/client/v1/servers/{$this->server->uuid}/deployment")
             ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath('data.backup_name', $this->backup->name)
             ->assertJsonPath('data.should_start_on_completion', true);
@@ -584,7 +584,7 @@ describe('a running server', function () {
             ->and(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_RESTORE_FAILED)->sole()->properties->all())
             ->toBe(['backup' => $this->backup->name, 'error_code' => 'still_running']);
 
-        $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+        $this->getJson("/api/client/v1/servers/{$this->server->uuid}/deployment")
             ->assertJsonPath('data.status', 'failed')
             ->assertJsonPath('data.steps.0.error_reason', "The server didn't shut down within 5 minutes. Nothing was restored.");
 
@@ -602,7 +602,7 @@ describe('a running server', function () {
             ->and($this->guest->isRunning)->toBeTrue()
             ->and(($this->steps)())->toBe([['shut-down-vm', 'completed'], ['restore-backup', 'failed']]);
 
-        $reason = $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")->json('data.steps.1.error_reason');
+        $reason = $this->getJson("/api/client/v1/servers/{$this->server->uuid}/deployment")->json('data.steps.1.error_reason');
         expect($reason)->toEndWith('Nothing was restored.');
     });
 
@@ -630,7 +630,7 @@ describe('a running server', function () {
     it('can be forced off while it shuts down, but not started', function () {
         $this->guest->shutsDown = false;
         requestRestore(['shut_down' => true])->assertNoContent();
-        $url = "/api/client/servers/{$this->server->uuid}/power";
+        $url = "/api/client/v1/servers/{$this->server->uuid}/power";
 
         $this->postJson($url, ['command' => 'start'])->assertConflict()->assertJsonPath('code', 'server_restoring');
         $this->postJson($url, ['command' => 'kill'])->assertNoContent();
@@ -698,7 +698,7 @@ describe('a restore whose request is not answered', function () {
             ->and($this->guest->calls)->not->toContain('POST status/start')
             ->and(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_RESTORE_FAILED)->count())->toBe(1);
 
-        $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+        $this->getJson("/api/client/v1/servers/{$this->server->uuid}/deployment")
             ->assertJsonPath('data.status', 'failed')
             ->assertJsonPath('data.steps.0.error_reason', "Convoy couldn't reach the server's node. Nothing was restored.");
     });
@@ -825,7 +825,7 @@ describe('a restore whose job was lost', function () {
         expect($this->server->fresh())
             ->lifecycle->toBe(ServerLifecycle::READY)
             ->flag_reason->toBe(ServerFlagReason::RESTORE_INCOMPLETE);
-        $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+        $this->getJson("/api/client/v1/servers/{$this->server->uuid}/deployment")
             ->assertJsonPath('data.steps.0.error_reason', "The node didn't finish in time. The server's disks may have been changed.");
     })->with(['followed' => true, 'never found' => false]);
 
@@ -844,7 +844,7 @@ describe('a restore whose job was lost', function () {
             ->and($this->server->fresh())
             ->lifecycle->toBe(ServerLifecycle::READY)
             ->flag_reason->toBeNull();
-        $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+        $this->getJson("/api/client/v1/servers/{$this->server->uuid}/deployment")
             ->assertJsonPath('data.status', 'failed')
             ->assertJsonPath('data.steps.0.error_reason', "The node didn't finish in time. Nothing was restored.");
     });

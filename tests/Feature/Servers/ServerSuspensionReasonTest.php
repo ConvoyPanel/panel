@@ -50,7 +50,7 @@ it('tells the owner why, and nobody the server is shared with', function () {
     $guest = subuser($this->server, ServerPermission::cases());
     ($this->suspend)(['reason' => 'Invoice 1042 is unpaid.']);
 
-    $url = "/api/client/servers/{$this->server->uuid}";
+    $url = "/api/client/v1/servers/{$this->server->uuid}";
     $this->actingAs($this->owner)->getJson($url)
         ->assertJsonPath('data.suspension_reason', 'Invoice 1042 is unpaid.')
         ->assertJsonMissingPath('data.suspended_by');

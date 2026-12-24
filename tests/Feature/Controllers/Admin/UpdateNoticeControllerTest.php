@@ -162,6 +162,6 @@ it('is not for customers or API tokens', function () {
     $this->app['auth']->forgetGuards();
 
     $this->withToken($token)
-        ->getJson('/api/application/overview/update-notices')
+        ->getJson('/api/application/v1/overview/update-notices')
         ->assertForbidden();
 });

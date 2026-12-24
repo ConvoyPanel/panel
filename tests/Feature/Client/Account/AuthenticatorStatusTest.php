@@ -32,7 +32,7 @@ it('does not report an unconfirmed secret as enabled', function () {
     enableTwoFactorFor($user, confirmed: false);
 
     $this->actingAs($user)
-        ->getJson('/api/client/account/authenticator/status')
+        ->getJson('/api/client/v1/account/authenticator/status')
         ->assertSuccessful()
         ->assertExactJson(['data' => ['enabled' => false]]);
 
@@ -44,7 +44,7 @@ it('reports a confirmed secret as enabled', function () {
     enableTwoFactorFor($user, confirmed: true);
 
     $this->actingAs($user)
-        ->getJson('/api/client/account/authenticator/status')
+        ->getJson('/api/client/v1/account/authenticator/status')
         ->assertSuccessful()
         ->assertExactJson(['data' => ['enabled' => true]]);
 });
@@ -54,7 +54,7 @@ it('keeps authenticator status method-specific for a passkey-only account', func
     secondFactorPasskey($user);
 
     $this->actingAs($user)
-        ->getJson('/api/client/account/authenticator/status')
+        ->getJson('/api/client/v1/account/authenticator/status')
         ->assertSuccessful()
         ->assertExactJson(['data' => ['enabled' => false]]);
 
@@ -67,7 +67,7 @@ it('enables two factor once a generated code is confirmed', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/authenticator/confirm', [
+        ->postJson('/api/client/v1/account/authenticator/confirm', [
             'code' => (new Google2FA)->getCurrentOtp($secret),
         ])
         ->assertSuccessful();
@@ -82,7 +82,7 @@ it('rejects a wrong code and leaves two factor unconfirmed', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/authenticator/confirm', ['code' => '000000'])
+        ->postJson('/api/client/v1/account/authenticator/confirm', ['code' => '000000'])
         ->assertStatus(422);
 
     expect($user->fresh()->two_factor_confirmed_at)->toBeNull();
@@ -93,7 +93,7 @@ it('refuses to confirm without a confirmed identity', function () {
     $secret = enableTwoFactorFor($user, confirmed: false);
 
     $this->actingAs($user)
-        ->postJson('/api/client/account/authenticator/confirm', [
+        ->postJson('/api/client/v1/account/authenticator/confirm', [
             'code' => (new Google2FA)->getCurrentOtp($secret),
         ])
         ->assertForbidden();

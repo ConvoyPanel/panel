@@ -240,7 +240,7 @@ table), a re-render of the same page, or the sign-in screens. While telemetry
 is off, the browser counts nothing and sends nothing.
 
 Every five minutes, and when the tab is hidden, the browser posts its counts to
-`POST /api/client/telemetry/page-views` with `fetch` and `keepalive`, so the
+`POST /api/client/v1/telemetry/page-views` with `fetch` and `keepalive`, so the
 last batch survives the tab closing. The body is nothing but
 `{"<route id>": <count>}`. A batch that fails is dropped, not retried. The
 endpoint takes only signed-in browser sessions, never an API token, and at most

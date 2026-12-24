@@ -88,7 +88,7 @@ export const serverAuditQueries = {
 }
 
 /**
- * The admin controller also serves /api/application/audit-logs (the token-authenticated mirror), so
+ * The admin controller also serves /api/application/v1/audit-logs (the token-authenticated mirror), so
  * Wayfinder emits a dictionary keyed by URI rather than a plain callable. The panel talks to the
  * session-authenticated route.
  */

@@ -99,7 +99,7 @@ const ROUTES_WITHOUT_A_CALLER = [
 function panelRouteActions(): array
 {
     return collect(Route::getRoutes()->getRoutes())
-        ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), ['api/admin/', 'api/client/']))
+        ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), ['api/admin/', 'api/client/v1/']))
         ->map(fn (RoutingRoute $route) => Str::after($route->getActionName(), 'App\\Http\\Controllers\\'))
         ->filter(fn (string $action) => Str::startsWith($action, ['Admin\\', 'Client\\']))
         ->map(fn (string $action) => Str::contains($action, '@') ? $action : "{$action}@__invoke")

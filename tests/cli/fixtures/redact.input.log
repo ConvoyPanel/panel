@@ -3,7 +3,7 @@
 2026-11-13T05:00:02.123456789Z Authorization: PVEAPIToken=root@pam!convoy=9f0c2e1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b
 [2026-11-13 05:00:03] production.ERROR: Proxmox rejected root@pam!convoy=9f0c2e1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b {"node":12}
 {"token_id":"root@pam!convoy","secret":"9f0c2e1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b","fqdn":"pve1.example.com"}
-GET /api/client/servers HTTP/1.1 Authorization: Bearer 12|abcdefghijklmnopqrstuvwxyz0123456789
+GET /api/client/v1/servers HTTP/1.1 Authorization: Bearer 12|abcdefghijklmnopqrstuvwxyz0123456789
 "authorization":["bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl"]
 Authorization: Basic dXNlcjpwYXNzd29yZA==
 headers: {"Authorization":"PVEAPIToken=apitoken-without-uuid","Accept":"application/json"}

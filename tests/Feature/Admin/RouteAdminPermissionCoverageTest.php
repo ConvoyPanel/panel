@@ -58,7 +58,7 @@ it('carves out the two permissions that are not their resource', function () {
 it('resolves the same permission under both prefixes', function () {
     // The admin panel and the Application API share one route file; a permission that depended on
     // which prefix the request arrived under would be a hole in exactly one of them.
-    expect(AdminPermissions::requiredFor(Request::create('/api/application/nodes', 'GET')))
+    expect(AdminPermissions::requiredFor(Request::create('/api/application/v1/nodes', 'GET')))
         ->toBe(AdminPermissions::requiredFor(Request::create('/api/admin/nodes', 'GET')));
 });
 

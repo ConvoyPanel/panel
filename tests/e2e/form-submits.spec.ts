@@ -12,7 +12,7 @@ test('confirming identity to change the email does not save the profile', async 
     page.on('request', request => {
         if (
             request.method() === 'PATCH' &&
-            new URL(request.url()).pathname === '/api/client/account/profile'
+            new URL(request.url()).pathname === '/api/client/v1/account/profile'
         ) {
             profileSaves.push(request.url())
         }
@@ -37,7 +37,7 @@ test('confirming identity to change the email does not save the profile', async 
     })
     // Refused, so the account keeps its address for the specs after this one.
     const taken = 'The email has already been taken.'
-    await page.route('**/api/client/account/email', route =>
+    await page.route('**/api/client/v1/account/email', route =>
         route.fulfill({
             status: 422,
             json: { message: taken, errors: { email: [taken] } },

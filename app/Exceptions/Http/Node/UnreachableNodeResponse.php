@@ -4,6 +4,7 @@ namespace App\Exceptions\Http\Node;
 
 use App\Models\Node;
 use App\Models\Server;
+use App\Support\Api\Area;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,7 +26,7 @@ final class UnreachableNodeResponse
         $message = match (true) {
             $request->route('server') instanceof Server => __("Convoy couldn't reach the server's node."),
             // Only the admin area names nodes.
-            $node instanceof Node && ! $request->is('api/client/*') => __("Convoy couldn't reach :node.", ['node' => $node->display_name]),
+            $node instanceof Node && Area::of($request) !== Area::CLIENT => __("Convoy couldn't reach :node.", ['node' => $node->display_name]),
             $node instanceof Node => __("Convoy couldn't reach the node."),
             default => null,
         };

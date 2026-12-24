@@ -82,7 +82,7 @@ test.describe('signed in', () => {
 
     test('a phone is listed as one, on a tablet too', async ({ page }) => {
         await page.setViewportSize({ width: 800, height: 900 })
-        await page.route('**/api/client/account/sessions', route =>
+        await page.route('**/api/client/v1/account/sessions', route =>
             route.fulfill({
                 json: {
                     data: [

@@ -118,12 +118,12 @@ it('filters a server\'s audit log by batch', function () {
     $entry->forceFill(['batch' => $batch])->save();
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs?filter[batch]={$batch}")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs?filter[batch]={$batch}")
         ->assertOk()
         ->assertJsonCount(1, 'data');
 
     $this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/audit-logs?filter[batch]=abc")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs?filter[batch]=abc")
         ->assertOk()
         ->assertJsonCount(0, 'data');
 });

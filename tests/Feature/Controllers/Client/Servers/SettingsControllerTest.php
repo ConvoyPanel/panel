@@ -17,7 +17,7 @@ it('can rename servers', function () {
     [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/settings/rename",
+        "/api/client/v1/servers/{$server->uuid}/settings/rename",
         [
             'name' => 'advinservers is king',
             'hostname' => 'advinservers.com',
@@ -35,7 +35,7 @@ it('can change nameservers', function () {
     [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->putJson(
-        "/api/client/servers/{$server->uuid}/settings/network",
+        "/api/client/v1/servers/{$server->uuid}/settings/network",
         [
             'nameservers' => ['1.1.1.1', '1.0.0.1'],
         ],
@@ -50,7 +50,7 @@ it('names the nameserver that is not an address', function () {
     [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)
-        ->putJson("/api/client/servers/{$server->uuid}/settings/network", ['nameservers' => ['1.1.1.1', '1.1.1']])
+        ->putJson("/api/client/v1/servers/{$server->uuid}/settings/network", ['nameservers' => ['1.1.1.1', '1.1.1']])
         ->assertJsonValidationErrors(['nameservers.1' => "1.1.1 isn't an IP address."]);
 });
 
@@ -62,7 +62,7 @@ it('offers only the groups with an image to install', function () {
     ImageGroup::create(['name' => 'Empty']);
 
     $groups = $this->actingAs($user)
-        ->getJson("/api/client/servers/{$server->uuid}/settings/image-groups")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/settings/image-groups")
         ->assertOk()
         ->json('data.*.uuid');
 
@@ -74,7 +74,7 @@ it('says so when the image was deleted while the form was open', function () {
     $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
 
     $this->actingAs($user)
-        ->postJson("/api/client/servers/{$server->uuid}/settings/reinstall", [
+        ->postJson("/api/client/v1/servers/{$server->uuid}/settings/reinstall", [
             'image_uuid' => (string) Str::uuid(),
             'account_password' => 'a long password',
             'should_start_on_completion' => true,
@@ -88,7 +88,7 @@ it('can fetch sshkeys', function () {
     [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->getJson(
-        "/api/client/servers/{$server->uuid}/settings/auth",
+        "/api/client/v1/servers/{$server->uuid}/settings/auth",
     );
 
     $response->assertOk();
@@ -100,7 +100,7 @@ it('can change server passwords', function () {
     [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->withSession(confirmedSession())->putJson(
-        "/api/client/servers/{$server->uuid}/settings/auth",
+        "/api/client/v1/servers/{$server->uuid}/settings/auth",
         [
             'type' => 'password',
             'password' => 'Advinservers is king!123',
@@ -118,7 +118,7 @@ it('cannot change server passwords without a confirmed identity', function () {
     [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->putJson(
-        "/api/client/servers/{$server->uuid}/settings/auth",
+        "/api/client/v1/servers/{$server->uuid}/settings/auth",
         [
             'type' => 'password',
             'password' => 'Advinservers is king!123',
@@ -134,7 +134,7 @@ it('does not gate ssh keys behind identity confirmation', function () {
     [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->putJson(
-        "/api/client/servers/{$server->uuid}/settings/auth",
+        "/api/client/v1/servers/{$server->uuid}/settings/auth",
         [
             'type' => 'ssh_keys',
             'ssh_keys' => '',
@@ -153,7 +153,7 @@ it('accepts ssh keys separated by either kind of line break', function () {
         ->implode("\r\n");
 
     $this->actingAs($user)->putJson(
-        "/api/client/servers/{$server->uuid}/settings/auth",
+        "/api/client/v1/servers/{$server->uuid}/settings/auth",
         ['type' => 'ssh_keys', 'ssh_keys' => $keys."\n\n"],
     )->assertOk();
 });
@@ -165,7 +165,7 @@ it('says which key is wrong, and names a private key', function (string $wrong, 
     $key = EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH');
 
     $this->actingAs($user)->putJson(
-        "/api/client/servers/{$server->uuid}/settings/auth",
+        "/api/client/v1/servers/{$server->uuid}/settings/auth",
         ['type' => 'ssh_keys', 'ssh_keys' => $key."\n".$wrong],
     )->assertUnprocessable()->assertJsonValidationErrors(['ssh_keys' => $message]);
 })->with([
@@ -182,7 +182,7 @@ it('rejects anything that is not a list of OpenSSH public keys', function (mixed
     [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)->putJson(
-        "/api/client/servers/{$server->uuid}/settings/auth",
+        "/api/client/v1/servers/{$server->uuid}/settings/auth",
         ['type' => 'ssh_keys', 'ssh_keys' => $keys],
     )->assertUnprocessable()->assertJsonValidationErrorFor('ssh_keys');
 })->with([
@@ -200,7 +200,7 @@ it('rejects passwords the guest OS policy would not accept', function () {
     [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->withSession(confirmedSession())->putJson(
-        "/api/client/servers/{$server->uuid}/settings/auth",
+        "/api/client/v1/servers/{$server->uuid}/settings/auth",
         [
             'type' => 'password',
             'password' => 'alllowercase',
@@ -231,7 +231,7 @@ function windowsServer(): array
 function setWindowsPassword(User $user, Server $server, string $password = 'Correct-Horse-9!'): TestResponse
 {
     return test()->actingAs($user)->withSession(confirmedSession())->putJson(
-        "/api/client/servers/{$server->uuid}/settings/auth",
+        "/api/client/v1/servers/{$server->uuid}/settings/auth",
         ['type' => 'password', 'password' => $password],
     );
 }
@@ -335,7 +335,7 @@ it('can fetch available ISOs', function () {
     ISO::factory()->count(10)->create(['is_admin_only' => false]);
 
     $response = $this->actingAs($user)->getJson(
-        "/api/client/servers/{$server->uuid}/settings/hardware/isos",
+        "/api/client/v1/servers/{$server->uuid}/settings/hardware/isos",
     );
 
     $response->assertOk();
@@ -347,7 +347,7 @@ it('can\'t mount hidden ISOs as non-admin user', function () {
     $iso = ISO::factory()->create(['is_admin_only' => true]);
 
     $response = $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/settings/hardware/isos/{$iso->uuid}/mount",
+        "/api/client/v1/servers/{$server->uuid}/settings/hardware/isos/{$iso->uuid}/mount",
     );
 
     $response->assertStatus(403);
@@ -361,7 +361,7 @@ it('can\'t unmount a hidden ISO as a non-admin user', function () {
     $iso = ISO::factory()->create(['is_admin_only' => true]);
 
     $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/settings/hardware/isos/{$iso->uuid}/unmount",
+        "/api/client/v1/servers/{$server->uuid}/settings/hardware/isos/{$iso->uuid}/unmount",
     )->assertStatus(403);
 });
 
@@ -373,7 +373,7 @@ it('returns every device with the boot ordering over them', function () {
     [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->getJson(
-        "/api/client/servers/{$server->uuid}/settings/hardware/storage",
+        "/api/client/v1/servers/{$server->uuid}/settings/hardware/storage",
     );
 
     // The fixture is one sata disk plus the cloud-init drive, with only the
@@ -401,7 +401,7 @@ it('reads back every device in a multi-device boot order', function () {
     [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)->getJson(
-        "/api/client/servers/{$server->uuid}/settings/hardware/storage",
+        "/api/client/v1/servers/{$server->uuid}/settings/hardware/storage",
     )
         ->assertOk()
         ->assertJsonPath('data.boot_order', ['ide0', 'sata0']);
@@ -415,7 +415,7 @@ it('keeps the boot order when a legacy entry precedes it', function () {
     [$user, $_, $server] = createServerModel();
 
     $this->actingAs($user)->getJson(
-        "/api/client/servers/{$server->uuid}/settings/hardware/storage",
+        "/api/client/v1/servers/{$server->uuid}/settings/hardware/storage",
     )
         ->assertOk()
         ->assertJsonPath('data.boot_order', ['sata0', 'ide0']);
@@ -427,7 +427,7 @@ it('narrows a device down to the fields the client can act on', function () {
     [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->getJson(
-        "/api/client/servers/{$server->uuid}/settings/hardware/storage",
+        "/api/client/v1/servers/{$server->uuid}/settings/hardware/storage",
     );
 
     // `sata0: local-lvm:vm-608782004-disk-0,discard=on,size=4712M,ssd=1`
@@ -451,7 +451,7 @@ it('marks the cloud-init drive rather than calling it a CD-ROM', function () {
     [$user, $_, $server] = createServerModel();
 
     $response = $this->actingAs($user)->getJson(
-        "/api/client/servers/{$server->uuid}/settings/hardware/storage",
+        "/api/client/v1/servers/{$server->uuid}/settings/hardware/storage",
     );
 
     $response->assertOk()
@@ -466,7 +466,7 @@ it('marks the cloud-init drive on a directory storage too', function () {
     ]))]);
     [$user, , $server] = createServerModel();
 
-    $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/settings/hardware/storage")
+    $this->actingAs($user)->getJson("/api/client/v1/servers/{$server->uuid}/settings/hardware/storage")
         ->assertOk()
         ->assertJsonPath('data.devices.1.is_cloudinit_drive', true)
         ->assertJsonPath('data.devices.1.media_name', null);

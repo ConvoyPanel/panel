@@ -33,7 +33,7 @@ beforeEach(function () {
         'file_name' => IDENTITY_ARCHIVE,
         'is_locked' => false,
     ]);
-    $this->restoreUrl = "/api/client/servers/{$this->server->uuid}/backups/{$this->backup->uuid}/restore";
+    $this->restoreUrl = "/api/client/v1/servers/{$this->server->uuid}/backups/{$this->backup->uuid}/restore";
 });
 
 /** An archive of a VM with this in its config, or Proxmox's reason for not giving it. */
@@ -75,7 +75,7 @@ it('does not restore another VM\'s backup for a customer', function (array $body
         ->and($response->json())->not->toHaveKey('details');
     assertNothingRestored();
 
-    $this->getJson("/api/client/servers/{$this->server->uuid}/backups")
+    $this->getJson("/api/client/v1/servers/{$this->server->uuid}/backups")
         ->assertJsonPath('data.0.is_unrecognized', true);
 })->with([
     'asked' => [[]],
@@ -123,7 +123,7 @@ it('tells an administrator whose VM it is, and restores it once they confirm', f
 it('lets an integration confirm it', function () {
     fakeArchivedGuest(OTHER_GUEST_CONFIG);
     $token = app(CreateApplicationTokenService::class)->handle($this->admin, 'billing', ['*'])->plainTextToken;
-    $url = "/api/application/servers/{$this->server->uuid}/backups/{$this->backup->uuid}/restore";
+    $url = "/api/application/v1/servers/{$this->server->uuid}/backups/{$this->backup->uuid}/restore";
 
     $this->withToken($token)->postJson($url)->assertConflict();
     $this->withToken($token)->postJson($url, ['confirm_guest' => true])->assertNoContent();

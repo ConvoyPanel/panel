@@ -103,7 +103,7 @@ describe('asking for a restore', function () {
         [$user, $server, $backup] = restoreRequest();
 
         $this->actingAs($user)
-            ->postJson("/api/client/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
+            ->postJson("/api/client/v1/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
             ->assertNoContent();
 
         Http::assertSent(fn (Request $request) => $request->method() === 'POST'
@@ -129,7 +129,7 @@ describe('asking for a restore', function () {
         [$user, $server, $backup] = restoreRequest();
 
         $this->actingAs($user)
-            ->postJson("/api/client/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
+            ->postJson("/api/client/v1/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
             ->assertNoContent();
 
         expect($restores)->toHaveCount(2)
@@ -142,7 +142,7 @@ describe('asking for a restore', function () {
         [$user, $server, $backup] = restoreRequest();
 
         $this->actingAs($user)
-            ->postJson("/api/client/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
+            ->postJson("/api/client/v1/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
             ->assertNoContent();
 
         $deployment = $server->deployments()->sole();
@@ -192,7 +192,7 @@ describe('when the restore task ends', function () {
             ->and($step->error_message)->toBe('Proxmox could not restore the backup: vma: restore failed - short vma extent (2030592 < 3392000)');
 
         $this->actingAs($server->user)
-            ->getJson("/api/client/servers/{$server->uuid}/deployment")
+            ->getJson("/api/client/v1/servers/{$server->uuid}/deployment")
             ->assertOk()
             ->assertJsonPath('data.type', 'restore')
             ->assertJsonPath('data.status', 'failed')
@@ -229,7 +229,7 @@ describe('when the restore task ends', function () {
         app()->call([$job, 'handle']);
 
         $this->actingAs($server->user)
-            ->getJson("/api/client/servers/{$server->uuid}/deployment")
+            ->getJson("/api/client/v1/servers/{$server->uuid}/deployment")
             ->assertJsonPath('data.steps.0.error_code', 'identity_mismatch')
             ->assertJsonPath('data.steps.0.error_reason', 'The backup was taken from a different virtual machine.');
     });
@@ -311,7 +311,7 @@ describe('after a failed install', function () {
         [$this->user, $this->server, $this->backup] = restoreRequest();
         $this->server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
         $this->restore = fn () => $this->actingAs($this->user)
-            ->postJson("/api/client/servers/{$this->server->uuid}/backups/{$this->backup->uuid}/restore");
+            ->postJson("/api/client/v1/servers/{$this->server->uuid}/backups/{$this->backup->uuid}/restore");
     });
 
     /** The node has no VM with the server's VMID any more. */
@@ -325,7 +325,7 @@ describe('after a failed install', function () {
     it('brings the server back from a backup', function () {
         fakeNodeWithoutGuest();
 
-        $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups")->assertOk();
+        $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/backups")->assertOk();
         ($this->restore)()->assertNoContent();
 
         Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/qemu'));
@@ -346,6 +346,6 @@ describe('after a failed install', function () {
         $this->server->update(['suspended_at' => now()]);
 
         ($this->restore)()->assertConflict();
-        $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups")->assertConflict();
+        $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/backups")->assertConflict();
     });
 });

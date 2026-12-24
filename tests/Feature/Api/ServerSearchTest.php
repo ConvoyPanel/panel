@@ -79,11 +79,11 @@ it('finds a customer\'s servers by name, hostname and address, and nothing about
     $this->actingAs($this->owner);
 
     foreach (['web', 'shop.example', '203.0.113.50'] as $term) {
-        expect(array_column(searchServers('client', $term), 'id'))->toBe([$this->server->id], $term);
+        expect(array_column(searchServers('client/v1', $term), 'id'))->toBe([$this->server->id], $term);
     }
 
     foreach (['203.0.113.5', 'mail', '4109', 'wanda'] as $term) {
-        expect(searchServers('client', $term))->toBe([], $term);
+        expect(searchServers('client/v1', $term))->toBe([], $term);
     }
 });
 

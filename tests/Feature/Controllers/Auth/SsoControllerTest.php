@@ -110,7 +110,7 @@ describe('making a link', function () {
     });
 
     it('takes the page to open', function () {
-        $link = $this->postJson("/api/application/users/{$this->user->id}/generate-sso-token", ['redirect' => '/servers/1a2b3c4d'])
+        $link = $this->postJson("/api/application/v1/users/{$this->user->id}/generate-sso-token", ['redirect' => '/servers/1a2b3c4d'])
             ->assertCreated()
             ->assertJsonPath('data.user_id', $this->user->id)
             ->json('data.link');
@@ -121,13 +121,13 @@ describe('making a link', function () {
     });
 
     it('refuses another site', function (string $page) {
-        $this->postJson("/api/application/users/{$this->user->id}/generate-sso-token", ['redirect' => $page])
+        $this->postJson("/api/application/v1/users/{$this->user->id}/generate-sso-token", ['redirect' => $page])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('redirect');
     })->with(['https://evil.test', '//evil.test', '/\\evil.test', 'servers', "/\t/evil.test", 'javascript:alert(1)']);
 
     it('makes a new one for a repeated idempotency key, since each works once', function () {
-        $make = fn () => $this->postJson("/api/application/users/{$this->user->id}/generate-sso-token", [], ['Idempotency-Key' => 'login-1'])
+        $make = fn () => $this->postJson("/api/application/v1/users/{$this->user->id}/generate-sso-token", [], ['Idempotency-Key' => 'login-1'])
             ->assertCreated()
             ->json('data.link');
 

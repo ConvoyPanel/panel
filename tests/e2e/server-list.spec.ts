@@ -207,18 +207,23 @@ test.describe('as the owner', () => {
     test('a 1.5 GiB server says so in its owner’s list', async ({ page }) => {
         const GiB = 1024 ** 3
         await page.route(
-            url => url.pathname === '/api/client/servers',
+            url => url.pathname === '/api/client/v1/servers',
             async route => {
                 const response = await route.fetch()
                 const body = await readJson(response)
-                const data = body.data.map((server: { name: string }) => ({
-                    ...server,
-                    ...(server.name === LIMITS_SERVER && {
-                        cpu: 1,
-                        memory: 1.5 * GiB,
-                        disk: 12 * GiB,
-                    }),
-                }))
+                const data = body.data.map(
+                    (server: { name: string; limits: object }) => ({
+                        ...server,
+                        ...(server.name === LIMITS_SERVER && {
+                            limits: {
+                                ...server.limits,
+                                cpu: 1,
+                                memory: 1.5 * GiB,
+                                disk: 12 * GiB,
+                            },
+                        }),
+                    })
+                )
 
                 await route.fulfill({ response, json: { ...body, data } })
             }

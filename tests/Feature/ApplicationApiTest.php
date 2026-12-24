@@ -4,7 +4,7 @@ use App\Enums\Api\ApiKeyType;
 use App\Models\User;
 
 /**
- * The Application API (/api/application, Sanctum Bearer tokens) shares the exact
+ * The Application API (/api/application/v1, Sanctum Bearer tokens) shares the exact
  * same route definitions as the admin panel (/api/admin, web session). These
  * tests lock in the two guarantees that make that sharing safe.
  */
@@ -19,7 +19,7 @@ it('lets an application token reach shared admin endpoints', function () {
     $token = applicationToken();
 
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/isos')
+        ->getJson('/api/application/v1/isos')
         ->assertOk();
 });
 
@@ -27,7 +27,7 @@ it('forbids an application token from managing tokens', function () {
     $token = applicationToken();
 
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/tokens')
+        ->getJson('/api/application/v1/tokens')
         ->assertForbidden();
 });
 
@@ -43,6 +43,6 @@ it('rejects a non-admin application token', function () {
     $token = applicationToken(admin: false);
 
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/isos')
+        ->getJson('/api/application/v1/isos')
         ->assertForbidden();
 });

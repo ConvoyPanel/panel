@@ -20,6 +20,7 @@ final class ErrorCatalog
         'token_not_accepted' => [403, 'This endpoint only works in the panel.'],
         'account_suspended' => [403, 'The account is suspended.'],
         'not_found' => [404, "There's no such record or address."],
+        'api_version_missing' => [404, 'The address has no `/v1`, as before the version was part of it. The message has the new one.'],
         'method_not_allowed' => [405, "The address doesn't take this method."],
         'conflict' => [409, 'Another request changed the same thing at the same time. Try again.'],
         'body_too_large' => [413, 'The body is larger than the panel accepts.'],

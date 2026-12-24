@@ -8,7 +8,7 @@ it('updates the display name', function () {
     $user = User::factory()->create(['name' => 'Old Name']);
 
     $this->actingAs($user)
-        ->patchJson('/api/client/account/profile', ['name' => 'New Name'])
+        ->patchJson('/api/client/v1/account/profile', ['name' => 'New Name'])
         ->assertSuccessful()
         ->assertJsonPath('data.name', 'New Name');
 
@@ -19,7 +19,7 @@ it('rejects an empty display name', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->patchJson('/api/client/account/profile', ['name' => ''])
+        ->patchJson('/api/client/v1/account/profile', ['name' => ''])
         ->assertJsonValidationErrors('name');
 });
 
@@ -30,7 +30,7 @@ it('records what a profile update changed', function () {
     // save moves updated_at too and the entry must still list only the name.
     $this->travel(5)->seconds();
 
-    $this->actingAs($user)->patchJson('/api/client/account/profile', ['name' => 'After']);
+    $this->actingAs($user)->patchJson('/api/client/v1/account/profile', ['name' => 'After']);
 
     $entry = AuditLog::query()->where('event', '=', AuditEvent::ACCOUNT_PROFILE_UPDATED)->sole();
 
@@ -44,7 +44,7 @@ it('records what an email change changed', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->patchJson('/api/client/account/email', ['email' => 'new@example.com', 'email_confirmation' => 'new@example.com'])
+        ->patchJson('/api/client/v1/account/email', ['email' => 'new@example.com', 'email_confirmation' => 'new@example.com'])
         ->assertSuccessful();
 
     $entry = AuditLog::query()->where('event', '=', AuditEvent::ACCOUNT_PROFILE_UPDATED)->sole();
@@ -55,7 +55,7 @@ it('records what an email change changed', function () {
 it('does not record an update that changed nothing', function () {
     $user = User::factory()->create(['name' => 'Same']);
 
-    $this->actingAs($user)->patchJson('/api/client/account/profile', ['name' => 'Same']);
+    $this->actingAs($user)->patchJson('/api/client/v1/account/profile', ['name' => 'Same']);
 
     expect(AuditLog::query()->where('event', '=', AuditEvent::ACCOUNT_PROFILE_UPDATED)->count())->toBe(0);
 });
@@ -65,7 +65,7 @@ it('changes the email once identity is confirmed', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->patchJson('/api/client/account/email', ['email' => 'new@example.com', 'email_confirmation' => 'new@example.com'])
+        ->patchJson('/api/client/v1/account/email', ['email' => 'new@example.com', 'email_confirmation' => 'new@example.com'])
         ->assertSuccessful()
         ->assertJsonPath('data.email', 'new@example.com');
 
@@ -76,7 +76,7 @@ it('refuses an email change on an unconfirmed session', function () {
     $user = User::factory()->create(['email' => 'old@example.com']);
 
     $this->actingAs($user)
-        ->patchJson('/api/client/account/email', ['email' => 'new@example.com', 'email_confirmation' => 'new@example.com'])
+        ->patchJson('/api/client/v1/account/email', ['email' => 'new@example.com', 'email_confirmation' => 'new@example.com'])
         ->assertForbidden();
 
     expect($user->refresh()->email)->toBe('old@example.com');
@@ -88,7 +88,7 @@ it('refuses an email another account already uses', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->patchJson('/api/client/account/email', ['email' => $other->email])
+        ->patchJson('/api/client/v1/account/email', ['email' => $other->email])
         ->assertJsonValidationErrors('email');
 });
 
@@ -97,6 +97,6 @@ it('lets an account keep its own email', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->patchJson('/api/client/account/email', ['email' => 'mine@example.com', 'email_confirmation' => 'mine@example.com'])
+        ->patchJson('/api/client/v1/account/email', ['email' => 'mine@example.com', 'email_confirmation' => 'mine@example.com'])
         ->assertSuccessful();
 });

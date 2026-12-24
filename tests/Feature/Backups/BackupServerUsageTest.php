@@ -124,7 +124,7 @@ it('is what the list of backups shows and sorts by', function () {
     backupAt(3, 40, null, ['name' => 'unknown']);
 
     $response = $this->actingAs($this->server->user)
-        ->getJson("/api/client/servers/{$this->server->uuid}/backups?sort=size")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/backups?sort=size")
         ->assertOk()
         ->assertJsonPath('meta.backup_size', 53 * 1024 ** 3);
 

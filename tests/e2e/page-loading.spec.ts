@@ -141,7 +141,7 @@ test.describe('signed in', () => {
         page,
     }) => {
         let lost = 0
-        await page.route('**/api/client/user', route =>
+        await page.route('**/api/client/v1/user', route =>
             lost++ === 0 ? route.abort('connectionreset') : route.fallback()
         )
 
@@ -154,7 +154,7 @@ test.describe('signed in', () => {
     test('a panel that does not answer is not the sign-in page', async ({
         page,
     }) => {
-        await page.route('**/api/client/user', route =>
+        await page.route('**/api/client/v1/user', route =>
             route.fulfill({ status: 502, body: '' })
         )
         await page.goto('/admin/webhooks')

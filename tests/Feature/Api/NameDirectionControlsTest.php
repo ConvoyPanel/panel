@@ -20,7 +20,7 @@ dataset('names people type', [
     'server, by its owner' => [function () {
         [$user, , $server] = createServerModel();
 
-        return [$user, 'postJson', "/api/client/servers/{$server->uuid}/settings/rename", 'name'];
+        return [$user, 'postJson', "/api/client/v1/servers/{$server->uuid}/settings/rename", 'name'];
     }],
     'server, by an admin' => [function () {
         [, , $server] = createServerModel();
@@ -28,7 +28,7 @@ dataset('names people type', [
         return [admin(), 'patchJson', "/api/admin/servers/{$server->id}", 'name'];
     }],
     'server hostname, on create' => [fn () => [admin(), 'postJson', '/api/admin/servers', 'hostname']],
-    'user, on their profile' => [fn () => [User::factory()->create(), 'patchJson', '/api/client/account/profile', 'name']],
+    'user, on their profile' => [fn () => [User::factory()->create(), 'patchJson', '/api/client/v1/account/profile', 'name']],
     'user, by an admin' => [fn () => [admin(), 'postJson', '/api/admin/users', 'name']],
     'image group' => [fn () => [admin(), 'postJson', '/api/admin/image-groups', 'name']],
     'image' => [function () {
@@ -41,12 +41,12 @@ dataset('names people type', [
     'role' => [fn () => [admin(), 'postJson', '/api/admin/admin-roles', 'name']],
     'IP pool' => [fn () => [admin(), 'postJson', '/api/admin/address-block-groups', 'name']],
     'ISO' => [fn () => [admin(), 'postJson', '/api/admin/isos', 'name']],
-    'API token' => [fn () => [User::factory()->create(), 'postJson', '/api/client/account/api-keys', 'name']],
+    'API token' => [fn () => [User::factory()->create(), 'postJson', '/api/client/v1/account/api-keys', 'name']],
     'passkey' => [function () {
         $user = User::factory()->create();
         $passkey = secondFactorPasskey($user);
 
-        return [$user, 'postJson', "/api/client/account/passkeys/{$passkey->id}/rename", 'name'];
+        return [$user, 'postJson', "/api/client/v1/account/passkeys/{$passkey->id}/rename", 'name'];
     }],
 ]);
 

@@ -13,7 +13,7 @@ it('returns account recovery codes without requiring an authenticator secret', f
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->getJson('/api/client/account/recovery-codes')
+        ->getJson('/api/client/v1/account/recovery-codes')
         ->assertExactJson(['data' => ['passkey-code']]);
 });
 
@@ -24,7 +24,7 @@ it('refuses to hand out recovery codes without a confirmed identity', function (
     ])->save();
 
     $this->actingAs($user)
-        ->getJson('/api/client/account/recovery-codes')
+        ->getJson('/api/client/v1/account/recovery-codes')
         ->assertForbidden();
 });
 
@@ -34,7 +34,7 @@ it('reports recovery-code status for a passkey-only account without confirmation
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->getJson('/api/client/account/recovery-codes/status')
+        ->getJson('/api/client/v1/account/recovery-codes/status')
         ->assertExactJson(['data' => ['enabled' => false]]);
 
     $user->forceFill([
@@ -42,7 +42,7 @@ it('reports recovery-code status for a passkey-only account without confirmation
     ])->save();
 
     $this->actingAs($user)
-        ->getJson('/api/client/account/recovery-codes/status')
+        ->getJson('/api/client/v1/account/recovery-codes/status')
         ->assertExactJson(['data' => ['enabled' => true]]);
 });
 
@@ -83,7 +83,7 @@ it('clears recovery codes with the last second factor so a future passkey gets f
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->deleteJson("/api/client/account/passkeys/{$passkey->id}")
+        ->deleteJson("/api/client/v1/account/passkeys/{$passkey->id}")
         ->assertNoContent();
 
     expect($user->fresh()->two_factor_recovery_codes)->toBeNull();

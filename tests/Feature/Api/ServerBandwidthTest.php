@@ -41,7 +41,7 @@ it('lists every server with this month and the last one', function () {
     $token = app(CreateApplicationTokenService::class)->handle(admin(), 'Billing');
 
     $rows = $this->withToken($token->plainTextToken)
-        ->getJson('/api/application/servers/bandwidth')
+        ->getJson('/api/application/v1/servers/bandwidth')
         ->assertOk()
         ->json('data');
 
@@ -58,7 +58,7 @@ it('lists every server with this month and the last one', function () {
         ->and($rows[1])->id->toBe($new->id)->previous->toBeNull();
 
     $this->withToken($token->plainTextToken)
-        ->getJson('/api/application/servers/bandwidth?filter[external_id]=service-7')
+        ->getJson('/api/application/v1/servers/bandwidth?filter[external_id]=service-7')
         ->assertJsonPath('pagination.total', 1);
 });
 
@@ -69,8 +69,8 @@ it('has the months before, for the admin and for the customer', function () {
     ];
 
     $this->actingAs(admin())->getJson("/api/admin/servers/{$this->server->uuid}/bandwidth")->assertOk()->assertExactJson(['data' => $expected]);
-    $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/bandwidth")->assertOk()->assertExactJson(['data' => $expected]);
-    $this->actingAs(User::factory()->create())->getJson("/api/client/servers/{$this->server->uuid}/bandwidth")->assertNotFound();
+    $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/bandwidth")->assertOk()->assertExactJson(['data' => $expected]);
+    $this->actingAs(User::factory()->create())->getJson("/api/client/v1/servers/{$this->server->uuid}/bandwidth")->assertNotFound();
 });
 
 it('keeps a month for two years', function () {

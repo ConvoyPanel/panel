@@ -16,8 +16,6 @@ final class AccountTokenAbilities extends ScopedTokenAbilities
         'servers',
     ];
 
-    protected const PATH_PREFIX = 'api/client/';
-
-    /** `GET /api/client/user`: who the token belongs to, which a CLI asks before anything else. */
+    /** `GET /api/client/v1/user`: who the token belongs to, which a CLI asks before anything else. */
     public const UNSCOPED_READS = ['user'];
 }

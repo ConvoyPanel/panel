@@ -3,6 +3,7 @@
 namespace App\Support\Admin;
 
 use App\Enums\Admin\AdminPermission;
+use App\Support\Api\Area;
 use App\Support\Api\ScopedTokenAbilities;
 use App\Support\Api\TokenAbilities;
 use Illuminate\Http\Request;
@@ -76,15 +77,12 @@ final class AdminPermissions
     /** Segments no token reaches (`DenyApiTokenAccess`), so a token can't lack an ability for them. */
     private const SESSION_ONLY = ['node-changes'];
 
-    /** The prefixes the admin route file is mounted under. */
-    private const PREFIXES = ['api/admin/', 'api/application/'];
-
     /**
      * The permission this request requires, or null when nothing in the catalog covers it.
      */
     public static function requiredFor(Request $request): ?AdminPermission
     {
-        $path = self::stripPrefix($request->path());
+        $path = Area::pathIn($request->path());
 
         if ($override = self::override($request->method(), $path)) {
             return $override;
@@ -171,16 +169,5 @@ final class AdminPermissions
         }
 
         return null;
-    }
-
-    private static function stripPrefix(string $path): string
-    {
-        foreach (self::PREFIXES as $prefix) {
-            if (Str::startsWith($path, $prefix)) {
-                return trim(Str::after($path, $prefix), '/');
-            }
-        }
-
-        return trim($path, '/');
     }
 }

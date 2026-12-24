@@ -26,11 +26,11 @@ it('answers in JSON without an Accept header', function (string $method, string 
     $response->assertStatus($status)->assertHeader('Content-Type', 'application/json');
     expect($response->json('message'))->toBeString()->not->toBeEmpty();
 })->with([
-    'a failed validation' => ['POST', '/api/application/users', 422],
-    'a record that does not exist' => ['GET', '/api/application/users/999999', 404],
-    'a route that does not exist' => ['GET', '/api/application/nothing-here', 404],
-    'a method it does not have' => ['DELETE', '/api/application/overview', 405],
-    'an unknown sort' => ['GET', '/api/application/users?sort=shoe_size', 422],
+    'a failed validation' => ['POST', '/api/application/v1/users', 422],
+    'a record that does not exist' => ['GET', '/api/application/v1/users/999999', 404],
+    'a route that does not exist' => ['GET', '/api/application/v1/nothing-here', 404],
+    'a method it does not have' => ['DELETE', '/api/application/v1/overview', 405],
+    'an unknown sort' => ['GET', '/api/application/v1/users?sort=shoe_size', 422],
 ]);
 
 it('gives a browser a page for a link people open', function () {
@@ -62,7 +62,7 @@ it('reports a value taken by a concurrent request on its field', function () {
 it('refuses an image name its group already has', function () {
     $image = installableImage();
 
-    $this->postJson("/api/application/image-groups/{$image->group->uuid}/images", [
+    $this->postJson("/api/application/v1/image-groups/{$image->group->uuid}/images", [
         'name' => $image->name, 'ostype' => $image->ostype,
     ])->assertUnprocessable()->assertJsonValidationErrors('name');
 });
@@ -85,7 +85,7 @@ describe('a node that refuses', function () {
     beforeEach(function () {
         [$this->owner, , $this->server] = createServerModel();
         $this->server->update(['lifecycle' => ServerLifecycle::READY]);
-        $this->state = "/api/application/servers/{$this->server->uuid}/state";
+        $this->state = "/api/application/v1/servers/{$this->server->uuid}/state";
     });
 
     it('says what kind of failure it was', function (Closure $answer, int $status, string $code) {
@@ -111,7 +111,7 @@ describe('a node that refuses', function () {
         $token = $this->owner->createToken('mine', type: ApiKeyType::ACCOUNT)->plainTextToken;
         $this->app['auth']->forgetGuards();
 
-        expect($this->withToken($token)->getJson("/api/client/servers/{$this->server->uuid}/state")->assertStatus(502)->json('message'))
+        expect($this->withToken($token)->getJson("/api/client/v1/servers/{$this->server->uuid}/state")->assertStatus(502)->json('message'))
             ->toBe('The node reported an error.');
     });
 });
@@ -130,7 +130,7 @@ it('does not tell a role which records exist outside its access', function () {
     $this->app['auth']->forgetGuards();
 
     foreach ([$server->uuid, '00000000-0000-0000-0000-000000000000'] as $uuid) {
-        $this->withToken($scoped)->getJson("/api/application/servers/{$uuid}")->assertForbidden();
+        $this->withToken($scoped)->getJson("/api/application/v1/servers/{$uuid}")->assertForbidden();
     }
 });
 
@@ -140,9 +140,9 @@ it('answers 404 for a key or passkey ID that is not a number', function (string 
 
     $this->deleteJson(str_replace('{user}', (string) $user->id, $uri))->assertNotFound();
 })->with([
-    '/api/client/account/api-keys/abc',
-    '/api/client/account/api-keys/99999999999999999999',
-    '/api/client/account/passkeys/abc',
+    '/api/client/v1/account/api-keys/abc',
+    '/api/client/v1/account/api-keys/99999999999999999999',
+    '/api/client/v1/account/passkeys/abc',
     '/api/admin/users/{user}/api-keys/abc',
     '/api/admin/users/{user}/passkeys/99999999999999999999',
     '/api/admin/tokens/abc',

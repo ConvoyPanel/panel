@@ -72,7 +72,7 @@ beforeEach(function () {
         },
     ]);
 
-    $this->url = "/api/client/servers/{$this->server->uuid}";
+    $this->url = "/api/client/v1/servers/{$this->server->uuid}";
     $this->send = fn (string $command) => $this->actingAs($this->owner)->postJson("{$this->url}/power", ['command' => $command]);
     $this->state = fn () => $this->actingAs($this->owner)->getJson("{$this->url}/state")->assertOk();
     $this->finish = function () {

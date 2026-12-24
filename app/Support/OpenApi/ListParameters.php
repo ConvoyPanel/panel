@@ -4,6 +4,7 @@ namespace App\Support\OpenApi;
 
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Sorts\SortsByExpression;
+use App\Support\Api\Area;
 use App\Support\PerPage;
 use Dedoc\Scramble\Extensions\OperationExtension;
 use Dedoc\Scramble\Support\Generator\Operation;
@@ -41,7 +42,7 @@ class ListParameters extends OperationExtension
             return;
         }
 
-        $endpoint = 'GET /'.preg_replace('/^api\/\w+\//', '', $routeInfo->route->uri());
+        $endpoint = 'GET /'.Area::pathIn($routeInfo->route->uri());
         $calls = (new NodeFinder)->find($method, fn (Node $node) => $node instanceof MethodCall || $node instanceof StaticCall);
         $parameters = [];
 

@@ -40,7 +40,7 @@ it('refuses a wrong type when creating a server', function (string $field) {
         ];
         Arr::set($body, $field, $value);
 
-        $this->withToken($this->token)->postJson('/api/application/servers', $body)->assertUnprocessable();
+        $this->withToken($this->token)->postJson('/api/application/v1/servers', $body)->assertUnprocessable();
     }
 })->with([
     'node_id', 'user_id', 'storage_id', 'image_uuid', 'server_preset_uuid', 'vmid', 'limits', 'limits.cpu', 'limits.memory',
@@ -52,7 +52,7 @@ it('refuses a wrong type in a server preset', function (string $field) {
         $body = ['name' => 'Small', 'settings' => ['node_id' => $this->node->id]];
         Arr::set($body, $field, $value);
 
-        $this->withToken($this->token)->postJson('/api/application/server-presets', $body)->assertUnprocessable();
+        $this->withToken($this->token)->postJson('/api/application/v1/server-presets', $body)->assertUnprocessable();
     }
 
     expect(ServerPreset::query()->count())->toBe(0);
@@ -70,30 +70,30 @@ it('refuses a wrong type when changing a server', function () {
         foreach (wrongTypes() as $value) {
             $body = $build;
             Arr::set($body, $field, $value);
-            $this->patchJson("/api/application/servers/{$this->server->id}/settings/build", $body)
+            $this->patchJson("/api/application/v1/servers/{$this->server->id}/settings/build", $body)
                 ->assertJsonValidationErrorFor($field);
         }
     }
 
     foreach (['limits', 'limits.backups'] as $field) {
         foreach (wrongTypes() as $value) {
-            $this->patchJson("/api/application/servers/{$this->server->id}/settings/build", buildBody($this->server, [$field => $value]))
+            $this->patchJson("/api/application/v1/servers/{$this->server->id}/settings/build", buildBody($this->server, [$field => $value]))
                 ->assertUnprocessable();
         }
     }
 
-    $this->patchJson("/api/application/servers/{$this->server->id}/settings/build", buildBody($this->server, ['limits.cpu' => 2 ** 40]))
+    $this->patchJson("/api/application/v1/servers/{$this->server->id}/settings/build", buildBody($this->server, ['limits.cpu' => 2 ** 40]))
         ->assertJsonValidationErrorFor('limits.cpu');
 
     foreach (wrongTypes() as $value) {
-        $this->patchJson("/api/application/servers/{$this->server->id}", ['user_id' => $value])
+        $this->patchJson("/api/application/v1/servers/{$this->server->id}", ['user_id' => $value])
             ->assertJsonValidationErrorFor('user_id');
     }
 });
 
 it('refuses a wrong type when looking up an address', function () {
     $this->withToken($this->token);
-    $url = "/api/application/nodes/{$this->node->id}/addresses/resolve";
+    $url = "/api/application/v1/nodes/{$this->node->id}/addresses/resolve";
 
     $this->postJson($url, ['ip' => '10.0.0.1', 'network_interface_id' => 'abc'])
         ->assertJsonValidationErrorFor('network_interface_id');
@@ -101,7 +101,7 @@ it('refuses a wrong type when looking up an address', function () {
 });
 
 it('refuses a wrong type on a server\'s own pages', function () {
-    $url = "/api/client/servers/{$this->server->uuid}";
+    $url = "/api/client/v1/servers/{$this->server->uuid}";
     $this->actingAs($this->owner)->withSession(confirmedSession());
 
     foreach (['ide9', ',legacy=c', 'scsi31', "scsi0\n;", ['scsi0']] as $device) {
@@ -135,7 +135,7 @@ it('puts what Proxmox refuses in a firewall rule on its field', function () {
         : Http::response(['data' => []]));
 
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", [
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/firewall/rules", [
             'direction' => 'in', 'action' => 'ACCEPT', 'enabled' => true, 'protocol' => 'tcp',
             'source_address' => 'dc/myalias', 'destination_port' => 'no-service',
         ])
@@ -148,16 +148,16 @@ it('puts what Proxmox refuses in a firewall rule on its field', function () {
 it('refuses a wrong type on the account pages', function () {
     $this->actingAs($this->owner)->withSession(confirmedSession());
 
-    $this->postJson('/api/client/account/api-keys', ['name' => 'x', 'expires_at' => 1e20])
+    $this->postJson('/api/client/v1/account/api-keys', ['name' => 'x', 'expires_at' => 1e20])
         ->assertJsonValidationErrorFor('expires_at');
-    $this->postJson('/api/client/account/passkeys/verify-registration', [])->assertConflict();
+    $this->postJson('/api/client/v1/account/passkeys/verify-registration', [])->assertConflict();
 });
 
 it('opens an image upload for an application token', function () {
     Filesystem::fake('local');
 
     $this->withToken($this->token)
-        ->postJson('/api/application/images/uploads', ['file_name' => 'a.qcow2', 'size' => 10])
+        ->postJson('/api/application/v1/images/uploads', ['file_name' => 'a.qcow2', 'size' => 10])
         ->assertCreated();
 
     expect(ImageUpload::query()->sole()->user_id)->toBeNull();
@@ -165,7 +165,7 @@ it('opens an image upload for an application token', function () {
 
 it('keeps a page to at least one item and at most the list\'s limit', function (string $perPage, int $expected) {
     $this->withToken($this->token)
-        ->getJson("/api/application/users?per_page={$perPage}")
+        ->getJson("/api/application/v1/users?per_page={$perPage}")
         ->assertOk()
         ->assertJsonPath('pagination.per_page', $expected);
 })->with([['-1', 1], ['0', 1], ['1000', 100], ['', 50], ['7', 7]]);

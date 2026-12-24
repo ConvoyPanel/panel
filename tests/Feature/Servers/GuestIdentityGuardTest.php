@@ -354,7 +354,7 @@ it('fails the way the request itself would when the node doesn\'t answer', funct
     expect(fn () => app(ProxmoxFirewallClient::class)->setServer($this->server)->deleteRule(0))->toThrow(RequestException::class);
 
     $this->actingAs($this->user)
-        ->putJson("/api/client/servers/{$this->server->uuid}/settings/hardware/boot-order", ['order' => ['scsi0']])
+        ->putJson("/api/client/v1/servers/{$this->server->uuid}/settings/hardware/boot-order", ['order' => ['scsi0']])
         ->assertJsonPath('code', 'node_unreachable');
 
     expect($this->server->fresh()->flagged_at)->toBeNull();
@@ -380,7 +380,7 @@ it('refuses a customer\'s and an administrator\'s change to another VM', functio
     $rule = ['direction' => 'in', 'action' => 'ACCEPT', 'protocol' => 'tcp', 'destination_port' => '22', 'enabled' => true];
     $options = ['inbound_policy' => 'DROP', 'outbound_policy' => 'ACCEPT', 'inbound_log_level' => 'nolog', 'outbound_log_level' => 'nolog'];
 
-    foreach (['client' => 'user', 'admin' => 'admin'] as $area => $who) {
+    foreach (['client/v1' => 'user', 'admin' => 'admin'] as $area => $who) {
         $url = fn (object $test) => "/api/{$area}/servers/{$test->server->uuid}";
 
         yield "{$area}: backup" => [fn () => $this->actingAs($this->{$who})->postJson($url($this).'/backups', [
@@ -396,11 +396,11 @@ it('refuses a customer\'s and an administrator\'s change to another VM', functio
     }
 
     yield 'client: hostname' => [fn () => $this->actingAs($this->user)
-        ->postJson("/api/client/servers/{$this->server->uuid}/settings/rename", ['name' => 'web', 'hostname' => 'web.example.com'])];
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/settings/rename", ['name' => 'web', 'hostname' => 'web.example.com'])];
     yield 'client: graphs' => [fn () => $this->actingAs($this->user)
-        ->getJson("/api/client/servers/{$this->server->uuid}/statistics?from=hour")];
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/statistics?from=hour")];
     yield 'client: SSH keys, read' => [fn () => $this->actingAs($this->user)
-        ->getJson("/api/client/servers/{$this->server->uuid}/settings/auth")];
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/settings/auth")];
     yield 'admin: hostname' => [fn () => $this->actingAs($this->admin)
         ->patchJson("/api/admin/servers/{$this->server->uuid}", ['name' => 'web', 'hostname' => 'web.example.com'])];
     yield 'admin: speed limit and vCPUs' => [fn () => $this->actingAs($this->admin)

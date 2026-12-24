@@ -68,7 +68,7 @@ it('refuses a disk that is not a whole number of GiB', function (array $limits, 
     $node = nodeWithParts();
 
     $this->withToken($this->token)
-        ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id], $limits))
+        ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => $node->id], $limits))
         ->assertUnprocessable()
         ->assertJsonValidationErrors($field);
 })->with([
@@ -82,12 +82,12 @@ describe('external ids', function () {
         $node = nodeWithParts();
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id, 'external_id' => 'whmcs-42']))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => $node->id, 'external_id' => 'whmcs-42']))
             ->assertCreated()
             ->assertJsonPath('data.external_id', 'whmcs-42');
 
         $this->withToken($this->token)
-            ->getJson('/api/application/servers?filter[external_id]=whmcs-42')
+            ->getJson('/api/application/v1/servers?filter[external_id]=whmcs-42')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.external_id', 'whmcs-42');
@@ -98,7 +98,7 @@ describe('external ids', function () {
         Server::factory()->for($node)->create(['external_id' => 'whmcs-42']);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id, 'external_id' => 'whmcs-42']))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => $node->id, 'external_id' => 'whmcs-42']))
             ->assertJsonValidationErrorFor('external_id');
     });
 
@@ -107,14 +107,14 @@ describe('external ids', function () {
         $server = Server::factory()->for($node)->for($this->owner)->create(['external_id' => 'whmcs-42']);
 
         $this->actingAs($this->owner)
-            ->getJson("/api/client/servers/{$server->uuid}")
+            ->getJson("/api/client/v1/servers/{$server->uuid}")
             ->assertOk()
             ->assertJsonPath('data.external_id', null);
     });
 
     it('stores, filters and updates a user external id', function () {
         $this->withToken($this->token)
-            ->postJson('/api/application/users', [
+            ->postJson('/api/application/v1/users', [
                 'name' => 'Ada',
                 'email' => 'ada@example.test',
                 'external_id' => 'client-7',
@@ -125,18 +125,18 @@ describe('external ids', function () {
         expect($user->external_id)->toBe('client-7');
 
         $this->withToken($this->token)
-            ->getJson('/api/application/users?filter[external_id]=client-7')
+            ->getJson('/api/application/v1/users?filter[external_id]=client-7')
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.external_id', 'client-7');
 
         // Left alone when an update does not mention it.
         $this->withToken($this->token)
-            ->putJson("/api/application/users/{$user->id}", ['name' => 'Ada L', 'email' => 'ada@example.test'])
+            ->putJson("/api/application/v1/users/{$user->id}", ['name' => 'Ada L', 'email' => 'ada@example.test'])
             ->assertOk()
             ->assertJsonPath('data.external_id', 'client-7');
 
         $this->withToken($this->token)
-            ->putJson("/api/application/users/{$user->id}", ['name' => 'Ada L', 'email' => 'ada@example.test', 'external_id' => null])
+            ->putJson("/api/application/v1/users/{$user->id}", ['name' => 'Ada L', 'email' => 'ada@example.test', 'external_id' => null])
             ->assertOk()
             ->assertJsonPath('data.external_id', null);
     });
@@ -147,11 +147,11 @@ describe('idempotency keys', function () {
         $key = (string) Str::uuid();
 
         $first = $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
+            ->postJson('/api/application/v1/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
             ->assertCreated();
 
         $second = $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
+            ->postJson('/api/application/v1/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
             ->assertCreated()
             ->assertHeader('Idempotent-Replayed', 'true');
 
@@ -163,11 +163,11 @@ describe('idempotency keys', function () {
         $key = (string) Str::uuid();
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
+            ->postJson('/api/application/v1/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
             ->assertCreated();
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/relays', ['name' => 'ams', 'public_url' => 'https://ams.example.com'])
+            ->postJson('/api/application/v1/relays', ['name' => 'ams', 'public_url' => 'https://ams.example.com'])
             ->assertUnprocessable()
             ->assertJsonPath('code', 'idempotency_key_reused');
     });
@@ -176,10 +176,10 @@ describe('idempotency keys', function () {
         $body = ['name' => 'fra', 'public_url' => 'https://fra.example.com'];
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', 'k1')
-            ->postJson('/api/application/relays', $body)
+            ->postJson('/api/application/v1/relays', $body)
             ->assertCreated();
         $this->withToken($this->token)->withHeader('Idempotency-Key', 'k1')
-            ->postJson('/api/application/relays?foo=bar', $body)
+            ->postJson('/api/application/v1/relays?foo=bar', $body)
             ->assertUnprocessable()
             ->assertJsonPath('code', 'idempotency_key_reused');
     });
@@ -188,12 +188,12 @@ describe('idempotency keys', function () {
         $key = (string) Str::uuid();
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/relays', [])
+            ->postJson('/api/application/v1/relays', [])
             ->assertUnprocessable();
 
         // Same key, corrected body: the failed attempt did nothing, so this one runs.
         $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
-            ->postJson('/api/application/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
+            ->postJson('/api/application/v1/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
             ->assertCreated()
             ->assertHeaderMissing('Idempotent-Replayed');
     });
@@ -203,14 +203,14 @@ describe('idempotency keys', function () {
         $other = app(CreateApplicationTokenService::class)->handle($admin, 'other')->plainTextToken;
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', 'shared')
-            ->postJson('/api/application/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
+            ->postJson('/api/application/v1/relays', ['name' => 'fra', 'public_url' => 'https://fra.example.com'])
             ->assertCreated();
 
         // The test client keeps the first request's resolved user; a real second client would not.
         $this->app['auth']->forgetGuards();
 
         $this->withToken($other)->withHeader('Idempotency-Key', 'shared')
-            ->postJson('/api/application/relays', ['name' => 'ams', 'public_url' => 'https://ams.example.com'])
+            ->postJson('/api/application/v1/relays', ['name' => 'ams', 'public_url' => 'https://ams.example.com'])
             ->assertCreated()
             ->assertHeaderMissing('Idempotent-Replayed');
     });
@@ -220,7 +220,7 @@ it('creates a server with tags of its own', function () {
     $node = nodeWithParts();
 
     $this->withToken($this->token)
-        ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id, 'tags' => ['noMail']]))
+        ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => $node->id, 'tags' => ['noMail']]))
         ->assertCreated()
         ->assertJsonPath('data.tags', ['nomail']);
 
@@ -235,7 +235,7 @@ describe('placement', function () {
         nodeWithParts(['tags' => ['ams', 'nvme']]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['FRA', 'nvme']]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_tags' => ['FRA', 'nvme']]))
             ->assertCreated()
             ->assertJsonPath('data.node_id', $idle->id);
 
@@ -248,7 +248,7 @@ describe('placement', function () {
         $node = nodeWithParts();
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => []]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_tags' => []]))
             ->assertCreated()
             ->assertJsonPath('data.node_id', $node->id);
     });
@@ -258,7 +258,7 @@ describe('placement', function () {
         nodeWithParts(['tags' => ['ams']]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_tags' => ['fra']]))
             ->assertJsonValidationErrors(['node_tags' => 'No node with these tags has room for this server.'])
             ->assertJsonMissingValidationErrors(['node_id', 'storage_id', 'limits.network_interface_id']);
     });
@@ -267,7 +267,7 @@ describe('placement', function () {
         $node = nodeWithParts();
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => $node->id]))
             ->assertCreated();
 
         expect(Server::query()->latest('id')->first()->storage_id)->toBe($node->storages()->first()->id);
@@ -296,7 +296,7 @@ describe('presets', function () {
         $payload['limits'] = ['addresses_ipv4_count' => 0, 'addresses_ipv6_count' => 0, 'cpu' => 2];
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', $payload)
+            ->postJson('/api/application/v1/servers', $payload)
             ->assertCreated()
             ->assertJsonPath('data.node_id', $node->id);
 
@@ -315,7 +315,7 @@ describe('presets', function () {
         $preset = ServerPreset::factory()->create(['settings' => ['node_tags' => ['fra']]]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid]))
             ->assertCreated()
             ->assertJsonPath('data.node_id', $fra->id);
     });
@@ -324,7 +324,7 @@ describe('presets', function () {
         nodeWithParts(['tags' => ['fra']]);
         $preset = ServerPreset::factory()->create(['settings' => ['node_tags' => ['fra'], 'tags' => ['nomail']]]);
         $create = fn (array $extra) => $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid, ...$extra]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid, ...$extra]))
             ->assertCreated();
 
         $create([]);
@@ -340,7 +340,7 @@ describe('presets', function () {
         $preset = ServerPreset::factory()->create(['settings' => ['node_tags' => ['fra']]]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid, 'node_id' => $ams->id]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid, 'node_id' => $ams->id]))
             ->assertCreated()
             ->assertJsonPath('data.node_id', $ams->id);
     });
@@ -351,17 +351,17 @@ describe('node and storage limits', function () {
         $closed = nodeWithParts(['tags' => ['fra'], 'is_accepting_servers' => false]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $closed->id]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => $closed->id]))
             ->assertJsonValidationErrors(['node_id' => "This node isn't taking new servers."]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_tags' => ['fra']]))
             ->assertJsonValidationErrorFor('node_tags');
 
         $open = nodeWithParts(['tags' => ['fra']]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_tags' => ['fra']]))
             ->assertCreated()
             ->assertJsonPath('data.node_id', $open->id);
     });
@@ -372,11 +372,11 @@ describe('node and storage limits', function () {
 
         // 4 threads at 50% is 6 vCPUs, and 4 are handed out.
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id], ['cpu' => 3]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => $node->id], ['cpu' => 3]))
             ->assertJsonValidationErrors(['limits.cpu' => 'The node has handed out all the vCPUs its overallocation allows.']);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id], ['cpu' => 2]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => $node->id], ['cpu' => 2]))
             ->assertCreated();
     });
 
@@ -385,7 +385,7 @@ describe('node and storage limits', function () {
         Server::factory()->for($node)->create(['cpu' => 40]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id], ['cpu' => 4]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => $node->id], ['cpu' => 4]))
             ->assertCreated();
     });
 
@@ -399,14 +399,14 @@ describe('node and storage limits', function () {
 
         // 100 GiB at 20% is 120 GiB, and 110 GiB is handed out.
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(
+            ->postJson('/api/application/v1/servers', provisioningPayload(
                 ['node_id' => $node->id, 'storage_id' => $storage->id],
                 ['disk' => 20 * $gib],
             ))
             ->assertJsonValidationErrors(['limits.disk' => "The storage \"{$storage->name}\" has handed out all the disk its overallocation allows."]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(
+            ->postJson('/api/application/v1/servers', provisioningPayload(
                 ['node_id' => $node->id, 'storage_id' => $storage->id],
                 ['disk' => 10 * $gib],
             ))
@@ -420,13 +420,13 @@ describe('node and storage limits', function () {
         $public = NetworkInterface::factory()->for($node)->create(['name' => 'vmbr0']);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_tags' => ['fra']]))
             ->assertCreated();
 
         expect(Server::query()->latest('id')->value('network_interface_id'))->toBe($public->id);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(
+            ->postJson('/api/application/v1/servers', provisioningPayload(
                 ['node_id' => $node->id],
                 ['network_interface_id' => $nat->id],
             ))
@@ -445,7 +445,7 @@ describe('node and storage limits', function () {
         NetworkInterface::factory()->for($node)->create();
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']], ['disk' => 20 * $gib]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_tags' => ['fra']], ['disk' => 20 * $gib]))
             ->assertCreated();
 
         expect(Server::query()->latest('id')->value('storage_id'))->toBe($open->id);
@@ -453,12 +453,12 @@ describe('node and storage limits', function () {
         $open->update(['is_placement_target' => false]);
 
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']], ['disk' => 20 * $gib]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_tags' => ['fra']], ['disk' => 20 * $gib]))
             ->assertJsonValidationErrorFor('node_tags');
 
         // Picked by hand, a storage kept out of placement still takes the server.
         $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(
+            ->postJson('/api/application/v1/servers', provisioningPayload(
                 ['node_id' => $node->id, 'storage_id' => $manual->id],
                 ['disk' => 20 * $gib],
             ))
@@ -474,7 +474,7 @@ describe('node and storage limits', function () {
         NetworkInterface::factory()->for($node)->create();
 
         $place = fn () => $this->withToken($this->token)
-            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
+            ->postJson('/api/application/v1/servers', provisioningPayload(['node_tags' => ['fra']]))
             ->assertCreated();
 
         $place();
@@ -492,7 +492,7 @@ it('installs ssh keys with the build and lets them stand in for a password', fun
     $key = EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH');
 
     $this->withToken($this->token)
-        ->postJson('/api/application/servers', provisioningPayload([
+        ->postJson('/api/application/v1/servers', provisioningPayload([
             'node_id' => $node->id,
             'vmid' => 12345,
             'deferred_os_selection' => false,
@@ -512,7 +512,7 @@ it('builds the virtual machine whatever the retired should_create_vm says', func
     $image = installableImage();
 
     $this->withToken($this->token)
-        ->postJson('/api/application/servers', provisioningPayload([
+        ->postJson('/api/application/v1/servers', provisioningPayload([
             'node_id' => $node->id,
             'vmid' => 12345,
             'deferred_os_selection' => false,
@@ -534,7 +534,7 @@ it('needs an image unless the owner picks the OS', function () {
     // `should_create_vm: false` used to make this a server with no VM, which
     // was never built and ended in Install failed.
     $this->withToken($this->token)
-        ->postJson('/api/application/servers', provisioningPayload([
+        ->postJson('/api/application/v1/servers', provisioningPayload([
             'node_id' => $node->id,
             'deferred_os_selection' => false,
             'should_create_vm' => false,
@@ -550,7 +550,7 @@ it('keeps the image a server was built from on the server', function () {
     $image = installableImage();
 
     $this->withToken($this->token)
-        ->postJson('/api/application/servers', provisioningPayload([
+        ->postJson('/api/application/v1/servers', provisioningPayload([
             'node_id' => $node->id,
             'vmid' => 12345,
             'deferred_os_selection' => false,
@@ -570,7 +570,7 @@ it('rejects something that is not an ssh key', function () {
     $node = nodeWithParts();
 
     $this->withToken($this->token)
-        ->postJson('/api/application/servers', provisioningPayload([
+        ->postJson('/api/application/v1/servers', provisioningPayload([
             'node_id' => $node->id,
             'ssh_keys' => ['not a key'],
         ]))
@@ -579,7 +579,7 @@ it('rejects something that is not an ssh key', function () {
 
 it('refuses a hostname Proxmox would refuse', function (string $hostname) {
     $this->withToken($this->token)
-        ->postJson('/api/application/servers', provisioningPayload(['node_id' => nodeWithParts()->id, 'hostname' => $hostname]))
+        ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => nodeWithParts()->id, 'hostname' => $hostname]))
         ->assertJsonValidationErrors('hostname');
 
     expect(Server::query()->count())->toBe(0);

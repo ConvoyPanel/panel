@@ -183,7 +183,7 @@ test('a graph says its lowest and highest value', async ({ page }) => {
     const [{ uuid }] = (await readJson(found)).data
     const now = Date.now()
     await page.route(
-        url => url.pathname === `/api/client/servers/${uuid}/statistics`,
+        url => url.pathname === `/api/client/v1/servers/${uuid}/statistics`,
         route =>
             route.fulfill({
                 json: {

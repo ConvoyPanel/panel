@@ -27,12 +27,12 @@ it('only lists servers the authenticated user owns', function () {
     $otherUser = User::factory()->create();
 
     $this->actingAs($otherUser)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonCount(0, 'data');
 
     $this->actingAs($owner)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.uuid', $server->uuid);
@@ -46,7 +46,7 @@ it('does not list other users servers for root admins', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonCount(0, 'data');
 });
@@ -57,7 +57,7 @@ it('lets a server owner send a power command', function () {
     [$owner, $_, $server] = createServerModel();
 
     $this->actingAs($owner)
-        ->postJson("/api/client/servers/{$server->uuid}/power", ['command' => 'shutdown'])
+        ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'shutdown'])
         ->assertNoContent();
 
     Http::assertSent(fn ($request) => str_contains($request->url(), '/status/shutdown'));
@@ -81,14 +81,14 @@ it('writes a live state read back into the guest state cache', function () {
     ]], 200)]);
 
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/state")
         ->assertOk()
         ->assertJsonPath('data.power_state', PowerState::RUNNING->value);
 
     expect(app(GuestStateCache::class)->stateFor($server->fresh()))->toBe(PowerState::RUNNING);
 
     $this->actingAs($owner)
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonPath('data.0.power_state', PowerState::RUNNING->value);
 });
@@ -102,7 +102,7 @@ it('says a server is off while a backup holds it paused', function () {
     ]])]);
 
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/state")
         ->assertOk()
         ->assertJsonPath('data.power_state', PowerState::STOPPED->value)
         ->assertJsonMissingPath('data.is_held_paused');
@@ -124,7 +124,7 @@ it('returns the guest disk and network counters with the live state', function (
     ]], 200)]);
 
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/state")
         ->assertOk()
         ->assertJsonPath('data.disk_read', 4096)
         ->assertJsonPath('data.disk_write', 2048)
@@ -139,7 +139,7 @@ it('does not let a non-owner send a power command', function () {
     $other = User::factory()->create();
 
     $this->actingAs($other)
-        ->postJson("/api/client/servers/{$server->uuid}/power", ['command' => 'shutdown'])
+        ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'shutdown'])
         ->assertNotFound();
 
     Http::assertNothingSent();
@@ -155,7 +155,7 @@ it('can generate noVNC authorization token', function () {
     $node->refresh();
 
     $response = $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/create-console-session", [
+        "/api/client/v1/servers/{$server->uuid}/create-console-session", [
             'type' => 'novnc',
         ],
     );
@@ -194,7 +194,7 @@ it('nests the agent session inside a relay session', function () {
     $node->refresh();
 
     $response = $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/create-console-session",
+        "/api/client/v1/servers/{$server->uuid}/create-console-session",
         ['type' => 'xtermjs'],
     );
 
@@ -217,7 +217,7 @@ it('fails clearly when the node has no Anchor agent installed', function () {
     $node->update(Node::factory()->withoutAgent()->raw());
 
     $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/create-console-session",
+        "/api/client/v1/servers/{$server->uuid}/create-console-session",
         ['type' => 'novnc'],
     )->assertConflict()
         ->assertJsonPath('message', "This server's node does not have an Anchor agent installed.");
@@ -244,7 +244,7 @@ it('probes a stale Anchor before refusing the session', function () {
     ]), '*/config' => Http::response(serverConfigFixture())]);
 
     $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/create-console-session",
+        "/api/client/v1/servers/{$server->uuid}/create-console-session",
         ['type' => 'novnc'],
     )->assertCreated();
 
@@ -268,7 +268,7 @@ it('still refuses the session when a stale Anchor cannot be reached either', fun
     Http::fake(['agent.example.com/api/v1/info' => Http::response(status: 502)]);
 
     $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/create-console-session",
+        "/api/client/v1/servers/{$server->uuid}/create-console-session",
         ['type' => 'novnc'],
     )->assertConflict()
         ->assertJsonPath('message', "Anchor {$node->display_name} is not online with a compatible protocol version.");
@@ -288,7 +288,7 @@ it('does not probe an agent that was never enrolled', function () {
     Http::fake();
 
     $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/create-console-session",
+        "/api/client/v1/servers/{$server->uuid}/create-console-session",
         ['type' => 'novnc'],
     )->assertConflict();
 
@@ -320,7 +320,7 @@ it('serves the latest deployment with its image and steps', function () {
     $deployment->steps()->create(['name' => 'configure', 'status' => DeploymentStatus::PENDING]);
 
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}/deployment")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/deployment")
         ->assertOk()
         ->assertJsonPath('data.id', $deployment->id)
         ->assertJsonPath('data.image.name', 'Debian 12')
@@ -332,7 +332,7 @@ it('answers no content when the server has never been deployed', function () {
     [$owner, , $server] = createServerModel();
 
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}/deployment")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/deployment")
         ->assertNoContent();
 });
 
@@ -341,7 +341,7 @@ it('says when the server\'s node can\'t be reached', function () {
     app(GuestStateCache::class)->put($node, [$server->vmid => PowerState::RUNNING->value]);
 
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}")
+        ->getJson("/api/client/v1/servers/{$server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.is_node_unreachable', false)
         ->assertJsonPath('data.power_state', PowerState::RUNNING->value);
@@ -349,12 +349,12 @@ it('says when the server\'s node can\'t be reached', function () {
     $node->forceFill(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()])->save();
 
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}")
+        ->getJson("/api/client/v1/servers/{$server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.is_node_unreachable', true)
         ->assertJsonPath('data.power_state', null);
 
-    $this->getJson('/api/client/servers')
+    $this->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonPath('data.0.is_node_unreachable', true)
         ->assertJsonPath('data.0.power_state', null);
@@ -369,11 +369,11 @@ it('lists the size of every disk of a single server', function () {
     $server->disks()->create([...$disk, 'size' => 10, 'interface' => 'scsi0', 'is_primary' => true, 'disk_index' => 0]);
 
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}")
+        ->getJson("/api/client/v1/servers/{$server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.disk_sizes', [10, 20, 30]);
 
-    $this->getJson('/api/client/servers')
+    $this->getJson('/api/client/v1/servers')
         ->assertOk()
         ->assertJsonMissingPath('data.0.disk_sizes');
 
@@ -389,19 +389,19 @@ it("says when the server's VM is gone, and refuses what needs it", function () {
 
     // Before the next poll finds out, Proxmox's own answer says it.
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/state")
         ->assertConflict()
         ->assertJsonPath('code', 'guest_missing');
 
     $server->raiseFlag(ServerFlagReason::GUEST_MISSING, ['vmid' => $server->vmid, 'node' => 'pve']);
 
-    $this->getJson("/api/client/servers/{$server->uuid}")
+    $this->getJson("/api/client/v1/servers/{$server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.is_guest_missing', true)
         // The reason names the node, so it stays with admins.
         ->assertJsonPath('data.flag_reason', null);
 
-    $this->postJson("/api/client/servers/{$server->uuid}/power", ['command' => 'start'])
+    $this->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'start'])
         ->assertConflict()
         ->assertJsonPath('code', 'guest_missing');
 });
@@ -411,7 +411,7 @@ it('answers 503 without the node\'s address when the node does not respond', fun
     Http::fake(fn () => throw new ConnectionException("cURL error 7: Failed to connect to {$node->fqdn}"));
 
     $response = $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/state")
         ->assertServiceUnavailable()
         ->assertExactJson([
             'message' => "Convoy couldn't reach the server's node.",

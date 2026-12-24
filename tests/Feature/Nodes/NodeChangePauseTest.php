@@ -122,14 +122,14 @@ it('lets customers look but not change their servers', function () {
     fakeProxmox();
 
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/power", ['command' => 'start'])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/power", ['command' => 'start'])
         ->assertConflict()
         ->assertJsonPath('code', 'node_changes_paused')
         ->assertJsonPath('message', 'Changes to servers are paused right now. Try again later.');
-    $this->postJson("/api/client/servers/{$this->server->uuid}/create-console-session", ['type' => 'novnc'])->assertConflict();
+    $this->postJson("/api/client/v1/servers/{$this->server->uuid}/create-console-session", ['type' => 'novnc'])->assertConflict();
 
-    $this->getJson("/api/client/servers/{$this->server->uuid}")->assertOk();
-    $this->patchJson('/api/client/account/locale', ['locale' => 'de'])->assertSuccessful();
+    $this->getJson("/api/client/v1/servers/{$this->server->uuid}")->assertOk();
+    $this->patchJson('/api/client/v1/account/locale', ['locale' => 'de'])->assertSuccessful();
 
     expect(changesSent())->toBe([]);
 });

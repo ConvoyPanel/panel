@@ -40,7 +40,7 @@ test.describe('as a customer', () => {
                   ]
                 : [],
         }))
-        await page.route('**/api/client/servers/*/power', route => {
+        await page.route('**/api/client/v1/servers/*/power', route => {
             restarts += 1
             waits = false
             uptime = 5
@@ -119,7 +119,7 @@ test.describe('as a customer', () => {
             isNodeUnreachable: true,
             powerState: null,
         }))
-        await page.route(/\/api\/client\/servers(\?.*)?$/, async route => {
+        await page.route(/\/api\/client\/v1\/servers(\?.*)?$/, async route => {
             const response = await route.fetch()
             const { data, ...rest } = await readJson(response)
             await route.fulfill({
@@ -135,7 +135,7 @@ test.describe('as a customer', () => {
         })
         // Never answered, as while a request waits for its timeout.
         await page.route(
-            /\/api\/client\/servers\/[\w-]+\/(state|statistics|resources)/,
+            /\/api\/client\/v1\/servers\/[\w-]+\/(state|statistics|resources)/,
             () => {}
         )
 

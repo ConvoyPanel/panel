@@ -360,7 +360,7 @@ Route::prefix('/servers')->group(function () {
 
             /*
              * The client area's per-server operations, on the same paths as under
-             * /api/client/servers/{server}, so an integration holding an application token
+             * /api/client/v1/servers/{server}, so an integration holding an application token
              * can rebuild a server, reset its credentials or take a backup without a
              * customer's account. The controllers are the client ones (see
              * Admin\Servers\BackupController for why they are subclasses).

@@ -102,7 +102,7 @@ it('sends the forwards again to a node that enrolled again', function () {
 
 it('shows what this server can forward', function () {
     $this->actingAs($this->owner)
-        ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards")
         ->assertOk()
         ->assertJsonPath('data.unavailable_reason', null)
         ->assertJsonPath('data.range_start', 20000)
@@ -115,7 +115,7 @@ it('shows what this server can forward', function () {
 
 it('picks the first free port and hands the agent the full set', function () {
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", [
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", [
             'protocol' => 'tcp',
             'public_port' => 20000,
             'private_port' => 22,
@@ -124,7 +124,7 @@ it('picks the first free port and hands the agent the full set', function () {
         ->assertJsonPath('data.public_port', 20000);
 
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", [
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", [
             'protocol' => 'both',
             'private_port' => 25565,
             'description' => 'Game server',
@@ -154,7 +154,7 @@ it('refuses a port outside the range or already forwarded on the node', function
     PortForward::create(['server_id' => $neighbor->id, 'protocol' => 'tcp', 'public_port' => 20005, 'private_port' => 80]);
 
     $store = fn (array $body) => $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['private_port' => 22, ...$body]);
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['private_port' => 22, ...$body]);
 
     $store(['protocol' => 'tcp', 'public_port' => 30000])
         ->assertUnprocessable()
@@ -171,12 +171,12 @@ it('refuses a port outside the range or already forwarded on the node', function
 it('stops at the per-server limit', function () {
     foreach ([22, 80, 443] as $port) {
         $this->actingAs($this->owner)
-            ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => $port])
+            ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => $port])
             ->assertCreated();
     }
 
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 8080])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 8080])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['public_port' => '3 port forwards']);
 });
@@ -185,17 +185,17 @@ it('is unavailable on a bridge without forwarding or a node without the agent', 
     $this->node->forceFill(['agent_capabilities' => []])->save();
 
     $this->actingAs($this->owner)
-        ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards")
         ->assertJsonPath('data.unavailable_reason', 'no-agent');
 
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
         ->assertUnprocessable();
 
     $this->interface->update(['port_forward_start' => null, 'port_forward_end' => null]);
 
     $this->actingAs($this->owner)
-        ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards")
         ->assertJsonPath('data.unavailable_reason', 'not-enabled')
         ->assertJsonPath('data.public_address', null);
 
@@ -205,13 +205,13 @@ it('is unavailable on a bridge without forwarding or a node without the agent', 
 
 it('changes and deletes a forward', function () {
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
         ->assertCreated();
 
     $forward = PortForward::query()->sole();
 
     $this->actingAs($this->owner)
-        ->putJson("/api/client/servers/{$this->server->uuid}/port-forwards/{$forward->id}", [
+        ->putJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards/{$forward->id}", [
             'protocol' => 'tcp',
             'public_port' => 20009,
             'private_port' => 2222,
@@ -224,7 +224,7 @@ it('changes and deletes a forward', function () {
     ]);
 
     $this->actingAs($this->owner)
-        ->deleteJson("/api/client/servers/{$this->server->uuid}/port-forwards/{$forward->id}")
+        ->deleteJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards/{$forward->id}")
         ->assertNoContent();
 
     expect(PortForward::query()->count())->toBe(0)
@@ -236,7 +236,7 @@ it('does not reach another server’s forward', function () {
     $forward = PortForward::create(['server_id' => $other->id, 'protocol' => 'tcp', 'public_port' => 20003, 'private_port' => 22]);
 
     $this->actingAs($this->owner)
-        ->deleteJson("/api/client/servers/{$this->server->uuid}/port-forwards/{$forward->id}")
+        ->deleteJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards/{$forward->id}")
         ->assertNotFound();
 
     expect($forward->fresh())->not->toBeNull();
@@ -246,23 +246,23 @@ it('needs the firewall permissions', function () {
     $reader = subuser($this->server, [ServerPermission::FIREWALL_READ]);
 
     $this->actingAs($reader)
-        ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards")
         ->assertOk();
 
     $this->actingAs($reader)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
         ->assertForbidden();
 
     $nobody = subuser($this->server, []);
 
     $this->actingAs($nobody)
-        ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards")
         ->assertForbidden();
 });
 
 it('takes a deleted server’s forwards off the node', function () {
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
         ->assertCreated();
 
     $this->server->delete();
@@ -272,7 +272,7 @@ it('takes a deleted server’s forwards off the node', function () {
 
 it('skips the agent when it already has the current set', function () {
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
         ->assertCreated();
 
     runPortForwardSyncs($this);
@@ -299,7 +299,7 @@ it('leaves out forwards it cannot apply', function () {
     PortForward::create(['server_id' => $noAddress->id, 'protocol' => 'tcp', 'public_port' => 20006, 'private_port' => 22]);
 
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'udp', 'private_port' => 53])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'udp', 'private_port' => 53])
         ->assertCreated();
 
     expect(lastPush($this))->toBe([
@@ -311,7 +311,7 @@ it('takes forwards off the node when forwarding is switched off on the bridge', 
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($this->owner)
-        ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
         ->assertCreated();
 
     $this->actingAs($admin)
@@ -329,7 +329,7 @@ it('manages a server\'s forwards with an application token', function () {
     $token = app(CreateApplicationTokenService::class)
         ->handle(User::factory()->create(['is_root_admin' => true]), 'billing', ['*'])
         ->plainTextToken;
-    $url = "/api/application/servers/{$this->server->uuid}/port-forwards";
+    $url = "/api/application/v1/servers/{$this->server->uuid}/port-forwards";
 
     $id = $this->withToken($token)
         ->postJson($url, ['protocol' => 'tcp', 'private_port' => 22])
@@ -373,7 +373,7 @@ it('shows a forward the node refused, and sends the set again until it is in pla
     PortForward::create(['server_id' => $this->server->id, 'protocol' => 'both', 'public_port' => 20001, 'private_port' => 22]);
     PortForward::create(['server_id' => $this->server->id, 'protocol' => 'tcp', 'public_port' => 20002, 'private_port' => 80]);
     $service = app(PortForwardSyncService::class);
-    $url = "/api/client/servers/{$this->server->uuid}/port-forwards";
+    $url = "/api/client/v1/servers/{$this->server->uuid}/port-forwards";
 
     $service->sync($this->node);
 
@@ -389,7 +389,7 @@ it('shows a forward the node refused, and sends the set again until it is in pla
         ->handle(User::factory()->create(['is_root_admin' => true]), 'billing', ['*'])
         ->plainTextToken;
     app('auth')->forgetGuards();
-    $this->withToken($token)->getJson("/api/application/servers/{$this->server->id}/port-forwards")
+    $this->withToken($token)->getJson("/api/application/v1/servers/{$this->server->id}/port-forwards")
         ->assertJsonPath('data.forwards.0.refused_reason', 'port 20001 is in use on this node');
 
     $service->sync($this->node);
@@ -402,12 +402,12 @@ it('shows customers the node\'s address only when they can reach it', function (
     $this->node->update(['fqdn' => $fqdn]);
 
     $this->actingAs($this->owner)
-        ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards")
         ->assertJsonPath('data.public_address', $shown);
 
     // One an admin entered always wins.
     $this->interface->update(['public_address' => '203.0.113.9']);
-    $this->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
+    $this->getJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards")
         ->assertJsonPath('data.public_address', '203.0.113.9');
 })->with([
     'a public name' => ['pve-02.example.com', 'pve-02.example.com'],

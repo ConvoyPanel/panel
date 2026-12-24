@@ -23,26 +23,26 @@ function callApp(string $token, string $method, string $uri)
 }
 
 it('allows a read-scoped token to read its resource', function () {
-    callApp(scopedToken(['isos:read']), 'GET', '/api/application/isos')->assertOk();
+    callApp(scopedToken(['isos:read']), 'GET', '/api/application/v1/isos')->assertOk();
 });
 
 it('denies a read-scoped token from writing its resource', function () {
     // Ability is checked before validation, so the empty POST 403s on the ability, not the body.
-    callApp(scopedToken(['isos:read']), 'POST', '/api/application/isos')->assertForbidden();
+    callApp(scopedToken(['isos:read']), 'POST', '/api/application/v1/isos')->assertForbidden();
 });
 
 it('denies a token from a resource it has no ability for', function () {
-    callApp(scopedToken(['isos:read']), 'GET', '/api/application/nodes')->assertForbidden();
+    callApp(scopedToken(['isos:read']), 'GET', '/api/application/v1/nodes')->assertForbidden();
 });
 
 it('treats write as implying read for the same resource', function () {
-    callApp(scopedToken(['nodes:write']), 'GET', '/api/application/nodes')->assertOk();
+    callApp(scopedToken(['nodes:write']), 'GET', '/api/application/v1/nodes')->assertOk();
 });
 
 it('lets a wildcard token reach everything', function () {
     $token = scopedToken(['*']);
-    callApp($token, 'GET', '/api/application/isos')->assertOk();
-    callApp($token, 'GET', '/api/application/nodes')->assertOk();
+    callApp($token, 'GET', '/api/application/v1/isos')->assertOk();
+    callApp($token, 'GET', '/api/application/v1/nodes')->assertOk();
 });
 
 it('stores the requested abilities when minting a token', function () {

@@ -67,6 +67,6 @@ it('refuses changing your email to another account\'s in another case', function
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->patchJson('/api/client/account/email', ['email' => 'Taken@Example.com'])
+        ->patchJson('/api/client/v1/account/email', ['email' => 'Taken@Example.com'])
         ->assertJsonValidationErrors('email');
 });

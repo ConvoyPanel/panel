@@ -19,7 +19,7 @@ beforeEach(function () {
 
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->server->update(['backup_count_limit' => 10]);
-    $this->base = "/api/client/servers/{$this->server->uuid}";
+    $this->base = "/api/client/v1/servers/{$this->server->uuid}";
 });
 
 afterEach(fn () => CarbonImmutable::setTestNow());

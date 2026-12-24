@@ -3,7 +3,7 @@
 2026-11-13T05:00:02.123456789Z Authorization: PVEAPIToken=root@pam!convoy=[redacted]
 [2026-11-13 05:00:03] production.ERROR: Proxmox rejected root@pam!convoy=[redacted] {"node":12}
 {"token_id":"root@pam!convoy","secret":"[redacted]","fqdn":"pve1.example.com"}
-GET /api/client/servers HTTP/1.1 Authorization: Bearer [redacted]
+GET /api/client/v1/servers HTTP/1.1 Authorization: Bearer [redacted]
 "authorization":["bearer [redacted]"]
 Authorization: Basic [redacted]
 headers: {"Authorization":"PVEAPIToken=[redacted]","Accept":"application/json"}

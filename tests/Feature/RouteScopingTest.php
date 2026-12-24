@@ -4,7 +4,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
  * Nested client routes rely on Laravel's scoped route-model binding, enabled
- * for the whole /api/client group in bootstrap/app.php, to keep a child
+ * for the whole /api/client/v1 group in bootstrap/app.php, to keep a child
  * resource from being addressed through a parent that doesn't own it.
  *
  * That guarantee is structural rather than defensive: BackupController::restore()
@@ -37,16 +37,16 @@ use Illuminate\Support\Facades\Route;
  * the reasoning written down, not a way to quiet a failing test.
  */
 $deliberateOptOuts = [
-    'api/client/servers/{server}/settings/hardware/isos/{iso}/mount',
-    'api/client/servers/{server}/settings/hardware/isos/{iso}/unmount',
-    'api/client/servers/{server}/backup-policies/{backupPolicy}',
-    'api/client/servers/{server}/backup-policies/{backupPolicy}/reset',
-    'api/client/servers/{server}/firewall/policies/{firewallPolicy}',
+    'api/client/v1/servers/{server}/settings/hardware/isos/{iso}/mount',
+    'api/client/v1/servers/{server}/settings/hardware/isos/{iso}/unmount',
+    'api/client/v1/servers/{server}/backup-policies/{backupPolicy}',
+    'api/client/v1/servers/{server}/backup-policies/{backupPolicy}/reset',
+    'api/client/v1/servers/{server}/firewall/policies/{firewallPolicy}',
 ];
 
 it('scopes every nested client route to its parent', function () use ($deliberateOptOuts) {
     $nested = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn ($route) => str_starts_with($route->uri(), 'api/client/'))
+        ->filter(fn ($route) => str_starts_with($route->uri(), 'api/client/v1/'))
         ->filter(fn ($route) => count($route->parameterNames()) > 1);
 
     // Guards against the filters silently matching nothing and passing vacuously.

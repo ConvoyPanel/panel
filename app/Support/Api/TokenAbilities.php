@@ -41,6 +41,4 @@ final class TokenAbilities extends ScopedTokenAbilities
         'settings',
         'webhooks',
     ];
-
-    protected const PATH_PREFIX = 'api/application/';
 }

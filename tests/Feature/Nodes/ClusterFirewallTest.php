@@ -105,7 +105,7 @@ describe('a guest built from an image', function () {
         [$user, , $server] = createServerModel();
 
         $this->actingAs($user)->withSession(confirmedSession())
-            ->postJson("/api/client/servers/{$server->uuid}/settings/reinstall", [
+            ->postJson("/api/client/v1/servers/{$server->uuid}/settings/reinstall", [
                 'image_uuid' => installableImage()->uuid,
                 'account_password' => 'Correct-Horse-9',
                 'should_start_on_completion' => false,

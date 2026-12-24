@@ -7,6 +7,7 @@ use App\Exceptions\Http\Node\UnreachableNodeResponse;
 use App\Exceptions\Http\Server\GuestMissingException;
 use App\Models\Server;
 use App\Services\Servers\Power\ServerPowerLockService;
+use App\Support\Api\Area;
 use GuzzleHttp\Psr7\Message;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\JsonResponse;
@@ -86,7 +87,7 @@ class RequestException extends \Exception
             default => [
                 JsonResponse::HTTP_BAD_GATEWAY,
                 'node_error',
-                $request->is('api/admin/*', 'api/application/*')
+                in_array(Area::of($request), [Area::ADMIN, Area::APPLICATION], true)
                     ? __('The node refused the request: :reason', ['reason' => $this->reason()])
                     : FailureCause::Other->summary(),
             ],

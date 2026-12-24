@@ -40,7 +40,7 @@ function installOf(Server $server, array $attributes = []): Deployment
 beforeEach(function () {
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->server->update(['smbios_uuid' => null, 'lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
-    $this->url = "/api/client/servers/{$this->server->uuid}";
+    $this->url = "/api/client/v1/servers/{$this->server->uuid}";
 });
 
 it('hands the settings of a failed install back, but not the password', function () {

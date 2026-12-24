@@ -4,15 +4,17 @@ Everything the panel does goes through its JSON API, so it can be run without a 
 
 | | Application API | Client API |
 | --- | --- | --- |
-| Base path | `/api/application` | `/api/client` |
+| Base path | `/api/application/v1` | `/api/client/v1` |
 | For | Billing systems, provisioning, infrastructure as code | One user's own servers: a CLI, a customer's scripts |
 | Token | Application token, owned by the panel | Personal access token, owned by a user |
 | Created in | Admin → Tokens, or `php artisan tokens:create` | Account → API keys |
 | Reference | `/api/docs` | `/api/docs/client` |
 
+`v1` is the version, and part of every address. A request without it is refused with `api_version_missing`.
+
 The application API is the admin area's own API, so anything an administrator can do in the panel, an application
 token can do too, including the per-server operations from the client area (rebuilds, backups, firewall, credentials,
-consoles). It serves those on the same paths as the client API, under `/api/application/servers/{server}/...`.
+consoles). It serves those on the same paths as the client API, under `/api/application/v1/servers/{server}/...`.
 
 [Write a billing module](billing-module.md) has a working example that creates, suspends, resizes and deletes servers.
 
@@ -48,7 +50,7 @@ with 403, and the reference leaves them out.
 Send the token as a bearer token:
 
 ```bash
-curl https://panel.example.com/api/application/servers \
+curl https://panel.example.com/api/application/v1/servers \
   -H "Authorization: Bearer $CONVOY_TOKEN" \
   -H "Accept: application/json"
 ```
@@ -78,7 +80,7 @@ container install, run it as `convoy artisan tokens:create ...`.
 
 A token can be limited to some resources, each with `read` or `write`: `servers:read`, `servers:write`, `servers:*`,
 or `*` for everything. `write` includes `read`. The resource is the first part of the path after the API's base path,
-so `servers:write` covers `/api/application/servers/{server}/backups`.
+so `servers:write` covers `/api/application/v1/servers/{server}/backups`.
 
 An application token without full access can give out an admin role, or change, suspend, delete, invite or sign in
 as an account that holds one, only when its abilities cover everything the role can do. For each permission in the
@@ -89,7 +91,7 @@ Superadmin's account, give out a role with `tokens.manage`, or create and edit r
 A module that sells servers needs `servers:*` and `users:*`. To offer a choice of presets, images or locations in your
 order form, add `server-presets:read`, `image-groups:read` and `nodes:read` (for `GET /nodes/tags`).
 
-A personal access token's only resource is `servers`. Any personal access token can call `GET /api/client/user`, to
+A personal access token's only resource is `servers`. Any personal access token can call `GET /api/client/v1/user`, to
 look up who it belongs to.
 
 ### Expiry
@@ -120,7 +122,7 @@ required it.
 
 The audit log names the token behind every change made over the API. Application tokens all act as `System`, so the
 token's name is what tells one integration's changes from another's. Entries carry it as `token: { id, name }`, and
-`GET /api/application/audit-logs?filter[api_token_id]=<id>` lists everything one token did. Revoking a token keeps its
+`GET /api/application/v1/audit-logs?filter[api_token_id]=<id>` lists everything one token did. Revoking a token keeps its
 name on the entries but sets `id` to null.
 
 ## Rate limits
@@ -133,7 +135,8 @@ turn it off. The panel's own browser session isn't limited.
 
 ## Lists
 
-Every answer has its content under `data`. A long list comes in pages, with `pagination` beside it:
+Every answer has its content under `data`, and every name in it is in `snake_case`. A long list comes in pages, with
+`pagination` beside it:
 
 ```json
 {
@@ -188,8 +191,8 @@ response instead of doing the work twice. Replayed responses have `Idempotent-Re
 
 Servers and users take an `external_id`, a string of up to 191 characters that holds the ID your own system uses for
 them. It's unique, so a retried create that already succeeded fails validation instead of creating a duplicate. Look
-records up by it with `GET /api/application/servers?filter[external_id]=...` or
-`GET /api/application/users?filter[external_id]=...`. Customers can't see a server's external ID.
+records up by it with `GET /api/application/v1/servers?filter[external_id]=...` or
+`GET /api/application/v1/users?filter[external_id]=...`. Customers can't see a server's external ID.
 
 ## Server tags
 
@@ -197,17 +200,17 @@ Tags let a policy cover particular servers instead of whole nodes. Send `tags` w
 as `["nomail", "managed"]`. An update replaces the whole list. A tag holds lowercase letters, digits and hyphens, up
 to 63 characters, and capital letters are saved as lowercase. Customers can't see a server's tags.
 
-- `PATCH /api/application/servers/tags` changes several servers at once, and leaves their other tags alone:
+- `PATCH /api/application/v1/servers/tags` changes several servers at once, and leaves their other tags alone:
   `{"servers": ["<uuid>", "<uuid>"], "add": ["nomail"], "remove": ["trial"]}`.
-- `GET /api/application/servers/tags` lists the tags in use, with how many servers have each.
-- `GET /api/application/servers?filter[tags]=nomail,managed` returns the servers that have every tag in the list.
+- `GET /api/application/v1/servers/tags` lists the tags in use, with how many servers have each.
+- `GET /api/application/v1/servers?filter[tags]=nomail,managed` returns the servers that have every tag in the list.
 
 A firewall or backup policy covers all nodes, tagged nodes (`node_tags`) or tagged servers (`server_tags`). It covers the
 servers or nodes that have every tag in its list, and can't set both lists. To create one, send `applies_to_all_nodes`
 too: `true` for all nodes, or `false` with one of the lists. When a server's tags change, its firewall rules are updated
 in the background.
 
-Firewall policies are checked in the order `GET /api/application/firewall-policies` lists them: tagged servers, then
+Firewall policies are checked in the order `GET /api/application/v1/firewall-policies` lists them: tagged servers, then
 tagged nodes, then all nodes, and the oldest first within each. The first rule that matches a connection decides, and
 the customer's own rules come after all of them. So a policy for a few tagged servers can allow what a policy for all
 nodes blocks.
@@ -233,12 +236,12 @@ It doesn't read tags back from Proxmox.
 
 ## Creating servers
 
-`POST /api/application/servers` can choose where a server goes for you:
+`POST /api/application/v1/servers` can choose where a server goes for you:
 
 - **`node_tags`** instead of `node_id`, such as `["fra"]`. The panel looks at the nodes that have every tag in the
   list, or every node if the list is empty. It picks the one with the most free memory that has room for the server's
   CPU and memory, a storage with room for the disk, and a network with enough free addresses. If no node fits, the
-  error is on `node_tags` and says what each node is missing. `GET /api/application/nodes/tags` lists the tags in use.
+  error is on `node_tags` and says what each node is missing. `GET /api/application/v1/nodes/tags` lists the tags in use.
 - **`node_id` alone.** If you leave out `storage_id` or `limits.network_interface_id`, the panel picks them on that
   node.
 - **`limits.vlan_tag`.** Left out, the server goes on the bridge's own network (untagged, or its default VLAN). If
@@ -251,7 +254,7 @@ It doesn't read tags back from Proxmox.
 - **`server_preset_uuid`.** Fills in everything a saved preset holds, the server's `tags` too. Anything you also send
   overrides the preset. A preset places a server on one node (`settings.node_id`) or by tag (`settings.node_tags`,
   where an empty list is any node). A `node_id` in the request overrides either. Presets are edited with
-  `PUT /api/application/server-presets/{uuid}`, which keeps the uuid. Its `settings` have the names and units of this
+  `PUT /api/application/v1/server-presets/{uuid}`, which keeps the uuid. Its `settings` have the names and units of this
   request.
 
 `ssh_keys` takes a list of public keys, which are installed with the OS. When you send keys, `account_password` is
@@ -267,12 +270,12 @@ address. `addresses` lists them all, the first one the same as `address`. `kind`
 for a forwarded port, where `port` is the server's own.
 
 A create returns once the server is saved. The OS installs in the background. To follow it, poll
-`GET /api/application/servers/{server}/deployment`, or subscribe a webhook to `server.ready` and
+`GET /api/application/v1/servers/{server}/deployment`, or subscribe a webhook to `server.ready` and
 `server.install_failed`.
 
 ## Following an installation
 
-`GET /api/application/servers/{server}/deployment` returns the server's latest installation, rebuild or restore. Its
+`GET /api/application/v1/servers/{server}/deployment` returns the server's latest installation, rebuild or restore. Its
 `status` starts as `pending` or `running` and ends as `completed` or `failed`. It answers 204 with no body when nothing
 was ever installed, such as on a server that waits for its owner to choose an image.
 
@@ -402,7 +405,7 @@ member was in the account, in `actor`, and whose it was, in `acted_as`.
 ## Webhooks
 
 A webhook is a URL the panel POSTs events to. Create webhooks under Admin → Webhooks, or with
-`POST /api/application/webhooks`.
+`POST /api/application/v1/webhooks`.
 
 ### Events
 
@@ -433,7 +436,7 @@ These are the ones an integration usually needs. Each carries the server and its
 | `node.recovered` | It answers again. | `node`, no server or owner |
 
 A webhook can also subscribe to everything the audit log records, under its audit name: `admin.server.created`,
-`server.backup.created`, `auth.login.succeeded` and so on. `GET /api/application/webhooks/events` lists every event.
+`server.backup.created`, `auth.login.succeeded` and so on. `GET /api/application/v1/webhooks/events` lists every event.
 
 A subscription can be a pattern ending in `*`: `server.*`, `admin.user.*`, or `*` for everything. A pattern can match
 two events for the same thing. `*` sends both `server.created` and `admin.server.created`, for example, so handle one of
@@ -466,7 +469,7 @@ After a failure, `failed_step`, `error_code` and `error_message` say what went w
 `ready`. A migration that was canceled has
 `canceled` as its `error_code`.
 
-For an audit event, `data` is the audit entry, shaped as `GET /api/application/audit-logs` returns it, including the
+For an audit event, `data` is the audit entry, shaped as `GET /api/application/v1/audit-logs` returns it, including the
 token that made the change. An entry about a server also has the `server` and `user` above, and one about an account the
 `user`. `id` is the delivery's ID. It stays the same when a delivery is retried or sent again, so
 use it to ignore duplicates.
@@ -518,14 +521,14 @@ A delivery counts as successful when your endpoint answers with a 2xx within 10 
 again 10 seconds, 1 minute, 5 minutes, 30 minutes and 2 hours later, then marks the delivery failed. If your endpoint
 answers with a `Retry-After` header, the panel waits at least that long, up to a day. Each delivery shows how many
 attempts it took, the last response and, in `next_attempt_at`, when it's tried again. To send one again at once, use
-`POST /api/application/webhooks/{webhook}/deliveries/{delivery}/redeliver`. Disabling a webhook also stops the retries
+`POST /api/application/v1/webhooks/{webhook}/deliveries/{delivery}/redeliver`. Disabling a webhook also stops the retries
 that are waiting.
 
 The panel sends at most two deliveries to a webhook at the same time, and doesn't keep them in order: sort by
 `occurred_at` if the order matters. After three failed attempts in a row, the webhook's `failing_since` is set and the
 dashboard says so. The panel never disables a webhook itself.
 
-To check that your endpoint works, send a `webhook.ping` with `POST /api/application/webhooks/{webhook}/test`.
+To check that your endpoint works, send a `webhook.ping` with `POST /api/application/v1/webhooks/{webhook}/test`.
 Deliveries are kept for 30 days.
 
 ## Errors
@@ -552,6 +555,7 @@ These are the ones most requests can get. The [reference](#reference) lists all 
 | 403 | `token_creator_blocked` | The administrator who created the token lost their access. |
 | 403 | `token_ability_missing` | The token doesn't have the ability for this endpoint. |
 | 404 | `not_found` | There's no such record. |
+| 404 | `api_version_missing` | The address has no `/v1`. The message has the new address. |
 | 409 | `server_locked` | Another task on the node has the server, such as a backup or a shutdown. Try again when it finishes. |
 | 409 | `guest_missing` | The server has no virtual machine, because it isn't installed yet or was deleted in Proxmox. |
 | 409 | `server_suspended` | The server is suspended. |

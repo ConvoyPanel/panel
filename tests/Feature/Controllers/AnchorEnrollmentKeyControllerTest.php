@@ -220,7 +220,7 @@ it('gives an application token a key', function () {
     $token = app(CreateApplicationTokenService::class)->handle(admin(), 'ci')->plainTextToken;
 
     $this->withToken($token)
-        ->postJson('/api/application/anchors/enrollment-keys', ['name' => 'Rack 4'])
+        ->postJson('/api/application/v1/anchors/enrollment-keys', ['name' => 'Rack 4'])
         ->assertCreated()
         ->assertJsonPath('data.created_by', null);
 

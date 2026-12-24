@@ -24,7 +24,7 @@ it('tells the account what it may change about itself', function () {
     setAccountPolicy(['allow_email_change' => false]);
 
     $this->actingAs(User::factory()->create(['is_root_admin' => false]))
-        ->getJson('/api/client/user')
+        ->getJson('/api/client/v1/user')
         ->assertOk()
         ->assertJsonPath('data.account_capabilities.can_change_name', true)
         ->assertJsonPath('data.account_capabilities.can_change_email', false)
@@ -38,7 +38,7 @@ it('refuses a name change once the operator turns it off', function () {
     $user = User::factory()->create(['is_root_admin' => false, 'name' => 'Unchanged']);
 
     $this->actingAs($user)
-        ->patchJson('/api/client/account/profile', ['name' => 'Something Else'])
+        ->patchJson('/api/client/v1/account/profile', ['name' => 'Something Else'])
         ->assertForbidden();
 
     expect($user->refresh()->name)->toBe('Unchanged');
@@ -52,7 +52,7 @@ it('refuses an email change once the operator turns it off', function () {
     // Confirmed, so what is being tested is the policy rather than the identity gate in front of it.
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->patchJson('/api/client/account/email', ['email' => 'new@example.com'])
+        ->patchJson('/api/client/v1/account/email', ['email' => 'new@example.com'])
         ->assertForbidden();
 
     expect($user->refresh()->email)->toBe('old@example.com');
@@ -67,7 +67,7 @@ it('refuses a password change once the operator turns it off', function () {
     ]);
 
     $this->actingAs($user)
-        ->putJson('/api/client/account/password', [
+        ->putJson('/api/client/v1/account/password', [
             'current_password' => 'Password123!',
             'password' => POLICY_PASSPHRASE,
             'password_confirmation' => POLICY_PASSPHRASE,
@@ -83,7 +83,7 @@ it('refuses a picture upload once the operator turns it off', function () {
     $user = User::factory()->create(['is_root_admin' => false]);
 
     $this->actingAs($user)
-        ->postJson('/api/client/account/avatar', [
+        ->postJson('/api/client/v1/account/avatar', [
             'avatar' => UploadedFile::fake()->image('face.png', 600, 600),
         ])
         ->assertForbidden();
@@ -102,7 +102,7 @@ it('refuses removing a picture once the operator turns it off', function () {
     ]);
 
     $this->actingAs($user)
-        ->deleteJson('/api/client/account/avatar')
+        ->deleteJson('/api/client/v1/account/avatar')
         ->assertForbidden();
 
     expect($user->refresh()->avatar_path)->toBe('avatars/whatever.webp');
@@ -122,13 +122,13 @@ it('never binds an admin to the policy', function () {
     $admin = User::factory()->create(['is_root_admin' => true, 'name' => 'Before']);
 
     $this->actingAs($admin)
-        ->getJson('/api/client/user')
+        ->getJson('/api/client/v1/user')
         ->assertJsonPath('data.account_capabilities.can_change_name', true)
         ->assertJsonPath('data.account_capabilities.can_change_password', true)
         ->assertJsonPath('data.account_capabilities.can_change_avatar', true);
 
     $this->actingAs($admin)
-        ->patchJson('/api/client/account/profile', ['name' => 'After'])
+        ->patchJson('/api/client/v1/account/profile', ['name' => 'After'])
         ->assertSuccessful();
 
     expect($admin->refresh()->name)->toBe('After');
@@ -138,7 +138,7 @@ it('leaves an unrestricted install exactly as it was', function () {
     $user = User::factory()->create(['is_root_admin' => false, 'name' => 'Before']);
 
     $this->actingAs($user)
-        ->patchJson('/api/client/account/profile', ['name' => 'After'])
+        ->patchJson('/api/client/v1/account/profile', ['name' => 'After'])
         ->assertSuccessful();
 
     expect($user->refresh()->name)->toBe('After');
@@ -155,7 +155,7 @@ it('lets an admin change a password the policy has taken away from everyone else
     ]);
 
     $this->actingAs($admin)
-        ->putJson('/api/client/account/password', [
+        ->putJson('/api/client/v1/account/password', [
             'current_password' => 'Password123!',
             'password' => POLICY_PASSPHRASE,
             'password_confirmation' => POLICY_PASSPHRASE,

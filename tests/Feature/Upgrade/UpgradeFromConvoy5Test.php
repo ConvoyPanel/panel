@@ -28,7 +28,7 @@ it('points a 5.x token at its owner under App\\Models', function () {
         ->toBe(User::class);
 
     $this->withHeader('Authorization', "Bearer {$token->plainTextToken}")
-        ->getJson('/api/application/isos')
+        ->getJson('/api/application/v1/isos')
         ->assertOk();
 });
 

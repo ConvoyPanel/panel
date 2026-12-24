@@ -62,7 +62,7 @@ it('saves the language an account picks', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->patchJson('/api/client/account/locale', ['locale' => Locales::PSEUDO])
+        ->patchJson('/api/client/v1/account/locale', ['locale' => Locales::PSEUDO])
         ->assertOk()
         ->assertJsonPath('data.locale', Locales::PSEUDO);
 
@@ -70,7 +70,7 @@ it('saves the language an account picks', function () {
         ->and($user->fresh()->preferredLocale())->toBe('en_XA');
 
     $this->actingAs($user)
-        ->patchJson('/api/client/account/locale', ['locale' => null])
+        ->patchJson('/api/client/v1/account/locale', ['locale' => null])
         ->assertOk()
         ->assertJsonPath('data.locale', null);
 
@@ -82,7 +82,7 @@ it('refuses a language the panel does not offer', function (string $locale, bool
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->patchJson('/api/client/account/locale', ['locale' => $locale])
+        ->patchJson('/api/client/v1/account/locale', ['locale' => $locale])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('locale');
 })->with([
@@ -95,7 +95,7 @@ it('keeps the language off a token', function () {
     $token = app(CreateAccountTokenService::class)->handle($user, 'cli', ['servers:read'])->plainTextToken;
 
     $this->withToken($token)
-        ->patchJson('/api/client/account/locale', ['locale' => Locales::PSEUDO])
+        ->patchJson('/api/client/v1/account/locale', ['locale' => Locales::PSEUDO])
         ->assertForbidden();
 });
 

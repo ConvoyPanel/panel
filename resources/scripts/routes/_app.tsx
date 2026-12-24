@@ -29,7 +29,7 @@ export const Route = createFileRoute('/_app')({
     beforeLoad: async ({ location }) => {
         // Only the first load waits for the user. After that a navigation
         // refreshes it in the background, at most once per staleTime, instead
-        // of holding every click until /api/client/user answers.
+        // of holding every click until /api/client/v1/user answers.
         if (queryClient.getQueryData(currentUserQueries.all())) {
             void queryClient.prefetchQuery(currentUserQueries.detail())
 

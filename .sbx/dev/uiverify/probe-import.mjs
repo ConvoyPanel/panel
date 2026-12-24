@@ -55,7 +55,7 @@ await page.waitForTimeout(1500)
 await page.screenshot({ path: OUT + '/images-after-import.png' })
 
 console.log('page text after import:', JSON.stringify((await page.evaluate(() => document.querySelector('main').innerText)).slice(0, 400)))
-console.log('api:', JSON.stringify(api.filter(a => !a.startsWith('200 GET /api/client')), null, 1))
+console.log('api:', JSON.stringify(api.filter(a => !a.startsWith('200 GET /api/client/v1')), null, 1))
 console.log('errors:', JSON.stringify(errors))
 
 await browser.close()

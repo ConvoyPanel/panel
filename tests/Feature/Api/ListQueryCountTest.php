@@ -62,7 +62,7 @@ it('lists servers without a query per server', function (string $url, Closure $v
     expect(array_diff_assoc($ten, $one))->toBe([]);
 })->with([
     'admin' => ['/api/admin/servers', fn () => admin()],
-    'client' => ['/api/client/servers', fn (User $owner) => $owner],
+    'client' => ['/api/client/v1/servers', fn (User $owner) => $owner],
 ]);
 
 it('says for each server whether its node has a storage for backups', function () {

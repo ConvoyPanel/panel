@@ -12,7 +12,7 @@ it('lists the images a server awaiting its operating system can install', functi
     // The deferred install screen picks from this list. When the middleware
     // refused it, the picker showed loading cards and never anything else.
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}/settings/image-groups")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/settings/image-groups")
         ->assertOk()
         ->assertJsonPath('data.0.definitions.0.uuid', $image->uuid);
 });
@@ -22,7 +22,7 @@ it('still refuses the rest of the API to a server awaiting its operating system'
     $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
 
     $this->actingAs($owner)
-        ->getJson("/api/client/servers/{$server->uuid}/backups")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/backups")
         ->assertConflict();
 });
 

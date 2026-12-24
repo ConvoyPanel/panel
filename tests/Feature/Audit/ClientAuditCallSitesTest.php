@@ -27,7 +27,7 @@ it('records a power command with the signal that was sent', function () {
     fakeProxmox();
 
     $this->actingAs($user)
-        ->postJson("/api/client/servers/{$server->uuid}/power", ['command' => 'restart'])
+        ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'restart'])
         ->assertSuccessful();
 
     $log = auditRowFor(AuditEvent::SERVER_POWER_SENT);
@@ -43,7 +43,7 @@ it('records a rename against the server', function () {
     fakeProxmox();
 
     $this->actingAs($user)
-        ->postJson("/api/client/servers/{$server->uuid}/settings/rename", [
+        ->postJson("/api/client/v1/servers/{$server->uuid}/settings/rename", [
             'name' => 'renamed-box',
             'hostname' => 'renamed-box',
         ])
@@ -62,7 +62,7 @@ it('never records the password when server auth settings change', function () {
     // The password branch sits behind an identity gate; the key branch does not.
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->putJson("/api/client/servers/{$server->uuid}/settings/auth", [
+        ->putJson("/api/client/v1/servers/{$server->uuid}/settings/auth", [
             'type' => 'password',
             'password' => 'Sup3r-Secret-Value!',
         ])
@@ -81,7 +81,7 @@ it('records an api key being created and destroyed against the account', functio
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/api-keys', ['name' => 'ci-key'])
+        ->postJson('/api/client/v1/account/api-keys', ['name' => 'ci-key'])
         ->assertSuccessful();
 
     $created = auditRowFor(AuditEvent::ACCOUNT_API_KEY_CREATED);
@@ -95,7 +95,7 @@ it('never records the plaintext token when an api key is created', function () {
 
     $response = $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/api-keys', ['name' => 'ci-key'])
+        ->postJson('/api/client/v1/account/api-keys', ['name' => 'ci-key'])
         ->assertSuccessful();
 
     // The plaintext token is returned exactly once, at creation; whatever key it arrives under,
@@ -113,7 +113,7 @@ it('records an ssh key being added', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/account/ssh-keys', [
+        ->postJson('/api/client/v1/account/ssh-keys', [
             'name' => 'laptop',
             'public_key' => 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGtest laptop',
         ])
@@ -127,7 +127,7 @@ it('records a password change without recording the password', function () {
 
     $this->actingAs($user)
         ->withSession(confirmedSession())
-        ->putJson('/api/client/account/password', [
+        ->putJson('/api/client/v1/account/password', [
             'current_password' => 'old-password-value',
             'password' => 'new-password-value',
             'password_confirmation' => 'new-password-value',

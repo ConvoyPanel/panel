@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ConnectAddressService;
 use App\Services\Servers\OveragePenaltyResolver;
+use App\Support\Api\Area;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
@@ -275,7 +276,7 @@ class ServerData extends Data
      */
     private static function lifecycleFor(Server $server): ServerLifecycle
     {
-        return $server->lifecycle === ServerLifecycle::MIGRATION_FAILED && request()->is('api/client', 'api/client/*')
+        return $server->lifecycle === ServerLifecycle::MIGRATION_FAILED && Area::of(request()) === Area::CLIENT
             ? ServerLifecycle::READY
             : $server->lifecycle;
     }

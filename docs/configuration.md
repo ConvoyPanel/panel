@@ -290,7 +290,7 @@ allowed whatever address it has, so list one only if you control its DNS.
 
 ## SSO deep links (optional)
 
-Created with `POST /api/application/users/{user}/generate-sso-token`. See
+Created with `POST /api/application/v1/users/{user}/generate-sso-token`. See
 [`api.md`](api.md#signing-a-customer-in).
 
 | Variable | Default | Notes |

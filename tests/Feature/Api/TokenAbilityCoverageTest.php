@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
 function applicationRouteResources(): array
 {
     return collect(Route::getRoutes()->getRoutes())
-        ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), 'api/application/'))
+        ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), 'api/application/v1/'))
         // Session-only groups are unreachable by any token, so they need no ability.
         ->reject(fn (RoutingRoute $route) => in_array(
             DenyApiTokenAccess::class,
@@ -28,7 +28,7 @@ function applicationRouteResources(): array
             true,
         ))
         ->map(fn (RoutingRoute $route) => Str::of($route->uri())
-            ->after('api/application/')
+            ->after('api/application/v1/')
             ->before('/')
             ->toString())
         ->unique()

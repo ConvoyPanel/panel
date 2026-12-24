@@ -9,7 +9,7 @@ use Spatie\LaravelData\Data;
  * What the signed-in account is allowed to change about itself, as resolved by
  * {@see AccountPolicyResolver}.
  *
- * Rides along on `/api/client/user` so the account screen can hide a field it
+ * Rides along on `/api/client/v1/user` so the account screen can hide a field it
  * would only be refused on. The server refuses it either way — this is what the
  * UI reads, not what enforces anything.
  */

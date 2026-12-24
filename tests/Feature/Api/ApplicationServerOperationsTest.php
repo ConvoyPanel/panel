@@ -15,7 +15,7 @@ use phpseclib3\Crypt\EC;
 
 /**
  * The client area's per-server operations, reached with a panel-wide application token on
- * /api/application/servers/{server}/... instead of a customer's account.
+ * /api/application/v1/servers/{server}/... instead of a customer's account.
  */
 function serverOpsToken(array $abilities = ['*']): string
 {
@@ -35,7 +35,7 @@ it('takes a backup of a customer server with an application token', function () 
     [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken())
-        ->postJson("/api/application/servers/{$server->uuid}/backups", [
+        ->postJson("/api/application/v1/servers/{$server->uuid}/backups", [
             'name' => 'Nightly',
             'mode' => 'snapshot',
             'compression_type' => 'none',
@@ -52,7 +52,7 @@ it('resets a root password without an identity confirmation', function () {
     [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken())
-        ->putJson("/api/application/servers/{$server->uuid}/settings/auth", [
+        ->putJson("/api/application/v1/servers/{$server->uuid}/settings/auth", [
             'type' => 'password',
             'password' => 'Correct-Horse-9!',
         ])
@@ -67,7 +67,7 @@ it('sets ssh keys and counts them', function () {
         ->implode("\n");
 
     $this->withToken(serverOpsToken())
-        ->putJson("/api/application/servers/{$server->uuid}/settings/auth", [
+        ->putJson("/api/application/v1/servers/{$server->uuid}/settings/auth", [
             'type' => 'ssh_keys',
             'ssh_keys' => $keys,
         ])
@@ -82,7 +82,7 @@ it('rebuilds a server without an identity confirmation', function () {
     $image = installableImage();
 
     $this->withToken(serverOpsToken())
-        ->postJson("/api/application/servers/{$server->uuid}/settings/reinstall", [
+        ->postJson("/api/application/v1/servers/{$server->uuid}/settings/reinstall", [
             'image_uuid' => $image->uuid,
             'account_password' => 'Correct-Horse-9',
             'should_start_on_completion' => true,
@@ -99,7 +99,7 @@ it('checks the password against Windows rules when rebuilding onto Windows', fun
 
     // cloudbase-init would fail to set it at the first boot and leave no way in.
     $this->withToken(serverOpsToken())
-        ->postJson("/api/application/servers/{$server->uuid}/settings/reinstall", [
+        ->postJson("/api/application/v1/servers/{$server->uuid}/settings/reinstall", [
             'image_uuid' => $image->uuid,
             'account_password' => 'Administrator-9',
             'should_start_on_completion' => true,
@@ -114,7 +114,7 @@ it('reports install progress', function () {
     [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken(['servers:read']))
-        ->getJson("/api/application/servers/{$server->uuid}/deployment")
+        ->getJson("/api/application/v1/servers/{$server->uuid}/deployment")
         ->assertNoContent();
 });
 
@@ -125,7 +125,7 @@ it('opens a console session for the panel rather than a person', function () {
     // The node has no agent, so this stops at the agent check. Getting that far means
     // the session service took the system actor, which it used to refuse by type.
     $this->withToken(serverOpsToken())
-        ->postJson("/api/application/servers/{$server->uuid}/create-console-session", ['type' => 'novnc'])
+        ->postJson("/api/application/v1/servers/{$server->uuid}/create-console-session", ['type' => 'novnc'])
         ->assertConflict()
         ->assertJsonPath('message', "This server's node does not have an Anchor agent installed.");
 });
@@ -135,11 +135,11 @@ it('holds a read-only token to reads', function () {
     $token = serverOpsToken(['servers:read']);
 
     $this->withToken($token)
-        ->getJson("/api/application/servers/{$server->uuid}/backups")
+        ->getJson("/api/application/v1/servers/{$server->uuid}/backups")
         ->assertOk();
 
     $this->withToken($token)
-        ->postJson("/api/application/servers/{$server->uuid}/backups", [
+        ->postJson("/api/application/v1/servers/{$server->uuid}/backups", [
             'name' => 'Nightly',
             'mode' => 'snapshot',
             'compression_type' => 'none',
@@ -151,7 +151,7 @@ it('refuses a token scoped to another resource', function () {
     [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken(['nodes:*']))
-        ->getJson("/api/application/servers/{$server->uuid}/backups")
+        ->getJson("/api/application/v1/servers/{$server->uuid}/backups")
         ->assertForbidden();
 });
 
@@ -161,7 +161,7 @@ it('does not reach a backup through a server that does not own it', function () 
     $backup = Backup::factory()->for($other)->create();
 
     $this->withToken(serverOpsToken())
-        ->deleteJson("/api/application/servers/{$server->uuid}/backups/{$backup->uuid}")
+        ->deleteJson("/api/application/v1/servers/{$server->uuid}/backups/{$backup->uuid}")
         ->assertNotFound();
 });
 
@@ -170,7 +170,7 @@ it('refuses operations on a server that is still installing', function () {
     $server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
 
     $this->withToken(serverOpsToken())
-        ->getJson("/api/application/servers/{$server->uuid}/backups")
+        ->getJson("/api/application/v1/servers/{$server->uuid}/backups")
         ->assertStatus(409);
 });
 
@@ -179,7 +179,7 @@ it('still operates on a suspended server', function () {
     $server->forceFill(['suspended_at' => now()])->save();
 
     $this->withToken(serverOpsToken())
-        ->getJson("/api/application/servers/{$server->uuid}/backups")
+        ->getJson("/api/application/v1/servers/{$server->uuid}/backups")
         ->assertOk();
 });
 
@@ -188,7 +188,7 @@ it('lets a personal token set a root password on its own server', function () {
     $token = $user->createToken('cli', ApiKeyType::ACCOUNT, ['servers:*'])->plainTextToken;
 
     $this->withToken($token)
-        ->putJson("/api/client/servers/{$server->uuid}/settings/auth", [
+        ->putJson("/api/client/v1/servers/{$server->uuid}/settings/auth", [
             'type' => 'password',
             'password' => 'Correct-Horse-9!',
         ])
@@ -200,7 +200,7 @@ it('still asks a browser session to confirm identity', function () {
     [$user, , $server] = createServerModel();
 
     $this->actingAs($user)
-        ->putJson("/api/client/servers/{$server->uuid}/settings/auth", [
+        ->putJson("/api/client/v1/servers/{$server->uuid}/settings/auth", [
             'type' => 'password',
             'password' => 'Correct-Horse-9!',
         ])

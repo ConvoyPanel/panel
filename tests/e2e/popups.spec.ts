@@ -125,12 +125,12 @@ test.describe('with motion', () => {
             page,
         }) => {
             const { data } = await readJson(
-                await page.request.get('/api/client/servers')
+                await page.request.get('/api/client/v1/servers')
             )
             const { uuid } = data.find(
                 (item: { name: string }) => item.name === LIMITS_SERVER
             )
-            await page.route(`**/api/client/servers/${uuid}/state`, route =>
+            await page.route(`**/api/client/v1/servers/${uuid}/state`, route =>
                 route.fulfill({
                     json: {
                         data: {

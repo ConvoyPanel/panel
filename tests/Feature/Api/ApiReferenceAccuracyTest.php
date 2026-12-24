@@ -84,7 +84,7 @@ it('describes what the application API answers', function () {
     $images = "/image-groups/{$image->group->uuid}";
 
     $this->withToken($this->token->plainTextToken);
-    expectDocumented('default', '/api/application', [
+    expectDocumented('default', '/api/application/v1', [
         '/servers' => '/servers',
         '/servers/{server}' => $server,
         '/servers/{server}/addresses' => "{$server}/addresses",
@@ -167,7 +167,7 @@ it('describes what the client API answers', function () {
     $server = "/servers/{$this->server->uuid}";
 
     $this->withToken(app(CreateAccountTokenService::class)->handle($this->owner, 'mine')->plainTextToken);
-    expectDocumented('client', '/api/client', [
+    expectDocumented('client', '/api/client/v1', [
         '/user' => '/user',
         '/servers' => '/servers',
         '/servers/{server}' => $server,
@@ -199,11 +199,11 @@ it('answers what the reference says when something is created', function () {
     ];
 
     foreach ($requests as $operation => [$url, $body]) {
-        expect($document->problems($operation, $this->postJson('/api/application'.$url, $body)->assertSuccessful()))->toBe([], $operation);
+        expect($document->problems($operation, $this->postJson('/api/application/v1'.$url, $body)->assertSuccessful()))->toBe([], $operation);
     }
 
     // Without a password the answer also has the invite.
-    expect($document->problems('POST /users', $this->postJson('/api/application/users', ['name' => 'Bob', 'email' => 'bob@example.com'])))->toBe([]);
+    expect($document->problems('POST /users', $this->postJson('/api/application/v1/users', ['name' => 'Bob', 'email' => 'bob@example.com'])))->toBe([]);
 });
 
 /*
@@ -256,8 +256,8 @@ it('names every filter and sort a list takes', function (string $api, string $pr
 
     expect($missing)->toBe([])->and($lists)->toBeGreaterThan(3);
 })->with([
-    'application' => ['default', '/api/application'],
-    'client' => ['client', '/api/client'],
+    'application' => ['default', '/api/application/v1'],
+    'client' => ['client', '/api/client/v1'],
 ]);
 
 it('names every endpoint, and describes none with a note about the code', function (string $api) {

@@ -123,7 +123,7 @@ test('a console of a server that is off offers to start it and opens by itself',
 
         return new VncServer(socket, 640, 400)
     })
-    await page.route('**/api/client/servers/*/power', route => {
+    await page.route('**/api/client/v1/servers/*/power', route => {
         command = route.request().postDataJSON().command
         powerState = 'running'
 
@@ -170,7 +170,7 @@ test('a console of a server that gets suspended says so, and opens after that', 
     const sessions = await mockSessions(page, 'novnc')
     const servers = await serveDisplay(page)
     for (const path of ['state', 'create-console-session']) {
-        await page.route(`**/api/client/servers/*/${path}`, route =>
+        await page.route(`**/api/client/v1/servers/*/${path}`, route =>
             isSuspended ? route.fulfill(refusal) : route.fallback()
         )
     }

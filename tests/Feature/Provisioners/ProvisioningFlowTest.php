@@ -447,7 +447,7 @@ function reinstall(array $body = []): TestResponse
 
     return test()->actingAs(test()->owner)
         ->withSession(confirmedSession())
-        ->postJson('/api/client/servers/'.test()->server->uuid.'/settings/reinstall', array_merge([
+        ->postJson('/api/client/v1/servers/'.test()->server->uuid.'/settings/reinstall', array_merge([
             'image_uuid' => test()->image->uuid,
             'account_password' => 'Correct-Horse-9',
             'should_start_on_completion' => true,

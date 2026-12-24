@@ -2,6 +2,7 @@
 
 namespace App\Support\OpenApi;
 
+use App\Support\Api\Area;
 use Dedoc\Scramble\Support\Generator\Combined\AllOf;
 use Dedoc\Scramble\Support\Generator\Combined\AnyOf;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -94,8 +95,8 @@ final class ReferenceText
     {
         $operation->path = self::snakePath($operation->path);
         $method = strtoupper($operation->method);
-        // The base path is still on it here: `api/application/servers`.
-        $path = '/'.preg_replace('/^api\/\w+\//', '', ltrim($operation->path, '/'));
+        // The base path is still on it here: `api/application/v1/servers`.
+        $path = '/'.Area::pathIn(ltrim($operation->path, '/'));
         [$summary, $description] = array_pad(ReferenceCatalog::OPERATIONS["{$method} {$path}"] ?? [], 2, null);
 
         $operation->summary($summary ?? OperationName::for($method, $path));

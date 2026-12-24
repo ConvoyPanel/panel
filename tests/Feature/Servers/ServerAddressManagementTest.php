@@ -289,7 +289,7 @@ it('tells the customer which address cloud-init sets up', function () {
     $server->update(['primary_ipv4_address_id' => $addresses['203.0.113.12']->id]);
 
     $this->actingAs($server->user)
-        ->getJson("/api/client/servers/{$server->uuid}/addresses")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/addresses")
         ->assertOk()
         ->assertJsonPath('data.0.ip', '203.0.113.10')
         ->assertJsonPath('data.0.is_primary', false)

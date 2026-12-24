@@ -51,7 +51,7 @@ function fakeFileReadError(string $message): void
 
 function getHostKeys(Server $server, $user = null)
 {
-    return test()->actingAs($user ?? $server->user)->getJson("/api/client/servers/{$server->uuid}/host-keys");
+    return test()->actingAs($user ?? $server->user)->getJson("/api/client/v1/servers/{$server->uuid}/host-keys");
 }
 
 it('reads the host keys through the guest agent and keeps them', function () {
@@ -177,7 +177,7 @@ it('forgets the keys when the server is rebuilt', function () {
     $server->update(['host_keys' => [HOST_KEY_ED25519], 'host_keys_fetched_at' => now()]);
 
     $this->actingAs($user)->withSession(confirmedSession())
-        ->postJson("/api/client/servers/{$server->uuid}/settings/reinstall", [
+        ->postJson("/api/client/v1/servers/{$server->uuid}/settings/reinstall", [
             'image_uuid' => installableImage()->uuid,
             'account_password' => 'Correct-Horse-9',
             'should_start_on_completion' => true,
@@ -207,7 +207,7 @@ it('forgets the keys when a backup is restored', function () {
     $backup = Backup::factory()->create(['is_locked' => false, 'server_id' => $server->id, 'storage_id' => $server->storage_id]);
 
     $this->actingAs($user)
-        ->postJson("/api/client/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
+        ->postJson("/api/client/v1/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
         ->assertNoContent();
 
     expect($server->refresh()->host_keys)->toBeNull();

@@ -41,7 +41,7 @@ it('accepts a write with a personal access token and no CSRF token', function ()
     $token = app(CreateAccountTokenService::class)->handle($user, 'ci', ['servers:write'])->plainTextToken;
 
     $this->withHeader('Authorization', "Bearer {$token}")
-        ->postJson("/api/client/servers/{$server->uuid}/settings/rename", [
+        ->postJson("/api/client/v1/servers/{$server->uuid}/settings/rename", [
             'name' => 'renamed',
             'hostname' => 'renamed.test',
         ])
@@ -52,7 +52,7 @@ it('rejects a session write without a CSRF token', function () {
     [$user, , $server] = createServerModel();
 
     $this->actingAs($user)
-        ->postJson("/api/client/servers/{$server->uuid}/settings/rename", [
+        ->postJson("/api/client/v1/servers/{$server->uuid}/settings/rename", [
             'name' => 'renamed',
             'hostname' => 'renamed.test',
         ])
@@ -64,7 +64,7 @@ it('rejects a session write that adds a bearer token that does not exist', funct
 
     $this->actingAs($user)
         ->withHeader('Authorization', 'Bearer 1|not-a-real-token')
-        ->postJson("/api/client/servers/{$server->uuid}/settings/rename", [
+        ->postJson("/api/client/v1/servers/{$server->uuid}/settings/rename", [
             'name' => 'renamed',
             'hostname' => 'renamed.test',
         ])

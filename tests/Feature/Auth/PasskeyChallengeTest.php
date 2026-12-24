@@ -145,7 +145,7 @@ it('agrees with the middleware at the edge of the window', function () {
 
     $this->actingAs($user)
         ->withSession(['auth.identity_confirmed_at' => now()->subSeconds(299)->timestamp])
-        ->getJson('/api/client/account/recovery-codes')
+        ->getJson('/api/client/v1/account/recovery-codes')
         ->assertSuccessful();
 
     // One second past: reported unconfirmed, and the gated route refuses.
@@ -156,6 +156,6 @@ it('agrees with the middleware at the edge of the window', function () {
 
     $this->actingAs($user)
         ->withSession(['auth.identity_confirmed_at' => now()->subSeconds(301)->timestamp])
-        ->getJson('/api/client/account/recovery-codes')
+        ->getJson('/api/client/v1/account/recovery-codes')
         ->assertForbidden();
 });

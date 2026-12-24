@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\RestrictApiDocs;
+use App\Support\Api\Area;
 use App\Support\OpenApi\CreatedStatus;
 use App\Support\OpenApi\DataCollectionToSchema;
 use App\Support\OpenApi\DataMethodReturnType;
@@ -25,7 +26,7 @@ return [
      * Multiple includes or wildcards → server defaults to / and paths stay full (/api/users).
      * Override with `servers`, or use Scramble::registerApi() for separate bases.
      */
-    'api_path' => 'api/application',
+    'api_path' => Area::APPLICATION->value,
 
     /*
      * Your API domain. By default, app domain is used. This is also a part of the default API routes

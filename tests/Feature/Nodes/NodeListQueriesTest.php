@@ -33,7 +33,7 @@ it('loads the nodes of a list together', function (string $url) {
         ->assertOk()
         ->assertJsonCount(3, 'data');
 })->with([
-    'a customer\'s servers' => '/api/client/servers',
+    'a customer\'s servers' => '/api/client/v1/servers',
     'the servers a pool can serve' => '/api/admin/address-block-groups/{pool}/compatible-servers',
     'the nodes of a pool' => '/api/admin/address-block-groups/{pool}/nodes',
 ]);

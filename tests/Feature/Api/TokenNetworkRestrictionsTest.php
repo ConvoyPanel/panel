@@ -22,7 +22,7 @@ function callApplicationFrom(string $token, string $ip)
     return test()
         ->withServerVariables(['REMOTE_ADDR' => $ip])
         ->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/isos');
+        ->getJson('/api/application/v1/isos');
 }
 
 it('keeps an empty application-token allowlist unrestricted', function () {
@@ -59,7 +59,7 @@ it('does not trust a forwarded client address from an untrusted proxy', function
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
         ->withHeader('X-Forwarded-For', '198.51.100.10')
         ->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/isos')
+        ->getJson('/api/application/v1/isos')
         ->assertForbidden();
 });
 
@@ -70,7 +70,7 @@ it('uses the forwarded client address when the immediate proxy is trusted', func
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
         ->withHeader('X-Forwarded-For', '198.51.100.10')
         ->withHeader('Authorization', "Bearer {$token}")
-        ->getJson('/api/application/isos')
+        ->getJson('/api/application/v1/isos')
         ->assertOk();
 });
 
@@ -154,7 +154,7 @@ it('does not apply application-token network restrictions to account PATs', func
 
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
         ->withHeader('Authorization', "Bearer {$accountToken->plainTextToken}")
-        ->getJson('/api/client/servers')
+        ->getJson('/api/client/v1/servers')
         ->assertOk();
 });
 

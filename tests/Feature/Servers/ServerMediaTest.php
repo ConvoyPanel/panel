@@ -91,7 +91,7 @@ beforeEach(function () {
     $this->node->storages()->update(['pve_content' => 'images']);
     $this->node->storages()->attach(Storage::factory()->create(['name' => 'local', 'pve_content' => 'images,iso']));
     $this->iso = ISO::factory()->create(['name' => 'Debian 13', 'file_name' => 'debian-13.iso', 'size' => 700 * 1048576, 'is_admin_only' => false]);
-    $this->base = "/api/client/servers/{$this->server->uuid}/settings/hardware";
+    $this->base = "/api/client/v1/servers/{$this->server->uuid}/settings/hardware";
     $this->actingAs($this->owner);
 
     $this->runCopyJob = fn () => app()->call([
@@ -306,7 +306,7 @@ it('has the node copy an ISO once for two servers', function () {
     $other->update(['node_id' => $this->node->id, 'user_id' => $this->owner->id]);
 
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted();
-    $this->postJson("/api/client/servers/{$other->uuid}/settings/hardware/isos/{$this->iso->uuid}/mount")
+    $this->postJson("/api/client/v1/servers/{$other->uuid}/settings/hardware/isos/{$this->iso->uuid}/mount")
         ->assertJsonPath('data.state', 'copying');
 
     Queue::assertPushedTimes(MountCopiedISOJob::class, 2);

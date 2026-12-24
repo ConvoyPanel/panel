@@ -74,11 +74,11 @@ it('shuts the previous owner out and lets the new one in', function () {
         ->assertSuccessful();
 
     $this->actingAs($this->owner)
-        ->getJson("/api/client/servers/{$this->server->uuid}")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertNotFound();
 
     $this->actingAs($this->newOwner)
-        ->getJson("/api/client/servers/{$this->server->uuid}")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertSuccessful()
         ->assertJsonPath('data.is_owner', true);
 });
@@ -96,14 +96,14 @@ it('starts the new owner\'s activity feed at the change', function () {
     Audit::record(AuditEvent::SERVER_POWER_SENT, subject: $this->server->refresh(), actor: $this->newOwner);
 
     $this->actingAs($this->newOwner)
-        ->getJson("/api/client/servers/{$this->server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/audit-logs")
         ->assertSuccessful()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.actor.label', $this->newOwner->name);
 
     // Staff still see the whole history, the owner change included.
     $this->actingAs(admin())
-        ->getJson("/api/client/servers/{$this->server->uuid}/audit-logs")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/audit-logs")
         ->assertSuccessful()
         ->assertJsonCount(4, 'data')
         ->assertJsonFragment(['event' => AuditEvent::ADMIN_SERVER_OWNER_CHANGED->value]);

@@ -212,7 +212,7 @@ class ConvoyBilling
     protected function send(string $method, string $path, ?array $body, string $key): array
     {
         $headers = [];
-        $curl = curl_init("{$this->url}/api/application{$path}");
+        $curl = curl_init("{$this->url}/api/application/v1{$path}");
         curl_setopt_array($curl, [
             CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_RETURNTRANSFER => true,

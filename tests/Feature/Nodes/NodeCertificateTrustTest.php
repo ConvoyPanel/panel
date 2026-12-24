@@ -169,7 +169,7 @@ it('names a clock that is off instead of telling the admin to update Anchor', fu
 
     // For a customer the node can't be reached. It used to be a "Server Error".
     $this->actingAs(admin())
-        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->getJson("/api/client/v1/servers/{$server->uuid}/state")
         ->assertStatus(503)
         ->assertJson(['code' => 'node_unreachable']);
 })->with([

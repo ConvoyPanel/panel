@@ -417,7 +417,7 @@ it('does not count an admin\'s "Sign in as" as the customer\'s last sign-in', fu
     auth()->forgetGuards();
     $this->flushSession();
     $this->withToken($token);
-    $url = $link('application');
+    $url = $link('application/v1');
     $this->flushHeaders();
     auth()->forgetGuards();
     auth()->shouldUse('web');
@@ -456,7 +456,7 @@ it('keeps the detail fields off the list and the session payload', function () {
         ->and($row)->not->toHaveKey('two_factor_enabled')
         ->and($row)->toHaveKey('servers_count');
 
-    $session = $this->actingAs($admin)->getJson('/api/client/user')->assertOk()->json('data');
+    $session = $this->actingAs($admin)->getJson('/api/client/v1/user')->assertOk()->json('data');
     expect($session)->not->toHaveKey('two_factor_enabled')
         ->and($session)->not->toHaveKey('last_login_ip')
         ->and($session)->not->toHaveKey('invite_expires_at');

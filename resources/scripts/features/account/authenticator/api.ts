@@ -12,18 +12,18 @@ export interface AuthenticatorQrCode {
 
 // These endpoints are served by Fortify controllers that also expose the
 // stock `/user/*` routes, so Wayfinder emits URI-keyed dictionaries — reference
-// the `/api/client/account/authenticator/*` route explicitly.
+// the `/api/client/v1/account/authenticator/*` route explicitly.
 const enableRoute =
     TwoFactorAuthenticationController.store[
-        '/api/client/account/authenticator/enable'
+        '/api/client/v1/account/authenticator/enable'
     ]
 const disableRoute =
     TwoFactorAuthenticationController.destroy[
-        '/api/client/account/authenticator/disable'
+        '/api/client/v1/account/authenticator/disable'
     ]
 const confirmRoute =
     ConfirmedTwoFactorAuthenticationController.store[
-        '/api/client/account/authenticator/confirm'
+        '/api/client/v1/account/authenticator/confirm'
     ]
 
 export const isAuthenticatorEnabled = async (): Promise<boolean> => {

@@ -144,13 +144,13 @@ it('never answers a write of the application API with a 500', function () {
     $token = app(CreateApplicationTokenService::class)->handle(admin(), 'walk');
     $this->withToken($token->plainTextToken);
 
-    expect(writeRoutes('api/application'))->not->toBeEmpty()
-        ->and(writeProblems('api/application', [...$this->records, 'token' => $token->accessToken->getKey()]))->toBe([]);
+    expect(writeRoutes('api/application/v1'))->not->toBeEmpty()
+        ->and(writeProblems('api/application/v1', [...$this->records, 'token' => $token->accessToken->getKey()]))->toBe([]);
 });
 
 it('never answers a write of the client API with a 500', function () {
     $this->withToken(app(CreateAccountTokenService::class)->handle($this->owner, 'walk')->plainTextToken);
 
-    expect(writeRoutes('api/client'))->not->toBeEmpty()
-        ->and(writeProblems('api/client', $this->records))->toBe([]);
+    expect(writeRoutes('api/client/v1'))->not->toBeEmpty()
+        ->and(writeProblems('api/client/v1', $this->records))->toBe([]);
 });

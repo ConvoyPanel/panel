@@ -6,6 +6,11 @@ import { BUILD_NODE, UPLOAD_IMAGE, storageState, users } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
 
+/** A server as `POST /servers` answers with it, as far as the page reads it. */
+const answerWith = (server: Record<string, unknown>) => ({
+    data: { id: 1, name: 'web-1', limits: { backups: {} }, ...server },
+})
+
 const owner = (page: Page) =>
     page.getByRole('button', { name: 'Owner', exact: true })
 
@@ -294,7 +299,7 @@ test.describe('steps', () => {
                             }
                           : {
                                 status: 200,
-                                json: { data: { id: 1, name: 'web-1' } },
+                                json: answerWith({}),
                             }
                   )
         )
@@ -389,9 +394,7 @@ test.describe('a created server', () => {
             sent.push(route.request().postDataJSON())
 
             return route.fulfill({
-                json: {
-                    data: { id: 1, name: 'web-1', address: '203.0.113.57' },
-                },
+                json: answerWith({ address: '203.0.113.57' }),
             })
         })
 
@@ -443,13 +446,7 @@ test.describe('a created server', () => {
                     isCreated = true
 
                     return route.fulfill({
-                        json: {
-                            data: {
-                                id: 1,
-                                name: 'web-1',
-                                address: '203.0.113.57',
-                            },
-                        },
+                        json: answerWith({ address: '203.0.113.57' }),
                     })
                 }
 
@@ -495,7 +492,7 @@ test.describe('a created server', () => {
             route.request().method() !== 'POST'
                 ? route.fallback()
                 : route.fulfill({
-                      json: { data: { id: 1, name: 'web-1', address: null } },
+                      json: answerWith({ address: null }),
                   })
         )
 

@@ -17,7 +17,7 @@ beforeEach(function () {
     Sleep::fake();
     [$this->user, $this->node, $this->server] = createServerModel();
     $this->server->update(['lifecycle' => ServerLifecycle::READY, 'pending_changes' => null]);
-    $this->url = "/api/client/servers/{$this->server->uuid}";
+    $this->url = "/api/client/v1/servers/{$this->server->uuid}";
     $this->actingAs($this->user);
     $this->waiting = fn (): array => array_column($this->server->fresh()->pending_changes ?? [], 'change');
     // Whoever changes a setting hears of the guest's answers in this order.

@@ -508,13 +508,13 @@ it('keeps a server usable after a failed migration, and lets an admin dismiss it
     // In the client area it is a server like any other, for its owner and for staff.
     foreach ([$this->server->user, admin()] as $viewer) {
         $this->actingAs($viewer)
-            ->getJson("/api/client/servers/{$this->server->uuid}")
+            ->getJson("/api/client/v1/servers/{$this->server->uuid}")
             ->assertOk()
             ->assertJsonPath('data.lifecycle', 'ready');
     }
 
     $this->actingAs($this->server->user)
-        ->getJson("/api/client/servers/{$this->server->uuid}/backups")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/backups")
         ->assertOk();
 
     $this->actingAs(admin());

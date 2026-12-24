@@ -31,7 +31,7 @@ test('a stopped server starts without a question, and says so', async ({
               }
             : { powerState: 'stopped', uptime: 0 }
     )
-    await page.route('**/api/client/servers/*/power', route => {
+    await page.route('**/api/client/v1/servers/*/power', route => {
         command = route.request().postDataJSON().command
 
         return route.fulfill({ status: 204 })
@@ -57,7 +57,7 @@ test('a question beside its button can be answered with no', async ({
 }) => {
     await mockState(page, () => ({}))
     let sent = false
-    await page.route('**/api/client/servers/*/power', route => {
+    await page.route('**/api/client/v1/servers/*/power', route => {
         sent = true
 
         return route.fulfill({ status: 204 })
@@ -101,7 +101,7 @@ test('a question beside its button can be answered with no', async ({
 
 test('a nearly full disk is red on Overview', async ({ page }) => {
     await mockState(page, () => ({}))
-    await page.route('**/api/client/servers/*/resources', route =>
+    await page.route('**/api/client/v1/servers/*/resources', route =>
         route.fulfill({
             json: {
                 data: { used_bytes: 7.3 * GIB, total_bytes: 7.4 * GIB },
@@ -118,7 +118,7 @@ test('a nearly full disk is red on Overview', async ({ page }) => {
 
 test('a wrong nameserver is named under its field', async ({ page }) => {
     let sent = false
-    await page.route('**/api/client/servers/*/settings/network', route => {
+    await page.route('**/api/client/v1/servers/*/settings/network', route => {
         if (route.request().method() !== 'GET') sent = true
 
         return route.fulfill({ json: { data: { nameservers: ['9.9.9.9'] } } })
@@ -143,7 +143,7 @@ test('a wrong nameserver is named under its field', async ({ page }) => {
 test('a port forward the firewall blocks says so before it is added', async ({
     page,
 }) => {
-    await page.route('**/api/client/servers/*/port-forwards', route =>
+    await page.route('**/api/client/v1/servers/*/port-forwards', route =>
         route.fulfill({
             json: {
                 data: {
@@ -158,7 +158,7 @@ test('a port forward the firewall blocks says so before it is added', async ({
             },
         })
     )
-    await page.route('**/api/client/servers/*/firewall/options', route =>
+    await page.route('**/api/client/v1/servers/*/firewall/options', route =>
         route.fulfill({
             json: {
                 data: {
@@ -174,7 +174,7 @@ test('a port forward the firewall blocks says so before it is added', async ({
             },
         })
     )
-    await page.route('**/api/client/servers/*/firewall/rules', route =>
+    await page.route('**/api/client/v1/servers/*/firewall/rules', route =>
         route.fulfill({
             json: {
                 data: [
@@ -236,7 +236,7 @@ test.describe('backups', () => {
     }
 
     test.beforeEach(({ page }) =>
-        page.route(/\/api\/client\/servers\/[\w-]+\/backups(\?|$)/, route =>
+        page.route(/\/api\/client\/v1\/servers\/[\w-]+\/backups(\?|$)/, route =>
             route.fulfill({
                 json: {
                     data: [backup],
@@ -426,7 +426,7 @@ test('an install has one progress, and an older one is not taken for it', async 
             },
         })
     )
-    await page.route('**/api/client/servers/*/deployment', route =>
+    await page.route('**/api/client/v1/servers/*/deployment', route =>
         route.fulfill({
             json: {
                 data: {
@@ -488,7 +488,7 @@ test('a server is shared at a level, and the list says which', async ({
         'statistics.read',
     ]
     let sent: { email: string; permissions: string[] } | undefined
-    await page.route('**/api/client/servers/*/subusers', route => {
+    await page.route('**/api/client/v1/servers/*/subusers', route => {
         if (route.request().method() === 'POST') {
             sent = route.request().postDataJSON()
 
@@ -568,10 +568,10 @@ test('behind NAT, Overview lists where the forwards are reached', async ({
         ...more,
     })
     let publicAddress: string | null = '203.0.113.24'
-    await page.route('**/api/client/servers/*/addresses', route =>
+    await page.route('**/api/client/v1/servers/*/addresses', route =>
         route.fulfill({ json: { data: [address] } })
     )
-    await page.route('**/api/client/servers/*/port-forwards', route =>
+    await page.route('**/api/client/v1/servers/*/port-forwards', route =>
         route.fulfill({
             json: {
                 data: {
@@ -643,7 +643,7 @@ test('a first install takes the SSH keys that are ticked', async ({ page }) => {
     })
     let sent: Record<string, unknown> | undefined
     await patchServer(page, () => ({ lifecycle: 'deferred_os_selection' }))
-    await page.route('**/api/client/account/ssh-keys', route =>
+    await page.route('**/api/client/v1/account/ssh-keys', route =>
         route.fulfill({
             json: { data: [key(1, 'laptop'), key(2, 'desktop')] },
         })
@@ -714,7 +714,7 @@ test.describe('on a phone', () => {
                 : null,
         }))
         await patchServer(page, () => ({ address: '203.0.113.24' }))
-        await page.route('**/api/client/servers/*/power', route => {
+        await page.route('**/api/client/v1/servers/*/power', route => {
             command = route.request().postDataJSON().command
 
             return route.fulfill({ status: 204 })

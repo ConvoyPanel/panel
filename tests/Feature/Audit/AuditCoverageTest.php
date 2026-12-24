@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  * Routes that deliberately record nothing, each with the reason it is safe to skip.
  *
  * Keyed by "CONTROLLER@method" so an exemption survives a route being renamed or remounted, and so
- * the same controller serving both /api/admin and /api/application is exempted once.
+ * the same controller serving both /api/admin and /api/application/v1 is exempted once.
  */
 const AUDIT_EXEMPT = [
     // Read-only probes despite being POST: they take a payload but change nothing.

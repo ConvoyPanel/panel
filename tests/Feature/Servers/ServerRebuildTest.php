@@ -37,7 +37,7 @@ function rebuild(User $user, string $uuid, array $body = []): void
 {
     test()->actingAs($user)
         ->withSession(confirmedSession())
-        ->postJson("/api/client/servers/{$uuid}/settings/reinstall", [
+        ->postJson("/api/client/v1/servers/{$uuid}/settings/reinstall", [
             'image_uuid' => installableImage()->uuid,
             'account_password' => 'Correct-Horse-9!',
             'should_start_on_completion' => true,
@@ -69,7 +69,7 @@ it('hands the kept SSH keys to another try when the rebuild fails', function () 
 
     $this->server->deployments()->sole()->fail(ServerLifecycle::INSTALL_FAILED);
 
-    $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+    $this->getJson("/api/client/v1/servers/{$this->server->uuid}/deployment")
         ->assertOk()
         ->assertJsonPath('data.settings.ssh_keys', [KEPT_KEY]);
 });
@@ -186,7 +186,7 @@ it('refuses a second install while the first one runs', function () {
     $name = $this->server->deployments()->sole()->imageDefinition->name;
 
     $this->actingAs($this->user)
-        ->postJson("/api/client/servers/{$this->server->uuid}/settings/reinstall", [
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall", [
             'image_uuid' => installableImage()->uuid,
             'account_password' => 'Correct-Horse-9!',
             'should_start_on_completion' => true,
@@ -203,7 +203,7 @@ it('refuses to rebuild a server whose node is away', function () {
     fakeProxmox(['*' => Http::failedConnection()]);
 
     $this->actingAs($this->user)->withSession(confirmedSession())
-        ->postJson("/api/client/servers/{$this->server->uuid}/settings/reinstall", [
+        ->postJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall", [
             'image_uuid' => installableImage()->uuid,
             'account_password' => 'Correct-Horse-9!',
             'should_start_on_completion' => true,
@@ -236,7 +236,7 @@ it('lists every disk it erases, before and in its answer', function (string $url
         ->assertAccepted()
         ->assertExactJson(['data' => ['erased_disks' => $disks]]);
 })->with([
-    'customer' => ['/api/client/servers/%s', false],
+    'customer' => ['/api/client/v1/servers/%s', false],
     'admin' => ['/api/admin/servers/%s', true],
 ]);
 
@@ -248,7 +248,7 @@ it('lists the disks on record while the node does not answer', function () {
         ['storage_id' => $this->server->storage_id, 'size' => 10 * 1024 ** 3, 'interface' => 'scsi0', 'is_primary' => true, 'disk_index' => 0],
     ]);
 
-    $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")
+    $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall")
         ->assertOk()
         ->assertJsonPath('data.erased_disks.*.size', [10 * 1024 ** 3, 20 * 1024 ** 3]);
 });
@@ -256,14 +256,14 @@ it('lists the disks on record while the node does not answer', function () {
 it('has no disks to erase on a server without a system', function () {
     $this->server->forceFill(['smbios_uuid' => null, 'lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION])->save();
 
-    $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")
+    $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall")
         ->assertOk()
         ->assertJsonPath('data.erased_disks', []);
 });
 
 it('shows what a rebuild erases only to someone who may rebuild', function () {
     $this->actingAs(subuser($this->server, [ServerPermission::POWER_START]))
-        ->getJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")
+        ->getJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall")
         ->assertForbidden();
 });
 
@@ -303,7 +303,7 @@ describe('canceling', function () {
             ->and(goesOn($fetch))->toBeFalse()
             ->and($fetch->chained)->toBe([]);
     })->with([
-        'customer' => ['/api/client/servers/%s/settings/reinstall', false],
+        'customer' => ['/api/client/v1/servers/%s/settings/reinstall', false],
         'admin' => ['/api/admin/servers/%s/settings/reinstall', true],
     ]);
 
@@ -312,13 +312,13 @@ describe('canceling', function () {
         Http::swap(new Factory);
         fakeProxmox(['*' => Http::failedConnection()]);
 
-        $this->deleteJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")->assertNoContent();
+        $this->deleteJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall")->assertNoContent();
 
         expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
     });
 
     it('is offered until the old system is being stopped, and refused after that', function () {
-        $url = "/api/client/servers/{$this->server->uuid}";
+        $url = "/api/client/v1/servers/{$this->server->uuid}";
         ($this->step)('fetch-image')->markRunning();
         $this->getJson("{$url}/deployment")->assertOk()->assertJsonPath('data.is_cancelable', true);
 
@@ -333,7 +333,7 @@ describe('canceling', function () {
     });
 
     it('leaves the next rebuild alone when a job of the canceled one fails late', function () {
-        $this->deleteJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")->assertNoContent();
+        $this->deleteJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall")->assertNoContent();
         rebuild($this->user, $this->server->uuid);
 
         $this->deployment->fresh()->fail();
@@ -342,7 +342,7 @@ describe('canceling', function () {
     });
 
     it('is refused without a rebuild, and to someone who may not rebuild', function () {
-        $url = "/api/client/servers/{$this->server->uuid}/settings/reinstall";
+        $url = "/api/client/v1/servers/{$this->server->uuid}/settings/reinstall";
         $this->actingAs(subuser($this->server, [ServerPermission::POWER_START]))->deleteJson($url)->assertForbidden();
 
         $this->deployment->fail();
