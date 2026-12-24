@@ -132,16 +132,21 @@ test('the boot order changes under a finger, and from the menu', async ({
     page,
 }) => {
     const { uuid } = await findServer(page, LIMITS_SERVER)
-    const names = ['scsi0', 'scsi1', 'scsi2']
-    await page.route(`**/api/client/v1/servers/${uuid}/**`, route =>
-        new URL(route.request().url()).pathname.endsWith('/storage')
-            ? route.fulfill({
-                  json: {
-                      data: { devices: names.map(device), bootOrder: names },
-                  },
-              })
+    let names = ['scsi0', 'scsi1', 'scsi2']
+    const devices = names.map(device)
+    await page.route(`**/api/client/v1/servers/${uuid}/**`, route => {
+        const { pathname } = new URL(route.request().url())
+
+        if (pathname.endsWith('/boot-order')) {
+            names = route.request().postDataJSON().boot_order
+
+            return route.fulfill({ status: 204 })
+        }
+
+        return pathname.endsWith('/storage')
+            ? route.fulfill({ json: { data: { devices, bootOrder: names } } })
             : route.fallback()
-    )
+    })
     await page.goto(`/servers/${uuid}/storage`)
 
     // The buttons are named after what a device is, and these are alike.
@@ -163,4 +168,8 @@ test('the boot order changes under a finger, and from the menu', async ({
     await expect
         .poll(() => order(page, /scsi\d/))
         .toEqual(['scsi1', 'scsi2', 'scsi0'])
+
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText('Boot order updated')).toBeVisible()
+    expect(names).toEqual(['scsi1', 'scsi2', 'scsi0'])
 })
