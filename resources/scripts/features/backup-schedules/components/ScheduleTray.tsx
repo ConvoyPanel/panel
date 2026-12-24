@@ -48,7 +48,13 @@ import {
     updatePolicy,
     updateSchedule,
 } from '../api.ts'
-import { describeCadence, describeKeep, formatRunTime } from '../cadence.ts'
+import {
+    describeCadence,
+    describeKeep,
+    formatRunTime,
+    formatUtcTime,
+    isAwayFromUtc,
+} from '../cadence.ts'
 import ScheduleDialog, { type ScheduleDialogTarget } from './ScheduleDialog.tsx'
 import ScheduleMark from './ScheduleMark.tsx'
 
@@ -68,6 +74,17 @@ const switchLabel = (row: ScheduleRow) => {
 
     return row.isEnabled ? t`Pause ${name}` : t`Resume ${name}`
 }
+
+/** Which clock the rows go by. */
+const TimeZoneNote = () => (
+    <p>
+        {isAwayFromUtc() ? (
+            <Trans>Schedules in UTC, next run in your time</Trans>
+        ) : (
+            <Trans>Times in UTC</Trans>
+        )}
+    </p>
+)
 
 /** A policy the administrator locked: no switch, no menu, a lock that says so. */
 const LockMark = () => (
@@ -108,9 +125,7 @@ export const ScheduleTraySkeleton = () => (
             ))}
         </CardContent>
         <CardFooter>
-            <p>
-                <Trans>Times in UTC</Trans>
-            </p>
+            <TimeZoneNote />
             <Skeleton className='h-7 w-28' />
         </CardFooter>
     </Card>
@@ -234,7 +249,14 @@ const ScheduleTray = ({ serverUuid }: Props) => {
             header: t`Next run`,
             className: 'whitespace-nowrap tabular-nums',
             cell: row => (
-                <span className={cn(!row.isEnabled && 'text-faint')}>
+                <span
+                    className={cn(!row.isEnabled && 'text-faint')}
+                    title={
+                        row.isEnabled && row.nextRunAt && isAwayFromUtc()
+                            ? formatUtcTime(row.nextRunAt)
+                            : undefined
+                    }
+                >
                     {nextRun(row)}
                 </span>
             ),
@@ -334,9 +356,7 @@ const ScheduleTray = ({ serverUuid }: Props) => {
                     }
                     footer={
                         <>
-                            <p>
-                                <Trans>Times in UTC</Trans>
-                            </p>
+                            {data.rows.length > 0 && <TimeZoneNote />}
                             {canManage && (
                                 <Button
                                     variant='outline'
