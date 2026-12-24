@@ -8,48 +8,66 @@ export interface Session {
     id: number
     ipAddress: string | null
     device: string
+    deviceKind: DeviceKind
     lastActiveAt: Date
     isCurrent: boolean
 }
 
-/** Best-effort "Browser on OS" label from a user-agent string, for display only. */
-export const deviceLabel = (userAgent: string | null): string => {
-    if (!userAgent) return t`Unknown device`
+type DeviceKind = 'phone' | 'tablet' | 'computer'
+
+/**
+ * Best-effort "Browser on OS" label from a user-agent string, for display only.
+ * The order matters: every browser on an iPhone names Safari and "like Mac OS X",
+ * and Chrome and Edge name each other.
+ */
+export const describeDevice = (
+    userAgent: string | null
+): { label: string; kind: DeviceKind } => {
+    if (!userAgent) return { label: t`Unknown device`, kind: 'computer' }
 
     const browser = /Edg/.test(userAgent)
         ? 'Edge'
-        : /OPR|Opera/.test(userAgent)
+        : /OPR|Opera|OPiOS|OPT\//.test(userAgent)
           ? 'Opera'
-          : /Firefox/.test(userAgent)
+          : /Firefox|FxiOS/.test(userAgent)
             ? 'Firefox'
-            : /Chrome/.test(userAgent)
+            : /Chrome|CriOS/.test(userAgent)
               ? 'Chrome'
               : /Safari/.test(userAgent)
                 ? 'Safari'
                 : t`Browser`
 
-    const os = /Windows/.test(userAgent)
-        ? 'Windows'
-        : /Mac OS X|Macintosh/.test(userAgent)
-          ? 'macOS'
-          : /Android/.test(userAgent)
-            ? 'Android'
-            : /iPhone|iPad|iOS/.test(userAgent)
-              ? 'iOS'
-              : /Linux/.test(userAgent)
-                ? 'Linux'
-                : null
+    const [os, kind] = (
+        /iPhone|iPod/.test(userAgent)
+            ? ['iPhone', 'phone']
+            : /iPad/.test(userAgent)
+              ? ['iPad', 'tablet']
+              : /Android/.test(userAgent)
+                ? ['Android', /Mobile/.test(userAgent) ? 'phone' : 'tablet']
+                : /Windows/.test(userAgent)
+                  ? ['Windows', 'computer']
+                  : /Mac OS X|Macintosh/.test(userAgent)
+                    ? ['macOS', 'computer']
+                    : /Linux/.test(userAgent)
+                      ? ['Linux', 'computer']
+                      : [null, 'computer']
+    ) as [string | null, DeviceKind]
 
-    return os ? t`${browser} on ${os}` : browser
+    return { label: os ? t`${browser} on ${os}` : browser, kind }
 }
 
-const rawDataToSession = (data: App.Data.User.SessionRecordData): Session => ({
-    id: data.id,
-    ipAddress: data.ipAddress,
-    device: deviceLabel(data.userAgent),
-    lastActiveAt: new Date(data.lastActiveAt),
-    isCurrent: data.isCurrent,
-})
+const rawDataToSession = (data: App.Data.User.SessionRecordData): Session => {
+    const { label, kind } = describeDevice(data.userAgent)
+
+    return {
+        id: data.id,
+        ipAddress: data.ipAddress,
+        device: label,
+        deviceKind: kind,
+        lastActiveAt: new Date(data.lastActiveAt),
+        isCurrent: data.isCurrent,
+    }
+}
 
 export const getSessions = async (): Promise<Session[]> => {
     const { data } = await apiFetch<

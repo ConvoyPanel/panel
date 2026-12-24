@@ -1,10 +1,13 @@
 <?php
 
+use App\Enums\Server\ServerLifecycle;
+use App\Models\ImageGroup;
 use App\Models\ISO;
 use App\Models\Server;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use phpseclib3\Crypt\EC;
 
@@ -39,6 +42,44 @@ it('can change nameservers', function () {
     );
 
     $response->assertOk();
+});
+
+it('names the nameserver that is not an address', function () {
+    fakeProxmox();
+
+    [$user, $_, $server] = createServerModel();
+
+    $this->actingAs($user)
+        ->putJson("/api/client/servers/{$server->uuid}/settings/network", ['nameservers' => ['1.1.1.1', '1.1.1']])
+        ->assertJsonValidationErrors(['nameservers.1' => "1.1.1 isn't an IP address."]);
+});
+
+it('offers only the groups with an image to install', function () {
+    [$user, $_, $server] = createServerModel();
+
+    $installable = installableImage();
+    installableImage()->versions()->update(['is_active' => false]);
+    ImageGroup::create(['name' => 'Empty']);
+
+    $groups = $this->actingAs($user)
+        ->getJson("/api/client/servers/{$server->uuid}/settings/image-groups")
+        ->assertOk()
+        ->json('data.*.uuid');
+
+    expect($groups)->toBe([$installable->group->uuid]);
+});
+
+it('says so when the image was deleted while the form was open', function () {
+    [$user, $_, $server] = createServerModel();
+    $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
+
+    $this->actingAs($user)
+        ->postJson("/api/client/servers/{$server->uuid}/settings/reinstall", [
+            'image_uuid' => (string) Str::uuid(),
+            'account_password' => 'a long password',
+            'should_start_on_completion' => true,
+        ])
+        ->assertJsonValidationErrors(['image_uuid' => "This image isn't available any more. Choose another."]);
 });
 
 it('can fetch sshkeys', function () {
@@ -116,6 +157,24 @@ it('accepts ssh keys separated by either kind of line break', function () {
         ['type' => 'ssh_keys', 'ssh_keys' => $keys."\n\n"],
     )->assertOk();
 });
+
+it('says which key is wrong, and names a private key', function (string $wrong, string $message) {
+    fakeProxmox();
+
+    [$user, $_, $server] = createServerModel();
+    $key = EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH');
+
+    $this->actingAs($user)->putJson(
+        "/api/client/servers/{$server->uuid}/settings/auth",
+        ['type' => 'ssh_keys', 'ssh_keys' => $key."\n".$wrong],
+    )->assertUnprocessable()->assertJsonValidationErrors(['ssh_keys' => $message]);
+})->with([
+    'a word' => ['hello', "Key 2 isn't a valid SSH public key."],
+    'a private key' => [
+        "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1r\n-----END OPENSSH PRIVATE KEY-----",
+        'That is a private key. Use the contents of the .pub file instead.',
+    ],
+]);
 
 it('rejects anything that is not a list of OpenSSH public keys', function (mixed $keys) {
     fakeProxmox();

@@ -5,6 +5,7 @@ import {
     useSendPowerCommand,
 } from '@/features/servers/state/api'
 import { Server } from '@/types/server.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
@@ -71,19 +72,34 @@ const ServerPowerActions = ({ server }: Props) => {
     }
 
     const handlePowerAction = async (action: PowerAction) => {
-        // The same confirmation the server's own overview asks.
-        const confirmed = await confirm({
-            ...powerConfirmation(action, server.name),
-            action: () => mutateAsync(action),
-            actionError: t`Power action failed`,
-        })
+        // Starting needs no confirmation. The rest ask the same one the
+        // server's own overview does.
+        if (action === 'start') {
+            try {
+                await mutateAsync(action)
+            } catch (e) {
+                toast.add({
+                    title: t`Power action failed`,
+                    description: getApiErrorReason(e),
+                    type: 'error',
+                })
 
-        if (confirmed) {
-            toast.add({
-                title: i18n._(actions[action].toastText),
-                type: 'success',
-            })
+                return
+            }
+        } else if (
+            !(await confirm({
+                ...powerConfirmation(action, server.name),
+                action: () => mutateAsync(action),
+                actionError: t`Power action failed`,
+            }))
+        ) {
+            return
         }
+
+        toast.add({
+            title: i18n._(actions[action].toastText),
+            type: 'success',
+        })
     }
 
     return (

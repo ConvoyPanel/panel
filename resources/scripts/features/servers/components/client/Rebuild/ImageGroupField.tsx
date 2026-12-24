@@ -1,7 +1,8 @@
 import ImageGroupCard from '@/features/servers/components/client/Rebuild/ImageGroupCard'
 import { ImageGroup } from '@/types/image.ts'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 
+import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/Empty'
 import CollectionErrorState from '@/components/ui/EmptyStates/CollectionErrorState'
 import {
     FormControl,
@@ -28,12 +29,31 @@ interface Props {
 const ImageGroupField = ({ groups, failed, onRetry }: Props) => {
     const { t } = useLingui()
 
-    return failed && !groups ? (
-        <CollectionErrorState
-            title={t`Couldn’t load the operating systems`}
-            onRetry={onRetry}
-        />
-    ) : (
+    if (failed && !groups) {
+        return (
+            <CollectionErrorState
+                title={t`Couldn’t load the operating systems`}
+                onRetry={onRetry}
+            />
+        )
+    }
+
+    if (groups?.length === 0) {
+        return (
+            <Empty>
+                <EmptyHeader>
+                    <EmptyDescription>
+                        <Trans>
+                            There's no operating system to install. Ask your
+                            provider to add one.
+                        </Trans>
+                    </EmptyDescription>
+                </EmptyHeader>
+            </Empty>
+        )
+    }
+
+    return (
         <FormField
             name={'imageGroupUuid'}
             render={({ field }) => (

@@ -82,14 +82,17 @@ const NotFound = () => {
 export const Route = createFileRoute('/auth')({
     // The page that asked to sign in, carried along by every page here.
     validateSearch: z.object({ redirect: z.string().optional() }),
-    beforeLoad: async ({ search }) => {
+    beforeLoad: async ({ location, search }) => {
         await cacheUser().catch(_ => {})
 
         const user = queryClient.getQueryData<AuthenticatedUser>(
             currentUserQueries.all()
         )
 
-        if (user !== undefined) {
+        // An invitation says who it is for, and who is signed in, by itself.
+        const isInvite = location.pathname.startsWith('/auth/invite/')
+
+        if (user !== undefined && !isInvite) {
             throw redirect(openPath(redirectPath(search.redirect)))
         }
     },

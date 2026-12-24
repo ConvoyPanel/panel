@@ -6,9 +6,14 @@ import {
     useSessions,
 } from '@/features/account/sessions/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconDeviceLaptop } from '@tabler/icons-react'
+import {
+    IconDeviceLaptop,
+    IconDeviceMobile,
+    IconDeviceTablet,
+} from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import { useState } from 'react'
@@ -44,15 +49,21 @@ import { toast } from '@/components/ui/Toast'
 /** Sessions shown in the card; the rest open in a sheet, so the card never grows. */
 const MAX_VISIBLE = 5
 
-/** A device's mark: a laptop glyph on a neutral tile. */
-const DeviceGlyph = () => (
+const deviceIcons = {
+    phone: IconDeviceMobile,
+    tablet: IconDeviceTablet,
+    computer: IconDeviceLaptop,
+}
+
+/** A device's mark: its glyph on a neutral tile. */
+const DeviceGlyph = ({ icon: Icon }: { icon: typeof IconDeviceLaptop }) => (
     <span
         aria-hidden
         className={
             'bg-hover text-muted-foreground grid size-6 shrink-0 place-items-center rounded-[5px]'
         }
     >
-        <IconDeviceLaptop className={'size-4'} stroke={1.75} />
+        <Icon className={'size-4'} stroke={1.75} />
     </span>
 )
 
@@ -62,6 +73,8 @@ const lastActive = (session: Session) => {
 
     return t`Active ${when}`
 }
+
+const address = (session: Session) => session.ipAddress ?? t`Unknown address`
 
 const SessionListCard = () => {
     const { i18n } = useLingui()
@@ -87,8 +100,12 @@ const SessionListCard = () => {
             mutate(list => list?.filter(s => s.id !== session.id))
             toast.add({ title: t`Session revoked`, type: 'success' })
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't revoke the session`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't revoke the session`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     const { mutateAsync: revokeOthers } = useMutation({
@@ -97,9 +114,10 @@ const SessionListCard = () => {
             mutate(list => list?.filter(s => s.isCurrent))
             toast.add({ title: t`Other sessions revoked`, type: 'success' })
         },
-        onError: () =>
+        onError: e =>
             toast.add({
                 title: t`Couldn't revoke the other sessions`,
+                description: getApiErrorReason(e),
                 type: 'error',
             }),
     })
@@ -117,7 +135,7 @@ const SessionListCard = () => {
             className: 'max-w-0',
             cell: session => (
                 <span className={'flex min-w-0 items-center gap-3'}>
-                    <DeviceGlyph />
+                    <DeviceGlyph icon={deviceIcons[session.deviceKind]} />
                     <span className={'flex min-w-0 flex-col'}>
                         <span className={'flex min-w-0 items-center gap-2'}>
                             <span className={'truncate font-medium'}>
@@ -129,14 +147,15 @@ const SessionListCard = () => {
                                 </Tag>
                             )}
                         </span>
-                        {/* On a phone the address and activity columns
-                            fold into a second line. */}
+                        {/* Where the card is narrow, which the sidebar
+                            makes it on a tablet too, the address and activity
+                            columns fold into a second line. */}
                         <span
                             className={
-                                'text-hint text-muted-foreground truncate sm:hidden'
+                                'text-hint text-muted-foreground wrap-anywhere @2xl:hidden'
                             }
                         >
-                            {lastActive(session)}
+                            {lastActive(session)} · {address(session)}
                         </span>
                     </span>
                 </span>
@@ -145,12 +164,13 @@ const SessionListCard = () => {
         {
             key: 'ip',
             className:
-                'text-muted-foreground whitespace-nowrap tabular-nums max-sm:hidden',
-            cell: session => session.ipAddress ?? t`Unknown address`,
+                'text-muted-foreground whitespace-nowrap tabular-nums @max-2xl:hidden',
+            cell: address,
         },
         {
             key: 'active',
-            className: 'text-muted-foreground whitespace-nowrap max-sm:hidden',
+            className:
+                'text-muted-foreground whitespace-nowrap @max-2xl:hidden',
             cell: lastActive,
         },
         {
@@ -203,6 +223,7 @@ const SessionListCard = () => {
                 ) : (
                     <>
                         <CardTable
+                            className={'@container'}
                             caption={t`Sessions`}
                             rows={ordered.slice(0, MAX_VISIBLE)}
                             rowKey={session => session.id}
@@ -250,6 +271,7 @@ const SessionListCard = () => {
                         >
                             <Card>
                                 <CardTable
+                                    className={'@container'}
                                     caption={t`Sessions`}
                                     rows={ordered ?? []}
                                     rowKey={session => session.id}

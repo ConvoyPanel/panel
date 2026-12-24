@@ -89,26 +89,22 @@ class SettingsController
             $groups->where('is_admin_only', false);
         }
 
-        $groups = $groups->with(['definitions' => function ($query) use ($isAdmin) {
-            if (! $isAdmin) {
-                $query->where('is_admin_only', false);
-            }
+        // An image with no published version cannot be installed, so
+        // offering it would only produce a validation error later.
+        $installable = fn ($query) => $query
+            ->when(! $isAdmin, fn ($images) => $images->where('is_admin_only', false))
+            ->whereHas('versions', fn ($versions) => $versions->where('is_active', true));
 
-            // An image with no published version cannot be installed, so
-            // offering it would only produce a validation error later.
+        $groups = $groups
+            ->whereHas('definitions', $installable)
             // Only the builds a customer may pick: retired ones stay hidden.
-            $query->whereHas('versions', fn ($versions) => $versions->where('is_active', true))
-                ->with([
-                    'versions' => fn ($versions) => $versions->where('is_active', true)
-                        ->orderByDesc('version_major')
-                        ->orderByDesc('version_minor')
-                        ->orderByDesc('version_patch'),
-                    'provisioners',
-                ]);
-        }])->get()
-            // A group none of whose images can be installed is a dead end.
-            ->filter(fn (ImageGroup $group) => $group->definitions->isNotEmpty())
-            ->values();
+            ->with(['definitions' => fn ($query) => $installable($query)->with([
+                'versions' => fn ($versions) => $versions->where('is_active', true)
+                    ->orderByDesc('version_major')
+                    ->orderByDesc('version_minor')
+                    ->orderByDesc('version_patch'),
+                'provisioners',
+            ])])->get();
 
         return ImageGroupData::collect($groups, DataCollection::class)
             ->include('definitions');
@@ -118,7 +114,10 @@ class SettingsController
     {
         $kept = $this->rebuildServerAction->prepare($server);
 
-        $this->connection->transaction(function () use ($server, $request, $kept) {
+        // Left out, the rebuilt server keeps the keys it has. An empty list clears them.
+        $sshKeys = $request->validated('ssh_keys');
+
+        $this->connection->transaction(function () use ($server, $request, $kept, $sshKeys) {
             // Somebody else the server is shared with may have been faster.
             $server = Server::query()->lockForUpdate()->findOrFail($server->id);
             $this->rebuildServerAction->assertAvailable($server);
@@ -136,13 +135,11 @@ class SettingsController
                 'requested_at' => now(),
                 'context' => (new InstallSettingsData(
                     imageVersionUuid: $request->input('image_version_uuid'),
-                    sshKeys: $request->validated('ssh_keys') ?? [],
+                    // The ones it keeps too, for another try after this one failed.
+                    sshKeys: $sshKeys ?? $kept->sshKeyLines(),
                     provisionerFields: $request->validated('provisioner_fields') ?? [],
                 ))->toContext(),
             ]);
-
-            // Left out, the rebuilt server keeps the keys it has. An empty list clears them.
-            $sshKeys = $request->input('ssh_keys');
 
             $this->rebuildServerAction->execute(
                 $deployment,

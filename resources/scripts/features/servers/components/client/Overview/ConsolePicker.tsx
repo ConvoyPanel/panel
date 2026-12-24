@@ -10,6 +10,7 @@ import {
 import useConsoleType from '@/features/servers/console/use-console-type.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import type { Server } from '@/types/server'
+import { getApiErrorReason } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -216,9 +217,10 @@ const SerialDeviceNotice = ({
     const { mutate, isPending: enabling } = useMutation({
         mutationFn: () => enableSerialConsole(server.uuid),
         onSuccess: status => refresh(() => status),
-        onError: () =>
+        onError: e =>
             toast.add({
                 title: t`Could not add the serial device`,
+                description: getApiErrorReason(e),
                 type: 'error',
             }),
     })
@@ -291,9 +293,10 @@ const DisplayOutputNotice = ({
     const { mutate, isPending: enabling } = useMutation({
         mutationFn: () => enableDisplayConsole(server.uuid),
         onSuccess: status => refresh(() => status),
-        onError: () =>
+        onError: e =>
             toast.add({
                 title: t`Could not change the display`,
+                description: getApiErrorReason(e),
                 type: 'error',
             }),
     })

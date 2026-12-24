@@ -13,16 +13,14 @@ import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
 
 export type PowerAction = 'start' | 'restart' | 'shutdown' | 'kill'
 
-/** The confirmation for each action, naming the server. */
+/** The confirmation for each action, naming the server. Starting one needs none. */
 export const powerConfirmation = (
-    action: PowerAction,
+    action: Exclude<PowerAction, 'start'>,
     name: string
 ): ConfirmOptions => {
     const server = isolate(name)
 
     switch (action) {
-        case 'start':
-            return { title: t`Start ${server}?`, confirmText: t`Start` }
         case 'restart':
             return {
                 title: t`Restart ${server}?`,
@@ -56,8 +54,8 @@ interface Props {
 
 /**
  * Restart and Shut down while the server runs, Start in their place once it
- * has stopped. The button for the action in flight says so (Restart becomes
- * Restarting) and the rest wait until it clears. Force off is not here: it goes in
+ * has stopped, as the page's primary. The button for the action in flight says
+ * so (Restart becomes Restarting) and the rest wait until it clears. Force off is not here: it goes in
  * the page's ⋯ menu as `KillMenuItem`.
  *
  * Below `sm` Restart and Shut down move into the ⋯ menu (`PowerMenuItems`) so
@@ -67,7 +65,6 @@ const PowerButtons = ({ powerState, busy, allowed, onAction }: Props) => {
     if (powerState === 'stopped') {
         return allowed('start') ? (
             <Button
-                variant={'outline'}
                 holdWidth={false}
                 loading={busy === 'start'}
                 pendingLabel={t`Starting`}

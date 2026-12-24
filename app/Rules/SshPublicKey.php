@@ -34,6 +34,13 @@ class SshPublicKey implements ValidationRule
             return;
         }
 
+        // Named, because it sits beside the .pub file under almost the same name.
+        if (preg_match('/PRIVATE KEY-----|PuTTY-User-Key-File/', $value) === 1) {
+            $fail(__('The :attribute is a private key. Use the contents of the .pub file instead.'));
+
+            return;
+        }
+
         // The key is written to authorized_keys and cloud-init as one line. A second one would be
         // another key, unchecked and missing from the list the owner sees.
         if (preg_match('/[\r\n\0]/', trim($value)) === 1) {

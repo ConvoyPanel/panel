@@ -16,7 +16,7 @@ import {
     ImageSource,
     ImageVersion,
 } from '@/types/image.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorReason, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -171,6 +171,7 @@ const ImageVersionsSheet = ({
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
                     title: t`Couldn’t publish the version.`,
+                    description: getApiErrorReason(e),
                     type: 'error',
                 })
             }
@@ -223,11 +224,13 @@ const ImageVersionsSheet = ({
                                                     !version.isActive
                                                 )
                                                 await refresh()
-                                            } catch {
+                                            } catch (e) {
                                                 toast.add({
                                                     title: version.isActive
                                                         ? t`Couldn’t retire the version.`
                                                         : t`Couldn’t restore the version.`,
+                                                    description:
+                                                        getApiErrorReason(e),
                                                     type: 'error',
                                                 })
                                             }

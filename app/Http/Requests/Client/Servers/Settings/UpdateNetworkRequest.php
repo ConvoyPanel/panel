@@ -19,4 +19,12 @@ class UpdateNetworkRequest extends FormRequest
             'nameservers.*' => ['required', 'string', 'ip'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            // Named by what was typed: "nameservers.0" is nothing on the page.
+            'nameservers.*.ip' => __(':input isn\'t an IP address.'),
+        ];
+    }
 }

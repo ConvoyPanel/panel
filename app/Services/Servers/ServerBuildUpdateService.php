@@ -13,8 +13,6 @@ use App\Models\Server;
 use App\Traits\HandlesProxmoxErrors;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 use function array_intersect;
 use function in_array;
@@ -50,10 +48,8 @@ class ServerBuildUpdateService
      */
     public function handle(Server $server, array $attributes, ?array $addressIds = null): array
     {
-        $isGuestAffected = false;
-
         try {
-            $changed = $this->connection->transaction(function () use ($server, $attributes, $addressIds, &$isGuestAffected) {
+            $changed = $this->connection->transaction(function () use ($server, $attributes, $addressIds) {
                 $server->update($attributes);
 
                 // Read now: the sync below can save the server again (it stamps a missing
@@ -71,7 +67,11 @@ class ServerBuildUpdateService
 
                 $isGuestAffected = $addressIds !== null || array_intersect($changed, self::GUEST_ATTRIBUTES) !== [];
 
-                $this->syncGuest($server, $isGuestAffected);
+                // A quota or a reset day has nothing to do with the node, and
+                // going through its whole config takes seconds.
+                if ($isGuestAffected) {
+                    $this->syncGuest($server);
+                }
 
                 return $changed;
             });
@@ -98,7 +98,7 @@ class ServerBuildUpdateService
      * @throws RequestException
      * @throws ConnectionException
      */
-    private function syncGuest(Server $server, bool $isGuestAffected): void
+    private function syncGuest(Server $server): void
     {
         // The next build makes the guest from these settings.
         if (! $server->hasGuest() && $server->lifecycle !== ServerLifecycle::INSTALLING) {
@@ -107,26 +107,13 @@ class ServerBuildUpdateService
 
         try {
             $this->vmSync->handle($server);
-        } catch (Throwable $e) {
+        } catch (RequestException $e) {
             // An install that hasn't made its guest yet reads the settings when it does.
-            $isNotBuiltYet = $server->lifecycle === ServerLifecycle::INSTALLING
-                && $e instanceof RequestException
-                && $this->isNonexistentVMError($e);
-
-            if ($isNotBuiltYet) {
+            if ($server->lifecycle === ServerLifecycle::INSTALLING && $this->isNonexistentVMError($e)) {
                 return;
             }
 
-            if ($isGuestAffected) {
-                throw $e;
-            }
-
-            // Still worth trying, since it also corrects a guest that has drifted, but a quota or
-            // a reset day has nothing to do with the node.
-            Log::info('Could not sync a guest after its panel-side limits changed.', [
-                'server_id' => $server->id,
-                'message' => $e->getMessage(),
-            ]);
+            throw $e;
         }
     }
 }

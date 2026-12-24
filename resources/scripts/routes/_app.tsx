@@ -1,6 +1,7 @@
 import { currentUserQueries } from '@/features/auth/api.ts'
+import SessionEnded from '@/features/auth/components/SessionEnded.tsx'
 import { isForbiddenError, isUnauthenticatedError } from '@/utils/http.ts'
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { Outlet, createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { queryClient } from '@/lib/query-client.ts'
@@ -13,7 +14,15 @@ const searchSchema = z.object({
     perPage: z.coerce.number().int().positive().optional().catch(undefined),
 })
 
+const AppLayout = () => (
+    <>
+        <Outlet />
+        <SessionEnded />
+    </>
+)
+
 export const Route = createFileRoute('/_app')({
+    component: AppLayout,
     validateSearch: searchSchema,
     beforeLoad: async ({ location }) => {
         // Only the first load waits for the user. After that a navigation

@@ -1,6 +1,7 @@
 import AppliesTo from '@/features/policies/components/AppliesTo.tsx'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import {
@@ -175,11 +176,12 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
     const toggle = async (policy: FirewallPolicy, isEnabled: boolean) => {
         try {
             await toggleFirewallPolicy(policy.uuid, isEnabled)
-        } catch {
+        } catch (e) {
             toast.add({
                 title: isEnabled
                     ? t`Couldn’t resume the policy.`
                     : t`Couldn’t pause the policy.`,
+                description: getApiErrorReason(e),
                 type: 'error',
             })
         }

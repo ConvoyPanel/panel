@@ -11,6 +11,19 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { FormDescription, FormItem, FormLabel } from '@/components/ui/Form'
 import { Label } from '@/components/ui/Label'
 
+/**
+ * What a permission is no use without: the page its button is on. Ticking it
+ * ticks that one too, and holds it.
+ */
+const needs: Partial<Record<ServerPermission, ServerPermission>> = {
+    'console.configure': 'console.session',
+    'backup.create': 'backup.read',
+    'backup.restore': 'backup.read',
+    'backup.delete': 'backup.read',
+    'backup.schedule': 'backup.read',
+    'firewall.update': 'firewall.read',
+}
+
 interface Props {
     /** The form field holding the selected permission values. */
     name: string
@@ -29,14 +42,26 @@ const PermissionPicker = ({ name }: Props) => {
     const selected: ServerPermission[] = form.watch(name) ?? []
 
     const toggle = (permission: ServerPermission, checked: boolean) => {
+        const needed = checked ? needs[permission] : undefined
+
         form.setValue(
             name,
             checked
-                ? [...selected, permission]
+                ? [
+                      ...new Set([
+                          ...selected,
+                          permission,
+                          ...(needed ? [needed] : []),
+                      ]),
+                  ]
                 : selected.filter(value => value !== permission),
             { shouldDirty: true }
         )
     }
+
+    const isHeld = (permission: ServerPermission) =>
+        selected.includes(permission) &&
+        selected.some(value => needs[value] === permission)
 
     return (
         <div className={'flex flex-col gap-4'}>
@@ -63,6 +88,7 @@ const PermissionPicker = ({ name }: Props) => {
                                         onCheckedChange={checked =>
                                             toggle(permission, checked === true)
                                         }
+                                        disabled={isHeld(permission)}
                                         readOnly={form.formState.isSubmitting}
                                     />
                                     <div

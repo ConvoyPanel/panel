@@ -141,13 +141,16 @@ class Deployment extends Model
     {
         $this->end(DeploymentStatus::COMPLETED, ServerLifecycle::READY);
 
-        // An install's last step started the guest, or left it off. Without this a list says
+        // The last step started the guest, or an install left it off. Without this a list says
         // "Unknown", or what the old guest was, until the node is polled again.
-        if (in_array($this->type, [DeploymentType::INSTALL, DeploymentType::REINSTALL], true)) {
-            app(GuestStateCache::class)->observe(
-                $this->server,
-                $this->should_start_on_completion && ! $this->server->isSuspended() ? PowerState::RUNNING : PowerState::STOPPED,
-            );
+        $state = match (true) {
+            $this->should_start_on_completion && ! $this->server->isSuspended() => PowerState::RUNNING,
+            in_array($this->type, [DeploymentType::INSTALL, DeploymentType::REINSTALL], true) => PowerState::STOPPED,
+            default => null,
+        };
+
+        if ($state !== null) {
+            app(GuestStateCache::class)->observe($this->server, $state);
         }
     }
 

@@ -99,15 +99,12 @@ const columns: ColumnDef<Server>[] = [
         cell: ({ row }) => <ServerName server={row.original} />,
     },
     {
-        enableSorting: true,
-        header: ({ column }) => (
-            <DataTableColumnHeader column={column} title={t`Hostname`} />
-        ),
-        accessorKey: 'hostname',
+        header: () => <Trans>Address</Trans>,
+        accessorKey: 'address',
         meta: { skeletonWidth: '7rem' },
         cell: ({ row }) => (
-            <span className='text-muted-foreground'>
-                <LongText>{row.original.hostname}</LongText>
+            <span className='text-muted-foreground tabular-nums'>
+                {row.original.address}
             </span>
         ),
     },
@@ -146,6 +143,7 @@ const columns: ColumnDef<Server>[] = [
 const Dashboard = () => {
     const { t } = useLingui()
     const { data: user } = useUser()
+    const isAdmin = (user?.adminPermissions?.length ?? 0) > 0
     const { queryParams, tableProps } = useDataTable()
     const search = queryParams.filters?.['*']
     const { data, isPlaceholderData, isError, refetch } = useQuery(
@@ -161,21 +159,33 @@ const Dashboard = () => {
     )
 
     // No servers at all: the empty state is the page, with no title over it
-    // (Empty board). A client cannot create one, so only an admin has a next
-    // action.
+    // (Empty board). A client cannot create one, but can get ready for it. An
+    // admin can go and create one.
     if (data && data.pagination.total === 0 && !tableProps.query) {
         return (
             <SimpleEmptyState
                 page
                 illustration={'server'}
                 title={t`No servers`}
+                description={
+                    isAdmin
+                        ? undefined
+                        : t`Your provider creates your servers. An SSH key you add now can be used when you install one.`
+                }
                 action={
-                    (user?.adminPermissions?.length ?? 0) > 0 && (
+                    isAdmin ? (
                         <Link
                             to='/admin'
                             className={buttonVariants({ variant: 'outline' })}
                         >
                             <Trans>Open admin console</Trans>
+                        </Link>
+                    ) : (
+                        <Link
+                            to='/account/security'
+                            className={buttonVariants({ variant: 'outline' })}
+                        >
+                            <Trans>Add an SSH key</Trans>
                         </Link>
                     )
                 }
@@ -207,9 +217,11 @@ const Dashboard = () => {
                             className='flex min-w-0 flex-col gap-1 px-4 py-3'
                         >
                             <ServerName server={server} />
-                            <span className='text-hint text-muted-foreground truncate'>
-                                <LongText>{server.hostname}</LongText>
-                            </span>
+                            {server.address && (
+                                <span className='text-hint text-muted-foreground truncate tabular-nums'>
+                                    {server.address}
+                                </span>
+                            )}
                             <span className='text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
                                 <PowerStateBadge state={server.powerState} />
                                 <ServerStatus server={server} />

@@ -1,13 +1,20 @@
+import { SSHKey } from '@/features/account/types.ts'
+import { sshKeyProblem } from '@/utils/ssh-key.ts'
+import SSHKeyController from '@/wayfinder/actions/App/Http/Controllers/Client/Account/SSHKeyController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
-import { SSHKey } from '@/features/account/types.ts'
-import { apiFetch, type DataResponse } from '@/lib/api'
-import SSHKeyController from '@/wayfinder/actions/App/Http/Controllers/Client/Account/SSHKeyController'
+import { type DataResponse, apiFetch } from '@/lib/api'
 
 export const sshKeyCreateSchema = z.object({
     name: z.string().min(1).max(40),
-    publicKey: z.string().min(1),
+    publicKey: z
+        .string()
+        .min(1)
+        .superRefine((value, context) => {
+            const message = value && sshKeyProblem(value)
+            if (message) context.addIssue({ code: 'custom', message })
+        }),
 })
 
 export type SSHKeyCreateInput = z.infer<typeof sshKeyCreateSchema>

@@ -113,11 +113,9 @@ const Sharing = () => {
         {
             key: 'permissions',
             header: t`Can do`,
-            cell: subuser => (
-                <span className={'text-muted-foreground text-sm'}>
-                    {summarize(subuser)}
-                </span>
-            ),
+            // One line: the person's column takes the rest of the width.
+            className: 'text-muted-foreground text-sm whitespace-nowrap',
+            cell: summarize,
         },
         {
             key: 'actions',

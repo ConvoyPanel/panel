@@ -1,7 +1,7 @@
 import { cn } from '@/utils'
 import { evaluatePassword } from '@/utils/password.ts'
 import { Trans } from '@lingui/react/macro'
-import { IconCheck, IconX } from '@tabler/icons-react'
+import { IconCheck, IconPointFilled, IconX } from '@tabler/icons-react'
 import { useMemo } from 'react'
 
 interface Props {
@@ -11,18 +11,25 @@ interface Props {
 const Indicator = ({
     criterion,
     isFulfilled,
+    isEmpty,
 }: {
     criterion: string
     isFulfilled: boolean
+    isEmpty: boolean
 }) => {
-    const Icon = isFulfilled ? IconCheck : IconX
+    // An empty box hasn't failed anything yet, so its rules are only listed.
+    const Icon = isEmpty ? IconPointFilled : isFulfilled ? IconCheck : IconX
 
     return (
         <div className={'flex items-center'}>
             <Icon
                 className={cn(
                     'mr-2 size-4 shrink-0',
-                    isFulfilled ? 'text-success-text' : 'text-danger-text'
+                    isEmpty
+                        ? 'text-faint'
+                        : isFulfilled
+                          ? 'text-success-text'
+                          : 'text-danger-text'
                 )}
             />
             <span>{criterion}</span>
@@ -41,6 +48,7 @@ const PasswordStrengthIndicator = ({ password }: Props) => {
                         <Indicator
                             criterion={label}
                             isFulfilled={isFulfilled}
+                            isEmpty={password === ''}
                         />
                     </li>
                 ))}

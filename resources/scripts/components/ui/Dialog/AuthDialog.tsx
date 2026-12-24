@@ -1,3 +1,4 @@
+import { useUser } from '@/features/auth/api.ts'
 import {
     confirmIdentity,
     identityQueries,
@@ -27,7 +28,6 @@ import {
     ResponsiveDialogBody,
     ResponsiveDialogClose,
     ResponsiveDialogContent,
-    ResponsiveDialogDescription,
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
@@ -66,6 +66,8 @@ const AuthDialog = ({ onCancel }: Props) => {
                 state.setConfirmationType,
             ])
         )
+    const { data: user } = useUser()
+    const email = user?.email ?? ''
     const { confirm: confirmWithPasskey } = usePasskeyConfirmation()
     const queryClient = useQueryClient()
     // The gate belongs open precisely while identity is unconfirmed; confirming
@@ -172,11 +174,8 @@ const AuthDialog = ({ onCancel }: Props) => {
             >
                 <ResponsiveDialogHeader className={'overflow-x-hidden'}>
                     <ResponsiveDialogTitle className={'truncate'}>
-                        <Trans>Authorization required</Trans>
+                        <Trans>Confirm it&apos;s you</Trans>
                     </ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>
-                        <Trans>Enter your credentials to continue.</Trans>
-                    </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
                 <Form {...form}>
@@ -227,9 +226,15 @@ const AuthDialog = ({ onCancel }: Props) => {
                                     value={ConfirmationType.Password}
                                     className={cn(!hasPasskey && 'mt-0')}
                                 >
+                                    {/* Named, since this often opens right
+                                        after typing a server's password. */}
                                     <InputForm
                                         name={'password'}
-                                        label={t`Password`}
+                                        label={
+                                            email
+                                                ? t`Convoy password for ${email}`
+                                                : t`Convoy password`
+                                        }
                                         type={'password'}
                                         autoComplete={'current-password'}
                                         data-slot={'identity-password'}

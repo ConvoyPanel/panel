@@ -35,6 +35,7 @@ import {
 } from '@/types/address.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Mutator } from '@/types/query.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -200,9 +201,10 @@ const BlockIndex = () => {
 
             toast.add({ title: t`Address released`, type: 'success' })
         },
-        onError: () =>
+        onError: e =>
             toast.add({
                 title: t`Couldn't update the reservation`,
+                description: getApiErrorReason(e),
                 type: 'error',
             }),
     })

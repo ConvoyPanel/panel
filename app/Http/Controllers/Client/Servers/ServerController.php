@@ -41,8 +41,8 @@ class ServerController
         $search = new FiltersServerWildcard(isStaff: false);
 
         $servers = QueryBuilder::for(Server::query()->ownedBy($request->user()))
-            // The list shows each server's OS logo, and what its node can do.
-            ->with(['node', 'imageDefinition.group'])
+            // The list shows each server's OS logo, the address it answers on, and what its node can do.
+            ->with(['node', 'imageDefinition.group', 'addresses', 'networkInterface', 'portForwards'])
             ->allowedFilters(['name', AllowedFilter::custom('*', $search)])
             ->defaultSort('id')
             ->allowedSorts([
@@ -122,13 +122,13 @@ class ServerController
 
         $this->powerCommand->handle($server, $command);
 
-        // Records the request, not the outcome: the command is dispatched asynchronously, and
-        // whether it landed is deployment/task tracking's job. See docs/audit-log-plan.md.
-        Audit::record(
+        // Records the request, not the outcome: the command is dispatched asynchronously. The
+        // entry is marked later if its task fails. See docs/audit-log-plan.md.
+        $this->powerLock->attachEntry($server, Audit::record(
             AuditEvent::SERVER_POWER_SENT,
             subject: $server,
             properties: ['command' => $command->value],
-        );
+        ));
 
         return response()->noContent();
     }

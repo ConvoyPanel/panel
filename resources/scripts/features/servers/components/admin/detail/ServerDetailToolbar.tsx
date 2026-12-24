@@ -14,6 +14,7 @@ import {
 } from '@/features/servers/state/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import {
@@ -68,15 +69,29 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
     })
 
     const onAction = async (action: PowerAction) => {
-        const confirmed = await confirm({
-            ...powerConfirmation(action, server.name),
-            action: () => power.mutateAsync(action),
-            actionError: t`Power action failed`,
-        })
+        if (action === 'start') {
+            try {
+                await power.mutateAsync(action)
+            } catch (e) {
+                toast.add({
+                    title: t`Power action failed`,
+                    description: getApiErrorReason(e),
+                    type: 'error',
+                })
 
-        if (confirmed) {
-            toast.add({ title: sentTitles[action](name), type: 'success' })
+                return
+            }
+        } else if (
+            !(await confirm({
+                ...powerConfirmation(action, server.name),
+                action: () => power.mutateAsync(action),
+                actionError: t`Power action failed`,
+            }))
+        ) {
+            return
         }
+
+        toast.add({ title: sentTitles[action](name), type: 'success' })
     }
 
     const suspended = !!server.suspendedAt

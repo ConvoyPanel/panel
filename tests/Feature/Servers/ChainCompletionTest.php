@@ -3,11 +3,13 @@
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerCommand;
+use App\Enums\Server\PowerState;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Server\CompleteDeploymentJob;
 use App\Jobs\Server\SendPowerCommandJob;
 use App\Models\Deployment;
+use App\Services\Nodes\GuestStateCache;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use Illuminate\Queue\QueueServiceProvider;
 use Illuminate\Support\Facades\Bus;
@@ -50,5 +52,7 @@ it('flips the server to ready once the chain finishes', function () {
 
     expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
         ->and($deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
-        ->and($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+        ->and($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+        // The list says so at once, not at the node's next poll.
+        ->and(app(GuestStateCache::class)->stateFor($server))->toBe(PowerState::RUNNING);
 });

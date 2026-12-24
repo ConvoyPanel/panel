@@ -57,6 +57,16 @@ it('keeps the SSH keys and nameservers of the guest it replaces', function () {
         ->toBe(['9.9.9.9', '149.112.112.112']);
 });
 
+it('hands the kept SSH keys to another try when the rebuild fails', function () {
+    rebuild($this->user, $this->server->uuid);
+
+    $this->server->deployments()->sole()->fail(ServerLifecycle::INSTALL_FAILED);
+
+    $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+        ->assertOk()
+        ->assertJsonPath('data.settings.sshKeys', [KEPT_KEY]);
+});
+
 it('clears the SSH keys when it is sent an empty list', function () {
     rebuild($this->user, $this->server->uuid, ['ssh_keys' => []]);
 

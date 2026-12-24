@@ -8,6 +8,7 @@ import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 import { oauthProviders, oauthRedirectUrl } from '@/features/auth/oauth.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     type Icon,
@@ -83,9 +84,10 @@ const OAuthConnectionsCard = () => {
                 type: 'success',
             })
         },
-        onError: () =>
+        onError: e =>
             toast.add({
                 title: t`Couldn't disconnect the account`,
+                description: getApiErrorReason(e),
                 type: 'error',
             }),
     })

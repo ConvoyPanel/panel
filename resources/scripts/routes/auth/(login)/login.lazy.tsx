@@ -19,7 +19,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { Link, createLazyFileRoute } from '@tanstack/react-router'
 import { AxiosError } from 'axios'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -47,6 +47,7 @@ const Login = () => {
         oauth_link: oauthLink,
         link_error: linkError,
         email,
+        ended,
     } = Route.useSearch()
     const navigate = Route.useNavigate()
 
@@ -73,6 +74,8 @@ const Login = () => {
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [oauthError])
+
+    const [isResetExplained, setIsResetExplained] = useState(false)
 
     const form = useForm({
         resolver: zodResolver(schema),
@@ -129,6 +132,11 @@ const Login = () => {
                         {linkErrorMessage(linkError)}
                     </CardDescription>
                 )}
+                {ended && (
+                    <CardDescription role={'status'}>
+                        <Trans>You&apos;ve been signed out.</Trans>
+                    </CardDescription>
+                )}
                 {linkingProvider && (
                     <CardDescription>
                         <Trans>
@@ -178,8 +186,12 @@ const Login = () => {
                                 label={t`Password`}
                                 type={'password'}
                                 autoComplete={'current-password'}
+                                description={
+                                    isResetExplained &&
+                                    t`Your provider can reset it for you.`
+                                }
                                 labelAction={
-                                    passwordResetsEnabled() && (
+                                    passwordResetsEnabled() ? (
                                         <Link
                                             to={'/auth/forgot-password'}
                                             className={
@@ -188,6 +200,19 @@ const Login = () => {
                                         >
                                             <Trans>Forgot password?</Trans>
                                         </Link>
+                                    ) : (
+                                        // The panel sends no reset emails.
+                                        <button
+                                            type={'button'}
+                                            className={
+                                                'text-hint text-muted-foreground hover:text-foreground cursor-pointer underline-offset-4 hover:underline'
+                                            }
+                                            onClick={() =>
+                                                setIsResetExplained(true)
+                                            }
+                                        >
+                                            <Trans>Forgot password?</Trans>
+                                        </button>
                                     )
                                 }
                             />

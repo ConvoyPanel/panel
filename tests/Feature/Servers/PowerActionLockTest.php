@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\Audit\AuditEvent;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Servers\Power\ServerPowerLockService;
 use Illuminate\Support\Facades\Cache;
@@ -228,6 +230,10 @@ it('surfaces a failed outcome with the Proxmox exit string', function () {
         ->assertJsonPath('data.lastPowerAction.command', 'shutdown')
         ->assertJsonPath('data.lastPowerAction.ok', false)
         ->assertJsonPath('data.lastPowerAction.exitStatus', "command 'qm shutdown 100' failed: got timeout");
+
+    // The entry in Activity says so too. It was written when the command was sent.
+    $entry = AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_POWER_SENT)->sole();
+    expect($entry->properties->all())->toMatchArray(['failed' => true]);
 });
 
 it('clears a reboot as soon as its task finishes and the guest has started again', function () {

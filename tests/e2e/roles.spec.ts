@@ -86,7 +86,7 @@ test.describe('as the superadmin', () => {
         await form.getByRole('button', { name: 'Save' }).click()
 
         const identity = page.getByRole('dialog', {
-            name: 'Authorization required',
+            name: "Confirm it's you",
         })
         await identity.getByRole('textbox', { name: 'Password' }).fill(PASSWORD)
         await identity.getByRole('button', { name: 'Confirm' }).click()

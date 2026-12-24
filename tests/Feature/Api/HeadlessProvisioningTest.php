@@ -463,6 +463,26 @@ describe('node and storage limits', function () {
             ))
             ->assertCreated();
     });
+
+    it('leaves the storage backups go to for last', function () {
+        $node = Node::factory()->create(['tags' => ['fra']]);
+        // A network share: plenty of room, which is what used to win.
+        $share = Storage::factory()->create(['size' => 9000 * 1024 ** 3, 'pve_content' => 'images,backup']);
+        $local = Storage::factory()->create(['size' => 100 * 1024 ** 3, 'pve_content' => 'images']);
+        $node->storages()->attach([$share->id, $local->id]);
+        NetworkInterface::factory()->for($node)->create();
+
+        $place = fn () => $this->withToken($this->token)
+            ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
+            ->assertCreated();
+
+        $place();
+        expect(Server::query()->latest('id')->value('storage_id'))->toBe($local->id);
+
+        $local->update(['is_placement_target' => false]);
+        $place();
+        expect(Server::query()->latest('id')->value('storage_id'))->toBe($share->id);
+    });
 });
 
 it('installs ssh keys with the build and lets them stand in for a password', function () {

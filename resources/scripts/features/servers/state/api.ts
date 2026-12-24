@@ -1,11 +1,12 @@
+import { settlePowerAction } from '@/features/servers/power-state.ts'
+import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
 import {
     queryOptions,
     useMutation,
     useQueryClient,
 } from '@tanstack/react-query'
 
-import { apiFetch, type DataResponse } from '@/lib/api'
-import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
+import { type DataResponse, apiFetch } from '@/lib/api'
 
 export type ServerStateData = App.Data.Server.Proxmox.ServerStateData
 
@@ -14,7 +15,8 @@ export type PowerAction = 'start' | 'shutdown' | 'kill' | 'restart'
 // The admin ServerController is also exposed on the Application (token) API, so
 // Wayfinder emits a URI-keyed dictionary rather than a callable — the panel
 // uses the /api/admin route.
-const getStateRoute = ServerController.getState['/api/admin/servers/{server}/state']
+const getStateRoute =
+    ServerController.getState['/api/admin/servers/{server}/state']
 const sendPowerCommandRoute =
     ServerController.sendPowerCommand['/api/admin/servers/{server}/power']
 
@@ -25,11 +27,13 @@ export const serverStateQueries = {
         queryOptions({
             queryKey: serverStateQueries.all(uuid),
             queryFn: async () =>
-                (
-                    await apiFetch<DataResponse<ServerStateData>>(
-                        getStateRoute(uuid)
-                    )
-                ).data,
+                settlePowerAction(
+                    (
+                        await apiFetch<DataResponse<ServerStateData>>(
+                            getStateRoute(uuid)
+                        )
+                    ).data
+                ),
         }),
 }
 

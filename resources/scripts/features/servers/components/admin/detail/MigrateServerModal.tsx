@@ -9,8 +9,10 @@ import {
     useMigrationPlan,
     useMigrationPreview,
 } from '@/features/servers/admin/migration.ts'
+import { describeMigrationBlock } from '@/features/servers/flag-copy.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -50,6 +52,11 @@ import {
 } from '@/components/ui/ResponsiveDialog'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/Tooltip'
 
 interface Props {
     server: Server
@@ -194,6 +201,9 @@ const MigrateServerModal = ({ server }: Props) => {
         server.lifecycle === ServerLifecycle.RestoringBackup ||
         server.lifecycle === ServerLifecycle.Migrating ||
         server.lifecycle === ServerLifecycle.Deleting
+    const blockedReason = server.isNodeUnreachable
+        ? t`The server's node can't be reached, so nothing can be moved off it.`
+        : describeMigrationBlock(server.flagReason)
     const [acknowledged, setAcknowledged] = useState(false)
     const acknowledgeId = useId()
 
@@ -201,6 +211,7 @@ const MigrateServerModal = ({ server }: Props) => {
         data: plan,
         isPending,
         isError,
+        error,
     } = useMigrationPlan(open ? server.uuid : null)
 
     const candidate = plan?.candidates.find(row => candidateKey(row) === picked)
@@ -273,6 +284,29 @@ const MigrateServerModal = ({ server }: Props) => {
         }
     })
 
+    if (blockedReason && !open) {
+        return (
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    {/* aria-disabled rather than disabled: a disabled button
+                        gets no pointer events, so the reason would never show. */}
+                    <Button
+                        variant={'outline'}
+                        aria-disabled
+                        className={
+                            'aria-disabled:bg-tray aria-disabled:text-placeholder aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed aria-disabled:shadow-[inset_0_0_0_1px_var(--hairline)]'
+                        }
+                        onClick={event => event.preventDefault()}
+                    >
+                        <IconArrowRight className={'size-4'} />
+                        <Trans>Migrate</Trans>
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>{blockedReason}</TooltipContent>
+            </Tooltip>
+        )
+    }
+
     return (
         <ResponsiveDialog
             open={open}
@@ -309,11 +343,10 @@ const MigrateServerModal = ({ server }: Props) => {
                         <Alert variant={'destructive'}>
                             <IconExclamationCircle className={'size-4'} />
                             <AlertDescription>
-                                <Trans>
-                                    Proxmox could not be asked where this server
-                                    can go. Check the node is reachable and try
-                                    again.
-                                </Trans>
+                                {getApiErrorMessage(
+                                    error,
+                                    t`Couldn't ask Proxmox where this server can go. Check that its node is reachable, then try again.`
+                                )}
                             </AlertDescription>
                         </Alert>
                     )}
@@ -342,7 +375,9 @@ const MigrateServerModal = ({ server }: Props) => {
 
                     {plan && plan.candidates.length > 0 && (
                         <RadioGroup
-                            className={'gap-2'}
+                            // The cards' outline is outside their box, and the
+                            // drawer cuts off what is above its first one.
+                            className={'gap-2 pt-px'}
                             value={picked ?? ''}
                             onValueChange={value => setPicked(String(value))}
                         >

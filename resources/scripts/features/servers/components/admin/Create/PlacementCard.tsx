@@ -170,7 +170,18 @@ const PlacementCard = () => {
                                                     {isLoading
                                                         ? t`Finding a node`
                                                         : data && wantedTags
-                                                          ? t`No node tagged ${wantedTags} has room`
+                                                          ? nodes.some(item =>
+                                                                nodeTags.every(
+                                                                    (
+                                                                        tag: string
+                                                                    ) =>
+                                                                        item.tags.includes(
+                                                                            tag
+                                                                        )
+                                                                )
+                                                            )
+                                                              ? t`No node tagged ${wantedTags} has room`
+                                                              : t`No node is tagged ${wantedTags}`
                                                           : t`Select a node`}
                                                 </span>
                                             )}

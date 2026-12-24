@@ -115,13 +115,9 @@ const PasswordChangeDialog = () => {
                                     autoComplete={'new-password'}
                                     type={'password'}
                                 />
-                                {/* Only once there is something to grade, as
-                                    on the invite and reset screens. */}
-                                {password !== '' && (
-                                    <PasswordStrengthIndicator
-                                        password={password}
-                                    />
-                                )}
+                                <PasswordStrengthIndicator
+                                    password={password}
+                                />
                                 <InputForm
                                     label={t`Confirm new password`}
                                     name={'passwordConfirmation'}

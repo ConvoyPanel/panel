@@ -104,3 +104,14 @@ export const describeServerFlag = (
     reason: ServerFlagReason,
     properties: FlagProperties
 ): string => SERVER_FLAG_COPY[reason](properties)
+
+/**
+ * Why a flagged server can't be migrated, or null when its flag doesn't stop
+ * that. Matches what the API refuses.
+ */
+export const describeMigrationBlock = (
+    reason: ServerFlagReason | null
+): string | null =>
+    reason !== null && reason !== 'migration_source_unconfirmed'
+        ? t`Resolve the flag on this server first.`
+        : null

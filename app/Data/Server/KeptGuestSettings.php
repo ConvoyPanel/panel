@@ -13,4 +13,10 @@ final readonly class KeptGuestSettings
         public ?string $sshKeys = null,
         public array $nameservers = [],
     ) {}
+
+    /** @return list<string> */
+    public function sshKeyLines(): array
+    {
+        return array_values(array_filter(array_map(trim(...), explode("\n", (string) $this->sshKeys)), filled(...)));
+    }
 }

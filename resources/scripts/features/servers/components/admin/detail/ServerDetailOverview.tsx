@@ -6,7 +6,7 @@ import DeploymentProgressCard, {
 } from '@/features/servers/components/admin/detail/DeploymentProgressCard.tsx'
 import GuestMissingNotice from '@/features/servers/components/admin/detail/GuestMissingNotice.tsx'
 import ServerDetailToolbar from '@/features/servers/components/admin/detail/ServerDetailToolbar.tsx'
-import ServerFlagAlert from '@/features/servers/components/admin/detail/ServerFlagAlert.tsx'
+import ServerFlagNotice from '@/features/servers/components/admin/detail/ServerFlagNotice.tsx'
 import AddressesCard from '@/features/servers/components/client/Overview/AddressesCard.tsx'
 import ServerHeading from '@/features/servers/components/client/Overview/ServerHeading.tsx'
 import SpecificationsCard, {
@@ -52,7 +52,7 @@ type Tone = 'neutral' | 'info' | 'danger'
 const lifecycles: Partial<Record<ServerLifecycle, [MessageDescriptor, Tone]>> =
     {
         [ServerLifecycle.DeferredOsSelection]: [
-            msg`Awaiting OS selection`,
+            msg`Waiting for an OS`,
             'neutral',
         ],
         [ServerLifecycle.Installing]: [msg`Installing`, 'info'],
@@ -177,7 +177,11 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                 />
             )}
 
-            {server?.isGuestMissing && <GuestMissingNotice server={server} />}
+            {server?.isGuestMissing ? (
+                <GuestMissingNotice server={server} />
+            ) : (
+                server && <ServerFlagNotice server={server} />
+            )}
             {server && <DeploymentFailureNotice server={server} />}
             {server?.lifecycle === ServerLifecycle.DeferredOsSelection && (
                 <AwaitingOSNotice server={server} />
@@ -202,17 +206,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                     'grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] gap-5'
                 }
             >
-                <SpecificationsCard
-                    rows={server && specifications(server)}
-                    notice={
-                        server?.flagReason &&
-                        !server.isGuestMissing && (
-                            <CardContent>
-                                <ServerFlagAlert server={server} />
-                            </CardContent>
-                        )
-                    }
-                />
+                <SpecificationsCard rows={server && specifications(server)} />
                 <Card>
                     <CardHeader>
                         <CardTitle>

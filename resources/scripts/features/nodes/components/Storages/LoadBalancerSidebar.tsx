@@ -7,6 +7,7 @@ import {
 import { NodeStorage } from '@/features/nodes/types.ts'
 import useDragAccessibility from '@/hooks/use-drag-accessibility.ts'
 import { Route as StorageRoute } from '@/routes/_app/admin/nodes.$nodeId/storages.tsx'
+import { getApiErrorReason } from '@/utils/http.ts'
 import {
     DndContext,
     DragEndEvent,
@@ -147,6 +148,7 @@ const LoadBalancerSidebar = () => {
                 toast.add({
                     id: toastId,
                     title: t`Couldn’t save the backup order.`,
+                    description: getApiErrorReason(error),
                     type: 'error',
                 })
             }

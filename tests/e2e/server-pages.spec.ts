@@ -1,0 +1,480 @@
+import { expect, test } from '@playwright/test'
+
+import {
+    customerServer,
+    mockState,
+    patchServer,
+} from './support/customer-server'
+import { storageState } from './support/users'
+
+test.use({ storageState: storageState('user') })
+
+const GIB = 1024 ** 3
+
+test('a stopped server starts without a question, and says so', async ({
+    page,
+}) => {
+    let command: string | undefined
+    let isUp = false
+    await mockState(page, () =>
+        command
+            ? {
+                  // As a node answers right after: the task is done, and the
+                  // reading is from before it.
+                  powerState: isUp ? 'running' : 'stopped',
+                  lastPowerAction: {
+                      command: 'start',
+                      requestedAt: new Date().toISOString(),
+                      ok: true,
+                      exitStatus: 'OK',
+                  },
+              }
+            : { powerState: 'stopped', uptime: 0 }
+    )
+    await page.route('**/api/client/servers/*/power', route => {
+        command = route.request().postDataJSON().command
+
+        return route.fulfill({ status: 204 })
+    })
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}`)
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
+
+    await expect.poll(() => command).toBe('start')
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    // Not back to Stopped while the node's reading catches up.
+    const starting = page.getByRole('button', { name: 'Starting' })
+    await expect(starting).toBeVisible()
+    await page.waitForTimeout(3_000)
+    await expect(starting).toBeVisible()
+    isUp = true
+    await expect(page.getByText('Running', { exact: true })).toBeVisible()
+})
+
+test('a nearly full disk is red on Overview', async ({ page }) => {
+    await mockState(page, () => ({}))
+    await page.route('**/api/client/servers/*/resources', route =>
+        route.fulfill({
+            json: {
+                data: { used_bytes: 7.3 * GIB, total_bytes: 7.4 * GIB },
+            },
+        })
+    )
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}`)
+
+    const used = page.getByText('7.3', { exact: true })
+    await expect(used).toHaveClass(/text-destructive/)
+})
+
+test('a wrong nameserver is named under its field', async ({ page }) => {
+    let sent = false
+    await page.route('**/api/client/servers/*/settings/network', route => {
+        if (route.request().method() !== 'GET') sent = true
+
+        return route.fulfill({ json: { data: { nameservers: ['9.9.9.9'] } } })
+    })
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}/networking`)
+
+    const field = page.getByRole('textbox', { name: 'Nameserver 1' })
+    await field.fill('1.1.1')
+    const card = page.locator('[data-slot=card]').filter({ has: field }).last()
+    await card.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText("1.1.1 isn't an IP address.")).toBeVisible()
+    expect(sent).toBe(false)
+
+    await field.fill('1.1.1.1')
+    await expect(page.getByText("isn't an IP address.")).toHaveCount(0)
+    await card.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(() => sent).toBe(true)
+})
+
+test('a port forward the firewall blocks says so before it is added', async ({
+    page,
+}) => {
+    await page.route('**/api/client/servers/*/port-forwards', route =>
+        route.fulfill({
+            json: {
+                data: {
+                    unavailableReason: null,
+                    rangeStart: 20000,
+                    rangeEnd: 20999,
+                    limit: null,
+                    publicAddress: '192.0.2.1',
+                    privateAddress: '10.0.0.2',
+                    forwards: [],
+                },
+            },
+        })
+    )
+    await page.route('**/api/client/servers/*/firewall/options', route =>
+        route.fulfill({
+            json: {
+                data: {
+                    isEnabled: true,
+                    hasIpFilter: true,
+                    inboundPolicy: 'DROP',
+                    outboundPolicy: 'ACCEPT',
+                    inboundLogLevel: 'nolog',
+                    outboundLogLevel: 'nolog',
+                    digest: null,
+                    isEnforced: true,
+                },
+            },
+        })
+    )
+    await page.route('**/api/client/servers/*/firewall/rules', route =>
+        route.fulfill({
+            json: {
+                data: [
+                    {
+                        position: 0,
+                        direction: 'in',
+                        action: 'ACCEPT',
+                        isEnabled: true,
+                        macro: null,
+                        protocol: 'tcp',
+                        sourceAddress: null,
+                        destinationAddress: null,
+                        sourcePort: null,
+                        destinationPort: '80:85,22',
+                        icmpType: null,
+                        interface: null,
+                        logLevel: null,
+                        comment: null,
+                        digest: null,
+                    },
+                ],
+            },
+        })
+    )
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}/networking`)
+    await page
+        .locator('[data-slot=card]')
+        .filter({ hasText: 'Port forwards' })
+        .getByRole('button', { name: 'Add' })
+        .click()
+
+    const dialog = page.getByRole('dialog', { name: 'Add port forward' })
+    const warning = dialog.getByText("The server's firewall blocks")
+    await dialog.getByLabel('Server port').fill('3389')
+    await expect(warning).toContainText('TCP 3389')
+    await dialog.getByLabel('Server port').fill('22')
+    await expect(warning).toHaveCount(0)
+})
+
+test.describe('backups', () => {
+    const backup = {
+        id: 1,
+        uuid: '5f4b1c52-7f0e-4c0b-9d0e-000000000001',
+        serverId: 1,
+        storageId: 1,
+        name: 'Before the upgrade',
+        description: null,
+        isLocked: false,
+        trigger: 'manual',
+        errorCode: null,
+        errorMessage: null,
+        fileName: 'backup/vzdump-qemu-100.vma.zst',
+        size: GIB,
+        progress: null,
+        completedAt: '2026-12-20T10:05:00Z',
+        createdAt: '2026-12-20T10:00:00Z',
+    }
+
+    test.beforeEach(({ page }) =>
+        page.route(/\/api\/client\/servers\/[\w-]+\/backups(\?|$)/, route =>
+            route.fulfill({
+                json: {
+                    items: [backup],
+                    pagination: {
+                        total: 1,
+                        count: 1,
+                        perPage: 20,
+                        currentPage: 1,
+                        totalPages: 1,
+                    },
+                    backupCount: 1,
+                    backupSize: GIB,
+                },
+            })
+        )
+    )
+
+    test('restoring a running server shuts it down first', async ({ page }) => {
+        const sent: string[] = []
+        let isOff = false
+        await mockState(page, () => ({
+            powerState: isOff ? 'stopped' : 'running',
+        }))
+        await page.route('**/api/client/servers/*/power', route => {
+            sent.push(route.request().postDataJSON().command)
+            setTimeout(() => (isOff = true), 1_000)
+
+            return route.fulfill({ status: 204 })
+        })
+        await page.route('**/backups/*/restore', route => {
+            sent.push(isOff ? 'restore' : 'restore while it runs')
+
+            return route.fulfill({ status: 204 })
+        })
+
+        const server = await customerServer(page)
+        await page.goto(`/servers/${server.uuidShort}/backups`)
+        await page
+            .getByRole('row', { name: /Before the upgrade/ })
+            .getByRole('button')
+            .last()
+            .click()
+        await page.getByRole('menuitem', { name: 'Restore' }).click()
+
+        const question = page.getByRole('alertdialog')
+        await expect(question).toContainText('password and SSH keys')
+        await question
+            .getByRole('button', { name: 'Shut down and restore' })
+            .click()
+
+        await expect.poll(() => sent).toEqual(['shutdown', 'restore'])
+    })
+
+    test('a limit lowered to 0 is explained', async ({ page }) => {
+        await patchServer(page, () => ({ backupCountLimit: 0 }))
+        await mockState(page, () => ({}))
+
+        const server = await customerServer(page)
+        await page.goto(`/servers/${server.uuidShort}/backups`)
+
+        await expect(
+            page.getByText("This server's backup limit is 0")
+        ).toBeVisible()
+        await expect(page.getByText('1 of 0')).toHaveCount(0)
+    })
+
+    test('a new backup has a name already', async ({ page }) => {
+        await patchServer(page, () => ({
+            backupCountLimit: 5,
+            hasBackupStorage: true,
+        }))
+        await mockState(page, () => ({}))
+
+        const server = await customerServer(page)
+        await page.goto(`/servers/${server.uuidShort}/backups`)
+        await page.getByRole('button', { name: 'Create backup' }).click()
+
+        await expect(
+            page.getByRole('dialog').getByRole('textbox', { name: 'Name' })
+        ).toHaveValue(/^Backup .*\d/)
+    })
+})
+
+test('a permission brings the page it needs', async ({ page }) => {
+    await mockState(page, () => ({}))
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}/sharing`)
+    await page.getByRole('button', { name: 'Share server' }).first().click()
+
+    const dialog = page.getByRole('dialog', { name: 'Share server' })
+    const list = dialog.getByRole('checkbox', { name: 'List backups' })
+    await dialog.getByRole('checkbox', { name: 'Take backups' }).click()
+    await expect(list).toBeChecked()
+    await expect(list).toBeDisabled()
+
+    // Free again once nothing needs it.
+    await dialog.getByRole('checkbox', { name: 'Take backups' }).click()
+    await expect(list).toBeEnabled()
+})
+
+test('an install has one progress, and an older one is not taken for it', async ({
+    page,
+}) => {
+    let isRunning = false
+    const step = (id: number, name: string, status: string, current = 0) => ({
+        id,
+        name,
+        status,
+        progressMode: current ? 'determinate' : 'indeterminate',
+        sequence: id,
+        progressCurrent: current,
+        progressTotal: current ? 100 : 0,
+        startedAt: null,
+        completedAt: null,
+        errorCode: null,
+        errorReason: null,
+        errorMessage: null,
+    })
+
+    await patchServer(page, () => ({ lifecycle: 'installing' }))
+    await page.route('**/settings/image-groups', route =>
+        route.fulfill({
+            json: {
+                data: [
+                    {
+                        uuid: 'group-1',
+                        name: 'Debian',
+                        definitions: [
+                            { uuid: 'image-1', name: 'Debian 13 (Trixie)' },
+                        ],
+                    },
+                ],
+            },
+        })
+    )
+    await page.route('**/api/client/servers/*/deployment', route =>
+        route.fulfill({
+            json: {
+                data: {
+                    id: isRunning ? 2 : 1,
+                    serverId: 1,
+                    imageDefinitionId: null,
+                    imageVersionId: null,
+                    status: isRunning ? 'running' : 'completed',
+                    type: 'reinstall',
+                    shouldStartOnCompletion: true,
+                    requestedAt: new Date().toISOString(),
+                    completedAt: isRunning ? null : new Date().toISOString(),
+                    image: { uuid: 'image-1', name: 'Debian 13 (Trixie)' },
+                    steps: isRunning
+                        ? [
+                              step(1, 'fetch-image', 'completed'),
+                              step(2, 'import', 'running', 50),
+                              step(3, 'configure', 'pending'),
+                              step(4, 'start-vm', 'pending'),
+                          ]
+                        : [step(1, 'start-vm', 'completed')],
+                },
+            },
+        })
+    )
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}`)
+    await expect(page.getByText('Installing server')).toBeVisible()
+    await page.waitForTimeout(1_000)
+    await expect(page.getByText('All steps finished')).toHaveCount(0)
+
+    isRunning = true
+    // Its group is already in the name.
+    await expect(
+        page.getByText('Installing \u2068Debian 13 (Trixie)\u2069')
+    ).toBeVisible()
+    // One step of four and half of the next, not the step's own 50%.
+    await expect(page.getByText('37%', { exact: true })).toBeVisible()
+})
+
+test('what somebody can do fits on one line', async ({ page }) => {
+    await mockState(page, () => ({}))
+    await page.route('**/api/client/servers/*/subusers', route =>
+        route.fulfill({
+            json: {
+                data: [
+                    {
+                        uuid: '5f4b1c52-7f0e-4c0b-9d0e-000000000004',
+                        name: 'Ada Lovelace',
+                        email: 'ada@e2e.test',
+                        avatarUrl: null,
+                        isPending: false,
+                        permissions: [
+                            'backup.read',
+                            'backup.create',
+                            'backup.restore',
+                        ],
+                        createdAt: '2026-12-20T10:00:00Z',
+                    },
+                ],
+            },
+        })
+    )
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}/sharing`)
+
+    const cell = page.getByRole('cell', { name: /^List backups/ })
+    await expect(cell).toContainText('and 1 more')
+    const box = (await cell.boundingBox())!
+    expect(box.width).toBeGreaterThan(200)
+    expect(box.height).toBeLessThan(70)
+})
+
+test('a panel without images says so where the first one is chosen', async ({
+    page,
+}) => {
+    await patchServer(page, () => ({ lifecycle: 'deferred_os_selection' }))
+    await page.route('**/settings/image-groups', route =>
+        route.fulfill({ json: { data: [] } })
+    )
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}`)
+
+    await expect(
+        page.getByText("There's no operating system to install.")
+    ).toBeVisible()
+    await expect(page.getByText('Version', { exact: true })).toHaveCount(0)
+})
+
+test('a first install takes the SSH keys that are ticked', async ({ page }) => {
+    const key = (id: number, name: string) => ({
+        id,
+        name,
+        publicKey: `ssh-ed25519 AAAAkey${id} ${name}`,
+        createdAt: '2026-12-20T10:00:00Z',
+    })
+    let sent: Record<string, unknown> | undefined
+    await patchServer(page, () => ({ lifecycle: 'deferred_os_selection' }))
+    await page.route('**/api/client/account/ssh-keys', route =>
+        route.fulfill({
+            json: { data: [key(1, 'laptop'), key(2, 'desktop')] },
+        })
+    )
+    await page.route('**/settings/image-groups', route =>
+        route.fulfill({
+            json: {
+                data: [
+                    {
+                        uuid: 'group-1',
+                        name: 'Debian',
+                        definitions: [
+                            {
+                                uuid: 'image-1',
+                                name: 'Debian 13 (Trixie)',
+                                ostype: 'l26',
+                                effectiveHardware: {},
+                                provisionerFields: [],
+                            },
+                        ],
+                    },
+                ],
+            },
+        })
+    )
+    await page.route('**/settings/reinstall', route => {
+        sent = route.request().postDataJSON()
+
+        return route.fulfill({ status: 204 })
+    })
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}`)
+    await page.getByText('Debian', { exact: true }).click()
+    await page.getByText('Debian 13 (Trixie)').click()
+
+    const desktop = page.getByRole('checkbox', { name: 'desktop' })
+    await expect(page.getByRole('checkbox', { name: 'laptop' })).toBeChecked()
+    await expect(desktop).toBeChecked()
+    await desktop.click()
+    await expect(desktop).not.toBeChecked()
+    // No password: a key is enough.
+    await page.getByRole('button', { name: 'Install operating system' }).click()
+
+    await expect
+        .poll(() => sent?.ssh_keys)
+        .toEqual(['ssh-ed25519 AAAAkey1 laptop'])
+    // The page reads the server again, which the test's end would cut off.
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+})

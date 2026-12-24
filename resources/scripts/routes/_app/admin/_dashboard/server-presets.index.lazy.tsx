@@ -1,3 +1,4 @@
+import { useImageCatalog } from '@/features/images/use-image-catalog.ts'
 import {
     serverPresetQueries,
     useServerPresets,
@@ -56,6 +57,15 @@ const PresetScope = ({ preset }: { preset: ServerPreset }) =>
         </span>
     )
 
+/** A preset outlives its image, and is then without an operating system. */
+const DeletedImage = ({ preset }: { preset: ServerPreset }) =>
+    useImageCatalog().isDeleted(preset.settings.imageUuid) && (
+        <span className='text-danger-text'>
+            {' · '}
+            <Trans>Image deleted</Trans>
+        </span>
+    )
+
 const PresetActions = ({ preset }: { preset: ServerPreset }) => {
     const openModal = useOpenModal(useServerPresetsModalStore)
     const navigate = useNavigate()
@@ -108,6 +118,7 @@ const columns: ColumnDef<ServerPreset>[] = [
         cell: ({ row }) => (
             <span className='text-muted-foreground whitespace-nowrap'>
                 {describePresetSettings(row.original.settings)}
+                <DeletedImage preset={row.original} />
             </span>
         ),
     },
@@ -204,6 +215,7 @@ const ServerPresetsIndex = () => {
                                 </span>
                                 <span className='text-hint text-muted-foreground truncate'>
                                     {describePresetSettings(preset.settings)}
+                                    <DeletedImage preset={preset} />
                                 </span>
                                 {preset.description && (
                                     <span className='text-hint text-muted-foreground truncate'>

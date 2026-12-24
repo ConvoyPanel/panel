@@ -54,6 +54,8 @@ const RetryInstallation = ({ server, deployment }: Props) => {
 
     const image = deployment?.image
     const settings = deployment?.settings
+    // Left out without stored settings, and then the account's are ticked.
+    const sshKeys = settings ? { sshKeys: settings.sshKeys } : undefined
     const group = groups?.find(group =>
         group.definitions?.some(definition => definition.uuid === image?.uuid)
     )
@@ -91,8 +93,9 @@ const RetryInstallation = ({ server, deployment }: Props) => {
                                               value ?? undefined,
                                           ])
                                       ),
+                                      ...sshKeys,
                                   }
-                                : undefined
+                                : sshKeys
                         }
                     />
                 ) : (

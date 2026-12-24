@@ -23,6 +23,7 @@ import { useState } from 'react'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
+import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import Actions, { actionsColumn } from '@/components/ui/Table/Actions.tsx'
 import LongText from '@/components/ui/Table/LongText.tsx'
 import { TabsContent } from '@/components/ui/Tabs'
@@ -73,6 +74,8 @@ const AttachedNodesTab = () => {
     // A NAT network's pool stays on that network alone: no attach or detach.
     const { data: group } = useAddressBlockGroup()
     const isLocked = !!group?.natNetwork
+
+    const attach = isLocked ? undefined : <AttachNodeModal mutate={mutate} />
 
     const renderActions = (networkInterface: NetworkInterface) => (
         <DropdownMenuItem
@@ -187,8 +190,14 @@ const AttachedNodesTab = () => {
                         </div>
                     )
                 }}
-                rightActions={
-                    isLocked ? undefined : <AttachNodeModal mutate={mutate} />
+                rightActions={attach}
+                emptyState={
+                    <SimpleEmptyState
+                        illustration={'node'}
+                        title={t`No nodes`}
+                        description={t`Attach the nodes whose servers can use this group's addresses.`}
+                        action={attach}
+                    />
                 }
                 {...tableProps}
             />

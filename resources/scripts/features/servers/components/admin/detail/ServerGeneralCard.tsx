@@ -13,7 +13,7 @@ import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { keepEdits, pickDirty } from '@/utils/forms.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorReason, handleFormErrors } from '@/utils/http.ts'
 import { applyListChange, listChange } from '@/utils/list.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -150,6 +150,7 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
             if (!handleFormErrors(error, form.setError)) {
                 toast.add({
                     title: t`Couldn't update the server`,
+                    description: getApiErrorReason(error),
                     type: 'error',
                 })
             }

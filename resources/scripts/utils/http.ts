@@ -229,6 +229,14 @@ export const getApiErrorMessage = (
 }
 
 /**
+ * Why the server refused, for a toast whose title says what failed, or
+ * `undefined` when it gave no reason to show. Same contract as
+ * `getApiErrorMessage`.
+ */
+export const getApiErrorReason = (error: unknown): string | undefined =>
+    getApiErrorMessage(error, '') || undefined
+
+/**
  * The server's machine-readable error code, or `null`.
  *
  * Same contract as `getApiErrorMessage` — only `HasErrorCode` exceptions emit a

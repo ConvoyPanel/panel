@@ -49,15 +49,24 @@ const Relays = () => {
     const confirmAndDelete = async (relay: Relay) => {
         const name = isolate(relay.name)
         const count = relay.nodesCount
+
+        // The panel refuses it, so there is nothing to confirm.
+        if (count > 0) {
+            toast.add({
+                title: t`Couldn't delete ${name}`,
+                description: plural(count, {
+                    one: '# node still uses it. Move the node to another relay first.',
+                    other: '# nodes still use it. Move them to another relay first.',
+                }),
+                type: 'error',
+            })
+
+            return
+        }
+
         const confirmed = await confirm({
             title: t`Delete ${name}?`,
-            description:
-                count > 0
-                    ? plural(count, {
-                          one: 'Deleting this relay stops console sessions through it for the node that uses it.',
-                          other: 'Deleting this relay stops console sessions through it for the # nodes that use it.',
-                      })
-                    : t`Deleting this relay removes it from Convoy.`,
+            description: t`Deleting this relay removes it from Convoy.`,
             confirmText: t`Delete relay`,
             confirmButton: { variant: 'destructive' },
             action: () => deleteRelay(relay.id),

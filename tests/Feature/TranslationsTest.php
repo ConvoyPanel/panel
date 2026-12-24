@@ -41,7 +41,8 @@ it('translates every message a response shows', function () {
             && str_ends_with($node->class->getLast(), 'HttpException'),
         $node instanceof Expr\StaticCall => $node->class instanceof Node\Name
             && $node->name instanceof Node\Identifier
-            && in_array($node->class->getLast().'::'.$node->name, ['ValidationException::withMessages', 'Response::deny'], true),
+            && ($node->class->getLast() === 'RefusedException'
+                || in_array($node->class->getLast().'::'.$node->name, ['ValidationException::withMessages', 'Response::deny'], true)),
         $node instanceof Expr\FuncCall => ($node->name instanceof Expr\Variable && $node->name->name === 'fail')
             || ($node->name instanceof Node\Name && in_array($node->name->getLast(), ['abort', 'abort_if', 'abort_unless'], true)),
         $node instanceof Expr\MethodCall => $node->name instanceof Node\Identifier

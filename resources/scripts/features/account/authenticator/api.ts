@@ -58,7 +58,7 @@ export const getQrCode = (): Promise<AuthenticatorQrCode> =>
  * encodes. Cached, re-entering setup painted the previous attempt's QR from the
  * cache while refetching behind it — a window in which scanning seeded the
  * authenticator with a dead secret and every code it produced was rejected.
- * AuthenticatorEnableDialog fetches both with getQrCode()/getSecretKey() into
+ * AuthenticatorSetup fetches both with getQrCode()/getSecretKey() into
  * component state instead.
  */
 export const authenticatorQueries = {

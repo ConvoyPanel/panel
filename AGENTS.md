@@ -116,6 +116,9 @@ committed file is out of date.
   messages the code matches by their wording (`ConnectionErrorCode`, `FailureCause`). Queued jobs
   and commands run in English, so what they store reads the same for everyone.
 - Never branch on a message's text in the SPA. Check the field or the `code`.
+- A refusal with a message is a `RefusedException`, such as
+  `RefusedException::conflict('relay_in_use', __('…'))`. The code names the reason in snake_case and doesn't change
+  after a release.
 - Email copy is in `emails/templates` as `t('…')`, which builds to `__()`. Rebuild with
   `npm run build` in `emails/`.
 

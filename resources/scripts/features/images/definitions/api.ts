@@ -1,5 +1,9 @@
 import { ImageDefinition } from '@/types/image.ts'
-import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
+import {
+    type QueryBuilderParams,
+    getApiErrorReason,
+    withQueryBuilderParams,
+} from '@/utils/http.ts'
 import ImageDefinitionController from '@/wayfinder/actions/App/Http/Controllers/Admin/Images/ImageDefinitionController'
 import { useLingui } from '@lingui/react/macro'
 import {
@@ -160,8 +164,12 @@ export const useDeleteImageDefinitionMutation = (imageGroupUuid: string) => {
             )
             toast.add({ title: t`Image deleted successfully`, type: 'success' })
         },
-        onError: () => {
-            toast.add({ title: t`Couldn't delete the image`, type: 'error' })
+        onError: e => {
+            toast.add({
+                title: t`Couldn't delete the image`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            })
         },
     })
 

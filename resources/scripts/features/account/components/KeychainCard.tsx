@@ -10,6 +10,7 @@ import { SSHKey } from '@/features/account/types.ts'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { IconKey } from '@tabler/icons-react'
@@ -65,8 +66,12 @@ const KeychainCard = () => {
             mutate(keys => keys?.filter(k => k.id !== key.id))
             toast.add({ title: t`SSH key removed`, type: 'success' })
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't remove the key`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't remove the key`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     // No column labels: the title says what the rows are and each value

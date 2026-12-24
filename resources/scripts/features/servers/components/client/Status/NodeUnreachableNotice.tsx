@@ -1,13 +1,25 @@
 import { Trans } from '@lingui/react/macro'
+import { Link } from '@tanstack/react-router'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
+import {
+    Alert,
+    AlertAction,
+    AlertDescription,
+    AlertTitle,
+} from '@/components/ui/Alert'
+import { Button } from '@/components/ui/Button'
+
+interface Props {
+    /** For an administrator, the node to open. */
+    nodeId?: number
+}
 
 /**
  * Above every page of a server whose node doesn't answer. The specifications,
  * addresses, backups and activity are the panel's own records and still show;
  * the rest of the page has nothing to read.
  */
-const NodeUnreachableNotice = () => (
+const NodeUnreachableNotice = ({ nodeId }: Props) => (
     <Alert variant={'warning'}>
         <AlertTitle>
             <Trans>This server's node can't be reached</Trans>
@@ -19,6 +31,18 @@ const NodeUnreachableNotice = () => (
                 node is back.
             </Trans>
         </AlertDescription>
+        {nodeId !== undefined && (
+            <AlertAction>
+                <Button variant={'outline'} size={'sm'} asChild>
+                    <Link
+                        to={'/admin/nodes/$nodeId'}
+                        params={{ nodeId: String(nodeId) }}
+                    >
+                        <Trans>Open node</Trans>
+                    </Link>
+                </Button>
+            </AlertAction>
+        )}
     </Alert>
 )
 

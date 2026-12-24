@@ -1,6 +1,5 @@
 import RecoveryCodeList from '@/features/account/components/RecoveryCodeList.tsx'
-import useClipboard from '@/hooks/use-clipboard.ts'
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Trans } from '@lingui/react/macro'
 
 import { Button } from '@/components/ui/Button'
 import {
@@ -20,7 +19,7 @@ interface Props {
 }
 
 /**
- * The one-time "save these" step, shared by both enable flows (first passkey,
+ * The "save these" step after new codes are made, shared by both enable flows (first passkey,
  * first authenticator).
  *
  * The copy is deliberately factor-agnostic. One set of codes backs every second
@@ -33,50 +32,38 @@ interface Props {
  * minted, not a read of durable state. Managing them afterwards lives in
  * RecoveryCodesMainDialog.
  */
-const RecoveryCodesRevealDialog = ({ codes, onClose }: Props) => {
-    const { t } = useLingui()
-    const { copy } = useClipboard({
-        successMessage: t`Copied recovery codes to clipboard`,
-    })
-
-    return (
-        <ResponsiveDialog
-            open={codes !== null}
-            onOpenChange={open => !open && onClose()}
-        >
-            <ResponsiveDialogContent>
-                <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>
-                        <Trans>Save these recovery codes</Trans>
-                    </ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>
-                        <Trans>
-                            Each code signs you in once if you lose your other
-                            ways of signing in. They aren't shown again.
-                        </Trans>
-                    </ResponsiveDialogDescription>
-                </ResponsiveDialogHeader>
-                <ResponsiveDialogBody>
-                    {codes && <RecoveryCodeList codes={codes} />}
-                </ResponsiveDialogBody>
-                <ResponsiveDialogFooter>
-                    <Button
-                        variant={'ghost'}
-                        onClick={() => codes && copy(codes.join('\n'))}
-                    >
-                        <Trans>Copy codes</Trans>
-                    </Button>
-                    <ResponsiveDialogClose
-                        render={
-                            <Button>
-                                <Trans>I saved them</Trans>
-                            </Button>
-                        }
-                    />
-                </ResponsiveDialogFooter>
-            </ResponsiveDialogContent>
-        </ResponsiveDialog>
-    )
-}
+const RecoveryCodesRevealDialog = ({ codes, onClose }: Props) => (
+    <ResponsiveDialog
+        open={codes !== null}
+        onOpenChange={open => !open && onClose()}
+    >
+        <ResponsiveDialogContent>
+            <ResponsiveDialogHeader>
+                <ResponsiveDialogTitle>
+                    <Trans>Save these recovery codes</Trans>
+                </ResponsiveDialogTitle>
+                <ResponsiveDialogDescription>
+                    <Trans>
+                        Each code signs you in once if you lose your other ways
+                        of signing in. You can see them again in your account's
+                        security settings.
+                    </Trans>
+                </ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+            <ResponsiveDialogBody>
+                {codes && <RecoveryCodeList codes={codes} />}
+            </ResponsiveDialogBody>
+            <ResponsiveDialogFooter>
+                <ResponsiveDialogClose
+                    render={
+                        <Button>
+                            <Trans>Done</Trans>
+                        </Button>
+                    }
+                />
+            </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+    </ResponsiveDialog>
+)
 
 export default RecoveryCodesRevealDialog

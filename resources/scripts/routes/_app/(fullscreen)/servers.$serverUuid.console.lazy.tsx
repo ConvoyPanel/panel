@@ -17,5 +17,8 @@ const ConsolePage = () => {
 
     useTitle(server?.name)
 
-    return <ConsoleView serverUuid={serverUuid} type={type} />
+    return (
+        // Another console is another connection, with nothing to keep.
+        <ConsoleView key={type} serverUuid={serverUuid} type={type} />
+    )
 }

@@ -14,7 +14,7 @@ import { currentUserQueries, useUser } from '@/features/auth/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { AuthenticatedUser } from '@/types/user.ts'
 import { cn } from '@/utils'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorReason, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
@@ -96,9 +96,10 @@ const LanguageRow = () => {
     const { mutate: save, isPending } = useMutation({
         mutationFn: updateLocale,
         onSuccess: () => window.location.reload(),
-        onError: () =>
+        onError: e =>
             toast.add({
                 title: t`Couldn't change the language`,
+                description: getApiErrorReason(e),
                 type: 'error',
             }),
     })
@@ -179,8 +180,12 @@ const ProfileCard = () => {
             setCropping(null)
             toast.add({ title: t`Picture updated`, type: 'success' })
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't upload the picture`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't upload the picture`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     const { mutateAsync: remove, isPending: removing } = useMutation({
@@ -189,8 +194,12 @@ const ProfileCard = () => {
             await mutate(() => updated)
             toast.add({ title: t`Picture removed`, type: 'success' })
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't remove the picture`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't remove the picture`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     const choose = (file?: File) => {
@@ -214,6 +223,7 @@ const ProfileCard = () => {
             if (!handleFormErrors(e, form.setError)) {
                 toast.add({
                     title: t`Couldn't save the profile`,
+                    description: getApiErrorReason(e),
                     type: 'error',
                 })
             }

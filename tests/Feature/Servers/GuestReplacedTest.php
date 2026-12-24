@@ -47,7 +47,11 @@ function replaceGuest(array $overrides = []): void
 }
 
 it('refuses to act on another guest and flags the server', function (Closure $act) {
-    replaceGuest(['*/status/current' => Http::response(['data' => ['status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0]])]);
+    replaceGuest([
+        '*/status/current' => Http::response(['data' => ['status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0]]),
+        // A backup that could be restored, since that is looked at first.
+        '*/vzdump/extractconfig*' => Http::response(['data' => "boot: order=scsi0\nscsi0: local-lvm:vm-100-disk-0,size=1G\n"]),
+    ]);
 
     $act->call($this)->assertConflict()->assertJsonPath('code', 'guest_not_recognized');
 

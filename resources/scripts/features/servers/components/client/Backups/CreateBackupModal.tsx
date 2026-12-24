@@ -12,6 +12,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
+import { format } from 'date-fns'
 import { type ReactElement, useState } from 'react'
 import { useForm } from 'react-hook-form'
 
@@ -145,7 +146,17 @@ const CreateBackupModal = ({
     return (
         <ResponsiveDialog
             open={open}
-            onOpenChange={setOpen}
+            onOpenChange={next => {
+                // A name to keep or replace, so that one press makes a backup.
+                if (next && !form.formState.isDirty) {
+                    const createdAt = format(new Date(), 'PP p')
+                    form.reset({
+                        ...createBackupDefaults,
+                        name: t`Backup ${createdAt}`.slice(0, 40),
+                    })
+                }
+                setOpen(next)
+            }}
             onOpenChangeComplete={onOpenChangeComplete}
         >
             <ResponsiveDialogTrigger

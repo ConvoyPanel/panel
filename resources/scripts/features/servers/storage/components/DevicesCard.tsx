@@ -1,3 +1,4 @@
+import { useServer } from '@/features/servers/detail/api.ts'
 import {
     type ServerStorage,
     hasBootableDevice,
@@ -98,6 +99,9 @@ const DevicesCard = ({ uuid }: Props) => {
     const dragAccessibility = useDragAccessibility()
     const queryClient = useQueryClient()
     const { data, isLoading, isError, error, refetch } = useStorage(uuid)
+    // Reinstalling opens this page too, without the right to change the order.
+    const { data: server } = useServer(uuid)
+    const canEdit = server?.permissions.includes('settings.boot-order') ?? false
 
     const [draft, setDraft] = useState<Draft | null>(null)
     const [dragging, setDragging] = useState<{
@@ -405,7 +409,9 @@ const DevicesCard = ({ uuid }: Props) => {
                                                             ? null
                                                             : position + 1
                                                     }
-                                                    isMutating={isPending}
+                                                    isMutating={
+                                                        isPending || !canEdit
+                                                    }
                                                     onToggleBoot={boots =>
                                                         onToggleBoot(
                                                             device.interface,
@@ -474,34 +480,36 @@ const DevicesCard = ({ uuid }: Props) => {
                 )}
             </CardContent>
 
-            {/* Always mounted, so touching a switch cannot resize the card
-                underneath the pointer that touched it. At rest it says how
-                the order is used and changed, since the rows don't. */}
-            <CardFooter>
-                <span>
-                    {isDirty
-                        ? t`Takes effect the next time this server powers on.`
-                        : t`Boots from the switched-on devices, top first. Drag to change the order.`}
-                </span>
-                <div className={'flex items-center gap-2'}>
-                    <Button
-                        variant={'outline'}
-                        size={'sm'}
-                        disabled={!isDirty || isPending}
-                        onClick={() => setDraft(null)}
-                    >
-                        <Trans>Reset</Trans>
-                    </Button>
-                    <Button
-                        size={'sm'}
-                        disabled={!isDirty}
-                        loading={isPending}
-                        onClick={() => save()}
-                    >
-                        <Trans>Save changes</Trans>
-                    </Button>
-                </div>
-            </CardFooter>
+            {canEdit && (
+                // Always mounted, so touching a switch cannot resize the card
+                // underneath the pointer that touched it. At rest it says how
+                // the order is used and changed, since the rows don't.
+                <CardFooter>
+                    <span>
+                        {isDirty
+                            ? t`Takes effect the next time this server powers on.`
+                            : t`Boots from the switched-on devices, top first. Drag to change the order.`}
+                    </span>
+                    <div className={'flex items-center gap-2'}>
+                        <Button
+                            variant={'outline'}
+                            size={'sm'}
+                            disabled={!isDirty || isPending}
+                            onClick={() => setDraft(null)}
+                        >
+                            <Trans>Reset</Trans>
+                        </Button>
+                        <Button
+                            size={'sm'}
+                            disabled={!isDirty}
+                            loading={isPending}
+                            onClick={() => save()}
+                        >
+                            <Trans>Save changes</Trans>
+                        </Button>
+                    </div>
+                </CardFooter>
+            )}
         </Card>
     )
 }

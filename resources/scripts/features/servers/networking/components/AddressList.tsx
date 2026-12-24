@@ -162,24 +162,14 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
             : []),
     ]
 
-    // "Shared" includes sharing the absence of a value: one null MAC across
-    // every row is still one fact, and saying so once beats a column of dashes.
+    // One nobody recorded is left out. Most addresses have no MAC of their own,
+    // which says nothing about the server's network card.
     const shared = [
-        gateways.length === 1 && {
-            label: t`Gateway`,
-            value: sharedGateway,
-            missing: t`No gateway reported`,
-        },
-        macs.length === 1 && {
-            label: t`MAC address`,
-            value: sharedMac,
-            missing: t`No MAC address reported`,
-        },
-    ].filter(Boolean) as {
-        label: string
-        value: string | null
-        missing: string
-    }[]
+        { label: t`Gateway`, value: sharedGateway },
+        { label: t`MAC address`, value: sharedMac },
+    ].filter(
+        (fact): fact is { label: string; value: string } => fact.value !== null
+    )
 
     return (
         <CardTable
@@ -200,25 +190,21 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
             footer={
                 shared.length > 0 ? (
                     <dl className={'flex flex-wrap items-center gap-x-6'}>
-                        {shared.map(fact =>
-                            fact.value ? (
-                                <div
-                                    key={fact.label}
-                                    className={'flex items-center gap-1.5'}
-                                >
-                                    <dt>{fact.label}</dt>
-                                    <dd>
-                                        <CopyValue
-                                            label={fact.label}
-                                            value={fact.value}
-                                            className={'text-foreground'}
-                                        />
-                                    </dd>
-                                </div>
-                            ) : (
-                                <p key={fact.label}>{fact.missing}</p>
-                            )
-                        )}
+                        {shared.map(fact => (
+                            <div
+                                key={fact.label}
+                                className={'flex items-center gap-1.5'}
+                            >
+                                <dt>{fact.label}</dt>
+                                <dd>
+                                    <CopyValue
+                                        label={fact.label}
+                                        value={fact.value}
+                                        className={'text-foreground'}
+                                    />
+                                </dd>
+                            </div>
+                        ))}
                     </dl>
                 ) : undefined
             }

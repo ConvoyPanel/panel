@@ -20,8 +20,6 @@ export interface Specification {
 interface Props {
     /** Undefined while the server loads. */
     rows: Specification[] | undefined
-    /** An inline notice about these facts, above the rows. */
-    notice?: ReactNode
 }
 
 /**
@@ -29,14 +27,13 @@ interface Props {
  * what the panel knows is listed; a fact it does not have is left out rather
  * than shown as a dash.
  */
-const SpecificationsCard = ({ rows, notice }: Props) => (
+const SpecificationsCard = ({ rows }: Props) => (
     <Card>
         <CardHeader>
             <CardTitle>
                 <Trans>Specifications</Trans>
             </CardTitle>
         </CardHeader>
-        {notice}
         <CardContent variant={'rows'} as={'dl'}>
             {rows === undefined
                 ? [0, 1, 2, 3, 4, 5, 6].map(index => (

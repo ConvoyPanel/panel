@@ -19,6 +19,7 @@ export const rawDataToServer = (data: any): Server => ({
     match: data.match ?? null,
     vmid: data.vmid,
     hostname: data.hostname,
+    address: data.address ?? null,
     name: data.name,
     description: data.description,
     lifecycle: data.lifecycle,

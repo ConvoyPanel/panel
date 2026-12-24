@@ -4,10 +4,18 @@ import {
     restoreBackup,
     setBackupLock,
 } from '@/features/servers/backups/api.ts'
-import { serverQueries, useServer } from '@/features/servers/detail/api.ts'
+import {
+    sendPowerCommand,
+    serverQueries,
+    useServer,
+} from '@/features/servers/detail/api.ts'
 import type { Backup } from '@/features/servers/types.ts'
 import { isolate } from '@/utils/bidi.ts'
-import { getApiErrorCode, getApiErrorMessage } from '@/utils/http.ts'
+import {
+    getApiErrorCode,
+    getApiErrorMessage,
+    getApiErrorReason,
+} from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
@@ -23,6 +31,30 @@ const isFinished = (backup: Backup) =>
     backup.errorCode === null && backup.completedAt !== null
 
 const isRestorable = (backup: Backup) => isFinished(backup) && !backup.isMissing
+
+/** How long a shutdown gets before the restore is given up. */
+const SHUTDOWN_LIMIT_MS = 5 * 60_000
+
+/** Shuts the server down and waits until it is off. False when it stays up. */
+const shutDown = async (serverUuid: string): Promise<boolean> => {
+    await sendPowerCommand(serverUuid, 'shutdown')
+
+    const deadline = Date.now() + SHUTDOWN_LIMIT_MS
+    while (Date.now() < deadline) {
+        const state = await queryClient
+            .fetchQuery({ ...serverQueries.state(serverUuid), staleTime: 0 })
+            .catch(() => undefined)
+
+        if (state && !state.pendingPowerAction) {
+            if (state.powerState === 'stopped') return true
+            if (state.lastPowerAction?.ok === false) return false
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 2_000))
+    }
+
+    return false
+}
 
 /**
  * Restore and Delete for a row of the Backups tab, each behind its own
@@ -73,6 +105,7 @@ const useBackupActions = () => {
     if (!server) return undefined
 
     const canRestore = server.permissions.includes('backup.restore')
+    const canShutDown = server.permissions.includes('power.stop')
     const canDelete = server.permissions.includes('backup.delete')
 
     if (!canRestore && !canDelete) return undefined
@@ -109,13 +142,17 @@ const useBackupActions = () => {
                       confirmButton: { variant: 'destructive' },
                       ...restore,
                   }
-                : stopped
+                : stopped || canShutDown
                   ? {
                         title: t`Restore ${serverName} from ${backupName}?`,
-                        description: t`Restoring replaces everything on the server's disks with this backup from ${createdAt}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
-                        confirmText: t`Restore`,
+                        description: t`Everything on the server's disks is replaced with this backup from ${createdAt}. Anything saved since then is lost, and the server's password and SSH keys go back to what they were then. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
+                        confirmText: stopped
+                            ? t`Restore`
+                            : t`Shut down and restore`,
                         confirmButton: { variant: 'destructive' },
-                        ...restore,
+                        // Shutting down first can take minutes, so that
+                        // happens after the dialog.
+                        ...(stopped && restore),
                     }
                   : {
                         title: t`Shut down ${serverName} first`,
@@ -131,6 +168,39 @@ const useBackupActions = () => {
         )
 
         if (!confirmed) return
+
+        if (!isGone && !stopped) {
+            const id = `restore:${serverUuid}`
+            toast.add({
+                id,
+                title: t`Shutting down ${serverName} to restore it…`,
+                type: 'loading',
+            })
+            const isOff = await shutDown(serverUuid).catch(() => false)
+            toast.close(id)
+
+            if (!isOff) {
+                toast.add({
+                    title: t`${serverName} didn't shut down`,
+                    description: t`Nothing was restored. Shut it down or stop it, then restore again.`,
+                    type: 'error',
+                })
+
+                return
+            }
+
+            try {
+                await restore.action()
+            } catch (e) {
+                toast.add({
+                    title: restore.actionError,
+                    description: getApiErrorReason(e),
+                    type: 'error',
+                })
+
+                return
+            }
+        }
 
         toast.add({ title: t`Restoring from ${backupName}`, type: 'success' })
         // The server is now restoring, which the layout shows in place of its

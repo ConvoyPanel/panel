@@ -11,6 +11,7 @@ use App\Enums\Activity\TaskStatus;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
+use App\Models\AuditLog;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use Illuminate\Support\Facades\Cache;
@@ -112,6 +113,18 @@ class ServerPowerLockService
         );
     }
 
+    /** Record the activity entry of the sent command, which is marked if its task fails. */
+    public function attachEntry(Server $server, ?AuditLog $entry): void
+    {
+        $record = Cache::get($this->key($server));
+
+        if (! $record || ! $entry) {
+            return;
+        }
+
+        Cache::put($this->key($server), [...$record, 'entry' => $entry->id], self::TTL_SECONDS);
+    }
+
     public function pending(Server $server): ?PendingPowerActionData
     {
         $record = Cache::get($this->key($server));
@@ -170,7 +183,7 @@ class ServerPowerLockService
 
         // Finished (succeeded or failed): record the outcome for the UI to pick
         // up, then release so the controls unlock on the next poll.
-        $this->recordResult($server, $pending, $task);
+        $this->recordResult($server, $pending, $task, $record['entry'] ?? null);
         $this->release($server);
 
         return null;
@@ -236,20 +249,27 @@ class ServerPowerLockService
      * "OK"/"WARNINGS" on success and Proxmox's raw error string on failure; a
      * task that reports no exit status at all is treated as a plain success.
      */
-    private function recordResult(Server $server, PendingPowerActionData $pending, TaskData $task): void
+    private function recordResult(Server $server, PendingPowerActionData $pending, TaskData $task, ?int $entryId): void
     {
         $exit = $task->exitStatus;
 
         $exitStatus = $exit instanceof TaskExitStatus ? $exit->value : $exit;
+        $ok = $this->succeeded($task);
 
         $result = new PowerActionResultData(
             command: $pending->command,
             requestedAt: $pending->requestedAt,
-            ok: $this->succeeded($task),
+            ok: $ok,
             exitStatus: $exitStatus,
         );
 
         Cache::put($this->resultKey($server), $result->toArray(), self::RESULT_TTL_SECONDS);
+
+        // The entry was written when the command was sent. Without this, one that
+        // failed reads the same in Activity as one that worked.
+        if (! $ok && $entryId !== null && $entry = AuditLog::query()->find($entryId)) {
+            $entry->update(['properties' => $entry->properties->put('failed', true)]);
+        }
     }
 
     private function succeeded(TaskData $task): bool

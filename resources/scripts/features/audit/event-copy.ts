@@ -13,6 +13,7 @@ import { isolate } from '@/utils/bidi.ts'
 import { listSeparator } from '@/utils/list.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
+import byteSize from 'byte-size'
 
 type AuditEvent = App.Enums.Audit.AuditEvent
 
@@ -85,8 +86,31 @@ const changedFields = (properties: AuditProperties): string | null => {
     return t`${list} and ${last}`
 }
 
-const powerDetail = (properties: AuditProperties): string | null =>
-    valueLabel('command', properties.command)
+const powerDetail = (properties: AuditProperties): string | null => {
+    const command = valueLabel('command', properties.command)
+
+    return command && properties.failed === true
+        ? t`${command}, failed`
+        : command
+}
+
+/** A size stored in bytes, "2 GiB". */
+const size = (properties: AuditProperties, key: string): string | null => {
+    const value = properties[key]
+
+    return typeof value === 'number'
+        ? byteSize(value, { units: 'iec' }).toString()
+        : null
+}
+
+/** A recorded list of names, isolated like any other text. */
+const names = (properties: AuditProperties, key: string): string | null => {
+    const value = properties[key]
+
+    return Array.isArray(value) && value.length > 0
+        ? value.map(name => isolate(String(name))).join(listSeparator())
+        : null
+}
 
 const sessionCount = ({ count }: AuditProperties): string | null =>
     typeof count === 'number'
@@ -194,7 +218,7 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'server.renamed': { sentence: msg`${actor} renamed the server` },
     'server.console.session-created': {
         sentence: msg`${actor} opened a console session`,
-        detail: p => pick(p, 'type'),
+        detail: p => valueLabel('console', p.type),
     },
     'server.console.display-enabled': {
         sentence: msg`${actor} enabled the display console`,
@@ -238,11 +262,11 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'server.firewall.options-updated': {
         sentence: msg`${actor} changed the firewall policy`,
         detail: p => {
-            const inbound = pick(p, 'inbound_policy')
-            const outbound = pick(p, 'outbound_policy')
+            const inbound = valueLabel('firewall', p.inbound_policy)
+            const outbound = valueLabel('firewall', p.outbound_policy)
 
             return inbound && outbound
-                ? t`in ${inbound}, out ${outbound}`
+                ? t`inbound ${inbound}, outbound ${outbound}`
                 : null
         },
     },
@@ -308,11 +332,11 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     },
     'server.settings.boot-order-updated': {
         sentence: msg`${actor} changed the boot order`,
-        detail: () => null,
+        detail: p => names(p, 'order'),
     },
     'server.settings.network-updated': {
         sentence: msg`${actor} changed the network settings`,
-        detail: () => null,
+        detail: p => names(p, 'nameservers'),
     },
     'server.media.mounted': { sentence: msg`${actor} mounted an ISO` },
     'server.media.unmounted': { sentence: msg`${actor} unmounted an ISO` },
@@ -378,7 +402,7 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     },
     'admin.server.disk-created': {
         sentence: msg`${actor} added a disk`,
-        detail: p => pick(p, 'size'),
+        detail: p => size(p, 'size'),
     },
     'admin.server.hardware-updated': {
         sentence: msg`${actor} changed the hardware settings`,
@@ -396,8 +420,8 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'admin.server.disk-updated': {
         sentence: msg`${actor} resized a disk`,
         detail: p => {
-            const from = pick(p, 'from')
-            const to = pick(p, 'to')
+            const from = size(p, 'from')
+            const to = size(p, 'to')
 
             return from && to ? `${from} → ${to}` : null
         },

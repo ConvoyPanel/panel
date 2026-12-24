@@ -4,6 +4,7 @@ import { Node } from '@/types/node.ts'
 import { cn } from '@/utils'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
 import {
     ReactNode,
     useCallback,
@@ -162,7 +163,18 @@ export const NodeList = ({
             <CommandList className={'max-h-[244px]'}>
                 {!isLoading && (
                     <CommandEmpty>
-                        <Trans>No nodes found</Trans>
+                        {nodes.length > 0 ? (
+                            <Trans>No nodes found</Trans>
+                        ) : (
+                            <Link
+                                to={'/admin/nodes/create'}
+                                className={
+                                    'text-foreground underline underline-offset-4'
+                                }
+                            >
+                                <Trans>Add a node</Trans>
+                            </Link>
+                        )}
                     </CommandEmpty>
                 )}
                 {before}
@@ -233,8 +245,8 @@ export const NodeList = ({
 }
 
 /**
- * Point the form at another node. The storage, bridge, VLAN and extra disks
- * were chosen on the old one, so they go with it.
+ * Point the form at another node. The storage, bridge, VLAN, extra disks and
+ * addresses were chosen on the old one, so they go with it.
  */
 export const useChangeNode = () => {
     const { setValue, getValues, clearErrors } = useFormContext()
@@ -257,6 +269,7 @@ export const useChangeNode = () => {
                     storageId: '',
                 }))
             )
+            setValue('addresses', [])
             clearErrors(['nodeId', 'storageId', 'networkInterfaceId'])
         },
         [setValue, getValues, clearErrors]

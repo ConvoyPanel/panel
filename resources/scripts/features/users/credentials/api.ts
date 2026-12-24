@@ -1,6 +1,9 @@
 import type { ApiKey } from '@/features/account/api-keys/api.ts'
 import type { OAuthConnection } from '@/features/account/oauth/api.ts'
-import { type Session, deviceLabel } from '@/features/account/sessions/api.ts'
+import {
+    type Session,
+    describeDevice,
+} from '@/features/account/sessions/api.ts'
 import { rawDataToPasskey } from '@/features/account/transforms.ts'
 import type { Passkey, SSHKey } from '@/features/account/types.ts'
 import UserCredentialController from '@/wayfinder/actions/App/Http/Controllers/Admin/UserCredentialController'
@@ -122,13 +125,18 @@ export const getUserSessions = async (userId: number): Promise<Session[]> => {
         DataResponse<App.Data.User.SessionRecordData[]>
     >(routes.sessions(userId))
 
-    return data.map(session => ({
-        id: session.id,
-        ipAddress: session.ipAddress,
-        device: deviceLabel(session.userAgent),
-        lastActiveAt: new Date(session.lastActiveAt),
-        isCurrent: false,
-    }))
+    return data.map(session => {
+        const { label, kind } = describeDevice(session.userAgent)
+
+        return {
+            id: session.id,
+            ipAddress: session.ipAddress,
+            device: label,
+            deviceKind: kind,
+            lastActiveAt: new Date(session.lastActiveAt),
+            isCurrent: false,
+        }
+    })
 }
 
 export const revokeUserSession = async (userId: number, id: number) => {

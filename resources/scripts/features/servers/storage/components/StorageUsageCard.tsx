@@ -1,3 +1,4 @@
+import { NEARLY_FULL } from '@/features/servers/components/client/Overview/usage.ts'
 import { useServer, useServerResources } from '@/features/servers/detail/api.ts'
 import { formatBytes } from '@/features/servers/storage/api.ts'
 import { NODE_UNREACHABLE, getApiErrorCode } from '@/utils/http.ts'
@@ -93,7 +94,7 @@ const StorageUsageCard = ({ uuid }: Props) => {
                             <LinearProgressBar
                                 value={percent}
                                 indicatorClassName={
-                                    percent >= 90
+                                    percent >= NEARLY_FULL * 100
                                         ? 'bg-danger'
                                         : 'bg-chart-disk'
                                 }

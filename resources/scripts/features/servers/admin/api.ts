@@ -94,12 +94,12 @@ const unlimitedOrNonNegative = filledNumber(
 )
 
 /**
- * A size in MiB, stored in bytes. Not always whole MiB: the API takes any
- * number of bytes. Bytes / MiB is exact in floating point, so a value shown
- * this way goes back as the same number of bytes.
+ * Gibibytes in the forms, converted to bytes at submit; -1 is "no
+ * limit" (the limit's switch is off). Not an integer: half a GiB is a size.
  */
-const unlimitedOrNonNegativeMib = filledNumber(
-    z.number({ error: required }).min(-1, { error: () => t`Must be 0 or more` })
+const gibOrUnlimited = filledNumber(z.number({ error: required })).refine(
+    value => value === -1 || value >= 0,
+    { error: () => t`Must be 0 or more` }
 )
 
 export const serverBuildSchema = refineOveragePenalty(
@@ -108,22 +108,17 @@ export const serverBuildSchema = refineOveragePenalty(
             .number()
             .int()
             .min(1, { error: () => t`A server needs at least 1 vCPU.` }),
-        // The API wants 128 MiB when the memory changes, and leaves an older
-        // server with less alone.
-        memory: z.coerce
-            .number()
-            .int()
-            .min(16, {
-                error: () => t`A server needs at least 128 MiB of memory.`,
-            }),
-        disk: z.coerce
-            .number()
-            .int()
-            .min(1, { error: () => t`A server needs at least 1 GiB of disk.` }),
+        // GiB, as in the create form. The API wants 128 MiB when the memory
+        // changes, and leaves an older server with less alone.
+        memory: z.coerce.number().min(16 / 1024, {
+            error: () => t`A server needs at least 128 MiB of memory.`,
+        }),
+        disk: z.coerce.number().positive({
+            error: () => t`A server needs at least 1 GiB of disk.`,
+        }),
         backupCountLimit: unlimitedOrNonNegative,
-        backupSizeLimit: unlimitedOrNonNegativeMib,
-        bandwidthLimit: unlimitedOrNonNegativeMib,
-        // Not whole MiB: usage is counted in bytes.
+        backupSizeLimit: gibOrUnlimited,
+        bandwidthLimit: gibOrUnlimited,
         bandwidthUsage: z.coerce.number().min(0),
         bandwidthResetDay: z.coerce
             .number()
@@ -166,15 +161,6 @@ export const serverGeneralSchema = z.object({
         .max(191, { error: () => t`Must be at most 191 characters` }),
     tags: tagsSchema,
 })
-
-/**
- * Gibibytes in the create form, converted to bytes at submit; -1 is "no
- * limit" (the limit's switch is off). Not an integer: half a GiB is a size.
- */
-const gibOrUnlimited = filledNumber(z.number({ error: required })).refine(
-    value => value === -1 || value >= 0,
-    { error: () => t`Must be 0 or more` }
-)
 
 /** Owner and names, shared by the create form and the import wizard. */
 export const serverIdentityFields = {
@@ -780,9 +766,12 @@ export type ServerBuildUpdate = Partial<
     overagePenalty?: ReturnType<typeof overagePenaltyPayload>
 }
 
-/** MiB as bytes, passing through "not sent" and -1, "no limit". */
-const mibToBytes = (mib: number | undefined) =>
-    mib === undefined || mib === -1 ? mib : Math.round(mib * MEBIBYTE)
+/**
+ * GiB as bytes, through whole MiB like the create form, passing through "not
+ * sent" and -1, "no limit".
+ */
+const gibToBytes = (gib: number | undefined) =>
+    gib === undefined || gib === -1 ? gib : Math.round(gib * 1024) * MEBIBYTE
 
 export const updateServerBuild = async (
     serverId: number,
@@ -794,12 +783,12 @@ export const updateServerBuild = async (
             body: {
                 // JSON drops what is undefined, so only edits are sent.
                 cpu: payload.cpu,
-                memory: mibToBytes(payload.memory),
-                disk: mibToBytes(payload.disk),
+                memory: gibToBytes(payload.memory),
+                disk: gibToBytes(payload.disk),
                 backup_count_limit: payload.backupCountLimit,
-                backup_size_limit: mibToBytes(payload.backupSizeLimit),
-                bandwidth_limit: mibToBytes(payload.bandwidthLimit),
-                bandwidth_usage: mibToBytes(payload.bandwidthUsage),
+                backup_size_limit: gibToBytes(payload.backupSizeLimit),
+                bandwidth_limit: gibToBytes(payload.bandwidthLimit),
+                bandwidth_usage: gibToBytes(payload.bandwidthUsage),
                 bandwidth_reset_day: payload.bandwidthResetDay,
                 network_interface_id: payload.network?.networkInterfaceId,
                 vlan_tag: payload.network?.vlanTag,

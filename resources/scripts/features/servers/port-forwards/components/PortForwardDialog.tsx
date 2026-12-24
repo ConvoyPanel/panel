@@ -1,4 +1,10 @@
 import {
+    isPortBlocked,
+    useFirewallOptions,
+    useFirewallPolicies,
+    useFirewallRules,
+} from '@/features/servers/firewall/api.ts'
+import {
     PortForward,
     PortForwardSettings,
     createPortForward,
@@ -13,9 +19,10 @@ import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useFormContext, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
+import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { FieldGroup } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
@@ -38,6 +45,47 @@ const emptyValues = {
     publicPort: '' as number | string | null,
     privatePort: '' as number | string,
     description: '',
+}
+
+/** Forwarding a port doesn't open it: the server's own firewall still applies. */
+const FirewallWarning = ({ uuid }: { uuid: string }) => {
+    const { control } = useFormContext<typeof emptyValues>()
+    const [protocol, privatePort] = useWatch({
+        control,
+        name: ['protocol', 'privatePort'],
+    }) as [keyof typeof protocolLabels, number | string]
+    const { data: options } = useFirewallOptions(uuid)
+    const { data: rules } = useFirewallRules(uuid)
+    const { data: policies } = useFirewallPolicies(uuid)
+    const port = Number(privatePort)
+
+    if (!options || !rules || !policies || !port) return null
+
+    // A policy's rules come before the client's own.
+    const ordered = [
+        ...policies
+            .filter(policy => policy.isOn)
+            .flatMap(policy => policy.rules),
+        ...rules,
+    ]
+    const blocked = (protocol === 'both' ? ['tcp', 'udp'] : [protocol]).filter(
+        name => isPortBlocked(options, ordered, name, port)
+    )
+
+    if (blocked.length === 0) return null
+
+    const traffic = `${blocked.map(name => name.toUpperCase()).join('/')} ${port}`
+
+    return (
+        <Alert variant={'warning'}>
+            <AlertDescription>
+                <Trans>
+                    The server's firewall blocks {traffic}. Add a rule on the
+                    Firewall page to let it in.
+                </Trans>
+            </AlertDescription>
+        </Alert>
+    )
 }
 
 interface Props {
@@ -184,6 +232,7 @@ const PortForwardDialog = ({
                                     label={t`Description`}
                                     autoComplete={'off'}
                                 />
+                                <FirewallWarning uuid={uuid} />
                             </FieldGroup>
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>

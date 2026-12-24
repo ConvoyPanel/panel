@@ -68,7 +68,7 @@ return [
         'numeric' => 'The :attribute must be greater than or equal to :value.',
         'string' => 'The :attribute must be greater than or equal to :value characters.',
     ],
-    'hostname' => 'The :attribute must be a valid hostname.',
+    'hostname' => 'The :attribute can only have letters, digits, hyphens and dots.',
     'image' => 'The :attribute must be an image.',
     'in' => 'The selected :attribute is invalid.',
     'in_array' => 'The :attribute field does not exist in :other.',

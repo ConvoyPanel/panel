@@ -16,6 +16,7 @@ import useDataTable from '@/hooks/use-data-table.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
@@ -123,8 +124,12 @@ const TokensIndex = () => {
             )
             toast.add({ title: t`API token revoked`, type: 'success' })
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't revoke the token`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't revoke the token`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     const renderActions = (token: ApiKey) => (

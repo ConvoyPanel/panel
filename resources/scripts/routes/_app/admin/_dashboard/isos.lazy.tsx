@@ -9,6 +9,7 @@ import CreateISOModal from '@/features/isos/components/CreateISOModal'
 import EditISOModal from '@/features/isos/components/EditISOModal'
 import useUrlSort, { sortToken } from '@/hooks/use-url-sort.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQueryClient } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
@@ -71,8 +72,12 @@ function IsoLibrary() {
         try {
             await updateISO(iso.uuid, { name: iso.name, isAdminOnly })
             await refresh()
-        } catch {
-            toast.add({ title: t`Couldn’t update the ISO.`, type: 'error' })
+        } catch (e) {
+            toast.add({
+                title: t`Couldn’t update the ISO.`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            })
         }
     }
 

@@ -1,4 +1,6 @@
 import RecoveryCodesRevealDialog from '@/features/account/components/RecoveryCodesRevealDialog.tsx'
+import { currentUserQueries, logout } from '@/features/auth/api.ts'
+import { identityQueries } from '@/features/auth/identity/api.ts'
 import {
     acceptInvite,
     acceptInviteWithPasskey,
@@ -9,14 +11,18 @@ import {
     isOpenAtIpAddress,
     isPasskeyDismissal,
 } from '@/features/auth/passkeys.ts'
-import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
+import {
+    getApiErrorMessage,
+    getApiErrorReason,
+    handleFormErrors,
+} from '@/utils/http.ts'
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from '@/utils/password.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser'
 import { IconKey, IconMailOff } from '@tabler/icons-react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -58,6 +64,13 @@ const AcceptInvite = () => {
     const { token } = Route.useParams()
     const navigate = useNavigate()
     const { data: invite, isError } = useQuery(inviteQuery(token))
+    // Whoever was signed in when the link was opened. Accepting signs the new
+    // account in, which isn't this.
+    const { data: signedInUser } = useQuery({
+        ...currentUserQueries.detail(),
+        enabled: false,
+    })
+    const [hasSignedOut, setHasSignedOut] = useState(false)
 
     const form = useForm<z.infer<typeof schema>>({
         resolver: zodResolver(schema),
@@ -143,13 +156,31 @@ const AcceptInvite = () => {
                     action={
                         <Button
                             variant={'outline'}
-                            onClick={() => navigate({ to: '/auth/login' })}
+                            onClick={() =>
+                                navigate({
+                                    to: signedInUser ? '/' : '/auth/login',
+                                })
+                            }
                         >
-                            <Trans>Back to sign in</Trans>
+                            {signedInUser ? (
+                                <Trans>Go to your servers</Trans>
+                            ) : (
+                                <Trans>Back to sign in</Trans>
+                            )}
                         </Button>
                     }
                 />
             </CardContent>
+        )
+    }
+
+    if (signedInUser && !hasSignedOut) {
+        return (
+            <SignedInNotice
+                email={signedInUser.email}
+                invited={invite.email}
+                onSignedOut={() => setHasSignedOut(true)}
+            />
         )
     }
 
@@ -187,14 +218,7 @@ const AcceptInvite = () => {
                                 autoComplete={'new-password'}
                                 autoFocus
                             />
-                            {/* Only once there is something to grade: a column of
-                                red crosses under an empty box reads as a failure
-                                rather than as guidance. */}
-                            {password !== '' && (
-                                <PasswordStrengthIndicator
-                                    password={password}
-                                />
-                            )}
+                            <PasswordStrengthIndicator password={password} />
                         </FieldGroup>
                         {/* Same layout as the sign-in page: the primary full
                             width in the card, the passkey option in the tray. */}
@@ -221,6 +245,64 @@ const AcceptInvite = () => {
                 codes={recoveryCodes}
                 onClose={async () => navigate({ to: await landingPath() })}
             />
+        </>
+    )
+}
+
+/** An invitation opened by somebody who is signed in, often as someone else. */
+const SignedInNotice = ({
+    email,
+    invited,
+    onSignedOut,
+}: {
+    email: string
+    invited: string
+    onSignedOut: () => void
+}) => {
+    const navigate = useNavigate()
+    const queryClient = useQueryClient()
+    const { mutate: signOut, isPending } = useMutation({
+        mutationFn: logout,
+        onSuccess: () => {
+            queryClient.removeQueries({ queryKey: identityQueries.all() })
+            queryClient.removeQueries({ queryKey: currentUserQueries.all() })
+            onSignedOut()
+        },
+        onError: e =>
+            toast.add({
+                title: t`Couldn't sign out`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
+    })
+
+    return (
+        <>
+            <CardHeader>
+                <CardTitle as={'h1'}>
+                    <Trans>This invitation is for someone else</Trans>
+                </CardTitle>
+            </CardHeader>
+            <CardContent className={'flex flex-col gap-5'}>
+                <p>
+                    <Trans>
+                        You&apos;re signed in as {email}. The invitation is for{' '}
+                        {invited}. Sign out to accept it.
+                    </Trans>
+                </p>
+                <Button
+                    className={'w-full'}
+                    loading={isPending}
+                    onClick={() => signOut()}
+                >
+                    <Trans>Sign out and continue</Trans>
+                </Button>
+            </CardContent>
+            <CardFooter>
+                <Button variant={'ghost'} onClick={() => navigate({ to: '/' })}>
+                    <Trans>Stay signed in</Trans>
+                </Button>
+            </CardFooter>
         </>
     )
 }

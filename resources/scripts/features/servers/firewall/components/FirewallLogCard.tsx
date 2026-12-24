@@ -70,7 +70,7 @@ const LogRow = ({ entry }: { entry: FirewallLogEntry }) => {
     return (
         <li
             className={
-                'flex items-center gap-3 border-b px-4 py-1.5 font-mono text-xs last:border-b-0'
+                'flex flex-wrap items-center gap-x-3 border-b px-4 py-1.5 font-mono text-xs last:border-b-0 sm:flex-nowrap'
             }
             title={entry.raw}
         >
@@ -94,7 +94,13 @@ const LogRow = ({ entry }: { entry: FirewallLogEntry }) => {
                 ) : null}
             </span>
 
-            <span className={'min-w-0 flex-1 truncate'}>
+            {/* On a phone the addresses get a line of their own: they are what
+                the log is read for, and half of one says nothing. */}
+            <span
+                className={
+                    'order-last min-w-0 basis-full break-all sm:order-none sm:flex-1 sm:basis-0 sm:truncate'
+                }
+            >
                 {entry.sourceAddress ?? '?'}
                 <span className={'text-muted-foreground px-1.5'}>→</span>
                 {entry.destinationAddress ?? '?'}

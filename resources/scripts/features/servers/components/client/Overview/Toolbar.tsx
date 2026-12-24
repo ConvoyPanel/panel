@@ -18,6 +18,7 @@ import {
 } from '@/features/servers/detail/api.ts'
 import { usePowerActionToast } from '@/features/servers/detail/use-power-action-toast.ts'
 import { cn } from '@/utils'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconDots,
@@ -39,6 +40,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu'
 import { PageToolbar } from '@/components/ui/PageToolbar'
+import { toast } from '@/components/ui/Toast'
 
 const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
     start: 'power.start',
@@ -49,7 +51,7 @@ const permissions: Record<PowerAction, App.Enums.Server.ServerPermission> = {
 
 /**
  * The overview's actions, on the row under the heading: Open console (the
- * page's one primary), Restart and Shut down (Start once it has stopped), and
+ * page's one primary, until the server is off and Start is), Restart and Shut down, and
  * a ⋯ menu with Rename, the other ways into the console and Force off. On a phone Restart
  * and Shut down are in the ⋯ menu too, so the row fits. Anything the account
  * may not do on this server is left out rather than disabled.
@@ -75,15 +77,26 @@ const Toolbar = () => {
         if (!server) return
 
         setSending(action)
-        await confirm({
-            ...powerConfirmation(action, server.name),
-            action: () => sendPowerCommand(server.uuid, action),
-            actionError: t`Power action failed`,
-        })
+        if (action === 'start') {
+            await sendPowerCommand(server.uuid, action).catch(e =>
+                toast.add({
+                    title: t`Power action failed`,
+                    description: getApiErrorReason(e),
+                    type: 'error',
+                })
+            )
+        } else {
+            await confirm({
+                ...powerConfirmation(action, server.name),
+                action: () => sendPowerCommand(server.uuid, action),
+                actionError: t`Power action failed`,
+            })
+        }
         setSending(null)
     }
 
     const powerState = isUnknown ? undefined : state?.powerState
+    const isOff = powerState === 'stopped'
     const busy = state?.pendingPowerAction?.command ?? sending ?? undefined
     const canConsole = can('console.session') && !!server
     const canKill = allowed('kill')
@@ -92,24 +105,32 @@ const Toolbar = () => {
     // Wider than a phone the menu holds only Rename, the console links and
     // Force off.
     const desktopMenu = canRename || canConsole || canKill
+    const powerButtons = (
+        <PowerButtons
+            powerState={powerState}
+            busy={busy}
+            allowed={allowed}
+            onAction={onAction}
+        />
+    )
 
     return (
         <>
             <PageToolbar
                 actions={
                     <>
+                        {isOff && powerButtons}
                         {can('console.session') && (
-                            <Button disabled={!server} onClick={launcher.open}>
+                            <Button
+                                variant={isOff ? 'outline' : undefined}
+                                disabled={!server}
+                                onClick={launcher.open}
+                            >
                                 <IconTerminal2 />
                                 <Trans>Open console</Trans>
                             </Button>
                         )}
-                        <PowerButtons
-                            powerState={powerState}
-                            busy={busy}
-                            allowed={allowed}
-                            onAction={onAction}
-                        />
+                        {!isOff && powerButtons}
                         {(desktopMenu || phonePower) && (
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>

@@ -8,7 +8,6 @@ import {
 } from '@/features/account/recovery-codes/api.ts'
 import { useIdentityConfirmed } from '@/features/auth/identity/api.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
-import useClipboard from '@/hooks/use-clipboard.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -46,9 +45,6 @@ const RecoveryCodesMainDialog = () => {
     const [open, setOpen] = useState(false)
     const { data: hasCodes } = useHasRecoveryCodes()
     const openModal = useOpenModal(useRecoveryCodesModalStore)
-    const { copy } = useClipboard({
-        successMessage: t`Copied recovery codes to clipboard`,
-    })
 
     // Two gates, both required: the endpoint is behind
     // RequireIdentityConfirmation (the server answers useIdentityConfirmed), and
@@ -128,12 +124,6 @@ const RecoveryCodesMainDialog = () => {
                             </Button>
                         }
                     />
-                    <Button
-                        disabled={!codes}
-                        onClick={() => codes && copy(codes.join('\n'))}
-                    >
-                        <Trans>Copy codes</Trans>
-                    </Button>
                 </ResponsiveDialogFooter>
 
                 {/* Nested inside the parent's content: Base UI gives these no

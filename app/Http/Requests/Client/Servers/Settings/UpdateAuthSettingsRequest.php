@@ -11,7 +11,6 @@ use App\Rules\Password;
 use App\Rules\SshPublicKey;
 use App\Rules\WindowsPassword;
 use App\Services\Servers\ServerOsResolver;
-use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
 
@@ -64,18 +63,23 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
                 }
 
                 // One newline-separated string, as cloud-init stores it, so each line is a key.
-                $lines = array_filter(
+                $lines = array_values(array_filter(
                     preg_split('/\R/', $sshKeys) ?: [],
                     fn (string $line) => trim($line) !== '',
-                );
+                ));
 
-                $keys = ValidatorFacade::make(
-                    ['ssh_keys' => $lines],
-                    ['ssh_keys.*' => [new SshPublicKey]],
-                );
+                foreach ($lines as $index => $line) {
+                    if (validator(['key' => $line], ['key' => [new SshPublicKey]])->passes()) {
+                        continue;
+                    }
 
-                if ($keys->fails()) {
-                    $validator->errors()->add('ssh_keys', __('The SSH key(s) are invalid.'));
+                    $isPrivateKey = preg_match('/PRIVATE KEY-----|PuTTY-User-Key-File/', $line) === 1;
+
+                    $validator->errors()->add('ssh_keys', $isPrivateKey
+                        ? __('That is a private key. Use the contents of the .pub file instead.')
+                        : __('Key :number isn\'t a valid SSH public key.', ['number' => $index + 1]));
+
+                    return;
                 }
             },
         ];
