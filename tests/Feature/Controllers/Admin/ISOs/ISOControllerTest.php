@@ -8,6 +8,7 @@ use App\Models\Node;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Images\ImageSourceResolver;
+use App\Support\Outbound\RedirectFollower;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -233,6 +234,23 @@ it('reads a link that answers without a size or type', function () {
         ->assertOk()
         ->assertJsonPath('data.file_name', 'os.iso')
         ->assertJsonPath('data.size', null);
+});
+
+it('has a node look at what a link ends at, unless that is private', function () {
+    Http::fake([
+        'example.invalid/latest' => Http::response(status: 302, headers: ['Location' => '/debian-13.iso']),
+        'example.invalid/inside' => Http::response(status: 302, headers: ['Location' => 'http://127.0.0.1:8006/']),
+        'example.invalid/*' => Http::response('the file'),
+        '*/query-url-metadata*' => Http::response(['data' => ['size' => 5]]),
+    ]);
+    app()->forgetInstance(RedirectFollower::class);
+    $ask = fn (string $link) => $this->actingAs($this->user)->postJson('/api/admin/isos/query-remote-file', ['link' => $link]);
+
+    $ask('https://example.invalid/latest')->assertOk()->assertJsonPath('data.file_name', 'debian-13.iso');
+    $ask('https://example.invalid/inside')->assertUnprocessable()->assertJsonValidationErrorFor('link');
+
+    Http::assertSent(fn (Request $request) => str_contains(urldecode($request->url()), 'url=https://example.invalid/debian-13.iso'));
+    expect(Http::recorded(fn (Request $request) => str_contains($request->url(), 'query-url-metadata')))->toHaveCount(1);
 });
 
 it('needs isos.manage to have a node fetch a link', function () {

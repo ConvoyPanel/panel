@@ -11,6 +11,7 @@ use App\Models\Storage;
 use App\Models\User;
 use App\Services\ISOs\PendingMounts;
 use App\Services\Servers\Power\ServerPowerLockService;
+use App\Support\Outbound\RedirectFollower;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -243,6 +244,34 @@ it('takes back a drive the server never got', function () {
     $this->deleteJson("{$this->base}/media/ide2")->assertNoContent();
 
     expect($node->writes)->toBe([['delete' => 'ide2']]);
+});
+
+it('names the node without a storage for ISOs only to staff', function () {
+    fakeDrives();
+    $this->node->storages()->update(['pve_content' => 'images']);
+    $mount = fn (User $user) => $this->actingAs($user)->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")
+        ->assertConflict()
+        ->assertJsonPath('code', 'no_iso_storage')
+        ->json('message');
+
+    expect($mount($this->owner))->toBe("The server's node has no storage for ISOs.")
+        ->and($mount(admin()))->toBe("No storage on {$this->node->name} accepts ISOs.");
+});
+
+it('has no node fetch a link that leads somewhere private', function () {
+    fakeDrives(files: []);
+    fakeDns(['mirror.internal' => ['10.0.0.5']]);
+    app()->forgetInstance(RedirectFollower::class);
+    $this->iso->update(['url' => 'http://mirror.internal/debian-13.iso']);
+    $mount = fn (User $user) => $this->actingAs($user)->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")
+        ->assertConflict()
+        ->assertJsonPath('code', 'iso_link_refused')
+        ->json('message');
+
+    expect($mount($this->owner))->toBe("This ISO can't be copied to the server's node.")
+        ->and($mount(admin()))->toStartWith("The ISO's link can't be used: mirror.internal isn't a public address.")
+        ->and(Http::recorded(fn ($request) => str_contains($request->url(), 'download-url') || str_contains($request->url(), 'mirror')))->toBeEmpty();
+    $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.state', null);
 });
 
 it('lists every mounted ISO, also one that left the library', function () {

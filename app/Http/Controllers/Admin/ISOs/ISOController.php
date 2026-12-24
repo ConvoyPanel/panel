@@ -8,6 +8,9 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Exceptions\Http\RefusedException;
+use App\Exceptions\Outbound\BadRedirectException;
+use App\Exceptions\Outbound\BlockedDestinationException;
+use App\Exceptions\Outbound\UnresolvedHostException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Node\ISOLibrary\InvalidISOLinkException;
 use App\Facades\Audit;
@@ -21,11 +24,13 @@ use App\Models\Storage;
 use App\Services\ISOs\ISOService;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
 use App\Support\Api\QueryBuilder;
+use App\Support\Outbound\RedirectFollower;
 use App\Support\PerPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The ISO library, which belongs to the panel rather than to a node.
@@ -108,7 +113,7 @@ class ISOController
      * any node capable of holding ISOs will do. The library is panel-wide, so
      * which node answered has no bearing on the record that results.
      */
-    public function queryLink(QueryRemoteFileRequest $request): JsonResponse
+    public function queryLink(QueryRemoteFileRequest $request, RedirectFollower $redirects): JsonResponse
     {
         $nodes = Node::query()
             ->whereHas('storages', function (Builder $storages) {
@@ -126,13 +131,19 @@ class ISOController
             throw RefusedException::conflict('no_iso_storage', __('No node has ISO storage, so Convoy cannot inspect that link.'));
         }
 
+        try {
+            $link = $redirects->follow($request->string('link')->toString());
+        } catch (BadRedirectException|BlockedDestinationException|UnresolvedHostException $e) {
+            throw ValidationException::withMessages(['link' => $e->getMessage()]);
+        }
+
         $refusal = null;
 
         foreach ($nodes as $node) {
             try {
                 // Spelled out because a Data object answers a POST with 201, and nothing was created.
                 return response()->json([
-                    'data' => $this->client->setNode($node)->getFileMetadata($request->string('link')->toString()),
+                    'data' => $this->client->setNode($node)->getFileMetadata($link),
                 ]);
             } catch (InvalidISOLinkException|RequestException|ConnectionException $e) {
                 $refusal ??= $e;
