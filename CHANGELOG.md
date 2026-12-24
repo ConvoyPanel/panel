@@ -574,8 +574,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   failed install or deletion had left. When no node has room for a new server, the error says what each one lacks.
   Deleting a server during its first install could leave a VM on the node. An administrator couldn't change the hostname
   of a server without an operating system. An error from Proxmox about a setting now says which one. People who may not
-  reinstall saw the install form. A backup schedule changed with only a `time` in the API answered 200 and did nothing,
-  and is refused now.
+  reinstall saw the install form. An administrator whose role can only view servers didn't see their graphs. A backup
+  schedule changed with only a `time` in the API answered 200 and did nothing, and is refused now.
 - **Smaller fixes for forms.** The first match in a picker wasn't selected when results came in after the last key, so
   Enter did nothing. Buttons were cut off on tablets and narrow phones, most of all in German. When the panel refused a
   new server, the reason was in a message that went away. A preset could be saved with a limit switched on and no number
