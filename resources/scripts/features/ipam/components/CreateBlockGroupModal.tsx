@@ -10,9 +10,7 @@ import { Mutator } from '@/types/query.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconPlus } from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -28,21 +26,21 @@ import {
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
-    ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
 
 interface Props {
     mutate: Mutator<PaginatedAddressBlockGroups>
+    open: boolean
+    onOpenChange: (open: boolean) => void
 }
 
 /**
  * The pool, its first network and the bridge that uses it. More blocks and
  * nodes, nameservers and a description are added on the pool's own page.
  */
-const CreateBlockGroupModal = ({ mutate }: Props) => {
+const CreateBlockGroupModal = ({ mutate, open, onOpenChange }: Props) => {
     const { t } = useLingui()
-    const [open, setOpen] = useState(false)
     const navigate = useNavigate()
     // Without a node there is nothing to attach the pool to yet.
     const { data: nodes } = useNodeOptions()
@@ -75,7 +73,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
                 }
             }, false)
 
-            setOpen(false)
+            onOpenChange(false)
             toast.add({ title: t`Pool added`, type: 'success' })
             await navigate({
                 to: '/admin/ipam/$addressBlockGroupId',
@@ -90,15 +88,7 @@ const CreateBlockGroupModal = ({ mutate }: Props) => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
-            <ResponsiveDialogTrigger
-                render={
-                    <Button>
-                        <IconPlus className={'size-4'} />{' '}
-                        <Trans>Add pool</Trans>
-                    </Button>
-                }
-            />
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>

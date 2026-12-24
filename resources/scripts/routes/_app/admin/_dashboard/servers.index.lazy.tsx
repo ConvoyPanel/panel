@@ -12,7 +12,7 @@ import {
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import ServerMatch from '@/features/servers/components/ServerMatch.tsx'
 import ServerStatus from '@/features/servers/components/ServerStatus.tsx'
-import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
+import useNewServer from '@/features/servers/components/admin/Create/use-new-server.tsx'
 import ServerAddresses from '@/features/servers/components/admin/ServerAddresses.tsx'
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
 import ServerBulkSuspension from '@/features/servers/components/admin/ServerBulkSuspension.tsx'
@@ -358,6 +358,7 @@ const withIds = (params: QueryBuilderParams): ServerQueryParams => {
 }
 
 const ServersIndex = () => {
+    const { newServerButton, newServerDialog } = useNewServer()
     const {
         queryParams: tableParams,
         tableProps,
@@ -448,7 +449,7 @@ const ServersIndex = () => {
                 action: (
                     <>
                         <ImportServerButton />
-                        <NewServerButton />
+                        {newServerButton}
                     </>
                 ),
             }}
@@ -456,6 +457,7 @@ const ServersIndex = () => {
                 <>
                     {dialog}
                     {suspendDialog}
+                    {newServerDialog}
                     {migrating && (
                         <MigrateServerModal
                             server={migrating}
@@ -548,7 +550,7 @@ const ServersIndex = () => {
                 rightActions={
                     <>
                         <ImportServerButton />
-                        <NewServerButton />
+                        {newServerButton}
                     </>
                 }
                 mobileRow={row => {

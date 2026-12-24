@@ -8,10 +8,13 @@ import StorageList from '@/features/nodes/components/Storages/StorageList.tsx'
 import { STORAGE_REFRESH, useStorages } from '@/features/nodes/storages/api.ts'
 import type { NodeStorage } from '@/features/nodes/types.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
+import { useState } from 'react'
 
 import { formatDayTime } from '@/lib/dates.ts'
 
+import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { CollectionErrorState } from '@/components/ui/EmptyStates'
 import ListPage from '@/components/ui/ListPage'
@@ -61,6 +64,7 @@ const StaleFiguresNotice = ({ storages }: { storages: NodeStorage[] }) => {
 }
 
 const NodeStorages = () => {
+    const [adding, setAdding] = useState(false)
     const { t } = useLingui()
     const {
         data: storages,
@@ -68,8 +72,16 @@ const NodeStorages = () => {
         refetch,
     } = useStorages(undefined, { refetchInterval: STORAGE_REFRESH })
 
+    const addButton = (
+        <Button onClick={() => setAdding(true)}>
+            <IconPlus className={'size-4'} />
+            <Trans>Add storage</Trans>
+        </Button>
+    )
+
     const dialogs = (
         <>
+            <CreateStorageModal open={adding} onOpenChange={setAdding} />
             <DeleteStorageModal />
             <EditStorageModal />
         </>
@@ -84,7 +96,7 @@ const NodeStorages = () => {
                 illustration: 'storage',
                 title: t`No storages`,
                 description: t`Add a storage on this node.`,
-                action: <CreateStorageModal />,
+                action: addButton,
             }}
             dialogs={dialogs}
         >
@@ -92,7 +104,7 @@ const NodeStorages = () => {
                 actions={
                     <>
                         <LoadBalancerSidebar />
-                        <CreateStorageModal />
+                        {addButton}
                     </>
                 }
             >

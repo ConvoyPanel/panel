@@ -432,6 +432,64 @@ test.describe('a created server', () => {
         ).toContainText(UPLOAD_IMAGE)
     })
 
+    test('keeps its login details when it is the first one on the list', async ({
+        page,
+    }) => {
+        let isCreated = false
+        await page.route(
+            url => url.pathname === '/api/admin/servers',
+            async route => {
+                if (route.request().method() === 'POST') {
+                    isCreated = true
+
+                    return route.fulfill({
+                        json: {
+                            data: {
+                                id: 1,
+                                name: 'web-1',
+                                address: '203.0.113.57',
+                            },
+                        },
+                    })
+                }
+
+                const response = await route.fetch()
+                const body = await response.json()
+
+                return route.fulfill({
+                    response,
+                    json: isCreated
+                        ? body
+                        : {
+                              ...body,
+                              items: [],
+                              pagination: { ...body.pagination, total: 0 },
+                          },
+                })
+            }
+        )
+
+        const dialog = await fillDialog(page, 'web-1')
+        await expect(page.getByText('No servers')).toBeAttached()
+        await dialog.getByRole('button', { name: 'Generate' }).click()
+        const refreshed = page.waitForResponse(
+            response =>
+                new URL(response.url()).pathname === '/api/admin/servers' &&
+                response.request().method() === 'GET' &&
+                isCreated
+        )
+        await dialog.getByRole('button', { name: 'Create server' }).click()
+
+        const created = page.getByRole('dialog', {
+            name: 'web-1 is installing',
+        })
+        await expect(created).toBeVisible()
+        await refreshed
+        await expect(page.getByText('No servers')).toHaveCount(0)
+        await expect(created).toBeVisible()
+        await expect(created).toContainText('203.0.113.57')
+    })
+
     test('needs no password with an SSH key', async ({ page }) => {
         await page.route('**/api/admin/servers', route =>
             route.request().method() !== 'POST'

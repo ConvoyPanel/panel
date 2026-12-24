@@ -18,9 +18,12 @@ import {
     PaginatedAddressBlockGroups,
 } from '@/types/address-block-group.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
+import { useState } from 'react'
 
+import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import {
@@ -42,6 +45,7 @@ const PoolRanges = ({ ranges }: { ranges: string[] }) => (
 )
 
 const IpamIndex = () => {
+    const [adding, setAdding] = useState(false)
     const { t } = useLingui()
     const { queryParams, tableProps, isUnfiltered } = useDataTable()
     const { data, isPlaceholderData, isError, refetch } =
@@ -134,6 +138,13 @@ const IpamIndex = () => {
         ),
     ]
 
+    const addButton = (
+        <Button onClick={() => setAdding(true)}>
+            <IconPlus className={'size-4'} />
+            <Trans>Add pool</Trans>
+        </Button>
+    )
+
     return (
         <ListPage
             title={<Trans>IPAM</Trans>}
@@ -147,10 +158,15 @@ const IpamIndex = () => {
                 illustration: 'network',
                 title: t`No pools`,
                 description: t`A pool holds the addresses your servers get. Add one, then its blocks.`,
-                action: <CreateBlockGroupModal mutate={mutate} />,
+                action: addButton,
             }}
             dialogs={
                 <>
+                    <CreateBlockGroupModal
+                        mutate={mutate}
+                        open={adding}
+                        onOpenChange={setAdding}
+                    />
                     <EditBlockGroupModal mutate={mutate} />
                     <DeleteBlockGroupModal mutate={mutate} />
                 </>
@@ -201,7 +217,7 @@ const IpamIndex = () => {
                         </div>
                     )
                 }}
-                rightActions={<CreateBlockGroupModal mutate={mutate} />}
+                rightActions={addButton}
                 {...tableProps}
             />
         </ListPage>

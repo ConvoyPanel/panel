@@ -11,7 +11,7 @@ import { formatBytes } from '@/features/servers/storage/api.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconCloudUpload, IconPlus } from '@tabler/icons-react'
+import { IconCloudUpload } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -30,13 +30,17 @@ import {
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
-    ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
 
 interface LinkCheck {
     url: string
     state: 'checking' | 'read' | 'page' | 'failed'
+}
+
+interface Props {
+    open: boolean
+    onOpenChange: (open: boolean) => void
 }
 
 /**
@@ -46,10 +50,9 @@ interface LinkCheck {
  * told what the ISO is and where the bytes are. The first node someone mounts
  * it on is the one that fetches it.
  */
-const CreateISOModal = () => {
+const CreateISOModal = ({ open, onOpenChange }: Props) => {
     const { t } = useLingui()
     const queryClient = useQueryClient()
-    const [open, setOpen] = useState(false)
     const [link, setLink] = useState<LinkCheck | null>(null)
     // Set while a link is read, and the last one read.
     const probed = useRef<string | null>(null)
@@ -169,7 +172,7 @@ const CreateISOModal = () => {
             await createISO(data)
             await queryClient.invalidateQueries({ queryKey: isoQueries.all() })
 
-            setOpen(false)
+            onOpenChange(false)
             toast.add({ title: t`ISO added`, type: 'success' })
         } catch (e) {
             setFormError(form, e, t`Couldn’t add the ISO.`)
@@ -177,14 +180,7 @@ const CreateISOModal = () => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
-            <ResponsiveDialogTrigger
-                render={
-                    <Button>
-                        <IconPlus className={'size-4'} /> <Trans>Add ISO</Trans>
-                    </Button>
-                }
-            />
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>

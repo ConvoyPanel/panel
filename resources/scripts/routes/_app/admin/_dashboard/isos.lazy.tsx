@@ -11,6 +11,7 @@ import useUrlSort, { sortToken } from '@/hooks/use-url-sort.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { IconPlus } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import byteSize from 'byte-size'
@@ -48,6 +49,7 @@ const formatSize = (bytes: number) => {
 
 function IsoLibrary() {
     const { t } = useLingui()
+    const [adding, setAdding] = useState(false)
     const [search, setSearch] = useState('')
     const { sorting, setSorting } = useUrlSort('sort', [
         'name',
@@ -179,6 +181,13 @@ function IsoLibrary() {
         },
     ]
 
+    const addButton = (
+        <Button onClick={() => setAdding(true)}>
+            <IconPlus className={'size-4'} />
+            <Trans>Add ISO</Trans>
+        </Button>
+    )
+
     return (
         <ListPage
             title={<Trans>ISOs</Trans>}
@@ -188,13 +197,19 @@ function IsoLibrary() {
                 illustration: 'disc',
                 title: t`No ISOs`,
                 description: t`Add an ISO to mount on servers.`,
-                action: <CreateISOModal />,
+                action: addButton,
             }}
             dialogs={
-                <EditISOModal iso={editing} onClose={() => setEditing(null)} />
+                <>
+                    <CreateISOModal open={adding} onOpenChange={setAdding} />
+                    <EditISOModal
+                        iso={editing}
+                        onClose={() => setEditing(null)}
+                    />
+                </>
             }
         >
-            <PageToolbar actions={<CreateISOModal />}>
+            <PageToolbar actions={addButton}>
                 <SearchInput
                     className={'w-full sm:w-[260px]'}
                     placeholder={t`Search ISOs`}

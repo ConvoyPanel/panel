@@ -19,6 +19,7 @@ import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
+import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
@@ -26,6 +27,7 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { useState } from 'react'
 
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import ConfirmWithAuthDialog from '@/components/ui/Dialog/ConfirmWithAuthDialog.tsx'
@@ -100,6 +102,7 @@ const BlockedBadge = ({ token }: { token: ApiKey }) => {
 }
 
 const TokensIndex = () => {
+    const [creating, setCreating] = useState(false)
     const [editingToken, setEditingToken] = useState<ApiKey | null>(null)
     const [revokingToken, setRevokingToken] = useState<ApiKey | null>(null)
     const { queryParams, tableProps } = useDataTable()
@@ -231,10 +234,20 @@ const TokensIndex = () => {
         actionsColumn<ApiKey>(({ row }) => renderActions(row.original)),
     ]
 
-    const createButton = <CreateTokenModal mutate={mutate} />
+    const createButton = (
+        <Button onClick={() => setCreating(true)}>
+            <IconPlus className={'size-4'} />
+            <Trans>Create token</Trans>
+        </Button>
+    )
 
     const dialog = (
         <>
+            <CreateTokenModal
+                mutate={mutate}
+                open={creating}
+                onOpenChange={setCreating}
+            />
             <EditTokenNetworksModal
                 token={editingToken}
                 onClose={() => setEditingToken(null)}

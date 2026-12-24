@@ -1,7 +1,7 @@
 import { ServerQueryParams, useServers } from '@/features/servers/admin/api.ts'
 import ServerImageMark from '@/features/servers/components/ServerImageMark.tsx'
 import ServerStatus from '@/features/servers/components/ServerStatus.tsx'
-import NewServerButton from '@/features/servers/components/admin/Create/NewServerButton'
+import useNewServer from '@/features/servers/components/admin/Create/use-new-server.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
 import useDataTable from '@/hooks/use-data-table.ts'
 import { Server } from '@/types/server.ts'
@@ -74,6 +74,7 @@ const columns: ColumnDef<Server>[] = [
 ]
 
 const NodeServers = () => {
+    const { newServerButton, newServerDialog } = useNewServer()
     const { nodeId } = Route.useParams()
     const { queryParams, tableProps, isUnfiltered } = useDataTable()
     const scopedQueryParams: ServerQueryParams = {
@@ -99,8 +100,9 @@ const NodeServers = () => {
                 illustration: 'server',
                 title: t`No servers`,
                 description: t`Create a server on this node.`,
-                action: <NewServerButton />,
+                action: newServerButton,
             }}
+            dialogs={newServerDialog}
         >
             <DataTable
                 paginated
@@ -112,7 +114,7 @@ const NodeServers = () => {
                 isPlaceholderData={isPlaceholderData}
                 isError={isError}
                 onRetry={refetch}
-                rightActions={<NewServerButton />}
+                rightActions={newServerButton}
                 mobileRow={row => {
                     const server = row.original
 

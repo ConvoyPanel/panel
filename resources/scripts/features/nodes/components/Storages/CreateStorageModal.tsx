@@ -12,7 +12,7 @@ import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { IconDatabase, IconPlugConnectedX, IconPlus } from '@tabler/icons-react'
+import { IconDatabase, IconPlugConnectedX } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import byteSize from 'byte-size'
 import { useId, useState } from 'react'
@@ -42,7 +42,6 @@ import {
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
-    ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { toast } from '@/components/ui/Toast'
@@ -92,6 +91,11 @@ const StorageChoice = ({ storage }: { storage: StorageProxmox }) => {
     )
 }
 
+interface Props {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+}
+
 /**
  * Registers a storage Proxmox already has.
  *
@@ -101,11 +105,10 @@ const StorageChoice = ({ storage }: { storage: StorageProxmox }) => {
  * storage, and the operator supplies only what Proxmox cannot know: what to call
  * it, and how much headroom Convoy should never allocate into.
  */
-const CreateStorageModal = () => {
+const CreateStorageModal = ({ open, onOpenChange }: Props) => {
     const { nodeId } = StorageRoute.useParams()
     const id = Number(nodeId)
     const mutate = useQueryMutator<NodeStorage[]>(storageQueries.all(id))
-    const [open, setOpen] = useState(false)
     const [picked, setPicked] = useState<string | null>(null)
 
     const { data: registered } = useStorages(id)
@@ -169,7 +172,7 @@ const CreateStorageModal = () => {
 
             await mutate(existing => existing?.concat(created), false)
 
-            setOpen(false)
+            onOpenChange(false)
             toast.add({ title: t`Storage added`, type: 'success' })
         } catch (e) {
             // The picked storage's name and size aren't fields.
@@ -180,17 +183,9 @@ const CreateStorageModal = () => {
     return (
         <ResponsiveDialog
             open={open}
-            onOpenChange={setOpen}
+            onOpenChange={onOpenChange}
             onOpenChangeComplete={open => !open && setPicked(null)}
         >
-            <ResponsiveDialogTrigger
-                render={
-                    <Button>
-                        <IconPlus className={'size-4'} />{' '}
-                        <Trans>Add storage</Trans>
-                    </Button>
-                }
-            />
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>

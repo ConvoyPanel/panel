@@ -9,8 +9,6 @@ import { ImageGroup } from '@/types/image.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconPlus } from '@tabler/icons-react'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -25,16 +23,19 @@ import {
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
-    ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
 
-const CreateImageGroupModal = () => {
+interface Props {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+}
+
+const CreateImageGroupModal = ({ open, onOpenChange }: Props) => {
     const { t } = useLingui()
     const mutate = useQueryMutator<ImageGroup[]>(
         imageGroupQueries.list({}).queryKey
     )
-    const [open, setOpen] = useState(false)
 
     const form = useForm<z.input<typeof imageGroupSchema>>({
         resolver: zodResolver(imageGroupSchema),
@@ -60,7 +61,7 @@ const CreateImageGroupModal = () => {
                 )
             }, false)
 
-            setOpen(false)
+            onOpenChange(false)
             toast.add({
                 title: t`Image group added`,
                 type: 'success',
@@ -71,15 +72,7 @@ const CreateImageGroupModal = () => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
-            <ResponsiveDialogTrigger
-                render={
-                    <Button>
-                        <IconPlus className={'size-4'} />{' '}
-                        <Trans>Add image group</Trans>
-                    </Button>
-                }
-            />
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>

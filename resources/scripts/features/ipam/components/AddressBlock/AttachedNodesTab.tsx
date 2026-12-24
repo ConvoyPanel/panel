@@ -15,11 +15,12 @@ import {
 import { Node } from '@/types/node.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { IconServer } from '@tabler/icons-react'
+import { IconPlus, IconServer } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
 
+import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import { DropdownMenuItem } from '@/components/ui/DropdownMenu'
@@ -58,6 +59,7 @@ const vlanLabel = ({ isVlanAware, poolVlanTag }: NetworkInterface) =>
     !isVlanAware ? null : poolVlanTag === null ? t`Any` : t`VLAN ${poolVlanTag}`
 
 const AttachedNodesTab = () => {
+    const [attaching, setAttaching] = useState(false)
     // The Blocks tab on the same page has `page`, `sort` and `query`.
     const { queryParams, tableProps } = useDataTable({ urlPrefix: 'nodes' })
     const { addressBlockGroupId } = Route.useParams()
@@ -75,7 +77,12 @@ const AttachedNodesTab = () => {
     const { data: group } = useAddressBlockGroup()
     const isLocked = !!group?.natNetwork
 
-    const attach = isLocked ? undefined : <AttachNodeModal mutate={mutate} />
+    const attach = isLocked ? undefined : (
+        <Button onClick={() => setAttaching(true)}>
+            <IconPlus className={'size-4'} />
+            <Trans>Attach node</Trans>
+        </Button>
+    )
 
     const renderActions = (networkInterface: NetworkInterface) => (
         <DropdownMenuItem
@@ -201,6 +208,11 @@ const AttachedNodesTab = () => {
                     />
                 }
                 {...tableProps}
+            />
+            <AttachNodeModal
+                mutate={mutate}
+                open={attaching}
+                onOpenChange={setAttaching}
             />
             <DetachNodeModal
                 mutate={mutate}

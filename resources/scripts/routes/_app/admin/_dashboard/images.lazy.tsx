@@ -12,7 +12,7 @@ import { ImageGroup } from '@/types/image.ts'
 import { sortRows } from '@/utils/sort-rows.ts'
 import { t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconLibrary } from '@tabler/icons-react'
+import { IconLibrary, IconPlus } from '@tabler/icons-react'
 import { createLazyFileRoute } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import { parseAsString, useQueryState } from 'nuqs'
@@ -112,6 +112,7 @@ const ImagesIndex = () => {
     const { t } = useLingui()
     const { data: groups, isError, refetch } = useImageGroups({})
     const [browsing, setBrowsing] = useState(false)
+    const [adding, setAdding] = useState(false)
     const [query, setQuery] = useState('')
     const { sorting, setSorting } = useUrlSort()
     const [shownUuid, setShownUuid] = useShownGroup()
@@ -136,8 +137,16 @@ const ImagesIndex = () => {
             ? sortRows(filtered, group => group.name, sort.desc)
             : filtered
 
+    const addButton = (
+        <Button onClick={() => setAdding(true)}>
+            <IconPlus className={'size-4'} />
+            <Trans>Add image group</Trans>
+        </Button>
+    )
+
     const overlays = (
         <>
+            <CreateImageGroupModal open={adding} onOpenChange={setAdding} />
             <EditImageGroupModal />
             <DeleteImageGroupModal />
             <ImageGroupSidebar
@@ -159,7 +168,7 @@ const ImagesIndex = () => {
                 description: t`Import images from the catalog or add an image group.`,
                 action: (
                     <>
-                        <CreateImageGroupModal />
+                        {addButton}
                         {browse}
                     </>
                 ),
@@ -182,7 +191,7 @@ const ImagesIndex = () => {
                 rightActions={
                     <>
                         {browse}
-                        <CreateImageGroupModal />
+                        {addButton}
                     </>
                 }
                 mobileRow={row => {

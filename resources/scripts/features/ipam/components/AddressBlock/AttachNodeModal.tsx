@@ -9,8 +9,6 @@ import { Mutator } from '@/types/query.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconPlus } from '@tabler/icons-react'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -25,7 +23,6 @@ import {
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
-    ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
 
@@ -33,12 +30,13 @@ const schema = z.object(poolNodeFields)
 
 interface Props {
     mutate: Mutator<PaginatedNetworkInterfaces>
+    open: boolean
+    onOpenChange: (open: boolean) => void
 }
 
-const AttachNodeModal = ({ mutate }: Props) => {
+const AttachNodeModal = ({ mutate, open, onOpenChange }: Props) => {
     const { t } = useLingui()
     const { addressBlockGroupId } = Route.useParams()
-    const [open, setOpen] = useState(false)
 
     const form = useForm({
         resolver: zodResolver(schema),
@@ -57,7 +55,7 @@ const AttachNodeModal = ({ mutate }: Props) => {
                 data.vlanTag ? Number(data.vlanTag) : null
             )
             await mutate()
-            setOpen(false)
+            onOpenChange(false)
             toast.add({ title: t`Node attached`, type: 'success' })
         } catch (e) {
             setFormError(form, e, t`Couldn't attach the node`)
@@ -65,15 +63,7 @@ const AttachNodeModal = ({ mutate }: Props) => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
-            <ResponsiveDialogTrigger
-                render={
-                    <Button>
-                        <IconPlus className='size-4' />{' '}
-                        <Trans>Attach node</Trans>
-                    </Button>
-                }
-            />
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>

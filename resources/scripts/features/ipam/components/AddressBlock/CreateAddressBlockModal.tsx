@@ -10,8 +10,6 @@ import { Mutator } from '@/types/query.ts'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconPlus } from '@tabler/icons-react'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -27,18 +25,23 @@ import {
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
-    ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
 import { toast } from '@/components/ui/Toast'
 
 interface Props {
     addressBlockGroupId: number
     mutate: Mutator<PaginatedAddressBlocks>
+    open: boolean
+    onOpenChange: (open: boolean) => void
 }
 
-const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
+const CreateAddressBlockModal = ({
+    addressBlockGroupId,
+    mutate,
+    open,
+    onOpenChange,
+}: Props) => {
     const { t } = useLingui()
-    const [open, setOpen] = useState(false)
 
     const form = useForm({
         resolver: zodResolver(blockFormSchema),
@@ -68,7 +71,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
                 }
             }, false)
 
-            setOpen(false)
+            onOpenChange(false)
             toast.add({ title: t`Block added`, type: 'success' })
         } catch (e) {
             setFormError(form, e, t`Couldn't add the block`, blockFormFields)
@@ -76,15 +79,7 @@ const CreateAddressBlockModal = ({ addressBlockGroupId, mutate }: Props) => {
     }
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={setOpen}>
-            <ResponsiveDialogTrigger
-                render={
-                    <Button>
-                        <IconPlus className={'size-4'} />{' '}
-                        <Trans>Add block</Trans>
-                    </Button>
-                }
-            />
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
                     <ResponsiveDialogTitle>

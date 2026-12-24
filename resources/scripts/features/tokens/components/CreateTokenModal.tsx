@@ -15,7 +15,6 @@ import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { IconPlus } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -35,7 +34,6 @@ import {
     ResponsiveDialogFooter,
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
-    ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
 
 const scopeItems = [
@@ -56,11 +54,12 @@ const defaultValues: TokenInput = {
 
 interface Props {
     mutate: Mutator<PaginatedApiKeys>
+    open: boolean
+    onOpenChange: (open: boolean) => void
 }
 
-const CreateTokenModal = ({ mutate }: Props) => {
+const CreateTokenModal = ({ mutate, open, onOpenChange }: Props) => {
     const { t, i18n } = useLingui()
-    const [open, setOpen] = useState(false)
     const [created, setCreated] = useState<ApiKey | null>(null)
 
     const form = useForm<TokenInput>({
@@ -72,10 +71,8 @@ const CreateTokenModal = ({ mutate }: Props) => {
 
     const { mutateAsync: trigger } = useMutation({
         mutationFn: createToken,
-        // The list takes the new row when the dialog closes, not now: on an
-        // empty list this dialog's trigger is the empty state's button, and
-        // the row arriving would swap the page to the table and unmount the
-        // dialog while it still shows the one copy of the token.
+        // The list takes the new row when the dialog closes, not now, so the
+        // page stays still behind the one copy of the token.
         onSuccess: token => setCreated(token),
         onError: e => {
             setFormError(form, e, t`Couldn't create the token`, {
@@ -84,8 +81,8 @@ const CreateTokenModal = ({ mutate }: Props) => {
         },
     })
 
-    const onOpenChange = (next: boolean) => {
-        setOpen(next)
+    const changeOpen = (next: boolean) => {
+        onOpenChange(next)
         if (next) return
 
         if (created) {
@@ -112,17 +109,9 @@ const CreateTokenModal = ({ mutate }: Props) => {
     return (
         <ResponsiveDialog
             open={open}
-            onOpenChange={onOpenChange}
+            onOpenChange={changeOpen}
             onOpenChangeComplete={onOpenChangeComplete}
         >
-            <ResponsiveDialogTrigger
-                render={
-                    <Button>
-                        <IconPlus className={'size-4'} />
-                        <Trans>Create token</Trans>
-                    </Button>
-                }
-            />
             <ResponsiveDialogContent>
                 {created ? (
                     <>
@@ -249,9 +238,7 @@ const CreateTokenModal = ({ mutate }: Props) => {
                 )}
                 {/* Not while the new token is showing: a confirmation that
                     lapses then would close over the only copy of it. */}
-                {!created && (
-                    <AuthDialog onCancel={() => onOpenChange(false)} />
-                )}
+                {!created && <AuthDialog onCancel={() => changeOpen(false)} />}
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     )

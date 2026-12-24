@@ -21,9 +21,12 @@ import { AddressBlock, PaginatedAddressBlocks } from '@/types/address-block.ts'
 import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
+import { IconPlus } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
+import { useState } from 'react'
 
+import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
 import {
@@ -65,6 +68,7 @@ const BlockLink = ({ block }: { block: AddressBlock }) => (
 )
 
 const AddressBlockTab = () => {
+    const [adding, setAdding] = useState(false)
     const { addressBlockGroupId } = Route.useParams()
     const groupId = parseInt(addressBlockGroupId)
     const { queryParams, tableProps } = useDataTable()
@@ -80,10 +84,10 @@ const AddressBlockTab = () => {
     const isLocked = !!group?.natNetwork
 
     const create = isLocked ? undefined : (
-        <CreateAddressBlockModal
-            addressBlockGroupId={groupId}
-            mutate={mutate}
-        />
+        <Button onClick={() => setAdding(true)}>
+            <IconPlus className={'size-4'} />
+            <Trans>Add block</Trans>
+        </Button>
     )
 
     const renderActions = (block: AddressBlock) => (
@@ -234,6 +238,12 @@ const AddressBlockTab = () => {
                     />
                 }
                 {...tableProps}
+            />
+            <CreateAddressBlockModal
+                addressBlockGroupId={groupId}
+                mutate={mutate}
+                open={adding}
+                onOpenChange={setAdding}
             />
             <EditAddressBlockModal
                 addressBlockGroupId={groupId}

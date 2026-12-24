@@ -144,6 +144,40 @@ test('adding a block to a pool updates its count', async ({ page }) => {
     }
 })
 
+test('a dialog opened before an empty list has loaded stays open', async ({
+    page,
+}) => {
+    let answer = () => {}
+    const asked = new Promise<void>(resolve => (answer = resolve))
+    await page.route(
+        url => url.pathname === '/api/admin/address-block-groups',
+        async route => {
+            await asked
+            await route.fulfill({
+                json: {
+                    items: [],
+                    pagination: {
+                        total: 0,
+                        count: 0,
+                        perPage: 20,
+                        currentPage: 1,
+                        totalPages: 1,
+                    },
+                },
+            })
+        }
+    )
+
+    await page.goto('/admin/ipam')
+    await page.getByRole('button', { name: 'Add pool' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add pool' })
+    await dialog.getByLabel('Name').fill('Frankfurt')
+    answer()
+
+    await expect(page.getByText('No pools')).toBeAttached()
+    await expect(dialog.getByLabel('Name')).toHaveValue('Frankfurt')
+})
+
 test('a refused setting shows the field error without a toast', async ({
     page,
 }) => {
