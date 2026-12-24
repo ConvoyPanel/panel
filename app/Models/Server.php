@@ -401,6 +401,16 @@ class Server extends Model
     }
 
     /**
+     * Its place among servers that move one after another.
+     *
+     * @return HasOne<QueuedMigration, $this>
+     */
+    public function queuedMigration(): HasOne
+    {
+        return $this->hasOne(QueuedMigration::class);
+    }
+
+    /**
      * @return HasMany<Deployment, $this>
      */
     public function deployments(): HasMany

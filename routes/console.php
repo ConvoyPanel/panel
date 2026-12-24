@@ -23,8 +23,10 @@ use App\Console\Commands\Server\SweepProvisioningRunsCommand;
 use App\Console\Commands\Server\UpdateRateLimitsCommand;
 use App\Console\Commands\Server\UpdateUsagesCommand;
 use App\Jobs\Maintenance\RecordWorkerRunJob;
+use App\Jobs\Server\StartQueuedMigrationsJob;
 use App\Jobs\Telemetry\SendTelemetryReportJob;
 use App\Models\AnchorEnrollmentKey;
+use App\Models\QueuedMigration;
 use App\Models\SessionRecord;
 use App\Models\WebhookDelivery;
 use App\Services\Admin\BackgroundJobs;
@@ -77,6 +79,11 @@ Schedule::command(UndoLostMigrationsCommand::class)->everyFiveMinutes()->without
 
 // The same for backups, which go on in Proxmox without their job.
 Schedule::command(ResumeLostBackupsCommand::class)->everyFiveMinutes()->withoutOverlapping(5)->skip($nodeChangesPaused);
+
+// Servers that move one after another: one that was busy at its turn, or whose node was away.
+Schedule::job(new StartQueuedMigrationsJob)->everyMinute()
+    ->when(fn () => QueuedMigration::query()->exists())
+    ->skip($nodeChangesPaused);
 
 // Client backup schedules and admin backup policies. Every minute because a
 // schedule names a minute; the command only reads rows whose next run has come,

@@ -252,6 +252,11 @@ Route::prefix('/servers')->group(function () {
     Route::get('/tags', [Admin\ServerTagController::class, 'index']);
     Route::patch('/tags', [Admin\ServerTagController::class, 'update']);
 
+    // Several servers to one node, one after another. Before /{server}, like
+    // the import below.
+    Route::post('/migrations', [Admin\ServerMigrationQueueController::class, 'store']);
+    Route::delete('/migrations', [Admin\ServerMigrationQueueController::class, 'destroy']);
+
     // The import wizard. Guests on registered nodes that Convoy doesn't own,
     // read from the /cluster/resources the poll already uses and never stored.
     // Registered before /{server} so "import" is never read as a server.

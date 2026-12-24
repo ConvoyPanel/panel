@@ -28,6 +28,8 @@ class RefuseWhileNodeChangesPaused
 
             // Settling the differences.
             'POST servers/import/guests/*/*',
+            // Takes servers out of the queue to move.
+            'DELETE servers/migrations',
             'PATCH servers/*',
             'POST servers/*/confirm-guest',
             'POST servers/*/settings/unsuspend',

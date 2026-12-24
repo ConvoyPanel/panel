@@ -137,6 +137,11 @@ class ServerData extends Data
          * server behind its node's. Only where the caller loaded `addresses`. Null without any.
          */
         public Lazy|string|null $address = null,
+        /**
+         * The node it waits to move to, by name, while other servers move before it. Staff only,
+         * and only where the caller loaded `queuedMigration.node`.
+         */
+        public Optional|string|null $waitsToMoveTo = new Optional,
     ) {}
 
     public static function fromModel(Server $server): self
@@ -196,6 +201,9 @@ class ServerData extends Data
                 $server,
                 fn () => app(ConnectAddressService::class)->for($server),
             ),
+            waitsToMoveTo: self::viewerIsStaff() && $server->relationLoaded('queuedMigration')
+                ? self::waitsToMoveTo($server)
+                : new Optional,
         );
     }
 
@@ -226,6 +234,13 @@ class ServerData extends Data
         return $server->lifecycle === ServerLifecycle::MIGRATION_FAILED && request()->is('api/client', 'api/client/*')
             ? ServerLifecycle::READY
             : $server->lifecycle;
+    }
+
+    private static function waitsToMoveTo(Server $server): ?string
+    {
+        $queued = $server->queuedMigration;
+
+        return $queued === null || $queued->deployment_id !== null ? null : $queued->node->display_name;
     }
 
     private static function viewerIsStaff(): bool

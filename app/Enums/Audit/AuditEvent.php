@@ -150,6 +150,9 @@ enum AuditEvent: string
     // An operator moved the guest to another member of its cluster. Properties
     // carry the source, the destination and what happened to the addresses.
     case ADMIN_SERVER_MIGRATED = 'admin.server.migrated';
+    // It waits for its turn among servers that move one after another. The one
+    // above is recorded when it starts to move.
+    case ADMIN_SERVER_MIGRATION_QUEUED = 'admin.server.migration-queued';
     case ADMIN_SERVER_MIGRATION_CANCELED = 'admin.server.migration-canceled';
     // An existing guest on a registered node was imported through the wizard.
     // Properties carry the node, the vmid, how many addresses were claimed, and
@@ -401,6 +404,7 @@ enum AuditEvent: string
             self::ADMIN_SERVER_REHOMED,
             self::ADMIN_SERVER_MIGRATED,
             self::ADMIN_SERVER_GUEST_CONFIRMED,
+            self::ADMIN_SERVER_MIGRATION_QUEUED,
             self::ADMIN_SERVER_MIGRATION_CANCELED,
             self::ADMIN_SERVER_IMPORTED => AuditVisibility::ADMIN_ONLY,
             // Names the previous owner, whom the new one has no reason to learn.

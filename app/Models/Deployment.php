@@ -6,6 +6,7 @@ use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerLifecycle;
+use App\Jobs\Server\StartQueuedMigrationsJob;
 use App\Services\Nodes\GuestStateCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -204,6 +205,11 @@ class Deployment extends Model
                 'completed_at' => now(),
             ]);
         });
+
+        // Its place in the queue is free.
+        if ($this->type === DeploymentType::MIGRATE && QueuedMigration::query()->exists()) {
+            StartQueuedMigrationsJob::dispatch();
+        }
     }
 
     /** An admin canceled the migration, and its chain is to end. */
