@@ -230,6 +230,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function bootRoute(): void
     {
+        // Neither model is one of ours, which refuse a value that can't be an ID themselves (see
+        // App\Models\Model::resolveRouteBindingQuery()). 18 digits always fit a bigint.
+        Route::pattern('apiKey', '[0-9]{1,18}');
+        Route::pattern('passkey', '[0-9]{1,18}');
+
         // Passkey extends the spatie/laravel-passkeys model (required by the package's
         // config), which sidesteps Laravel's implicit route-model binding — so bind it
         // explicitly, like `server` below.

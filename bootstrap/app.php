@@ -20,6 +20,7 @@ use App\Models\Server;
 use App\Support\Api\AccountTokenAbilities;
 use App\Support\Locales;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -27,6 +28,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Arr;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -148,6 +150,26 @@ return Application::configure(basePath: dirname(__DIR__))
         // Ahead of every middleware Laravel sorts by priority, throttling included, which
         // would otherwise be moved in front of it and answer unsigned.
         $middleware->prependToPriorityList(HandlePrecognitiveRequests::class, SignAnchorResponse::class);
+
+        // Ahead of the route bindings, which answer 404 for a record that doesn't exist: a role or
+        // token without access to a resource gets a 403 either way, so it can't tell which records
+        // exist. SetLocale comes first because their refusals are translated.
+        $gates = [
+            SetLocale::class,
+            RequireUserAccount::class,
+            EnforceGuestAccess::class,
+            EnforceAccountSuspension::class,
+            AdminAuthenticate::class,
+            EnforceTokenCreator::class,
+            EnforceTokenNetworkRestrictions::class,
+        ];
+
+        foreach (array_reverse($gates) as $gate) {
+            $middleware->appendToPriorityList(AuthenticatesRequests::class, $gate);
+        }
+
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnforceAdminPermissions::class);
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnforceTokenAbilities::class);
 
         // Ahead of the whole global stack, so its own refusals (maintenance mode, a body that is
         // too large) are JSON too.

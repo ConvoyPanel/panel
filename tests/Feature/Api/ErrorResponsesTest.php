@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Admin\AdminPermission;
 use App\Enums\Api\ApiKeyType;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Model\DataValidationException;
@@ -113,3 +114,35 @@ describe('a node that refuses', function () {
             ->toBe('The node reported an error.');
     });
 });
+
+it('does not tell a role which records exist outside its access', function () {
+    $operator = operator([AdminPermission::NODES_READ]);
+    $server = createServerModel()[2];
+
+    $this->flushHeaders()->actingAs($operator);
+
+    foreach ([$server->uuid, '00000000-0000-0000-0000-000000000000'] as $uuid) {
+        $this->getJson("/api/admin/servers/{$uuid}")->assertForbidden();
+    }
+
+    $scoped = app(CreateApplicationTokenService::class)->handle(null, 'nodes', ['nodes:read'])->plainTextToken;
+    $this->app['auth']->forgetGuards();
+
+    foreach ([$server->uuid, '00000000-0000-0000-0000-000000000000'] as $uuid) {
+        $this->withToken($scoped)->getJson("/api/application/servers/{$uuid}")->assertForbidden();
+    }
+});
+
+it('answers 404 for a key or passkey ID that is not a number', function (string $uri) {
+    $user = User::factory()->create();
+    $this->flushHeaders()->withSession(confirmedSession())->actingAs(admin());
+
+    $this->deleteJson(str_replace('{user}', (string) $user->id, $uri))->assertNotFound();
+})->with([
+    '/api/client/account/api-keys/abc',
+    '/api/client/account/api-keys/99999999999999999999',
+    '/api/client/account/passkeys/abc',
+    '/api/admin/users/{user}/api-keys/abc',
+    '/api/admin/users/{user}/passkeys/99999999999999999999',
+    '/api/admin/tokens/abc',
+]);

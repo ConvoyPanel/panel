@@ -794,5 +794,6 @@ Route::middleware(DenyApiTokenAccess::class)->group(function () {
     Route::resource('tokens', Admin\TokenController::class)->only(['index']);
     Route::resource('tokens', Admin\TokenController::class)
         ->only(['store', 'update', 'destroy'])
+        ->where(['token' => '[0-9]{1,18}'])
         ->middleware(RequireIdentityConfirmation::class);
 });
