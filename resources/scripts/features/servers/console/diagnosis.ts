@@ -94,12 +94,14 @@ export const blockedByBrowser = (url: string): Failure => {
 export const refusedByPanel = (error: unknown): Failure => {
     const reason = getApiErrorMessage(error, '')
     const code = getApiErrorCode(error) ?? ''
+    // Without an answer from the panel, it's what the browser says went wrong.
+    const detail = reason || (error instanceof Error ? error.message : '')
 
     // Reasons about the agent or its relay are for whoever runs the node.
     if (!reason || /^(anchor|relay)_/.test(code)) {
         return {
             message: t`The console isn't available right now. Try again. If it keeps happening, contact your provider.`,
-            details: reason ? [reason] : undefined,
+            details: detail ? [detail] : undefined,
         }
     }
 

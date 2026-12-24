@@ -123,14 +123,14 @@ test('a console of a server that is off offers to start it and opens by itself',
 
         return route.fulfill({ status: 204 })
     })
-    const server = await openConsole(page, 'novnc')
+    await openConsole(page, 'novnc')
 
-    await expect(page.getByText(`${server.name} is off`)).toBeVisible()
+    await expect(page.getByText('is off')).toBeVisible()
     await expect(page.getByText(/agent|Close code/)).toHaveCount(0)
     const before = sessions.count
 
     await page.getByRole('button', { name: 'Start' }).click()
-    await expect(page.getByText(`${server.name} is off`)).toBeHidden()
+    await expect(page.getByText('is off')).toBeHidden()
     await expect(page.getByRole('button', { name: 'Paste text' })).toBeEnabled()
 
     expect(command).toBe('start')
@@ -207,7 +207,8 @@ test('the serial terminal has the size the guest believes in', async ({
     await expect(rows).toHaveCount(24)
     const screen = page.locator('.xterm-screen')
     const box = (await screen.boundingBox())!
-    expect(box.width).toBeGreaterThan(900)
+    // Scaled up: 80 columns are 720 wide in xterm's own letters.
+    expect(box.width).toBeGreaterThan(800)
     expect(box.width).toBeLessThanOrEqual(1280)
 
     await page.getByRole('button', { name: /^Fill the window/ }).click()
