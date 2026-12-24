@@ -5,11 +5,11 @@ import { IconPlus, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 
-import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { FieldError } from '@/components/ui/Field'
 import { Input } from '@/components/ui/Input'
 import { Label } from '@/components/ui/Label'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     Select,
     SelectContent,
@@ -121,14 +121,12 @@ const HardwareForm = ({ nodeId, ostype }: Props) => {
     return (
         <div className={'flex flex-col gap-4 [&>button]:self-start'}>
             {schema && schema.nodeId === null && (
-                <Alert variant={'warning'}>
-                    <AlertDescription>
-                        <Trans>
-                            No node responded, so these options come from
-                            Convoy’s bundled copy of the Proxmox settings.
-                        </Trans>
-                    </AlertDescription>
-                </Alert>
+                <NoticeLine>
+                    <Trans>
+                        No node responded, so these options come from Convoy’s
+                        bundled copy of the Proxmox settings.
+                    </Trans>
+                </NoticeLine>
             )}
 
             {promoted.map(({ key, parameter }) => (

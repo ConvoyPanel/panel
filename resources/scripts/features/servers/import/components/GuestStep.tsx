@@ -4,7 +4,7 @@ import { cn } from '@/utils'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
-import { IconAlertTriangle, IconLock } from '@tabler/icons-react'
+import { IconLock } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { SearchInput } from '@/components/ui/Input'
-import { NoticeLine } from '@/components/ui/Notice'
+import { NoticeDot, NoticeLine } from '@/components/ui/Notice'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/RadioGroup'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { StatusDot, type StatusTone } from '@/components/ui/Status'
@@ -323,13 +323,10 @@ const GuestStep = ({
                         <div
                             key={nodeId}
                             className={
-                                'bg-warning-tint/50 flex min-h-13 items-center gap-3 py-2 pr-3 pl-4 shadow-[inset_0_1px_0_var(--hairline)]'
+                                'flex min-h-13 items-center gap-3 py-2 pr-3 pl-4 shadow-[inset_0_1px_0_var(--hairline)]'
                             }
                         >
-                            <IconAlertTriangle
-                                aria-hidden
-                                className={'text-warning-text size-4 shrink-0'}
-                            />
+                            <NoticeDot />
                             <span
                                 className={
                                     'flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5'

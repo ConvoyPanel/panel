@@ -3,8 +3,9 @@ import { cva } from 'class-variance-authority'
 /*
  * A compact inline notice (handoff, Notices): a tinted box, the words in the
  * status color, a 16px mark on the first line and an optional action on the
- * right. `default` is neutral, for a plain note; pick `info`, `warning` or
- * `destructive` when the notice carries that meaning.
+ * right. `default` is neutral, for a plain note; pick `info` or `destructive`
+ * when the notice carries that meaning. What only needs a look is a
+ * `NoticeLine`, without a box.
  */
 const alertVariants = cva(
     [
@@ -18,8 +19,6 @@ const alertVariants = cva(
                 default:
                     'bg-tray text-foreground ring-hairline [&>[data-slot=alert-mark]]:text-muted-foreground [&>svg]:text-muted-foreground',
                 info: 'bg-info-tint/70 text-info-text ring-info-text/13',
-                warning:
-                    'bg-warning-tint/70 text-warning-text ring-warning-text/13',
                 destructive:
                     'bg-danger-tint/70 text-danger-text ring-danger-text/13',
                 success:

@@ -14,7 +14,6 @@ type Variant = NonNullable<VariantProps<typeof alertVariants>['variant']>
 const marks: Record<Variant, typeof IconInfoCircle> = {
     default: IconInfoCircle,
     info: IconInfoCircle,
-    warning: IconAlertTriangle,
     destructive: IconAlertTriangle,
     success: IconCircleCheck,
 }

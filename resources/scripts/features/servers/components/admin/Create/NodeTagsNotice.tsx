@@ -2,13 +2,8 @@ import { listSeparator } from '@/utils/list.ts'
 import { Trans } from '@lingui/react/macro'
 import { useWatch } from 'react-hook-form'
 
-import {
-    Alert,
-    AlertAction,
-    AlertDescription,
-    AlertTitle,
-} from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { NoticeLine } from '@/components/ui/Notice'
 
 import { useNodeOptions } from './pickers/NodePicker'
 
@@ -31,17 +26,9 @@ const NodeTagsNotice = ({ onChangeNode }: { onChangeNode?: () => void }) => {
     const all = wanted.join(listSeparator())
 
     return (
-        <Alert variant={'warning'}>
-            <AlertTitle>
-                <Trans>
-                    <bdi>{name}</bdi> isn't tagged {tags}
-                </Trans>
-            </AlertTitle>
-            <AlertDescription>
-                <Trans>The preset is for nodes tagged {all}.</Trans>
-            </AlertDescription>
-            {onChangeNode && (
-                <AlertAction>
+        <NoticeLine
+            action={
+                onChangeNode && (
                     <Button
                         type={'button'}
                         variant={'outline'}
@@ -50,9 +37,15 @@ const NodeTagsNotice = ({ onChangeNode }: { onChangeNode?: () => void }) => {
                     >
                         <Trans>Change node</Trans>
                     </Button>
-                </AlertAction>
-            )}
-        </Alert>
+                )
+            }
+        >
+            <Trans>
+                <bdi>{name}</bdi> isn't tagged {tags}
+            </Trans>
+            {'. '}
+            <Trans>The preset is for nodes tagged {all}.</Trans>
+        </NoticeLine>
     )
 }
 
