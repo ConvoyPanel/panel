@@ -12,6 +12,7 @@ use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Users\CreateSignInLinkRequest;
 use App\Http\Requests\Admin\Users\StoreUserRequest;
+use App\Http\Requests\Admin\Users\SuspendUserRequest;
 use App\Http\Requests\Admin\Users\UpdateUserRequest;
 use App\Models\Filters\FiltersExactText;
 use App\Models\Filters\FiltersExactTyped;
@@ -334,18 +335,19 @@ class UserController
      *
      * @response array{data: UserData, meta: array{failed_servers: list<array{id: int, uuid: string, name: string}>}}
      */
-    public function suspend(Request $request, User $user)
+    public function suspend(SuspendUserRequest $request, User $user)
     {
         if ($user->is($request->user())) {
             throw RefusedException::conflict('own_account', __('You cannot suspend the account you are signed in as.'));
         }
 
-        $failed = $this->suspension->suspend($user, $request->user() instanceof User ? $request->user() : null);
+        $reason = $request->validated('reason');
+        $failed = $this->suspension->suspend($user, $request->user() instanceof User ? $request->user() : null, $reason);
 
         Audit::record(
             AuditEvent::ADMIN_USER_SUSPENDED,
             subject: $user,
-            properties: array_filter(['failed_servers' => count($failed) ?: null]),
+            properties: array_filter(['reason' => $reason, 'failed_servers' => count($failed) ?: null]),
         );
 
         return $this->suspensionResult($user, $failed);

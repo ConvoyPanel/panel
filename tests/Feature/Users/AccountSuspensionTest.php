@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Server;
 use App\Models\SessionRecord;
 use App\Models\User;
+use App\Models\Webhook;
 use App\Services\Users\UserSuspensionService;
 use Illuminate\Support\Facades\Http;
 
@@ -63,6 +64,34 @@ it('lifts only the server suspensions that came with the account', function () {
     expect($this->owner->fresh()->isSuspended())->toBeFalse()
         ->and($this->server->fresh()->isSuspended())->toBeFalse()
         ->and($other->fresh()->isSuspended())->toBeTrue();
+});
+
+it('gives the reason to the owner on each server, and to webhooks', function () {
+    fakeRunningGuest();
+    [, , $other] = createServerModel(['user_id' => $this->owner->id]);
+    $other->update(['suspended_at' => now(), 'suspension_reason' => 'Port scanning.']);
+    $webhook = Webhook::create(['url' => 'https://hooks.example.com', 'secret' => 'whsec_test', 'events' => ['server.suspended']]);
+    $suspend = fn (?string $reason) => $this->actingAs($this->admin)
+        ->postJson("/api/admin/users/{$this->owner->id}/suspend", ['reason' => $reason])
+        ->assertOk()
+        ->assertJsonPath('meta.failed_servers', []);
+
+    $suspend('Invoice 1042 is unpaid.');
+
+    expect($this->server->fresh()->suspension_reason)->toBe('Invoice 1042 is unpaid.')
+        ->and($other->fresh()->suspension_reason)->toBe('Port scanning.')
+        ->and($webhook->deliveries()->sole()->payload['data'])
+        ->reason->toBe('Invoice 1042 is unpaid.')
+        ->server->id->toBe($this->server->id)
+        ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_USER_SUSPENDED)->latest('id')->first()->properties)
+        ->toMatchArray(['reason' => 'Invoice 1042 is unpaid.']);
+
+    // Said again with another one. Left out, it stays.
+    $suspend('Invoices 1042 and 1051 are unpaid.');
+    $suspend(null);
+
+    expect($this->server->fresh()->suspension_reason)->toBe('Invoices 1042 and 1051 are unpaid.')
+        ->and($other->fresh()->suspension_reason)->toBe('Port scanning.');
 });
 
 it('reports a server that is being moved instead of starting it with the account', function () {

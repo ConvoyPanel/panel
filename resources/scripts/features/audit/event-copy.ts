@@ -783,13 +783,21 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     },
     'admin.user.suspended': {
         sentence: msg`${actor} suspended a user`,
-        detail: ({ failed_servers: count }) =>
-            typeof count === 'number'
-                ? plural(count, {
-                      one: '# server not suspended',
-                      other: '# servers not suspended',
-                  })
-                : null,
+        detail: p => {
+            const count = p.failed_servers
+            const failed =
+                typeof count === 'number' &&
+                plural(count, {
+                    one: '# server not suspended',
+                    other: '# servers not suspended',
+                })
+
+            return (
+                [pick(p, 'reason'), failed]
+                    .filter(Boolean)
+                    .join(listSeparator()) || null
+            )
+        },
     },
     'admin.user.unsuspended': {
         sentence: msg`${actor} unsuspended a user`,

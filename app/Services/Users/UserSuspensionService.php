@@ -7,6 +7,7 @@ use App\Models\Server;
 use App\Models\User;
 use App\Services\Auth\SessionRevocationService;
 use App\Services\Servers\ServerSuspensionService;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -30,9 +31,11 @@ class UserSuspensionService
     ) {}
 
     /**
+     * @param  ?string  $reason  Shown to the owner on each server. Said again with another one, the
+     *                           servers that were suspended with the account get that.
      * @return list<Server> The servers that couldn't be suspended.
      */
-    public function suspend(User $user, ?User $by = null): array
+    public function suspend(User $user, ?User $by = null, ?string $reason = null): array
     {
         if (! $user->isSuspended()) {
             $user->forceFill(['suspended_at' => now(), 'remember_token' => Str::random(60)])->save();
@@ -42,9 +45,15 @@ class UserSuspensionService
 
         $failed = [];
 
-        foreach ($user->servers()->whereNull('suspended_at')->get() as $server) {
+        $servers = $user->servers()
+            ->where(fn (Builder $query) => $query
+                ->whereNull('suspended_at')
+                ->when($reason !== null, fn (Builder $query) => $query->orWhere('is_suspended_with_owner', true)))
+            ->get();
+
+        foreach ($servers as $server) {
             try {
-                $this->servers->toggle($server, SuspensionAction::SUSPEND, by: $by);
+                $this->servers->toggle($server, SuspensionAction::SUSPEND, $reason, $by);
                 $server->forceFill(['is_suspended_with_owner' => true])->save();
             } catch (Throwable) {
                 $failed[] = $server;
