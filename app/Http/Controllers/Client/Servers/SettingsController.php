@@ -32,10 +32,10 @@ use App\Services\Servers\DisplayConsoleService;
 use App\Services\Servers\SerialConsoleService;
 use App\Services\Servers\ServerAuthService;
 use App\Services\Servers\ServerNetworkService;
+use App\Support\Api\QueryBuilder;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
 use Spatie\LaravelData\DataCollection;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class SettingsController
 {

@@ -30,13 +30,13 @@ use App\Services\Servers\ServerDeletionService;
 use App\Services\Servers\ServerOwnershipService;
 use App\Services\Servers\ServerSuspensionService;
 use App\Services\Servers\ServerTagService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 

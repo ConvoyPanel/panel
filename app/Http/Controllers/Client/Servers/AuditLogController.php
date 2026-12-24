@@ -6,10 +6,10 @@ use App\Data\Audit\AuditLogData;
 use App\Data\PaginationMeta;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Server;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 /**
  * The server's activity feed, as shown to whoever can reach the server.

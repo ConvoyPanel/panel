@@ -8,10 +8,10 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\Images\ImageGroupRequest;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\ImageGroup;
+use App\Support\Api\QueryBuilder;
 use Illuminate\Http\Response;
 use Spatie\LaravelData\DataCollection;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class ImageGroupController
 {

@@ -68,7 +68,8 @@ it('refuses an image name its group already has', function () {
 });
 
 it('refuses a preset without a single setting it knows', function () {
-    $this->postJson('/api/application/server-presets', ['name' => 'Small', 'settings' => ['memori' => 5]])
+    $this->flushHeaders()->actingAs(admin())
+        ->postJson('/api/admin/server-presets', ['name' => 'Small', 'settings' => ['memori' => 5]])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('settings');
 });

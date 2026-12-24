@@ -20,9 +20,9 @@ use App\Services\Anchor\AnchorSessionService;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class ServerController
 {

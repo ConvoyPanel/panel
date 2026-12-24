@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Support\Api;
+
+use App\Exceptions\Http\Api\UnknownParameterException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
+use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\QueryBuilder as SpatieQueryBuilder;
+
+/**
+ * QueryBuilder that refuses what would otherwise quietly return the whole list.
+ *
+ * Spatie's skips a filter with an empty value. `filter[external_id]=` is what an integration sends
+ * when its own field is blank, and it would take the first of every account for the one it asked
+ * about. A filter that is `nullable()` keeps its meaning: rows without a value.
+ *
+ * An API token is also told about a parameter the list doesn't read, such as `external_id=` without
+ * the brackets. The panel's own requests aren't: a bookmark can carry one it no longer has.
+ *
+ * @template TModel of Model
+ *
+ * @extends SpatieQueryBuilder<TModel>
+ */
+class QueryBuilder extends SpatieQueryBuilder
+{
+    private const PARAMETERS = ['page', 'per_page', 'sort', 'filter', 'include'];
+
+    /** The calls that run the query. */
+    private const READS = ['get', 'paginate', 'simplePaginate', 'cursorPaginate', 'cursor', 'lazy'];
+
+    /** @param  Builder<TModel>|Relation<TModel, *, *>  $subject */
+    public function __construct(Builder|Relation $subject, ?Request $request = null)
+    {
+        parent::__construct($subject, $request);
+
+        if (TokenRequest::is($this->request) && ($unknown = array_diff(array_keys($this->request->query->all()), self::PARAMETERS)) !== []) {
+            throw new UnknownParameterException(array_values(array_map(strval(...), $unknown)));
+        }
+    }
+
+    protected function ensureAllFiltersExist(): void
+    {
+        // Without a name in brackets it isn't a filter, and nothing would be filtered.
+        if ($this->request->query->has('filter') && ! is_array($this->request->query('filter'))) {
+            throw ValidationException::withMessages([
+                'filter' => __('Name the field to filter by, as in filter[name]=web.'),
+            ]);
+        }
+
+        parent::ensureAllFiltersExist();
+
+        $empty = $this->allowedFilters->filter(
+            fn (AllowedFilter $filter) => $this->isFilterRequested($filter)
+                && ! $this->isNullable($filter)
+                && $this->isEmpty($this->request->filters()->get($filter->getName())),
+        );
+
+        if ($empty->isNotEmpty()) {
+            throw ValidationException::withMessages($empty->mapWithKeys(fn (AllowedFilter $filter) => [
+                "filter.{$filter->getName()}" => __('This filter is empty. Leave it out to list everything.'),
+            ])->all());
+        }
+    }
+
+    /**
+     * @param  string  $name
+     * @param  array<mixed>  $arguments
+     */
+    public function __call($name, $arguments)
+    {
+        if (in_array($name, self::READS, true) && TokenRequest::is($this->request)) {
+            $this->refuseWhatNobodyRead();
+        }
+
+        return parent::__call($name, $arguments);
+    }
+
+    /** A list that allows no filters or sorts never looks at them, so they'd be dropped. */
+    private function refuseWhatNobodyRead(): void
+    {
+        if (! isset($this->allowedFilters) && $this->request->query->has('filter')) {
+            $this->allowedFilters([]);
+        }
+
+        if (! isset($this->allowedSorts) && $this->request->sorts()->isNotEmpty()) {
+            $this->allowedSorts([]);
+        }
+    }
+
+    private function isEmpty(mixed $value): bool
+    {
+        return array_filter(Arr::flatten([$value]), fn (mixed $item) => $item !== null && $item !== '') === [];
+    }
+
+    private function isNullable(AllowedFilter $filter): bool
+    {
+        // The package has no getter for it.
+        return (fn () => $this->nullable)->call($filter);
+    }
+}

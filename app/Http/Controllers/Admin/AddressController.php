@@ -32,6 +32,7 @@ use App\Services\Addresses\AddressMapService;
 use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Addresses\BlockAddressParser;
 use App\Services\Addresses\BlockAddressService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,7 +40,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class AddressController
 {

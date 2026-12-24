@@ -9,10 +9,10 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\RelayFormRequest;
 use App\Models\Relay;
 use App\Services\Anchor\AnchorEnrollmentService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Spatie\QueryBuilder\QueryBuilder;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class RelayController

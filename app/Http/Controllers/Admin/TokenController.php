@@ -12,10 +12,10 @@ use App\Http\Requests\Admin\Tokens\UpdateTokenRequest;
 use App\Models\PersonalAccessToken;
 use App\Models\Sorts\SortsByExpression;
 use App\Services\Api\CreateApplicationTokenService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
 use LogicException;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class TokenController
 {

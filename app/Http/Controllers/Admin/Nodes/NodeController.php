@@ -19,12 +19,12 @@ use App\Services\Anchor\AnchorEnrollmentService;
 use App\Services\Anchor\ClusterCaService;
 use App\Services\Nodes\NodeDeletionService;
 use App\Services\Servers\FirewallPolicyService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class NodeController
 {

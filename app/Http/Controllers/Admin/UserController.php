@@ -22,6 +22,7 @@ use App\Services\Mail\MailConfigurator;
 use App\Services\Users\UserDeletionService;
 use App\Services\Users\UserInviteService;
 use App\Services\Users\UserSuspensionService;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -29,7 +30,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class UserController
@@ -234,12 +234,10 @@ class UserController
             }
 
             $user->update([
-                'name' => $request->name,
-                'email' => $request->email,
+                // Left alone unless sent.
+                ...$request->safe()->only(['name', 'email', 'external_id']),
                 'type' => $type,
                 'admin_role_id' => $roleId,
-                // Left alone unless sent, so the panel's form need not echo it back.
-                ...($request->has('external_id') ? ['external_id' => $request->input('external_id')] : []),
                 ...(is_null($request->password) ? [] : ['password' => $request->password]),
             ]);
 

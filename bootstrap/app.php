@@ -12,6 +12,7 @@ use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\HandleIdempotencyKeys;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
+use App\Http\Middleware\RefuseMalformedInput;
 use App\Http\Middleware\RequireUserAccount;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SignAnchorResponse;
@@ -174,6 +175,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Ahead of the whole global stack, so its own refusals (maintenance mode, a body that is
         // too large) are JSON too.
         $middleware->prepend(ForceJsonResponse::class);
+
+        $middleware->append(RefuseMalformedInput::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // An API request without a session is a 401 whatever it says it accepts: there is no page

@@ -12,10 +12,10 @@ use App\Models\Sorts\SortsByExpression;
 use App\Models\User;
 use App\Models\Webhook;
 use App\Services\Webhooks\WebhookDispatcher;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Http\Request;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class WebhookController
 {

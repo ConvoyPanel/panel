@@ -9,10 +9,10 @@ use App\Jobs\Webhooks\DeliverWebhookJob;
 use App\Models\Sorts\SortsByExpression;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
+use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 class WebhookDeliveryController
 {

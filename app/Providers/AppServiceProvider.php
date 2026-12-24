@@ -16,11 +16,14 @@ use App\Services\Auth\OAuthConfigurator;
 use App\Services\Mail\MailConfigurator;
 use App\Services\Mail\MailLogoComposer;
 use App\Services\Servers\ConsoleCloser;
+use App\Support\Api\TokenRequest;
+use App\Support\Api\UnknownFields;
 use App\Support\Locales;
 use App\Support\PseudoTranslator;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Event;
@@ -86,6 +89,7 @@ class AppServiceProvider extends ServiceProvider
         $this->bootLocale();
         $this->bootRoute();
         $this->bootRateLimits();
+        $this->bootStrictTokenRequests();
         $this->bootOidc();
         $this->bootMail();
         $this->bootOAuth();
@@ -225,6 +229,20 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return Limit::perMinute($perMinute)->by('token:'.$token->getKey());
+        });
+    }
+
+    /**
+     * An API token is told about a field its request has no rule for. The panel's own requests
+     * aren't: a tab from before an update can send one that's gone.
+     */
+    public function bootStrictTokenRequests(): void
+    {
+        // Runs after Laravel's own callback, which has validated the request by then.
+        $this->app->afterResolving(FormRequest::class, function (FormRequest $request) {
+            if (TokenRequest::is($request)) {
+                $this->app->make(UnknownFields::class)->refuse($request);
+            }
         });
     }
 

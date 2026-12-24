@@ -8,6 +8,7 @@ use App\Models\Node;
 use App\Rules\NoBidiControls;
 use App\Rules\ValidHardwareProfile;
 use App\Services\Images\OsProfiles;
+use App\Support\Database\ColumnValue;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Validator;
 
@@ -25,6 +26,9 @@ class ImageDefinitionRequest extends BaseApiRequest
         // fleet's Proxmox will actually accept. Otherwise the panel's bundled
         // copy applies, which knows less but still catches the obvious.
         $rules['hardware'] = ['sometimes', 'array', new ValidHardwareProfile($this->schemaNode())];
+
+        // The node whose schema that is. Not saved.
+        $rules['schema_node_id'] = 'nullable|integer';
 
         // In the order they run.
         $rules['provisioner_uuids'] = 'sometimes|array|max:10';
@@ -57,7 +61,7 @@ class ImageDefinitionRequest extends BaseApiRequest
      */
     public function attributesForDefinition(): array
     {
-        return Arr::except($this->validated(), ['provisioner_uuids']);
+        return Arr::except($this->validated(), ['provisioner_uuids', 'schema_node_id']);
     }
 
     /**
@@ -75,8 +79,8 @@ class ImageDefinitionRequest extends BaseApiRequest
 
     private function schemaNode(): ?Node
     {
-        return filled($nodeId = $this->input('schema_node_id'))
-            ? Node::find($nodeId)
-            : null;
+        $nodeId = ColumnValue::bigint($this->input('schema_node_id'));
+
+        return $nodeId !== null ? Node::find($nodeId) : null;
     }
 }
