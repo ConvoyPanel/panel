@@ -7,6 +7,11 @@
 
     <title>{{ config('app.name', 'Convoy') }}</title>
 
+    {{-- For a link shared in a chat. --}}
+    <meta property="og:title" content="{{ config('app.name', 'Convoy') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="{{ asset('og.png') }}">
+
     <link rel="icon" href="{{ asset('favicon.svg') }}?v=2" sizes="any" type="image/svg+xml">
 
     @if(!empty($siteConfiguration))
