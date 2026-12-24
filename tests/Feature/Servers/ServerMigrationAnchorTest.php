@@ -31,6 +31,7 @@ use App\Models\User;
 use App\Services\Anchor\AnchorMigrationClient;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
+use App\Services\Servers\MigrationOnbootService;
 use App\Services\Servers\ServerMigrationService;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
@@ -333,6 +334,8 @@ it('copies the guest between members with Anchor when the operator picks it', fu
 
     // The same order as between clusters.
     expect(anchorCallSequence())->toBe([
+        // Whether it starts with its node, which it mustn't until this is over.
+        'read-source-config',
         'export',
         'export-status',
         'install',
@@ -465,6 +468,8 @@ it('runs export, install, verify and only then destroys the source', function ()
     // The ordering, not the membership. Everything else in this file exists to
     // defend the position of `destroy-source` in this list.
     expect(anchorCallSequence())->toBe([
+        // Whether it starts with its node, which it mustn't until this is over.
+        'read-source-config',
         'export',
         'export-status',
         'install',
@@ -969,13 +974,13 @@ it('keeps polling through a phase it has never seen', function () {
     $job = new ExportGuestJob($step, $transfer->id);
     $client = app(AnchorMigrationClient::class);
 
-    $job->handle($client);
+    $job->handle($client, app(MigrationOnbootService::class));
     expect($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($client);
+    $job->handle($client, app(MigrationOnbootService::class));
     expect($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($client);
+    $job->handle($client, app(MigrationOnbootService::class));
 
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
         ->and($polls)->toBe(3)
@@ -1025,7 +1030,7 @@ it('exports again when the artifact expired out from under the transfer', functi
 
     $this->action->execute($this->server, $this->target, false);
 
-    expect(array_slice(anchorCallSequence(), 0, 7))->toBe([
+    expect(array_slice(array_values(array_diff(anchorCallSequence(), ['read-source-config'])), 0, 7))->toBe([
         'export',
         'export-status',
         'install',
@@ -1226,6 +1231,138 @@ it('keeps the verified copy and finishes on the destination when', function (Clo
     expect($this->held->fresh())->server_id->toBe($this->server->id)->state->toBe(AddressState::Assigned);
 })->with('a source that goes quiet after the delete is sent');
 
+/** The values `onboot` was set to, as "node:value", in order. */
+function onbootWrites(): array
+{
+    return collect(Http::recorded())
+        ->map(fn (array $pair) => $pair[0])
+        ->filter(fn (Request $request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/config') && isset($request['onboot']))
+        ->map(fn (Request $request) => (str_contains($request->url(), 'pve1') ? 'pve1:' : 'pve2:').$request['onboot'])
+        ->values()
+        ->all();
+}
+
+it('keeps the source from starting with its node until the copy has taken over', function () {
+    fakeAnchorMigration([
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(['data' => [
+            'onboot' => 1, 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G',
+        ]], 200),
+    ]);
+
+    $this->action->execute($this->server, $this->target, false);
+
+    expect(onbootWrites())->toBe(['pve1:0', 'pve2:1']);
+});
+
+it('lets the source start with its node again when the migration is undone', function () {
+    fakeAnchorMigration([
+        'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(['data' => [
+            'onboot' => 1, 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G',
+        ]], 200),
+        '*/api/v1/templates/installs/*' => Http::response(anchorJob('job-install', 'failed', ['error' => 'qmrestore exited 2']), 200),
+    ]);
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+    } catch (Throwable) {
+    }
+
+    // The guest was off, so it stays off.
+    expect(onbootWrites())->toBe(['pve1:0', 'pve1:1'])
+        ->and(anchorCallSequence())->not->toContain('start')
+        ->and(ServerMigrationTransfer::firstOrFail()->holds_onboot)->toBeFalse();
+});
+
+it('gives up the copy when the source was started after it was made', function () {
+    fakeAnchorMigration([
+        'https://anchor-pve1.example.com/api/v1/pve/*/status/current*' => Http::response(['data' => [
+            'status' => 'running', 'uptime' => 9, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
+        ]], 200),
+    ]);
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+    } catch (Throwable) {
+    }
+
+    expect(anchorCallSequence())->not->toContain('destroy-source')
+        ->and($this->server->fresh())
+        ->node_id->toBe($this->source->id)
+        ->lifecycle->toBe(ServerLifecycle::MIGRATION_FAILED)
+        ->and(ServerMigrationTransfer::firstOrFail()->rolled_back_at)->not->toBeNull();
+});
+
+/** The last step before the server is moved over, with the source's delete already asked for. */
+function destroyStep(object $test): array
+{
+    $deployment = $test->server->deployments()->create([
+        'type' => DeploymentType::MIGRATE,
+        'status' => DeploymentStatus::RUNNING,
+        'should_start_on_completion' => false,
+        'requested_at' => now(),
+    ]);
+    $step = $deployment->addSteps([[
+        'name' => 'destroy-source', 'status' => DeploymentStatus::PENDING, 'progress_mode' => ProgressMode::INDETERMINATE,
+    ]])->first();
+    $transfer = ServerMigrationTransfer::create([
+        'deployment_id' => $deployment->id,
+        'server_id' => $test->server->id,
+        'source_node_id' => $test->source->id,
+        'destination_node_id' => $test->target->id,
+        'source_vmid' => 150,
+        'destination_vmid' => 900,
+        'destination_storage' => 'local-lvm',
+        'was_running' => true,
+        'verified_at' => now(),
+    ]);
+
+    return [$step, $transfer];
+}
+
+/** A source whose guest stays put, and whose delete task ends with $exit. */
+function sourceKeepsGuest(string $exit): array
+{
+    return [
+        'https://anchor-pve1.example.com/api/v1/pve/*/cluster/resources*' => Http::response(['data' => [
+            ['id' => 'qemu/150', 'type' => 'qemu', 'vmid' => 150, 'node' => 'pve1', 'name' => 'web', 'status' => 'stopped'],
+        ]], 200),
+        'https://anchor-pve1.example.com/api/v1/pve/*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => $exit]), 200),
+    ];
+}
+
+it('sends the delete again when the task ended and the guest is still there', function () {
+    fakeAnchorMigration(sourceKeepsGuest('unexpected status'));
+    [$step, $transfer] = destroyStep($this);
+    $job = new DestroySourceGuestJob($step, $transfer->id);
+
+    app()->call([$job, 'handle']);
+    app()->call([$job, 'handle']);
+
+    expect(array_count_values(anchorCallSequence())['destroy-source'])->toBe(2)
+        ->and($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
+
+    // Not a refusal, so it has the whole window.
+    Carbon::setTestNow(now()->addMinutes(DestroySourceGuestJob::REFUSED_MINUTES + 1));
+    app()->call([$job, 'handle']);
+
+    expect($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
+});
+
+it('hands the server over after a minute when Proxmox refuses the delete', function () {
+    fakeAnchorMigration(sourceKeepsGuest("can't remove VM 150 - protection mode enabled"));
+    [$step, $transfer] = destroyStep($this);
+    $job = new DestroySourceGuestJob($step, $transfer->id);
+
+    app()->call([$job, 'handle']);
+    Carbon::setTestNow(now()->addMinutes(DestroySourceGuestJob::REFUSED_MINUTES));
+    app()->call([$job, 'handle']);
+
+    expect($step->fresh())
+        ->status->toBe(DeploymentStatus::FAILED)
+        ->error_message->toBe("pve1 didn't delete VMID 150: can't remove VM 150 - protection mode enabled. Delete it there.")
+        ->and($this->server->fresh()->flag_reason)->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
+});
+
 it('finishes the move from the catch when the queue gives up on the delete', function () {
     fakeAnchorMigration(['*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200)]);
 
@@ -1346,10 +1483,10 @@ it('exports again when Anchor restarted and lost the export', function () {
     [$step, $transfer] = exportStep($this);
     $job = new ExportGuestJob($step, $transfer->id);
 
-    $job->handle(app(AnchorMigrationClient::class));
+    $job->handle(app(AnchorMigrationClient::class), app(MigrationOnbootService::class));
     expect($step->fresh()->task_upid)->toBeNull();
 
-    $job->handle(app(AnchorMigrationClient::class));
+    $job->handle(app(AnchorMigrationClient::class), app(MigrationOnbootService::class));
 
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
         ->and($transfer->fresh()->export_attempts)->toBe(2);

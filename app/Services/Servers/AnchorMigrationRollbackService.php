@@ -127,12 +127,12 @@ class AnchorMigrationRollbackService
     }
 
     /**
-     * Put the guest back the way it was found, which means leaving a guest
-     * that was already stopped alone.
+     * Put the guest back the way it was found: running if it was, and starting
+     * with its node if it did.
      */
     private function restartSource(ServerMigrationTransfer $transfer): void
     {
-        if (! $transfer->was_running) {
+        if (! $transfer->was_running && ! $transfer->holds_onboot) {
             return;
         }
 

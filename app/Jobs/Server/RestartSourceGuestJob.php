@@ -6,8 +6,10 @@ use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Deployment;
+use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\MigrationOnbootService;
 use App\Support\Jobs\TransientFailure;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -18,7 +20,8 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
 
 /**
- * Starts a guest again after the migration that stopped it failed.
+ * Starts a guest again after the migration that stopped it failed, and lets it
+ * start with its node again.
  *
  * Retried for a day, because what failed the migration is often the node not
  * answering, and that takes the restart down with it.
@@ -47,23 +50,34 @@ class RestartSourceGuestJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ProxmoxServerClient $client, ProxmoxPowerClient $power): void
+    public function handle(ProxmoxServerClient $client, ProxmoxPowerClient $power, MigrationOnbootService $onboot): void
     {
         $deployment = Deployment::find($this->deploymentId);
         $server = $deployment?->server;
 
-        // The guest is somebody else's to start once anything has happened to
-        // the server since: it moved, was suspended, or was built again.
+        // The guest is somebody else's to change once anything has happened to
+        // the server since: it moved or was built again.
         if (
             $server === null
             || $server->node_id !== $this->sourceNodeId
-            || $server->isSuspended()
             || $server->deployments()->where('id', '>', $deployment->id)->exists()
         ) {
             return;
         }
 
+        // `qm migrate` has no transfer, and is only undone by this job when it
+        // stopped the guest.
+        $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $deployment->id);
+
         try {
+            if ($transfer !== null) {
+                $onboot->giveBack($transfer);
+            }
+
+            if ($transfer?->was_running === false || $server->isSuspended()) {
+                return;
+            }
+
             if ($client->setServer($server)->getState()->powerState !== PowerState::STOPPED) {
                 return;
             }

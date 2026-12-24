@@ -7,6 +7,7 @@ use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
+use App\Services\Servers\MigrationOnbootService;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -65,11 +66,11 @@ class VerifyMigratedGuestJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ProxmoxMigrationClient $client): void
+    public function handle(ProxmoxMigrationClient $client, MigrationOnbootService $onboot): void
     {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
 
-        $this->step->run(function () use ($client, $transfer) {
+        $this->step->run(function () use ($client, $onboot, $transfer) {
             $destination = $client->getGuestConfig($transfer->destinationNode, $transfer->destination_vmid);
 
             if ($destination === []) {
@@ -111,6 +112,8 @@ class VerifyMigratedGuestJob implements ShouldQueue
                     $transfer->destinationNode->name,
                 ));
             }
+
+            $onboot->giveToCopy($transfer);
 
             $transfer->forceFill(['verified_at' => now()])->save();
         });

@@ -67,6 +67,21 @@ class ProxmoxMigrationClient extends ProxmoxClient
     }
 
     /**
+     * Change one guest's config, addressed the same way.
+     *
+     * @param  array<string, mixed>  $payload
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function updateGuestConfig(Node $node, int $vmid, array $payload): void
+    {
+        $this->setNode($node)
+            ->getHttpClientWithParams(['vmid' => $vmid])
+            ->put('/api2/json/nodes/{node}/qemu/{vmid}/config', $payload);
+    }
+
+    /**
      * Destroy one guest, addressed by node and VMID.
      *
      * Only ever pointed at a destination guest a failed migration left behind:

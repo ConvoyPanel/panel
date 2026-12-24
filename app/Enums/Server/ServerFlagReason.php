@@ -30,7 +30,8 @@ enum ServerFlagReason: string
 
     /**
      * Migrated, but the panel couldn't confirm the source node deleted its
-     * copy of the guest. Properties: `node`, `node_id`, `vmid` (the source's).
+     * copy of the guest. Properties: `node`, `node_id`, `vmid` (the source's),
+     * and `is_running` when that copy is running beside the server.
      */
     case MIGRATION_SOURCE_UNCONFIRMED = 'migration_source_unconfirmed';
 

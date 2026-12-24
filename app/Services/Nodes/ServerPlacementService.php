@@ -4,6 +4,7 @@ namespace App\Services\Nodes;
 
 use App\Data\Cluster\ServerResourceData;
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\PowerState;
 use App\Enums\Server\ProxmoxLock;
 use App\Enums\Server\ServerFlagReason;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
@@ -23,6 +24,7 @@ use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -126,10 +128,21 @@ class ServerPlacementService
 
             // On a cluster the snapshot lists every member's guests, and a
             // VMID is unique across them, so the copy counts wherever it is.
-            $remains = $guests->contains(fn (ServerResourceData $guest) => $guest->vmid === $vmid);
+            $copy = $guests->first(fn (ServerResourceData $guest) => $guest->vmid === $vmid);
 
-            if (! $remains) {
+            if ($copy === null) {
                 $server->clearFlag();
+
+                continue;
+            }
+
+            $isRunning = $copy->status === PowerState::RUNNING->value;
+
+            if ($isRunning !== (bool) ($server->flag_properties['is_running'] ?? false)) {
+                $server->raiseFlag(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED, [
+                    ...Arr::except($server->flag_properties, 'is_running'),
+                    ...($isRunning ? ['is_running' => true] : []),
+                ]);
             }
         }
     }

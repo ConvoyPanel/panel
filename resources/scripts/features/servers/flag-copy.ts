@@ -84,6 +84,10 @@ const SERVER_FLAG_COPY: Record<
         const node = text(p, 'node')
         const vmid = text(p, 'vmid')
 
+        if (p?.is_running === true) {
+            return t`Convoy migrated this server, but its old copy, VMID ${vmid}, is running on ${node} with the same addresses. Stop and delete it there in Proxmox. The flag clears once Convoy sees it's gone.`
+        }
+
         return t`Convoy migrated this server but couldn't confirm that ${node} deleted its old copy, VMID ${vmid}. If it's still on ${node}, delete it there in Proxmox. The flag clears once Convoy sees it's gone.`
     },
     restore_incomplete: () =>

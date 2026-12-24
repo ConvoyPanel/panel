@@ -9,6 +9,7 @@ use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
+use App\Services\Servers\MigrationOnbootService;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,8 +33,9 @@ use function now;
  * cutover. That is the downtime this transport buys correctness with, and it
  * is why the mode is fixed in the protocol rather than offered as an option.
  *
- * Nothing about the source guest is changed here. The archive is a copy, and
- * the guest it was taken from is what a rollback restarts.
+ * Nothing about the source guest is changed here but `onboot`, which is off
+ * until the migration is over ({@see MigrationOnbootService}). The archive is a
+ * copy, and the guest it was taken from is what a rollback restarts.
  */
 class ExportGuestJob implements ShouldQueue
 {
@@ -59,7 +61,7 @@ class ExportGuestJob implements ShouldQueue
     /**
      * @throws AnchorRequestException
      */
-    public function handle(AnchorMigrationClient $anchor): void
+    public function handle(AnchorMigrationClient $anchor, MigrationOnbootService $onboot): void
     {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
         $source = $transfer->sourceNode;
@@ -68,7 +70,9 @@ class ExportGuestJob implements ShouldQueue
         // for the cluster transport: on every run after the first it is
         // already set, so the export is issued once however many times this
         // job is retried or released.
-        $this->step->kickOnce(function () use ($anchor, $transfer, $source) {
+        $this->step->kickOnce(function () use ($anchor, $onboot, $transfer, $source) {
+            $onboot->hold($transfer);
+
             // Addressed to the node that holds the guest, and only ever that
             // one: the agent refuses to dump a VMID that is not in its own
             // `qemu-server` directory, so pointing this at a cluster peer
