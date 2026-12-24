@@ -2,12 +2,10 @@
 
 namespace App\Providers;
 
-use App\Models\User;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Illuminate\Routing\Route;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -16,7 +14,7 @@ use Illuminate\Support\Str;
  *
  * Two documents, one per token API: `/api/docs` for the application API and `/api/docs/client`
  * for the client API. Under /api so the SPA's catch-all route leaves them alone. Who may read
- * them is `convoy.api.docs_public`: anyone, or any signed-in account.
+ * them is up to App\Http\Middleware\RestrictApiDocs.
  */
 class ApiDocsServiceProvider extends ServiceProvider
 {
@@ -43,7 +41,5 @@ class ApiDocsServiceProvider extends ServiceProvider
             ->routes(fn (Route $route) => Str::startsWith($route->uri, 'api/client/'))
             ->withDocumentTransformers($bearer)
             ->expose(ui: 'api/docs/client', document: 'api/docs/client.json');
-
-        Gate::define('viewApiDocs', fn (?User $user = null) => config('convoy.api.docs_public') || $user !== null);
     }
 }

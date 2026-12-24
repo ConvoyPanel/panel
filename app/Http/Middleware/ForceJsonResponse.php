@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 class ForceJsonResponse
 {
     /** API routes a person opens in a browser, whose errors are pages. */
-    private const PAGES = ['api/auth/oauth/*', 'api/auth/sso/*', 'api/docs', 'api/docs/*'];
+    private const PAGES = ['api/auth/oauth/*', 'api/auth/sso/*', 'api/docs', 'api/docs/client'];
 
     public function handle(Request $request, Closure $next): Response
     {

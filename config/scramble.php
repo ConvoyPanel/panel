@@ -1,8 +1,8 @@
 <?php
 
+use App\Http\Middleware\RestrictApiDocs;
 use App\Support\OpenApi\LaravelDataToSchema;
 use App\Support\OpenApi\PaginatedDataReturnType;
-use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
 use Dedoc\Scramble\OpenApiVersion;
 
 return [
@@ -175,7 +175,7 @@ return [
 
     'middleware' => [
         'web',
-        RestrictedDocsAccess::class,
+        RestrictApiDocs::class,
     ],
 
     'extensions' => [
