@@ -18,7 +18,6 @@ use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\PortForwardService;
-use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
@@ -228,7 +227,7 @@ class ServerPlacementService
 
         try {
             $owner = $this->identity->identify($server, $target);
-        } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException) {
+        } catch (ConvoyRequestException|ConnectionException) {
             return null;
         }
 
@@ -250,7 +249,7 @@ class ServerPlacementService
             ->each(function (Server $server) use ($node) {
                 try {
                     $this->identity->check($server->setRelation('node', $node));
-                } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException) {
+                } catch (ConvoyRequestException|ConnectionException) {
                     // A later poll asks again.
                 }
             });

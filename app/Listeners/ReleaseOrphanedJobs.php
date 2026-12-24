@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use Illuminate\Contracts\Redis\Factory as Redis;
+use Illuminate\Redis\Connections\PhpRedisConnection;
 use Laravel\Horizon\Contracts\MasterSupervisorRepository;
 use Laravel\Horizon\Events\MasterSupervisorLooped;
 use Laravel\Horizon\SupervisorProcess;
@@ -61,6 +62,7 @@ class ReleaseOrphanedJobs
             return;
         }
 
+        /** @var PhpRedisConnection $redis Its options for `zadd` aren't Redis's own. */
         $redis = $this->redis->connection($config['connection'] ?? null);
         $reserved = "queues:{$queue}:reserved";
 
