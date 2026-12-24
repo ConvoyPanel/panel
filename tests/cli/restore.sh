@@ -37,7 +37,10 @@ fake_psql() {
             mv "$FAKE/db/$name" "$FAKE/db/$to" ;;
         "INSERT INTO settings"*) grep -o "{.*}" <<<"$sql" > "$FAKE/paused-$database" ;;
         *"FROM settings"*) [[ ! -e "$FAKE/live-paused" ]] && echo 0 || echo 1 ;;
-        *to_regclass*) if grep -q 'CREATE TABLE users' "$FAKE/db/$database"; then echo t; else echo f; fi ;;
+        *"to_regclass('public.users')"*) if grep -q 'CREATE TABLE users' "$FAKE/db/$database"; then echo t; else echo f; fi ;;
+        *"to_regclass('public.migrations')"*) [[ ! -e "$FAKE/psql-error" ]] || { cat "$FAKE/psql-error" >&2; return 2; }
+            [[ -e "$FAKE/db/$database" ]] && echo t ;;
+        *"SELECT migration FROM migrations"*) grep -E '^[0-9]{4}_' "$FAKE/db/$database" || fake_migrations "$database" ;;
         *"count(*) FROM nodes"*) cat "$FAKE/nodes" 2>/dev/null || echo 2 ;;
     esac
 }
@@ -111,8 +114,9 @@ expect "and no is no" "1 convoy=-- tuesday  no" "$STATUS $(databases) $([[ -e "$
 set_release() { ( cd "$CONVOY_DIR" && set_env CONVOY_VERSION "$1" ); }
 older_release() {
     with_backup
-    mkdir -p "$FAKE/panel/app/Services/Nodes"
+    mkdir -p "$FAKE"/panel/{app/Services/Nodes,database/migrations,database/settings}
     echo "<?php" > "$FAKE/panel/app/Services/Nodes/NodeService.php"
+    touch "$FAKE/panel/database/migrations/2026_12_22_150002_keep_why_a_port_forward_is_refused.php"
     image "$PANEL:6.0.0-alpha.8" sha256:panelalpha8 6.0.0-alpha.8
     set_release 6.0.0-alpha.8
 }
@@ -139,6 +143,59 @@ run restore "$backup" --yes
 run restore --undo --yes
 expect "and with the older one doesn't" "0 convoy=-- tuesday convoy_before_restore=-- monday  0" \
     "$STATUS $(databases)$(find "$FAKE" -name 'paused-*') $(grep -c Continue <<<"$OUT")"
+
+# ---- a database that a newer release than the panel's has used
+newer=2026_12_24_800004_let_users_confirm_a_new_email
+older_release
+echo "$newer" >> "$FAKE/db/convoy"
+run restore "$backup" --yes
+expect "going back to an older release works" "0 convoy=-- monday convoy_before_restore=-- tuesday " "$STATUS $(databases)"
+expect_part "and names the release to set first, then --undo" \
+    "It's from a newer release, so to put it back,
+  first set CONVOY_VERSION in $CONVOY_DIR/.env to 6, then run 'convoy restore --undo'." "$OUT"
+run restore --undo --yes
+expect "--undo alone would start the older one on it, so it's refused" \
+    "1 convoy=-- monday convoy_before_restore=-- tuesday  running running running  no" \
+    "$STATUS $(databases) $(states) $(changed)$([[ -e "$FAKE/paused-convoy_before_restore" ]] && echo yes || echo no)"
+expect_part "with the reason" "the database from before the restore is from a newer release than Convoy 6.0.0-alpha.8, so nothing was changed." "$OUT"
+expect_part "and the way out" "Set CONVOY_VERSION in $CONVOY_DIR/.env to the release that used it, then run 'convoy restore --undo' again." "$OUT"
+rm -r "${FAKE:?}/panel"
+set_release 6
+run restore --undo --yes
+expect "in that order it works" "0 convoy=-- tuesday convoy_before_restore=-- monday " "$STATUS $(databases)"
+expect_not "and --undo is the way back from it" "from a newer release" "$OUT"
+
+for name in older current; do
+    if [[ "$name" == older ]]; then older_release; made="$newer"; else with_backup; made=2999_01_01_000000_from_later; fi
+    printf '%s\n%s' "$made" "$complete" | gzip > "$work/offsite/newer.sql.gz"
+    run restore "$work/offsite/newer" --yes
+    expect "a newer release's backup is refused by an $name one" "1 convoy=-- tuesday  running running running " "$STATUS $(databases) $(states)"
+    expect_part "with the way out" "to the release that made it, then run 'convoy restore $work/offsite/newer' again." "$OUT"
+done
+expect "without asking the panel, whose older releases can't tell" 0 "$(grep -c maintenance:check-database "$CALLS")"
+
+with_backup
+printf '%s\n' 2026_11_13_000002_store_iso_sizes_in_bytes "$complete" | gzip > "$work/offsite/v5.sql.gz"
+run restore "$work/offsite/v5" --yes
+expect "a migration of 5.x that 6.x doesn't have is no newer release's" 0 "$STATUS"
+
+# What can't be found out isn't fine.
+for name in psql image panel; do
+    with_backup
+    case "$name" in
+        psql) echo "psql: error: connection refused" > "$FAKE/psql-error"; reason="connection refused" ;;
+        image) mkdir -p "$FAKE/panel/app"; echo node_changes_paused > "$FAKE/panel/app/x"; reason="database" ;;
+        panel) echo 1 > "$FAKE/check-status"; echo "SQLSTATE[08006] no answer" > "$FAKE/check-says"; reason="SQLSTATE[08006] no answer" ;;
+    esac
+    run restore "$backup" --yes
+    expect "a check that fails stops the restore ($name)" "1 convoy=-- tuesday  running running running " "$STATUS $(databases) $(states)"
+    expect_part "with the reason" "$reason" "$OUT"
+done
+with_backup
+run restore "$backup" --yes
+echo "psql: error: connection refused" > "$FAKE/psql-error"
+run restore --undo --yes
+expect "and --undo" "1 convoy=-- monday convoy_before_restore=-- tuesday " "$STATUS $(databases)"
 
 # ---- refused with nothing touched
 untouched="1 convoy=-- tuesday "
