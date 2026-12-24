@@ -52,7 +52,7 @@ interface Props {
 
 /**
  * The admin overview's actions, under the heading: Migrate, Restart and Shut
- * down (Start once stopped), and a ⋯ menu with Kill, Suspend
+ * down (Start once stopped), and a ⋯ menu with Force off, Suspend
  * (Unsuspend once suspended) and Delete. On a phone Restart and Shut down are
  * in the ⋯ menu too, so the row fits.
  */

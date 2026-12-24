@@ -1,4 +1,4 @@
-import { useDeleteServer } from '@/features/servers/admin/api.ts'
+import { serverQueries, useDeleteServer } from '@/features/servers/admin/api.ts'
 import DeleteServerDialog from '@/features/servers/components/admin/DeleteServerDialog.tsx'
 import type { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
@@ -6,11 +6,13 @@ import { getApiErrorMessage } from '@/utils/http.ts'
 import { useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
+import { queryClient } from '@/lib/query-client.ts'
+
 import { toast } from '@/components/ui/Toast'
 
 interface Options {
     /** Runs after the API accepts the delete. The overview leaves for the list. */
-    onDeleted?: () => void
+    onDeleted?: () => void | Promise<void>
 }
 
 /**
@@ -42,7 +44,7 @@ const useServerDeletion = ({ onDeleted }: Options = {}) => {
                 remove.mutate(
                     { uuid: server.uuid, noPurge },
                     {
-                        onSuccess: () => {
+                        onSuccess: async () => {
                             setPending(null)
                             toast.add({
                                 title: noPurge
@@ -50,7 +52,12 @@ const useServerDeletion = ({ onDeleted }: Options = {}) => {
                                     : t`Deleting ${name}`,
                                 type: 'success',
                             })
-                            onDeleted?.()
+                            // Before the refetch: the server's own page would
+                            // fail to load what is gone.
+                            await onDeleted?.()
+                            await queryClient.invalidateQueries({
+                                queryKey: serverQueries.all(),
+                            })
                         },
                         onError: e =>
                             toast.add({
