@@ -5520,6 +5520,10 @@ msgstr "無法鎖定備份"
 msgid "Couldn't make {bridge} VLAN-aware"
 msgstr "無法為 {bridge} 啟用 VLAN 感知"
 
+#: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
+msgid "Couldn't mount it."
+msgstr "無法掛載。"
+
 #: resources/scripts/features/servers/media/use-media-actions.tsx
 msgid "Couldn't mount the ISO"
 msgstr "無法掛載 ISO"

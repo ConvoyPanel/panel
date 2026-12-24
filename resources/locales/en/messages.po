@@ -5520,6 +5520,10 @@ msgstr "Couldn't lock the backup"
 msgid "Couldn't make {bridge} VLAN-aware"
 msgstr "Couldn't make {bridge} VLAN-aware"
 
+#: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
+msgid "Couldn't mount it."
+msgstr "Couldn't mount it."
+
 #: resources/scripts/features/servers/media/use-media-actions.tsx
 msgid "Couldn't mount the ISO"
 msgstr "Couldn't mount the ISO"
