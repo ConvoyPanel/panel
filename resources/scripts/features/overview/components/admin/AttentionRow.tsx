@@ -100,7 +100,7 @@ const AttentionRow = ({ item }: { item: AttentionItem }) => {
                     <Link
                         {...link.link}
                         className={
-                            'text-foreground focus-visible:after:ring-ring font-medium wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset sm:hidden'
+                            'text-foreground focus-visible:after:ring-ring static font-medium wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset sm:hidden'
                         }
                     >
                         {title}

@@ -489,7 +489,7 @@ const DataTable = <TData,>({
                         />
                         {/* Scrolls on a phone too narrow for them, so
                             the clear button stays in reach. */}
-                        <div className='clip-slack no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto'>
+                        <div className='clip-slack no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden'>
                             {bulkActions(selectedRows, () =>
                                 table.resetRowSelection()
                             )}

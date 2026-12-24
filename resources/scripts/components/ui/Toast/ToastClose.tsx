@@ -21,7 +21,7 @@ const ToastClose = ({
             // The pseudo-element widens the hit target past the 28px button without
             // pushing the row layout around.
             className={cn(
-                "text-muted-foreground hover:text-foreground relative shrink-0 after:absolute after:-inset-2 after:content-['']",
+                "text-muted-foreground hover:text-foreground relative shrink-0 after:absolute after:-inset-2 after:content-[''] pointer-coarse:after:-inset-3.5",
                 className
             )}
             {...props}

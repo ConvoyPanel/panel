@@ -126,7 +126,7 @@ const Placement = () => {
                                 a list's status filter does. */}
                             <div
                                 className={
-                                    'clip-slack no-scrollbar scroll-fade-x max-w-full overflow-x-auto'
+                                    'clip-slack no-scrollbar scroll-fade-x max-w-full overflow-x-auto overflow-y-hidden'
                                 }
                             >
                                 <FormControl>

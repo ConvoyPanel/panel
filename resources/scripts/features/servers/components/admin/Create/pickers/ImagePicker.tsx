@@ -221,7 +221,11 @@ const ImagePicker = () => {
                         </FormControl>
                         <PopoverContent
                             align={'start'}
-                            initialFocus={searchRef}
+                            // On a touch screen that would open the keyboard
+                            // over the list; the other pickers don't either.
+                            initialFocus={type =>
+                                type === 'touch' || searchRef.current
+                            }
                             className={
                                 'w-(--anchor-width) min-w-[min(28rem,calc(100vw-2rem))]'
                             }
@@ -285,7 +289,7 @@ const ImagePicker = () => {
                                                 }}
                                                 className={cn(
                                                     popoverItemClassName,
-                                                    'h-[34px] gap-2 py-0',
+                                                    'h-[34px] gap-2 py-0 pointer-coarse:h-11',
                                                     isActive
                                                         ? 'font-medium'
                                                         : 'text-muted-foreground'

@@ -68,6 +68,6 @@ const PopoverFooter = ({ className, ...props }: ComponentProps<'div'>) => (
  * `data-selected`.
  */
 const popoverItemClassName =
-    'text-foreground data-selected:bg-foreground/7 hover:bg-foreground/7 focus-visible:bg-foreground/7 rounded-control flex w-full shrink-0 cursor-default items-center gap-2.5 px-2 py-1.5 text-left outline-none disabled:pointer-events-none disabled:opacity-50'
+    'text-foreground data-selected:bg-foreground/7 hover:bg-foreground/7 focus-visible:bg-foreground/7 rounded-control flex w-full pointer-coarse:min-h-11 shrink-0 cursor-default items-center gap-2.5 px-2 py-1.5 text-left outline-none disabled:pointer-events-none disabled:opacity-50'
 
 export { PopoverSearch, PopoverBody, PopoverFooter, popoverItemClassName }

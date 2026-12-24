@@ -32,7 +32,7 @@ const OverviewLink = ({
         <Link
             {...link}
             className={cn(
-                'hover:after:bg-foreground/[0.025] outline-none after:absolute after:inset-0 after:transition-colors',
+                'hover:after:bg-foreground/[0.025] static outline-none after:absolute after:inset-0 after:transition-colors',
                 'focus-visible:after:ring-ring focus-visible:after:ring-2 focus-visible:after:ring-inset',
                 className
             )}

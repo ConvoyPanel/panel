@@ -42,7 +42,7 @@ const CommandDialog = ({
                 <Command
                     shouldFilter={shouldFilter}
                     className={
-                        '[&_[data-slot=command-input-wrapper]]:mb-1 [&_[data-slot=command-input-wrapper]]:px-2.5 [&_[data-slot=command-input-wrapper]]:after:inset-x-1 [&_[data-slot=command-item]]:min-h-10 [&_[data-slot=command-item]]:rounded-[10px] [&_[data-slot=command-item]]:py-1 [&_[data-slot=command-list]]:p-0'
+                        '[&_[data-slot=command-input-wrapper]]:mb-1 [&_[data-slot=command-input-wrapper]]:px-2.5 [&_[data-slot=command-input-wrapper]]:after:inset-x-1 [&_[data-slot=command-item]]:min-h-10 [&_[data-slot=command-item]]:rounded-[10px] [&_[data-slot=command-item]]:py-1 pointer-coarse:[&_[data-slot=command-item]]:min-h-11 [&_[data-slot=command-list]]:p-0'
                     }
                 >
                     {children}

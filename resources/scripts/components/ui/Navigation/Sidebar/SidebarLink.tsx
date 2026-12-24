@@ -20,7 +20,7 @@ const trimSlash = (path: string) =>
     path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
 
 /**
- * A 34px nav link: 17px icon, 10px gap, label. Active is the hover gray with
+ * A 34px nav link, 44px under a finger: 17px icon, 10px gap, label. Active is the hover gray with
  * ink 500 text; at rest it is the secondary color, and hover only darkens the
  * text.
  *
@@ -67,7 +67,7 @@ const SidebarLink = ({
             onClick={onNavigate}
             title={collapsed ? label : undefined}
             className={cn(
-                'hover:text-foreground ease-drawer focus-visible:shadow-focus relative isolate flex h-[34px] w-full shrink-0 items-center gap-2.5 rounded-[7px] whitespace-nowrap transition-[padding] duration-240 outline-none motion-reduce:transition-none',
+                'hover:text-foreground ease-drawer focus-visible:shadow-focus relative isolate flex h-[34px] w-full shrink-0 items-center gap-2.5 rounded-[7px] whitespace-nowrap transition-[padding] duration-240 outline-none motion-reduce:transition-none pointer-coarse:h-11',
                 collapsed ? 'px-[7.5px]' : 'px-2',
                 className
             )}

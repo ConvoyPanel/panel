@@ -180,7 +180,7 @@ const SelectItem = ({
     <SelectPrimitive.Item
         data-slot='select-item'
         className={cn(
-            'rounded-control text-foreground focus:bg-edge/35 data-highlighted:bg-edge/35 data-disabled:text-faint relative flex min-h-8 w-full cursor-default items-center gap-2 py-1.5 pr-8 pl-2.5 text-sm outline-none select-none data-disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2',
+            'rounded-control text-foreground focus:bg-edge/35 data-highlighted:bg-edge/35 data-disabled:text-faint relative flex min-h-8 w-full cursor-default items-center gap-2 py-1.5 pr-8 pl-2.5 text-sm outline-none select-none data-disabled:pointer-events-none pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2',
             className
         )}
         {...props}

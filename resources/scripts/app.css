@@ -399,6 +399,35 @@
     }
 
     /*
+     * A finger needs 44px, and most things here are drawn at 20 to 36. On a
+     * touch screen, links and buttons also take the taps around them, up to
+     * that size. Two side by side leave each other the space between them.
+     *
+     * One with an `::after` of its own overrides this in a later layer. If that
+     * covers a card (`after:inset-0`), the link has to be `static`.
+     */
+    @media (pointer: coarse) {
+        :is(a[href], button, [role='button'], [data-slot='switch']) {
+            position: relative;
+
+            &::after {
+                content: '';
+                position: absolute;
+                inset-block: min(0px, (100% - 2.75rem) / 2);
+                inset-inline: min(0px, (100% - 2.75rem) / 2);
+            }
+
+            &:has(+ :is(a[href], button))::after {
+                inset-inline-end: clamp(-0.25rem, (100% - 2.75rem) / 2, 0px);
+            }
+
+            & + :is(a[href], button)::after {
+                inset-inline-start: clamp(-0.25rem, (100% - 2.75rem) / 2, 0px);
+            }
+        }
+    }
+
+    /*
      * Base UI pins the hidden <input> of a checkbox, switch or radio that has no
      * `name` with an inline `position: fixed; top: 0; left: 0`, so focusing it
      * scrolls nothing. Inside a dialog, drawer or sheet the popup is transformed,
@@ -469,7 +498,8 @@
 @layer utilities {
     /* A name cut short with an ellipsis still takes the taps above and below. */
     @media (pointer: coarse) {
-        :is(a[href], button).truncate {
+        :is(a[href], button, [role='button']).truncate,
+        .truncate:has(> [role='button']) {
             overflow: clip visible;
         }
     }

@@ -22,7 +22,7 @@ const Checkbox = ({ className, ...props }: CheckboxProps) => (
             'transition-[background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none',
             'hover:not-data-disabled:bg-hover dark:hover:not-data-disabled:bg-input/50',
             // A 16px box is a small target; the pseudo-element widens it.
-            'after:absolute after:-inset-x-3 after:-inset-y-2',
+            'after:absolute after:-inset-x-3 after:-inset-y-2 pointer-coarse:after:-inset-3.5',
             'focus-visible:shadow-focus',
             'aria-invalid:shadow-[inset_0_0_0_1px_var(--danger),0_0_0_3px_color-mix(in_srgb,var(--danger)_12%,transparent)]',
             'data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary hover:data-checked:bg-primary/88 data-checked:not-focus-visible:shadow-none',

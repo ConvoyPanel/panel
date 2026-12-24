@@ -191,7 +191,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                 data-covered={covers || undefined}
                 className={cn(
                     buttonVariants({ variant, size }),
-                    swaps && 'overflow-hidden',
+                    swaps && 'overflow-x-clip',
                     className
                 )}
                 disabled={disabled}
