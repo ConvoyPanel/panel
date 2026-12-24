@@ -299,7 +299,7 @@ The server's own `lifecycle` says whether it can be used:
 | `deferred_os_selection` | Its owner still has to choose an image. |
 | `installing`, `restoring_backup`, `migrating`, `deleting` | Work is in progress. |
 | `install_failed`, `deletion_failed` | An administrator has to look at it. `POST /servers/{server}/retry-installation` tries an installation again, and `DELETE /servers/{server}` a deletion. |
-| `migration_failed` | The server still works. |
+| `migration_failed` | The server still works, unless the migration failed on its new node. [Failed migrations](#failed-migrations) says what to do then. |
 
 A suspended server keeps its `lifecycle` and has `suspended_at` set.
 
@@ -334,6 +334,23 @@ A suspended server keeps its `lifecycle` and has `suspended_at` set.
   `GET /servers/{server}/deployment`, and `DELETE` on the same path cancels the rebuild. The server is `ready` again and
   keeps its old system. The rebuild ends as `failed`, with `canceled` as the `error_code` of its step.
 
+## Failed migrations
+
+A migration that fails before the server is on its new node is undone, and the server goes on where it was. After that
+there is no way back, so Convoy finishes the migration on the new node. While that node doesn't answer it keeps trying
+for an hour, and the server stays `migrating`. Then the server is `migration_failed`, and `is_resumable` is `true` in
+`GET /servers/{server}/deployment`.
+
+- **Going on:** `POST /servers/{server}/migration/resume` tries the steps that are left again. It answers with the
+  migration, which `GET /servers/{server}/deployment` follows from there. A server with nothing left to try is refused
+  with `nothing_to_resume`.
+- **Starting:** While `is_network_pending` is `true`, the VM still has the network settings of the old node. Anything
+  that would start it is refused with `network_pending`: power commands, lifting a suspension, and another migration. The
+  VM doesn't start with its node either. This ends once Convoy has written the new settings.
+- **Dismissing:** `DELETE /servers/{server}/migration/failure` makes the server `ready`. That changes nothing about its
+  network: while `is_network_pending` is `true` it still can't start, and the migration can still be resumed. When Convoy
+  couldn't switch the server over to its new node at all, dismissing is refused with `migration_unfinished`.
+
 ## Power commands
 
 `POST /servers/{server}/power` answers once Proxmox has taken the command. `GET /servers/{server}/state` follows it:
@@ -341,7 +358,8 @@ A suspended server keeps its `lifecycle` and has `suspended_at` set.
 
 A command is refused with `server_busy` while the server is installing, restored, moved or deleted, and with
 `server_locked` while a backup runs. Try both again when that has finished. While a backup is restored, `kill` is
-accepted. After a failed installation only `shutdown` and `kill` are.
+accepted. After a failed installation only `shutdown` and `kill` are. A server whose migration failed before its network
+was written can't be started either, see [Failed migrations](#failed-migrations).
 
 The next command is accepted once the one before has ended. Until then it's refused with `power_action_in_progress`, so
 send it again after a second.
