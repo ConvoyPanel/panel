@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Admin\AdminPermission;
 use App\Enums\Audit\AuditEvent;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
@@ -7,6 +8,7 @@ use App\Models\AddressBlockGroupToInterface;
 use App\Models\AuditLog;
 use App\Models\NetworkInterface;
 use App\Models\Node;
+use App\Models\Server;
 use App\Models\User;
 
 it('can filter address block groups by node', function () {
@@ -221,4 +223,26 @@ describe('a new pool in one request', function () {
         $this->bridge->update(['sdn_zone' => 'natnet']);
         ($this->pool)(['network_interface_id' => $this->bridge->id])->assertStatus(422)->assertJsonValidationErrors('network_interface_id');
     });
+});
+
+it('gives a role that may not see servers only the names of those a pool can serve', function () {
+    $owner = User::factory()->create(['email' => 'customer@example.com']);
+    $node = Node::factory()->create();
+    $pool = AddressBlockGroup::factory()->create();
+    NetworkInterface::factory()->for($node)->create()->addressBlockGroups()->attach($pool);
+    $server = Server::factory()->for($node)->for($owner)->create(['name' => 'web']);
+    $url = "/api/admin/address-block-groups/{$pool->id}/compatible-servers";
+
+    $this->actingAs(operator([AdminPermission::ADDRESS_BLOCK_GROUPS_MANAGE]))->getJson($url)
+        ->assertOk()
+        ->assertJsonPath('data', [['id' => $server->id, 'uuid' => $server->uuid, 'name' => 'web']])
+        ->assertJsonPath('pagination.total', 1);
+    // Finding it by its owner would say whose it is.
+    $this->getJson("{$url}?filter[*]=customer@example.com")->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson("{$url}?filter[*]=web")->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson("{$url}?filter[user_id]={$owner->id}")->assertForbidden()->assertJsonPath('code', 'permission_missing');
+
+    $this->actingAs(operator([AdminPermission::ADDRESS_BLOCK_GROUPS_MANAGE, AdminPermission::SERVERS_READ]))
+        ->getJson("{$url}?filter[*]=customer@example.com")
+        ->assertJsonPath('data.0.user_id', $owner->id);
 });

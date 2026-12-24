@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Data\Storage\StorageConsumerData;
 use App\Data\Storage\StorageConsumersData;
+use App\Enums\Admin\AdminPermission;
 use App\Http\Controllers\Controller;
 use App\Models\Backup;
 use App\Models\ServerDisk;
 use App\Models\Storage;
+use App\Support\Admin\AdminPermissions;
+use Illuminate\Http\Request;
 use Spatie\LaravelData\DataCollection;
 
 /**
@@ -21,10 +24,10 @@ use Spatie\LaravelData\DataCollection;
  */
 class StorageConsumerController extends Controller
 {
-    public function __invoke(Storage $storage)
+    public function __invoke(Request $request, Storage $storage)
     {
         return new StorageConsumersData(
-            servers: $this->servers($storage),
+            servers: $this->servers($storage, AdminPermissions::heldBy($request, AdminPermission::USERS_READ)),
             backups: $this->backups($storage),
             restorableBackups: Backup::query()->where('storage_id', $storage->id)->successful()->count(),
             restorableBackupServers: Backup::query()->where('storage_id', $storage->id)->successful()->distinct()->count('server_id'),
@@ -48,7 +51,7 @@ class StorageConsumerController extends Controller
     }
 
     /** @return DataCollection<int, StorageConsumerData> */
-    private function servers(Storage $storage): DataCollection
+    private function servers(Storage $storage, bool $withOwners): DataCollection
     {
         $disks = ServerDisk::query()
             ->where('storage_id', $storage->id)
@@ -57,7 +60,7 @@ class StorageConsumerController extends Controller
             ->groupBy('server_id');
 
         $rows = $disks
-            ->map(function ($group) {
+            ->map(function ($group) use ($withOwners) {
                 /** @var ServerDisk $first */
                 $first = $group->first();
 
@@ -71,7 +74,7 @@ class StorageConsumerController extends Controller
                     nodeId: $server->node_id,
                     name: $server->name,
                     size: (int) $group->sum('size'),
-                    owner: $server->user->email,
+                    owner: $withOwners ? $server->user->email : null,
                     detail: 'vmid '.$server->vmid,
                     // Deleting a server is offered, but the dialog makes the
                     // operator type its name -- see the client.

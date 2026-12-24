@@ -1,6 +1,10 @@
-import { getCompatibleServers, useAttachedNodes } from '@/features/ipam/api.ts'
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
+import {
+    type CompatibleServer,
+    getCompatibleServers,
+    useAttachedNodes,
+} from '@/features/ipam/api.ts'
 import { useServer } from '@/features/servers/admin/api.ts'
-import { Server } from '@/types/server.ts'
 import { cn } from '@/utils'
 import { useLingui } from '@lingui/react/macro'
 import { IconCheck, IconServer } from '@tabler/icons-react'
@@ -20,14 +24,15 @@ const ServerPicker = ({ addressBlockGroupId }: Props) => {
     }>({
         name: 'serverId',
     })
+    const canSeeServers = useAdminPermission('servers.read')
     const { data: selectedServer, isLoading: isLoadingSelection } = useServer(
-        field.value ? Number(field.value) : null
+        canSeeServers && field.value ? Number(field.value) : null
     )
 
     const { data: nodes } = useAttachedNodes(addressBlockGroupId, {})
 
     return (
-        <ResourceComboboxForm<Server>
+        <ResourceComboboxForm<CompatibleServer>
             queryKey={`compatible-servers-${addressBlockGroupId}`}
             accessorKey={'id'}
             name={'serverId'}
@@ -47,13 +52,15 @@ const ServerPicker = ({ addressBlockGroupId }: Props) => {
                 <>
                     <dl className={'flex grow flex-col overflow-hidden'}>
                         <dt className={'truncate'}>{server.name}</dt>
-                        <dd
-                            className={
-                                'text-hint text-muted-foreground truncate'
-                            }
-                        >
-                            {server.node?.displayName}
-                        </dd>
+                        {server.node && (
+                            <dd
+                                className={
+                                    'text-hint text-muted-foreground truncate'
+                                }
+                            >
+                                {server.node.displayName}
+                            </dd>
+                        )}
                     </dl>
 
                     <IconCheck
@@ -64,14 +71,14 @@ const ServerPicker = ({ addressBlockGroupId }: Props) => {
                     />
                 </>
             )}
-            renderTrigger={() => (
+            renderTrigger={listed => (
                 <>
                     {isLoadingSelection ? (
                         <Skeleton className={'h-3 w-24'} />
-                    ) : selectedServer ? (
-                        selectedServer.name
                     ) : (
-                        t`Select a server`
+                        (selectedServer?.name ??
+                        listed?.name ??
+                        t`Select a server`)
                     )}
 
                     <IconServer className={'ml-auto size-4 opacity-50'} />

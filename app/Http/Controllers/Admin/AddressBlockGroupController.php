@@ -10,6 +10,7 @@ use App\Data\Ipam\NearlyFullBlockData;
 use App\Data\Node\NetworkInterfaceData;
 use App\Data\PaginationMeta;
 use App\Data\Server\ServerData;
+use App\Enums\Admin\AdminPermission;
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
@@ -29,6 +30,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\Sorts\SortsAddressBlockGroupsByUse;
 use App\Models\Sorts\SortsByExpression;
+use App\Support\Admin\AdminPermissions;
 use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
 use Illuminate\Database\ConnectionInterface;
@@ -337,8 +339,18 @@ class AddressBlockGroupController
         return response()->noContent();
     }
 
+    /**
+     * Whoever gives out addresses has to find the server. The rest of it, and whose it is, takes
+     * the permission to see servers.
+     */
     public function getCompatibleServers(Request $request, AddressBlockGroup $addressBlockGroup)
     {
+        $canSeeServers = AdminPermissions::heldBy($request, AdminPermission::SERVERS_READ);
+
+        if ($request->has('filter.user_id')) {
+            AdminPermissions::require($request, AdminPermission::SERVERS_READ);
+        }
+
         $servers = QueryBuilder::for(Server::query())
             ->with(['node' => fn ($query) => $query->forList()])
             ->whereHas('node.networkInterfaces.addressBlockGroups', function (Builder $query) use ($addressBlockGroup): void {
@@ -346,7 +358,8 @@ class AddressBlockGroupController
             })
             ->defaultSort('-id')
             ->allowedFilters([
-                AllowedFilter::custom('*', new FiltersServerWildcard),
+                // Neither an owner nor a VMID can be looked up by searching for it.
+                AllowedFilter::custom('*', new FiltersServerWildcard(isStaff: $canSeeServers)),
                 AllowedFilter::custom('node_id', FiltersExactTyped::bigint()),
                 AllowedFilter::custom('user_id', FiltersExactTyped::bigint()),
                 'name',
@@ -354,6 +367,12 @@ class AddressBlockGroupController
             ->paginate(PerPage::from($request))
             ->appends($request->query());
 
-        return PaginationMeta::paginate($servers, ServerData::class);
+        $page = PaginationMeta::paginate($servers, ServerData::class);
+
+        if (! $canSeeServers) {
+            $page['data']->only('id', 'uuid', 'name');
+        }
+
+        return $page;
     }
 }

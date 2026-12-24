@@ -38,7 +38,8 @@ export interface ResourceComboBoxFormProps<T> {
     name: string
     fetcher: (query: string, page: number) => Promise<PaginatedResult<T>>
     renderItem: (item: T, isSelected: boolean) => ReactNode
-    renderTrigger: () => ReactNode
+    /** Gets the chosen item while the list has it. */
+    renderTrigger: (selected?: T) => ReactNode
     label: string
     searchPlaceholder?: string
     nothingFoundMessage?: ReactNode
@@ -99,6 +100,11 @@ const ResourceComboboxForm = <T,>({
     const pages = data?.pages ?? []
     const isEmpty = pages[0]?.items.length === 0
 
+    const selectedItem = (value: unknown) =>
+        pages
+            .flatMap(page => page.items)
+            .find(item => String(item[accessorKey]) === String(value))
+
     return (
         <FormField
             name={name}
@@ -130,7 +136,7 @@ const ResourceComboboxForm = <T,>({
                                         !field.value && 'text-faint'
                                     )}
                                 >
-                                    {renderTrigger()}
+                                    {renderTrigger(selectedItem(field.value))}
                                 </Button>
                             </PopoverTrigger>
                         </FormControl>

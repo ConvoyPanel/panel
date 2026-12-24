@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Admin\AdminPermission;
 use App\Models\Backup;
 use App\Models\ISO;
 use App\Models\Node;
@@ -28,6 +29,16 @@ it('lists what is occupying the storage, largest first', function () {
         ->json('data.servers.*.name');
 
     expect($names)->toBe(['large', 'small']);
+});
+
+it('gives the owner\'s email only to a role that may see accounts', function () {
+    $server = Server::factory()->for($this->node)->for($this->admin)->create();
+    ServerDisk::factory()->for($server)->create(['storage_id' => $this->storage->id]);
+    $owner = fn (User $viewer) => $this->actingAs($viewer)
+        ->getJson("/api/admin/storages/{$this->storage->id}/consumers")->assertOk()->json('data.servers.0.owner');
+
+    expect($owner(operator([AdminPermission::NODES_READ])))->toBeNull()
+        ->and($owner(operator([AdminPermission::NODES_READ, AdminPermission::USERS_READ])))->toBe($this->admin->email);
 });
 
 it('sums a server that has several disks here rather than listing it twice', function () {

@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     StorageOffline,
     StorageType,
@@ -326,6 +327,7 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
         null
     )
     const [deleting, setDeleting] = useState(false)
+    const canSeeAccounts = useAdminPermission('users.read')
 
     // The inventory is small and already cached by the list this page is
     // reached from, so it doubles as the lookup.
@@ -407,7 +409,7 @@ const StorageDetail = ({ storageId }: { storageId: number }) => {
                         caption={t`Servers on this storage`}
                         rows={consumers?.servers ?? []}
                         sortKey={'serversSort'}
-                        ownerLabel={t`Owner`}
+                        ownerLabel={canSeeAccounts ? t`Owner` : undefined}
                         onDelete={setPendingServer}
                     />
                     <StorageConsumerTable
