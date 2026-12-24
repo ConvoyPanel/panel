@@ -10,13 +10,11 @@ const changedServer = async (page: Page) => {
     const url = `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
     const [server] = (await (await api(page).get(url)).json()).items
 
-    for (const tags of [['e2e-log'], []]) {
-        const response = await api(page).patch(
-            `/api/admin/servers/${server.uuid}`,
-            { tags }
-        )
-        expect(response.ok(), await response.text()).toBe(true)
-    }
+    const response = await api(page).patch(
+        `/api/admin/servers/${server.uuid}`,
+        { name: LIMITS_SERVER }
+    )
+    expect(response.ok(), await response.text()).toBe(true)
 
     return server
 }
@@ -37,7 +35,10 @@ test('narrows the audit log to one server and to dates', async ({ page }) => {
         'href',
         `/admin/servers/${server.id}`
     )
-    expect(await links.count()).toBe(await entries(page).count())
+    // The whole log stays on screen until the narrower one has loaded.
+    await expect(
+        entries(page).filter({ hasNot: page.getByRole('link') })
+    ).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Dates' }).click()
     await page.getByLabel('To', { exact: true }).fill('2020-01-31')
