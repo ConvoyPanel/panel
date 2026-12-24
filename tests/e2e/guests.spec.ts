@@ -18,9 +18,10 @@ const setGuestAccounts = async (page: Page, allowed: boolean) => {
     })
     await expect(toggle).toBeVisible()
 
-    if ((await toggle.getAttribute('aria-checked')) !== String(allowed)) {
-        await toggle.click()
-    }
+    // There's nothing to save while it already says so.
+    if ((await toggle.getAttribute('aria-checked')) === String(allowed)) return
+
+    await toggle.click()
     await expect(toggle).toHaveAttribute('aria-checked', String(allowed))
 
     await page.getByRole('button', { name: 'Save changes' }).click()
