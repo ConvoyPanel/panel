@@ -159,8 +159,13 @@ expect "--undo alone would start the older one on it, so it's refused" \
     "$STATUS $(databases) $(states) $(changed)$([[ -e "$FAKE/paused-convoy_before_restore" ]] && echo yes || echo no)"
 expect_part "with the reason" "the database from before the restore is from a newer release than Convoy 6.0.0-alpha.8, so nothing was changed." "$OUT"
 expect_part "and the way out" "Set CONVOY_VERSION in $CONVOY_DIR/.env to the release that used it, then run 'convoy restore --undo' again." "$OUT"
+ask restore --undo
+expect "before it asks" "1 0" "$STATUS $(grep -c 'Restore it?' <<<"$OUT")"
+expect_part "also without --yes" "is from a newer release than Convoy 6.0.0-alpha.8" "$OUT"
 rm -r "${FAKE:?}/panel"
 set_release 6
+ask restore --undo
+expect_part "with the right release it asks" "Restore it?" "$OUT"
 run restore --undo --yes
 expect "in that order it works" "0 convoy=-- tuesday convoy_before_restore=-- monday " "$STATUS $(databases)"
 expect_not "and --undo is the way back from it" "from a newer release" "$OUT"
@@ -192,6 +197,8 @@ for name in psql image panel; do
     expect_part "with the reason" "$reason" "$OUT"
 done
 with_backup
+ask restore --undo
+expect_part "without a database to put back it doesn't ask either" "there's no database from before a restore" "${OUT%%Restore it?*}"
 run restore "$backup" --yes
 echo "psql: error: connection refused" > "$FAKE/psql-error"
 run restore --undo --yes

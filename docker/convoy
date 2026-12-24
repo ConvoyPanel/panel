@@ -512,6 +512,10 @@ refuse_new_release() {
     [[ -n "$installed$recorded" ]] || return 0
     wanted="$(image_id "$(web_image)")"
     [[ -z "$wanted" || ( "$wanted" != "$installed" && "$wanted" != "$recorded" ) ]] || return 0
+    # An upgrade would refuse an older release too. One that hasn't been
+    # downloaded still has its number in .env.
+    refuse_older_release "$(image_version "${installed:-$recorded}")" \
+        "$(if [[ -n "$wanted" ]]; then image_version "$wanted"; else env_get .env CONVOY_VERSION || true; fi)"
     die "this would move the panel from $(image_release "${installed:-$recorded}" "its installed release") to $(image_release "$wanted" "$(web_image)") without backing up the database, so nothing was done. Run 'convoy upgrade' instead."
 }
 
@@ -1737,6 +1741,14 @@ refuse_newer_database() {
     esac
 }
 
+# Dies unless `convoy restore --undo` can put KEPT back for the panel in IMAGE.
+check_previous_database() {
+    local image="$1" kept="$2"
+    db_exists "$kept" || die "there's no database from before a restore, so nothing was done."
+    refuse_newer_database "$image" "$kept" "the database from before the restore" \
+        "Set CONVOY_VERSION in $INSTALL_DIR/.env to the release that used it, then run 'convoy restore --undo' again."
+}
+
 # What CONVOY_VERSION was for the panel that's still there: its image's tag, or
 # its version number when .env names that tag again. Nothing without a panel.
 previous_version() {
@@ -1868,6 +1880,8 @@ cmd_restore() {
     if (( ! yes )); then
         [[ -t 0 ]] || die "there's no terminal to ask in, so pass --yes to replace the panel's database."
         if (( undo )); then
+            # Before the question, unless the database would have to be started for it.
+            if service_running postgres; then check_previous_database "$image" "$kept"; fi
             say "This puts back the database from before the last restore."
         else
             say "This replaces the panel's database with $made. The current one is kept."
@@ -1894,9 +1908,7 @@ cmd_restore() {
     trap undo_unfinished_restore EXIT
 
     if (( undo )); then
-        db_exists "$kept" || die "there's no database from before a restore, so nothing was done."
-        refuse_newer_database "$image" "$kept" "the database from before the restore" \
-            "Set CONVOY_VERSION in $INSTALL_DIR/.env to the release that used it, then run 'convoy restore --undo' again."
+        check_previous_database "$image" "$kept"
         # Undone before anybody pressed Continue, nothing has changed on the
         # nodes since that database was in use.
         if (( paused )) && node_changes_paused "$live"; then paused=0; fi

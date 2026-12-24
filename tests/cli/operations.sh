@@ -115,6 +115,22 @@ expect "nor does convoy restart" "1 " "$STATUS $(changed)"
 sed -i 's/^CONVOY_VERSION=.*/CONVOY_VERSION=6.0.9/' "$CONVOY_DIR/.env"
 run up
 expect "one that hasn't been downloaded is no different" "1 " "$STATUS $(changed)"
+# To an older one there's no upgrade, which would only refuse it too.
+new_install
+run up
+image "$PANEL:5.0.2" sha256:panel502 5.0.2
+for version in 5.0.2 5.0.1; do
+    sed -i "s/^CONVOY_VERSION=.*/CONVOY_VERSION=$version/" "$CONVOY_DIR/.env"
+    for command in up restart; do
+        run "$command"
+        expect "convoy $command doesn't move to an older release, $version" "1 " "$STATUS $(changed)"
+        expect_part "and says how to stay" "To stay on Convoy 6.0.0, set CONVOY_VERSION=6.0.0 in $CONVOY_DIR/.env." "$OUT"
+        expect_not "not to upgrade" "convoy upgrade" "$OUT"
+    done
+done
+run down
+run up
+expect_part "also after convoy down" "Convoy 5.0.1 is older than Convoy 6.0.0, which this install runs" "$OUT"
 new_install
 run up
 run down
