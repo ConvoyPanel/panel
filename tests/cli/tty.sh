@@ -156,11 +156,11 @@ expect "an up-to-date upgrade without CACHE_STORE restarts the panel" \
 expect_said "it says why it restarted" "It was restarted only to set CACHE_STORE."
 expect "it writes CACHE_STORE" "CACHE_STORE=redis" "$(grep '^CACHE_STORE=' "$work/install/.env")"
 expect "an upgrade with a new image goes ahead" \
-    "compose stop scheduler" "$(STUB_PULLED=sha256:new STUB_CURRENT=sha256:old call no-tty 'convoy upgrade' | stops)"
+    "compose stop scheduler" "$(STUB_PULLED=sha256:new STUB_CURRENT=sha256:old call no-tty 'convoy upgrade' | stops | head -n 1)"
 expect "a panel that isn't healthy yet means there's something to finish" \
-    "compose stop scheduler" "$(STUB_HEALTH=starting STUB_PULLED=sha256:same STUB_CURRENT=sha256:same call no-tty 'convoy upgrade' | stops)"
+    "compose stop scheduler" "$(STUB_HEALTH=starting STUB_PULLED=sha256:same STUB_CURRENT=sha256:same call no-tty 'convoy upgrade' | stops | head -n 1)"
 expect "a stopped worker means there's something to do" \
-    "compose stop scheduler" "$(STUB_RUNNING='web scheduler postgres redis' STUB_PULLED=sha256:same STUB_CURRENT=sha256:same call no-tty 'convoy upgrade' | stops)"
+    "compose stop scheduler" "$(STUB_RUNNING='web scheduler postgres redis' STUB_PULLED=sha256:same STUB_CURRENT=sha256:same call no-tty 'convoy upgrade' | stops | head -n 1)"
 
 # The installer leaves .env readable by root alone. Root reads it anyway.
 if (( EUID != 0 )); then

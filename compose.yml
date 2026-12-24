@@ -212,11 +212,49 @@ services:
     restart: unless-stopped
     # Persist to disk. The queue lives here, so an unsaved restart drops jobs
     # that were accepted but not yet run.
-    command: ["redis-server", "--appendonly", "yes", "--save", "900", "1"]
+    #
+    # A full disk can leave a run of zero bytes in the append-only file. Redis
+    # carries on, and then can't load the file at its next start, whenever that
+    # is ("Bad file format"). So the start cuts such a hole out first.
+    # `redis-check-aof --fix` would drop everything after it instead, and jobs
+    # that had already run would be queued again. An install with an older or
+    # edited compose.yml gets the same repair from `convoy` (repair_redis).
+    command:
+      - sh
+      - -c
+      - |
+        cd /data/appendonlydir 2>/dev/null && [ -f appendonly.aof.manifest ] && for try in 1 2 3 4 5 6 7 8 9 10; do
+          report=$$(redis-check-aof appendonly.aof.manifest 2>&1) && break
+          file=$$(echo "$$report" | sed -nE 's/^AOF analyzed: filename=([^,]+\.incr\.aof), .*/\1/p' | tail -n 1)
+          start=$$(echo "$$report" | sed -nE 's/^AOF analyzed: .* ok_up_to=([0-9]+),.*/\1/p' | tail -n 1)
+          [ -n "$$file" ] && [ -n "$$start" ] || break
+          left=$$(($$(stat -c %s "$$file") - start))
+          hole=$$(tail -c "$$left" "$$file" | tr '\n\000' '\001\n' | LC_ALL=C awk -v left="$$left" '
+            NR > 1 && /^\*[0-9]+\r\001/ { found = 1; exit }
+            { at += length($$0) + 1 }
+            END { if (found || at == left) print at }')
+          [ -n "$$hole" ] || break
+          echo "Cutting $$hole damaged bytes, left by a full disk, out of $$file at byte $$start."
+          (umask 077; { head -c "$$start" "$$file" && tail -c "$$((left - hole))" "$$file"; } > "$$file.new") || { echo "There's no room for a repaired copy of $$file."; break; }
+          chown "$$(stat -c %u:%g "$$file")" "$$file.new" && mv "$$file.new" "$$file" || break
+        done
+        cd /data && exec docker-entrypoint.sh redis-server --appendonly yes --save 900 1
     volumes:
       - redis:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      # While Redis runs, a hole shows as files larger than what Redis has
+      # written to them. Rewriting them then loses nothing.
+      test:
+        - CMD-SHELL
+        - |
+          redis-cli ping | grep -q PONG || exit 1
+          cd /data/appendonlydir 2>/dev/null || exit 0
+          size=$$(awk '$$NF != "h" { print $$2 }' appendonly.aof.manifest | xargs stat -c %s | awk '{ sum += $$1 } END { print sum + 0 }')
+          redis-cli info persistence | tr -d '\r' | awk -F: -v size="$$size" '
+            $$1 == "aof_rewrite_in_progress" { busy = $$2 }
+            $$1 == "aof_current_size" { written = $$2 }
+            END { exit !(busy == 0 && written > 0 && size + 0 > written + 0) }' && redis-cli bgrewriteaof
+          exit 0
       interval: 10s
       timeout: 5s
       retries: 5

@@ -58,4 +58,33 @@ case "${APP_URL:-}" in
         ;;
 esac
 
+##########################################################################
+# Database sign-in
+##########################################################################
+# A database that is still starting is waited for by 50-laravel-automations.sh.
+# One that answers and refuses never gets better by waiting, and that script
+# counts down without saying why.
+if [ "${DB_CONNECTION:-pgsql}" = "pgsql" ] && [ -z "${DB_URL:-}" ]; then
+    # shellcheck disable=SC2016 # PHP's variables.
+    refused="$(php -r '
+        try {
+            new PDO(
+                sprintf("pgsql:host=%s;port=%s;dbname=%s;connect_timeout=5", getenv("DB_HOST") ?: "127.0.0.1", getenv("DB_PORT") ?: "5432", getenv("DB_DATABASE")),
+                getenv("DB_USERNAME") ?: null,
+                getenv("DB_PASSWORD") ?: null,
+            );
+        } catch (PDOException $e) {
+            preg_match("/(password authentication failed|(?:database|role) \"[^\"]*\" does not exist|no pg_hba.conf entry[^\n]*)/", $e->getMessage(), $match);
+            echo $match[1] ?? "";
+        }
+    ' 2>/dev/null)" || true
+    case "$refused" in
+        "") ;;
+        "password authentication failed")
+            fail "the database refuses DB_PASSWORD for the user $DB_USERNAME. Changing it in .env doesn't change it in the database, so put the old one back." ;;
+        *)
+            fail "the database at $DB_HOST refuses the connection: $refused. Check DB_DATABASE and DB_USERNAME in .env." ;;
+    esac
+fi
+
 echo "✅ NOTICE ($script_name): preflight checks passed."

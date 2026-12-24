@@ -27,3 +27,6 @@ PVEAPIToken=root@pam!convoy=abc-secret-not-uuid next
 > X-XSRF-TOKEN: eyJpdiI6IlBsYWluIiwidmFsdWUiOiJUZXh0In0%3D
 {"cookie_value":"eyJpdiI6Ik9uZSJ9\/OneSlashTail==","nested":"{\"v\":\"eyJpdiI6IlR3byJ9\\\/TwoSlashTail==\"}"}
 [2026-11-13 05:02:30] production.WARNING: upstream refused {"authorization":"Digest username=\"convoy\", response=\"6629fae49393a05397450978507c4ef1\"","status":401}
+2026/11/19 17:48:09.001	INFO	http.log.access.log1	handled request	{"request": {"method": "GET", "host": "panel.example.com", "uri": "/auth/reset-password/9f8e7d6c5b4a39281706f5e4d3c2b1a0?email=admin%40example.com"}, "status": 200}
+GET /auth/invite/Zk3vQ9xLw2 HTTP/1.1 and https:\/\/panel.example.com\/auth\/invite\/Zk3vQ9xLw2 in an exception
+GET /auth/callback/github?code=gho_16C7e42F292c6912E7&state=c2lnbi1pbg&page=1 HTTP/1.1

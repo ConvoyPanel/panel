@@ -2,12 +2,14 @@
 #
 # Checks what the installer refuses before it writes anything: answers that
 # can't work, Podman, a missing Compose plugin and the leftovers of an earlier
-# install (docker/install.sh). Run from anywhere: tests/cli/install.sh
+# install. Then whole installs: when the password is printed, one that was
+# interrupted and one behind a proxy (docker/install.sh). Run from anywhere:
+# tests/cli/install.sh
 #
-# Every case has to stop before the installer writes a file, since the rest of
-# it changes the machine it runs on. The stubs below see to that: curl can't
-# download compose.yml, so an install that gets past its checks dies there, and
-# install and ln, which would touch /usr, do nothing.
+# The installer changes the machine it runs on, and the stubs below keep it from
+# that. For the first part curl can't download compose.yml, so an install that
+# gets past its checks dies there. install and ln, which would touch /usr, do
+# nothing.
 
 set -euo pipefail
 
@@ -27,13 +29,27 @@ stub() {
     chmod +x "$work/bin/$1"
 }
 stub id 'echo 0'
-stub ss ''
+# STUB_SS is what listens on every port the installer asks about.
+# shellcheck disable=SC2016
+stub ss 'printf "%s" "${STUB_SS:-}"'
 stub openssl ''
 stub systemctl ''
 stub install 'exit 1'
 stub ln 'exit 1'
 # shellcheck disable=SC2016
-stub curl '[[ "$*" == *" -o /dev/null "* ]]'
+stub dpkg 'printf "%s" "${STUB_AUDIT:-}"'
+stub getent 'exit 2'
+stub sleep ''
+# With STUB_TREE the installer's downloads come from this checkout. The first
+# https://DOMAIN/up that works is the STUB_CERTIFICATE'th.
+# shellcheck disable=SC2016
+stub curl '
+case "$*" in
+    *ghcr.io*) [[ -z "${STUB_OFFLINE:-}" ]]; exit ;;
+    *"/up") echo >> "$STUB_TREE_CALLS"; (( $(wc -l < "$STUB_TREE_CALLS") >= ${STUB_CERTIFICATE:-1} )); exit ;;
+    *" -o /dev/null "*) exit 0 ;;
+esac
+[[ -n "${STUB_TREE:-}" && "$3" == -o ]] && cp "$STUB_TREE/${2#*/main/}" "$4"'
 # STUB_DOCKER is what `docker --version` says, STUB_COMPOSE whether the plugin
 # is there, STUB_VOLUMES the volumes of an earlier install and STUB_DIR the
 # directory its containers came from.
@@ -45,6 +61,14 @@ case "$*" in
     "volume ls "*) printf "%s\n" ${STUB_VOLUMES:-} ;;
     "ps -a "*) [[ -z "${STUB_DIR:-}" ]] || echo "$STUB_DIR" ;;
     info) [[ -z "${STUB_STOPPED:-}" ]] ;;
+    "compose pull"*) [[ -z "${STUB_NO_PULL:-}" ]] ;;
+    "compose ps -q web") echo web-1 ;;
+    "inspect -f {{.State.Health.Status}} web-1") echo healthy ;;
+    "inspect -f {{.Image}} web-1") echo sha256:panel ;;
+    *users:create*)
+        [[ "$*" =~ --password\ ([^ ]+) ]] && echo "${BASH_REMATCH[1]}" >> "${STUB_ADMINS:-/dev/null}"
+        [[ -z "${STUB_HAS_ADMIN:-}" ]] || { echo "ERROR  The email has already been taken."; exit 1; } ;;
+    *"anchor:panel-key --fingerprint") echo "sha256:abc" ;;
     *) exit 0 ;;
 esac'
 # STUB_PACKAGES: "name=version" for each package apt has.
@@ -120,6 +144,13 @@ mkdir -p "$work/other" && : > "$work/other/.env"
 STUB_DIR="$work/other" \
     stops "so does an install elsewhere" "already installed in $work/other" "${ok[@]}"
 STUB_STOPPED=1 stops "and Docker that isn't running" "isn't running" "${ok[@]}"
+STUB_NO_COMPOSE=1 STUB_AUDIT="The following packages are only half configured: docker-ce" \
+    stops "a Docker install that was cut off is named" "dpkg --configure -a" "${ok[@]}"
+STUB_OFFLINE=1 stops "a machine that can't reach the images" "can't reach ghcr.io" "${ok[@]}"
+nginx='LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:(("nginx",pid=7,fd=6))'
+STUB_SS="$nginx" stops "a taken port, with who has it" "port 80 is already in use by nginx" "${ok[@]}"
+STUB_SS="$nginx" stops "and what to do about a proxy" "pass --behind-proxy instead" "${ok[@]}"
+stops "ports that aren't" "takes two ports" "${ok[@]}" --behind-proxy=8080
 
 # A prompt asks again. script(1) gives the installer a terminal to ask in.
 out="$( { sleep 1; printf 'https://panel.example.com\n\npanel.example.com\nnope\nyou@example.com\n'; sleep 1; } \
@@ -131,6 +162,69 @@ else
     fail "a prompt asks again until the answer works"
     printf '%s\n' "$out" >&2
 fi
+
+# ---- whole installs
+expect() {
+    local name="$1" want="$2" got="$3"
+    if [[ "$got" == *"$want"* ]]; then
+        pass "$name"
+    else
+        fail "$name"
+        printf '  want text containing: %s\n  got: %s\n' "$want" "$got" >&2
+    fi
+}
+# Runs an install in the directory named by the first argument.
+install_in() {
+    local dir="$work/$1"
+    shift
+    : > "$work/certificate-calls"
+    out="$(PATH="$work/bin:$PATH" CONVOY_DIR="$dir" CONVOY_ALLOW_LOW_MEMORY=1 SUDO_USER=eric \
+        STUB_TREE="$here/../.." STUB_TREE_CALLS="$work/certificate-calls" STUB_ADMINS="$work/admins" \
+        bash "$installer" --version main "$@" 2>&1 < /dev/null)"
+    status=$?
+}
+setting() { sed -n "s/^$2=//p" "$work/$1/.env"; }
+stub install ''
+stub ln ''
+# shellcheck disable=SC2016
+stub openssl 'printf "%s" "$$" | sha256sum | cut -c1-40'
+set +e
+
+STUB_CERTIFICATE=3 install_in one "${ok[@]}"
+expect "an install finishes" "0" "$status"
+expect "and waits for the certificate" "https://panel.example.com is ready" "$out"
+password="$(tail -n 1 "$work/admins")"
+expect "the password comes before that wait" "Password   $password" "${out%%waiting for the certificate*}"
+expect "with commands that work for whoever ran sudo" "sudo convoy ps " "$out"
+expect "nothing of it stays on disk" "gone" "$([[ -e "$work/one/.installing" ]] || echo gone)"
+expect "the release is noted for convoy up" "sha256:panel" "$(cat "$work/one/.convoy-release")"
+install_in one "${ok[@]}"
+expect "a second run leaves a finished install alone" "already exists" "$out"
+
+STUB_CERTIFICATE=99 install_in slow "${ok[@]}"
+expect "a certificate that doesn't come is said after the password" "no certificate has been issued" "${out#*Password}"
+
+STUB_NO_PULL=1 install_in two "${ok[@]}"
+expect "an install that stops halfway fails" "1" "$status"
+expect "and says how to go on" "To finish it, run the installer again." "$out"
+key="$(setting two APP_KEY)"
+install_in two --yes --domain other.example.com
+expect "it isn't finished with other settings" "an install for panel.example.com was started" "$out"
+install_in two
+expect "running the installer again finishes it" "finishing the install of panel.example.com" "$out"
+expect "without a question" "0" "$status"
+expect "with the same key" "$key" "$(setting two APP_KEY)"
+expect "and prints the password the account has" "Password   $(tail -n 1 "$work/admins")" "$out"
+
+STUB_NO_PULL=1 install_in three "${ok[@]}"
+password="$(sed -n 's/^admin_password=//p' "$work/three/.installing")"
+STUB_HAS_ADMIN=1 install_in three
+expect "also when the account was made already" "Password   $password" "$out"
+
+STUB_SS="" install_in proxy "${ok[@]}" --behind-proxy=9080:9443
+expect "behind a proxy the panel listens on loopback" "127.0.0.1:9080 127.0.0.1:9443 off 172.16.0.0/12" \
+    "$(setting proxy CONVOY_HTTP_PORT) $(setting proxy CONVOY_HTTPS_PORT) $(setting proxy CONVOY_AUTO_HTTPS) $(setting proxy TRUSTED_PROXIES)"
+expect "and says where to point it" "Point your proxy at https://127.0.0.1:9443" "$out"
 
 if (( failures > 0 )); then
     printf '\n%d case(s) failed\n' "$failures" >&2

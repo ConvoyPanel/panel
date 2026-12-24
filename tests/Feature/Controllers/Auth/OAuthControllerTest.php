@@ -113,6 +113,28 @@ it('logs in through an existing connection', function () {
     $this->assertAuthenticatedAs($user);
 });
 
+it('sends an admin without servers to the admin console', function () {
+    enableProvider();
+    [$admin, , $server] = createServerModel();
+    $admin->update(['admin_role_id' => User::superadminRoleId()]);
+    $admin->oauthConnections()->create(['provider' => 'google', 'provider_id' => '1001']);
+
+    fakeSocialiteCallback(socialiteUser());
+    $this->get('/api/auth/oauth/google/callback')->assertRedirect('/');
+
+    auth()->logout();
+    $server->delete();
+    fakeSocialiteCallback(socialiteUser());
+    $this->get('/api/auth/oauth/google/callback')->assertRedirect('/admin');
+
+    // The page the sign-in started from still wins.
+    auth()->logout();
+    fakeSocialiteCallback(socialiteUser());
+    $this->withSession(['oauth.intended' => '/account'])
+        ->get('/api/auth/oauth/google/callback')
+        ->assertRedirect('/account');
+});
+
 it('asks an account with a second factor for it after the provider', function () {
     enableProvider();
     [$user, $secret] = userWithAuthenticator();
@@ -155,7 +177,7 @@ it('signs in and links by verified email when the provider\'s email addresses ar
 
     fakeSocialiteCallback(socialiteUser(email: 'jane@example.com', verified: true));
 
-    $this->get('/api/auth/oauth/google/callback')->assertRedirect('/');
+    $this->get('/api/auth/oauth/google/callback')->assertRedirect('/admin');
     $this->assertAuthenticatedAs($user);
 
     $this->assertDatabaseHas('oauth_connections', [

@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - 'docker/**'
+      - 'compose.yml'
       - 'tests/cli/**'
       - '.github/workflows/cli.yml'
 
@@ -39,11 +40,31 @@ jobs:
       - name: Panel key
         run: tests/cli/panel-key.sh
 
-      # What the installer refuses before it writes anything.
+      # What the installer refuses before it writes anything, and whole installs
+      # against stubs.
       - name: Installer checks
         run: tests/cli/install.sh
 
-      # Arguments, taken ports, `$` in .env, an edited compose.yml and the
-      # queue wait.
+      # Arguments, taken ports, `$` in .env, and what `up`, `restart`, `ps`,
+      # `logs` and `backup` do and report.
       - name: Operations
         run: tests/cli/operations.sh
+
+      # Whole upgrades: what stops when, and what runs again after one fails,
+      # is interrupted or loses its terminal.
+      - name: Upgrade runs
+        run: tests/cli/upgrade-run.sh
+
+      # What a restore refuses, and which database the panel is on afterwards.
+      - name: Restore
+        run: tests/cli/restore.sh
+
+      # Redis's start command and health check, in a real Redis on a disk that
+      # fills up.
+      - name: Redis on a full disk
+        run: tests/cli/redis.sh
+
+      # What a missing file gets, what the access log keeps, and which
+      # certificate is served, in the image's own web server.
+      - name: Web server
+        run: tests/cli/web-server.sh

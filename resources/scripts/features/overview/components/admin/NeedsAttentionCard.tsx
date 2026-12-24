@@ -12,17 +12,21 @@ import {
     IconAlertTriangle,
     IconArchive,
     IconArrowUp,
+    IconCertificate,
     IconCheck,
+    IconDatabase,
     IconDisc,
     IconKey,
     IconLockOpen,
     IconNetwork,
+    IconRouteOff,
     IconServer2,
     IconShieldOff,
     IconUserPlus,
     IconX,
 } from '@tabler/icons-react'
 import { Link, type LinkProps } from '@tanstack/react-router'
+import { differenceInCalendarDays, isPast } from 'date-fns'
 import { useState } from 'react'
 
 import { TablerIcon } from '@/lib/tabler.ts'
@@ -62,7 +66,8 @@ interface AttentionItem {
     title: string
     /** One line of fact under the title. */
     detail?: string
-    action: { label: string; link: LinkProps }
+    /** A page of the panel, or the docs when it's fixed outside of it. */
+    action: { label: string; link: LinkProps } | { label: string; href: string }
     /** An update can be put off. A problem stays until it is fixed. */
     onDismiss?: () => void
 }
@@ -109,7 +114,17 @@ const AttentionRow = ({ item }: { item: AttentionItem }) => {
             </span>
             <span className={'flex shrink-0 items-center gap-1'}>
                 <Button asChild variant={'outline'} size={'sm'}>
-                    <Link {...item.action.link}>{item.action.label}</Link>
+                    {'href' in item.action ? (
+                        <a
+                            href={item.action.href}
+                            target={'_blank'}
+                            rel={'noreferrer'}
+                        >
+                            {item.action.label}
+                        </a>
+                    ) : (
+                        <Link {...item.action.link}>{item.action.label}</Link>
+                    )}
                 </Button>
                 {item.onDismiss && (
                     <Button
@@ -262,6 +277,76 @@ const panelLinkItems = (data: OverviewData): AttentionItem[] => {
     return items
 }
 
+const DEPLOYMENT_DOCS_URL =
+    'https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md'
+
+/** How long before it expires an admin hears about a certificate of their own. */
+const CERTIFICATE_NOTICE_DAYS = 14
+
+/** The panel's own install: its disk, its certificate, and the proxy in front of it. */
+const panelItems = ({
+    diskPercent,
+    diskFree,
+    certificateExpiresAt,
+    untrustedProxy,
+}: App.Data.Admin.Overview.PanelHealthData): AttentionItem[] => {
+    const items: AttentionItem[] = []
+    const guide = (section: string) => ({
+        label: t`Guide`,
+        href: `${DEPLOYMENT_DOCS_URL}#${section}`,
+    })
+
+    if (diskPercent !== null && diskPercent > 90) {
+        // Rounded down: a disk that's 99.6% full still has something left.
+        const percent = Math.floor(diskPercent)
+        const free = bytes(diskFree ?? 0)
+
+        items.push({
+            id: 'panel-disk',
+            tone: 'danger',
+            icon: IconDatabase,
+            title: t`The panel’s disk is ${percent}% full`,
+            detail: t`${free} left. The panel stops when it’s full.`,
+            action: guide('the-disk-is-full'),
+        })
+    }
+
+    if (certificateExpiresAt) {
+        const days = differenceInCalendarDays(certificateExpiresAt, new Date())
+        const expired = isPast(certificateExpiresAt)
+
+        if (expired || days <= CERTIFICATE_NOTICE_DAYS) {
+            items.push({
+                id: 'panel-certificate',
+                tone: expired ? 'danger' : 'warning',
+                icon: IconCertificate,
+                title: expired
+                    ? t`The panel’s certificate has expired`
+                    : plural(days, {
+                          0: 'The panel’s certificate expires today',
+                          one: 'The panel’s certificate expires in # day',
+                          other: 'The panel’s certificate expires in # days',
+                      }),
+                detail: t`Replace it on the panel’s machine, then run convoy up.`,
+                action: guide('your-own-certificate'),
+            })
+        }
+    }
+
+    if (untrustedProxy) {
+        items.push({
+            id: 'panel-proxy',
+            tone: 'warning',
+            icon: IconRouteOff,
+            title: t`The proxy at ${untrustedProxy} isn’t in TRUSTED_PROXIES`,
+            detail: t`Sessions and the audit log have its address instead of the visitor’s.`,
+            action: guide('your-own-proxy'),
+        })
+    }
+
+    return items
+}
+
 /** Real problems worth surfacing, most severe first. Empty when all is well. */
 const deriveAttention = (
     data: OverviewData,
@@ -343,6 +428,8 @@ const deriveAttention = (
             action: { label: t`View`, link: { to: '/admin/policies/backups' } },
         })
     }
+
+    if (data.panel) items.push(...panelItems(data.panel))
 
     items.push(...panelLinkItems(data))
 
@@ -492,6 +579,7 @@ const deriveSetup = (
     const { nodes } = data.summary
 
     return [
+        ...(data.panel ? panelItems(data.panel) : []),
         {
             id: 'setup-node',
             tone: 'info',

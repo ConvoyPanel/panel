@@ -10,6 +10,7 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\Settings\TestMailSettingsRequest;
 use App\Http\Requests\Admin\Settings\UpdateMailSettingsRequest;
 use App\Services\Mail\MailConfigurator;
+use App\Services\Mail\MailFailure;
 use App\Settings\MailSettings;
 use Throwable;
 
@@ -108,7 +109,7 @@ class MailSettingsController
                 $encryption,
             );
         } catch (Throwable $e) {
-            // The transport's own message is the entire value of this endpoint — "Connection
+            // The reason is the entire value of this endpoint — "Connection
             // could not be established", "535 Authentication failed", "550 sender rejected" are
             // each a different afternoon. Swallowing it for a tidy "test failed" would leave the
             // operator exactly where they were before this screen existed.
@@ -121,7 +122,7 @@ class MailSettingsController
                 ],
             );
 
-            throw RefusedException::badRequest('mail_test_failed', $e->getMessage(), $e);
+            throw RefusedException::badRequest('mail_test_failed', MailFailure::describe($e, $encryption), $e);
         }
 
         Audit::record(

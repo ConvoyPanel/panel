@@ -183,6 +183,41 @@ it('leaves out the address rows a server does not have', function () {
         ->toContain('Hostname');
 });
 
+it('sends a plain text part with every sentence of the HTML one', function (string $view) {
+    $sentences = function (string $directory) use ($view) {
+        $source = file_get_contents(resource_path("views/{$directory}/{$view}.blade.php"));
+        // The preheader is a preview of what follows, and only HTML mail needs one.
+        $source = preg_replace('/<div style="display:\s*none;?">.*?<\/div>/s', '', $source);
+        preg_match_all("/__\\(('(?:[^'\\\\]|\\\\.)*')/", $source, $matches);
+
+        return collect($matches[1])->unique()->sort()->values();
+    };
+
+    // The heading repeats the subject, and the last one goes with a button.
+    $htmlOnly = [
+        "'Your password was changed'", "'Reset your password'", "':server is ready'", "'Mail is working'",
+        "'Set up your account'", "'If the button doesn\\'t work, paste this link into your browser:'",
+    ];
+
+    expect($sentences('mail')->diff($htmlOnly)->values()->all())->toBe($sentences('mail-text')->all());
+})->with(['test', 'user-invited', 'password-changed', 'password-reset', 'server-ready']);
+
+it('sends the link in the plain text part as it is', function () {
+    $user = User::factory()->create(['name' => 'Ada & "Bob"', 'email' => 'ada@example.com']);
+    $message = (new PasswordResetRequested('deadbeef'))->toMail($user);
+
+    $sent = Mail::mailer('array')->send(
+        $message->view,
+        $message->data(),
+        fn ($mail) => $mail->to($user->email)->from('convoy@example.com')->subject('Reset'),
+    );
+
+    expect($sent->getOriginalMessage()->getTextBody())
+        ->toStartWith("Hello \u{2068}Ada & \"Bob\"\u{2069},\n\nSomeone asked")
+        ->toContain('/auth/reset-password/deadbeef?email=ada%40example.com'."\n")
+        ->and($sent->toString())->toContain('multipart/alternative');
+});
+
 it('isolates the names it prints, so an override in one stays inside it', function () {
     [$owner, , $server] = createServerModel();
     $owner->update(['name' => "Ada \u{2067}Lovelace"]);

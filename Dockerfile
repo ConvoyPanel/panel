@@ -113,8 +113,12 @@ RUN install-php-extensions ${EXTRA_PHP_EXTENSIONS}
 # error rather than a 500 on the login page.
 COPY --chmod=755 docker/entrypoint.d/ /etc/entrypoint.d/
 # The internal listener the bundled relay talks to, and the HTTPS site that
-# answers Anchor on names other than APP_DOMAIN. See each file for why.
+# answers Anchor on names other than APP_DOMAIN. Then what every site gets, the
+# global options, and the access log's format. See each file for why.
 COPY docker/caddy/convoy-internal.caddyfile docker/caddy/convoy-anchor-any-host.caddyfile /etc/frankenphp/caddyfile.d/
+COPY docker/caddy/convoy-server.caddyfile /etc/frankenphp/caddyfile-server.d/
+COPY docker/caddy/convoy-global.caddyfile /etc/frankenphp/caddyfile-global.d/
+COPY docker/caddy/convoy-log.caddyfile /etc/frankenphp/log-format/convoy.caddyfile
 USER www-data
 
 ENV APP_ENV=production \
@@ -125,8 +129,12 @@ ENV APP_ENV=production \
     LOG_CHANNEL=stderr \
     LOG_LEVEL=info \
     # Caddy writes JSON when there's no terminal, which in a container is
-    # always. People read `convoy logs web`, so keep its lines plain text.
-    CADDY_LOG_FORMAT=console \
+    # always. People read `convoy logs web`, so keep its lines plain text, and
+    # short: see docker/caddy/convoy-log.caddyfile.
+    CADDY_LOG_FORMAT=convoy \
+    # How many requests PHP may handle at once, sized to the machine at start by
+    # docker/entrypoint.d/42-convoy-web-server.sh.
+    FRANKENPHP_CONFIG="import /tmp/convoy-threads.caddyfile" \
     # The base image defaults to trusting Cloudflare and every private range to
     # name the client, and hands that address to PHP as REMOTE_ADDR. Visitors
     # over IPv6, a LAN or a VPN arrive from a private address, so they could

@@ -432,6 +432,33 @@ describe('connectivity card', function () {
             ->and($rows['console']['state'])->toBe('failed');
     });
 
+    it('says when a proxy keeps browsers from opening a console', function (int $status, string $state) {
+        Http::fake([
+            'pve-01.example.com:2115/*' => Http::response(['mode' => 'agent']),
+            'relay.example.com/api/v1/console' => Http::response(status: $status),
+        ]);
+        $node = remoteConfigAgent();
+        $relay = Relay::factory()->enrolled()->create([
+            'public_url' => 'https://relay.example.com',
+            'last_seen_at' => now(),
+        ]);
+        $node->update(['relay_id' => $relay->id]);
+
+        $row = collect($this->actingAs(admin())
+            ->getJson("/api/admin/nodes/{$node->id}/connectivity")
+            ->json('data.rows'))->firstWhere('path', 'console');
+
+        expect($row['state'])->toBe($state);
+        $state === 'ok'
+            ? expect($row['detail'])->toBeNull()
+            : expect($row['detail'])->toBe('The proxy in front of https://relay.example.com blocks WebSockets, so no console opens.');
+        Http::assertSent(fn ($request) => $request->hasHeader('Upgrade', 'websocket'));
+    })->with([
+        'the upgrade arrives, without a session' => [401, 'ok'],
+        'a plain request arrives' => [400, 'failed'],
+        'something else answers the panel' => [502, 'ok'],
+    ]);
+
     it('says when something other than the agent answers', function () {
         Http::fake(['pve-01.example.com:2115/api/v1/info' => Http::response('<html>', 200)]);
         $node = remoteConfigAgent([], [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]);

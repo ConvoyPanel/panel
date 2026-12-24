@@ -1,0 +1,5 @@
+# The certificate for a name Caddy has none for. After the panel moves to
+# another domain, its nodes still call the old one. Without a certificate they
+# got a TLS error, and never learned the new address. Anchor accepts this one
+# because the panel's key vouches for it.
+fallback_sni {$APP_DOMAIN:localhost}

@@ -2,6 +2,7 @@ import {
     getPasskeyAuthenticationOptions,
     verifyPasskeyAuthentication,
 } from '@/features/auth/api.ts'
+import { landingPath } from '@/features/auth/landing.ts'
 import { useLingui } from '@lingui/react/macro'
 import {
     WebAuthnAbortService,
@@ -24,6 +25,10 @@ export const isPasskeyDismissal = (e: unknown) =>
     e instanceof Error &&
     (e.name === 'NotAllowedError' || e.name === 'AbortError')
 
+/** A passkey belongs to a domain, so browsers refuse to make one at an IP address. */
+export const isOpenAtIpAddress = (hostname = window.location.hostname) =>
+    /^\d{1,3}(\.\d{1,3}){3}$|:/.test(hostname)
+
 /**
  * `autocomplete` value the sign-in field needs for conditional UI. Without a
  * `webauthn` token on a visible input, `startAuthentication` refuses to arm the
@@ -41,9 +46,6 @@ const assertPasskey = async (useBrowserAutofill = false) => {
 
     await verifyPasskeyAuthentication(response)
 }
-
-const redirectPath = (redirectTo?: string) =>
-    redirectTo ? `/${redirectTo.slice(1)}` : '/'
 
 /**
  * The explicit "use a passkey" path — the fallback for when the browser's own
@@ -65,7 +67,7 @@ export const usePasskeyLogin = (redirectTo?: string) => {
 
             await assertPasskey()
         },
-        onSuccess: () => navigate({ to: redirectPath(redirectTo) }),
+        onSuccess: async () => navigate({ to: await landingPath(redirectTo) }),
         onError: e => {
             if (isPasskeyDismissal(e)) return
 
@@ -98,7 +100,7 @@ export const usePasskeyAutofill = (redirectTo?: string) => {
             return
         }
 
-        await navigate({ to: redirectPath(redirectTo) })
+        await navigate({ to: await landingPath(redirectTo) })
     }, [navigate, redirectTo])
 
     useEffect(() => {

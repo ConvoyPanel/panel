@@ -28,6 +28,8 @@ namespace App\Console\Commands\User;
 use App\Exceptions\Model\DataValidationException;
 use App\Models\User;
 use App\Rules\NoBidiControls;
+use App\Rules\PasswordPolicy;
+use App\Support\TemporaryPassword;
 use Illuminate\Console\Command;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
@@ -43,7 +45,7 @@ class MakeUserCommand extends Command
     protected $signature = 'users:create
         {--email= : Email address}
         {--name= : Name}
-        {--password= : Password}
+        {--password= : Password. Without it, one is made up and printed}
         {--admin= : Whether the user is an administrator (true/false)}';
 
     /**
@@ -83,11 +85,11 @@ class MakeUserCommand extends Command
                 required: true,
                 validate: fn (string $value) => $this->validationError('name', $value),
             ),
-            'password' => $this->option('password') ?? password(
-                label: 'Password',
-                required: true,
-            ),
+            'password' => $this->option('password') ?? $this->askForPassword(),
         ];
+
+        $generated = $data['password'] === null;
+        $data['password'] ??= TemporaryPassword::generate();
 
         $data['is_root_admin'] = $isRootAdmin ?? confirm('Is this user an administrator?', default: false);
 
@@ -124,9 +126,35 @@ class MakeUserCommand extends Command
             ['Email', $user->email],
             ['Name', $user->name],
             ['Admin', $user->is_root_admin ? 'Yes' : 'No'],
+            ...($generated ? [['Password', $data['password']]] : []),
         ]);
 
         return self::SUCCESS;
+    }
+
+    /** The password typed twice, or null to have one made up. */
+    private function askForPassword(): ?string
+    {
+        if (! $this->canPrompt()) {
+            return null;
+        }
+
+        $password = password(
+            label: 'Password',
+            placeholder: 'Leave it empty to have one made up',
+            validate: fn (string $value) => $value === '' ? null : $this->validationError('password', $value),
+        );
+
+        if ($password === '') {
+            return null;
+        }
+
+        password(
+            label: 'The same password again',
+            validate: fn (string $value) => $value === $password ? null : 'That isn\'t the same password.',
+        );
+
+        return $password;
     }
 
     /**
@@ -149,7 +177,7 @@ class MakeUserCommand extends Command
     private function missingOptions(): array
     {
         return array_values(array_filter(
-            ['email', 'name', 'password', 'admin'],
+            ['email', 'name', 'admin'],
             fn (string $option) => $this->option($option) === null,
         ));
     }
@@ -164,7 +192,7 @@ class MakeUserCommand extends Command
         return [
             'email' => $rules['email'],
             'name' => [...$rules['name'], new NoBidiControls],
-            'password' => ['required', 'string'],
+            'password' => ['required', ...PasswordPolicy::rules()],
             'is_root_admin' => $rules['is_root_admin'],
         ];
     }

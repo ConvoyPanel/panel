@@ -25,5 +25,7 @@ class OverviewData extends Data
         public DataCollection $relays,
         /** Week-over-week deltas + sparkline series for the KPI tiles (from VictoriaMetrics). */
         public OverviewTrendsData $trends,
+        /** Checked for each request, unlike the rest, which is cached. */
+        public ?PanelHealthData $panel = null,
     ) {}
 }

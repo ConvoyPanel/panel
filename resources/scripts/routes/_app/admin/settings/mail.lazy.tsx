@@ -38,6 +38,13 @@ const ENCRYPTION_ITEMS = [
     { value: 'none', label: msg`None (port 25)` },
 ]
 
+/** The usual port of each, which the names above give. */
+const USUAL_PORTS: Record<MailSettingsForm['encryption'], number> = {
+    tls: 587,
+    ssl: 465,
+    none: 25,
+}
+
 const EMPTY_FORM: MailSettingsForm = {
     host: '',
     port: 587,
@@ -86,6 +93,32 @@ const MailSettingsPage = () => {
             fromName: settings.fromName,
         })
     }, [form, settings])
+
+    // Picking an encryption picks its usual port, unless the port is one the
+    // admin typed.
+    useEffect(() => {
+        let previous = form.getValues('encryption')
+
+        const subscription = form.watch((values, { name, type }) => {
+            const encryption = values.encryption ?? previous
+
+            // `change` is the select. The saved settings arriving have no type.
+            if (
+                name === 'encryption' &&
+                type === 'change' &&
+                Number(values.port) === USUAL_PORTS[previous]
+            ) {
+                form.setValue('port', USUAL_PORTS[encryption], {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                })
+            }
+
+            previous = encryption
+        })
+
+        return () => subscription.unsubscribe()
+    }, [form])
 
     // Sending the password key at all is what distinguishes "keep what is stored"
     // from "clear it", so it has to come from whether the field was edited rather

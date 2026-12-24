@@ -10,6 +10,7 @@ import {
     verifyRegistration,
 } from '@/features/account/passkeys/api.ts'
 import { recoveryCodeQueries } from '@/features/account/recovery-codes/api.ts'
+import { isOpenAtIpAddress } from '@/features/auth/passkeys.ts'
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
@@ -42,6 +43,7 @@ const PasskeysMainDialog = () => {
         Awaited<ReturnType<typeof verifyRegistration>>['passkey'] | null
     >(null)
     const openModal = useOpenModal(usePasskeysModalStore)
+    const canAdd = window.isSecureContext && !isOpenAtIpAddress()
 
     const [state, register] = useAsyncFunction(async () => {
         try {
@@ -121,13 +123,20 @@ const PasskeysMainDialog = () => {
                 <ResponsiveDialogBody className={'flex flex-col gap-4'}>
                     {/* Inline, in the body it is about: the browser refuses
                         to register a passkey outside a secure context. */}
-                    {!window.isSecureContext && (
+                    {!canAdd && (
                         <Alert variant={'warning'}>
                             <AlertDescription>
-                                <Trans>
-                                    Passkeys need HTTPS. Open the panel over
-                                    HTTPS to add one.
-                                </Trans>
+                                {isOpenAtIpAddress() ? (
+                                    <Trans>
+                                        Passkeys need a domain name. This panel
+                                        is open at an IP address.
+                                    </Trans>
+                                ) : (
+                                    <Trans>
+                                        Passkeys need HTTPS. Open the panel over
+                                        HTTPS to add one.
+                                    </Trans>
+                                )}
                             </AlertDescription>
                         </Alert>
                     )}
@@ -149,7 +158,7 @@ const PasskeysMainDialog = () => {
                     <Button
                         loading={state.loading}
                         onClick={register}
-                        disabled={!window.isSecureContext}
+                        disabled={!canAdd}
                     >
                         <Trans>Add passkey</Trans>
                     </Button>

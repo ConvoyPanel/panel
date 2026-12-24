@@ -4,7 +4,11 @@ import {
     acceptInviteWithPasskey,
     inviteQuery,
 } from '@/features/auth/invites.ts'
-import { isPasskeyDismissal } from '@/features/auth/passkeys.ts'
+import { landingPath } from '@/features/auth/landing.ts'
+import {
+    isOpenAtIpAddress,
+    isPasskeyDismissal,
+} from '@/features/auth/passkeys.ts'
 import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from '@/utils/password.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -64,9 +68,12 @@ const AcceptInvite = () => {
 
     const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
 
-    // Passkeys need HTTPS and a browser with WebAuthn. Without either, the
-    // button would always fail, so it's hidden.
-    const canUsePasskey = window.isSecureContext && browserSupportsWebAuthn()
+    // Passkeys need HTTPS, a domain name and a browser with WebAuthn. Without
+    // all three the button would always fail, so it's hidden.
+    const canUsePasskey =
+        window.isSecureContext &&
+        !isOpenAtIpAddress() &&
+        browserSupportsWebAuthn()
 
     const { mutate: registerPasskey, isPending: isRegistering } = useMutation({
         mutationFn: () => acceptInviteWithPasskey(token),
@@ -79,7 +86,7 @@ const AcceptInvite = () => {
                 return
             }
 
-            await navigate({ to: '/' })
+            await navigate({ to: await landingPath() })
         },
         onError: e => {
             if (isPasskeyDismissal(e)) return
@@ -108,7 +115,7 @@ const AcceptInvite = () => {
 
             // Redeeming signs them in, so send them to the panel rather than to a login form
             // asking for the password they typed a second ago.
-            await navigate({ to: '/' })
+            await navigate({ to: await landingPath() })
         } catch (error) {
             if (!handleFormErrors(error, form.setError)) {
                 toast.add({
@@ -212,7 +219,7 @@ const AcceptInvite = () => {
             </Form>
             <RecoveryCodesRevealDialog
                 codes={recoveryCodes}
-                onClose={() => navigate({ to: '/' })}
+                onClose={async () => navigate({ to: await landingPath() })}
             />
         </>
     )

@@ -1,0 +1,11 @@
+# The access log's format (CADDY_LOG_FORMAT=convoy): the base image's console
+# format without the headers, which made each request about 2 KB, and without
+# what a link in it would open. Whoever has a password reset or invitation link
+# can set that account's password.
+format filter {
+	wrap console
+	request>headers delete
+	request>tls delete
+	resp_headers delete
+	request>uri regexp `(/auth/(?:reset-password|invite)/)[^/?]+|([?&](?:authorization|code|state|token|signature)=)[^&]*` `$1$2[redacted]`
+}

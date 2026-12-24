@@ -23,15 +23,25 @@ CONVOY_SUPPORT_URL="${CONVOY_SUPPORT_URL:-https://convoypanel.com}"
 # Where an install lives unless CONVOY_DIR says otherwise.
 DEFAULT_DIR=/opt/convoy
 
-if [[ -t 2 ]]; then
+if [[ -t 2 && -z "${NO_COLOR:-}" ]]; then
     RED=$'\033[0;31m' GREEN=$'\033[0;32m' YELLOW=$'\033[0;33m' BOLD=$'\033[1m' RESET=$'\033[0m'
 else
     RED='' GREEN='' YELLOW='' BOLD='' RESET=''
 fi
 
+# The file an upgrade or a restore also writes its messages to, so they outlive
+# the terminal it was started in.
+RUN_LOG=""
+
 # Messages for the person running the command go to stderr, so stdout carries
-# only what a command prints for a script (the backup's path).
-say()  { printf '%s\n' "$*" >&2; }
+# only what a command prints for a script (the backup's path). A message that
+# can't be written, because the terminal is gone, never stops the command.
+say() {
+    if [[ -n "$RUN_LOG" ]]; then
+        printf '%s\n' "$*" | sed 's/\x1b\[[0-9;]*m//g' >> "$RUN_LOG" || true
+    fi
+    printf '%s\n' "$*" >&2 || true
+}
 err()  { say "${RED}error:${RESET} $*"; }
 info() { say "${GREEN}==>${RESET} $*"; }
 warn() { say "${YELLOW}warning:${RESET} $*"; }
@@ -150,7 +160,63 @@ use_install() {
 
 require_install() { use_install ""; }
 
+# Stops when another convoy command is changing this install. Two upgrades at
+# once wrote their backups into one file, and neither was any good. File
+# descriptor 9 holds the lock until the command ends, also across an upgrade's
+# handover to the new release's command.
+lock_install() {
+    local lock="$INSTALL_DIR/.convoy.lock" holder
+    command -v flock >/dev/null 2>&1 && [[ -w "$INSTALL_DIR" ]] || return 0
+    if [[ -n "${CONVOY_UPGRADE_UPDATED_SELF:-}" ]] && { true >&9; } 2>/dev/null; then
+        return 0
+    fi
+    exec 9>>"$lock"
+    if ! flock -n 9; then
+        holder="$(tail -n 1 "$lock" 2>/dev/null || true)"
+        die "'convoy ${holder:-upgrade}' is still running, so nothing was done. Run this again when it has finished."
+    fi
+    printf '%s (started %s)\n' "$1" "$(date '+%b %-d, %H:%M')" > "$lock"
+}
+
+# Ctrl-C ends the command here, before an error about whatever it interrupted
+# can blame that. An EXIT trap still puts back what the command had stopped.
+on_interrupt() {
+    say ""
+    err "interrupted."
+    exit 130
+}
+
 compose() { docker compose "$@"; }
+
+# Free megabytes on the disk PATH is on, or nothing.
+free_mb() {
+    df -Pm "$1" 2>/dev/null | awk 'NR == 2 { print $4 }' || true
+}
+
+# The least free space, in megabytes, of the disks with this install and with
+# Docker's data, or nothing.
+least_free_mb() {
+    local root
+    root="$(docker info -f '{{.DockerRootDir}}' 2>/dev/null || true)"
+    { free_mb "$INSTALL_DIR"; [[ -z "$root" ]] || free_mb "$root"; } | sort -n | head -n 1
+}
+
+# "1.4 GB" or "312 MB" for a number of megabytes.
+human_mb() {
+    if (( $1 >= 1024 )); then
+        awk -v mb="$1" 'BEGIN { printf "%.1f GB", mb / 1024 }'
+    else
+        printf '%s MB' "$1"
+    fi
+}
+
+LOW_DISK_MB=2048
+warn_low_disk() {
+    local free
+    free="$(least_free_mb)"
+    [[ "$free" =~ ^[0-9]+$ ]] && (( free < LOW_DISK_MB )) || return 0
+    warn "this machine has $(human_mb "$free") of disk space left. The panel stops working when it runs out."
+}
 
 service_running() {
     [[ -n "$(compose ps -q --status running "$1" 2>/dev/null)" ]]
@@ -264,25 +330,28 @@ wait_healthy() {
 # The last error the panel logged since SINCE (a time Docker reads, such as
 # 2026-12-11T04:40:22Z), such as the reason a migration stopped, or nothing.
 # Laravel writes each error to the container's log on one line, followed by
-# its context.
+# its context, and the image's start-up scripts write "ERROR (script): reason".
 last_panel_error() {
     compose logs --no-log-prefix --no-color --since "$1" web 2>/dev/null \
-        | sed -nE 's/^\[[^]]*\] [A-Za-z0-9_-]+\.(ERROR|CRITICAL|ALERT|EMERGENCY): (.*)$/\2/p' \
+        | sed -nE -e 's/^\[[^]]*\] [A-Za-z0-9_-]+\.(ERROR|CRITICAL|ALERT|EMERGENCY): (.*)$/\2/p' \
+            -e 's/^.*ERROR \([a-z-]+\): (.*)$/\1/p' \
         | sed -E 's/ \{"(exception|userId)".*$//' \
         | tail -n 1
 }
 
+# Dies with the panel's own reason for not starting. AFTER ends the first
+# sentence, for what the caller left stopped.
 panel_failed_to_start() {
-    local since="$1" reason db=""
+    local since="$1" after="${2:-}" reason db=""
     reason="$(last_panel_error "$since")"
     if [[ -z "$reason" ]]; then
-        die "the panel didn't become healthy within 5 minutes, so the worker and scheduler are still stopped. Check 'convoy logs web', then run 'convoy up'."
+        die "the panel didn't become healthy within 5 minutes$after. Check 'convoy logs web', then run 'convoy up'."
     fi
     if bundled_postgres; then
         load_db_settings
         db=" While the panel is down, 'convoy shell postgres psql -U $DB_USERNAME $DB_DATABASE' opens the database."
     fi
-    err "the panel didn't start, so the worker and scheduler are still stopped. It logged:"
+    err "the panel didn't start$after. It logged:"
     say "  $reason"
     die "fix that, then run 'convoy up'.$db"
 }
@@ -338,6 +407,45 @@ die_if_ports_taken() {
     die "the panel can't start because another program is using port $(join_and "${taken[@]}"). Stop that program and keep it from starting at boot, for example with 'systemctl disable --now apache2', then run 'convoy up'.$after"
 }
 
+# Cuts the bytes a full disk left in Redis's append-only file out of it. The
+# same script as in compose.yml's redis service, which runs it at every start,
+# for an install whose compose.yml doesn't have it. tests/cli/redis.sh compares
+# the two.
+redis_repair_script() {
+    cat <<'SH'
+cd /data/appendonlydir 2>/dev/null && [ -f appendonly.aof.manifest ] && for try in 1 2 3 4 5 6 7 8 9 10; do
+  report=$(redis-check-aof appendonly.aof.manifest 2>&1) && break
+  file=$(echo "$report" | sed -nE 's/^AOF analyzed: filename=([^,]+\.incr\.aof), .*/\1/p' | tail -n 1)
+  start=$(echo "$report" | sed -nE 's/^AOF analyzed: .* ok_up_to=([0-9]+),.*/\1/p' | tail -n 1)
+  [ -n "$file" ] && [ -n "$start" ] || break
+  left=$(($(stat -c %s "$file") - start))
+  hole=$(tail -c "$left" "$file" | tr '\n\000' '\001\n' | LC_ALL=C awk -v left="$left" '
+    NR > 1 && /^\*[0-9]+\r\001/ { found = 1; exit }
+    { at += length($0) + 1 }
+    END { if (found || at == left) print at }')
+  [ -n "$hole" ] || break
+  echo "Cutting $hole damaged bytes, left by a full disk, out of $file at byte $start."
+  (umask 077; { head -c "$start" "$file" && tail -c "$((left - hole))" "$file"; } > "$file.new") || { echo "There's no room for a repaired copy of $file."; break; }
+  chown "$(stat -c %u:%g "$file")" "$file.new" && mv "$file.new" "$file" || break
+done
+SH
+}
+
+# True when Redis is down because it can't load its append-only file.
+redis_cannot_load() {
+    has_service redis || return 1
+    [[ "$(compose logs --no-log-prefix --no-color --tail 30 redis 2>/dev/null)" == *"Bad file format reading the append only file"* ]]
+}
+
+# Repairs that file with Redis stopped. Fails when it still can't be loaded.
+repair_redis() {
+    info "Repairing Redis's data, which a full disk damaged"
+    compose stop redis >/dev/null 2>&1 || true
+    compose run --rm -T --no-deps --entrypoint sh redis -c "$(redis_repair_script)" </dev/null >&2 || return 1
+    compose run --rm -T --no-deps --entrypoint sh redis \
+        -c 'cd /data/appendonlydir && redis-check-aof appendonly.aof.manifest' </dev/null >/dev/null 2>&1
+}
+
 # Starting such a container again doesn't give it its ports back, so it's
 # removed and Compose creates a new one. Everything it keeps is in volumes.
 drop_unpublished_web() {
@@ -345,17 +453,308 @@ drop_unpublished_web() {
     compose rm -f -s web >/dev/null 2>&1 || true
 }
 
-cmd_up() {
+# True when Docker still lists a container as running that has exited. A disk
+# that was full when it stopped leaves that behind: Compose believes the list
+# and never starts the container again.
+docker_lost_track() {
+    local id
+    while read -r id; do
+        [[ "$(docker inspect -f '{{.State.Status}}' "$id" 2>/dev/null)" == running ]] || return 0
+    done < <(compose ps -q --status running 2>/dev/null)
+    return 1
+}
+
+# `compose up -d` for the services named, or all of them. Repairs the two things
+# a full disk can leave behind that every later start fails on, then tries again.
+compose_up() {
+    local run=compose
+    [[ -z "$RUN_LOG" ]] || run=compose_logged
     drop_unpublished_web
-    if ! compose up -d --remove-orphans; then
+    "$run" up -d --remove-orphans "$@" && return 0
+    if redis_cannot_load; then
+        repair_redis || die "Redis can't load its data, and it couldn't be repaired. See https://github.com/ConvoyPanel/panel/blob/main/docs/deployment.md#the-disk-is-full."
+        "$run" up -d --remove-orphans "$@"
+    elif docker_lost_track; then
+        info "Docker lost track of a container, as it does on a full disk. Creating the containers again, which keeps their data"
+        "$run" down && "$run" up -d --remove-orphans "$@"
+    else
+        return 1
+    fi
+}
+
+# The image the web service is configured to run, and its ID on this machine,
+# or nothing when it hasn't been downloaded.
+web_image() { service_images | awk '$1 == "web" { print $2; exit }'; }
+image_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
+
+# "Convoy 6.0.1" from an image's label, or OTHERWISE.
+image_release() {
+    local version
+    version="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1" 2>/dev/null || true)"
+    if [[ -n "$version" ]]; then printf 'Convoy %s' "$version"; else printf '%s' "$2"; fi
+}
+
+# The ID of the image this install is meant to run, written whenever `up` or
+# an upgrade starts it: after `convoy down` there's no container to tell.
+RELEASE_FILE=.convoy-release
+record_release() {
+    [[ -n "$1" && -w "$INSTALL_DIR" ]] || return 0
+    printf '%s\n' "$1" > "$RELEASE_FILE"
+}
+
+# Dies when starting the stack would move the panel to another release. That
+# migrates the database, and only `convoy upgrade` backs it up first, waits
+# for running jobs and brings compose.yml and the relay along.
+refuse_new_release() {
+    local installed recorded="" wanted
+    installed="$(running_image || true)"
+    [[ ! -r "$RELEASE_FILE" ]] || recorded="$(head -n 1 "$RELEASE_FILE")"
+    [[ -n "$installed$recorded" ]] || return 0
+    wanted="$(image_id "$(web_image)")"
+    [[ -z "$wanted" || ( "$wanted" != "$installed" && "$wanted" != "$recorded" ) ]] || return 0
+    die "this would move the panel from $(image_release "${installed:-$recorded}" "its installed release") to $(image_release "$wanted" "$(web_image)") without backing up the database, so nothing was done. Run 'convoy upgrade' instead."
+}
+
+# The address and port on this machine that reach the panel over HTTPS.
+https_endpoint() {
+    local bound address
+    bound="$(compose port web 8443 2>/dev/null | head -n 1)"
+    [[ -n "$bound" ]] || return 1
+    address="${bound%:*}"
+    case "$address" in
+        0.0.0.0|"[::]"|::) address=127.0.0.1 ;;
+    esac
+    printf '%s %s\n' "$address" "${bound##*:}"
+}
+
+# Whether the panel answers on DOMAIN with a certificate browsers accept.
+certificate_ready() {
+    local domain="$1" address port
+    read -r address port < <(https_endpoint) || return 1
+    curl -fsS -o /dev/null --noproxy '*' --connect-timeout 5 --max-time 10 \
+        --resolve "$domain:$port:$address" "https://$domain:$port/up" 2>/dev/null
+}
+
+# What the certificate authority last answered, from Caddy's log, or nothing.
+certificate_error() {
+    compose logs --no-log-prefix --no-color --since "$1" web 2>/dev/null \
+        | grep -E 'tls\.|acme' | sed -nE 's/.*"error": ?"(([^"\\]|\\.)*)".*/\1/p' \
+        | sed -E 's/^\[[^]]*\] //; s/ \(order=.*$//; s/ \(ca=.*$//' | tail -n 1
+}
+
+# With automatic HTTPS, a healthy panel can still be one nobody can open.
+report_certificate() {
+    local domain="$1" since="$2" waited=0 reason
+    [[ "$(env_get .env CONVOY_AUTO_HTTPS || echo on)" == on ]] || return 0
+    [[ -n "$domain" ]] && command -v curl >/dev/null 2>&1 || return 0
+    certificate_ready "$domain" && return 0
+    info "Waiting for the certificate for $domain (up to a minute)"
+    until certificate_ready "$domain"; do
+        if (( waited >= 60 )); then
+            reason="$(certificate_error "$since")"
+            warn "browsers can't open the panel yet, because it has no certificate for $domain.${reason:+ The certificate authority answered: $reason}"
+            say "  Point $domain at this machine and open ports 80 and 443 to the internet. The panel keeps"
+            say "  trying by itself, and 'convoy restart web' tries now."
+            return 1
+        fi
+        sleep 5
+        waited=$(( waited + 5 ))
+    done
+}
+
+# Waits until the panel answers after `up` or `restart`, then prints its URL,
+# or why it isn't there. BEFORE is container_restarts from before the start.
+report_panel() {
+    local since="$1" before="$2" url
+    info "Waiting for the panel"
+    wait_healthy web 300 "$before" || panel_failed_to_start "$since"
+    if has_service worker; then
+        # An upgrade that was killed while it waited leaves the worker paused.
+        if [[ "$(compose exec -T worker php artisan horizon:status < /dev/null 2>/dev/null)" == *paused* ]]; then
+            compose exec -T worker php artisan horizon:continue < /dev/null >/dev/null 2>&1 || true
+        fi
+        wait_healthy worker 120 || warn "the worker isn't healthy, so nothing you do to a server happens until it is. Check 'convoy logs worker'."
+    fi
+    record_release "$(running_image || true)"
+    report_certificate "$(env_get .env APP_DOMAIN || true)" "$since" || return 0
+    url="$(env_get .env APP_URL || true)"
+    info "The panel is running${url:+ at $url}"
+}
+
+started_or_die() {
+    local free
+    if ! compose_up "$@"; then
         die_if_ports_taken
+        free="$(least_free_mb)"
+        if [[ "$free" =~ ^[0-9]+$ ]] && (( free < 100 )); then
+            die "Docker couldn't start every container, because the disk is full. Free some space, then run 'convoy up'."
+        fi
         die "Docker couldn't start every container. The reason is above."
     fi
     if web_unpublished; then
         die_if_ports_taken
         die "the panel's container started without its ports, so nothing can reach the panel. Run 'convoy down', then 'convoy up'."
     fi
+}
+
+# What the certificate in tls/ is checked for and copied with, in the panel's
+# image, which has openssl and writes the storage volume as the right user. The
+# panel reads the copy, since tls/ belongs to root (docker/entrypoint.d/4-convoy-tls.sh).
+own_certificate_script() {
+    cat <<'SH'
+umask 077
+dir=storage/tls/own
+mkdir -p "$dir" && cat > "$dir/new.pem" || exit 1
+refuse() { : > "$dir/new.pem"; echo "$1"; exit 1; }
+cert="$(openssl x509 -in "$dir/new.pem" -noout -pubkey 2>/dev/null)" || refuse "panel.crt isn't a certificate in PEM format."
+key="$(openssl pkey -in "$dir/new.pem" -pubout 2>/dev/null)" || refuse "panel.key isn't a private key in PEM format without a passphrase."
+[ "$cert" = "$key" ] || refuse "panel.key doesn't belong to the certificate in panel.crt."
+case "$APP_DOMAIN" in *:*) check=-checkip ;; *[!0-9.]*) check=-checkhost ;; *) check=-checkip ;; esac
+openssl x509 -in "$dir/new.pem" -noout "$check" "$APP_DOMAIN" | grep -q 'does match' || refuse "the certificate in panel.crt isn't for $APP_DOMAIN."
+openssl x509 -in "$dir/new.pem" -noout -checkend 0 >/dev/null || refuse "the certificate in panel.crt has expired."
+cmp -s "$dir/new.pem" "$dir/panel.pem" && exit 0
+cat "$dir/new.pem" > "$dir/panel.pem" && echo changed
+SH
+}
+
+# Hands the certificate in the install's tls directory to the panel. Returns 0
+# when the panel has to restart to serve it.
+OWN_CERTIFICATE=tls/panel.crt
+sync_own_certificate() {
+    local out status=0
+    [[ -d tls ]] || return 1
+    if [[ ! -e "$OWN_CERTIFICATE" && ! -e tls/panel.key ]]; then
+        # Taken away again: an empty copy makes the panel go back to its own.
+        out="$(compose run --rm --no-deps -T --entrypoint sh web -c '[ -s storage/tls/own/panel.pem ] && : > storage/tls/own/panel.pem && echo changed' < /dev/null 2>/dev/null || true)"
+        [[ "$out" == *changed* ]]
+        return
+    fi
+    [[ -r "$OWN_CERTIFICATE" && -r tls/panel.key ]] || die "your own certificate needs both $INSTALL_DIR/tls/panel.crt and $INSTALL_DIR/tls/panel.key."
+    if [[ "$(env_get .env CONVOY_AUTO_HTTPS || echo on)" != off ]]; then
+        die "$INSTALL_DIR/tls has a certificate of your own, but the panel gets one by itself. Set CONVOY_AUTO_HTTPS=off in $INSTALL_DIR/.env to use yours, or move it out of that directory."
+    fi
+    # The certificate first: that's the one openssl reads from the pair.
+    out="$( { cat "$OWN_CERTIFICATE"; printf '\n'; cat tls/panel.key; } \
+        | compose run --rm --no-deps -T --entrypoint sh web -c "$(own_certificate_script)" 2>/dev/null)" || status=$?
+    if (( status != 0 )); then
+        [[ -n "$out" ]] || out="the panel's image couldn't read it."
+        die "the certificate in $INSTALL_DIR/tls can't be used: $out"
+    fi
+    [[ "$out" == *changed* ]]
+}
+
+cmd_up() {
+    local since before certificate=0 web
+    refuse_new_release
+    if sync_own_certificate; then certificate=1; fi
+    since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    before="$(container_restarts web)"
+    web="$(compose ps -q --status running web 2>/dev/null | head -n 1)"
+    started_or_die
+    if (( certificate )) && [[ -n "$web" && "$web" == "$(compose ps -q web 2>/dev/null | head -n 1)" ]]; then
+        info "Restarting the panel with the new certificate"
+        compose restart web
+    fi
     warn_env_dollars .env
+    warn_low_disk
+    report_panel "$since" "$before"
+}
+
+# Restarts the services named, or all of them, with .env as it is now. Docker
+# keeps the environment a container was created with, so `compose restart` alone
+# ignored every change. A container Compose has just created again for one is
+# left alone, and the others keep their logs.
+cmd_restart() {
+    local service services=("$@") since before old=() restart=()
+    for service in "$@"; do known_service "$service"; done
+    refuse_new_release
+    (( $# )) || mapfile -t services < <(compose config --services)
+    sync_own_certificate || true
+    since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    before="$(container_restarts web)"
+    for service in "${services[@]}"; do
+        old+=("$(compose ps -q --status running "$service" 2>/dev/null | head -n 1)")
+    done
+    started_or_die "$@"
+    for service in "${services[@]}"; do
+        if [[ -n "${old[0]}" && "${old[0]}" == "$(compose ps -q "$service" 2>/dev/null | head -n 1)" ]]; then
+            restart+=("$service")
+        fi
+        old=("${old[@]:1}")
+    done
+    if (( ${#restart[@]} )); then
+        compose restart "${restart[@]}"
+    fi
+    warn_env_dollars .env
+    if [[ " ${services[*]} " == *" web "* ]]; then
+        report_panel "$since" "$before"
+    fi
+}
+
+# Dies when this install has no service of that name.
+known_service() {
+    local services
+    has_service "$1" && return 0
+    mapfile -t services < <(compose config --services | sort)
+    die "there's no service called '$1'. The services are $(join_and "${services[@]}")."
+}
+
+# Every service of the install and how it's doing, the stopped ones included.
+cmd_ps() {
+    local service state status ports id stopped=() color
+    if (( $# )); then
+        compose ps "$@"
+        return
+    fi
+    printf '%-10s %-34s %s\n' SERVICE STATUS PORTS
+    while read -r service; do
+        id="$(compose ps -a -q "$service" 2>/dev/null | head -n 1 || true)"
+        state="" status="" ports=""
+        if [[ -n "$id" ]]; then
+            read -r state status < <(docker ps -a --filter "id=$id" --format '{{.State}} {{.Status}}' 2>/dev/null) || true
+            ports="$(docker inspect -f '{{range $port, $on := .NetworkSettings.Ports}}{{range $on}}{{.HostPort}} {{end}}{{end}}' "$id" 2>/dev/null | tr ' ' '\n' | sort -nu | xargs || true)"
+        fi
+        color=""
+        if [[ "$state" != running ]]; then
+            stopped+=("$service")
+            [[ ! -t 1 || -z "$RED" ]] || color="$RED"
+        elif [[ "$status" == *"(unhealthy)"* ]]; then
+            [[ ! -t 1 || -z "$YELLOW" ]] || color="$YELLOW"
+        fi
+        printf '%s%-10s %-34s %s%s\n' "$color" "$service" "${status:-Not created}" "$ports" "${color:+$RESET}"
+    done < <(compose config --services | sort)
+    (( ${#stopped[@]} == 0 )) || warn "$(join_and "${stopped[@]}") $( (( ${#stopped[@]} == 1 )) && echo "isn't" || echo "aren't" ) running. Start everything with 'convoy up'."
+}
+
+# The panel's own errors, without the requests in between.
+panel_errors() {
+    compose logs --no-log-prefix --no-color --timestamps "$1" 2>/dev/null \
+        | sed -nE -e 's/^([0-9-]+)T([0-9:]+)\S* \[[^]]*\] [A-Za-z0-9_-]+\.(ERROR|CRITICAL|ALERT|EMERGENCY): (.*)$/\1 \2  \4/p' \
+            -e 's/^([0-9-]+)T([0-9:]+)\S* .*ERROR \([a-z-]+\): (.*)$/\1 \2  \3/p' \
+        | sed -E 's/ \{"(exception|userId)".*$//' || true
+}
+
+cmd_logs() {
+    local service="" errors=0 args=() found
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --errors) errors=1 ;;
+            --since|--until|--tail|-n|--index)
+                      args+=("$1" "${2:-}"); (( $# < 2 )) || shift ;;
+            -*)       args+=("$1") ;;
+            *)        known_service "$1"; service="$1"; args+=("$1") ;;
+        esac
+        shift
+    done
+    if (( errors )); then
+        found="$(panel_errors "${service:-web}")"
+        if [[ -n "$found" ]]; then printf '%s\n' "$found"; else say "${service:-web} logged no errors that Docker still has."; fi
+        return
+    fi
+    if [[ -z "$(compose ps -a -q ${service:+"$service"} 2>/dev/null)" ]]; then
+        die "there are no logs, because $( [[ -n "$service" ]] && echo "$service has" || echo "Convoy has" ) no container. Start it with 'convoy up'."
+    fi
+    compose logs -f --tail=200 "${args[@]}"
 }
 
 load_db_settings() {
@@ -371,51 +770,91 @@ bundled_postgres() {
     has_service postgres
 }
 
-cmd_backup() {
-    bundled_postgres || die "this install uses an external database. Back it up with your provider's tooling."
-    load_db_settings
+# Dies unless FILE is a complete backup: gzip data to its end, holding a dump
+# pg_dump finished. A dump that was cut off loads without an error up to where
+# it ends, and leaves a panel without its last constraints.
+check_backup() {
+    local file="$1"
+    gzip -t "$file" 2>/dev/null || return 1
+    # pg_dump ends with this comment, and newer ones with an \unrestrict after it.
+    gzip -dc "$file" 2>/dev/null | tail -n 12 | grep -q 'PostgreSQL database dump complete'
+}
 
-    local backup_dir="$INSTALL_DIR/backups" stamp file
+cmd_backup() {
+    local backup_dir="$INSTALL_DIR/backups" stamp file partial reason
     mkdir -p "$backup_dir"
     chmod 700 "$backup_dir"
+    # What a backup that was cut off left behind.
+    find "$backup_dir" -maxdepth 1 -name '.convoy-*.partial' -delete 2>/dev/null || true
     stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-    file="$backup_dir/convoy-$stamp.sql.gz"
 
-    info "Backing up the database to $file"
-    # --clean --if-exists so the dump can be replayed over an existing database.
-    # A failed dump leaves no file: a truncated one would pass for a backup.
-    if ! ( umask 077; compose exec -T postgres pg_dump \
+    if ! bundled_postgres; then
+        backup_panel_keys "$backup_dir/convoy-$stamp"
+        warn "this install uses its own database, which isn't in the backup. Back that up with your provider's tooling, and keep a copy of $INSTALL_DIR/.env with it."
+        [[ ! -s "$backup_dir/convoy-$stamp.identity.key" ]] || printf '%s\n' "$backup_dir/convoy-$stamp.identity.key"
+        return 0
+    fi
+    service_running postgres || die "the database isn't running, so there's nothing to back up. Start it with 'convoy up', then run this again."
+    load_db_settings
+    file="$backup_dir/convoy-$stamp.sql.gz"
+    partial="$backup_dir/.convoy-$stamp.partial"
+
+    progress "Backing up the database to $file"
+    # --clean --if-exists so the dump can be replayed over an existing database,
+    # --no-owner so it loads under another user's name. It gets its name only
+    # once it's complete: a truncated one would pass for a backup.
+    if ! reason="$( ( umask 077; compose exec -T postgres pg_dump \
         --username "$DB_USERNAME" \
         --dbname "$DB_DATABASE" \
-        --clean --if-exists \
-        | gzip > "$file" ); then
-        rm -f "$file"
-        die "the database backup failed. Check 'convoy logs postgres'."
+        --clean --if-exists --no-owner </dev/null \
+        | gzip > "$partial" ) 2>&1 )" || ! check_backup "$partial"; then
+        rm -f "$partial"
+        [[ -z "$reason" ]] || say "$(tail -n 5 <<<"$reason")"
+        if [[ "$reason" == *"No space left on device"* ]]; then
+            die "the database backup failed, because $backup_dir has no room for it."
+        fi
+        die "the database backup failed. ${reason:+The reason is above. }'convoy logs postgres' may say more."
     fi
+    backup_panel_keys "$backup_dir/convoy-$stamp" || { rm -f "$partial"; exit 1; }
+    mv "$partial" "$file"
 
-    backup_panel_keys "$backup_dir/convoy-$stamp"
-
-    info "Backup complete ($(du -h "$file" | cut -f1))"
+    progress "Backup complete ($(du -h "$file" | cut -f1))"
     printf '%s\n' "$file"
+}
+
+# Progress of a backup. Left out without a terminal, so cron only mails what
+# went wrong.
+progress() {
+    [[ -t 2 || -n "$RUN_LOG" ]] || return 0
+    info "$@"
 }
 
 # The panel's identity key, and a rotation's new key, next to the dump as
 # PREFIX.identity.key and PREFIX.identity.next.key. Every node and relay has
 # the key pinned, so a panel restored without it has to enroll them all again.
-# A release from before the key has none, and nothing is written.
+# A release from before the key has none, and nothing is written. Any other
+# reason for not having it fails the backup.
 PANEL_KEY_FILES=(identity.key identity.next.key)
 backup_panel_keys() {
-    local prefix="$1" name what
+    local prefix="$1" name what status reason
     app_cmd -T
     for name in "${PANEL_KEY_FILES[@]}"; do
-        ( umask 077; "${APP_CMD[@]}" cat "storage/anchor/$name" < /dev/null > "$prefix.$name" 2>/dev/null ) || true
-        if [[ -s "$prefix.$name" ]]; then
-            what="key"
-            [[ "$name" == identity.key ]] || what="new key from the rotation in progress"
-            info "Saved the panel's $what to $prefix.$name"
-        else
-            rm -f "$prefix.$name"
+        what="key"
+        [[ "$name" == identity.key ]] || what="new key from the rotation in progress"
+        status=0
+        # 44 is the script's own word for "there is none".
+        # shellcheck disable=SC2016 # Expanded in the container.
+        reason="$( ( umask 077; "${APP_CMD[@]}" sh -c '[ -e "$1" ] || exit 44; cat "$1"' sh "storage/anchor/$name" \
+            < /dev/null > "$prefix.$name" ) 2>&1 )" || status=$?
+        if (( status == 0 )) && [[ -s "$prefix.$name" ]]; then
+            progress "Saved the panel's $what to $prefix.$name"
+            continue
         fi
+        rm -f "$prefix.$name"
+        (( status == 44 )) && continue
+        [[ -z "$reason" ]] || say "$(tail -n 3 <<<"$reason")"
+        err "the backup failed, because the panel's $what couldn't be saved. Without it, every node has to be enrolled again after a restore."
+        return 1
     done
 }
 
@@ -495,6 +934,12 @@ pulled_image() {
     return 1
 }
 
+# The version of the panel in an image, or nothing.
+image_version() {
+    [[ -n "$1" ]] || return 0
+    docker run --rm --network none --entrypoint cat "$1" "$IMAGE_APP_DIR/config/app.php" < /dev/null 2>/dev/null | panel_version_from_tree /dev/stdin || true
+}
+
 # The panel's version in the running web container, or nothing.
 running_panel_version() {
     compose exec -T web cat "$IMAGE_APP_DIR/config/app.php" < /dev/null 2>/dev/null | panel_version_from_tree /dev/stdin || true
@@ -570,42 +1015,110 @@ update_relay_version() {
     info "Moved the relay in compose.yml to Anchor $(sed -nE 's/.*CONVOY_ANCHOR_VERSION:-([^}]*).*/\1/p' <<<"$theirs")"
 }
 
+# Whether compose.yml is as a release shipped it: the one in OLD_IMAGE, or any
+# other on this machine. `docker compose up` after a pull moves the panel on and
+# leaves an older compose.yml, which isn't an edit.
+compose_file_unedited() {
+    local image repository
+    repository="$(web_image)"
+    [[ "${repository##*/}" != *:* ]] || repository="${repository%:*}"
+    while read -r image; do
+        [[ -n "$image" ]] || continue
+        docker run --rm --network none --entrypoint cat "$image" "$IMAGE_APP_DIR/compose.yml" < /dev/null 2>/dev/null \
+            | cmp -s - compose.yml && return 0
+    done < <(printf '%s\n' "$1"; docker images --no-trunc --format '{{.ID}}' "$repository" 2>/dev/null | sort -u)
+    return 1
+}
+
 # Brings compose.yml up to the new release's, unless it has been edited: then
-# the new one is written next to it as compose.yml.new. "Edited" means it
-# differs from the compose.yml in the image the install runs now; with no
-# container to tell, any difference counts as an edit. Even then the relay's
+# the new one is written next to it as compose.yml.new, and only the relay's
 # version moves with the release.
 update_compose_file() {
-    local old_image="$1" new shipped
+    local old_image="$1" new
     new="$(mktemp)"
     if ! new_release_file compose.yml > "$new" || [[ ! -s "$new" ]] || cmp -s "$new" compose.yml; then
         rm -f "$new"
         return 0
     fi
-    shipped="$(mktemp)"
-    if [[ -n "$old_image" ]] \
-        && docker run --rm --network none --entrypoint cat "$old_image" "$IMAGE_APP_DIR/compose.yml" > "$shipped" 2>/dev/null \
-        && [[ -s "$shipped" ]] && cmp -s "$shipped" compose.yml; then
+    if compose_file_unedited "$old_image"; then
         install -m 644 "$new" compose.yml
         info "Updated compose.yml to this release's"
     else
-        install -m 644 "$new" compose.yml.new
-        warn "compose.yml has local changes, so the upgrade kept it and saved the new one as compose.yml.new."
-        warn "compare them with 'diff $INSTALL_DIR/compose.yml $INSTALL_DIR/compose.yml.new' and bring over what you need."
+        # Said once per release, not at every upgrade that finds nothing new.
+        if ! cmp -s "$new" compose.yml.new; then
+            install -m 644 "$new" compose.yml.new
+            warn "compose.yml has local changes, so the upgrade kept it and saved the new one as compose.yml.new."
+            warn "compare them with 'diff $INSTALL_DIR/compose.yml $INSTALL_DIR/compose.yml.new' and bring over what you need."
+        fi
         update_relay_version "$new"
     fi
-    rm -f "$new" "$shipped"
+    rm -f "$new"
 }
 
 # The services the upgrade has stopped while nothing has been replaced yet, so
-# a failure in that window can start them again.
+# a failure in that window can start them again, and whether it has told the
+# worker to take no more jobs.
 UPGRADE_STOPPED=()
+WORKER_PAUSED=0
+
+# Runs Compose with its progress in the log. When it fails, the end of what it
+# printed is shown, since the reason is in there.
+compose_logged() {
+    local out status=0
+    out="$(mktemp)"
+    compose "$@" > "$out" 2>&1 < /dev/null || status=$?
+    [[ -z "$RUN_LOG" ]] || cat "$out" >> "$RUN_LOG" || true
+    (( status == 0 )) || tail -n 10 "$out" >&2 || true
+    rm -f "$out"
+    return "$status"
+}
 
 stop_for_upgrade() {
     local service="$1"
     shift
     UPGRADE_STOPPED+=("$service")
-    compose stop "$@" "$service" >/dev/null
+    compose stop "$@" "$service" >/dev/null 2>&1
+}
+
+# Jobs the running worker is in the middle of, or nothing when that can't be
+# read. A reservation past its time was left by a worker that died.
+running_jobs_php() {
+    cat <<'PHP'
+$queues = collect([config('horizon.defaults', []), ...array_values(config('horizon.environments', []))])
+    ->flatMap(fn ($supervisors) => collect($supervisors)->flatMap(fn ($supervisor) => (array) ($supervisor['queue'] ?? [])))
+    ->unique()
+    ->whenEmpty(fn ($queues) => $queues->push('default'));
+$queue = Illuminate\Support\Facades\Queue::connection();
+echo $queues->sum(fn ($name) => $queue->getConnection()->zcount($queue->getQueue($name).':reserved', time(), '+inf')), PHP_EOL;
+PHP
+}
+
+running_jobs() {
+    compose exec -T worker env HOME=/tmp php artisan tinker --execute "$(running_jobs_php)" < /dev/null 2>/dev/null \
+        | tr -d '\r' | grep -E '^[0-9]+$' | tail -1 || true
+}
+
+# Lets the worker finish the jobs it is running, then stops it. It's paused
+# first rather than told to stop: Docker can't take back a stop, so Ctrl-C
+# during the wait used to leave the worker to finish and then stay off. A paused
+# one goes on at once.
+drain_worker() {
+    local deadline=$(( SECONDS + UPGRADE_DRAIN_TIMEOUT )) left report=$SECONDS
+    if service_running worker && compose exec -T worker php artisan horizon:pause < /dev/null >/dev/null 2>&1; then
+        WORKER_PAUSED=1
+        while (( SECONDS < deadline )); do
+            left="$(running_jobs)"
+            if [[ ! "$left" =~ ^[0-9]+$ ]] || (( left == 0 )); then break; fi
+            if (( SECONDS >= report )); then
+                say "    Still running: $left $( (( left == 1 )) && echo job || echo jobs ) ($(( (deadline - SECONDS + 59) / 60 )) min left)"
+                report=$(( SECONDS + 60 ))
+            fi
+            sleep 3
+        done
+    fi
+    # Whatever is left gets the rest of the time.
+    left=$(( deadline - SECONDS ))
+    stop_for_upgrade worker --timeout "$(( left > 30 ? left : 30 ))"
 }
 
 # "a", "a and b", "a, b and c".
@@ -622,17 +1135,38 @@ join_and() {
     printf '%s\n' "$out"
 }
 
+# Runs when an upgrade ends without having finished. Until the new release is
+# started, that puts back what the upgrade stopped.
 resume_after_failed_upgrade() {
-    (( ${#UPGRADE_STOPPED[@]} )) || return 0
     local service names=()
+    trap '' INT TERM
     for service in "${UPGRADE_STOPPED[@]}"; do
         case "$service" in
             web) names+=("the panel") ;;
             *)   names+=("the $service") ;;
         esac
     done
+    if (( WORKER_PAUSED )) && [[ " ${UPGRADE_STOPPED[*]} " != *" worker "* ]]; then
+        compose exec -T worker php artisan horizon:continue < /dev/null >/dev/null 2>&1 || true
+        names+=("the worker")
+    fi
+    (( ${#names[@]} )) || return 0
     warn "the upgrade stopped before anything was replaced. Starting $(join_and "${names[@]}") again."
-    compose start "${UPGRADE_STOPPED[@]}" >/dev/null 2>&1 || true
+    (( ${#UPGRADE_STOPPED[@]} )) || return 0
+    # A stop that was interrupted goes on inside Docker, and starting a container
+    # that is still on its way out does nothing.
+    compose stop "${UPGRADE_STOPPED[@]}" >/dev/null 2>&1 || true
+    compose start "${UPGRADE_STOPPED[@]}" >/dev/null 2>&1 \
+        || warn "$(join_and "${names[@]}") didn't start. Run 'convoy up'."
+}
+
+# Ctrl-C once the old release is gone: the rest of the stack still has to start.
+finish_interrupted_start() {
+    trap '' INT TERM
+    say ""
+    warn "interrupted. Starting the rest of the panel without waiting for it. 'convoy ps' shows how it's doing."
+    compose_logged up -d --remove-orphans || warn "Docker couldn't start every container. Run 'convoy up'."
+    exit 130
 }
 
 # The major of a version like 6.0.1 or 6.1.0-beta.2. Nothing for main or canary.
@@ -740,8 +1274,8 @@ empty_queue_before_new_major() {
     # Already on this release, as when an upgrade that stopped is run again:
     # the queue holds jobs for the code that will run them.
     [[ "$old_image" == "$(pulled_image web || true)" ]] && return 0
-    old="$(docker run --rm --network none --entrypoint cat "$old_image" "$IMAGE_APP_DIR/config/app.php" 2>/dev/null | panel_version_from_tree /dev/stdin || true)"
-    new="$(new_release_file config/app.php | panel_version_from_tree /dev/stdin || true)"
+    old="$(image_version "$old_image")"
+    new="$(image_version "$(web_image)")"
     if [[ -n "$(major_of "$old")" && "$(major_of "$old")" == "$(major_of "$new")" ]]; then
         return 0
     fi
@@ -799,8 +1333,105 @@ ensure_cache_store() {
     printf '\n# The cache the panel uses. 5.x called this CACHE_DRIVER.\nCACHE_STORE=%s\n' "${driver:-redis}" >> .env
 }
 
+# "older", "newer" or "same" for version A next to B, or nothing when either
+# isn't a version number, like main. A prerelease comes before its release.
+compare_versions() {
+    local a="${1#v}" b="${2#v}" first
+    [[ "$a" =~ ^[0-9]+\.[0-9]+\.[0-9]+ && "$b" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || return 0
+    if [[ "$a" == "$b" ]]; then
+        echo same
+        return 0
+    fi
+    # sort -V puts ~ before everything, also before the end of a line.
+    first="$(printf '%s\n' "${a/-/\~}" "${b/-/\~}" | sort -V | head -n 1)"
+    if [[ "$first" == "${a/-/\~}" ]]; then echo older; else echo newer; fi
+}
+
+RELEASES_URL=https://github.com/ConvoyPanel/panel/releases
+
+# Downloads the images, and says what's wrong in Convoy's words when it can't.
+pull_images() {
+    local pin out
+    pin="$(env_get .env CONVOY_VERSION || true)"
+    # GitHub's name for a release, which the installer takes too.
+    if [[ "$pin" =~ ^v[0-9] ]]; then
+        info "Setting CONVOY_VERSION=${pin#v} in .env, which is how the images are named"
+        set_env CONVOY_VERSION "${pin#v}"
+        pin="${pin#v}"
+    fi
+    compose pull "$@" && return 0
+    out="$(docker manifest inspect "$(web_image)" 2>&1 >/dev/null || true)"
+    if grep -qiE 'manifest unknown|not found|no such manifest' <<<"$out"; then
+        die "there's no Convoy release called ${pin:-6}, so nothing was changed. Set CONVOY_VERSION in $INSTALL_DIR/.env to one that exists. They're listed at $RELEASES_URL."
+    fi
+    die "couldn't download the images, so nothing was changed. Check that this machine can reach ghcr.io and Docker Hub and has enough disk space, then run 'convoy upgrade' again."
+}
+
+# Replaces the first KEY= line of .env, or appends one. The value goes through
+# the environment, since awk -v would expand backslashes in it.
+set_env() {
+    local tmp
+    tmp="$(mktemp)"
+    KEY="$1" VALUE="$2" awk '
+        BEGIN { line = ENVIRON["KEY"] "=" ENVIRON["VALUE"] }
+        !done && index($0, ENVIRON["KEY"] "=") == 1 { print line; done = 1; next }
+        { print }
+        END { if (!done) print line }
+    ' .env > "$tmp" && cat "$tmp" > .env
+    rm -f "$tmp"
+}
+
+# A database that a newer release has migrated doesn't work with an older one.
+refuse_older_release() {
+    local installed="$1" new="$2"
+    [[ "$(compare_versions "$new" "$installed")" == older ]] || return 0
+    err "Convoy $new is older than Convoy $installed, which this install runs, so nothing was changed. The database can't go back to an older release."
+    say "  To go back to Convoy $new, restore a backup it made: run 'convoy restore <backup>' with CONVOY_VERSION as it is now."
+    say "  To stay on Convoy $installed, set CONVOY_VERSION=$installed in $INSTALL_DIR/.env."
+    exit 1
+}
+
+# Checked before anything stops: a release that finds the disk full while it
+# starts leaves the panel down.
+UPGRADE_FREE_MB=1024
+require_upgrade_space() {
+    local free
+    free="$(least_free_mb)"
+    [[ "$free" =~ ^[0-9]+$ ]] && (( free < UPGRADE_FREE_MB )) || return 0
+    die "an upgrade needs $(human_mb "$UPGRADE_FREE_MB") of free disk space for the backup and the new release, and this machine has $(human_mb "$free"). Nothing was stopped. Free some space, for example by moving old files out of $INSTALL_DIR/backups, then run 'convoy upgrade' again."
+}
+
+# Removes the panel and Anchor images from before the release this upgrade
+# replaced. The replaced one stays, and Docker refuses to remove one in use.
+remove_old_images() {
+    local keep=" $1 " service image repository id removed=0
+    while read -r service image; do
+        [[ "$service" == web || "$service" == relay ]] || continue
+        keep+="$(image_id "$image") "
+    done < <(service_images)
+    while read -r service image; do
+        [[ "$service" == web || "$service" == relay ]] || continue
+        repository="${image%@*}"
+        [[ "${repository##*/}" != *:* ]] || repository="${repository%:*}"
+        while read -r id; do
+            [[ "$keep" == *" $id "* ]] && continue
+            docker image rm "$id" >/dev/null 2>&1 && removed=$(( removed + 1 ))
+        done < <(docker images --no-trunc --format '{{.ID}}' "$repository" 2>/dev/null | sort -u)
+    done < <(service_images)
+    (( removed == 0 )) || info "Removed $removed old $( (( removed == 1 )) && echo image || echo images ), and kept the previous release's"
+}
+
+# With the stack down there's nothing to stop, but the database still has to
+# run for the backup.
+start_database_for_backup() {
+    bundled_postgres && ! service_running postgres || return 0
+    info "Starting the database"
+    compose_logged up -d postgres || die "couldn't start the database, so there's nothing to back up. The reason is above."
+    wait_healthy postgres 60 || die "the database didn't start, so there's nothing to back up. Check 'convoy logs postgres'."
+}
+
 cmd_upgrade() {
-    local old_image
+    local old_image old_relay version new_version
 
     # The panel is already down, and an upgrade would stop the rest of it and
     # then fail to start the new release for the same reason.
@@ -812,7 +1443,8 @@ cmd_upgrade() {
     # images already pulled, and must not update itself again.
     if [[ -z "${CONVOY_UPGRADE_UPDATED_SELF:-}" ]]; then
         info "Downloading images"
-        compose pull
+        pull_images
+        refuse_older_release "$(image_version "$(running_image || true)")" "$(image_version "$(web_image)")"
         if update_self; then
             CONVOY_UPGRADE_UPDATED_SELF=1 exec "$(readlink -f "${BASH_SOURCE[0]}")" upgrade
         fi
@@ -822,22 +1454,32 @@ cmd_upgrade() {
     warn_env_dollars .env
 
     if already_up_to_date; then
-        local version pin
+        local pin
         # An install upgraded from 5.x before this step existed has the new
         # release, and every request fails until CACHE_STORE is set.
-        local restarted=0
+        local restarted=0 old_compose
+        old_compose="$(cksum < compose.yml)"
+        # The panel can be on this release without the rest of it: `docker
+        # compose up` after a pull replaces only the images compose.yml names.
+        update_compose_file "$(running_image || true)"
+        if [[ "$(cksum < compose.yml)" != "$old_compose" ]]; then
+            pull_images --quiet
+            compose_up || die "Docker couldn't start every container. The reason is above. Fix that, then run 'convoy up'."
+            restarted=2
+        fi
         if ensure_cache_store; then
             info "Restarting the panel with the new setting"
-            compose up -d --remove-orphans
+            compose_up || die "Docker couldn't start every container. The reason is above. Fix that, then run 'convoy up'."
             restarted=1
         fi
+        record_release "$(running_image || true)"
         version="$(running_panel_version)"
         pin="$(env_get .env CONVOY_VERSION || true)"
-        if (( restarted )); then
-            info "The panel already runs the newest release${version:+ for this install, Convoy $version}. It was restarted only to set CACHE_STORE."
-        else
-            info "The panel already runs the newest release${version:+ for this install, Convoy $version}, so nothing was stopped or restarted."
-        fi
+        case "$restarted" in
+            1) info "The panel already runs the newest release${version:+ for this install, Convoy $version}. It was restarted only to set CACHE_STORE." ;;
+            2) info "The panel already runs the newest release${version:+ for this install, Convoy $version}. Only compose.yml, and what it changes, was brought up to date." ;;
+            *) info "The panel already runs the newest release${version:+ for this install, Convoy $version}, so nothing was stopped or restarted." ;;
+        esac
         # 6 follows the major's newest release; 6.0.0-alpha.2 stays put.
         if [[ "$pin" == *.* ]]; then
             say "The install is pinned to CONVOY_VERSION=$pin in $INSTALL_DIR/.env. To move to another release, change it there, then run 'convoy upgrade' again."
@@ -845,11 +1487,22 @@ cmd_upgrade() {
         return 0
     fi
 
+    require_upgrade_space
+
     old_image="$(running_image || true)"
+    old_relay="$(docker inspect -f '{{.Image}}' "$(compose ps -a -q relay 2>/dev/null | head -n 1)" 2>/dev/null || true)"
+
+    # From here the upgrade finishes or puts back what it stopped, also when the
+    # connection it was started over drops. What it prints then is in the log.
+    mkdir -p backups
+    chmod 700 backups
+    RUN_LOG="$INSTALL_DIR/backups/upgrade-$(date -u +%Y%m%dT%H%M%SZ).log"
+    ( umask 077; : > "$RUN_LOG" )
+    trap '' HUP PIPE
     trap resume_after_failed_upgrade EXIT
 
     info "Stopping the scheduler"
-    stop_for_upgrade scheduler
+    stop_for_upgrade scheduler || die "Docker couldn't stop the scheduler. Check 'docker compose ps' in $INSTALL_DIR, then run 'convoy upgrade' again."
     if [[ -n "$old_image" ]]; then
         empty_queue_before_new_major "$old_image"
     fi
@@ -858,39 +1511,242 @@ cmd_upgrade() {
     ensure_relay_token
     ensure_cache_store || true
     # A new compose.yml can name new images.
-    compose pull --quiet
+    pull_images --quiet
 
     info "Waiting for the worker to finish its current jobs (up to $(( UPGRADE_DRAIN_TIMEOUT / 60 )) minutes)"
-    stop_for_upgrade worker --timeout "$UPGRADE_DRAIN_TIMEOUT"
+    drain_worker || die "Docker couldn't stop the worker. Check 'docker compose ps' in $INSTALL_DIR, then run 'convoy upgrade' again."
 
-    if bundled_postgres; then
-        cmd_backup >/dev/null
-    else
-        warn "this install uses an external database, which the upgrade doesn't back up."
-    fi
+    start_database_for_backup
+    cmd_backup >/dev/null
 
     # Migrations run when the web container starts (AUTORUN).
     info "Starting the new release"
     UPGRADE_STOPPED=()
+    WORKER_PAUSED=0
+    trap - EXIT
+    trap finish_interrupted_start INT TERM
     local before since
     before="$(container_restarts web)"
     since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    drop_unpublished_web
-    if ! compose up -d web; then
+    record_release "$(image_id "$(web_image)")"
+    if ! compose_up web; then
         die_if_ports_taken " That starts the worker and scheduler too."
         die "Docker couldn't start the panel's container, so the worker and scheduler are still stopped. The reason is above. Fix that, then run 'convoy up'."
     fi
     info "Waiting for the panel to report healthy"
-    wait_healthy web 300 "$before" || panel_failed_to_start "$since"
+    wait_healthy web 300 "$before" || panel_failed_to_start "$since" ", so the worker and scheduler are still stopped"
 
     info "Starting the worker and scheduler"
-    compose up -d --remove-orphans
+    compose_logged up -d --remove-orphans || die "Docker couldn't start every container. The reason is above. Fix that, then run 'convoy up'."
+    trap on_interrupt INT TERM
     wait_healthy worker 120 || warn "the worker isn't healthy yet, so queued jobs won't run until it is. Check 'convoy logs worker'."
 
+    remove_old_images "$old_image $old_relay"
+    new_version="$(running_panel_version)"
+    info "Upgrade complete${new_version:+: Convoy $new_version}"
+    warn_low_disk
+}
+
+##########################################################################
+# Restoring
+##########################################################################
+
+# Runs SQL in the bundled Postgres, by default in its "postgres" database.
+db_sql() {
+    compose exec -T postgres psql -U "$DB_USERNAME" -d "${2:-postgres}" -v ON_ERROR_STOP=1 -qAt -c "$1" < /dev/null
+}
+db_exists() { [[ "$(db_sql "SELECT 1 FROM pg_database WHERE datname = '$1'")" == 1 ]]; }
+db_rename() {
+    db_sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$1' AND pid <> pg_backend_pid()" >/dev/null
+    db_sql "ALTER DATABASE \"$1\" RENAME TO \"$2\""
+}
+
+# The newest backups, for a restore that names none or one that isn't there.
+list_backups() {
+    local file found=0
+    while IFS= read -r file; do
+        (( found++ )) || say "The newest backups are:"
+        say "  $file"
+    done < <(find backups -maxdepth 1 -name 'convoy-*.sql.gz' -printf '%f\n' 2>/dev/null | sort -r | head -n 5)
+    (( found )) || say "There are no backups in $INSTALL_DIR/backups."
+}
+
+# Until the databases have changed places, a restore that fails or is
+# interrupted leaves the panel as it was.
+RESTORE_DATABASE=""
+RESTORE_STOPPED=0
+undo_unfinished_restore() {
+    trap '' INT TERM
+    if (( RESTORE_STOPPED )); then
+        warn "the restore stopped before anything was replaced. Starting the panel again."
+        compose start web worker scheduler >/dev/null 2>&1 || warn "the panel didn't start. Run 'convoy up'."
+    fi
+    [[ -z "$RESTORE_DATABASE" ]] || db_sql "DROP DATABASE IF EXISTS \"$RESTORE_DATABASE\" WITH (FORCE)" >/dev/null 2>&1 || true
+}
+
+# Checks the loaded backup with the release that is about to run it: whether
+# it's from a newer one, and whether APP_KEY can read it. A release from
+# before the check can't tell, and that isn't a reason to stop.
+check_loaded_backup() {
+    local out status=0
+    out="$(compose run --rm --no-deps -T -e DB_DATABASE="$1" -e LOG_CHANNEL=null --entrypoint php web artisan maintenance:check-database < /dev/null 2>/dev/null)" || status=$?
+    case "$status" in
+        3|4) die "$(sed 's/^[[:space:]]*//; s/^ERROR[[:space:]]*//' <<<"$out" | grep -v '^$' | tail -n 1) The current database wasn't touched." ;;
+    esac
+}
+
+# Clears what Redis holds for the replaced database: queued jobs, cached
+# settings and sessions.
+clear_redis() {
+    if has_service redis; then
+        compose_logged up -d redis && wait_healthy redis 60 && compose exec -T redis redis-cli FLUSHALL < /dev/null >/dev/null
+    else
+        compose run --rm --no-deps -T -e HOME=/tmp --entrypoint php web artisan tinker \
+            --execute 'Illuminate\Support\Facades\Redis::connection()->flushdb(); Illuminate\Support\Facades\Cache::flush();' < /dev/null >/dev/null 2>&1
+    fi
+}
+
+# On a new machine the panel has a key no node knows, so the one in the backup
+# is put back, and the bundled relay enrolls again. Where nodes are enrolled
+# already, they have the current key pinned, and it stays.
+restore_panel_key() {
+    local prefix="$1" nodes="$2" name relay volume
+    [[ "$nodes" == 0 ]] || return 0
+    if [[ ! -s "$prefix.identity.key" ]]; then
+        warn "there's no $(basename "$prefix").identity.key next to the backup, so nodes that pinned the old panel's key have to be enrolled again."
+        return 0
+    fi
+    for name in "${PANEL_KEY_FILES[@]}"; do
+        [[ -s "$prefix.$name" ]] || continue
+        # shellcheck disable=SC2016 # Expanded in the container.
+        compose run --rm --no-deps -T --entrypoint sh web -c 'umask 077; mkdir -p storage/anchor && cat > "storage/anchor/$1"' sh "$name" < "$prefix.$name" 2>/dev/null \
+            || die "couldn't put the panel's key back from $prefix.$name. Free some disk space, then run the restore again."
+    done
+    info "Put the panel's key back"
+    relay="$(compose ps -a -q relay 2>/dev/null | head -n 1)"
+    [[ -n "$relay" ]] || return 0
+    volume="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/anchor"}}{{.Name}}{{end}}{{end}}' "$relay" 2>/dev/null || true)"
+    compose rm -s -f relay >/dev/null 2>&1 || true
+    [[ -z "$volume" ]] || docker volume rm "$volume" >/dev/null 2>&1 || true
+}
+
+cmd_restore() {
+    local file="" yes=0 undo=0 answer="" reason live restored kept made nodes since before
+    while (( $# )); do
+        case "$1" in
+            --yes|-y)  yes=1 ;;
+            --undo)    undo=1 ;;
+            --help|-h) command_usage restore; return 0 ;;
+            -*)        die "convoy restore doesn't take '$1', so nothing was done." ;;
+            *)         [[ -z "$file" ]] || die "name one backup. Nothing was done."
+                       file="$1" ;;
+        esac
+        shift
+    done
+    if ! bundled_postgres; then
+        die "this install uses its own database. Restore that with your provider's tooling, as docs/deployment.md describes under \"Restoring a backup\"."
+    fi
+    load_db_settings
+    live="$DB_DATABASE" restored="${DB_DATABASE}_restoring" kept="${DB_DATABASE}_before_restore"
+
+    if (( ! undo )); then
+        if [[ -z "$file" ]]; then
+            list_backups
+            die "name the backup to restore, for example 'convoy restore convoy-20261223T030000Z.sql.gz'."
+        fi
+        if [[ -e "$START_DIR/$file" && "$file" != /* ]]; then
+            file="$START_DIR/$file"
+        elif [[ ! -e "$file" && -e "$INSTALL_DIR/backups/$file" ]]; then
+            file="$INSTALL_DIR/backups/$file"
+        fi
+        if [[ ! -f "$file" ]]; then
+            list_backups
+            die "there's no backup called $file, so nothing was done."
+        fi
+        info "Checking the backup"
+        check_backup "$file" || die "$file is damaged or was cut off, so nothing was done. Use another backup."
+        made="$(basename "$file" .sql.gz)"
+    fi
+
+    if (( ! yes )); then
+        [[ -t 0 ]] || die "there's no terminal to ask in, so pass --yes to replace the panel's database."
+        if (( undo )); then
+            say "This puts back the database from before the last restore."
+        else
+            say "This replaces the panel's database with $made. The current one is kept."
+        fi
+        say "It doesn't change any server by itself, but the panel then goes by the older data: within a few"
+        say "minutes it stops servers that were suspended then, and applies the port forwards from then."
+        read -rp "Restore it? [y/N] " answer
+        [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || die "canceled, so nothing was done."
+    fi
+
+    mkdir -p backups
+    chmod 700 backups
+    RUN_LOG="$INSTALL_DIR/backups/restore-$(date -u +%Y%m%dT%H%M%SZ).log"
+    ( umask 077; : > "$RUN_LOG" )
+    trap '' HUP PIPE
+    if ! service_running postgres; then
+        compose_logged up -d postgres || die "the database didn't start. The reason is above."
+        wait_healthy postgres 60 || die "the database didn't start. Check 'convoy logs postgres'."
+    fi
+    trap undo_unfinished_restore EXIT
+
+    if (( undo )); then
+        db_exists "$kept" || die "there's no database from before a restore, so nothing was done."
+    else
+        info "Loading the backup next to the current database"
+        RESTORE_DATABASE="$restored"
+        db_sql "DROP DATABASE IF EXISTS \"$restored\" WITH (FORCE)" 2>/dev/null
+        db_sql "CREATE DATABASE \"$restored\""
+        if ! reason="$( ( gzip -dc "$file" | compose exec -T postgres psql -U "$DB_USERNAME" -d "$restored" -q -v ON_ERROR_STOP=1 >/dev/null ) 2>&1 )"; then
+            say "$(tail -n 5 <<<"$reason")"
+            die "the backup couldn't be loaded, for the reason above. The current database wasn't touched."
+        fi
+        [[ "$(db_sql "SELECT to_regclass('public.users') IS NOT NULL AND to_regclass('public.migrations') IS NOT NULL" "$restored")" == t ]] \
+            || die "$file isn't a backup of a Convoy panel. The current database wasn't touched."
+        check_loaded_backup "$restored"
+    fi
+    nodes="$(db_sql "SELECT count(*) FROM nodes" "$live" 2>/dev/null || echo 0)"
+
+    info "Stopping the panel"
+    RESTORE_STOPPED=1
+    compose_logged stop web worker scheduler || die "Docker couldn't stop the panel. The reason is above."
+    info "Putting the $( (( undo )) && echo previous || echo restored ) database in place"
+    # Ctrl-C between these would leave the panel without a database.
+    trap '' INT TERM
+    if (( undo )); then
+        db_rename "$kept" "$restored"
+    else
+        db_sql "DROP DATABASE IF EXISTS \"$kept\" WITH (FORCE)" 2>/dev/null
+    fi
+    if db_exists "$live"; then db_rename "$live" "$kept"; fi
+    db_rename "$restored" "$live"
+    RESTORE_DATABASE="" RESTORE_STOPPED=0
     trap - EXIT
-    local version
-    version="$(running_panel_version)"
-    info "Upgrade complete${version:+: Convoy $version}"
+    trap finish_interrupted_start INT TERM
+
+    (( undo )) || restore_panel_key "${file%.sql.gz}" "$nodes"
+    clear_redis || warn "couldn't clear Redis, so the panel may show settings from before the restore for a while."
+
+    info "Starting the panel"
+    before="$(container_restarts web)"
+    since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    record_release "$(image_id "$(web_image)")"
+    compose_up || die "Docker couldn't start every container. The reason is above. Fix that, then run 'convoy up'. To put the previous database back, run 'convoy restore --undo'."
+    if ! wait_healthy web 300 "$before"; then
+        say "  To put the previous database back, run 'convoy restore --undo'."
+        panel_failed_to_start "$since"
+    fi
+    trap on_interrupt INT TERM
+    report_panel "$since" "$before"
+    if (( undo )); then
+        info "The database from before the restore is back. The one it replaced is kept as $kept."
+    else
+        info "Restored $made. Everyone has to sign in again."
+        say "  The previous database is kept as $kept. 'convoy restore --undo' puts it back, and"
+        say "  'convoy shell postgres dropdb -U $DB_USERNAME $kept' deletes it."
+    fi
 }
 
 ##########################################################################
@@ -911,7 +1767,9 @@ cmd_upgrade() {
 #   * JSON fields and query parameters named password, secret, token or
 #     api_key, or ending in one of them, and Cookie and Set-Cookie in JSON;
 #   * Authorization and Proxy-Authorization in JSON, keeping the scheme;
-#   * credentials in URLs (scheme://user:password@host) and in query strings.
+#   * credentials in URLs (scheme://user:password@host) and in query strings;
+#   * the token in password reset and invitation links, and the code and state
+#     a single sign-on provider sends back.
 #
 # A JSON value is a string, or a list of strings the way Caddy's access log
 # writes headers: "X-Xsrf-Token": ["..."].
@@ -976,6 +1834,8 @@ s/("(proxy-)?authorization"[[:space:]]*:[[:space:]]*\[[[:space:]]*")(PVEAPIToken
 s/(\\"(proxy-)?authorization\\"[[:space:]]*:[[:space:]]*\\")(PVEAPIToken=([^"\\=]*=)?|[A-Za-z][A-Za-z0-9._~+-]*[[:space:]]+)?([^\\]|\\[^"])*\\"/\1\3[redacted]\\"/Ig
 s/(\\"(proxy-)?authorization\\"[[:space:]]*:[[:space:]]*\[[[:space:]]*\\")(PVEAPIToken=([^"\\=]*=)?|[A-Za-z][A-Za-z0-9._~+-]*[[:space:]]+)?([^\\]|\\[^"])*\\"([[:space:]]*,[[:space:]]*\\"([^\\]|\\[^"])*\\")*[[:space:]]*]/\1\3[redacted]\\"]/Ig
 s/([?&][A-Za-z0-9_-]*(password|secret|token|api[_-]key)(_confirmation)?=)[^&[:space:]"']+/\1[redacted]/Ig
+s/([?&](code|state)=)[^&[:space:]"']+/\1[redacted]/g
+s/((\\*\/)auth\\*\/(reset-password|invite)\\*\/)[^][\/?&"'\\[:space:]]+/\1[redacted]/g
 s/([A-Za-z][A-Za-z0-9+.-]*:\/\/[^:\/@[:space:]"']+:)[^@\/[:space:]"']+@/\1[redacted]@/g
 SED
 }
@@ -1037,15 +1897,26 @@ support_skip() {
     SUPPORT_SKIPPED+=("{\"item\": $(json_str "$1"), \"reason\": $(json_str "$2")}")
 }
 
-# Keeps the last SUPPORT_LOG_CAP bytes of a file, dropping the partial line a
-# cut leaves at the top.
+# Keeps the last SUPPORT_LOG_CAP bytes of FILE, dropping the partial line a cut
+# leaves at the top, and says so in the manifest. Requests that went well go
+# first: they're most of the web container's log, and they used to push the
+# errors people run this for out of it.
 cap_file() {
-    local file="$1" tmp
-    if (( $(wc -c < "$file") > SUPPORT_LOG_CAP )); then
-        tmp="$(mktemp)"
-        tail -c "$SUPPORT_LOG_CAP" "$file" | tail -n +2 > "$tmp"
-        mv "$tmp" "$file"
+    local file="$1" item="$2" tmp first
+    (( $(wc -c < "$file") > SUPPORT_LOG_CAP )) || return 0
+    tmp="$(mktemp)"
+    grep -vaE 'handled request .*"status": ?[123][0-9][0-9][^0-9]' "$file" > "$tmp" || true
+    if (( $(wc -c < "$tmp") < $(wc -c < "$file") )); then
+        cat "$tmp" > "$file"
+        support_skip "$item" "requests that succeeded were left out, because the log is over $(( SUPPORT_LOG_CAP / 1048576 )) MiB"
     fi
+    if (( $(wc -c < "$file") > SUPPORT_LOG_CAP )); then
+        tail -c "$SUPPORT_LOG_CAP" "$file" | tail -n +2 > "$tmp"
+        cat "$tmp" > "$file"
+        first="$(head -n 1 "$file" | cut -c1-19)"
+        support_skip "$item" "only the last $(( SUPPORT_LOG_CAP / 1048576 )) MiB, which start at ${first:-an unknown time}"
+    fi
+    rm -f "$tmp"
 }
 
 valid_bundle_name() {
@@ -1249,7 +2120,7 @@ cmd_support() {
             continue
         fi
         compose logs --timestamps --no-color --no-log-prefix --since "$since" "$service" < /dev/null > "$raw/logs/$service.log" 2>&1 || true
-        cap_file "$raw/logs/$service.log"
+        cap_file "$raw/logs/$service.log" "logs/$service.log"
     done
 
     # Laravel log files in the storage volume. The image logs to stderr, so
@@ -1266,7 +2137,7 @@ cmd_support() {
     else
         support_skip "logs/storage" "web container not running"
     fi
-    for f in "$raw"/logs/storage/*.log; do [[ -f "$f" ]] && cap_file "$f"; done
+    for f in "$raw"/logs/storage/*.log; do [[ -f "$f" ]] && cap_file "$f" "logs/storage/$(basename "$f")"; done
 
     # Diagnostics, through the app image so they work with the stack down.
     info "Running diagnostics"
@@ -1598,30 +2469,30 @@ usage() {
     cat <<'EOF'
 convoy -- manage a Convoy installation
 
-  convoy up                    Start the stack
+  convoy up                    Start the stack, and apply changes to .env
   convoy down                  Stop the stack (data volumes are kept)
   convoy restart [service]     Restart everything, or one service
-  convoy ps                    Show container status
-  convoy logs [service]        Follow logs
+  convoy ps                    Show every service and whether it's running
+  convoy logs [service]        Follow logs, or list the errors with --errors
   convoy upgrade               Back up the database and upgrade Convoy
-  convoy backup                Back up the bundled database and the panel key to <install>/backups
+  convoy backup                Back up the database and the panel key
+  convoy restore <backup>      Replace the database with a backup
+  convoy reset-access <email>  Give someone who is locked out a new password
   convoy artisan <args>        Run an Artisan command
   convoy shell [service] [cmd] Open a shell, or run a command (default: web)
   convoy horizon               Show queue worker status
-  convoy panel-key [action]    Show the panel key Anchor pins, or rotate, retire or replace it
+  convoy panel-key [action]    Show, rotate, retire or replace the panel key
   convoy enrollment-command    Print the command that enrolls a node or relay
   convoy support               Send logs and diagnostics to the Convoy team
-  convoy version               Show this command's version
+  convoy version               Show this command's version and the panel's
 
 The install is in /opt/convoy unless CONVOY_DIR names another directory.
+'convoy help <command>' says more about one of them.
 
 Examples:
-  convoy logs web
+  convoy logs web --errors
   convoy artisan users:create
   convoy enrollment-command pve-07
-
-Run 'convoy support --help', 'convoy upgrade --help', 'convoy panel-key --help'
-or 'convoy enrollment-command --help' for their options.
 
 EOF
 }
@@ -1649,6 +2520,10 @@ command_usage() {
         up) cat <<'EOF'
 convoy up -- start the stack, and apply changes made to .env and compose.yml
 
+Waits until the panel answers, then prints its URL, or why it didn't start. It
+doesn't move the panel to another release: 'convoy upgrade' does that, with a
+backup.
+
 EOF
         ;;
         down) cat <<'EOF'
@@ -1659,12 +2534,60 @@ The database and the panel's files are in Docker volumes, which are kept.
 
 EOF
         ;;
+        restart) cat <<'EOF'
+convoy restart [service...] -- restart everything, or the services you name
+
+Changes to .env are applied too.
+
+Examples:
+  convoy restart
+  convoy restart worker
+
+EOF
+        ;;
+        ps) cat <<'EOF'
+convoy ps -- show every service, whether it's running, and its public ports
+
+Options are passed on to 'docker compose ps', which then prints its own table.
+
+Examples:
+  convoy ps
+  convoy ps --format json
+
+EOF
+        ;;
+        logs) cat <<'EOF'
+convoy logs [service] -- follow the logs of everything, or of one service
+
+  --errors         print the panel's own errors that are still in the log, one
+                   per line, and stop
+  --since <time>   start at a time or a duration ago, such as 2h
+  --tail <lines>   how many lines to start with (default 200)
+
+Examples:
+  convoy logs worker
+  convoy logs web --errors
+  convoy logs web --since 2h
+
+EOF
+        ;;
+        shell) cat <<'EOF'
+convoy shell [service] [command...] -- open a shell in a container (default:
+web), or run a command in it
+
+Examples:
+  convoy shell
+  convoy shell postgres psql -U convoy convoy
+
+EOF
+        ;;
         upgrade) cat <<'EOF'
 convoy upgrade -- back up the database and move to the newest release
 
 CONVOY_VERSION in the install's .env sets which releases it moves to: 6 for the
 newest 6.x, or an exact one such as 6.0.1. The panel is offline while the new
-release starts.
+release starts. An upgrade carries on when the connection it was started over
+drops. What it printed is in <install>/backups/upgrade-<time>.log.
 
 Settings, as environment variables:
   CONVOY_UPGRADE_DRAIN_TIMEOUT  seconds the worker gets to finish the jobs it is
@@ -1683,11 +2606,44 @@ convoy backup -- back up the bundled database and the panel key
 
 Writes convoy-<time>.sql.gz and convoy-<time>.identity.key to
 <install>/backups and prints the dump's path. Keep a copy of the install's
-.env with them: its APP_KEY decrypts part of the database.
+.env with them: its APP_KEY decrypts part of the database. With a database of
+your own, only the panel key is saved.
 
 Examples:
   convoy backup
   cp "$(convoy backup)" /mnt/offsite/
+
+EOF
+        ;;
+        restore) cat <<'EOF'
+convoy restore <backup> -- replace the panel's database with a backup
+
+The backup is checked and loaded next to the current database first, so a file
+that's damaged, cut off or from a newer release changes nothing. The current
+database is kept as <name>_before_restore. Everyone has to sign in again.
+
+  --undo   put back the database from before the last restore
+  --yes    don't ask
+
+Examples:
+  convoy restore convoy-20261223T030000Z.sql.gz
+  convoy restore /mnt/offsite/convoy-20261223T030000Z.sql.gz
+  convoy restore --undo
+
+EOF
+        ;;
+        reset-access) cat <<'EOF'
+convoy reset-access <email> -- let someone who is locked out sign in again
+
+Prints a new temporary password and signs the account out everywhere.
+
+  --disable-2fa    also turn off two-factor sign-in and remove the passkeys
+  --admin          also make the account a superadmin
+  --keep-password  leave the password as it is
+
+Examples:
+  convoy reset-access you@example.com
+  convoy reset-access you@example.com --keep-password --disable-2fa
 
 EOF
         ;;
@@ -1696,34 +2652,138 @@ convoy horizon -- show whether the queue worker is running
 
 EOF
         ;;
+        panel-key) cat <<'EOF'
+convoy panel-key [action] -- show or change the key Anchor pins
+
+  rotate    create a new key. Each node and relay moves to it on its next
+            heartbeat, and new enrollment commands carry it
+  retire    delete the old key once every node and relay has moved
+  replace   create a key the old one doesn't vouch for, for when the old one
+            may have leaked. Every node and relay has to enroll again or pin it
+
+  --force         retire or replace the key even though it's still in use
+  --fingerprint   print only the fingerprint, for scripts
+
+Examples:
+  convoy panel-key
+  convoy panel-key rotate
+  convoy panel-key retire
+
+EOF
+        ;;
+        enrollment-command) cat <<'EOF'
+convoy enrollment-command [node] -- print the command that enrolls a node
+
+  --relay <relay>   enroll a relay again, by id or name
+  --new <label>     a single-use command for a new node, good for 15 minutes.
+                    The label is how the command is listed in the panel. The
+                    node gets its own host name
+
+Enrolling an existing node or relay again replaces Anchor's credentials, so
+open consoles through it disconnect.
+
+Examples:
+  convoy enrollment-command pve-07
+  convoy enrollment-command --new "Rack 4"
+  convoy enrollment-command --relay "Edge relay"
+
+EOF
+        ;;
+        artisan) cat <<'EOF'
+convoy artisan <command> -- run one of the panel's Artisan commands
+
+Examples:
+  convoy artisan list
+  convoy artisan users:create
+
+EOF
+        ;;
+        support) support_usage ;;
+        version) cat <<'EOF'
+convoy version -- show the version of this command and of the panel
+
+EOF
+        ;;
+        *) return 1 ;;
     esac
 }
 
+cmd_version() {
+    local dir="${CONVOY_DIR:-$DEFAULT_DIR}" version
+    printf 'convoy %s\n' "$CONVOY_CLI_VERSION"
+    [[ "$(layout_of "$dir")" == compose && -r "$dir/.env" ]] && command -v docker >/dev/null 2>&1 || return 0
+    use_install ""
+    version="$(image_version "$(running_image || true)")"
+    [[ -z "$version" ]] || printf 'panel  %s\n' "$version"
+}
+
+# What people type for another command's name.
+suggestion() {
+    case "$1" in
+        status|state|list)   echo ps ;;
+        update|pull)         echo upgrade ;;
+        start|run)           echo up ;;
+        stop|halt)           echo down ;;
+        log)                 echo logs ;;
+        dump|export)         echo backup ;;
+        import)              echo restore ;;
+        exec|ssh|bash)       echo shell ;;
+        reset-password|password) echo reset-access ;;
+    esac
+}
+
+START_DIR="$PWD"
+
 main() {
-    local cmd="${1:-help}"
+    local cmd="${1:-help}" better
     [[ $# -gt 0 ]] && shift
 
     case "$cmd" in
+        help|-h|--help)
+            if [[ -z "${1:-}" ]]; then usage; return 0; fi
+            command_usage "$1" || die "there's no command called '$1'. 'convoy help' lists them."
+            return 0 ;;
         up|down|upgrade|backup|horizon) only_help "$cmd" "$@" ;;
+        restart|ps|logs|shell|artisan|panel-key|enrollment-command|reset-access|version|--version)
+            # Docker's and Artisan's own help describe other commands. Only as
+            # the first word: `convoy artisan migrate --help` is Artisan's.
+            if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
+                command_usage "${cmd#--}"
+                return 0
+            fi ;;
+    esac
+
+    # The commands that change the install: one at a time, and Ctrl-C ends them
+    # without blaming whatever it interrupted.
+    case "$cmd" in
+        up|down|restart|upgrade|backup|restore)
+            [[ " $* " != *" --help "* && " $* " != *" -h "* ]] || { command_usage "$cmd"; return 0; }
+            require_install
+            lock_install "$cmd"
+            trap on_interrupt INT TERM ;;
     esac
 
     case "$cmd" in
         support)          cmd_support "$@" ;;
-        version|--version) printf 'convoy %s\n' "$CONVOY_CLI_VERSION" ;;
-        help|-h|--help)   usage ;;
-        up)               require_install; cmd_up ;;
-        down)             require_install; compose down ;;
-        restart)          require_install; compose restart "$@" ;;
-        ps)               require_install; compose ps "$@" ;;
-        logs)             require_install; compose logs -f --tail=200 "$@" ;;
-        upgrade)          require_install; cmd_upgrade ;;
-        backup)           require_install; cmd_backup ;;
+        version|--version) cmd_version ;;
+        up)               cmd_up ;;
+        down)             compose down ;;
+        restart)          cmd_restart "$@" ;;
+        upgrade)          cmd_upgrade ;;
+        backup)           cmd_backup ;;
+        restore)          cmd_restore "$@" ;;
+        ps)               require_install; cmd_ps "$@" ;;
+        logs)             require_install; cmd_logs "$@" ;;
         artisan)          require_install; run_artisan "$@" ;;
         horizon)          require_install; run_artisan horizon:status ;;
         panel-key)        require_install; run_artisan anchor:panel-key "$@" ;;
         enrollment-command) require_install; run_artisan anchor:enrollment-command "$@" ;;
+        reset-access)     require_install; run_artisan users:reset-access "$@" ;;
         shell)            require_install; cmd_shell "$@" ;;
-        *)                usage; die "unknown command: $cmd" ;;
+        *)
+            better="$(suggestion "$cmd")"
+            [[ -z "$better" ]] || better=" Did you mean 'convoy $better'?"
+            die "there's no command called '$cmd'.$better 'convoy help' lists them all." ;;
     esac
 }
 

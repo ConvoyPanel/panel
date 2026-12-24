@@ -1,13 +1,15 @@
 import { login } from '@/features/auth/api.ts'
 import LoginWithPasskeyButton from '@/features/auth/components/LoginWithPasskeyButton.tsx'
 import OAuthProviderButtons from '@/features/auth/components/OAuthProviderButtons.tsx'
+import { landingPath } from '@/features/auth/landing.ts'
 import { oauthErrorMessage, oauthProviders } from '@/features/auth/oauth.ts'
 import {
     PASSKEY_AUTOFILL_AUTOCOMPLETE,
+    isOpenAtIpAddress,
     usePasskeyAutofill,
 } from '@/features/auth/passkeys.ts'
 import { passwordResetsEnabled } from '@/features/auth/password-reset.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorMessage, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -91,18 +93,23 @@ const Login = () => {
             }
 
             await navigate({
-                to: redirect ? `/${redirect.slice(1)}` : '/',
+                to: await landingPath(redirect),
             })
         } catch (e) {
             // The server's own message, on the email field: a wrong password, or an account that
             // is suspended or can't sign in, which it says only once the password was right.
             if (handleFormErrors(e, form.setError)) return
 
+            const status = e instanceof AxiosError && e.response?.status
+
             toast.add({
                 title:
-                    e instanceof AxiosError && e.response?.status === 429
+                    status === 429
                         ? t`Too many attempts. Try again in a minute.`
                         : t`Couldn't sign in`,
+                // The panel answers 503 when its database or Redis is down, and says which.
+                description:
+                    status === 503 ? getApiErrorMessage(e, '') : undefined,
                 type: 'error',
             })
         }
@@ -185,9 +192,11 @@ const Login = () => {
                     </CardContent>
                     {/* The repair path for passkeys, which the email field
                         already offers through autofill. */}
-                    <CardFooter>
-                        <LoginWithPasskeyButton redirectTo={redirect} />
-                    </CardFooter>
+                    {!isOpenAtIpAddress() && (
+                        <CardFooter>
+                            <LoginWithPasskeyButton redirectTo={redirect} />
+                        </CardFooter>
+                    )}
                 </form>
             </Form>
         </>

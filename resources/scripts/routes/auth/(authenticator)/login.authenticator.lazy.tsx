@@ -4,6 +4,7 @@ import {
     verifyAuthenticatorChallenge,
     verifySecondFactorPasskey,
 } from '@/features/auth/api.ts'
+import { landingPath } from '@/features/auth/landing.ts'
 import { isPasskeyDismissal } from '@/features/auth/passkeys.ts'
 import { handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -83,9 +84,7 @@ const Authenticator = () => {
     const code = form.watch('code')
 
     const finishLogin = async () => {
-        await navigate({
-            to: redirect ? `/${redirect.slice(1)}` : '/',
-        })
+        await navigate({ to: await landingPath(redirect) })
     }
 
     const { mutate: authenticateWithPasskey, isPending: isPasskeyPending } =

@@ -22,6 +22,22 @@ key="${SSL_PRIVATE_KEY_FILE:-/etc/ssl/private/self-signed-web.key}"
 mkdir -p "$(dirname "$cert")" "$(dirname "$key")" || exit 1
 
 [ "${CADDY_AUTO_HTTPS:-on}" = "off" ] || exit 0
+
+# The admin's own, from the tls directory next to .env, which the convoy command
+# has checked and copied here (sync_own_certificate). panel.crt and panel.key
+# are what the panel serves, and they are written over, so an admin who put
+# their own there lost it at the next start.
+own="$(dirname "$cert")/own"
+if [ -s "$own/panel.pem" ]; then
+    ( umask 077
+      awk '/-----BEGIN CERTIFICATE-----/ { on = 1 } on; /-----END CERTIFICATE-----/ { on = 0 }' "$own/panel.pem" > "$cert" \
+        && awk '/-----BEGIN .*PRIVATE KEY-----/ { on = 1 } on; /-----END .*PRIVATE KEY-----/ { on = 0 }' "$own/panel.pem" > "$key" \
+        && : > "$own/served" ) \
+        || { echo "🛑 ERROR ($script_name): couldn't copy your certificate into $(dirname "$cert")" >&2; exit 1; }
+    echo "🔐 $script_name: serving your own certificate"
+    exit 0
+fi
+
 domain="${APP_DOMAIN:-localhost}"
 
 case "$domain" in
@@ -35,7 +51,8 @@ esac
 san="$san_type:$domain"
 
 # The subject too, because OpenSSL prints an IPv6 address in the SAN written out.
-if [ -f "$cert" ] && [ -f "$key" ] \
+# After the admin took their own certificate away, theirs is still there.
+if [ ! -e "$own/served" ] && [ -f "$cert" ] && [ -f "$key" ] \
     && openssl x509 -in "$cert" -noout -subject -ext subjectAltName 2>/dev/null | grep -qF "$domain"; then
     exit 0
 fi
@@ -50,4 +67,5 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
     -addext "extendedKeyUsage=serverAuth" >/dev/null 2>&1 \
     || { echo "🛑 ERROR ($script_name): couldn't generate the panel's certificate" >&2; exit 1; }
 chmod 600 "$key"
+rm -f "$own/served"
 exit 0
