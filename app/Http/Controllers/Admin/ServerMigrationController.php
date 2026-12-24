@@ -18,6 +18,7 @@ use App\Models\Server;
 use App\Services\Servers\MigrationCancellationService;
 use App\Services\Servers\MigrationQueueService;
 use App\Services\Servers\ServerMigrationService;
+use App\Services\Servers\UnfinishedMigrationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
@@ -38,6 +39,7 @@ class ServerMigrationController
         private MigrateServerAction $action,
         private MigrationCancellationService $cancellation,
         private MigrationQueueService $queue,
+        private UnfinishedMigrationService $unfinished,
     ) {}
 
     /** Every other node, with the verdict for sending this server to it, per transport. */
@@ -123,13 +125,36 @@ class ServerMigrationController
     }
 
     /**
-     * Clear a failed migration an admin has dealt with. The server is usable
-     * either way; this takes it out of the failed servers.
+     * Try the steps a failed migration has left again. The server is on its
+     * new node by then.
+     */
+    public function resume(Server $server): DeploymentData
+    {
+        $deployment = $this->unfinished->resume($server);
+
+        Audit::record(
+            AuditEvent::ADMIN_SERVER_MIGRATION_RESUMED,
+            subject: $server,
+            properties: ['node' => $server->node->name],
+        );
+
+        return DeploymentData::from($deployment->load('steps'))->include('steps');
+    }
+
+    /**
+     * Clear a failed migration an admin has dealt with, which takes the server
+     * out of the failed ones. One whose VM still has the network of its old
+     * node can't be started either way.
      */
     public function dismissFailure(Server $server): Response
     {
         if ($server->lifecycle !== ServerLifecycle::MIGRATION_FAILED) {
             throw RefusedException::conflict('no_failed_migration', __('This server has no failed migration to dismiss.'));
+        }
+
+        // Convoy still has it on the node it left, where its VM no longer is.
+        if (UnfinishedMigrationService::isSwitchPending($server)) {
+            throw RefusedException::conflict('migration_unfinished', __("This server's VM is on its new node already. Try the remaining steps of the migration again instead."));
         }
 
         $server->update(['lifecycle' => ServerLifecycle::READY]);

@@ -10,6 +10,7 @@ use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Http\Server\GuestMissingException;
+use App\Exceptions\Http\Server\NetworkPendingException;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Http\Server\ServerSuspendedException;
@@ -44,14 +45,6 @@ class SendServerPowerCommand
         private NodeQuorumService $quorum,
     ) {}
 
-    /** The commands that bring a stopped guest up. */
-    private const STARTING_COMMANDS = [
-        PowerCommand::START,
-        PowerCommand::RESTART,
-        PowerCommand::RESET,
-        PowerCommand::RESUME,
-    ];
-
     /**
      * The commands Proxmox refuses without quorum. It shuts a guest down for a restart first, and
      * then doesn't start it, so that has to be known before anything is sent.
@@ -79,6 +72,7 @@ class SendServerPowerCommand
      * @throws GuestMissingException
      * @throws PowerActionInProgressException if another power action is in flight
      * @throws GuestIdentityException if the VM isn't the server's
+     * @throws NetworkPendingException if the guest would start with the network of the node it left
      * @throws NoQuorumException if Proxmox couldn't start the guest
      * @throws PowerActionRefusedException if Proxmox's task fails right away
      * @throws ServerSuspendedException
@@ -182,13 +176,14 @@ class SendServerPowerCommand
 
     /**
      * @throws GuestMissingException
+     * @throws NetworkPendingException
      * @throws RefusedException
      * @throws ServerSuspendedException
      * @throws ServerUnavailableException
      */
     private function assertAllowed(Server $server, PowerCommand $command): void
     {
-        if ($server->isSuspended() && in_array($command, self::STARTING_COMMANDS, true)) {
+        if ($server->isSuspended() && $command->startsGuest()) {
             throw new ServerSuspendedException;
         }
 
@@ -196,8 +191,11 @@ class SendServerPowerCommand
             throw new ServerUnavailableException($server, isForSuspension: false);
         }
 
-        if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE
-            && in_array($command, self::STARTING_COMMANDS, true)) {
+        if ($command->startsGuest() && UnfinishedMigrationService::mustStayOff($server)) {
+            throw new NetworkPendingException;
+        }
+
+        if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE && $command->startsGuest()) {
             throw RefusedException::conflict(
                 'restore_incomplete',
                 __("This server's network and firewall settings couldn't be applied after its last restore, so it can't be started. An administrator can apply them again."),

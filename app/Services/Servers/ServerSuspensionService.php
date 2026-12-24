@@ -9,9 +9,11 @@ use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
 use App\Enums\Webhook\WebhookEvent;
 use App\Exceptions\Http\Server\GuestIdentityException;
+use App\Exceptions\Http\Server\NetworkPendingException;
 use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\ReadGuestStateJob;
+use App\Models\ProvisioningRun;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\Nodes\NodeChangePause;
@@ -148,6 +150,7 @@ class ServerSuspensionService
     }
 
     /**
+     * @throws NetworkPendingException when it moved and its VM has the old network
      * @throws ServerUnavailableException while the server is being moved
      * @throws RequestException
      * @throws ConnectionException
@@ -166,6 +169,10 @@ class ServerSuspensionService
         // starts it afterwards.
         if ($server->lifecycle === ServerLifecycle::MIGRATING) {
             throw new ServerUnavailableException($server, isForSuspension: false);
+        }
+
+        if (UnfinishedMigrationService::mustStayOff($server)) {
+            throw new NetworkPendingException;
         }
 
         // A restored guest has the backup's network settings until its own are applied.
@@ -188,5 +195,6 @@ class ServerSuspensionService
         }
 
         ReadGuestStateJob::afterCommand($server, $this->powerClient->setServer($server)->send(PowerCommand::START));
+        ProvisioningRun::startClockFor($server);
     }
 }

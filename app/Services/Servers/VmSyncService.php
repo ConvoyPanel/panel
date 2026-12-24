@@ -15,6 +15,7 @@ readonly class VmSyncService
         private AllocationService $allocationService,
         private CloudinitService $cloudinitService,
         private ServerNetworkService $networkService,
+        private PendingNetworkService $pendingNetwork,
         private ProxmoxConfigClient $configClient,
         private ServerFirewallService $firewallService,
         private ServerTagService $tagService,
@@ -40,7 +41,9 @@ readonly class VmSyncService
 
         // A guest that wasn't just made by the panel keeps its UUID, which Windows ties its
         // activation to. One restored from a backup has the UUID of the guest it was taken from.
-        if ($freshGuest || $server->lifecycle === ServerLifecycle::RESTORING_BACKUP) {
+        $isReplaced = $freshGuest || $server->lifecycle === ServerLifecycle::RESTORING_BACKUP;
+
+        if ($isReplaced) {
             $this->stampIdentity($server);
         } else {
             $this->identity->assertNotReplaced($server);
@@ -63,6 +66,13 @@ readonly class VmSyncService
         $onProgress();
 
         $this->networkService->syncSettings($server);
+
+        // The VM that lacked it is gone.
+        if ($isReplaced && $server->isNetworkPending()) {
+            $server->update(['pending_network' => null]);
+        }
+
+        $this->pendingNetwork->write($server);
 
         if ($freshGuest) {
             $this->firewallService->seedDefaultPolicies($server);

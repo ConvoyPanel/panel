@@ -6,6 +6,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Jobs\Middleware\LeaveReplacedGuest;
 use App\Models\Server;
+use App\Services\Servers\PendingNetworkService;
 use App\Services\Servers\ServerNetworkService;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
@@ -41,8 +42,11 @@ class SyncNetworkSettingsJob implements ShouldQueue
     /**
      * @throws RequestException
      */
-    public function handle(ServerNetworkService $service): void
+    public function handle(ServerNetworkService $service, PendingNetworkService $pending): void
     {
         $service->syncSettings($this->server);
+
+        // A move that failed left more to do than its network.
+        $pending->write($this->server);
     }
 }

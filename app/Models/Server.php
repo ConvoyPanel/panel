@@ -61,6 +61,7 @@ use Illuminate\Support\Str;
  * @property int $bandwidth_limit
  * @property int $bandwidth_level The step its usage was in when last recorded: 0, 80 or 100. See ServerBandwidthNotifier.
  * @property ?list<array{change: string, changed_at: string, from: mixed}> $pending_changes What waits for a restart. See PendingRestartService.
+ * @property ?array{deployment_id: int, changes_addresses: bool, starts_on_boot: bool} $pending_network What its VM lacks since a move. See PendingNetworkService.
  * @property int $bandwidth_emailed_level The highest step its owner was emailed about this month.
  * @property ?int $speed_limit
  * @property ?OveragePenaltyData $overage_penalty
@@ -157,6 +158,7 @@ class Server extends Model
             'bandwidth_limit' => 'integer',
             'bandwidth_level' => 'integer',
             'pending_changes' => 'array',
+            'pending_network' => 'array',
             'bandwidth_emailed_level' => 'integer',
             'backup_size_limit' => 'integer',
             'speed_limit' => 'integer',
@@ -205,6 +207,15 @@ class Server extends Model
     public function placementInDoubt(): bool
     {
         return $this->flagged_at !== null && ($this->flag_reason?->doubtsPlacement() ?? true);
+    }
+
+    /**
+     * Whether its VM still has the bridge or the addresses of the node it was moved from. It can't
+     * be started until PendingNetworkService has written the new ones.
+     */
+    public function isNetworkPending(): bool
+    {
+        return $this->pending_network !== null;
     }
 
     public function clearFlag(): void

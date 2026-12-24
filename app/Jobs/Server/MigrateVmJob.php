@@ -12,6 +12,7 @@ use App\Models\Node;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Services\Servers\MediaEjectService;
+use App\Services\Servers\MigrationOnbootService;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -82,13 +83,21 @@ class MigrateVmJob implements ShouldQueue
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function handle(ProxmoxMigrationClient $migration, ProxmoxActivityClient $activity, MediaEjectService $media): void
-    {
+    public function handle(
+        ProxmoxMigrationClient $migration,
+        ProxmoxActivityClient $activity,
+        MediaEjectService $media,
+        MigrationOnbootService $onboot,
+    ): void {
         $server = $this->step->deployment->server;
         $target = Node::findOrFail($this->targetNodeId);
         $source = $server->node;
 
-        $this->step->kickOnce(function () use ($migration, $media, $server, $target) {
+        $this->step->kickOnce(function () use ($migration, $media, $onboot, $server, $target) {
+            if ($this->step->deployment->context['move']['changes_network'] ?? false) {
+                $onboot->hold($this->step->deployment);
+            }
+
             // Proxmox moves no guest with an ISO that only this node has.
             $local = $migration->setServer($server)->getPreconditions()->localMedia();
 

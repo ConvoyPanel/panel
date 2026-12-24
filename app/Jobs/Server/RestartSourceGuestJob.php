@@ -76,8 +76,7 @@ class RestartSourceGuestJob implements ShouldQueue
             return;
         }
 
-        // `qm migrate` has no transfer, and is only undone by this job when it
-        // stopped the guest.
+        // `qm migrate` has no transfer.
         $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $deployment->id);
 
         // Whether it runs is somebody else's to say once the server was built again.
@@ -98,7 +97,7 @@ class RestartSourceGuestJob implements ShouldQueue
 
                 // The lock can stay for hours, and doesn't keep the guest from running.
                 $isStarted = $left === CutOffExport::PAUSED && ! $isRebuilt
-                    && $this->start($server, $transfer, $client, $power);
+                    && $this->start($server, $deployment, $transfer, $client, $power);
 
                 $this->release(now()->addSeconds($isStarted ? self::SECONDS_AFTER_START : 10));
 
@@ -109,11 +108,9 @@ class RestartSourceGuestJob implements ShouldQueue
                 return;
             }
 
-            if ($transfer !== null) {
-                $onboot->giveBack($transfer);
-            }
+            $onboot->giveBack($deployment);
 
-            $this->start($server, $transfer, $client, $power);
+            $this->start($server, $deployment, $transfer, $client, $power);
         } catch (RequestException $exception) {
             if (TransientFailure::is($exception)) {
                 throw $exception;
@@ -131,11 +128,14 @@ class RestartSourceGuestJob implements ShouldQueue
      */
     private function start(
         Server $server,
+        Deployment $deployment,
         ?ServerMigrationTransfer $transfer,
         ProxmoxServerClient $client,
         ProxmoxPowerClient $power,
     ): bool {
-        if ($transfer?->was_running === false) {
+        $wasRunning = $transfer->was_running ?? $deployment->steps()->where('name', 'stop-vm')->exists();
+
+        if (! $wasRunning) {
             return false;
         }
 

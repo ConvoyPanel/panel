@@ -339,6 +339,7 @@ Route::prefix('/servers')->group(function () {
                     ->whereNumber('destination');
                 Route::post('/', [Admin\ServerMigrationController::class, 'store']);
                 Route::delete('/', [Admin\ServerMigrationController::class, 'cancel']);
+                Route::post('/resume', [Admin\ServerMigrationController::class, 'resume']);
                 Route::delete('/failure', [Admin\ServerMigrationController::class, 'dismissFailure']);
             });
 

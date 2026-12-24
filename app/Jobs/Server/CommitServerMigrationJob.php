@@ -18,7 +18,8 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\ServerDisk;
 use App\Models\SystemActor;
-use App\Services\Provisioners\ProvisioningService;
+use App\Services\Servers\MigrationOnbootService;
+use App\Services\Servers\PendingNetworkService;
 use App\Services\Servers\PortForwardService;
 use App\Services\Servers\ServerAddressChangeService;
 use App\Services\Servers\ServerNetworkService;
@@ -48,7 +49,9 @@ use Illuminate\Support\Facades\DB;
  * On a reallocation the guest's own config is rewritten too, because the new
  * address means nothing to it until `ipconfig0` and the NIC's bridge say so.
  * That write happens here rather than before the move for the obvious reason:
- * before the move it would have been written to the wrong node.
+ * before the move it would have been written to the wrong node. It can fail
+ * after the server has moved, and the guest is kept off until it is made
+ * ({@see PendingNetworkService}).
  */
 class CommitServerMigrationJob implements ShouldQueue
 {
@@ -70,12 +73,12 @@ class CommitServerMigrationJob implements ShouldQueue
     /** Past the window below, so that decides when to stop and keeps the reason. */
     public function retryUntil(): Carbon
     {
-        return now()->addMinutes(15);
+        return now()->addMinutes(FinishMigrationJob::PATIENCE_MINUTES + 5);
     }
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(FinishMigrationJob::PATIENCE_MINUTES)];
     }
 
     public function __construct(
@@ -115,17 +118,19 @@ class CommitServerMigrationJob implements ShouldQueue
     public function handle(
         ServerNetworkService $network,
         PortForwardService $forwards,
-        ProvisioningService $provisioning,
+        PendingNetworkService $pending,
+        MigrationOnbootService $onboot,
         ServerAddressChangeService $changes,
     ): void {
         $this->step->markRunning();
 
-        $server = $this->step->deployment->server;
+        $deployment = $this->step->deployment;
+        $server = $deployment->server;
         $target = Node::findOrFail($this->targetNodeId);
         $previous = $server->node;
         $before = (clone $server)->loadMissing('networkInterface');
 
-        DB::transaction(function () use ($server, $target, $previous, $before, $network, $forwards, $changes) {
+        DB::transaction(function () use ($deployment, $server, $target, $previous, $before, $network, $forwards, $onboot, $changes) {
             $addresses = $this->replacedAddresses($server);
 
             if ($this->releasedAddressIds !== []) {
@@ -161,6 +166,7 @@ class CommitServerMigrationJob implements ShouldQueue
             // flag about a copy left on the source stays: this doesn't
             // resolve it.
             $clearsFlag = $server->placementInDoubt();
+            $changesAddresses = $this->disposition === MigrationDisposition::Reallocate;
 
             $server->forceFill([
                 'node_id' => $target->id,
@@ -172,8 +178,18 @@ class CommitServerMigrationJob implements ShouldQueue
                 // replacement is picked once the new ones are assigned.
                 'primary_ipv4_address_id' => $this->stillHeld($server->primary_ipv4_address_id),
                 'primary_ipv6_address_id' => $this->stillHeld($server->primary_ipv6_address_id),
+                ...($changesAddresses || $this->changesBridge ? ['pending_network' => [
+                    'deployment_id' => $deployment->id,
+                    'changes_addresses' => $changesAddresses,
+                    // Handed over by an earlier attempt, for `qm migrate`.
+                    'starts_on_boot' => ($server->pending_network['starts_on_boot'] ?? false) || $onboot->isHeld($deployment),
+                ]] : []),
                 ...($clearsFlag ? ['flagged_at' => null, 'flag_reason' => null, 'flag_properties' => null] : []),
             ])->save();
+
+            if ($deployment->context['holds_onboot'] ?? false) {
+                $onboot->setHeld($deployment, false);
+            }
 
             // The operator's own request was audited when they made it; this
             // records that the guest actually landed, from a queue worker with
@@ -220,18 +236,7 @@ class CommitServerMigrationJob implements ShouldQueue
             SyncServerFirewallPoliciesJob::dispatch($server->id);
         }
 
-        if ($this->disposition === MigrationDisposition::Reallocate) {
-            $network->syncSettings($server);
-
-            $deployment = $this->step->deployment;
-            $provisioning->keepFirstBootSetup(
-                $deployment,
-                isStarting: $deployment->steps()->where('name', 'start-vm')->exists(),
-            );
-        } elseif ($this->changesBridge) {
-            // The same addresses, so nothing for cloud-init to do.
-            $network->connectToBridge($server);
-        }
+        $pending->write($server);
 
         $this->step->markCompleted();
     }

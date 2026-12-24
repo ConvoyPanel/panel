@@ -6,6 +6,7 @@ use App\Data\Server\ServerHardwareData;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -30,7 +31,7 @@ class ServerHardwareService
 
         return new ServerHardwareData(
             cpuType: $this->head((string) ($raw['cpu'] ?? 'kvm64'), 'cputype') ?? 'kvm64',
-            startOnBoot: (bool) (int) ($raw['onboot'] ?? 0),
+            startOnBoot: $this->startsOnBoot($server, $raw),
             qemuAgent: (bool) (int) ($this->head((string) ($raw['agent'] ?? '0'), 'enabled') ?? 0),
             hasPendingChanges: collect($pending)->contains(
                 fn (array $row) => in_array($row['key'] ?? null, ['cpu', 'agent'], true)
@@ -56,7 +57,7 @@ class ServerHardwareService
         }
 
         if (array_key_exists('start_on_boot', $changes)
-            && $changes['start_on_boot'] !== (bool) (int) ($raw['onboot'] ?? 0)) {
+            && $changes['start_on_boot'] !== $this->startsOnBoot($server, $raw)) {
             $payload['onboot'] = $changes['start_on_boot'] ? 1 : 0;
         }
 
@@ -70,8 +71,14 @@ class ServerHardwareService
             return [];
         }
 
+        $isNetworkPending = $server->isNetworkPending();
+        // The VM gets it with its network, so that its node doesn't start it before that.
+        $written = $isNetworkPending ? Arr::except($payload, 'onboot') : $payload;
+
         try {
-            $this->config->setServer($server)->update($payload, $raw['digest'] ?? null);
+            if ($written !== []) {
+                $this->config->setServer($server)->update($written, $raw['digest'] ?? null);
+            }
         } catch (RequestException $e) {
             // Proxmox knows which CPU models exist: the ones built into its QEMU and the node's
             // own custom ones.
@@ -88,13 +95,24 @@ class ServerHardwareService
 
         // Kept on the server too, so a rebuild, which makes the guest again from its image,
         // keeps them.
-        $server->update(['hardware_overrides' => array_merge($server->hardware_overrides ?? [], $payload)]);
+        $server->update([
+            'hardware_overrides' => array_merge($server->hardware_overrides ?? [], $payload),
+            ...($isNetworkPending && isset($payload['onboot']) ? [
+                'pending_network' => [...$server->pending_network, 'starts_on_boot' => $payload['onboot'] === 1],
+            ] : []),
+        ]);
 
         return array_map(fn (string $key) => match ($key) {
             'cpu' => 'cpu_type',
             'onboot' => 'start_on_boot',
             'agent' => 'qemu_agent',
         }, array_keys($payload));
+    }
+
+    /** @param  array<string, mixed>  $raw */
+    private function startsOnBoot(Server $server, array $raw): bool
+    {
+        return $server->pending_network['starts_on_boot'] ?? (bool) (int) ($raw['onboot'] ?? 0);
     }
 
     /**

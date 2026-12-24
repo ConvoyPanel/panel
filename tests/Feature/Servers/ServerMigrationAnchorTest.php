@@ -19,6 +19,8 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Exceptions\Service\Server\MigrationCanceledException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
+use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Server\CommitServerMigrationJob;
 use App\Jobs\Server\DestroySourceGuestJob;
 use App\Jobs\Server\ExportGuestJob;
 use App\Jobs\Server\FinishMigrationJob;
@@ -1333,6 +1335,32 @@ it('lets the source start with its node again when the migration is undone', fun
         ->and(ServerMigrationTransfer::firstOrFail()->holds_onboot)->toBeFalse();
 });
 
+it('keeps a server that Proxmox moves to another network off on both nodes until it has it', function (bool $isMoved, array $writes) {
+    fakeAnchorMigration([
+        '*/pve/*/qemu/150/config*' => Http::response(guestConfig([
+            'onboot' => 1, 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G', 'net0' => 'virtio=BC:24:11:00:00:01,bridge=vmbr0,firewall=1',
+        ])),
+        '*/qemu/*/migrate*' => fn (Request $request) => match (true) {
+            $request->method() === 'GET' => Http::response(migratePreconditions()),
+            $isMoved => Http::response(['data' => 'UPID:migrate']),
+            default => Http::response(['data' => null, 'message' => 'no such cluster node'], 500),
+        },
+    ]);
+    joinSourceCluster($this);
+    $this->targetBridge->update(['name' => 'vmbr1']);
+
+    rescue(fn () => $this->action->execute($this->server->fresh(), $this->target->fresh(), false), report: false);
+
+    // The guest was off, so it stays off.
+    expect(onbootWrites())->toBe($writes)
+        ->and(anchorCallSequence())->not->toContain('start')
+        ->and($this->server->deployments()->sole()->context['holds_onboot'])->toBeFalse()
+        ->and($this->server->fresh()->lifecycle)->toBe($isMoved ? ServerLifecycle::READY : ServerLifecycle::MIGRATION_FAILED);
+})->with([
+    'moved' => [true, ['pve1:0', 'pve2:1']],
+    'refused by Proxmox' => [false, ['pve1:0', 'pve1:1']],
+]);
+
 it("refuses to copy a VM that isn't the server's, before anything is stopped", function () {
     fakeAnchorMigration(['https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(['data' => [
         'smbios1' => 'uuid='.Str::uuid(), 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G',
@@ -1688,7 +1716,7 @@ it('finishes the move on the destination when the row could not be moved there',
         ->and($free->fresh()->state)->toBe(AddressState::Reserved);
     Queue::assertPushed(FinishMigrationJob::class, fn (FinishMigrationJob $job) => $job->delay !== null);
 
-    app()->call([new FinishMigrationJob(ServerMigrationTransfer::sole()->id), 'handle']);
+    app()->call([new FinishMigrationJob(ServerMigrationTransfer::sole()->deployment_id), 'handle']);
 
     expect($this->server->fresh())
         ->node_id->toBe($this->target->id)
@@ -1736,7 +1764,7 @@ it('connects the guest to its bridge when that failed the first time', function 
 });
 
 it('gives up on a move it could not finish either, and frees what was reserved', function () {
-    fakeAnchorMigration();
+    fakeAnchorMigration(['*/firewall/ipset*' => Http::response(['data' => []])]);
     $free = anotherNetwork($this);
     Server::updating(fn (Server $server) => $server->isDirty('node_id') ? throw new RuntimeException('The database went away.') : null);
 
@@ -1745,6 +1773,217 @@ it('gives up on a move it could not finish either, and frees what was reserved',
     expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATION_FAILED)
         ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::FAILED)
         ->and($free->fresh()->state)->toBe(AddressState::Available);
+
+    // Convoy still has it on the node it left, which has no VM of it to go back to.
+    $path = "/api/admin/servers/{$this->server->uuid}";
+    $this->actingAs(admin())->deleteJson("{$path}/migration/failure")->assertConflict()->assertJsonPath('code', 'migration_unfinished');
+    $this->postJson("{$path}/power", ['command' => 'start'])->assertConflict()->assertJsonPath('code', 'network_pending');
+    $this->getJson("{$path}/migration")->assertConflict()->assertJsonPath('code', 'network_pending');
+
+    // Tried again, it takes another address.
+    Server::flushEventListeners();
+    $this->postJson("{$path}/migration/resume")->assertCreated();
+
+    expect($this->server->fresh())->node_id->toBe($this->target->id)->lifecycle->toBe(ServerLifecycle::READY)
+        ->and($free->fresh())->state->toBe(AddressState::Assigned)->server_id->toBe($this->server->id)
+        ->and($this->held->fresh())->state->toBe(AddressState::Available);
+});
+
+/*
+ * Once the old VM is gone, the server belongs to its new node, whatever happens
+ * to the steps that are left.
+ */
+describe('a move whose new node stops answering after the old VM is gone', function () {
+    beforeEach(function () {
+        $this->isAway = false;
+        $this->net0 = 'virtio=BC:24:11:00:00:01,bridge=vmbr0,firewall=1';
+        $this->written = [];
+        $this->starts = 0;
+        $this->startResult = 'OK';
+
+        $target = 'https://anchor-pve2.example.com/';
+        $config = fn (Request $request) => $request->method() === 'GET'
+            ? Http::response(guestConfig(['scsi0' => 'local-lvm:vm-150-disk-0,size=32G', 'net0' => $this->net0, 'onboot' => 0, 'ide2' => 'local-lvm:vm-900-cloudinit,media=cdrom']))
+            : tap(Http::response(['data' => null]), fn () => $this->written[] = $request->data());
+
+        $this->fakeMove = fn () => fakeAnchorMigration([
+            $target.'*' => fn () => $this->isAway ? throw new ConnectionException('Connection refused') : null,
+            $target.'api/v1/pve/*/status/start' => function () {
+                $this->starts++;
+
+                return Http::response(['data' => 'UPID:start']);
+            },
+            $target.'api/v1/pve/*/tasks/UPID*start/status' => fn () => Http::response(taskStatusFixture(['exitstatus' => $this->startResult])),
+            $target.'api/v1/pve/*/qemu/900/config*' => $config,
+            $target.'api/v1/pve/*/qemu/150/config*' => $config,
+            'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150/config*' => Http::response(guestConfig([
+                'onboot' => 1, 'scsi0' => 'local-lvm:vm-150-disk-0,size=32G', 'net0' => $this->net0,
+            ])),
+            '*/qemu/*/migrate*' => fn (Request $request) => Http::response(
+                $request->method() === 'GET' ? migratePreconditions(['running' => true]) : ['data' => 'UPID:migrate'],
+            ),
+            '*/firewall/ipset*' => Http::response(['data' => []]),
+        ]);
+
+        // Away from when the step before the network is done.
+        DeploymentStep::updated(function (DeploymentStep $step) {
+            if (in_array($step->name, ['destroy-source', 'migrate-vm'], true) && $step->status === DeploymentStatus::COMPLETED) {
+                $this->isAway = $this->goesAway ?? true;
+            }
+        });
+
+        $this->move = function (bool $getsAddresses = true): void {
+            try {
+                $this->action->execute($this->server->fresh(), $this->target->fresh(), $getsAddresses);
+            } catch (Throwable) {
+            }
+
+            $this->server->refresh();
+        };
+        $this->path = "/api/admin/servers/{$this->server->uuid}";
+    });
+
+    it('keeps the server off until its network is written, and goes on when somebody tries again', function (bool $isCluster) {
+        ($this->fakeMove)();
+        $free = anotherNetwork($this);
+
+        if ($isCluster) {
+            joinSourceCluster($this);
+        }
+
+        ($this->move)();
+        $deployment = $this->server->deployments()->sole();
+
+        // Convoy has moved it, and the VM knows nothing of that.
+        expect($this->server)
+            ->node_id->toBe($this->target->id)
+            ->primary_ipv4_address_id->toBe($free->id)
+            ->lifecycle->toBe(ServerLifecycle::MIGRATION_FAILED)
+            ->isNetworkPending()->toBeTrue()
+            ->and($deployment->status)->toBe(DeploymentStatus::FAILED)
+            ->and($this->written)->toBe([])
+            // Off on both nodes, or the new one would start it when it's back.
+            ->and(onbootWrites())->toBe(['pve1:0']);
+
+        $this->isAway = false;
+        $this->actingAs(admin());
+        $refused = "Convoy couldn't write this server's network settings after it was moved, so it can't be started. An administrator can try again on the server's page.";
+        $this->getJson("{$this->path}/deployment")->assertJsonPath('data.is_resumable', true);
+
+        foreach ([ServerLifecycle::MIGRATION_FAILED, ServerLifecycle::READY] as $lifecycle) {
+            expect($this->server->fresh()->lifecycle)->toBe($lifecycle);
+            $this->getJson($this->path)->assertJsonPath('data.is_network_pending', true);
+            $this->postJson("{$this->path}/power", ['command' => 'start'])
+                ->assertStatus(409)->assertJsonPath('code', 'network_pending')->assertJsonPath('message', $refused);
+            $this->getJson("{$this->path}/migration")->assertStatus(409)->assertJsonPath('code', 'network_pending');
+
+            if ($lifecycle === ServerLifecycle::MIGRATION_FAILED) {
+                $this->deleteJson("{$this->path}/migration/failure")->assertNoContent();
+            }
+        }
+
+        $this->actingAs($this->server->user)
+            ->postJson("/api/client/v1/servers/{$this->server->uuid}/power", ['command' => 'start'])
+            ->assertStatus(409)->assertJsonPath('message', $refused);
+        expect($this->starts)->toBe(0);
+
+        $this->actingAs(admin())->postJson("{$this->path}/migration/resume")->assertCreated()->assertJsonPath('data.id', $deployment->id);
+
+        expect($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->isNetworkPending()->toBeFalse()
+            ->and($deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+            ->and($deployment->steps()->pluck('status')->unique()->all())->toBe([DeploymentStatus::COMPLETED])
+            ->and($this->starts)->toBe(1)
+            ->and(onbootWrites())->toBe(['pve1:0', 'pve2:1'])
+            ->and(collect($this->written)->pluck('net0')->filter()->sole())->toContain('bridge=vmbr1')
+            ->and(collect($this->written)->pluck('ipconfig0')->filter()->sole())->toContain('198.51.100.20')
+            // cloud-init would set it up again as a new machine.
+            ->and(collect($this->written)->pluck('cicustom')->filter()->sole())->toStartWith('vendor=')
+            ->and(array_key_last($this->written))->toBe(collect($this->written)->search(fn (array $write) => isset($write['onboot'])))
+            ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATION_RESUMED)->count())->toBe(1);
+
+        $this->postJson("{$this->path}/migration/resume")->assertStatus(409)->assertJsonPath('code', 'nothing_to_resume');
+    })->with(['between two clusters' => false, 'in a cluster' => true]);
+
+    it('goes on by itself when the node is back within the hour', function () {
+        ($this->fakeMove)();
+        anotherNetwork($this);
+        Queue::fake([CommitServerMigrationJob::class]);
+        ($this->move)();
+
+        /** @var CommitServerMigrationJob $job */
+        $job = Queue::pushed(CommitServerMigrationJob::class)->sole();
+        $job->withFakeQueueInteractions();
+        $attempt = function () use ($job): void {
+            $handle = fn () => app()->call([$job, 'handle']);
+            $middleware = collect($job->middleware())->first(fn (object $middleware) => $middleware instanceof GiveUpOnFailure);
+
+            rescue(fn () => $middleware->handle($job, $handle), report: false);
+        };
+
+        $this->isAway = true;
+        $attempt();
+        $this->travel(59)->minutes();
+        $attempt();
+        $job->assertNotFailed();
+        expect($job->retryUntil()->isAfter(now()->addHour()))->toBeTrue()
+            ->and($this->server->fresh())->lifecycle->toBe(ServerLifecycle::MIGRATING)->isNetworkPending()->toBeTrue();
+
+        $this->isAway = false;
+        $attempt();
+        expect($this->server->fresh()->isNetworkPending())->toBeFalse()
+            ->and($job->step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+    });
+
+    it('writes only the bridge of a server that keeps its addresses', function () {
+        ($this->fakeMove)();
+        $this->targetBridge->update(['name' => 'vmbr1']);
+        ($this->move)(false);
+
+        expect($this->server)->isNetworkPending()->toBeTrue()->lifecycle->toBe(ServerLifecycle::MIGRATION_FAILED);
+
+        $this->isAway = false;
+        $this->actingAs(admin())->postJson("{$this->path}/migration/resume")->assertCreated();
+
+        expect($this->written)->toHaveCount(2)
+            ->and($this->written[0]['net0'])->toContain('bridge=vmbr1')
+            ->and($this->written[1])->toMatchArray(['onboot' => 1])
+            ->and($this->starts)->toBe(1);
+    });
+
+    it('lets the server start by itself or by hand when only the start failed', function () {
+        ($this->fakeMove)();
+        anotherNetwork($this);
+        $this->goesAway = false;
+        $this->startResult = "storage 'nas' is not online";
+        ($this->move)();
+
+        expect($this->server)->lifecycle->toBe(ServerLifecycle::MIGRATION_FAILED)->isNetworkPending()->toBeFalse()
+            ->and($this->server->deployments()->sole()->steps()->where('name', 'start-vm')->sole()->error_message)
+            ->toContain("storage 'nas' is not online");
+
+        $this->startResult = 'OK';
+        $starts = $this->starts;
+        $this->actingAs(admin())->postJson("{$this->path}/migration/resume")->assertCreated();
+
+        expect($this->starts)->toBe($starts + 1)
+            ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
+    });
+
+    it('has nothing left to try again for a server that starts and was dismissed', function () {
+        ($this->fakeMove)();
+        anotherNetwork($this);
+        $this->goesAway = false;
+        $this->startResult = 'timeout';
+        ($this->move)();
+
+        $this->actingAs(admin())->deleteJson("{$this->path}/migration/failure")->assertNoContent();
+        $this->getJson("{$this->path}/deployment")->assertJsonPath('data.is_resumable', false);
+        $this->postJson("{$this->path}/migration/resume")->assertStatus(409)->assertJsonPath('code', 'nothing_to_resume');
+        $this->startResult = 'OK';
+        $this->postJson("{$this->path}/power", ['command' => 'start'])->assertNoContent();
+    });
 });
 
 /*
@@ -1873,7 +2112,7 @@ describe('a move that the version before queued', function () {
 
     it('has its server started again when it was undone', function () {
         fakeAnchorMigration();
-        $job = ($this->queued)('restart', []);
+        $job = ($this->queued)('restart', ['stop-vm']);
         $this->deployment->fail();
 
         dispatch($job);

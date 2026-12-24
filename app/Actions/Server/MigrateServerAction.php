@@ -45,15 +45,19 @@ use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
 use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\MigrationNetworkService;
+use App\Services\Servers\MigrationOnbootService;
 use App\Services\Servers\MigrationSpaceService;
+use App\Services\Servers\PendingNetworkService;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerMigrationService;
+use App\Services\Servers\UnfinishedMigrationService;
 use App\Services\Servers\VmidAllocator;
 use App\Support\Jobs\DeploymentPulse;
 use App\Traits\Actions\ManagesDeploymentLifecycle;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use RuntimeException;
 use Throwable;
@@ -234,6 +238,17 @@ class MigrateServerAction
                 'status' => DeploymentStatus::PENDING,
                 'should_start_on_completion' => false,
                 'requested_at' => now(),
+                // The transfer has the same for the Anchor transport.
+                'context' => $anchor ? null : ['move' => [
+                    'node_id' => $target->id,
+                    'interface_id' => $interface?->id,
+                    'disposition' => $candidate->disposition->value,
+                    'storage_map' => $this->storageIds($server, $destination),
+                    'addresses' => $candidate->disposition === MigrationDisposition::Reallocate
+                        ? $server->addresses()->pluck('id')->all()
+                        : [],
+                    'changes_network' => PendingNetworkService::isChangedBy($server, $interface, $candidate->disposition),
+                ]],
             ]);
 
             [$reserved, $released] = $candidate->disposition === MigrationDisposition::Reallocate
@@ -436,7 +451,7 @@ class MigrateServerAction
             $reserved,
             $released,
             storageMap: $this->storageIds($deployment->server, $destination),
-            changesBridge: self::changesBridge($deployment->server, $destination->interface),
+            changesBridge: PendingNetworkService::changesBridge($deployment->server, $destination->interface),
         );
 
         if ($restarts) {
@@ -581,7 +596,7 @@ class MigrateServerAction
             $released,
             $transfer->destination_vmid,
             $storageId,
-            changesBridge: self::changesBridge($transfer->server, NetworkInterface::find($interfaceId)),
+            changesBridge: PendingNetworkService::changesBridge($transfer->server, NetworkInterface::find($interfaceId)),
         )];
 
         if ($start !== null) {
@@ -589,16 +604,6 @@ class MigrateServerAction
         }
 
         return $jobs;
-    }
-
-    /**
-     * Also for a server whose row is on that node already: its guest may not
-     * have been connected yet, and the bridge it came from is forgotten.
-     */
-    private static function changesBridge(Server $server, ?NetworkInterface $interface): bool
-    {
-        return $interface !== null
-            && ($interface->node_id === $server->node_id || $interface->name !== $server->networkInterface?->name);
     }
 
     /** The migration may have been undone before its first job got to run. */
@@ -634,7 +639,8 @@ class MigrateServerAction
     /**
      * What a failed `qm migrate` leaves behind: the reserved addresses go back
      * to their pool, and a guest the panel stopped for the move is started
-     * again if it never left the source.
+     * again if it never left the source. One that did leave is finished on its
+     * new node, like in {@see self::onAnchorFail()}.
      *
      * @param  array<int, int>  $reserved
      */
@@ -643,13 +649,17 @@ class MigrateServerAction
         $fail = $this->onFailOrCancel($deployment);
 
         return function (Throwable $exception) use ($fail, $deployment, $reserved) {
+            if (UnfinishedMigrationService::isPastPointOfNoReturn($deployment->refresh())) {
+                FinishMigrationJob::dispatchFor($deployment);
+
+                return;
+            }
+
             Address::releaseMigrationReservation($reserved);
 
             $fail($exception);
 
-            $steps = $deployment->steps()->get()->keyBy('name');
-
-            if ($steps->has('stop-vm') && $steps->get('migrate-vm')?->status !== DeploymentStatus::COMPLETED) {
+            if ($deployment->steps()->where('name', 'stop-vm')->exists() || app(MigrationOnbootService::class)->isHeld($deployment)) {
                 RestartSourceGuestJob::dispatch($deployment->id, $deployment->server->node_id);
             }
         };
@@ -682,65 +692,37 @@ class MigrateServerAction
                 return;
             }
 
-            // Already settled: an earlier run of this callback finished it.
-            if ($deployment->refresh()->status->isTerminal()) {
-                return;
-            }
-
-            FinishMigrationJob::dispatch($transfer->id)->delay(now()->addSeconds(FinishMigrationJob::DELAY_SECONDS));
+            FinishMigrationJob::dispatchFor($deployment);
         };
     }
 
     /**
-     * Runs what is left of an Anchor migration past the point of no return:
-     * moves the row onto the copy, if it isn't there yet, and starts it. What
-     * the chain was given is read back, because the chain may be lost.
+     * Runs what is left of a migration past the point of no return: moves the
+     * row to where the guest is, if it isn't there yet, writes its network and
+     * starts it. What the chain was given is read back, because the chain may
+     * be lost.
      *
      * The server is flagged when nobody saw the source copy go.
+     *
+     * @throws MigrationRefusedException
      */
-    public function finish(ServerMigrationTransfer $transfer): void
+    public function finish(Deployment $deployment): void
     {
-        $deployment = $transfer->deployment;
-
         if ($deployment->status->isTerminal()) {
             return;
         }
 
-        $server = $transfer->server;
+        $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $deployment->id);
         $steps = $deployment->steps()->get()->keyBy('name');
-        $destroy = $steps->get('destroy-source');
 
-        if ($transfer->isCommitted()) {
-            $destroy?->markCompleted();
-        } else {
-            // One that already ended without an answer says more about why.
-            if ($destroy?->status->isTerminal() === false) {
-                $destroy->markFailed(new RuntimeException($transfer->unconfirmedDelete()));
-            }
-
-            if ($server->flag_reason !== ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED) {
-                $transfer->flagSourceForReview();
-            }
+        if ($transfer !== null) {
+            $this->settleSource($transfer, $steps->get('destroy-source'));
         }
 
-        // The rebind assigns these and releases the old ones in one go, so
-        // with none left the server has its new addresses already.
-        $reserved = Address::query()
-            ->where('migration_deployment_id', $deployment->id)
-            ->where('state_reason', AddressStateReason::Migration)
-            ->pluck('id')
-            ->all();
-
-        $jobs = array_filter(self::anchorForwardJobs(
-            $transfer,
-            $steps->get('rebind-network'),
-            $steps->get('start-vm'),
-            $transfer->destination_interface_id,
-            $transfer->disposition,
-            $reserved,
-            $reserved === [] ? [] : $server->addresses()->pluck('id')->all(),
-            $transfer->destinationNode->storages()->where('storages.name', $transfer->destination_storage)->value('storages.id'),
-        ), fn (CommitServerMigrationJob|StartMigratedGuestJob $job) => $job->step->status !== DeploymentStatus::COMPLETED);
+        $jobs = array_filter(
+            $transfer !== null ? $this->anchorRest($transfer, $steps) : $this->clusterRest($deployment, $steps),
+            fn (CommitServerMigrationJob|StartMigratedGuestJob $job) => $job->step->status !== DeploymentStatus::COMPLETED,
+        );
 
         foreach ($jobs as $job) {
             $job->step->reopen();
@@ -752,5 +734,109 @@ class MigrateServerAction
         Bus::chain([...$jobs, $this->onMoved($deployment)])
             ->catch($this->onFail($deployment, ServerLifecycle::MIGRATION_FAILED))
             ->dispatch();
+    }
+
+    private function settleSource(ServerMigrationTransfer $transfer, ?DeploymentStep $destroy): void
+    {
+        if ($transfer->isCommitted()) {
+            $destroy?->markCompleted();
+
+            return;
+        }
+
+        // One that already ended without an answer says more about why.
+        if ($destroy?->status->isTerminal() === false) {
+            $destroy->markFailed(new RuntimeException($transfer->unconfirmedDelete()));
+        }
+
+        if ($transfer->server->flag_reason !== ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED) {
+            $transfer->flagSourceForReview();
+        }
+    }
+
+    /**
+     * @param  Collection<string, DeploymentStep>  $steps
+     * @return array<int, object>
+     */
+    private function anchorRest(ServerMigrationTransfer $transfer, Collection $steps): array
+    {
+        $server = $transfer->server;
+
+        [$reserved, $released] = $server->node_id === $transfer->destination_node_id
+            ? [[], []]
+            : $this->addressesToSwap($transfer->deployment, $transfer->disposition, $transfer->destinationInterface);
+
+        return self::anchorForwardJobs(
+            $transfer,
+            $steps->get('rebind-network'),
+            $steps->get('start-vm'),
+            $transfer->destination_interface_id,
+            $transfer->disposition,
+            $reserved,
+            $released,
+            $transfer->destinationNode->storages()->where('storages.name', $transfer->destination_storage)->value('storages.id'),
+        );
+    }
+
+    /**
+     * @param  Collection<string, DeploymentStep>  $steps
+     * @return array<int, object>
+     */
+    private function clusterRest(Deployment $deployment, Collection $steps): array
+    {
+        $move = $deployment->context['move'];
+        $disposition = MigrationDisposition::from($move['disposition']);
+        $interface = NetworkInterface::find($move['interface_id']);
+
+        // Not by the node: once the guest is there, a poll moves the row as well.
+        $isCommitted = $move['addresses'] === []
+            || $deployment->server->addresses()->whereKey($move['addresses'])->doesntExist();
+
+        [$reserved, $released] = $isCommitted
+            ? [[], []]
+            : $this->addressesToSwap($deployment, $disposition, $interface);
+
+        $jobs = [new CommitServerMigrationJob(
+            $steps->get('rebind-network'),
+            $move['node_id'],
+            $interface?->id,
+            $disposition,
+            $reserved,
+            $released,
+            storageMap: $move['storage_map'],
+            changesBridge: $move['changes_network'],
+        )];
+
+        if ($steps->has('start-vm')) {
+            $jobs[] = new StartMigratedGuestJob($steps->get('start-vm'));
+        }
+
+        return $jobs;
+    }
+
+    /**
+     * What a server that isn't on its new network yet gets and gives up. The
+     * reservation goes back to the pool when a migration ends as failed, so
+     * trying it again can take another one.
+     *
+     * @return array{array<int, int>, array<int, int>} reserved ids, released ids
+     *
+     * @throws MigrationRefusedException
+     */
+    private function addressesToSwap(Deployment $deployment, ?MigrationDisposition $disposition, ?NetworkInterface $interface): array
+    {
+        if ($disposition !== MigrationDisposition::Reallocate || $interface === null) {
+            return [[], []];
+        }
+
+        $reserved = Address::query()
+            ->where('migration_deployment_id', $deployment->id)
+            ->where('state_reason', AddressStateReason::Migration)
+            ->pluck('id')
+            ->all();
+
+        return $reserved === []
+            ? $this->connection->transaction(fn () => $this->reserveDestination($deployment->server, $interface, $deployment))
+            : [$reserved, $deployment->server->addresses()->pluck('id')->all()];
     }
 }

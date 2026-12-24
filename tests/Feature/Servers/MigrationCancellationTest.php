@@ -205,7 +205,7 @@ it('finishes a lost migration on its destination when the old VM may be gone', f
     Queue::assertPushed(FinishMigrationJob::class, 1);
     Queue::assertNotPushed(RestartSourceGuestJob::class);
 
-    app()->call([new FinishMigrationJob($transfer->id), 'handle']);
+    app()->call([new FinishMigrationJob($transfer->deployment_id), 'handle']);
 
     expect($destroy->fresh())
         ->status->toBe(DeploymentStatus::FAILED)
@@ -214,7 +214,7 @@ it('finishes a lost migration on its destination when the old VM may be gone', f
     Queue::assertPushedWithChain(CommitServerMigrationJob::class, [StartMigratedGuestJob::class, CallQueuedClosure::class]);
 
     // Not a second time while that runs.
-    Cache::lock('laravel_unique_job:'.FinishMigrationJob::class.":{$transfer->id}")->forceRelease();
+    Cache::lock('laravel_unique_job:'.FinishMigrationJob::class.":{$transfer->deployment_id}")->forceRelease();
     app(LostMigrationService::class)->undo($this->server->fresh(), $this->deployment->fresh());
     Queue::assertPushed(FinishMigrationJob::class, 1);
 
@@ -222,7 +222,7 @@ it('finishes a lost migration on its destination when the old VM may be gone', f
     Queue::fake();
     $this->deployment->steps()->where('name', 'rebind-network')->update(['status' => DeploymentStatus::COMPLETED]);
     $start->update(['status' => DeploymentStatus::RUNNING]);
-    app()->call([new FinishMigrationJob($transfer->id), 'handle']);
+    app()->call([new FinishMigrationJob($transfer->deployment_id), 'handle']);
     Queue::assertNotPushed(CommitServerMigrationJob::class);
     Queue::assertPushedWithChain(StartMigratedGuestJob::class, [CallQueuedClosure::class]);
 });
@@ -249,6 +249,37 @@ it('waits for a migration Proxmox still runs, and restarts a guest that was stop
     expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATION_FAILED);
     Queue::assertPushed(RestartSourceGuestJob::class);
 });
+
+it('finishes a lost migration that Proxmox was done with on its new node', function (DeploymentStatus $migrate) {
+    Http::fake(['*/tasks/*/status' => Http::response(taskStatusFixture())]);
+    ($this->step)('stop-vm', ['status' => DeploymentStatus::COMPLETED]);
+    $step = ($this->step)('migrate-vm', ['task_upid' => 'UPID:migrate', 'status' => $migrate]);
+    ($this->step)('rebind-network', ['status' => DeploymentStatus::PENDING]);
+    ($this->step)('start-vm', ['status' => DeploymentStatus::PENDING]);
+    $target = Node::factory()->create();
+    $this->deployment->update(['context' => ['move' => [
+        'node_id' => $target->id,
+        'interface_id' => null,
+        'disposition' => 'preserve',
+        'storage_map' => [],
+        'addresses' => [],
+        'changes_network' => false,
+    ]]]);
+
+    app(LostMigrationService::class)->undo($this->server, $this->deployment->fresh());
+
+    expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+        ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATING);
+    Queue::assertNotPushed(RestartSourceGuestJob::class);
+    Queue::assertPushed(FinishMigrationJob::class, 1);
+
+    app()->call([new FinishMigrationJob($this->deployment->id), 'handle']);
+    Queue::assertPushedWithChain(CommitServerMigrationJob::class, [StartMigratedGuestJob::class, CallQueuedClosure::class]);
+    Queue::assertPushed(CommitServerMigrationJob::class, fn (CommitServerMigrationJob $job) => $job->targetNodeId === $target->id);
+})->with([
+    'and its job had seen that' => DeploymentStatus::COMPLETED,
+    'without its job seeing that' => DeploymentStatus::RUNNING,
+]);
 
 it('undoes a lost migration at once when an admin cancels it', function () {
     ($this->transfer)();

@@ -13,6 +13,7 @@ use App\Models\DeploymentStep;
 use App\Models\Server;
 use App\Services\Servers\LostMigrationService;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 
 class PruneDeploymentsCommand extends Command
 {
@@ -169,7 +170,9 @@ class PruneDeploymentsCommand extends Command
         $threshold = now()->subDays($retentionPeriod);
 
         $query = Deployment::query()
-            ->where('requested_at', '<=', $threshold);
+            ->where('requested_at', '<=', $threshold)
+            // Its last migration is what it can be started with again.
+            ->whereDoesntHave('server', fn (Builder $server) => $server->whereNotNull('pending_network'));
 
         $count = $query->count();
 

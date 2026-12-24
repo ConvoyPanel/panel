@@ -11,4 +11,10 @@ enum PowerCommand: string
     case START = 'start';
     case KILL = 'kill';
     case SUSPEND = 'suspend';
+
+    /** Whether it brings a stopped guest up. */
+    public function startsGuest(): bool
+    {
+        return in_array($this, [self::START, self::RESTART, self::RESET, self::RESUME], true);
+    }
 }
