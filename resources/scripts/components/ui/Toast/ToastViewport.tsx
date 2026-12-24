@@ -33,7 +33,7 @@ const ToastViewport = ({
             // On a phone a sheet's buttons are at the bottom, so while one is
             // open the toasts come in at the top.
             className={cn(
-                'group/toasts pointer-events-none fixed inset-x-4 bottom-4 z-[70] mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full',
+                'group/toasts pointer-events-none fixed inset-x-4 bottom-[calc(1rem+var(--page-footer,0px))] z-[70] mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full',
                 'max-md:data-at-top:top-[max(1rem,env(safe-area-inset-top))] max-md:data-at-top:bottom-auto',
                 className
             )}

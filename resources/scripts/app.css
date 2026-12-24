@@ -329,6 +329,13 @@
         @media (width >= 40rem) {
             scroll-padding-top: 8px;
         }
+
+        /* And short of the buttons along the bottom edge. */
+        &:has([data-slot='page-footer-bar']) {
+            --page-footer: --spacing(14);
+
+            scroll-padding-bottom: calc(var(--page-footer) + 8px);
+        }
     }
 
     /*

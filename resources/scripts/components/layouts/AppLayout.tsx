@@ -1,5 +1,7 @@
 import { ReactNode, useMemo } from 'react'
 
+import { PAGE_FOOTER_ID } from '@/components/layouts/page-footer.ts'
+
 import ContentContainer from '@/components/ui/ContentContainer.tsx'
 import Header from '@/components/ui/Navigation/Header.tsx'
 import {
@@ -52,6 +54,10 @@ const AppLayout = ({ routes, children }: Props) => {
                     >
                         <ContentContainer>{children}</ContentContainer>
                     </main>
+                    <div
+                        id={PAGE_FOOTER_ID}
+                        className='sticky bottom-0 z-20 mt-auto'
+                    />
                 </div>
             </div>
         </div>
