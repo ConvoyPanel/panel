@@ -1,3 +1,5 @@
+import type { Server } from '@/types/server.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { joinList } from '@/utils/list.ts'
 import { plural, t } from '@lingui/core/macro'
 
@@ -99,13 +101,30 @@ export const describeServerFlag = (
     properties: FlagProperties
 ): string => SERVER_FLAG_COPY[reason](properties)
 
+/** What a server lacks whose last migration failed on its new node, until that is tried again. */
+export const describePendingNetwork = (
+    server: Pick<Server, 'node' | 'nodeId'>
+): string => {
+    const node = isolate(server.node?.displayName ?? t`node ${server.nodeId}`)
+
+    return t`The server is on ${node} now, but its VM still has the network settings of the node it came from. It can't be started until Convoy has written the new ones.`
+}
+
 /**
- * Why a flagged server can't be migrated, or null when its flag doesn't stop
- * that. Matches what the API refuses.
+ * Why a flagged server can't be migrated, or one whose last migration isn't
+ * finished, or null when nothing of that stops it. Matches what the API refuses.
  */
 export const describeMigrationBlock = (
-    reason: ServerFlagReason | null
-): string | null =>
-    reason !== null && reason !== 'migration_source_unconfirmed'
-        ? t`Resolve the flag on this server first.`
+    server: Pick<Server, 'flagReason' | 'isNetworkPending'>
+): string | null => {
+    if (
+        server.flagReason !== null &&
+        server.flagReason !== 'migration_source_unconfirmed'
+    ) {
+        return t`Resolve the flag on this server first.`
+    }
+
+    return server.isNetworkPending
+        ? t`This server's last migration isn't finished. Try its remaining steps again first.`
         : null
+}

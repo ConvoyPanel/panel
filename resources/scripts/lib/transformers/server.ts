@@ -33,6 +33,7 @@ export const rawDataToServer = (data: any): Server => ({
     isNodeUnreachable: data.isNodeUnreachable ?? false,
     isGuestMissing: data.isGuestMissing ?? false,
     isGuestUnrecognized: data.isGuestUnrecognized ?? false,
+    isNetworkPending: data.isNetworkPending ?? false,
     waitsToMoveTo: data.waitsToMoveTo ?? null,
     powerState: data.powerState ?? null,
     cpu: data.limits.cpu,

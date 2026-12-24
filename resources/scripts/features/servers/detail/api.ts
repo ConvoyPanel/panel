@@ -200,6 +200,7 @@ export const rawDataToDeployment = (
         completedAt: data.completedAt ? new Date(data.completedAt) : null,
         isCancelable: data.isCancelable ?? false,
         isCanceling: data.isCanceling ?? false,
+        isResumable: data.isResumable ?? false,
         image: data.image ? (data.image as ImageDefinition) : undefined,
         steps,
         settings: data.settings ?? null,

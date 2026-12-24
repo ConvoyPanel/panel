@@ -23,7 +23,7 @@ export const isTooBusyToMigrate = (server: Server): boolean =>
 export const migrationBlock = (server: Server): string | null =>
     server.isNodeUnreachable
         ? t`The server's node can't be reached, so nothing can be moved off it.`
-        : (describeMigrationBlock(server.flagReason) ?? null)
+        : describeMigrationBlock(server)
 
 /** Whether a menu that has no room for a reason offers to migrate it. */
 export const canMigrate = (server: Server): boolean =>

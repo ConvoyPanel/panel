@@ -521,6 +521,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         sentence: msg`${actor} canceled the server's migration`,
         detail: p => pick(p, 'node') ?? null,
     },
+    'admin.server.migration-resumed': {
+        sentence: msg`${actor} tried the server's migration again`,
+        detail: p => pick(p, 'node') ?? null,
+    },
     'admin.server.migration-queued': {
         sentence: msg`${actor} queued the server to migrate`,
         detail: p => pick(p, 'to') ?? null,

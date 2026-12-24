@@ -131,3 +131,122 @@ test('an import without a node leads to adding one', async ({ page }) => {
         '/admin/nodes/create'
     )
 })
+
+/** The server's page, after its last migration failed at one of its last steps. */
+const openFailedMigration = async (
+    page: Page,
+    step: 'rebind-network' | 'start-vm',
+    server: Record<string, unknown>
+) => {
+    const patch: Record<string, unknown> = {
+        lifecycle: 'migration_failed',
+        isNodeUnreachable: false,
+        node: { id: 1, displayName: 'us-east-2' },
+        ...server,
+    }
+    const calls: string[] = []
+
+    await page.route('**/api/admin/servers/*/deployment', route =>
+        route.fulfill({
+            json: {
+                data: {
+                    id: 1,
+                    serverId: 1,
+                    status: 'failed',
+                    type: 'migrate',
+                    isResumable: true,
+                    shouldStartOnCompletion: true,
+                    requestedAt: '2026-12-24T09:00:00Z',
+                    completedAt: '2026-12-24T10:00:00Z',
+                    steps: [
+                        {
+                            id: 1,
+                            name: step,
+                            status: 'failed',
+                            progressMode: 'indeterminate',
+                            errorCode: 'node_unreachable',
+                            errorReason: "The node didn't answer.",
+                            errorMessage: 'cURL error 7: Connection refused',
+                        },
+                    ],
+                },
+            },
+        })
+    )
+    await page.route('**/api/admin/servers/*/migration/failure', route => {
+        calls.push('dismiss')
+        patch.lifecycle = 'ready'
+
+        return route.fulfill({ status: 204, body: '' })
+    })
+    await page.route('**/api/admin/servers/*/migration/resume', route => {
+        calls.push('resume')
+
+        return calls.length === 1
+            ? route.fulfill({
+                  status: 409,
+                  json: { message: 'Something else is done to this server.' },
+              })
+            : route.fulfill({ status: 201, json: { data: null } })
+    })
+    await openServer(page, patch)
+
+    return calls
+}
+
+test('a migration that failed on the new node can go on, also once dismissed', async ({
+    page,
+}) => {
+    const calls = await openFailedMigration(page, 'rebind-network', {
+        isNetworkPending: true,
+    })
+    const missing = page.getByText(
+        /The server is on .*us-east-2.* now, but its VM still has the network settings of the node it came from\. It can't be started until/
+    )
+    const retry = page.getByRole('button', { name: 'Try again' })
+    const dismiss = page.getByRole('button', { name: 'Dismiss' })
+
+    await expect(page.getByText('Migration failed')).toBeVisible()
+    await expect(page.getByText("The node didn't answer.")).toBeVisible()
+    await expect(missing).toHaveCount(1)
+    await expect(retry).toHaveCount(1)
+
+    await retry.click()
+    await expect(
+        page.getByText("Couldn't try the migration again")
+    ).toBeVisible()
+    await expect(
+        page.getByText('Something else is done to this server.')
+    ).toBeVisible()
+
+    await dismiss.click()
+    await expect(page.getByText('Migration failed')).toHaveCount(0)
+    await expect(missing).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Migrate' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+    )
+
+    await retry.click()
+    await expect.poll(() => calls).toEqual(['resume', 'dismiss', 'resume'])
+})
+
+test('a migration that failed at its end says what is missing', async ({
+    page,
+}) => {
+    await openFailedMigration(page, 'start-vm', {})
+    await expect(
+        page.getByText(/The server is on .*us-east-2.* now\. It only has to be/)
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Dismiss' })).toBeVisible()
+
+    // Convoy has it on the old node, so there is nothing to go back to.
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await openFailedMigration(page, 'rebind-network', {})
+    await expect(
+        page.getByText(/^The VM is on the new node already, but Convoy/)
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Dismiss' })).toHaveCount(0)
+})
