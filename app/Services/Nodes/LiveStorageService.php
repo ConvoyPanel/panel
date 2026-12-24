@@ -14,32 +14,47 @@ use Illuminate\Support\Facades\Cache;
 use function max;
 
 /**
- * Live Proxmox storage status is the source of truth for capacity/usage (it
- * includes the base system and any non-Convoy consumers). This centralizes the
- * per-node lookup, its short cache, and the offline-fallback contract so every
- * caller (the storage listing and the allocation-time capacity check) agrees.
+ * How much room a storage has, for everything that hands out disk space.
+ *
+ * Proxmox reads every storage for itself every few seconds, and the status
+ * poll records those figures each minute. They are what counts. Asking the
+ * node for its storages makes Proxmox touch each of them again, and one that
+ * hangs keeps the worker that asked: after three of those, Proxmox can't
+ * control a single server on the node. So that call is only made for a storage
+ * the poll hasn't recorded yet.
  */
 class LiveStorageService
 {
+    /** A node that didn't answer isn't asked again for this long. */
+    private const FAILED_SECONDS = 300;
+
     public function __construct(private ProxmoxStorageClient $client) {}
 
     /**
-     * Live status keyed by storage name, cached briefly (the figures move
-     * slowly and this is a per-request network call). Returns an empty
-     * collection when the node is unreachable so callers can fall back.
+     * Status keyed by storage name, asked from the node and cached briefly.
+     * Empty when the node doesn't answer, so callers can fall back.
      *
      * @return Collection<string, StorageData>
      */
     public function forNode(Node $node): Collection
     {
-        return Cache::remember("node:{$node->id}:live-storages", now()->addSeconds(15), function () use ($node) {
-            try {
-                return collect($this->client->setNode($node)->getStorages()->all())
-                    ->keyBy(fn (StorageData $storage) => $storage->name);
-            } catch (RequestException|ConnectionException) {
-                return collect();
-            }
-        });
+        $key = "node:{$node->id}:live-storages";
+        $storages = Cache::get($key);
+
+        if ($storages !== null) {
+            return $storages;
+        }
+
+        try {
+            $storages = collect($this->client->setNode($node)->getStorages()->all())
+                ->keyBy(fn (StorageData $storage) => $storage->name);
+            Cache::put($key, $storages, 15);
+        } catch (RequestException|ConnectionException) {
+            $storages = collect();
+            Cache::put($key, $storages, self::FAILED_SECONDS);
+        }
+
+        return $storages;
     }
 
     public function get(Node $node, string $name): ?StorageData
@@ -48,17 +63,22 @@ class LiveStorageService
     }
 
     /**
-     * Bytes Convoy may actually allocate on this storage right now:
-     * live physical free − the operator's reserve buffer. Returns null when the
-     * node/storage is unreachable, so callers fail open rather than block.
+     * Bytes Convoy may actually allocate on this storage right now: physical
+     * free − the operator's reserve buffer. Returns null when nobody can say,
+     * so callers fail open rather than block.
      */
     public function freeForConvoy(Node $node, Storage $storage): ?int
     {
-        $live = $this->get($node, $storage->name);
-        if ($live === null) {
-            return null;
-        }
+        $recorded = $storage->recordedCapacity($node);
 
-        return max(0, $live->free - (int) $storage->settingsOn($node)['reserved_bytes']);
+        $free = match (true) {
+            $recorded['at'] === null => $this->get($node, $storage->name)?->free,
+            Storage::isCurrent($recorded['at']) => $recorded['total'] - $recorded['used'],
+            default => null,
+        };
+
+        return $free === null
+            ? null
+            : max(0, $free - (int) $storage->settingsOn($node)['reserved_bytes']);
     }
 }

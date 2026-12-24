@@ -10,6 +10,8 @@ import { IconDatabase } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import byteSize from 'byte-size'
 
+import { formatDayTime } from '@/lib/dates.ts'
+
 import { Tag } from '@/components/ui/Badge'
 import { LinearProgressBar } from '@/components/ui/Progress'
 import {
@@ -91,7 +93,8 @@ export const StorageType = ({ storage }: { storage: Storage }) => {
             ) : (
                 label
             )}
-            {storage.isThin && (
+            {/* LVM-thin says so in its name. */}
+            {storage.isThin && storage.pveType !== 'lvmthin' && (
                 <Tag>
                     {storage.pveType === 'pbs' ? (
                         <Trans>deduplicating</Trans>
@@ -149,6 +152,13 @@ export const StorageUsage = ({ storage }: { storage: Storage }) => {
                 <Trans>
                     <span className={'text-foreground'}>{used}</span> of {total}
                 </Trans>
+                {!storage.online && storage.observedAt && (
+                    <span className={'text-warning-text block'}>
+                        <Trans>
+                            as of {formatDayTime(new Date(storage.observedAt))}
+                        </Trans>
+                    </span>
+                )}
             </span>
         </span>
     )

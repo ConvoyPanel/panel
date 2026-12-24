@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Nodes;
 
+use App\Data\Cluster\StorageResourceData;
 use App\Data\Node\Storage\StorageData;
 use App\Data\Storage\StorageEloquentData;
 use App\Enums\Audit\AuditEvent;
@@ -14,39 +15,53 @@ use App\Models\Node;
 use App\Models\Storage;
 use App\Models\StorageToNode;
 use App\Services\Nodes\ClusterIdentityService;
-use App\Services\Nodes\LiveStorageService;
-use App\Services\Proxmox\Node\ProxmoxStorageClient;
+use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Collection as SupportCollection;
 use Spatie\LaravelData\DataCollection;
 use Throwable;
 
 class StorageController extends Controller
 {
     public function __construct(
-        private ProxmoxStorageClient $client,
-        private LiveStorageService $liveStorage,
+        private ProxmoxResourceClient $client,
         private ClusterIdentityService $clusterIdentity,
         private ConnectionInterface $connection,
     ) {}
 
     public function index(Node $node)
     {
-        return $this->mapWithLiveData(
+        return $this->toData(
             $node,
             $node->storages()->withUsageSums($node)->orderBy('id', 'desc')->get(),
         );
     }
 
     /**
+     * The storages Proxmox has on this node, from the figures it keeps rather
+     * than from the storages themselves: one that hangs would keep the call,
+     * and a pvedaemon worker with it.
+     *
      * @throws RequestException
      */
     public function fetchFromProxmox(Node $node)
     {
-        return StorageData::collect(
-            $this->client->setNode($node)->getStorages(),
-            DataCollection::class,
-        );
+        return StorageData::collect($this->reported($node)->values()->all(), DataCollection::class);
+    }
+
+    /**
+     * @return SupportCollection<string, StorageData>
+     *
+     * @throws RequestException
+     */
+    private function reported(Node $node): SupportCollection
+    {
+        return $this->client->setNode($node)->getResourceSnapshot()->storages
+            ->filter(fn (StorageResourceData $storage) => $storage->nodeName === $node->name)
+            ->map(fn (StorageResourceData $storage) => StorageData::fromResource($storage))
+            ->keyBy(fn (StorageData $storage) => $storage->name);
     }
 
     /**
@@ -57,7 +72,11 @@ class StorageController extends Controller
         // What the storage may hold comes from the node, not the request. The
         // form used to submit six tick boxes for it; PVE already publishes the
         // answer, and the poll keeps it current from here on.
-        $reported = $this->liveStorage->get($node, $request->string('name')->toString());
+        try {
+            $reported = $this->reported($node)->get($request->string('name')->toString());
+        } catch (RequestException|ConnectionException) {
+            $reported = null;
+        }
 
         // A definition is filed once per scope, so the node's scope has to be
         // known. It normally is (registration polls the node immediately);
@@ -93,7 +112,11 @@ class StorageController extends Controller
             StorageToNode::query()->firstOrCreate([
                 'storage_id' => $storage->id,
                 'node_id' => $node->id,
-            ]);
+            ], $reported?->online ? [
+                'discovered_total' => $reported->total,
+                'discovered_used' => $reported->used,
+                'discovered_at' => now(),
+            ] : []);
 
             // A local storage another node registered first: the definition is
             // shared, but this node's disk and the limits given for it aren't.
@@ -112,7 +135,6 @@ class StorageController extends Controller
 
         return StorageEloquentData::fromModel(
             $node->storages()->withUsageSums($node)->find($storage->id) ?? $storage,
-            $this->liveStorage->get($node, $storage->name),
             $node,
         );
     }
@@ -152,7 +174,6 @@ class StorageController extends Controller
 
         return StorageEloquentData::fromModel(
             $node->storages()->withUsageSums($node)->find($storage->id) ?? $storage,
-            $this->liveStorage->get($node, $storage->name),
             $node,
         );
     }
@@ -180,7 +201,7 @@ class StorageController extends Controller
             );
         });
 
-        return $this->mapWithLiveData(
+        return $this->toData(
             $node,
             $node->storages()->withUsageSums($node)->orderBy('id', 'desc')->get(),
         );
@@ -219,26 +240,16 @@ class StorageController extends Controller
     }
 
     /**
-     * Merge the live Proxmox status (capacity/usage — the source of truth) into
-     * each Convoy storage record. Degrades gracefully: a storage with no live
-     * match (node offline / storage missing) comes back flagged `online: false`
-     * with null physical figures rather than failing the whole list.
-     *
      * @param  Collection<int, Storage>  $storages
      * @return DataCollection<int, StorageEloquentData>
      */
-    private function mapWithLiveData(Node $node, Collection $storages): DataCollection
+    private function toData(Node $node, Collection $storages): DataCollection
     {
-        $live = $this->liveStorage->forNode($node);
         // Eager-loaded so naming the other nodes costs one query, not one per row.
         $storages->loadMissing('nodes');
 
         return StorageEloquentData::collect(
-            $storages->map(fn (Storage $storage) => StorageEloquentData::fromModel(
-                $storage,
-                $live->get($storage->name),
-                $node,
-            ))->all(),
+            $storages->map(fn (Storage $storage) => StorageEloquentData::fromModel($storage, $node))->all(),
             DataCollection::class,
         );
     }

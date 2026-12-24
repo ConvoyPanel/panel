@@ -54,8 +54,8 @@ class StorageCapacityService
             return null;
         }
 
-        $capacity = $this->live->get($node, $storage->name)->total
-            ?? $storage->recordedCapacity($node)['total']
+        $capacity = $storage->recordedCapacity($node)['total']
+            ?? $this->live->get($node, $storage->name)->total
             ?? ($storage->size > 0 ? (int) $storage->size : null);
 
         if ($capacity === null) {
