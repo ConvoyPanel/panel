@@ -1,6 +1,6 @@
 import PolicyTabs from '@/features/policies/components/PolicyTabs.tsx'
 import { Trans } from '@lingui/react/macro'
-import { Outlet, createLazyFileRoute } from '@tanstack/react-router'
+import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Heading } from '@/components/ui/Typography'
 
@@ -14,7 +14,6 @@ const Policies = () => (
             backups={{ to: '/admin/policies/backups' }}
             firewall={{ to: '/admin/policies/firewall' }}
         />
-        <Outlet />
     </>
 )
 

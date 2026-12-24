@@ -17,6 +17,8 @@ import { AnyRouter } from '@tanstack/react-router'
  *   row grows into the page it opens.
  * - `collapse`: the page being left is the one a row of the new page opens.
  *   The page shrinks back into that row.
+ * - `tab`: both pages are tabs of the tab bar that is on screen. Only what is
+ *   under the bar changes; the bar, the heading and the sidebar hold still.
  * - `rise`: everything else.
  *
  * A back or forward swipe gets none of them: the browser has already slid the
@@ -31,6 +33,7 @@ export type RouteTransition =
     | 'rise'
     | 'expand'
     | 'collapse'
+    | 'tab'
 export type StateTransition = 'rows' | 'theme'
 
 /**
@@ -175,6 +178,24 @@ const slideDirection = (from: string, to: string): RouteTransition | null => {
     if (source < 0 || target < 0 || source === target) return null
 
     return target > source ? 'slide-fwd' : 'slide-back'
+}
+
+/**
+ * The panel under a bar of tabs that are links (`data-vt-tab-panel`), when the
+ * page being left and the page being opened are two of its tabs. The panel
+ * belongs to the layout around both pages, so it outlives the change.
+ */
+const tabPanel = (from: string, to: string) => {
+    const paths = [
+        ...document.querySelectorAll<HTMLAnchorElement>(
+            'main a[role="tab"][href]'
+        ),
+    ].map(pathOf)
+    const isTab = (page: string) => paths.some(path => isWithin(page, path))
+
+    return isTab(from) && isTab(to)
+        ? document.querySelector('main [data-vt-tab-panel]')
+        : null
 }
 
 interface RowClick {
@@ -355,6 +376,17 @@ export const installRouteTransitions = (
         }
 
         finishActive()
+
+        const panel = tabPanel(from, to)
+        if (panel) {
+            name(panel, 'page')
+            run('tab', async () => {
+                await commit()
+                await settled(queryClient)
+            })
+            activeRoute = to
+            return
+        }
 
         const source = click ? expandSource(click, to) : null
         const kind = source ? 'expand' : (slideDirection(from, to) ?? 'rise')

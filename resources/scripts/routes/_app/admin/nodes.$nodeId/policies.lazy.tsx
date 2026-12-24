@@ -1,6 +1,6 @@
 import PolicyTabs from '@/features/policies/components/PolicyTabs.tsx'
 import { Trans } from '@lingui/react/macro'
-import { Outlet, createLazyFileRoute } from '@tanstack/react-router'
+import { createLazyFileRoute } from '@tanstack/react-router'
 
 import { Heading } from '@/components/ui/Typography'
 
@@ -26,7 +26,6 @@ const NodePolicies = () => {
                     params,
                 }}
             />
-            <Outlet />
         </>
     )
 }

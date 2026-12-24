@@ -684,17 +684,30 @@ html[data-vt]::view-transition-group(root) {
 html:is(
         [data-vt='slide-fwd'],
         [data-vt='slide-back'],
-        [data-vt='rise']
+        [data-vt='rise'],
+        [data-vt='tab']
     )::view-transition-group(page) {
     animation: none;
 }
 
-html[data-vt='rise']::view-transition-old(page) {
+html:is([data-vt='rise'], [data-vt='tab'])::view-transition-old(page) {
     animation: vt-fade-out 90ms ease-out both;
 }
 
-html[data-vt='rise']::view-transition-new(page) {
+html:is([data-vt='rise'], [data-vt='tab'])::view-transition-new(page) {
     animation: vt-rise-in 220ms cubic-bezier(0.23, 1, 0.32, 1) 60ms both;
+}
+
+/*
+ * Tabs: nothing outside the panel changes but the tab bar's slab, which slides
+ * by itself. A crossfade would leave a second slab behind at the old tab.
+ */
+html[data-vt='tab']::view-transition-old(root) {
+    display: none;
+}
+
+html[data-vt='tab']::view-transition-new(root) {
+    animation: none;
 }
 
 html[data-vt='slide-fwd']::view-transition-old(page) {
