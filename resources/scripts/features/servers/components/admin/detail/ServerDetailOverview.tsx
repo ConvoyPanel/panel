@@ -283,7 +283,7 @@ const ServerDetailOverview = ({ serverId }: Props) => {
             </div>
 
             {isReady && !addressesFailed && (
-                <AddressesCard addresses={addresses} />
+                <AddressesCard server={server} addresses={addresses} />
             )}
         </>
     )

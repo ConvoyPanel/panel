@@ -135,7 +135,7 @@ const ClientOverview = () => {
                 }
             >
                 <Specifications server={server} />
-                <AddressesCard addresses={addresses} />
+                <AddressesCard server={server} addresses={addresses} />
             </div>
         </>
     )

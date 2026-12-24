@@ -410,6 +410,108 @@ test('a panel without images says so where the first one is chosen', async ({
     )
 
     const server = await customerServer(page)
+    await expect(page.getByRole('row', { name: /Ada/ })).toContainText(
+        'View only'
+    )
+    await expect(page.getByRole('row', { name: /Bob/ })).toContainText('Custom')
+    await expect(page.getByRole('row', { name: /Cy/ })).toContainText(
+        'No access yet'
+    )
+
+    await page.getByRole('button', { name: 'Share server' }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Share server' })
+    await dialog.getByRole('textbox', { name: 'Email' }).fill('eve@e2e.test')
+    await dialog.getByRole('button', { name: 'Share' }).click()
+    await expect(dialog.getByRole('alert')).toHaveText(
+        'Choose what they can do'
+    )
+
+    await dialog.getByRole('radio', { name: /Power and console/ }).click()
+    // Custom starts from there.
+    await dialog.getByRole('radio', { name: /Custom/ }).click()
+    await expect(
+        dialog.getByRole('checkbox', { name: 'Open a console' })
+    ).toBeChecked()
+    await dialog.getByRole('radio', { name: /View only/ }).click()
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Share' }).click()
+
+    await expect(page.getByText('Server shared')).toBeVisible()
+    expect(sent?.email).toBe('eve@e2e.test')
+    expect([...sent!.permissions].sort()).toEqual([...view].sort())
+})
+
+test('behind NAT, Overview lists where the forwards are reached', async ({
+    page,
+}) => {
+    await mockState(page, () => ({}))
+    const address = {
+        id: 1,
+        addressBlockId: 1,
+        serverId: 1,
+        state: 'assigned',
+        stateReason: null,
+        note: null,
+        version: 'ipv4',
+        ip: '10.30.10.2',
+        prefixLength: 24,
+        gateway: '10.30.10.1',
+        macAddress: null,
+        isPrimary: true,
+    }
+    const forward = (id: number, privatePort: number, more = {}) => ({
+        id,
+        protocol: 'tcp',
+        publicPort: 30000 + id,
+        privatePort,
+        description: null,
+        isRefused: false,
+        refusedReason: null,
+        ...more,
+    })
+    let publicAddress: string | null = '203.0.113.24'
+    await page.route('**/api/client/servers/*/addresses', route =>
+        route.fulfill({ json: { data: [address] } })
+    )
+    await page.route('**/api/client/servers/*/port-forwards', route =>
+        route.fulfill({
+            json: {
+                data: {
+                    unavailableReason: null,
+                    rangeStart: 30000,
+                    rangeEnd: 30199,
+                    limit: null,
+                    publicAddress,
+                    privateAddress: '10.30.10.2',
+                    forwards: [
+                        forward(1, 25565, { description: 'Minecraft' }),
+                        forward(2, 22),
+                        forward(3, 80, { isRefused: true }),
+                        forward(4, 80),
+                    ],
+                },
+            },
+        })
+    )
+
+    const server = await customerServer(page)
+    await page.goto(`/servers/${server.uuidShort}`)
+    const card = page
+        .locator('[data-slot=card]')
+        .filter({ hasText: 'Addresses' })
+        .filter({ hasText: 'Gateway' })
+        .last()
+    const rows = card.locator('[data-slot=card-row]')
+    await expect(rows).toHaveText([
+        '203.0.113.24:30002SSH',
+        /^203\.0\.113\.24:30001.*Minecraft/,
+        '203.0.113.24:30004Port 80',
+        '10.30.10.2Private',
+        '10.30.10.1Gateway',
+    ])
+    await expect(
+        rows.first().getByRole('button', { name: /SSH address/ })
+    ).toBeVisible()
     await page.goto(`/servers/${server.uuidShort}`)
 
     await expect(
