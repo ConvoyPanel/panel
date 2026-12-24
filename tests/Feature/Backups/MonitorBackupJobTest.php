@@ -126,7 +126,7 @@ it('says that the storage couldn\'t be reached, and which one, to an administrat
     $server = $this->backup->server;
     expect($this->backup->fresh())
         ->error_code->toBe(BackupErrorCode::STORAGE_UNREACHABLE)
-        ->error_message->toStartWith("{$server->node->display_name} couldn't reach the storage {$this->backup->storage->name}: ");
+        ->error_message->toStartWith("Couldn't reach {$this->backup->storage->name} from {$server->node->display_name}: ");
 
     $this->actingAs($server->user)->getJson("/api/client/servers/{$server->uuid}/backups")
         ->assertJsonPath('items.0.errorCode', 'storage_unreachable')

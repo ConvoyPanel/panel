@@ -14,7 +14,7 @@ const ERROR_LABELS: Record<BackupErrorCode, MessageDescriptor | null> = {
     [BackupErrorCode.LimitReached]: msg`Backup limit reached`,
     [BackupErrorCode.ArchiveMissing]: msg`No file on the storage`,
     [BackupErrorCode.NamespaceShared]: msg`Refused by the backup server`,
-    [BackupErrorCode.StorageUnreachable]: msg`The backup storage couldn’t be reached`,
+    [BackupErrorCode.StorageUnreachable]: msg`Couldn’t reach the storage`,
     [BackupErrorCode.Other]: null,
 }
 
@@ -70,7 +70,8 @@ const BackupStatus = ({
                 </Badge>
                 {reason && (
                     <span
-                        className='text-hint text-muted-foreground truncate'
+                        // A long reason would push the columns after it out of the table.
+                        className='text-hint text-muted-foreground max-w-52 truncate 2xl:max-w-md'
                         title={[...new Set([reason, backup.errorMessage])]
                             .filter(Boolean)
                             .join('\n')}

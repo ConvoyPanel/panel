@@ -138,7 +138,7 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
         $this->backup->update([
             'error_code' => $code,
             'error_message' => $code === BackupErrorCode::STORAGE_UNREACHABLE
-                ? "{$this->backup->server->node->display_name} couldn't reach the storage {$this->backup->storage->name}: {$message}"
+                ? "Couldn't reach {$this->backup->storage->name} from {$this->backup->server->node->display_name}: {$message}"
                 : $message,
             'completed_at' => Carbon::now(),
         ]);
