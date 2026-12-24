@@ -29,6 +29,9 @@ class MountCopiedISOJob implements ShouldQueue
 
     public const POLL_SECONDS = 3;
 
+    /** Between two looks at a server that is being moved, restored or rebuilt. */
+    private const BUSY_SECONDS = 15;
+
     public bool $deleteWhenMissingModels = true;
 
     /** Errors in a row the node gets to answer with. */
@@ -95,6 +98,13 @@ class MountCopiedISOJob implements ShouldQueue
                 $this->iso->isHosted() ? $this->iso->size : null,
             ) ?? $reason;
             $pending->fail($this->server, $this->iso, $reason);
+
+            return;
+        }
+
+        // Whatever it is stops and starts the guest itself, and may replace its config.
+        if ($this->server->lifecycle->isBusy()) {
+            $this->release(self::BUSY_SECONDS);
 
             return;
         }

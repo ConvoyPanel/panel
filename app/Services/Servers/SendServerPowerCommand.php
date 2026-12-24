@@ -194,6 +194,13 @@ class SendServerPowerCommand
             throw RefusedException::conflict('server_restoring', __('This server is being restored from a backup. You can start it once that finishes.'));
         }
 
+        // A move stops the guest, copies it and starts the copy. A source that runs again meanwhile
+        // makes the copy out of date, and the move is undone.
+        if ($server->lifecycle === ServerLifecycle::MIGRATING
+            && in_array($command, self::STARTING_COMMANDS, true)) {
+            throw RefusedException::conflict('server_migrating', __('This server is being migrated. Wait for the migration to finish before changing its power state.'));
+        }
+
         if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE
             && in_array($command, self::STARTING_COMMANDS, true)) {
             throw RefusedException::conflict(
