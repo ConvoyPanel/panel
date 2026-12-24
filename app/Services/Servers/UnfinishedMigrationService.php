@@ -136,6 +136,30 @@ class UnfinishedMigrationService
         });
     }
 
+    /**
+     * Takes a server whose migration failed out of the failed ones, once an administrator has dealt
+     * with it.
+     *
+     * @throws RefusedException when it has none, or its VM isn't where Convoy has the server
+     */
+    public function dismiss(Server $server): void
+    {
+        $this->connection->transaction(function () use ($server) {
+            // Somebody else may be trying its last steps again.
+            $locked = Server::query()->lockForUpdate()->findOrFail($server->id);
+
+            if ($locked->lifecycle !== ServerLifecycle::MIGRATION_FAILED) {
+                throw RefusedException::conflict('no_failed_migration', __('This server has no failed migration to dismiss.'));
+            }
+
+            if (self::isSwitchPending($locked)) {
+                throw RefusedException::conflict('migration_unfinished', __("This server's VM is on its new node already. Try the remaining steps of the migration again instead."));
+            }
+
+            $server->update(['lifecycle' => ServerLifecycle::READY]);
+        });
+    }
+
     /** @return Collection<int, DeploymentStep> */
     private static function stepsLeft(Deployment $deployment): Collection
     {

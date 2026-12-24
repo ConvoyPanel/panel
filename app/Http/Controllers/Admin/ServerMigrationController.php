@@ -8,8 +8,6 @@ use App\Data\Server\Migration\MigrationPlanData;
 use App\Data\Server\Migration\MigrationPreviewData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\MigrationTransport;
-use App\Enums\Server\ServerLifecycle;
-use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Servers\MigrateServerRequest;
@@ -148,16 +146,7 @@ class ServerMigrationController
      */
     public function dismissFailure(Server $server): Response
     {
-        if ($server->lifecycle !== ServerLifecycle::MIGRATION_FAILED) {
-            throw RefusedException::conflict('no_failed_migration', __('This server has no failed migration to dismiss.'));
-        }
-
-        // Convoy still has it on the node it left, where its VM no longer is.
-        if (UnfinishedMigrationService::isSwitchPending($server)) {
-            throw RefusedException::conflict('migration_unfinished', __("This server's VM is on its new node already. Try the remaining steps of the migration again instead."));
-        }
-
-        $server->update(['lifecycle' => ServerLifecycle::READY]);
+        $this->unfinished->dismiss($server);
 
         return response()->noContent();
     }
