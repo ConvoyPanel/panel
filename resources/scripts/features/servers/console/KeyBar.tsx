@@ -110,7 +110,13 @@ interface Props {
 }
 
 /** The keys a phone's keyboard doesn't have, on top of it. */
-const KeyBar = ({ keys, isDisplay, disabled, onPaste, onCtrlAltDel }: Props) => {
+const KeyBar = ({
+    keys,
+    isDisplay,
+    disabled,
+    onPaste,
+    onCtrlAltDel,
+}: Props) => {
     const { t } = useLingui()
     const [isOpen, setIsOpen] = useState(false)
 
@@ -144,23 +150,22 @@ const KeyBar = ({ keys, isDisplay, disabled, onPaste, onCtrlAltDel }: Props) => 
         >
             {isOpen && (
                 <div className='flex flex-col gap-1'>
-                    <div className='grid grid-cols-6 gap-1 short:grid-cols-12'>
+                    <div className='short:grid-cols-12 grid grid-cols-6 gap-1'>
                         {functionKeys.map(key => special(key, key))}
                     </div>
                     <div className='flex gap-1'>
                         {moreKeys.map(([key, label]) => special(key, label))}
+                        {!isDisplay && modifier('shift', 'Shift')}
                     </div>
-                    <div className='flex gap-1'>
-                        {modifier('shift', 'Shift')}
-                        {isDisplay && (
-                            <>
-                                {special('Meta', 'Super')}
-                                <Key disabled={disabled} onClick={onCtrlAltDel}>
-                                    Ctrl+Alt+Del
-                                </Key>
-                            </>
-                        )}
-                    </div>
+                    {isDisplay && (
+                        <div className='flex gap-1'>
+                            {modifier('shift', 'Shift')}
+                            {special('Meta', 'Super')}
+                            <Key disabled={disabled} onClick={onCtrlAltDel}>
+                                Ctrl+Alt+Del
+                            </Key>
+                        </div>
+                    )}
                 </div>
             )}
             <div className='flex gap-1'>
@@ -172,7 +177,11 @@ const KeyBar = ({ keys, isDisplay, disabled, onPaste, onCtrlAltDel }: Props) => 
                 {special('ArrowUp', <IconArrowUp />, t`Up`)}
                 {special('ArrowDown', <IconArrowDown />, t`Down`)}
                 {special('ArrowRight', <IconArrowRight />, t`Right`)}
-                <Key label={t`Paste text`} disabled={disabled} onClick={onPaste}>
+                <Key
+                    label={t`Paste text`}
+                    disabled={disabled}
+                    onClick={onPaste}
+                >
                     <IconClipboard />
                 </Key>
                 <Key

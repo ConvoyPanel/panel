@@ -37,6 +37,8 @@ import {
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
 
+import KeyBar from './KeyBar.tsx'
+import SoftKeyboard from './SoftKeyboard.tsx'
 import {
     type ConsoleType,
     type DisplayConsole,
@@ -44,8 +46,6 @@ import {
     useDisplayConsole,
 } from './api'
 import type { Failure } from './diagnosis.ts'
-import KeyBar from './KeyBar.tsx'
-import SoftKeyboard from './SoftKeyboard.tsx'
 import { typeText } from './display-keys.ts'
 import useConnection from './use-connection.ts'
 import useConsoleType from './use-console-type.ts'
@@ -401,7 +401,12 @@ const ConsoleView = ({
                 </div>
             )}
             {hasShown && notice}
-            <main className='relative min-h-0 flex-1'>
+            <main
+                className={cn(
+                    'relative min-h-0 flex-1',
+                    isTouch && 'px-1 pt-1'
+                )}
+            >
                 {!hasShown && notice}
                 {isTouch && (
                     <SoftKeyboard
@@ -414,10 +419,9 @@ const ConsoleView = ({
                     ref={target}
                     data-away={isAway || undefined}
                     className={cn(
-                        'relative h-full w-full overflow-hidden transition-opacity data-away:opacity-50 [&_.xterm]:flex [&_.xterm]:h-full [&_.xterm]:justify-center [&_[data-picture]]:absolute [&_[data-picture]]:inset-0 [&_[data-picture]]:grid [&_[data-picture]]:place-items-center [&_[data-picture]_canvas]:max-h-full [&_[data-picture]_canvas]:max-w-full data-[sharp=true]:[&_canvas]:[image-rendering:pixelated]',
+                        'relative h-full w-full overflow-hidden transition-opacity data-away:opacity-50 [&_.xterm]:flex [&_.xterm]:h-full [&_.xterm]:justify-center [&_.xterm-viewport]:!bg-transparent [&_[data-picture]]:absolute [&_[data-picture]]:inset-0 [&_[data-picture]]:grid [&_[data-picture]]:place-items-center [&_[data-picture]_canvas]:max-h-full [&_[data-picture]_canvas]:max-w-full data-[sharp=true]:[&_canvas]:[image-rendering:pixelated]',
                         // Two fingers still zoom the page.
-                        isTouch &&
-                            'touch-pinch-zoom [&_.xterm]:items-start'
+                        isTouch && 'touch-pinch-zoom [&_.xterm]:items-start'
                     )}
                 />
             </main>

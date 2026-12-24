@@ -6,8 +6,12 @@ import { type RefObject, useCallback, useEffect, useState } from 'react'
 const SERIAL_SIZE = { cols: 80, rows: 24 }
 const FILL_FONT_SIZE = 14
 const MIN_FONT_SIZE = 5
-/** A phone on its side with the keyboard open shows a few lines at this size. */
-const MIN_TOUCH_FONT_SIZE = 8
+/**
+ * On a phone, parts of a pixel are several of its own, and 80 columns need them
+ * all. On its side with the keyboard open it shows a few lines at `minimum`.
+ */
+const TOUCH_LETTERS = { minimum: 8, step: 0.25 }
+const LETTERS = { minimum: 0, step: 1 }
 const MAX_FONT_SIZE = 28
 
 /**
@@ -27,6 +31,7 @@ const useTerminal = (
 ) => {
     const [terminal, setTerminal] = useState<Terminal | null>(null)
     const [isFilled, setIsFilled] = useState(false)
+    const letters = isTouch ? TOUCH_LETTERS : LETTERS
 
     useEffect(() => {
         const element = target.current
@@ -43,9 +48,14 @@ const useTerminal = (
             theme: { background: '#09090b' },
         })
         next.open(element)
-        if (isTouch && next.textarea) next.textarea.disabled = true
+        if (isTouch && next.textarea) {
+            next.textarea.disabled = true
+            // xterm draws no cursor before its first focus, which never comes
+            // here. Selecting the normal screen, already shown, draws it too.
+            next.write('\x1b[?47l')
+        }
         const scale = () => {
-            scaleLetters(next, element, isTouch ? MIN_TOUCH_FONT_SIZE : 0)
+            scaleLetters(next, element, letters)
             followCursor(next, element)
         }
         scale()
@@ -64,23 +74,19 @@ const useTerminal = (
             setTerminal(null)
             setIsFilled(false)
         }
-    }, [target, isUsed, isTouch])
+    }, [target, isUsed, isTouch, letters])
 
     const resizeTo = useCallback(
         (size: { cols: number; rows: number }, filled: boolean) => {
             if (!terminal || !target.current) return null
 
             terminal.resize(size.cols, size.rows)
-            scaleLetters(
-                terminal,
-                target.current,
-                isTouch ? MIN_TOUCH_FONT_SIZE : 0
-            )
+            scaleLetters(terminal, target.current, letters)
             setIsFilled(filled)
 
             return size
         },
-        [terminal, target, isTouch]
+        [terminal, target, letters]
     )
 
     /** The size it has now, for the guest's `stty`. */
@@ -134,19 +140,18 @@ const cellSize = (terminal: Terminal, element: HTMLElement) => {
 const scaleLetters = (
     terminal: Terminal,
     element: HTMLElement,
-    minimum: number
+    { minimum, step }: typeof LETTERS
 ) => {
     const cell = cellSize(terminal, element)
     if (!cell) return
 
     const fitsHeight = element.clientHeight / (terminal.rows * cell.height)
-    let size = Math.floor(
-        Math.min(
-            MAX_FONT_SIZE,
-            element.clientWidth / (terminal.cols * cell.width),
-            Math.max(minimum, fitsHeight)
-        )
+    const largest = Math.min(
+        MAX_FONT_SIZE,
+        element.clientWidth / (terminal.cols * cell.width),
+        Math.max(minimum, fitsHeight)
     )
+    let size = Math.floor(largest / step) * step
     const apply = () => {
         size = Math.max(MIN_FONT_SIZE, size)
         terminal.options.fontSize = size
@@ -161,7 +166,7 @@ const scaleLetters = (
         (screen.clientWidth > element.clientWidth ||
             (size > minimum && screen.clientHeight > element.clientHeight))
     ) {
-        size -= 1
+        size -= step
         apply()
     }
 }
