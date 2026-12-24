@@ -829,6 +829,26 @@ describe('a restore whose job was lost', function () {
             ->assertJsonPath('data.steps.data.0.errorReason', "The node didn't finish in time. The server's disks may have been changed.");
     })->with(['followed' => true, 'never found' => false]);
 
+    it('does not begin long after it was asked for', function () {
+        $this->guest->isRunning = true;
+        requestRestore(['shut_down' => true])->assertNoContent();
+        expect($this->guest->isRunning)->toBeFalse();
+
+        // What a backup of the panel brings back, made while the server shut down.
+        $this->travel(1)->days();
+        ($this->loseJobs)();
+        ($this->resume)();
+        runRestoreJob(ShutDownForRestoreJob::class)->assertNotReleased();
+
+        expect(array_filter($this->guest->calls, fn (string $call) => str_ends_with($call, '/qemu')))->toBe([])
+            ->and($this->server->fresh())
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBeNull();
+        $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
+            ->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.steps.data.0.errorReason', "The node didn't finish in time. Nothing was restored.");
+    });
+
     it('leaves a server alone that was never restored', function () {
         $this->guest->isRunning = true;
         $this->guest->shutsDown = false;

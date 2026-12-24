@@ -14,6 +14,7 @@ use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Facades\Audit;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\Backup;
 use App\Models\DeploymentStep;
 use App\Models\Server;
@@ -84,7 +85,7 @@ class MonitorBackupRestorationJob implements ShouldBeUnique, ShouldQueue
 
     public function middleware(): array
     {
-        return [new ExpiringWithoutOverlapping((string) $this->server->id, $this->timeout)];
+        return [new SkipWhileNodeChangesPaused, new ExpiringWithoutOverlapping((string) $this->server->id, $this->timeout)];
     }
 
     public function handle(

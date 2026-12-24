@@ -6,6 +6,7 @@ use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\ServerStillRunningException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\DeploymentStep;
 use App\Services\Backups\RestoreFromBackupService;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
@@ -19,6 +20,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\Attributes\WithoutRelations;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
@@ -29,6 +31,9 @@ use Throwable;
 class ShutDownForRestoreJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    /** Far longer than a shutdown can take, and a job that was lost to be queued again. */
+    private const STALE_HOURS = 1;
 
     private const POLL_SECONDS = 3;
 
@@ -59,7 +64,7 @@ class ShutDownForRestoreJob implements ShouldBeUnique, ShouldQueue
 
     public function middleware(): array
     {
-        return [new ExpiringWithoutOverlapping((string) $this->step->deployment->server_id, $this->timeout)];
+        return [new SkipWhileNodeChangesPaused, new ExpiringWithoutOverlapping((string) $this->step->deployment->server_id, $this->timeout)];
     }
 
     /**
@@ -78,6 +83,14 @@ class ShutDownForRestoreJob implements ShouldBeUnique, ShouldQueue
         // Proxmox has been asked for the restore, and only this job's end was lost.
         if ($restore->isRequested($deployment)) {
             $restore->follow($deployment);
+
+            return;
+        }
+
+        // Such as when a backup of the panel was restored. The server has been used since, and
+        // going on would overwrite that.
+        if (now()->subHours(self::STALE_HOURS)->isAfter($deployment->requested_at)) {
+            $restore->abandon($deployment, new RuntimeException('The restore timed out before it began.'));
 
             return;
         }

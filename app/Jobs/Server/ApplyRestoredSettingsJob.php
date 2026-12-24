@@ -8,6 +8,7 @@ use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\Deployment;
 use App\Models\DeploymentStep;
 use App\Services\Backups\RestoredGuestService;
@@ -65,7 +66,7 @@ class ApplyRestoredSettingsJob implements ShouldBeUnique, ShouldQueue
 
     public function middleware(): array
     {
-        return [new ExpiringWithoutOverlapping((string) $this->deployment->server_id, $this->timeout)];
+        return [new SkipWhileNodeChangesPaused, new ExpiringWithoutOverlapping((string) $this->deployment->server_id, $this->timeout)];
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\DeploymentStep;
 use App\Services\Backups\RestoreFromBackupService;
 use Carbon\CarbonImmutable;
@@ -51,7 +52,7 @@ class FindRestoreTaskJob implements ShouldBeUnique, ShouldQueue
 
     public function middleware(): array
     {
-        return [new ExpiringWithoutOverlapping((string) $this->step->deployment->server_id, $this->timeout)];
+        return [new SkipWhileNodeChangesPaused, new ExpiringWithoutOverlapping((string) $this->step->deployment->server_id, $this->timeout)];
     }
 
     public function handle(RestoreFromBackupService $restore): void
