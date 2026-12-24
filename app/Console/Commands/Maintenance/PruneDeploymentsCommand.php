@@ -83,6 +83,8 @@ class PruneDeploymentsCommand extends Command
         // a started_at fall back to requested_at.
         $stuckDeploymentsQuery = Deployment::query()
             ->where('status', DeploymentStatus::RUNNING)
+            // Taken care of above. One that can't be undone goes on.
+            ->whereRelation('server', 'lifecycle', '!=', ServerLifecycle::MIGRATING)
             ->whereRaw('COALESCE(started_at, requested_at) <= ?', [$threshold]);
 
         $count = $stuckDeploymentsQuery->count();

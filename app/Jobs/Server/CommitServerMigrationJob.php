@@ -273,14 +273,16 @@ class CommitServerMigrationJob implements ShouldQueue
     }
 
     /**
-     * A failed rebind leaves the guest on the destination and the row on the
-     * source, which the placement reconciler resolves within a poll. The
-     * reservation must not outlive the attempt, though, or those addresses are
-     * held out of the pool by a migration that is over.
+     * The reservation must not outlive the migration, or those addresses are
+     * held out of the pool for nothing. The chain's catch has run by now, and
+     * a migration it left running is being finished with them
+     * ({@see FinishMigrationJob}).
      */
     public function failed(?\Throwable $exception): void
     {
-        Address::releaseMigrationReservation($this->reservedAddressIds);
+        if ($this->step->deployment()->firstOrFail()->status->isTerminal()) {
+            Address::releaseMigrationReservation($this->reservedAddressIds);
+        }
 
         $this->failStep($exception);
     }

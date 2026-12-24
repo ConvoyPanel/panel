@@ -327,6 +327,7 @@ it('frees the reservation when the rebind fails for good', function () {
     [, $free] = reallocatingDestination($this->target);
     $deployment = $this->action->execute($this->server, $this->target, true);
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
+    $deployment->fail();
 
     (new CommitServerMigrationJob($step, $this->target->id, null, MigrationDisposition::Reallocate, [$free->id], [$this->held->id]))
         ->failed(new RuntimeException('the node went away'));
