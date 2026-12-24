@@ -110,7 +110,12 @@ const TelemetrySettingsPage = () => {
                         </Card>
 
                         <div className={'flex justify-end'}>
-                            <FormButton disabled={disabledBy !== null}>
+                            <FormButton
+                                disabled={
+                                    disabledBy !== null ||
+                                    !form.formState.isDirty
+                                }
+                            >
                                 <Trans>Save changes</Trans>
                             </FormButton>
                         </div>

@@ -48,12 +48,7 @@ const EMPTY_FORM: MailSettingsForm = {
     fromName: '',
 }
 
-/**
- * Pulls the transport's own words out of a failed test. "535 Authentication failed" and
- * "Connection could not be established" are each a different afternoon, and collapsing them
- * into "test failed" would leave the operator exactly where they were before this screen
- * existed.
- */
+/** What the server says went wrong: a refused password and a closed port have different fixes. */
 const transportError = (error: unknown): string => {
     const message = (
         error as { response?: { data?: { message?: string } } } | undefined
@@ -267,7 +262,7 @@ const MailSettingsPage = () => {
                         </Card>
 
                         <div className={'flex justify-end'}>
-                            <FormButton>
+                            <FormButton disabled={!form.formState.isDirty}>
                                 <Trans>Save changes</Trans>
                             </FormButton>
                         </div>
