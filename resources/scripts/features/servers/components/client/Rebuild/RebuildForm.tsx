@@ -23,8 +23,10 @@ import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorReason, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Trans, useLingui } from '@lingui/react/macro'
-import { useMutation } from '@tanstack/react-query'
+import { i18n } from '@lingui/core'
+import { plural, t } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import byteSize from 'byte-size'
 import { useEffect, useMemo, useState } from 'react'
@@ -58,6 +60,31 @@ const defaultValues: ReinstallServerInput = {
     provisionerFields: {},
 }
 
+const gibibytes = (bytes: number) => byteSize(bytes, { units: 'iec' }).toString()
+
+/** What the rebuild erases, with every disk by its size. */
+const erasedText = (disks: App.Data.Server.ErasedDiskData[]) => {
+    const system = gibibytes(
+        (disks.find(disk => disk.isPrimary) ?? disks[0]).size
+    )
+    const others = disks.filter((disk, index) =>
+        disks.some(({ isPrimary }) => isPrimary) ? !disk.isPrimary : index > 0
+    )
+
+    if (others.length === 0) {
+        return t`Erases the ${system} disk and the firewall’s rules and policies, and ejects a mounted ISO.`
+    }
+
+    const sizes = new Intl.ListFormat(i18n.locale).format(
+        others.map(disk => gibibytes(disk.size))
+    )
+
+    return plural(others.length, {
+        one: `Erases the ${system} system disk, the ${sizes} disk and the firewall’s rules and policies, and ejects a mounted ISO.`,
+        other: `Erases the ${system} system disk, # other disks (${sizes}) and the firewall’s rules and policies, and ejects a mounted ISO.`,
+    })
+}
+
 const RebuildForm = ({ server }: Props) => {
     const { t } = useLingui()
     const navigate = useNavigate()
@@ -69,6 +96,11 @@ const RebuildForm = ({ server }: Props) => {
         isError: imageGroupsFailed,
         refetch: refetchImageGroups,
     } = useImageGroups(server.uuid)
+    // Asked again each time the page opens: a disk can have been added since.
+    const { data: preview, isError: previewFailed } = useQuery({
+        ...serverQueries.rebuildPreview(server.uuid),
+        refetchOnMount: 'always',
+    })
     const [isConfirming, setConfirming] = useState(false)
 
     const form = useForm<ReinstallServerInput>({
@@ -197,7 +229,13 @@ const RebuildForm = ({ server }: Props) => {
         void trigger(data).catch(() => {})
     }
 
-    const diskSize = byteSize(server.disk, { units: 'iec' }).toString()
+    // Without the list, the one disk that is known. The server says the same
+    // when its node can't be asked.
+    const disks = preview?.erasedDisks.length
+        ? preview.erasedDisks
+        : [{ size: server.disk, isPrimary: true }]
+    const isReady =
+        (imageGroups || imageGroupsFailed) && (preview || previewFailed)
 
     // Submitting opens the confirmation rather than rebuilding, so the fields
     // are validated before anyone is asked to type a server name.
@@ -212,7 +250,7 @@ const RebuildForm = ({ server }: Props) => {
                 // there are isn't known before, so they would move.
                 className={cn(
                     'grid grid-cols-1 gap-2 @md:gap-4',
-                    !imageGroups && !imageGroupsFailed && '*:not-first:hidden'
+                    !isReady && '*:not-first:hidden'
                 )}
             >
                 <Card>
@@ -290,15 +328,18 @@ const RebuildForm = ({ server }: Props) => {
                         that starts it. The confirmation repeats it. */}
                     <CardFooter>
                         <span>
+                            {erasedText(disks)}{' '}
                             <Trans>
-                                Erases the {diskSize} disk and the firewall’s
-                                rules and policies, and ejects a mounted ISO.
                                 Backups, the ISO library, network settings and
                                 the SSH keys set in the panel are kept.
                             </Trans>
                         </span>
                         <FormButton variant={'destructiveOutline'}>
-                            <Trans>Erase disk and install</Trans>
+                            <Plural
+                                value={disks.length}
+                                one={'Erase disk and install'}
+                                other={'Erase disks and install'}
+                            />
                         </FormButton>
                     </CardFooter>
                 </Card>
@@ -308,7 +349,7 @@ const RebuildForm = ({ server }: Props) => {
                 open={isConfirming}
                 onOpenChange={setConfirming}
                 serverName={server.name}
-                disk={server.disk}
+                disks={disks}
                 imageLabel={[
                     selectedImageDefinition &&
                         isolate(

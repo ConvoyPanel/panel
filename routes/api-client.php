@@ -288,6 +288,10 @@ Route::prefix('/servers/{server}')->middleware(
             '/image-groups',
             [Client\Servers\SettingsController::class, 'getImageGroups'],
         )->name('servers.image-groups.index')->middleware('can:reinstall,server');
+        Route::get(
+            '/reinstall',
+            [Client\Servers\SettingsController::class, 'previewReinstall'],
+        )->name('servers.show.reinstall-preview')->middleware('can:reinstall,server');
         Route::post(
             '/reinstall',
             [Client\Servers\SettingsController::class, 'reinstall'],

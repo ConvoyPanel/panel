@@ -278,6 +278,17 @@ export const serverQueries = {
             },
             enabled: !!uuid,
         }),
+    /** What a rebuild would erase. Asks the node, so it takes a moment. */
+    rebuildPreview: (uuid: string) =>
+        queryOptions({
+            queryKey: [...serverQueries.all(uuid), 'rebuild-preview'] as const,
+            queryFn: async () =>
+                (
+                    await apiFetch<
+                        DataResponse<App.Data.Server.RebuildPreviewData>
+                    >(SettingsController.previewReinstall(uuid))
+                ).data,
+        }),
 }
 
 /** Loads the server before its page renders, so a 404 can become the not-found page. */

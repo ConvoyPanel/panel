@@ -337,6 +337,7 @@ Route::prefix('/servers')->group(function () {
             Route::get('/deployment', [Admin\Servers\DeploymentController::class, 'getDeployment'])
                 ->withoutMiddleware(ValidateServerLifecycleMiddleware::class);
             Route::post('/retry-installation', [Admin\Servers\DeploymentController::class, 'retryInstallation']);
+            Route::get('/settings/reinstall', [Admin\Servers\SettingsController::class, 'previewReinstall']);
             Route::post('/settings/reinstall', [Admin\Servers\SettingsController::class, 'reinstall']);
 
             Route::middleware(RequireReadyServer::class)->group(function () {

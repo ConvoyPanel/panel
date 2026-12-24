@@ -51,7 +51,7 @@ it('hands the settings of a failed install back, but not the password', function
             'ssh_keys' => ['ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIJTHJoJD0NjZ8J0bHbM7R6n0m2ZxW6k3uT2dNn1Y5pq me@laptop'],
             'should_start_on_completion' => true,
         ])
-        ->assertNoContent();
+        ->assertAccepted();
     $deployment = $this->server->deployments()->sole();
 
     // Nothing to try again yet.

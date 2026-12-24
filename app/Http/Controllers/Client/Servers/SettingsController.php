@@ -110,9 +110,16 @@ class SettingsController
             ->include('definitions');
     }
 
+    /** What a rebuild would erase, for whoever has to be told before it starts. */
+    public function previewReinstall(Server $server)
+    {
+        return $this->rebuildServerAction->preview($server);
+    }
+
     public function reinstall(ReinstallServerRequest $request, Server $server)
     {
         $kept = $this->rebuildServerAction->prepare($server);
+        $preview = $this->rebuildServerAction->preview($server);
 
         // Left out, the rebuilt server keeps the keys it has. An empty list clears them.
         $sshKeys = $request->validated('ssh_keys');
@@ -163,7 +170,7 @@ class SettingsController
             );
         });
 
-        return response()->noContent();
+        return $preview->toResponse($request)->setStatusCode(202);
     }
 
     public function getStorage(Server $server)
