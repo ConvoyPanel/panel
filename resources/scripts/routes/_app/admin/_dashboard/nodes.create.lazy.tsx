@@ -47,10 +47,21 @@ const sameTags = (a: string[], b: string[]) =>
  */
 const EnrolledNode = ({ node }: { node: Node }) => {
     const { t } = useLingui()
+    const card = useRef<HTMLDivElement>(null)
     const unreachable = node.status === 'unreachable'
 
+    // It turns up below a command the person has gone off to run elsewhere.
+    useEffect(() => {
+        card.current?.scrollIntoView({ block: 'nearest' })
+    }, [])
+
     return (
-        <Card>
+        <Card
+            ref={card}
+            className={
+                'animate-in fade-in-0 scroll-mb-20 duration-300 motion-reduce:animate-none'
+            }
+        >
             <CardContent
                 variant={'flush'}
                 className={

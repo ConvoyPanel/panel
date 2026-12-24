@@ -126,7 +126,7 @@ const Toolbar = () => {
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent
                                     align={'end'}
-                                    className={'w-56'}
+                                    className={'min-w-56'}
                                 >
                                     {canRename && (
                                         <>

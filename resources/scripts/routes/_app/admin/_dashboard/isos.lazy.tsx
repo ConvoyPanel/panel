@@ -128,7 +128,7 @@ function IsoLibrary() {
             sortable: true,
             header: t`Size`,
             align: 'right',
-            className: 'tabular-nums',
+            className: 'whitespace-nowrap tabular-nums',
             cell: iso =>
                 iso.size ? (
                     formatSize(iso.size)

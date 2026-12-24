@@ -17,6 +17,7 @@ import {
     FormLabel,
     FormMessage,
 } from '@/components/ui/Form'
+import { technicalInput } from '@/components/ui/Input/technical.ts'
 
 interface Props {
     'name': string
@@ -134,6 +135,7 @@ const TagsForm = ({
                                 <input
                                     ref={field.ref}
                                     aria-label={ariaLabel}
+                                    {...technicalInput}
                                     value={draft}
                                     list={
                                         suggestions.length > 0
