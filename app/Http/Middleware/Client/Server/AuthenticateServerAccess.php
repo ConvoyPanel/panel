@@ -29,6 +29,7 @@ class AuthenticateServerAccess
         'client.servers.image-groups.index',
         'client.servers.show.reinstall',
         'client.servers.show.reinstall-preview',
+        'client.servers.show.reinstall-cancel',
     ];
 
     /** Open after a failed install too: a backup can be the way back to a working server. */

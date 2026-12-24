@@ -1,12 +1,17 @@
 <?php
 
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\ServerPermission;
+use App\Jobs\Middleware\StopWithRebuild;
 use App\Jobs\Server\ConfigureVmJob;
+use App\Jobs\Server\FetchImageJob;
 use App\Jobs\Server\ReplaceImageJob;
+use App\Jobs\Server\StopVmJob;
 use App\Jobs\Server\UpdateSshKeysJob;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Servers\VmSyncService;
 use Illuminate\Http\Client\Factory;
@@ -260,4 +265,90 @@ it('shows what a rebuild erases only to someone who may rebuild', function () {
     $this->actingAs(subuser($this->server, [ServerPermission::POWER_START]))
         ->getJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")
         ->assertForbidden();
+});
+
+describe('canceling', function () {
+    /** Whether the job gets past the check for a canceled rebuild. */
+    function goesOn(object $job): bool
+    {
+        $ran = false;
+        (new StopWithRebuild)->handle($job, function () use (&$ran) {
+            $ran = true;
+        });
+
+        return $ran;
+    }
+
+    beforeEach(function () {
+        rebuild($this->user, $this->server->uuid);
+        $this->deployment = $this->server->deployments()->sole();
+        $this->step = fn (string $name) => $this->deployment->steps()->where('name', $name)->sole();
+    });
+
+    it('stops the download and gives the server back as it was', function (string $url, bool $isStaff) {
+        ($this->step)('fetch-image')->update(['status' => DeploymentStatus::RUNNING, 'task_upid' => 'UPID:download']);
+        $fetch = new FetchImageJob(($this->step)('fetch-image'));
+        $fetch->chained = ['the rest of the rebuild'];
+
+        $this->actingAs($isStaff ? admin() : $this->user)
+            ->deleteJson(sprintf($url, $this->server->uuid))
+            ->assertNoContent();
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_contains($request->url(), 'tasks/UPID'));
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+            ->and($this->deployment->fresh()->status)->toBe(DeploymentStatus::FAILED)
+            ->and(($this->step)('fetch-image')->error_code)->toBe('canceled')
+            ->and(AuditLog::query()->where('event', AuditEvent::SERVER_REINSTALL_CANCELED)->exists())->toBeTrue()
+            // What is left of it in the queue does nothing.
+            ->and(goesOn($fetch))->toBeFalse()
+            ->and($fetch->chained)->toBe([]);
+    })->with([
+        'customer' => ['/api/client/servers/%s/settings/reinstall', false],
+        'admin' => ['/api/admin/servers/%s/settings/reinstall', true],
+    ]);
+
+    it('is over even if the node does not answer', function () {
+        ($this->step)('fetch-image')->update(['status' => DeploymentStatus::RUNNING, 'task_upid' => 'UPID:download']);
+        Http::swap(new Factory);
+        fakeProxmox(['*' => Http::failedConnection()]);
+
+        $this->deleteJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")->assertNoContent();
+
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
+    });
+
+    it('is offered until the old system is being stopped, and refused after that', function () {
+        $url = "/api/client/servers/{$this->server->uuid}";
+        ($this->step)('fetch-image')->markRunning();
+        $this->getJson("{$url}/deployment")->assertOk()->assertJsonPath('data.isCancelable', true);
+
+        ($this->step)('fetch-image')->markCompleted();
+        expect(goesOn(new StopVmJob(($this->step)('stop-vm'))))->toBeTrue();
+
+        $this->getJson("{$url}/deployment")->assertOk()->assertJsonPath('data.isCancelable', false);
+        $this->deleteJson("{$url}/settings/reinstall")
+            ->assertConflict()
+            ->assertJsonPath('code', 'rebuild_past_cancel');
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::INSTALLING);
+    });
+
+    it('leaves the next rebuild alone when a job of the canceled one fails late', function () {
+        $this->deleteJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")->assertNoContent();
+        rebuild($this->user, $this->server->uuid);
+
+        $this->deployment->fresh()->fail();
+
+        expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::INSTALLING);
+    });
+
+    it('is refused without a rebuild, and to someone who may not rebuild', function () {
+        $url = "/api/client/servers/{$this->server->uuid}/settings/reinstall";
+        $this->actingAs(subuser($this->server, [ServerPermission::POWER_START]))->deleteJson($url)->assertForbidden();
+
+        $this->deployment->fail();
+
+        $this->actingAs($this->user)->deleteJson($url)
+            ->assertConflict()
+            ->assertJsonPath('code', 'no_running_rebuild');
+    });
 });

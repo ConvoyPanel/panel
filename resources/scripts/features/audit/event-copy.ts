@@ -215,6 +215,9 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         detail: () => null,
     },
     'server.reinstalled': { sentence: msg`${actor} reinstalled the server` },
+    'server.reinstall-canceled': {
+        sentence: msg`${actor} canceled the rebuild of the server`,
+    },
     'server.installation.retried': {
         sentence: msg`${actor} retried the installation`,
         detail: () => null,

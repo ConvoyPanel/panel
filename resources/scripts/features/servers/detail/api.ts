@@ -428,6 +428,11 @@ export const reinstallServer = async (
     })
 }
 
+/** Only while its image downloads. The server keeps the system it has. */
+export const cancelReinstall = async (uuid: string): Promise<void> => {
+    await apiFetch(SettingsController.cancelReinstall(uuid))
+}
+
 export const renameServerSchema = z.object({
     name: z
         .string()

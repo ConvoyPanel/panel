@@ -97,7 +97,7 @@ support, because a screen that cannot read its own state is not a usable grant.
 | `settings.media` | `manageMedia` | `GET /settings/hardware/isos`, `POST /settings/hardware/isos/{iso}/mount`, `POST /settings/hardware/isos/{iso}/unmount` |
 | `settings.network` | `updateNetworkSettings` | `GET`/`PUT /settings/network` |
 | `settings.auth` | `updateAuthSettings` | `GET`/`PUT /settings/auth` |
-| `settings.reinstall` | `reinstall` | `GET /settings/image-groups`, `POST /settings/reinstall`, `POST /retry-installation` |
+| `settings.reinstall` | `reinstall` | `GET /settings/image-groups`, `GET`/`POST`/`DELETE /settings/reinstall`, `POST /retry-installation` |
 
 `GET /settings/hardware/storage` is reachable with either `settings.boot-order` or
 `settings.reinstall`; it is a plain device read that both screens open with, and the policy method

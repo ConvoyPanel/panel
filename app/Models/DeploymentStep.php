@@ -122,6 +122,20 @@ class DeploymentStep extends Model
         ]);
     }
 
+    /** Ended by whoever canceled the deployment, which nothing failed for. */
+    public function markCanceled(): void
+    {
+        if ($this->status->isTerminal()) {
+            return;
+        }
+
+        $this->update([
+            'status' => DeploymentStatus::FAILED,
+            'completed_at' => now(),
+            'error_code' => FailureCause::Canceled->value,
+        ]);
+    }
+
     /**
      * Start this step's asynchronous remote task exactly once, then remember its
      * UPID. A single job both starts the task and polls it to completion by

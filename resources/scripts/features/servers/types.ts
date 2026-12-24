@@ -60,7 +60,7 @@ export interface Deployment {
     shouldStartOnCompletion: boolean
     requestedAt: Date
     completedAt: Date | null
-    /** Whether an admin can still cancel it. Only a migration can be. */
+    /** Whether it can still be canceled: a migration, or a rebuild that downloads its image. */
     isCancelable: boolean
     /** It was canceled, and is being undone. */
     isCanceling: boolean

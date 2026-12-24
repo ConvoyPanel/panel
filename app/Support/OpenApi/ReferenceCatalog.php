@@ -26,6 +26,7 @@ final class ReferenceCatalog
         'POST /servers/{server}/settings/suspend' => ['Suspend a server', 'Stops the server and keeps its owner from starting or opening it.'],
         'POST /servers/{server}/settings/unsuspend' => ['Unsuspend a server'],
         'GET /servers/{server}/settings/reinstall' => ['See what a rebuild would erase', 'Every disk with its size. Nothing is changed.'],
+        'DELETE /servers/{server}/settings/reinstall' => ['Cancel a rebuild', 'Only while its image downloads. The server keeps the system it has.'],
         'POST /servers/{server}/settings/reinstall' => ['Rebuild a server', 'Erases every disk the server has, extra disks included, and installs the image you choose. The answer lists the disks. Follow it like a new server, with `GET /servers/{server}/deployment`.'],
         'POST /servers/{server}/settings/rename' => ['Change a server\'s name and hostname'],
         'GET /servers/{server}/settings/image-groups' => ['List the images a server can be rebuilt with'],

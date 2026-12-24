@@ -157,6 +157,11 @@ class Deployment extends Model
     /** Failed. Without a lifecycle, the server gets the one that follows from how far it got. */
     public function fail(?ServerLifecycle $lifecycle = null): void
     {
+        // A job of a canceled rebuild that was still running. Its server may be rebuilding again.
+        if ($this->isCancelRequested() && $this->status->isTerminal()) {
+            return;
+        }
+
         $this->end(DeploymentStatus::FAILED, $lifecycle ?? $this->lifecycleOnFailure());
     }
 
@@ -206,7 +211,7 @@ class Deployment extends Model
         });
     }
 
-    /** An admin canceled the migration, and its chain is to end. */
+    /** Somebody canceled the migration or the rebuild, and its chain is to end. */
     public function isCancelRequested(): bool
     {
         return (bool) ($this->context['cancel_requested'] ?? false);

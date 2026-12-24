@@ -36,6 +36,7 @@ use App\Services\ISOs\PendingMounts;
 use App\Services\Servers\AllocationService;
 use App\Services\Servers\CloudinitService;
 use App\Services\Servers\DisplayConsoleService;
+use App\Services\Servers\RebuildCancellationService;
 use App\Services\Servers\SerialConsoleService;
 use App\Services\Servers\ServerAuthService;
 use App\Services\Servers\ServerMediaService;
@@ -171,6 +172,20 @@ class SettingsController
         });
 
         return $preview->toResponse($request)->setStatusCode(202);
+    }
+
+    /** Only while the image downloads. After that the old system is gone. */
+    public function cancelReinstall(Server $server, RebuildCancellationService $cancellation)
+    {
+        $deployment = $cancellation->cancel($server);
+
+        Audit::record(
+            AuditEvent::SERVER_REINSTALL_CANCELED,
+            subject: $server,
+            properties: ['image' => $deployment->imageDefinition?->name],
+        );
+
+        return response()->noContent();
     }
 
     public function getStorage(Server $server)

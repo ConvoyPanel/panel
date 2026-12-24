@@ -1,6 +1,10 @@
-import { serverDeploymentQuery } from '@/features/servers/admin/api.ts'
+import {
+    serverDeploymentQuery,
+    serverQueries,
+} from '@/features/servers/admin/api.ts'
 import { useCancelMigration } from '@/features/servers/admin/migration.ts'
 import DeploymentStepRow from '@/features/servers/components/client/Status/DeploymentStepRow.tsx'
+import RebuildCancellation from '@/features/servers/components/client/Status/RebuildCancellation.tsx'
 import { type DeploymentStep, DeploymentType } from '@/features/servers/types'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
@@ -8,7 +12,7 @@ import { getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 
 import { pollUntilNotFound } from '@/lib/query-client.ts'
@@ -79,6 +83,7 @@ export const isDeploying = (lifecycle: ServerLifecycle) => lifecycle in running
 const DeploymentProgressCard = ({ server }: { server: Server }) => {
     const { t, i18n } = useLingui()
     const confirm = useConfirmationStore(store => store.confirm)
+    const queryClient = useQueryClient()
     const cancellation = useCancelMigration()
     const { data } = useQuery({
         ...serverDeploymentQuery(server.uuid, server.lifecycle),
@@ -98,6 +103,9 @@ const DeploymentProgressCard = ({ server }: { server: Server }) => {
         : ''
 
     const wait = steps.find(step => step.wait)?.wait
+    const isMigrationCancelable =
+        deployment?.type === DeploymentType.Migrate &&
+        (deployment.isCancelable || deployment.isCanceling)
 
     const handleCancel = async () => {
         const ok = await confirm({
@@ -150,13 +158,22 @@ const DeploymentProgressCard = ({ server }: { server: Server }) => {
                 ) : (
                     <Skeleton className={'h-5 w-48'} />
                 )}
+                <RebuildCancellation
+                    server={server}
+                    deployment={deployment}
+                    onSettled={() =>
+                        queryClient.invalidateQueries({
+                            queryKey: serverQueries.all(),
+                        })
+                    }
+                />
             </CardContent>
-            {(deployment?.isCancelable || deployment?.isCanceling) && (
+            {isMigrationCancelable && (
                 <CardFooter>
                     <Button
                         variant={'outline'}
                         loading={
-                            cancellation.isPending || deployment.isCanceling
+                            cancellation.isPending || deployment?.isCanceling
                         }
                         onClick={handleCancel}
                     >

@@ -339,6 +339,7 @@ Route::prefix('/servers')->group(function () {
             Route::post('/retry-installation', [Admin\Servers\DeploymentController::class, 'retryInstallation']);
             Route::get('/settings/reinstall', [Admin\Servers\SettingsController::class, 'previewReinstall']);
             Route::post('/settings/reinstall', [Admin\Servers\SettingsController::class, 'reinstall']);
+            Route::delete('/settings/reinstall', [Admin\Servers\SettingsController::class, 'cancelReinstall']);
 
             Route::middleware(RequireReadyServer::class)->group(function () {
                 Route::post('/create-console-session', [Admin\Servers\ConsoleController::class, 'createConsoleSession']);

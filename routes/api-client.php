@@ -296,6 +296,10 @@ Route::prefix('/servers/{server}')->middleware(
             '/reinstall',
             [Client\Servers\SettingsController::class, 'reinstall'],
         )->name('servers.show.reinstall');
+        Route::delete(
+            '/reinstall',
+            [Client\Servers\SettingsController::class, 'cancelReinstall'],
+        )->name('servers.show.reinstall-cancel')->middleware('can:reinstall,server');
 
         // Devices plus the boot ordering over them, from one config read.
         // Either permission opens it: the boot-order editor and the rebuild picker both start

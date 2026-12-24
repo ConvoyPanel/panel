@@ -564,6 +564,15 @@ describe('a finished image download whose file is missing', function () {
         ($this->run)();
     });
 
+    it('does not fail for a download that ended because the rebuild was canceled', function () {
+        fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'unexpected status']))]);
+        $this->step->deployment->forceFill(['context->cancel_requested' => true])->save();
+        $this->queueJob->shouldNotReceive('fail');
+        $this->queueJob->shouldNotReceive('release');
+
+        ($this->run)();
+    });
+
     it('gives a download that succeeded a moment for the image\'s other disk, then fails', function () {
         fakeProxmox();
         $this->queueJob->shouldReceive('release')->once();

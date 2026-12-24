@@ -9,6 +9,7 @@ use App\Models\Deployment;
 use App\Models\SystemActor;
 use App\Models\User;
 use App\Services\Servers\MigrationCancellationService;
+use App\Services\Servers\RebuildCancellationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\LoadRelation;
@@ -31,7 +32,10 @@ class DeploymentData extends Data
         public bool $shouldStartOnCompletion,
         public CarbonImmutable $requestedAt,
         public ?CarbonImmutable $completedAt,
-        /** Whether an admin can still cancel it. Only a migration can be, until it deletes the old VM. */
+        /**
+         * Whether it can still be canceled: a migration until it deletes the old VM, a rebuild while
+         * it downloads its image.
+         */
         public bool $isCancelable,
         /** It was canceled, and is being undone. */
         public bool $isCanceling,
@@ -58,7 +62,9 @@ class DeploymentData extends Data
             completedAt: $deployment->completed_at
                 ? CarbonImmutable::parse($deployment->completed_at)
                 : null,
-            isCancelable: ! $deployment->isCancelRequested() && app(MigrationCancellationService::class)->isCancelable($deployment),
+            isCancelable: ! $deployment->isCancelRequested()
+                && (app(MigrationCancellationService::class)->isCancelable($deployment)
+                    || app(RebuildCancellationService::class)->isCancelable($deployment)),
             isCanceling: $deployment->isCancelRequested() && ! $deployment->status->isTerminal(),
             image: Lazy::whenLoaded(
                 'imageDefinition',

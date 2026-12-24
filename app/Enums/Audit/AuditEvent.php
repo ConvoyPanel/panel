@@ -70,6 +70,7 @@ enum AuditEvent: string
     // start it again. Properties carry the cause, a MissedStartCause. Actor is the SystemActor.
     case SERVER_START_MISSED = 'server.power.start-missed';
     case SERVER_REINSTALLED = 'server.reinstalled';
+    case SERVER_REINSTALL_CANCELED = 'server.reinstall-canceled';
     case SERVER_INSTALLATION_RETRIED = 'server.installation.retried';
     case SERVER_RENAMED = 'server.renamed';
     case SERVER_CONSOLE_SESSION_CREATED = 'server.console.session-created';

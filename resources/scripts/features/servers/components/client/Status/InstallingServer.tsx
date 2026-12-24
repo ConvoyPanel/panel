@@ -43,6 +43,7 @@ import DeploymentStepRow, {
     stepIsBytes,
     stepLabel,
 } from './DeploymentStepRow.tsx'
+import RebuildCancellation from './RebuildCancellation.tsx'
 import RetryInstallation from './RetryInstallation.tsx'
 import StepFailure from './StepFailure.tsx'
 
@@ -408,6 +409,13 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                     )}
                                 </div>
                             </div>
+
+                            {server && (
+                                <RebuildCancellation
+                                    server={server}
+                                    deployment={deployment}
+                                />
+                            )}
 
                             <details
                                 className={'group/steps border-t pt-3'}
