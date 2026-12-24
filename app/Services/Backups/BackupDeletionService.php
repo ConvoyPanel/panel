@@ -28,10 +28,7 @@ class BackupDeletionService
             throw new BackupLockedException;
         }
 
-        // One that failed before Proxmox wrote anything has no archive.
-        $location = $backup->file_name === null && $backup->error_code !== null
-            ? null
-            : $this->archives->locateToDelete($backup);
+        $location = $backup->mayHaveArchive() ? $this->archives->locateToDelete($backup) : null;
 
         $upid = $location === null ? null : $this->archives->delete($backup, $location);
 

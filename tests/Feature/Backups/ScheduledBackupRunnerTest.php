@@ -467,6 +467,37 @@ describe('retention', function () {
             ->toBe(collect([$locked->id, $middle->id, $newest->id, $manual->id])->sort()->values()->all());
     });
 
+    it('deletes the archive of a failed backup along with its record', function (bool $isRefused) {
+        Http::swap(new Factory);
+        fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => $isRefused ? 'cannot remove protected snapshot' : 'OK']))]);
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 2]);
+        // From before a backup that took too long was put right once it succeeded.
+        $late = scheduledBackup($schedule, '2026-12-05', ['error_code' => BackupErrorCode::TIMEOUT]);
+        $failed = scheduledBackup($schedule, '2026-12-04', ['error_code' => BackupErrorCode::OTHER, 'file_name' => null]);
+
+        app(BackupRetentionService::class)->prune(scheduledBackup($schedule, '2026-12-06'));
+
+        expect(deletionsSent())->toBe(1)
+            ->and($late->fresh() === null)->toBe(! $isRefused)
+            ->and($failed->fresh())->toBeNull();
+    })->with(['deleted' => false, 'refused' => true]);
+
+    it('looks for the archive of a backup that nobody saw end', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 2]);
+        $archive = ['volid' => $this->server->storage->name.':backup/vzdump-qemu-100-2026_12_05-03_00_05.vma.zst', 'format' => 'vma.zst', 'size' => 1024, 'ctime' => CarbonImmutable::parse('2026-12-05 03:00:05')->timestamp, 'vmid' => $this->server->vmid];
+        Http::swap(new Factory);
+        fakeProxmox([
+            '*/content?*' => Http::response(['data' => [$archive]]),
+            '*/vzdump/extractconfig*' => Http::response(['data' => "smbios1: uuid={$this->server->smbios_uuid}\nscsi0: local:vm-100-disk-0,size=10G\n"]),
+        ]);
+        $lost = scheduledBackup($schedule, '2026-12-05', ['error_code' => BackupErrorCode::TIMEOUT, 'file_name' => null]);
+        $lost->forceFill(['task_upid' => 'UPID:node:backup', 'created_at' => '2026-12-05 03:00:00'])->save();
+
+        app(BackupRetentionService::class)->prune(scheduledBackup($schedule, '2026-12-06'));
+
+        expect(deletionsSent())->toBe(1)->and($lost->fresh())->toBeNull();
+    });
+
     it('uses the client keep count on a changed policy', function () {
         $policy = BackupPolicy::factory()->create(['keep' => 5, 'clients_can_change' => true]);
         BackupPolicyOverride::create([

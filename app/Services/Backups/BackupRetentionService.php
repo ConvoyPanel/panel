@@ -14,8 +14,8 @@ use Throwable;
  * Runs after one of its backups succeeds, never before: until the new one
  * exists, the oldest is still the newest good copy of something. Locked backups
  * are the client saying "not this one", so they are neither deleted nor counted.
- * Failed runs older than the newest success are dropped too; a later success
- * answers them, and a failed row holds no archive.
+ * Failed runs older than the newest success are dropped too, since a later
+ * success answers them. Most have no archive, and one that has takes it along.
  */
 class BackupRetentionService
 {
@@ -37,7 +37,13 @@ class BackupRetentionService
             ->latest('id')
             ->get();
 
-        foreach ($successful->slice($source->keep) as $surplus) {
+        $newest = $successful->first();
+        $failed = $newest === null ? collect() : $source->backupsOn($server)
+            ->failed()
+            ->where('completed_at', '<', $newest->completed_at)
+            ->get();
+
+        foreach ([...$successful->slice($source->keep), ...$failed] as $surplus) {
             try {
                 $this->deletionService->handle($surplus);
             } catch (Throwable $exception) {
@@ -48,14 +54,6 @@ class BackupRetentionService
                     'error' => $exception->getMessage(),
                 ]);
             }
-        }
-
-        $newest = $successful->first();
-        if ($newest !== null) {
-            $source->backupsOn($server)
-                ->failed()
-                ->where('completed_at', '<', $newest->completed_at)
-                ->delete();
         }
     }
 

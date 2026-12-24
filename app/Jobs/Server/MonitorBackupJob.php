@@ -116,6 +116,9 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
             'size' => $archive->size,
             'added_size' => $archive->isDeduplicated() ? AddedSize::fromLog($logs, $archive->size) : null,
             'completed_at' => Carbon::now(),
+            // One that took so long that it was taken for lost is as good as any.
+            'error_code' => null,
+            'error_message' => null,
         ]);
 
         // The hourly check tries both of these again.
