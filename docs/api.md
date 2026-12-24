@@ -313,6 +313,7 @@ The server's own `lifecycle` says whether it can be used:
 
 After a failed installation, `POST /servers/{server}/retry-installation` lets the owner choose an image again. It doesn't
 install anything itself, because the panel doesn't keep the password: the server goes back to `deferred_os_selection`.
+For a server whose installation didn't fail it answers 409 with `no_failed_installation`.
 
 A suspended server keeps its `lifecycle` and has `suspended_at` set.
 
