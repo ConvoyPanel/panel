@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Images;
 
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Models\ImageUpload;
 use App\Models\SystemActor;
@@ -10,8 +11,6 @@ use App\Models\User;
 use App\Services\Images\ChunkedUploadService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Takes a disk image an operator has no other way to host, a chunk at a time.
@@ -84,7 +83,7 @@ class ImageUploadController
         $offset = $request->header('Upload-Offset');
 
         if (! is_numeric($offset)) {
-            throw new ConflictHttpException(__('Send `Upload-Offset` with the byte this chunk starts at.'));
+            throw RefusedException::conflict('upload_offset_missing', __('Send `Upload-Offset` with the byte this chunk starts at.'));
         }
 
         $length = $request->header('Content-Length');
@@ -138,7 +137,7 @@ class ImageUploadController
     private function authorizeUpload(Request $request, ImageUpload $upload): void
     {
         if (filled($upload->user_id) && $upload->user_id !== $request->user()?->id) {
-            throw new AccessDeniedHttpException(__('This upload belongs to someone else.'));
+            throw RefusedException::forbidden('upload_not_yours', __('This upload belongs to someone else.'));
         }
     }
 

@@ -8,6 +8,7 @@ use App\Auth\AccountSuspension;
 use App\Auth\SecondFactorChallenge;
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Http\Auth\InvalidPasskeyException;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Auth\AcceptInviteRequest;
 use App\Models\UserInvite;
@@ -17,8 +18,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Fortify;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class InviteController
 {
@@ -204,7 +203,8 @@ class InviteController
         AccountSuspension::ensure($invite->user, 'password');
 
         if ($invite->user->hasEnabledSecondFactor()) {
-            throw new AccessDeniedHttpException(
+            throw RefusedException::forbidden(
+                'second_factor_already_set',
                 __('This account already has two-factor authentication. Set a password instead.'),
             );
         }
@@ -230,7 +230,7 @@ class InviteController
         if ($invite === null) {
             // Unknown, spent and expired are one answer. Telling them apart would confirm that a
             // guessed token once meant something.
-            throw new NotFoundHttpException(__('This invitation is no longer valid.'));
+            throw RefusedException::notFound('invite_invalid', __('This invitation is no longer valid.'));
         }
 
         return $invite;

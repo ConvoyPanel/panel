@@ -6,6 +6,7 @@ use App\Data\Anchor\AnchorEnrollmentKeyData;
 use App\Data\PaginationMeta;
 use App\Enums\Anchor\EnrollmentKeyStatus;
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\StoreAnchorEnrollmentKeyRequest;
 use App\Http\Requests\Admin\UpdateAnchorEnrollmentKeyRequest;
@@ -15,7 +16,6 @@ use App\Support\PerPage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class AnchorEnrollmentKeyController
 {
@@ -83,7 +83,7 @@ class AnchorEnrollmentKeyController
     public function update(UpdateAnchorEnrollmentKeyRequest $request, AnchorEnrollmentKey $enrollmentKey)
     {
         if ($enrollmentKey->status() !== EnrollmentKeyStatus::ACTIVE) {
-            throw new BadRequestHttpException(__('This enrollment key has been used up, revoked or has expired.'));
+            throw RefusedException::badRequest('enrollment_key_inactive', __('This enrollment key has been used up, revoked or has expired.'));
         }
 
         $enrollmentKey->update(['tags' => $request->tags()]);
@@ -129,7 +129,7 @@ class AnchorEnrollmentKeyController
     public function destroy(AnchorEnrollmentKey $enrollmentKey)
     {
         if ($enrollmentKey->status() === EnrollmentKeyStatus::ACTIVE) {
-            throw new BadRequestHttpException(__('Revoke this enrollment key before deleting it.'));
+            throw RefusedException::badRequest('enrollment_key_active', __('Revoke this enrollment key before deleting it.'));
         }
 
         $properties = ['name' => $enrollmentKey->name, 'uses' => $enrollmentKey->uses];

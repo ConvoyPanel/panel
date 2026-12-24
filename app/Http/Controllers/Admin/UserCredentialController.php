@@ -9,6 +9,7 @@ use App\Data\User\PasskeyData;
 use App\Data\User\SessionRecordData;
 use App\Data\User\SSHKeyData;
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Middleware\RequireIdentityConfirmation;
 use App\Listeners\AuditAuthenticationSubscriber;
@@ -22,7 +23,6 @@ use App\Policies\UserPolicy;
 use App\Services\Auth\SessionRevocationService;
 use Illuminate\Http\Request;
 use Spatie\LaravelData\DataCollection;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -248,7 +248,8 @@ class UserCredentialController
     private function denySelf(Request $request, User $user): void
     {
         if ($user->is($request->user())) {
-            throw new BadRequestHttpException(
+            throw RefusedException::badRequest(
+                'own_credentials',
                 __('Manage your own credentials from your account security page.'),
             );
         }

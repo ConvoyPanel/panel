@@ -3,6 +3,7 @@
 namespace App\Services\Anchor;
 
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
@@ -10,7 +11,6 @@ use App\Models\Node;
 use App\Services\Proxmox\Node\ProxmoxCertificateClient;
 use GuzzleHttp\Exception\TransferException;
 use Illuminate\Http\Client\ConnectionException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Keeps the cluster CA the panel holds for a node current.
@@ -108,7 +108,7 @@ class ClusterCaService
     public function approve(Node $node): void
     {
         if ($node->pending_tls_ca === null) {
-            throw new ConflictHttpException(__('This node has no new certificate authority waiting.'));
+            throw RefusedException::conflict('no_certificate_waiting', __('This node has no new certificate authority waiting.'));
         }
 
         $properties = [

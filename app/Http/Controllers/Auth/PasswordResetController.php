@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Exceptions\Http\RefusedException;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Requests\Auth\SendPasswordResetLinkRequest;
 use App\Notifications\PasswordChanged;
@@ -34,7 +35,7 @@ class PasswordResetController
         $this->ensureAvailable();
 
         if (! $this->resets->isValid((string) $request->query('email', ''), $token)) {
-            throw new NotFoundHttpException(__('This reset link is no longer valid.'));
+            throw RefusedException::notFound('reset_link_invalid', __('This reset link is no longer valid.'));
         }
 
         return response()->noContent();
@@ -53,7 +54,7 @@ class PasswordResetController
 
         // Unknown address, wrong token and expired token are one answer, as with an invite.
         if ($user === null) {
-            throw new NotFoundHttpException(__('This reset link is no longer valid.'));
+            throw RefusedException::notFound('reset_link_invalid', __('This reset link is no longer valid.'));
         }
 
         // The same tripwire as a change made from the account screen. If the reset was not

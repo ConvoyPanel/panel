@@ -2,12 +2,15 @@
 
 namespace App\Exceptions\Http\Server;
 
+use App\Exceptions\HasErrorCode;
 use App\Models\Server;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
 
-class ServerUnavailableException extends ConflictHttpException
+class ServerUnavailableException extends ConflictHttpException implements HasErrorCode
 {
+    private string $errorCode = 'server_busy';
+
     /**
      * Thrown when a server cannot serve the request right now.
      *
@@ -18,13 +21,19 @@ class ServerUnavailableException extends ConflictHttpException
      */
     public function __construct(Server $server, ?Throwable $previous = null)
     {
-        $message = __('This server is currently unavailable, please try again later.');
+        $message = __('This server is busy with something else. Try again when that has finished.');
         if ($server->isSuspended()) {
-            $message = __('This server is currently suspended and the functionality requested is unavailable.');
+            $message = __('This server is suspended.');
+            $this->errorCode = 'server_suspended';
         } elseif (! $server->isInstalled()) {
-            $message = __('This server has not yet completed its installation process, please try again later.');
+            $message = __("This server isn't installed yet. Try again when that has finished.");
         }
 
         parent::__construct($message, $previous);
+    }
+
+    public function errorCode(): string
+    {
+        return $this->errorCode;
     }
 }

@@ -4,12 +4,12 @@ namespace App\Http\Requests\Admin;
 
 use App\Auth\IdentityConfirmation;
 use App\Enums\Admin\AdminPermission;
+use App\Exceptions\Http\RefusedException;
 use App\Http\Requests\BaseApiRequest;
 use App\Models\AdminRole;
 use App\Policies\UserPolicy;
 use App\Rules\NoBidiControls;
 use Illuminate\Validation\Validator;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class AdminRoleFormRequest extends BaseApiRequest
 {
@@ -35,7 +35,8 @@ class AdminRoleFormRequest extends BaseApiRequest
         // gets the same identity gate as assigning a role. Removing one, renaming, or editing a
         // role nobody holds yet stays ungated: the assignment is where that role gets gated.
         if ($this->widensHeldRole() && ! IdentityConfirmation::satisfiedBy($this)) {
-            throw new AccessDeniedHttpException(
+            throw RefusedException::forbidden(
+                'identity_confirmation_required',
                 __('Your identity must be confirmed to add permissions to a role in use.'),
             );
         }

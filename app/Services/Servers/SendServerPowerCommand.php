@@ -5,6 +5,7 @@ namespace App\Services\Servers;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Http\Server\PowerActionRefusedException;
 use App\Exceptions\Http\Server\ServerSuspendedException;
@@ -15,7 +16,6 @@ use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
 use Illuminate\Http\Client\ConnectionException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
 
 /**
@@ -66,12 +66,13 @@ class SendServerPowerCommand
         // the backup's network.
         if ($server->lifecycle === ServerLifecycle::RESTORING_BACKUP
             && in_array($command, self::STARTING_COMMANDS, true)) {
-            throw new ConflictHttpException(__('This server is being restored from a backup. You can start it once that finishes.'));
+            throw RefusedException::conflict('server_restoring', __('This server is being restored from a backup. You can start it once that finishes.'));
         }
 
         if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE
             && in_array($command, self::STARTING_COMMANDS, true)) {
-            throw new ConflictHttpException(
+            throw RefusedException::conflict(
+                'restore_incomplete',
                 __("This server's network and firewall settings couldn't be applied after its last restore, so it can't be started. An administrator can apply them again."),
             );
         }

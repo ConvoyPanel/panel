@@ -6,6 +6,7 @@ use App\Actions\Auth\GeneratePasskeyRegisterOptionsAction;
 use App\Actions\Auth\StorePasskeyAction;
 use App\Data\User\PasskeyData;
 use App\Enums\Audit\AuditEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Facades\Audit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\Passkeys\RenamePasskeyRequest;
@@ -14,7 +15,6 @@ use Illuminate\Http\Request;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Fortify;
 use Spatie\LaravelData\DataCollection;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class PasskeyController extends Controller
 {
@@ -43,7 +43,7 @@ class PasskeyController extends Controller
         $options = $request->session()->pull('passkeys.registration-options');
 
         if (! is_string($options)) {
-            throw new BadRequestHttpException(__('This passkey request expired. Start adding the passkey again.'));
+            throw RefusedException::badRequest('passkey_request_expired', __('This passkey request expired. Start adding the passkey again.'));
         }
 
         $recoveryCodesCreated = empty($request->user()->two_factor_recovery_codes);

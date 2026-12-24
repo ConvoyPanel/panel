@@ -8,6 +8,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\ServerUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
@@ -37,8 +38,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class ServerController
 {
@@ -151,8 +150,9 @@ class ServerController
                 try {
                     $this->cloudinitService->setHostname($server, $request->hostname);
                 } catch (RequestException) {
-                    throw new ServiceUnavailableHttpException(
-                        message: __('Server :uuid failed to sync hostname.', ['uuid' => $server->uuid]),
+                    throw RefusedException::unavailable(
+                        'hostname_not_saved',
+                        __("The hostname couldn't be saved on the server's node. Nothing was changed. Try again."),
                     );
                 }
             }
@@ -302,7 +302,7 @@ class ServerController
     private function refuseWhileMigrating(Server $server, string $message): void
     {
         if ($server->lifecycle === ServerLifecycle::MIGRATING) {
-            throw new ConflictHttpException($message);
+            throw RefusedException::conflict('server_migrating', $message);
         }
     }
 }
