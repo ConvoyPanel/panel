@@ -60,6 +60,15 @@ export const patchServer = async (
     await page.route(/\/api\/client\/servers\/[\w-]+$/, async route => {
         const response = await route.fetch()
         const { data } = await response.json()
-        await route.fulfill({ json: { data: { ...data, ...patch() } } })
+        const { limits, ...rest } = patch()
+        await route.fulfill({
+            json: {
+                data: {
+                    ...data,
+                    ...rest,
+                    limits: { ...data.limits, ...(limits as object) },
+                },
+            },
+        })
     })
 }

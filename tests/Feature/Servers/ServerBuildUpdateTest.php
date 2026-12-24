@@ -13,15 +13,7 @@ beforeEach(function () {
     [, $this->node, $this->server] = createServerModel();
 
     $this->save = fn (array $changes) => $this->actingAs(admin())
-        ->patchJson("/api/admin/servers/{$this->server->uuid}/settings/build", [
-            'cpu' => $this->server->cpu,
-            'memory' => $this->server->memory,
-            'disk' => $this->server->disk,
-            'backup_count_limit' => $this->server->backup_count_limit,
-            'backup_size_limit' => $this->server->backup_size_limit,
-            'bandwidth_limit' => $this->server->bandwidth_limit,
-            ...$changes,
-        ]);
+        ->patchJson("/api/admin/servers/{$this->server->uuid}/settings/build", buildBody($this->server, $changes));
 });
 
 /** Proxmox reading the guest's config as usual and refusing every change to it. */
@@ -39,7 +31,7 @@ function refusingProxmox(string $message): void
 it('saves nothing when Proxmox refuses the change, and says why', function (string $refusal, string $message) {
     refusingProxmox($refusal);
 
-    ($this->save)(['cpu' => $this->server->cpu + 1])
+    ($this->save)(['limits.cpu' => $this->server->cpu + 1])
         ->assertServiceUnavailable()
         ->assertJsonPath('code', 'server_build_not_saved')
         ->assertJsonPath('message', $message);
@@ -59,7 +51,7 @@ it('saves nothing when Proxmox refuses the change, and says why', function (stri
 it('saves a limit only the panel reads without asking the node', function () {
     fakeProxmox();
 
-    ($this->save)(['bandwidth_limit' => 5 * 1024 ** 4])->assertOk();
+    ($this->save)(['limits.bandwidth' => 5 * 1024 ** 4])->assertOk();
 
     Http::assertNothingSent();
     expect($this->server->fresh()->bandwidth_limit)->toBe(5 * 1024 ** 4);
@@ -68,7 +60,7 @@ it('saves a limit only the panel reads without asking the node', function () {
 it('saves the limits of a server with no guest without asking the node', function () {
     $this->server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
 
-    ($this->save)(['cpu' => $this->server->cpu + 1])->assertOk();
+    ($this->save)(['limits.cpu' => $this->server->cpu + 1])->assertOk();
 
     Http::assertNothingSent();
     expect($this->server->fresh()->cpu)->toBe($this->server->cpu + 1);
@@ -78,23 +70,23 @@ it('takes no more vCPUs than the node has threads', function () {
     fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []])]);
     $this->node->update(['cpu_count' => 4, 'cpu_overallocate' => null, 'display_name' => 'us-west']);
 
-    ($this->save)(['cpu' => 5])->assertJsonValidationErrors([
-        'cpu' => 'us-west has 4 CPU threads, so a server there can have at most 4 vCPUs.',
+    ($this->save)(['limits.cpu' => 5])->assertJsonValidationErrors([
+        'limits.cpu' => 'us-west has 4 CPU threads, so a server there can have at most 4 vCPUs.',
     ]);
 
     // One that already has more can still change, and shrink.
     $this->server->update(['cpu' => 8]);
-    ($this->save)(['cpu' => 8, 'bandwidth_limit' => 5])->assertOk();
-    ($this->save)(['cpu' => 6])->assertOk();
+    ($this->save)(['limits.cpu' => 8, 'limits.bandwidth' => 5])->assertOk();
+    ($this->save)(['limits.cpu' => 6])->assertOk();
 });
 
 it('gives a server at least 128 MiB of memory', function () {
     fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []])]);
 
-    ($this->save)(['memory' => 127 * 1024 ** 2])->assertJsonValidationErrors([
-        'memory' => 'A server needs at least 128 MiB of memory.',
+    ($this->save)(['limits.memory' => 127 * 1024 ** 2])->assertJsonValidationErrors([
+        'limits.memory' => 'A server needs at least 128 MiB of memory.',
     ]);
-    ($this->save)(['memory' => 128 * 1024 ** 2])->assertOk();
+    ($this->save)(['limits.memory' => 128 * 1024 ** 2])->assertOk();
 });
 
 it('applies a new speed limit or quota right away', function (array $changes, bool $isApplied) {
@@ -104,9 +96,9 @@ it('applies a new speed limit or quota right away', function (array $changes, bo
 
     $isApplied ? Queue::assertPushed(SyncServerRateLimitJob::class) : Queue::assertNotPushed(SyncServerRateLimitJob::class);
 })->with([
-    'speed limit' => [['speed_limit' => 5_000_000], true],
-    'quota' => [['bandwidth_limit' => 5 * 1024 ** 4], true],
-    'backups' => [['backup_count_limit' => 9], false],
+    'speed limit' => [['limits.speed_limit' => 5_000_000], true],
+    'quota' => [['limits.bandwidth' => 5 * 1024 ** 4], true],
+    'backups' => [['limits.backups.count' => 9], false],
 ]);
 
 it('checks the node\'s memory only when a server is given more', function () {
@@ -116,11 +108,11 @@ it('checks the node\'s memory only when a server is given more', function () {
     $this->server->update(['memory' => 4 * 1024 ** 3]);
     Server::factory()->create(['node_id' => $this->node->id, 'memory' => 4 * 1024 ** 3]);
 
-    ($this->save)(['cpu' => $this->server->cpu + 1])->assertOk();
-    ($this->save)(['memory' => 2 * 1024 ** 3])->assertOk();
+    ($this->save)(['limits.cpu' => $this->server->cpu + 1])->assertOk();
+    ($this->save)(['limits.memory' => 2 * 1024 ** 3])->assertOk();
     $this->server->refresh();
-    ($this->save)(['memory' => 3 * 1024 ** 3])
-        ->assertJsonValidationErrors(['memory' => 'The node has handed out all the memory its overallocation allows.']);
+    ($this->save)(['limits.memory' => 3 * 1024 ** 3])
+        ->assertJsonValidationErrors(['limits.memory' => 'The node has handed out all the memory its overallocation allows.']);
 });
 
 it('grows a disk to a whole number of GiB', function () {
@@ -129,6 +121,6 @@ it('grows a disk to a whole number of GiB', function () {
     $this->server->update(['disk' => $imported]);
     fakeProxmox();
 
-    ($this->save)(['disk' => $imported])->assertOk();
-    ($this->save)(['disk' => $imported + 1024 ** 2])->assertUnprocessable()->assertJsonValidationErrors('disk');
+    ($this->save)(['limits.disk' => $imported])->assertOk();
+    ($this->save)(['limits.disk' => $imported + 1024 ** 2])->assertUnprocessable()->assertJsonValidationErrors('limits.disk');
 });

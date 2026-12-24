@@ -58,17 +58,15 @@ it('refuses a wrong type in a server preset', function (string $field) {
     expect(ServerPreset::query()->count())->toBe(0);
 })->with([
     'settings.node_id', 'settings.storage_id', 'settings.image_uuid', 'settings.image_group_uuid',
-    'settings.network_interface_id', 'settings.disks.0.storage_id',
+    'settings.limits', 'settings.limits.cpu', 'settings.limits.memory', 'settings.limits.speed_limit',
+    'settings.limits.network_interface_id', 'settings.limits.disks.0.storage_id', 'settings.limits.disks.0.size',
 ]);
 
 it('refuses a wrong type when changing a server', function () {
-    $build = [
-        'cpu' => $this->server->cpu, 'memory' => $this->server->memory, 'disk' => $this->server->disk,
-        'bandwidth_limit' => -1, 'backup_count_limit' => -1, 'backup_size_limit' => -1,
-    ];
+    $build = buildBody($this->server);
     $this->withToken($this->token);
 
-    foreach (['cpu', 'memory', 'disk', 'network_interface_id', 'address_ids.0'] as $field) {
+    foreach (['limits.cpu', 'limits.memory', 'limits.disk', 'limits.network_interface_id', 'limits.addresses.0', 'server_preset_uuid'] as $field) {
         foreach (wrongTypes() as $value) {
             $body = $build;
             Arr::set($body, $field, $value);
@@ -77,8 +75,15 @@ it('refuses a wrong type when changing a server', function () {
         }
     }
 
-    $this->patchJson("/api/application/servers/{$this->server->id}/settings/build", [...$build, 'cpu' => 2 ** 40])
-        ->assertJsonValidationErrorFor('cpu');
+    foreach (['limits', 'limits.backups'] as $field) {
+        foreach (wrongTypes() as $value) {
+            $this->patchJson("/api/application/servers/{$this->server->id}/settings/build", buildBody($this->server, [$field => $value]))
+                ->assertUnprocessable();
+        }
+    }
+
+    $this->patchJson("/api/application/servers/{$this->server->id}/settings/build", buildBody($this->server, ['limits.cpu' => 2 ** 40]))
+        ->assertJsonValidationErrorFor('limits.cpu');
 
     foreach (wrongTypes() as $value) {
         $this->patchJson("/api/application/servers/{$this->server->id}", ['user_id' => $value])

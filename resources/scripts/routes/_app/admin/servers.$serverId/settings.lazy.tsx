@@ -147,26 +147,24 @@ const ServerBuildSettings = () => {
             toast.add({ title: t`Server limits updated`, type: 'success' })
         } catch (error) {
             const mapping = {
-                'backup_count_limit': 'backupCountLimit',
-                'backup_size_limit': 'backupSizeLimit',
-                'bandwidth_limit': 'bandwidthLimit',
+                'limits.cpu': 'cpu',
+                'limits.memory': 'memory',
+                'limits.disk': 'disk',
+                'limits.backups.count': 'backupCountLimit',
+                'limits.backups.size': 'backupSizeLimit',
+                'limits.bandwidth': 'bandwidthLimit',
                 'bandwidth_usage': 'bandwidthUsage',
                 'bandwidth_reset_day': 'bandwidthResetDay',
-                'speed_limit': 'speedLimit',
-                'network_interface_id': 'networkInterfaceId',
-                'vlan_tag': 'vlanTag',
+                'limits.speed_limit': 'speedLimit',
+                'limits.network_interface_id': 'networkInterfaceId',
+                'limits.vlan_tag': 'vlanTag',
                 'overage_penalty': 'overagePenaltyMode',
                 'overage_penalty.action': 'overagePenaltyAction',
                 'overage_penalty.rate': 'overagePenaltyRate',
             }
             if (
                 !handleFormErrors(error, form.setError, mapping) ||
-                hasFieldErrorsOutside(error, [
-                    'cpu',
-                    'memory',
-                    'disk',
-                    ...Object.keys(mapping),
-                ])
+                hasFieldErrorsOutside(error, Object.keys(mapping))
             ) {
                 toast.add({
                     title: getApiErrorMessage(

@@ -1,3 +1,4 @@
+import { BYTES_PER_MB } from '@/features/bandwidth/overage-penalty'
 import type { PresetEditorValues } from '@/features/servers/presets/api.ts'
 import type { ServerPreset, ServerPresetSettings } from '@/types/server-preset'
 import { plural, t } from '@lingui/core/macro'
@@ -8,9 +9,9 @@ import type { UseFormSetValue } from 'react-hook-form'
  * because that is what the pickers bind to; `imageGroupId` exists only to
  * filter the image list and is not part of the create payload.
  *
- * The form holds memory, disk, bandwidth and backup storage in GiB; a preset
- * stores them in MiB (ServerPresetSettingsData), so both directions convert.
- * -1 (no limit) passes through either way.
+ * The form holds sizes in GiB and the speed in MB/s; a preset has bytes, so
+ * both directions convert. -1 is no limit in the form, and in a preset for all
+ * but the speed.
  */
 /**
  * Where a preset puts a server: on any node, on a node carrying every one of
@@ -56,16 +57,38 @@ const numberOrNull = (value: unknown): number | null => {
     return Number.isFinite(parsed) ? parsed : null
 }
 
-/** The form's GiB as the preset's MiB. */
-const mibOrNull = (gib: unknown): number | null => {
+const MIB = 1024 ** 2
+const GIB = 1024 ** 3
+
+/** The form's GiB as the preset's bytes, in whole MiB. */
+const bytesOrNull = (gib: unknown): number | null => {
     const value = numberOrNull(gib)
 
-    return value == null || value === -1 ? value : Math.round(value * 1024)
+    return value == null || value === -1
+        ? value
+        : Math.round(value * 1024) * MIB
 }
 
-/** The preset's MiB as the form's GiB, to the nearest MiB. */
-const toGib = (mib: number | null): number | null =>
-    mib == null || mib === -1 ? mib : Math.round((mib / 1024) * 1000) / 1000
+/** The preset's bytes as the form's GiB. */
+const toGib = (bytes: number | null | undefined): number | null =>
+    bytes == null || bytes === -1
+        ? (bytes ?? null)
+        : Math.round((bytes / GIB) * 1000) / 1000
+
+/** The form's MB/s as the preset's bytes a second, null for no limit. */
+const speedFromForm = (speed: unknown): number | null | undefined => {
+    const value = numberOrNull(speed)
+    if (value == null) return undefined
+
+    return value === -1 ? null : Math.round(value * BYTES_PER_MB)
+}
+
+/** And back. A preset without one leaves the field alone. */
+const speedToForm = (speed: number | null | undefined): number | null => {
+    if (speed === undefined) return null
+
+    return speed === null ? -1 : speed / BYTES_PER_MB
+}
 
 const stringOrNull = (value: unknown): string | null =>
     typeof value === 'string' && value !== '' ? value : null
@@ -91,7 +114,7 @@ const placementOf = (values: PresetFormValues): PresetPlacement => {
  */
 export const presetSettingsFromForm = (
     values: PresetFormValues
-): Partial<ServerPresetSettings> => {
+): ServerPresetSettings => {
     const placement = placementOf(values)
     const nodeId = placement === 'node' ? numberOrNull(values.nodeId) : null
     const nodeTags =
@@ -110,7 +133,7 @@ export const presetSettingsFromForm = (
             : (values.disks
                   ?.map(disk => ({
                       storageId: numberOrNull(disk.storageId),
-                      size: numberOrNull(disk.size),
+                      size: bytesOrNull(disk.size),
                   }))
                   .filter(
                       (disk): disk is { storageId: number; size: number } =>
@@ -122,19 +145,23 @@ export const presetSettingsFromForm = (
         nodeTags,
         tags: values.tags?.length ? values.tags : null,
         storageId: nodeId == null ? null : numberOrNull(values.storageId),
-        cpu: numberOrNull(values.cpu),
-        memory: mibOrNull(values.memory),
-        disk: mibOrNull(values.disk),
-        bandwidth: mibOrNull(values.bandwidth),
-        speedLimit: numberOrNull(values.speedLimit),
-        backupCount: numberOrNull(values.backupCount),
-        backupSize: mibOrNull(values.backupSize),
-        disks: disks && disks.length > 0 ? disks : null,
-        networkInterfaceId:
-            nodeId == null ? null : numberOrNull(values.networkInterfaceId),
-        vlanTag: nodeId == null ? null : numberOrNull(values.vlanTag),
-        addressesIpv4Count: numberOrNull(values.addressesIpv4Count),
-        addressesIpv6Count: numberOrNull(values.addressesIpv6Count),
+        limits: {
+            cpu: numberOrNull(values.cpu),
+            memory: bytesOrNull(values.memory),
+            disk: bytesOrNull(values.disk),
+            disks: disks && disks.length > 0 ? disks : null,
+            bandwidth: bytesOrNull(values.bandwidth),
+            speedLimit: speedFromForm(values.speedLimit),
+            backups: {
+                count: numberOrNull(values.backupCount),
+                size: bytesOrNull(values.backupSize),
+            },
+            networkInterfaceId:
+                nodeId == null ? null : numberOrNull(values.networkInterfaceId),
+            vlanTag: nodeId == null ? null : numberOrNull(values.vlanTag),
+            addressesIpv4Count: numberOrNull(values.addressesIpv4Count),
+            addressesIpv6Count: numberOrNull(values.addressesIpv6Count),
+        },
         deferredOsSelection: values.deferredOsSelection ?? null,
         imageGroupUuid: stringOrNull(values.imageGroupId),
         imageUuid: stringOrNull(values.imageUuid),
@@ -185,38 +212,39 @@ export const applyPresetSettings = (
         set('nodeTags', [])
     }
 
-    set('cpu', settings.cpu)
-    set('memory', toGib(settings.memory))
-    set('disk', toGib(settings.disk))
-    set('bandwidth', toGib(settings.bandwidth))
-    set('speedLimit', settings.speedLimit)
-    set('backupCount', settings.backupCount)
+    const { limits } = settings
+    const { backups } = limits ?? {}
+
+    set('cpu', limits?.cpu)
+    set('memory', toGib(limits?.memory))
+    set('disk', toGib(limits?.disk))
+    set('bandwidth', toGib(limits?.bandwidth))
+    set('speedLimit', speedToForm(limits?.speedLimit))
+    set('backupCount', backups?.count)
     // Backups without a size said nothing about one. The form's own default is
     // 0, on which no backup fits.
     set(
         'backupSize',
-        settings.backupSize == null && settings.backupCount
-            ? -1
-            : toGib(settings.backupSize)
+        backups?.size == null && backups?.count ? -1 : toGib(backups?.size)
     )
 
     set(
         'disks',
-        settings.disks?.map(disk => ({
+        limits?.disks?.map(disk => ({
             storageId: disk.storageId.toString(),
-            size: disk.size,
+            size: toGib(disk.size),
         }))
     )
 
-    set('networkInterfaceId', settings.networkInterfaceId?.toString())
-    set('vlanTag', settings.vlanTag?.toString())
-    set('addressesIpv4Count', settings.addressesIpv4Count)
-    set('addressesIpv6Count', settings.addressesIpv6Count)
+    set('networkInterfaceId', limits?.networkInterfaceId?.toString())
+    set('vlanTag', limits?.vlanTag?.toString())
+    set('addressesIpv4Count', limits?.addressesIpv4Count)
+    set('addressesIpv6Count', limits?.addressesIpv6Count)
     // A preset's counts are for automatic assignment, which hand-picked
     // addresses would otherwise override.
     if (
-        settings.addressesIpv4Count != null ||
-        settings.addressesIpv6Count != null
+        limits?.addressesIpv4Count != null ||
+        limits?.addressesIpv6Count != null
     ) {
         set('addressMode', 'auto')
     }
@@ -232,24 +260,24 @@ export const applyPresetSettings = (
  * line. Deliberately the resource shape rather than a field count — "2 vCPU ·
  * 2 GiB · 20 GiB" is what an admin recognizes a build by.
  */
-export const describePresetSettings = (
-    settings: ServerPresetSettings
-): string => {
+export const describePresetSettings = ({
+    limits,
+}: ServerPresetSettings): string => {
     const parts: string[] = []
 
-    if (settings.cpu != null) parts.push(`${settings.cpu} vCPU`)
-    if (settings.memory != null) {
-        const memory = Math.round((settings.memory / 1024) * 10) / 10
+    if (limits?.cpu != null) parts.push(`${limits.cpu} vCPU`)
+    if (limits?.memory != null) {
+        const memory = Math.round((limits.memory / GIB) * 10) / 10
 
         parts.push(t`${memory} GiB RAM`)
     }
-    if (settings.disk != null) {
-        const disk = Math.round((settings.disk / 1024) * 10) / 10
+    if (limits?.disk != null) {
+        const disk = Math.round((limits.disk / GIB) * 10) / 10
 
         parts.push(t`${disk} GiB disk`)
     }
-    if (settings.disks?.length) {
-        const extra = settings.disks.length
+    if (limits?.disks?.length) {
+        const extra = limits.disks.length
 
         parts.push(
             plural(extra, { one: '# extra disk', other: '# extra disks' })
@@ -276,6 +304,7 @@ export const presetFormValues = (
     preset: Pick<ServerPreset, 'name' | 'description' | 'settings'> | null
 ): PresetEditorValues => {
     const settings = preset?.settings
+    const limits = settings?.limits
     const text = (value: number | null | undefined) =>
         value == null ? '' : String(value)
     // A limit nobody set is off, except that a saved preset without a number
@@ -296,22 +325,22 @@ export const presetFormValues = (
         tags: settings?.tags ?? [],
         nodeId: text(settings?.nodeId),
         storageId: text(settings?.storageId),
-        cpu: text(settings?.cpu),
-        memory: text(toGib(settings?.memory ?? null)),
-        disk: text(toGib(settings?.disk ?? null)),
+        cpu: text(limits?.cpu),
+        memory: text(toGib(limits?.memory)),
+        disk: text(toGib(limits?.disk)),
         disks:
-            settings?.disks?.map(disk => ({
+            limits?.disks?.map(disk => ({
                 storageId: String(disk.storageId),
-                size: String(disk.size),
+                size: String(toGib(disk.size)),
             })) ?? [],
-        bandwidth: limit(toGib(settings?.bandwidth ?? null)),
-        speedLimit: limit(settings?.speedLimit),
-        backupCount: limit(settings?.backupCount, settings ? '0' : '-1'),
-        backupSize: limit(toGib(settings?.backupSize ?? null)),
-        networkInterfaceId: text(settings?.networkInterfaceId),
-        vlanTag: text(settings?.vlanTag),
-        addressesIpv4Count: text(settings?.addressesIpv4Count),
-        addressesIpv6Count: text(settings?.addressesIpv6Count),
+        bandwidth: limit(toGib(limits?.bandwidth)),
+        speedLimit: limit(speedToForm(limits?.speedLimit)),
+        backupCount: limit(limits?.backups?.count, settings ? '0' : '-1'),
+        backupSize: limit(toGib(limits?.backups?.size)),
+        networkInterfaceId: text(limits?.networkInterfaceId),
+        vlanTag: text(limits?.vlanTag),
+        addressesIpv4Count: text(limits?.addressesIpv4Count),
+        addressesIpv6Count: text(limits?.addressesIpv6Count),
         deferredOsSelection: settings?.deferredOsSelection ?? false,
         imageGroupId: settings?.imageGroupUuid ?? '',
         imageUuid: settings?.imageUuid ?? '',

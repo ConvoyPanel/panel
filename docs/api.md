@@ -156,9 +156,12 @@ misspelled filter never returns the whole list.
 
 ## Units
 
-- Sizes (`memory`, `disk`, `bandwidth_limit`, `bandwidthUsage` and so on) are in bytes. 1 GiB is `1073741824`.
+- Sizes (`limits.memory`, `limits.disk`, `limits.bandwidth`, `bandwidthUsage` and so on) are in bytes. 1 GiB is
+  `1073741824`.
 - A disk's size is a whole number of GiB.
 - `cpu` is a number of cores, and `speed_limit` is in bytes a second.
+- What a server may use has the same names everywhere, under `limits`: when you create a server, change its plan, save a
+  preset or read a server.
 - `-1` is no limit for traffic and backups. `speed_limit` is `null` for no limit.
 - A backup's `size` is that of the server's disks. On a Proxmox Backup Server `addedSize` is what the backup added, which
   counts toward the limit instead. It's `null` on other storages, and when Proxmox didn't say. Then `size` counts.
@@ -248,7 +251,8 @@ It doesn't read tags back from Proxmox.
 - **`server_preset_uuid`.** Fills in everything a saved preset holds, the server's `tags` too. Anything you also send
   overrides the preset. A preset places a server on one node (`settings.node_id`) or by tag (`settings.node_tags`,
   where an empty list is any node). A `node_id` in the request overrides either. Presets are edited with
-  `PUT /api/application/server-presets/{uuid}`, which keeps the uuid.
+  `PUT /api/application/server-presets/{uuid}`, which keeps the uuid. Its `settings` have the names and units of this
+  request.
 
 `ssh_keys` takes a list of public keys, which are installed with the OS. When you send keys, `account_password` is
 optional. Rebuilds (`POST /servers/{server}/settings/reinstall`) take `ssh_keys` too. Leave it out of a rebuild to keep
@@ -290,9 +294,11 @@ A suspended server keeps its `lifecycle` and has `suspendedAt` set.
 
 ## Changing a server
 
-- **Plan:** `PATCH /servers/{server}/settings/build` takes `cpu`, `memory`, `disk`, `bandwidth_limit`, `speed_limit`,
-  `backup_count_limit` and `backup_size_limit`. Send only what changes. CPU and memory apply when the server next
-  starts, and the disk can only grow. `pendingChanges` of the server lists what still waits for that.
+- **Plan:** `PATCH /servers/{server}/settings/build` takes `limits` with the names and units of a create: `cpu`,
+  `memory`, `disk`, `bandwidth`, `speed_limit`, and `count` and `size` in `backups`. Send only what changes. With
+  `server_preset_uuid`, a preset fills in those of them that you leave out, and the rest of the preset is ignored. CPU
+  and memory apply when the server next starts, and `pendingChanges` of the server lists what still waits for that. The
+  disk can only grow: for a smaller plan, send `limits.disk` with the size the server has.
 - **Name, hostname, owner, external ID and tags:** `PATCH /servers/{server}`.
 - **Password:** `PUT /servers/{server}/settings/auth` with `{"type": "password", "password": "..."}`. It needs at least
   8 characters from a US keyboard, with an uppercase letter, a lowercase letter, a number and a symbol. `isApplied` in

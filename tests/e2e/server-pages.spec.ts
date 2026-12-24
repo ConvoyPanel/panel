@@ -340,7 +340,9 @@ test.describe('backups', () => {
     })
 
     test('a limit lowered to 0 is explained', async ({ page }) => {
-        await patchServer(page, () => ({ backupCountLimit: 0 }))
+        await patchServer(page, () => ({
+            limits: { backups: { count: 0, size: -1 } },
+        }))
         await mockState(page, () => ({}))
 
         const server = await customerServer(page)
@@ -354,7 +356,7 @@ test.describe('backups', () => {
 
     test('a new backup has a name already', async ({ page }) => {
         await patchServer(page, () => ({
-            backupCountLimit: 5,
+            limits: { backups: { count: 5, size: -1 } },
             hasBackupStorage: true,
         }))
         await mockState(page, () => ({}))
@@ -782,7 +784,7 @@ test.describe('on a phone', () => {
                 : route.fallback()
         )
         await patchServer(page, () => ({
-            backupCountLimit: 3,
+            limits: { backups: { count: 3, size: -1 } },
             hasBackupStorage: true,
         }))
 

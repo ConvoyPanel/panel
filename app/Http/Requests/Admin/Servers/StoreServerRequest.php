@@ -46,13 +46,6 @@ use Illuminate\Validation\Validator;
 
 class StoreServerRequest extends BaseApiRequest
 {
-    private const MIB = 1024 * 1024;
-
-    private const GIB = 1024 * 1024 * 1024;
-
-    /** Bytes per MB, decimal, the unit the preset form stores a speed limit in. */
-    private const MB = 1_000_000;
-
     /** What the panel picked for the parts of the placement the request left out. */
     private ?ServerPlacementData $placement = null;
 
@@ -327,14 +320,7 @@ class StoreServerRequest extends BaseApiRequest
         }
     }
 
-    /**
-     * Fill in what the request left out from a saved preset.
-     *
-     * A preset is the admin create form's saved answers, so it is stored in that form's units
-     * (MiB for memory, disk, bandwidth and backups, GiB for extra disks, MB/s for the speed
-     * cap). They are converted to the bytes this endpoint takes here. Anything the request does
-     * send wins, so a preset can be applied and then adjusted.
-     */
+    /** Fill in what the request left out from a saved preset. */
     private function applyPreset(): void
     {
         $uuid = $this->input('server_preset_uuid');
@@ -344,61 +330,26 @@ class StoreServerRequest extends BaseApiRequest
             return;
         }
 
-        $settings = $preset->settings ?? [];
         $input = $this->all();
-        $bytes = fn (mixed $mib) => match (true) {
-            ! is_numeric($mib) => null,
-            (int) $mib === -1 => -1,
-            default => (int) $mib * self::MIB,
-        };
+        // The group is what the panel's form shows the image under.
+        $fill = Arr::except($preset->fields(), 'image_group_uuid');
+        // Ids on the preset's node.
+        $onItsNode = ['storage_id', 'limits.network_interface_id', 'limits.vlan_tag', 'limits.disks'];
 
-        $fill = [
-            'node_id' => $settings['node_id'] ?? null,
-            // Only when the request names no node of its own, which would leave the tags unread.
-            'node_tags' => Arr::has($input, 'node_id') ? null : ($settings['node_tags'] ?? null),
-            'tags' => $settings['tags'] ?? null,
-            'storage_id' => $settings['storage_id'] ?? null,
-            'limits.cpu' => $settings['cpu'] ?? null,
-            'limits.memory' => $bytes($settings['memory'] ?? null),
-            'limits.disk' => $bytes($settings['disk'] ?? null),
-            'limits.bandwidth' => $bytes($settings['bandwidth'] ?? null),
-            'limits.backups.count' => $settings['backup_count'] ?? null,
-            'limits.backups.size' => $bytes($settings['backup_size'] ?? null),
-            'limits.network_interface_id' => $settings['network_interface_id'] ?? null,
-            'limits.vlan_tag' => $settings['vlan_tag'] ?? null,
-            'limits.addresses_ipv4_count' => $settings['addresses_ipv4_count'] ?? null,
-            'limits.addresses_ipv6_count' => $settings['addresses_ipv6_count'] ?? null,
-            'deferred_os_selection' => $settings['deferred_os_selection'] ?? null,
-            'image_uuid' => $settings['image_uuid'] ?? null,
-            'should_start_on_completion' => $settings['should_start_on_completion'] ?? null,
-        ];
+        if (Arr::has($input, 'node_id')) {
+            // The tags would be unread next to a node.
+            unset($fill['node_tags']);
 
-        if (isset($settings['speed_limit'])) {
-            $fill['limits.speed_limit'] = (float) $settings['speed_limit'] === -1.0
-                ? null
-                : (int) round($settings['speed_limit'] * self::MB);
-        }
-
-        if (! empty($settings['disks'])) {
-            $fill['limits.disks'] = array_map(fn (array $disk) => [
-                'storage_id' => $disk['storage_id'],
-                'size' => (int) round($disk['size'] * self::GIB),
-            ], $settings['disks']);
-        }
-
-        // A node chosen in the request makes the preset's storage and bridge meaningless:
-        // they are ids on the preset's node.
-        if (Arr::has($input, 'node_id') && Arr::get($input, 'node_id') !== ($settings['node_id'] ?? null)) {
-            unset($fill['storage_id'], $fill['limits.network_interface_id'], $fill['limits.vlan_tag'], $fill['limits.disks']);
-        }
-
-        // Likewise tags: the preset's node may not carry them.
-        if (is_array(Arr::get($input, 'node_tags')) && ! Arr::has($input, 'node_id')) {
-            unset($fill['node_id'], $fill['storage_id'], $fill['limits.network_interface_id'], $fill['limits.vlan_tag'], $fill['limits.disks']);
+            if (Arr::get($input, 'node_id') !== ($fill['node_id'] ?? null)) {
+                $fill = array_diff_key($fill, array_flip($onItsNode));
+            }
+        } elseif (is_array(Arr::get($input, 'node_tags'))) {
+            // The preset's node may not carry them.
+            $fill = array_diff_key($fill, array_flip(['node_id', ...$onItsNode]));
         }
 
         foreach ($fill as $key => $value) {
-            if ($value !== null && ! Arr::has($input, $key)) {
+            if (! Arr::has($input, $key)) {
                 Arr::set($input, $key, $value);
             }
         }

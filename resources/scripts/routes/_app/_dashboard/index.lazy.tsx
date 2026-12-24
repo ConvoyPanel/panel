@@ -34,9 +34,9 @@ const formatBytes = (value: number) => {
 /** "2 vCPU · 2 GiB · 20 GiB": what the server was given, in one line. */
 const describeSize = (server: Server) =>
     [
-        `${server.cpu} vCPU`,
-        formatBytes(server.memory),
-        formatBytes(server.disk),
+        `${server.limits.cpu} vCPU`,
+        formatBytes(server.limits.memory),
+        formatBytes(server.limits.disk),
     ].join(' · ')
 
 /** The status the admin lists have too, of a server as the API sends it. */
@@ -46,7 +46,7 @@ const Status = ({ server }: { server: Server }) => (
             ...server,
             bandwidth: {
                 usage: server.bandwidthUsage,
-                limit: server.bandwidthLimit,
+                limit: server.limits.bandwidth,
             },
         }}
     />

@@ -242,7 +242,7 @@ it('follows a server from its creation to its deletion', function () {
     $deliveries = WebhookDelivery::query()->orderBy('id')->get();
 
     expect(sentEvents())->toBe(['server.created', 'server.updated', 'server.deleted'])
-        ->and($deliveries[1]->payload['data']['changed'])->toBe(['name', 'cpu'])
+        ->and($deliveries[1]->payload['data']['changed'])->toBe(['name', 'limits.cpu'])
         ->and($deliveries[2]->payload['data'])
         ->server->externalId->toBe('service-8')
         ->user->externalId->toBe('client-9');

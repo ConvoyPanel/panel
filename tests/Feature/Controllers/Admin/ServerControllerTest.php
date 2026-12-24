@@ -164,25 +164,22 @@ it('updates build limits and server bandwidth overrides without touching address
 
     $response = $this->actingAs($admin)->patchJson(
         "/api/admin/servers/{$server->uuid}/settings/build",
-        [
-            'cpu' => $server->cpu,
-            'memory' => $server->memory,
-            'disk' => $server->disk,
-            'backup_count_limit' => 8,
-            'backup_size_limit' => 50 * 1024 * 1024,
-            'bandwidth_limit' => 500 * 1024 * 1024,
+        buildBody($server, [
+            'limits.backups.count' => 8,
+            'limits.backups.size' => 50 * 1024 * 1024,
+            'limits.bandwidth' => 500 * 1024 * 1024,
             'bandwidth_usage' => 25 * 1024 * 1024,
-            'speed_limit' => 100_000_000,
+            'limits.speed_limit' => 100_000_000,
             'overage_penalty' => [
                 'action' => 'throttle',
                 'rate' => 10_000_000,
             ],
-        ],
+        ]),
     );
 
     $response->assertOk()
-        ->assertJsonPath('data.backupCountLimit', 8)
-        ->assertJsonPath('data.speedLimit', 100_000_000)
+        ->assertJsonPath('data.limits.backups.count', 8)
+        ->assertJsonPath('data.limits.speedLimit', 100_000_000)
         ->assertJsonPath('data.overagePenalty.action', 'throttle')
         ->assertJsonPath('data.overagePenalty.rate', 10_000_000)
         ->assertJsonPath('data.node.overagePenalty.action', 'disconnect');
@@ -196,25 +193,6 @@ it('updates build limits and server bandwidth overrides without touching address
         ->and($server->speed_limit)->toBe(100_000_000)
         ->and($server->overage_penalty?->rate)->toBe(10_000_000);
 });
-
-/**
- * The build form's fields at the server's current values, with `$overrides` on top.
- *
- * @param  array<string, mixed>  $overrides
- * @return array<string, mixed>
- */
-function buildPayload(Server $server, array $overrides = []): array
-{
-    return [
-        'cpu' => $server->cpu,
-        'memory' => $server->memory,
-        'disk' => $server->disk,
-        'backup_count_limit' => $server->backup_count_limit,
-        'backup_size_limit' => $server->backup_size_limit,
-        'bandwidth_limit' => $server->bandwidth_limit,
-        ...$overrides,
-    ];
-}
 
 function fakeStorageFree(string $name, int $avail): array
 {
@@ -242,7 +220,7 @@ it('grows the primary disk when its storage has room', function () {
     $grown = $server->disk + 1024 ** 3;
 
     $this->actingAs($admin)
-        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['disk' => $grown]))
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildBody($server, ['limits.disk' => $grown]))
         ->assertOk();
 
     expect($server->fresh()->disk)->toBe($grown)
@@ -256,8 +234,8 @@ it('refuses to grow the primary disk past its storage free space', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
-        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['disk' => $server->disk + 2 * 1024 ** 3]))
-        ->assertJsonValidationErrors('disk');
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildBody($server, ['limits.disk' => $server->disk + 2 * 1024 ** 3]))
+        ->assertJsonValidationErrors('limits.disk');
 });
 
 it('refuses to shrink the primary disk', function () {
@@ -266,8 +244,8 @@ it('refuses to shrink the primary disk', function () {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
-        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['disk' => $server->disk - 1]))
-        ->assertJsonValidationErrors('disk');
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildBody($server, ['limits.disk' => $server->disk - 1]))
+        ->assertJsonValidationErrors('limits.disk');
 });
 
 it('ignores a vmid or lifecycle sent with the general settings', function () {
@@ -302,19 +280,13 @@ it('clears a server speed cap and overage override back to inherited defaults', 
 
     $this->actingAs($admin)->patchJson(
         "/api/admin/servers/{$server->uuid}/settings/build",
-        [
-            'cpu' => $server->cpu,
-            'memory' => $server->memory,
-            'disk' => $server->disk,
-            'backup_count_limit' => $server->backup_count_limit,
-            'backup_size_limit' => $server->backup_size_limit,
-            'bandwidth_limit' => $server->bandwidth_limit,
+        buildBody($server, [
             'bandwidth_usage' => 0,
-            'speed_limit' => null,
+            'limits.speed_limit' => null,
             'overage_penalty' => null,
-        ],
+        ]),
     )->assertOk()
-        ->assertJsonPath('data.speedLimit', null)
+        ->assertJsonPath('data.limits.speedLimit', null)
         ->assertJsonPath('data.overagePenalty', null);
 
     expect($server->refresh()->speed_limit)->toBeNull()
@@ -335,16 +307,11 @@ it('keeps a server\'s bandwidth usage when a build update leaves it out', functi
 
     $this->actingAs($admin)->patchJson(
         "/api/admin/servers/{$server->uuid}/settings/build",
-        [
-            'cpu' => $server->cpu + 1,
-            'memory' => $server->memory,
-            'disk' => $server->disk,
-            'backup_count_limit' => $server->backup_count_limit,
-            'backup_size_limit' => $server->backup_size_limit,
-            'bandwidth_limit' => $server->bandwidth_limit,
-            'speed_limit' => null,
+        buildBody($server, [
+            'limits.cpu' => $server->cpu + 1,
+            'limits.speed_limit' => null,
             'overage_penalty' => null,
-        ],
+        ]),
     )->assertOk();
 
     expect($server->refresh()->bandwidth_usage)->toBe(387_254_820);
@@ -400,17 +367,12 @@ it('records only the limits a build update changed', function () {
 
     $this->actingAs(admin())->patchJson(
         "/api/admin/servers/{$server->uuid}/settings/build",
-        [
-            'cpu' => $server->cpu,
-            'memory' => $server->memory,
-            'disk' => $server->disk,
-            'backup_count_limit' => $server->backup_count_limit + 1,
-            'backup_size_limit' => $server->backup_size_limit,
-            'bandwidth_limit' => $server->bandwidth_limit,
+        buildBody($server, [
+            'limits.backups.count' => $server->backup_count_limit + 1,
             'bandwidth_usage' => $server->bandwidth_usage,
-            'speed_limit' => $server->speed_limit,
+            'limits.speed_limit' => $server->speed_limit,
             'overage_penalty' => null,
-        ],
+        ]),
     )->assertOk();
 
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_BUILD_UPDATED)->sole()->properties['changed'])
@@ -541,12 +503,12 @@ it('moves the day a server\'s bandwidth quota resets', function () {
     [, , $server] = createServerModel();
 
     $this->actingAs(User::factory()->create(['is_root_admin' => true]))
-        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['bandwidth_reset_day' => 15]))
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildBody($server, ['bandwidth_reset_day' => 15]))
         ->assertOk()
         ->assertJsonPath('data.bandwidthResetDay', 15);
 
     $this->actingAs(User::factory()->create(['is_root_admin' => true]))
-        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildPayload($server, ['bandwidth_reset_day' => 32]))
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildBody($server, ['bandwidth_reset_day' => 32]))
         ->assertJsonValidationErrorFor('bandwidth_reset_day');
 });
 
@@ -565,7 +527,7 @@ it('leaves the limits a build update does not send as they are', function () {
     $before = $server->refresh()->only(['memory', 'disk', 'backup_count_limit', 'backup_size_limit', 'bandwidth_limit', 'speed_limit']);
 
     $this->actingAs(admin())
-        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", ['cpu' => $server->cpu + 1])
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", ['limits' => ['cpu' => $server->cpu + 1]])
         ->assertOk();
 
     expect($server->refresh()->only(array_keys($before)))->toBe($before)
@@ -573,6 +535,6 @@ it('leaves the limits a build update does not send as they are', function () {
         ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_BUILD_UPDATED)->sole()->properties['changed'])->toBe(['cpu']);
 
     $this->actingAs(admin())
-        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", ['cpu' => null, 'bandwidth_limit' => null])
-        ->assertJsonValidationErrors(['cpu', 'bandwidth_limit']);
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", ['limits' => ['cpu' => null, 'bandwidth' => null]])
+        ->assertJsonValidationErrors(['limits.cpu', 'limits.bandwidth']);
 });

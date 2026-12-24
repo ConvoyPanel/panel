@@ -122,7 +122,7 @@ it('takes a service from order to cancellation', function () {
     expect($convoy->server('service-42')['suspendedAt'])->toBeNull();
 
     $convoy->changePlan($server['uuid'], [...$this->plan, 'cores' => 4, 'traffic_tb' => null], 'invoice-1093');
-    expect($convoy->server('service-42'))->cpu->toBe(4)->bandwidthLimit->toBe(-1);
+    expect($convoy->server('service-42'))->limits->toMatchArray(['cpu' => 4, 'bandwidth' => -1]);
 
     expect($convoy->terminate('service-42'))->toBeFalse()
         ->and($convoy->server('service-42')['lifecycle'])->toBe('deleting')

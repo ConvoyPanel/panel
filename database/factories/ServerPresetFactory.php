@@ -25,13 +25,14 @@ class ServerPresetFactory extends Factory
             // Node-scoped settings are left out on purpose: the default preset
             // has to be creatable without a node existing first.
             'settings' => [
-                'cpu' => 2,
-                'memory' => 2048,
-                'disk' => 20480,
-                'backup_count' => 2,
-                'backup_size' => 40960,
-                'addresses_ipv4_count' => 1,
-                'addresses_ipv6_count' => 0,
+                'limits' => [
+                    'cpu' => 2,
+                    'memory' => 2 * 1024 ** 3,
+                    'disk' => 20 * 1024 ** 3,
+                    'backups' => ['count' => 2, 'size' => 40 * 1024 ** 3],
+                    'addresses_ipv4_count' => 1,
+                    'addresses_ipv6_count' => 0,
+                ],
             ],
         ];
     }

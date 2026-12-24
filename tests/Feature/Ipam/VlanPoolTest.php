@@ -98,15 +98,9 @@ it('won\'t move a server onto a VLAN its addresses don\'t come from', function (
     Address::factory()->for($this->vlan10->addressBlocks()->first())->create(['ip' => '10.10.0.3', 'server_id' => $server->id, 'state' => 'assigned']);
 
     $this->actingAs($this->admin)
-        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", [
-            'cpu' => $server->cpu,
-            'memory' => $server->memory,
-            'disk' => $server->disk,
-            'backup_count_limit' => $server->backup_count_limit,
-            'backup_size_limit' => $server->backup_size_limit,
-            'bandwidth_limit' => $server->bandwidth_limit,
-            'network_interface_id' => $this->bridge->id,
-            'vlan_tag' => 20,
-        ])
-        ->assertJsonValidationErrors(['vlan_tag' => "The server's addresses come from VLAN 10, which isn't on this network interface and VLAN."]);
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildBody($server, [
+            'limits.network_interface_id' => $this->bridge->id,
+            'limits.vlan_tag' => 20,
+        ]))
+        ->assertJsonValidationErrors(['limits.vlan_tag' => "The server's addresses come from VLAN 10, which isn't on this network interface and VLAN."]);
 });

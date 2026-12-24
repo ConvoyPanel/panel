@@ -9,12 +9,14 @@ use App\Rules\NetworkInterfaceBelongsToNode;
 use App\Rules\NoBidiControls;
 use App\Rules\StorageAllows;
 use App\Rules\VlanIsDeclaredOnInterface;
+use App\Rules\WholeGibibytes;
 use App\Support\NodeTags;
-use Closure;
 use Illuminate\Validation\Rule;
 
 class ServerPresetRequest extends BaseApiRequest
 {
+    private const MINIMUM_MEMORY = 128 * 1024 ** 2;
+
     public function rules(): array
     {
         $rules = $this->method() === 'PUT'
@@ -62,48 +64,42 @@ class ServerPresetRequest extends BaseApiRequest
                 new StorageAllows(StorageContentType::KVM),
             ],
 
-            'settings.cpu' => 'nullable|integer|min:1|max:100000',
-            // Mebibytes, as typed into the form.
-            'settings.memory' => 'nullable|integer|min:128|max:1048576',
-            // A disk is a whole number of GiB.
-            'settings.disk' => 'nullable|integer|min:1024|max:10485760|multiple_of:1024',
-            // Mebibytes, as typed into the form; -1 is unmetered.
-            'settings.bandwidth' => 'nullable|integer|min:-1',
-            // MB/s, with -1 for uncapped — which is why 0 is not allowed: a
-            // zero cap is a stopped NIC, not an absent one.
-            'settings.speed_limit' => ['nullable', 'numeric', 'min:-1', function (string $attribute, mixed $value, Closure $fail) {
-                if ($value > -1 && $value < 1) {
-                    $fail(__('The speed limit must be at least 1 MB/s, or -1 for uncapped.'));
-                }
-            }],
-            'settings.backup_count' => 'nullable|integer|min:-1',
-            'settings.backup_size' => 'nullable|integer|min:-1',
+            // The names and units of `limits` when creating a server.
+            'settings.limits' => 'nullable|array',
+            'settings.limits.cpu' => 'nullable|integer|min:1|max:100000',
+            'settings.limits.memory' => ['nullable', 'integer', 'min:'.self::MINIMUM_MEMORY],
+            'settings.limits.disk' => ['bail', 'nullable', 'integer', new WholeGibibytes],
+            'settings.limits.bandwidth' => 'nullable|integer|min:-1',
+            // Null is no limit. Left out, the preset doesn't say.
+            'settings.limits.speed_limit' => 'nullable|integer|min:1000000',
+            'settings.limits.backups' => 'nullable|array',
+            'settings.limits.backups.count' => 'nullable|integer|min:-1',
+            'settings.limits.backups.size' => 'nullable|integer|min:-1',
 
-            'settings.disks' => 'nullable|array',
-            'settings.disks.*.storage_id' => [
+            'settings.limits.disks' => 'nullable|array',
+            'settings.limits.disks.*.storage_id' => [
                 'required',
                 'integer',
                 'exists:storages,id',
                 new StorageAllows(StorageContentType::KVM),
             ],
-            // GiB, as typed into the form.
-            'settings.disks.*.size' => 'required|integer|min:1',
+            'settings.limits.disks.*.size' => ['bail', 'required', 'integer', new WholeGibibytes],
 
-            'settings.network_interface_id' => [
+            'settings.limits.network_interface_id' => [
                 'nullable',
                 'integer',
                 'exists:network_interfaces,id',
                 new NetworkInterfaceBelongsToNode($this->integerOrNull('settings.node_id')),
             ],
-            'settings.vlan_tag' => [
+            'settings.limits.vlan_tag' => [
                 'nullable',
                 'integer',
                 'min:1',
                 'max:4094',
-                new VlanIsDeclaredOnInterface($this->integerOrNull('settings.network_interface_id')),
+                new VlanIsDeclaredOnInterface($this->integerOrNull('settings.limits.network_interface_id')),
             ],
-            'settings.addresses_ipv4_count' => 'nullable|integer|min:0|max:100',
-            'settings.addresses_ipv6_count' => 'nullable|integer|min:0|max:100',
+            'settings.limits.addresses_ipv4_count' => 'nullable|integer|min:0|max:100',
+            'settings.limits.addresses_ipv6_count' => 'nullable|integer|min:0|max:100',
 
             'settings.deferred_os_selection' => 'nullable|boolean',
             // No `ImageFitsStorage` / `ImageIsAvailable` here: both judge an
@@ -122,7 +118,8 @@ class ServerPresetRequest extends BaseApiRequest
         $this->validateFirst([
             'settings' => 'nullable|array',
             'settings.node_id' => 'nullable|integer',
-            'settings.network_interface_id' => 'nullable|integer',
+            'settings.limits' => 'nullable|array',
+            'settings.limits.network_interface_id' => 'nullable|integer',
         ]);
 
         foreach (['tags', 'node_tags'] as $key) {
@@ -148,8 +145,8 @@ class ServerPresetRequest extends BaseApiRequest
     private function hasNodeScopedSettings(): bool
     {
         return filled($this->input('settings.storage_id'))
-            || filled($this->input('settings.network_interface_id'))
-            || filled($this->input('settings.disks'));
+            || filled($this->input('settings.limits.network_interface_id'))
+            || filled($this->input('settings.limits.disks'));
     }
 
     private function integerOrNull(string $key): ?int
@@ -160,19 +157,38 @@ class ServerPresetRequest extends BaseApiRequest
     }
 
     /**
-     * The validated payload with blank settings dropped rather than stored as a
-     * wall of nulls: "unset" and "explicitly nothing" mean the same thing to a
-     * preset, and the shorter row is the one an admin can read in the database.
+     * The validated payload without what was left blank: a preset says nothing about those, and
+     * the shorter row is the one an admin can read in the database.
      */
     public function attributesForPreset(): array
     {
         $validated = $this->validated();
+        $settings = $validated['settings'] ?? [];
 
-        // Except an empty tag list, which says something: any node will do.
-        $validated['settings'] = collect($validated['settings'] ?? [])
-            ->reject(fn ($value, $key) => $value === null || ($value === [] && $key !== 'node_tags'))
-            ->all();
+        if (isset($settings['limits'])) {
+            $settings['limits']['backups'] = $this->withoutBlanks($settings['limits']['backups'] ?? []);
+            // Null is an answer about the speed: no limit.
+            $settings['limits'] = $this->withoutBlanks($settings['limits'], ['speed_limit' => null]);
+        }
+
+        // An empty list of tags is one about the node: any will do.
+        $validated['settings'] = $this->withoutBlanks($settings, ['node_tags' => []]);
 
         return $validated;
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @param  array<string, mixed>  $answers  blanks that say something, by their key
+     * @return array<string, mixed>
+     */
+    private function withoutBlanks(array $values, array $answers = []): array
+    {
+        return array_filter(
+            $values,
+            fn (mixed $value, string $key) => ($value !== null && $value !== [])
+                || (array_key_exists($key, $answers) && $answers[$key] === $value),
+            ARRAY_FILTER_USE_BOTH,
+        );
     }
 }

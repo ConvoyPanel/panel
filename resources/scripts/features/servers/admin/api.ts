@@ -816,22 +816,30 @@ export const updateServerBuild = async (
         {
             body: {
                 // JSON drops what is undefined, so only edits are sent.
-                cpu: payload.cpu,
-                memory: gibToBytes(payload.memory),
-                disk: gibToBytes(payload.disk),
-                backup_count_limit: payload.backupCountLimit,
-                backup_size_limit: gibToBytes(payload.backupSizeLimit),
-                bandwidth_limit: gibToBytes(payload.bandwidthLimit),
+                limits: {
+                    cpu: payload.cpu,
+                    memory: gibToBytes(payload.memory),
+                    disk: gibToBytes(payload.disk),
+                    bandwidth: gibToBytes(payload.bandwidthLimit),
+                    speed_limit:
+                        payload.speedLimit === undefined
+                            ? undefined
+                            : payload.speedLimit === -1
+                              ? null
+                              : Math.round(payload.speedLimit * BYTES_PER_MB),
+                    backups:
+                        payload.backupCountLimit === undefined &&
+                        payload.backupSizeLimit === undefined
+                            ? undefined
+                            : {
+                                  count: payload.backupCountLimit,
+                                  size: gibToBytes(payload.backupSizeLimit),
+                              },
+                    network_interface_id: payload.network?.networkInterfaceId,
+                    vlan_tag: payload.network?.vlanTag,
+                },
                 bandwidth_usage: gibToBytes(payload.bandwidthUsage),
                 bandwidth_reset_day: payload.bandwidthResetDay,
-                network_interface_id: payload.network?.networkInterfaceId,
-                vlan_tag: payload.network?.vlanTag,
-                speed_limit:
-                    payload.speedLimit === undefined
-                        ? undefined
-                        : payload.speedLimit === -1
-                          ? null
-                          : Math.round(payload.speedLimit * BYTES_PER_MB),
                 overage_penalty: payload.overagePenalty,
             },
         }

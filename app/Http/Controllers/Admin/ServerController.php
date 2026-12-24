@@ -208,8 +208,8 @@ class ServerController
         // caller explicitly includes that part of the payload.
         $changed = $this->buildUpdateService->handle(
             $server,
-            $request->safe()->except('address_ids'),
-            $request->has('address_ids') ? ($request->address_ids ?? []) : null,
+            $request->attributesForServer(),
+            $request->has('limits.addresses') ? ($request->input('limits.addresses') ?? []) : null,
         );
 
         // Resource limits are what a customer is billed on, so a change here belongs in their

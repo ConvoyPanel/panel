@@ -275,18 +275,19 @@ describe('placement', function () {
 });
 
 describe('presets', function () {
-    it('fills in the limits a create leaves out, converting the form units', function () {
+    it('fills in the limits a create leaves out', function () {
         $node = nodeWithParts();
         $preset = ServerPreset::factory()->create([
             'settings' => [
                 'node_id' => $node->id,
-                'cpu' => 4,
-                'memory' => 4096,
-                'disk' => 40960,
-                'bandwidth' => -1,
-                'backup_count' => 3,
-                'backup_size' => 10240,
-                'speed_limit' => 100,
+                'limits' => [
+                    'cpu' => 4,
+                    'memory' => 4 * 1024 ** 3,
+                    'disk' => 40 * 1024 ** 3,
+                    'bandwidth' => -1,
+                    'backups' => ['count' => 3, 'size' => 10 * 1024 ** 3],
+                    'speed_limit' => 100_000_000,
+                ],
             ],
         ]);
 

@@ -109,17 +109,11 @@ it('rejects moving a server to a bridge where its tag is not declared', function
     $bare = NetworkInterface::factory()->for($this->node)->trunk()->create();
 
     $this->actingAs($this->user)
-        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", [
-            'cpu' => $server->cpu,
-            'memory' => $server->memory,
-            'disk' => $server->disk,
-            'network_interface_id' => $bare->id,
-            'bandwidth_limit' => $server->bandwidth_limit,
+        ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildBody($server, [
+            'limits.network_interface_id' => $bare->id,
             'bandwidth_usage' => 0,
-            'backup_count_limit' => $server->backup_count_limit,
-            'backup_size_limit' => $server->backup_size_limit,
-        ])
-        ->assertJsonValidationErrorFor('vlan_tag');
+        ]))
+        ->assertJsonValidationErrorFor('limits.vlan_tag');
 });
 
 it('rejects a declared VLAN the bridge does not allow in Proxmox', function () use ($payload) {

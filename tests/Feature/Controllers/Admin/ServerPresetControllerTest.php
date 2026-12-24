@@ -26,16 +26,16 @@ it('can create a preset', function () {
     $response = $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Small NVMe',
         'description' => 'The usual small build.',
-        'settings' => [
+        'settings' => ['limits' => [
             'cpu' => 2,
-            'memory' => 2048,
-            'disk' => 20480,
-        ],
+            'memory' => 2 * 1024 ** 3,
+            'disk' => 20 * 1024 ** 3,
+        ]],
     ]);
 
     $response->assertCreated()
         ->assertJsonPath('data.name', 'Small NVMe')
-        ->assertJsonPath('data.settings.cpu', 2);
+        ->assertJsonPath('data.settings.limits.cpu', 2);
 
     expect(ServerPreset::query()->where('name', 'Small NVMe')->exists())->toBeTrue();
 });
@@ -44,46 +44,48 @@ it('drops settings left blank rather than storing them as null', function () {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Just the CPU',
         'settings' => [
-            'cpu' => 4,
-            'memory' => null,
-            'disks' => [],
+            'node_id' => null,
+            'limits' => ['cpu' => 4, 'memory' => null, 'disks' => [], 'backups' => ['count' => null]],
         ],
     ])->assertCreated();
 
     expect(ServerPreset::query()->where('name', 'Just the CPU')->sole()->settings)
-        ->toBe(['cpu' => 4]);
+        ->toBe(['limits' => ['cpu' => 4]]);
 });
 
 it('ignores the retired create-the-VM-now setting', function () {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Old client',
-        'settings' => ['cpu' => 2, 'should_create_vm' => false],
+        'settings' => ['limits' => ['cpu' => 2], 'should_create_vm' => false],
     ])
         ->assertCreated()
         ->assertJsonMissingPath('data.settings.shouldCreateVm');
 
     expect(ServerPreset::query()->where('name', 'Old client')->sole()->settings)
-        ->toBe(['cpu' => 2]);
+        ->toBe(['limits' => ['cpu' => 2]]);
 });
 
-it('saves an unmetered, uncapped preset with the -1 sentinel', function () {
+it('saves that nothing is limited, which leaving a limit out does not say', function () {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'No ceilings',
-        'settings' => [
-            'bandwidth' => -1,
-            'speed_limit' => -1,
-        ],
-    ])->assertCreated();
+        'settings' => ['limits' => ['bandwidth' => -1, 'speed_limit' => null]],
+    ])->assertCreated()->assertJsonPath('data.settings.limits.speedLimit', null);
 
     expect(ServerPreset::query()->where('name', 'No ceilings')->sole()->settings)
-        ->toBe(['bandwidth' => -1, 'speed_limit' => -1]);
+        ->toEqual(['limits' => ['bandwidth' => -1, 'speed_limit' => null]]);
+
+    ServerPreset::factory()->create(['settings' => ['limits' => ['cpu' => 1]]]);
+
+    expect($this->getJson('/api/admin/server-presets')->json('data.*.settings.limits'))
+        ->{0}->toHaveKey('speedLimit')
+        ->{1}->not->toHaveKey('speedLimit');
 });
 
-it('refuses a speed cap between the uncapped sentinel and 1 MB/s', function () {
+it('refuses a speed limit under 1 MB/s', function () {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'A stopped NIC',
-        'settings' => ['speed_limit' => 0],
-    ])->assertStatus(422)->assertJsonValidationErrors('settings.speed_limit');
+        'settings' => ['limits' => ['speed_limit' => 999_999]],
+    ])->assertStatus(422)->assertJsonValidationErrors('settings.limits.speed_limit');
 });
 
 it('refuses a node-scoped setting saved without its node', function () {
@@ -108,12 +110,12 @@ it('refuses an interface that belongs to another node', function () {
         'name' => 'Wrong bridge',
         'settings' => [
             'node_id' => $node->id,
-            'network_interface_id' => $interface->id,
+            'limits' => ['network_interface_id' => $interface->id],
         ],
     ]);
 
     $response->assertStatus(422)
-        ->assertJsonValidationErrors('settings.network_interface_id');
+        ->assertJsonValidationErrors('settings.limits.network_interface_id');
 });
 
 it('can update a preset', function () {
@@ -122,12 +124,12 @@ it('can update a preset', function () {
     $response = $this->actingAs($this->admin)->putJson("/api/admin/server-presets/{$preset->uuid}", [
         'name' => 'Renamed',
         'description' => null,
-        'settings' => ['cpu' => 8],
+        'settings' => ['limits' => ['cpu' => 8]],
     ]);
 
     $response->assertOk()->assertJsonPath('data.name', 'Renamed');
 
-    expect($preset->refresh()->settings)->toBe(['cpu' => 8]);
+    expect($preset->refresh()->settings)->toBe(['limits' => ['cpu' => 8]]);
 });
 
 it('lets a preset keep its own name on update', function () {
@@ -135,7 +137,7 @@ it('lets a preset keep its own name on update', function () {
 
     $this->actingAs($this->admin)->putJson("/api/admin/server-presets/{$preset->uuid}", [
         'name' => 'Unchanged',
-        'settings' => ['cpu' => 1],
+        'settings' => ['limits' => ['cpu' => 1]],
     ])->assertOk();
 });
 
@@ -144,7 +146,7 @@ it('refuses a duplicate name', function () {
 
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Taken',
-        'settings' => ['cpu' => 1],
+        'settings' => ['limits' => ['cpu' => 1]],
     ])->assertStatus(422)->assertJsonValidationErrors('name');
 });
 
@@ -172,17 +174,17 @@ it('round-trips a preset that carries extra disks', function () {
         'name' => 'Two volumes',
         'settings' => [
             'node_id' => $node->id,
-            'disks' => [
-                ['storage_id' => $storage->id, 'size' => 25],
-                ['storage_id' => $storage->id, 'size' => 50],
-            ],
+            'limits' => ['disks' => [
+                ['storage_id' => $storage->id, 'size' => 25 * 1024 ** 3],
+                ['storage_id' => $storage->id, 'size' => 50 * 1024 ** 3],
+            ]],
         ],
     ])->assertCreated();
 
     $this->actingAs($this->admin)->getJson('/api/admin/server-presets')
         ->assertOk()
-        ->assertJsonPath('data.0.settings.disks.0.size', 25)
-        ->assertJsonPath('data.0.settings.disks.1.storageId', $storage->id);
+        ->assertJsonPath('data.0.settings.limits.disks.0.size', 25 * 1024 ** 3)
+        ->assertJsonPath('data.0.settings.limits.disks.1.storageId', $storage->id);
 });
 
 it('records only the fields a preset update changed', function () {
@@ -203,7 +205,7 @@ it('records only the fields a preset update changed', function () {
 it('saves node tags, lowercased, as the placement', function () {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Frankfurt',
-        'settings' => ['node_tags' => ['FRA ', 'nvme'], 'cpu' => 2],
+        'settings' => ['node_tags' => ['FRA ', 'nvme'], 'limits' => ['cpu' => 2]],
     ])->assertCreated()
         ->assertJsonPath('data.settings.nodeTags', ['fra', 'nvme']);
 });
@@ -211,7 +213,7 @@ it('saves node tags, lowercased, as the placement', function () {
 it('saves tags for the server, lowercased', function () {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'No mail',
-        'settings' => ['tags' => ['NoMail '], 'cpu' => 2],
+        'settings' => ['tags' => ['NoMail '], 'limits' => ['cpu' => 2]],
     ])->assertCreated()
         ->assertJsonPath('data.settings.tags', ['nomail'])
         ->assertJsonPath('data.settings.nodeTags', null);
@@ -225,11 +227,11 @@ it('saves tags for the server, lowercased', function () {
 it('keeps an empty tag list, which means any node', function () {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Anywhere',
-        'settings' => ['node_tags' => [], 'cpu' => 2],
+        'settings' => ['node_tags' => [], 'limits' => ['cpu' => 2]],
     ])->assertCreated();
 
     expect(ServerPreset::query()->where('name', 'Anywhere')->sole()->settings)
-        ->toBe(['node_tags' => [], 'cpu' => 2]);
+        ->toBe(['node_tags' => [], 'limits' => ['cpu' => 2]]);
 });
 
 it('refuses a preset that names both a node and node tags', function () {
@@ -253,14 +255,14 @@ it('returns the image a preset saved', function () {
 });
 
 it('changes the settings of a preset and keeps its uuid', function () {
-    $preset = ServerPreset::factory()->create(['settings' => ['cpu' => 2]]);
+    $preset = ServerPreset::factory()->create(['settings' => ['limits' => ['cpu' => 2]]]);
 
     $this->actingAs($this->admin)->putJson("/api/admin/server-presets/{$preset->uuid}", [
         'name' => $preset->name,
-        'settings' => ['cpu' => 4, 'memory' => 4096],
+        'settings' => ['limits' => ['cpu' => 4, 'memory' => 4 * 1024 ** 3]],
     ])->assertOk()
         ->assertJsonPath('data.uuid', $preset->uuid)
-        ->assertJsonPath('data.settings.cpu', 4);
+        ->assertJsonPath('data.settings.limits.cpu', 4);
 
-    expect($preset->fresh()->settings)->toBe(['cpu' => 4, 'memory' => 4096]);
+    expect($preset->fresh()->settings)->toBe(['limits' => ['cpu' => 4, 'memory' => 4 * 1024 ** 3]]);
 });

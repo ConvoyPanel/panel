@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Support\Arr;
 use Ramsey\Uuid\Uuid;
 
 /**
@@ -31,6 +32,24 @@ class ServerPreset extends Model
         'description' => 'nullable|string|between:1,191',
         'settings' => 'required|array',
     ];
+
+    /**
+     * What it fills in, by the names of a request to create a server: `node_id`, and
+     * `limits.backups.count` for what is further down.
+     *
+     * @return array<string, mixed>
+     */
+    public function fields(): array
+    {
+        $settings = $this->settings ?? [];
+        $limits = $settings['limits'] ?? [];
+
+        return [
+            ...Arr::except($settings, 'limits'),
+            ...Arr::prependKeysWith(Arr::except($limits, 'backups'), 'limits.'),
+            ...Arr::prependKeysWith($limits['backups'] ?? [], 'limits.backups.'),
+        ];
+    }
 
     protected function casts(): array
     {

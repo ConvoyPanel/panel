@@ -22,6 +22,7 @@ use App\Support\Outbound\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\QueueServiceProvider;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -177,6 +178,24 @@ function secondFactorPasskey(User $user): Passkey
     $user->passkeys()->save($passkey);
 
     return $passkey;
+}
+
+/** A change of plan that sends a server's own limits back, with changes by their dotted names. */
+function buildBody(Server $server, array $changes = []): array
+{
+    $body = ['limits' => [
+        'cpu' => $server->cpu,
+        'memory' => $server->memory,
+        'disk' => $server->disk,
+        'bandwidth' => $server->bandwidth_limit,
+        'backups' => ['count' => $server->backup_count_limit, 'size' => $server->backup_size_limit],
+    ]];
+
+    foreach ($changes as $key => $value) {
+        Arr::set($body, $key, $value);
+    }
+
+    return $body;
 }
 
 function createServerModel(): array

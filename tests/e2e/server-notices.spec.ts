@@ -83,7 +83,7 @@ test.describe('as a customer', () => {
         await patchServer(page, () => ({
             isNodeUnreachable: false,
             bandwidthUsage: usage,
-            bandwidthLimit: 2 * TIB,
+            limits: { bandwidth: 2 * TIB },
             bandwidthResetsAt: '2027-01-23T00:00:00+00:00',
             effectiveOveragePenalty: { action: 'throttle', rate: 1_000_000 },
             diskSizes: [20 * 1024 ** 3, 100 * 1024 ** 3],

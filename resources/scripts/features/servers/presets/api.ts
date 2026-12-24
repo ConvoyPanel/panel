@@ -137,7 +137,10 @@ const destroyRoute =
     ServerPresetController.destroy['/api/admin/server-presets/{server_preset}']
 
 export const getServerPresets = async (): Promise<ServerPreset[]> => {
-    const res = await apiFetch<DataResponse<unknown[]>>(indexRoute())
+    const res =
+        await apiFetch<DataResponse<App.Data.Server.ServerPresetData[]>>(
+            indexRoute()
+        )
 
     return res.data.map(rawDataToServerPreset)
 }
@@ -153,65 +156,74 @@ export const serverPresetQueries = {
 
 export const useServerPresets = () => useQuery(serverPresetQueries.list())
 
-/**
- * The wire shape of a preset's settings: snake_case, and with the keys the
- * admin left blank omitted rather than sent as null — the API stores exactly
- * what it is given, and a preset is meant to be partial.
- */
-const settingsPayload = (settings: Partial<ServerPresetSettings>) => {
-    const payload: Record<string, unknown> = {
+/** The body of a request, without what the admin left blank. */
+const withoutBlanks = (values: Record<string, unknown>) =>
+    Object.fromEntries(
+        Object.entries(values).filter(([, value]) => value != null)
+    )
+
+const settingsPayload = ({ limits, ...settings }: ServerPresetSettings) =>
+    withoutBlanks({
         node_id: settings.nodeId,
         node_tags: settings.nodeTags,
         tags: settings.tags,
         storage_id: settings.storageId,
-        cpu: settings.cpu,
-        memory: settings.memory,
-        disk: settings.disk,
-        bandwidth: settings.bandwidth,
-        speed_limit: settings.speedLimit,
-        backup_count: settings.backupCount,
-        backup_size: settings.backupSize,
-        disks: settings.disks?.map(disk => ({
-            storage_id: disk.storageId,
-            size: disk.size,
-        })),
-        network_interface_id: settings.networkInterfaceId,
-        vlan_tag: settings.vlanTag,
-        addresses_ipv4_count: settings.addressesIpv4Count,
-        addresses_ipv6_count: settings.addressesIpv6Count,
+        limits: {
+            ...withoutBlanks({
+                cpu: limits?.cpu,
+                memory: limits?.memory,
+                disk: limits?.disk,
+                disks: limits?.disks?.map(disk => ({
+                    storage_id: disk.storageId,
+                    size: disk.size,
+                })),
+                bandwidth: limits?.bandwidth,
+                backups: withoutBlanks({
+                    count: limits?.backups?.count,
+                    size: limits?.backups?.size,
+                }),
+                network_interface_id: limits?.networkInterfaceId,
+                vlan_tag: limits?.vlanTag,
+                addresses_ipv4_count: limits?.addressesIpv4Count,
+                addresses_ipv6_count: limits?.addressesIpv6Count,
+            }),
+            // Null is no limit. JSON drops one that is undefined.
+            speed_limit: limits?.speedLimit,
+        },
         deferred_os_selection: settings.deferredOsSelection,
         image_group_uuid: settings.imageGroupUuid,
         image_uuid: settings.imageUuid,
         should_start_on_completion: settings.shouldStartOnCompletion,
-    }
-
-    return Object.fromEntries(
-        Object.entries(payload).filter(([, value]) => value != null)
-    )
-}
+    })
 
 export const createServerPreset = async (
     details: z.infer<typeof serverPresetSchema>,
-    settings: Partial<ServerPresetSettings>
+    settings: ServerPresetSettings
 ): Promise<ServerPreset> =>
     rawDataToServerPreset(
         (
-            await apiFetch<DataResponse<unknown>>(storeRoute(), {
-                body: { ...details, settings: settingsPayload(settings) },
-            })
+            await apiFetch<DataResponse<App.Data.Server.ServerPresetData>>(
+                storeRoute(),
+                {
+                    body: { ...details, settings: settingsPayload(settings) },
+                }
+            )
         ).data
     )
 
 export const updateServerPreset = async (
     uuid: string,
     details: z.infer<typeof serverPresetSchema>,
-    settings: Partial<ServerPresetSettings>
+    settings: ServerPresetSettings
 ): Promise<ServerPreset> =>
     rawDataToServerPreset(
         (
-            await apiFetch<DataResponse<unknown>>(updateRoute(uuid), {
-                body: { ...details, settings: settingsPayload(settings) },
-            })
+            await apiFetch<DataResponse<App.Data.Server.ServerPresetData>>(
+                updateRoute(uuid),
+                {
+                    body: { ...details, settings: settingsPayload(settings) },
+                }
+            )
         ).data
     )
 

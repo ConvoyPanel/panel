@@ -74,11 +74,7 @@ class ConvoyBilling
             'hostname' => $hostname,
             'node_tags' => $plan['node_tags'] ?? [],
             'limits' => [
-                'cpu' => $plan['cores'],
-                'memory' => $plan['memory_gib'] * self::GIB,
-                'disk' => $plan['disk_gib'] * self::GIB,
-                'bandwidth' => $plan['traffic_tb'] === null ? -1 : $plan['traffic_tb'] * 1000 ** 4,
-                'backups' => ['count' => $plan['backups'], 'size' => -1],
+                ...$this->limits($plan),
                 'addresses_ipv4_count' => $plan['ipv4'] ?? 1,
                 'addresses_ipv6_count' => $plan['ipv6'] ?? 0,
             ],
@@ -116,12 +112,19 @@ class ConvoyBilling
     public function changePlan(string $uuid, array $plan, string $order): void
     {
         $this->request('PATCH', "/servers/{$uuid}/settings/build", [
+            'limits' => $this->limits($plan),
+        ], "plan-{$order}");
+    }
+
+    private function limits(array $plan): array
+    {
+        return [
             'cpu' => $plan['cores'],
             'memory' => $plan['memory_gib'] * self::GIB,
             'disk' => $plan['disk_gib'] * self::GIB,
-            'bandwidth_limit' => $plan['traffic_tb'] === null ? -1 : $plan['traffic_tb'] * 1000 ** 4,
-            'backup_count_limit' => $plan['backups'],
-        ], "plan-{$order}");
+            'bandwidth' => $plan['traffic_tb'] === null ? -1 : $plan['traffic_tb'] * 1000 ** 4,
+            'backups' => ['count' => $plan['backups'], 'size' => -1],
+        ];
     }
 
     /** The customer reads the reason in the panel. */
@@ -166,7 +169,7 @@ class ConvoyBilling
                 if ($server['externalId'] !== null) {
                     yield $server['externalId'] => [
                         'used' => $server['bandwidthUsage'],
-                        'limit' => $server['bandwidthLimit'] === -1 ? null : $server['bandwidthLimit'],
+                        'limit' => $server['limits']['bandwidth'] === -1 ? null : $server['limits']['bandwidth'],
                     ];
                 }
             }

@@ -117,7 +117,9 @@ test('a size typed in GiB goes as bytes, and the speed says its Mbit/s', async (
     await form.getByRole('button', { name: 'Save changes' }).click()
 
     await expect.poll(() => sent).toBeDefined()
-    expect(sent).toEqual({ memory: 1.5 * 1024 ** 3, speed_limit: 100_000_000 })
+    expect(sent).toEqual({
+        limits: { memory: 1.5 * 1024 ** 3, speed_limit: 100_000_000 },
+    })
 })
 
 // The API takes limits in bytes, so one needn't be a whole MiB. The form took
@@ -135,8 +137,8 @@ test('saves an edit beside limits that are not whole MiB, and sends only that', 
         async route => {
             const response = await route.fetch()
             const body = await response.json()
-            body.data.backupSizeLimit = limit
-            body.data.bandwidthLimit = limit
+            body.data.limits.backups.size = limit
+            body.data.limits.bandwidth = limit
             await route.fulfill({ response, json: body })
         }
     )
@@ -159,5 +161,5 @@ test('saves an edit beside limits that are not whole MiB, and sends only that', 
     await form.getByRole('button', { name: 'Save changes' }).click()
 
     await expect.poll(() => sent).toBeDefined()
-    expect(sent).toEqual({ cpu: wanted })
+    expect(sent).toEqual({ limits: { cpu: wanted } })
 })

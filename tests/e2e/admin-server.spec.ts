@@ -83,9 +83,12 @@ test('a preset whose image was deleted says so', async ({ page }) => {
                         name: 'Small web server',
                         description: null,
                         settings: {
-                            cpu: 2,
-                            memory: 2048,
-                            disk: 20480,
+                            nodeId: null,
+                            limits: {
+                                cpu: 2,
+                                memory: 2 * 1024 ** 3,
+                                disk: 20 * 1024 ** 3,
+                            },
                             imageGroupUuid: null,
                             imageUuid: '5f4b1c52-7f0e-4c0b-9d0e-000000000003',
                         },

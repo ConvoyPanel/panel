@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Data\Server\Bandwidth\BandwidthUsageData;
+use App\Data\Server\ServerLimitsData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Webhook\WebhookEvent;
@@ -38,7 +39,7 @@ class WebhookServiceProvider extends ServiceProvider
             $changed = array_values(array_intersect(self::SERVER_SETTINGS, $server->getChangedAttributeNames()));
 
             if ($changed !== []) {
-                $this->webhooks()->notify(WebhookEvent::SERVER_UPDATED, $server, ['changed' => $changed]);
+                $this->webhooks()->notify(WebhookEvent::SERVER_UPDATED, $server, ['changed' => ServerLimitsData::namesOf($changed)]);
             }
         });
 

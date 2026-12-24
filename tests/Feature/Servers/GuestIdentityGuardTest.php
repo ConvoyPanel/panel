@@ -404,7 +404,7 @@ it('refuses a customer\'s and an administrator\'s change to another VM', functio
     yield 'admin: hostname' => [fn () => $this->actingAs($this->admin)
         ->patchJson("/api/admin/servers/{$this->server->uuid}", ['name' => 'web', 'hostname' => 'web.example.com'])];
     yield 'admin: speed limit and vCPUs' => [fn () => $this->actingAs($this->admin)
-        ->patchJson("/api/admin/servers/{$this->server->uuid}/settings/build", ['cpu' => 3, 'speed_limit' => 1024 ** 2])];
+        ->patchJson("/api/admin/servers/{$this->server->uuid}/settings/build", ['limits' => ['cpu' => 3, 'speed_limit' => 1024 ** 2]])];
     yield 'admin: another disk' => [function () {
         guestWith(SOMEBODY_ELSES, ['*/nodes/*/storage' => Http::response(['data' => []])]);
 

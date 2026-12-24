@@ -9,7 +9,7 @@ import {
     presetSettingsFromForm,
 } from '@/features/servers/presets/form-mapping.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
-import type { ServerPreset, ServerPresetSettings } from '@/types/server-preset'
+import type { ServerPreset } from '@/types/server-preset'
 import { setFormError } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -56,9 +56,7 @@ const SavePresetDialog = ({ trigger }: { trigger?: ReactElement }) => {
 
     // Read once per open so the summary under the fields cannot drift from what
     // the button will actually save.
-    const settings = open
-        ? (presetSettingsFromForm(getValues()) as ServerPresetSettings)
-        : null
+    const settings = open ? presetSettingsFromForm(getValues()) : null
 
     const submit = async (data: z.infer<typeof serverPresetSchema>) => {
         try {

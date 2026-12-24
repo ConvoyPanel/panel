@@ -518,7 +518,9 @@ test('a preset can be duplicated', async ({ page }) => {
     const name = `E2E preset ${Date.now()}`
     const response = await api(page).post('/api/admin/server-presets', {
         name,
-        settings: { cpu: 3, memory: 3072, disk: 30720 },
+        settings: {
+            limits: { cpu: 3, memory: 3 * 1024 ** 3, disk: 30 * 1024 ** 3 },
+        },
     })
     expect(response.ok(), await response.text()).toBe(true)
     const { uuid } = (await response.json()).data
@@ -530,6 +532,8 @@ test('a preset can be duplicated', async ({ page }) => {
         `Copy of ${name}`
     )
     await expect(page.getByLabel('vCPU')).toHaveValue('3')
+    await expect(page.locator('input[name=memory]')).toHaveValue('3')
+    await expect(page.locator('input[name=disk]')).toHaveValue('30')
 
     await api(page).delete(`/api/admin/server-presets/${uuid}`)
 })

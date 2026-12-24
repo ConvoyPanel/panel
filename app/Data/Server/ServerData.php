@@ -40,7 +40,6 @@ class ServerData extends Data
         public ?array $tags,
         public int $userId,
         public int $nodeId,
-        public ?int $networkInterfaceId,
         public int $vmid,
         public string $hostname,
         public string $name,
@@ -90,24 +89,19 @@ class ServerData extends Data
         public bool $isNodeUnreachable,
         /** Whether the node answers but doesn't have the server's VM. Nothing works until it's restored. */
         public bool $isGuestMissing,
-        public int $cpu,
-        public int $memory,
-        public int $disk,
+        public ServerLimitsData $limits,
+        /** Bytes. */
         public int $bandwidthUsage,
-        public int $backupCountLimit,
-        public int $backupSizeLimit,
         /**
          * Whether the node has a storage capable of holding backups. Without one
          * BackupCreationService refuses the request, so the client needs to know
          * before it offers the action rather than after the form is submitted.
          */
         public bool $hasBackupStorage,
-        public int $bandwidthLimit,
         /** The day of the month (1–31) the bandwidth quota starts over. */
         public int $bandwidthResetDay,
         /** When it does so next. */
         public CarbonImmutable $bandwidthResetsAt,
-        public ?int $speedLimit,
         /** What the server itself sets for when its bandwidth is used up. Null follows its node. */
         public ?OveragePenaltyData $overagePenalty,
         /** What happens when its bandwidth is used up: its own setting, or else its node's or the panel's. */
@@ -119,7 +113,6 @@ class ServerData extends Data
          * @var DataCollection<int, PendingChangeData>
          */
         public DataCollection $pendingChanges,
-        public ?int $vlanTag,
         public CarbonImmutable $createdAt,
         /**
          * Whether the account this payload was built for owns the server, and what it may do on
@@ -193,7 +186,6 @@ class ServerData extends Data
             tags: self::viewerIsStaff() ? $server->tags : null,
             userId: $server->user_id,
             nodeId: $server->node_id,
-            networkInterfaceId: $server->network_interface_id,
             vmid: $server->vmid,
             hostname: $server->hostname,
             name: $server->name,
@@ -209,21 +201,14 @@ class ServerData extends Data
             powerState: $isNodeUnreachable ? null : app(GuestStateCache::class)->stateFor($server),
             isNodeUnreachable: $isNodeUnreachable,
             isGuestMissing: $server->flag_reason === ServerFlagReason::GUEST_MISSING,
-            cpu: $server->cpu,
-            memory: (int) $server->memory,
-            disk: (int) $server->disk,
+            limits: ServerLimitsData::fromModel($server),
             bandwidthUsage: (int) ($server->bandwidth_usage ?? 0),
-            backupCountLimit: $server->backup_count_limit,
-            backupSizeLimit: $server->backup_size_limit,
             hasBackupStorage: $server->node->hasBackupStorage(),
-            bandwidthLimit: (int) $server->bandwidth_limit,
             bandwidthResetDay: $server->bandwidthResetDay(),
             bandwidthResetsAt: $server->bandwidthResetsAt(),
-            speedLimit: $server->speed_limit,
             overagePenalty: $server->overage_penalty,
             effectiveOveragePenalty: app(OveragePenaltyResolver::class)->for($server),
             pendingChanges: PendingChangeData::forServer($server),
-            vlanTag: $server->vlan_tag,
             createdAt: CarbonImmutable::parse($server->created_at),
             isOwner: $viewer !== null && $viewer->id === $server->user_id,
             permissions: self::permissionsFor($server, $viewer),
