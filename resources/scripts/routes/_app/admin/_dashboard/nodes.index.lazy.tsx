@@ -139,9 +139,15 @@ const NodeName = ({ node, className }: { node: Node; className?: string }) => (
 )
 
 /** A node that is being emptied, or kept free for something. */
-const NotTakingServers = ({ node }: { node: Node }) =>
+const NotTakingServers = ({
+    node,
+    className,
+}: {
+    node: Node
+    className?: string
+}) =>
     node.isAcceptingServers ? null : (
-        <Badge variant={'secondary'} className={'shrink-0'}>
+        <Badge variant={'secondary'} className={cn('shrink-0', className)}>
             <Trans>Not taking servers</Trans>
         </Badge>
     )
@@ -371,7 +377,6 @@ const NodesIndex = () => {
                                         node={node}
                                         className='text-[15px]'
                                     />
-                                    <NotTakingServers node={node} />
                                 </span>
                                 <NodeUpdateButton
                                     node={node}
@@ -382,12 +387,17 @@ const NodesIndex = () => {
                                 />
                                 <Actions>{renderActions(node)}</Actions>
                             </div>
-                            <div className='flex items-center gap-1'>
+                            <div className='flex flex-wrap items-center gap-1'>
                                 <NodeStatusIndicator node={node} />
                                 <span aria-hidden>·</span>
                                 <span>
                                     <Trans>{memory}% memory</Trans>
                                 </span>
+                                {/* Not beside the name, which it would cut off. */}
+                                <NotTakingServers
+                                    node={node}
+                                    className='ml-1'
+                                />
                             </div>
                             <div className='truncate'>
                                 {[
