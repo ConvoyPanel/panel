@@ -1,4 +1,5 @@
 import { useUser } from '@/features/auth/api.ts'
+import { openPages, usePageAccess } from '@/features/auth/page-access.ts'
 import useSignOut from '@/features/auth/use-sign-out.ts'
 import { consoleLink } from '@/features/servers/components/client/Overview/ConsolePicker.tsx'
 import useConsoleType from '@/features/servers/console/use-console-type.ts'
@@ -67,15 +68,15 @@ const SERVER_PATH = /^\/servers\/([^/]+)$/
 const usePages = (nav: SidebarNav): CommandEntryGroup[] => {
     const { t, i18n } = useLingui()
     const { data: user } = useUser()
-    const held = user?.adminPermissions ?? []
-    const isStaff = held.length > 0
+    const canOpen = usePageAccess()
+    const isStaff = (user?.adminPermissions.length ?? 0) > 0
 
     const groups: [label: string, nav: SidebarNav][] = [
         ...(isStaff
-            ? [[t`Admin`, adminNav(held)] as [string, SidebarNav]]
-            : []),
-        ...(holdsPermission(held, 'settings.read')
-            ? [[t`Settings`, settingsNav] as [string, SidebarNav]]
+            ? ([
+                  [t`Admin`, openPages(adminNav, canOpen)],
+                  [t`Settings`, openPages(settingsNav, canOpen)],
+              ] as [string, SidebarNav][])
             : []),
         [isStaff ? t`Customer area` : t`Pages`, clientNav],
     ]
@@ -191,7 +192,7 @@ const useActions = (nav: SidebarNav, open: boolean): CommandEntryGroup => {
                       },
                   ]
                 : []),
-            ...(can('nodes.manage')
+            ...(can('anchors.manage')
                 ? [
                       {
                           id: 'action:new-node',

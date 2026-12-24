@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import {
     serverDeploymentQuery,
     useConfirmGuest,
@@ -39,9 +40,11 @@ const ConfirmGuestButton = ({ server }: { server: Server }) => {
     }
 
     return (
-        <Button variant={'outline'} size={'sm'} onClick={confirmGuest}>
-            <Trans>This is its VM</Trans>
-        </Button>
+        <Can permission='servers.manage'>
+            <Button variant={'outline'} size={'sm'} onClick={confirmGuest}>
+                <Trans>This is its VM</Trans>
+            </Button>
+        </Can>
     )
 }
 
@@ -67,14 +70,16 @@ const ServerFlagNotice = ({ server }: { server: Server }) => {
                 ) : server.flagReason === 'identity_mismatch' ? (
                     <ConfirmGuestButton server={server} />
                 ) : bridgeFlags.includes(server.flagReason) ? (
-                    <Button variant={'outline'} size={'sm'} asChild>
-                        <Link
-                            to={'/admin/nodes/$nodeId/network'}
-                            params={{ nodeId: String(server.nodeId) }}
-                        >
-                            <Trans>Open network</Trans>
-                        </Link>
-                    </Button>
+                    <Can permission='nodes.read'>
+                        <Button variant={'outline'} size={'sm'} asChild>
+                            <Link
+                                to={'/admin/nodes/$nodeId/network'}
+                                params={{ nodeId: String(server.nodeId) }}
+                            >
+                                <Trans>Open network</Trans>
+                            </Link>
+                        </Button>
+                    </Can>
                 ) : undefined
             }
         >

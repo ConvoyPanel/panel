@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import AppliesTo from '@/features/policies/components/AppliesTo.tsx'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
@@ -173,6 +174,8 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
     const { t } = useLingui()
     const confirm = useConfirmationStore(state => state.confirm)
 
+    const canManage = useAdminPermission('servers.manage')
+
     const toggle = async (policy: FirewallPolicy, isEnabled: boolean) => {
         try {
             await toggleFirewallPolicy(policy.uuid, isEnabled)
@@ -253,7 +256,7 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                         <IconShieldCheck stroke={1.75} />
                     </span>
                     <span className='flex min-w-0 flex-col whitespace-normal'>
-                        {readOnly?.(policy) ? (
+                        {!canManage || readOnly?.(policy) ? (
                             <span className='text-foreground truncate font-medium'>
                                 {policy.name}
                             </span>
@@ -301,6 +304,7 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                 readOnly?.(policy) ? null : (
                     <Switch
                         checked={policy.isEnabled}
+                        disabled={!canManage}
                         onCheckedChange={checked => toggle(policy, checked)}
                         aria-label={switchLabel(policy)}
                         className='align-middle'
@@ -320,7 +324,7 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                         <IconChevronRight className='size-[15px]' stroke={2} />
                     </Link>
                 ) : (
-                    <Actions>
+                    <Actions permission='servers.manage'>
                         <DropdownMenuItem onClick={() => onEdit(policy)}>
                             {t`Edit`}
                         </DropdownMenuItem>

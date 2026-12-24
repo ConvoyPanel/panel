@@ -75,7 +75,7 @@ const TelemetrySettingsPage = () => {
             {isLoading ? (
                 <Skeleton className={'rounded-tray h-40'} />
             ) : (
-                <Form {...form}>
+                <Form {...form} permission='settings.manage'>
                     <form
                         noValidate
                         onSubmit={form.handleSubmit(submit)}

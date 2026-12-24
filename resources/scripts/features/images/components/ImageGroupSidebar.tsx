@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import CreateImageCard from '@/features/images/components/CreateImageCard.tsx'
 import ImageCard from '@/features/images/components/ImageCard.tsx'
 import ImageGroupMark from '@/features/images/components/ImageGroupMark.tsx'
@@ -50,10 +51,12 @@ const ImageGroupSidebar = ({ group, close }: Props) => {
     } = useImageDefinitions(shown?.uuid, {})
 
     const addImage = (
-        <Button onClick={() => setIsCreating(true)} disabled={isCreating}>
-            <IconPlus className={'size-4'} />
-            <Trans>Add image</Trans>
-        </Button>
+        <Can permission='image-groups.manage'>
+            <Button onClick={() => setIsCreating(true)} disabled={isCreating}>
+                <IconPlus className={'size-4'} />
+                <Trans>Add image</Trans>
+            </Button>
+        </Can>
     )
 
     return (
@@ -86,7 +89,9 @@ const ImageGroupSidebar = ({ group, close }: Props) => {
                             </SheetDescription>
                         </SheetHeader>
                         {Boolean(definitions?.length) && (
-                            <div className={'flex justify-end'}>{addImage}</div>
+                            <div className={'flex justify-end empty:hidden'}>
+                                {addImage}
+                            </div>
                         )}
                         {isError && !definitions ? (
                             <Card>
@@ -112,6 +117,7 @@ const ImageGroupSidebar = ({ group, close }: Props) => {
                                             title={t`No images`}
                                             description={t`Add an image to this group.`}
                                             action={addImage}
+                                            permission={'image-groups.manage'}
                                         />
                                     </CardContent>
                                 )}

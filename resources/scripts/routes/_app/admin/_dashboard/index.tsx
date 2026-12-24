@@ -5,4 +5,5 @@ import { prefetch } from '@/lib/prefetch.ts'
 
 export const Route = createFileRoute('/_app/admin/_dashboard/')({
     loader: () => prefetch(overviewQueries.metrics()),
+    staticData: { permission: 'overview.read' },
 })

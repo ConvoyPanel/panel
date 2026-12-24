@@ -166,7 +166,9 @@ const DataTableToolbar = <TData,>({
                             isFiltered &&
                             resetButton('sm:hidden')}
                         {mobileAction && (
-                            <div className='sm:hidden'>{mobileAction}</div>
+                            <div className='empty:hidden sm:hidden'>
+                                {mobileAction}
+                            </div>
                         )}
                     </div>
                 )}
@@ -194,7 +196,7 @@ const DataTableToolbar = <TData,>({
             {rightActions && (
                 <div
                     className={cn(
-                        'ml-auto flex flex-wrap items-center justify-end gap-2',
+                        'ml-auto flex flex-wrap items-center justify-end gap-2 empty:hidden',
                         mobileAction && 'max-sm:hidden'
                     )}
                 >

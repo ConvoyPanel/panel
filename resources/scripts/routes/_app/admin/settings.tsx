@@ -98,5 +98,6 @@ export const Route = createFileRoute('/_app/admin/settings')({
     component: SettingsLayout,
     staticData: {
         title: msg`Settings`,
+        permission: 'settings.read',
     },
 })

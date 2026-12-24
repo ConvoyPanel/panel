@@ -1,3 +1,6 @@
+import Can from '@/features/auth/components/Can.tsx'
+import PageLink from '@/features/auth/components/PageLink.tsx'
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import { systemAddressLabel } from '@/features/ipam/addressLabel.ts'
 import {
     addressQueries,
@@ -39,7 +42,7 @@ import { getApiErrorReason } from '@/utils/http.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Link, createLazyFileRoute, useParams } from '@tanstack/react-router'
+import { createLazyFileRoute, useParams } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import { useMemo, useState } from 'react'
 
@@ -98,7 +101,7 @@ const systemReservedReason = (address: Address) => {
 }
 
 const ServerLink = ({ server }: { server: { id: number; name: string } }) => (
-    <Link
+    <PageLink
         className={
             'text-foreground min-w-0 truncate underline-offset-4 hover:underline'
         }
@@ -106,7 +109,7 @@ const ServerLink = ({ server }: { server: { id: number; name: string } }) => (
         params={{ serverId: String(server.id) }}
     >
         <LongText>{server.name}</LongText>
-    </Link>
+    </PageLink>
 )
 
 const BlockIndex = () => {
@@ -152,6 +155,7 @@ const BlockIndex = () => {
             }),
         ])
     }
+    const canManage = useAdminPermission('address-block-groups.manage')
     const openModal = useOpenModal(useAddressModal)
     const openBlockModal = useOpenModal(useAddressBlockModal)
 
@@ -310,10 +314,10 @@ const BlockIndex = () => {
                 </span>
             ),
         },
-        actionsColumn<Address>(
-            ({ row }) => renderActions(row.original),
-            ({ row }) => systemReservedReason(row.original)
-        ),
+        actionsColumn<Address>(({ row }) => renderActions(row.original), {
+            permission: 'address-block-groups.manage',
+            disabledReason: ({ row }) => systemReservedReason(row.original),
+        }),
     ]
 
     return (
@@ -327,12 +331,14 @@ const BlockIndex = () => {
             <PageToolbar
                 actions={
                     block && (
-                        <Button
-                            variant={'outline'}
-                            onClick={() => openBlockModal('edit', block)}
-                        >
-                            <Trans>Edit block</Trans>
-                        </Button>
+                        <Can permission={'address-block-groups.manage'}>
+                            <Button
+                                variant={'outline'}
+                                onClick={() => openBlockModal('edit', block)}
+                            >
+                                <Trans>Edit block</Trans>
+                            </Button>
+                        </Can>
                     )
                 }
             />
@@ -376,7 +382,7 @@ const BlockIndex = () => {
                     searchPlaceholder={t`Search addresses`}
                     toolbar
                     filterFields={[stateFilterField()]}
-                    enableRowSelection
+                    enableRowSelection={canManage}
                     bulkActions={(addresses, clear) => (
                         <AddressBulkActions
                             selection={addresses.map(address => ({
@@ -460,6 +466,7 @@ const BlockIndex = () => {
                                     </span>
                                 </div>
                                 <Actions
+                                    permission={'address-block-groups.manage'}
                                     disabledReason={systemReservedReason(
                                         address
                                     )}

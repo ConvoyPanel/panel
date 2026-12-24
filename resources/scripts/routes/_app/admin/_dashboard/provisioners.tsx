@@ -8,5 +8,6 @@ export const Route = createFileRoute('/_app/admin/_dashboard/provisioners')({
     loader: () => prefetch(provisionerQueries.list()),
     staticData: {
         title: msg`Provisioners`,
+        permission: 'image-groups.read',
     },
 })

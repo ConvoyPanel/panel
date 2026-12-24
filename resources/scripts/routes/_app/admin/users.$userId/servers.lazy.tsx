@@ -79,9 +79,10 @@ const columns: ColumnDef<Server>[] = [
         meta: { skeletonWidth: '4rem' },
         cell: ({ row }) => <ServerStatus server={row.original} />,
     },
-    actionsColumn<Server>(({ row }) => (
-        <ServerPowerActions server={row.original} />
-    )),
+    actionsColumn<Server>(
+        ({ row }) => <ServerPowerActions server={row.original} />,
+        { permission: 'servers.power' }
+    ),
 ]
 
 const UserServers = () => {
@@ -141,7 +142,7 @@ const UserServers = () => {
                                     <ServerStatus server={server} />
                                 </span>
                             </div>
-                            <Actions>
+                            <Actions permission='servers.power'>
                                 <ServerPowerActions server={server} />
                             </Actions>
                         </div>

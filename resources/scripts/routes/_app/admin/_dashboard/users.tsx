@@ -10,5 +10,5 @@ export const Route = createFileRoute('/_app/admin/_dashboard/users')({
         if (isBareList(location))
             prefetch(userQueries.list(initialTableParams()))
     },
-    staticData: { title: msg`Users` },
+    staticData: { title: msg`Users`, permission: 'users.read' },
 })

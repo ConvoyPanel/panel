@@ -10,6 +10,7 @@ export const Route = createFileRoute(
 )({
     staticData: {
         title: msg`New preset`,
+        permission: 'servers.manage',
     },
     // The preset to start from, for Duplicate.
     validateSearch: z.object({ from: z.string().optional().catch(undefined) }),

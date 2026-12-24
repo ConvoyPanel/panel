@@ -1,6 +1,7 @@
 import { createNodeAgentEnrollment } from '@/features/anchors/api.ts'
 import EnrollmentPanel from '@/features/anchors/components/EnrollmentPanel.tsx'
 import InstallAnchorCard from '@/features/anchors/components/InstallAnchorCard.tsx'
+import Can from '@/features/auth/components/Can.tsx'
 import { nodeQueries } from '@/features/nodes/api.ts'
 import { Node } from '@/types/node.ts'
 import { t } from '@lingui/core/macro'
@@ -131,19 +132,21 @@ const AnchorSection = ({ node }: { node: Node }) => {
                     {summary(node)}
                 </p>
             </CardContent>
-            <CardFooter>
-                <Button
-                    type={'button'}
-                    variant={'outline'}
-                    onClick={() => setOpen(true)}
-                >
-                    {node.agentEnrolledAt === null ? (
-                        <Trans>Install and enroll Anchor</Trans>
-                    ) : (
-                        <Trans>Enroll again</Trans>
-                    )}
-                </Button>
-            </CardFooter>
+            <Can permission='nodes.manage'>
+                <CardFooter>
+                    <Button
+                        type={'button'}
+                        variant={'outline'}
+                        onClick={() => setOpen(true)}
+                    >
+                        {node.agentEnrolledAt === null ? (
+                            <Trans>Install and enroll Anchor</Trans>
+                        ) : (
+                            <Trans>Enroll again</Trans>
+                        )}
+                    </Button>
+                </CardFooter>
+            </Can>
 
             <ResponsiveDialog open={open} onOpenChange={setOpen}>
                 {open && <EnrollmentContent node={node} />}

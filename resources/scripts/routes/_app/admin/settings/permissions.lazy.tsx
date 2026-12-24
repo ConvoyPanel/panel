@@ -69,7 +69,7 @@ const PermissionSettingsPage = () => {
             {isLoading ? (
                 <Skeleton className={'rounded-tray h-48'} />
             ) : (
-                <Form {...form}>
+                <Form {...form} permission='settings.manage'>
                     <form
                         noValidate
                         onSubmit={form.handleSubmit(submit)}

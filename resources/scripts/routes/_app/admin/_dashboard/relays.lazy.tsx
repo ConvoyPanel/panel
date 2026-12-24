@@ -6,6 +6,7 @@ import RelayDialog, {
     type RelayDialogTarget,
 } from '@/features/anchors/components/RelayDialog.tsx'
 import type { Relay } from '@/features/anchors/types.ts'
+import Can from '@/features/auth/components/Can.tsx'
 import useUrlSort from '@/hooks/use-url-sort.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { plural, t } from '@lingui/core/macro'
@@ -97,15 +98,20 @@ const Relays = () => {
             sortBy: relay => relay.name,
             header: t`Name`,
             cell: relay => (
-                <button
-                    type={'button'}
-                    className={
-                        'text-foreground max-w-64 truncate text-left font-medium underline-offset-4 hover:underline'
-                    }
-                    onClick={() => setTarget({ mode: 'edit', relay })}
+                <Can
+                    permission='anchors.manage'
+                    fallback={<LongText>{relay.name}</LongText>}
                 >
-                    <LongText>{relay.name}</LongText>
-                </button>
+                    <button
+                        type={'button'}
+                        className={
+                            'text-foreground max-w-64 truncate text-left font-medium underline-offset-4 hover:underline'
+                        }
+                        onClick={() => setTarget({ mode: 'edit', relay })}
+                    >
+                        <LongText>{relay.name}</LongText>
+                    </button>
+                </Can>
             ),
         },
         {
@@ -167,7 +173,7 @@ const Relays = () => {
             key: 'actions',
             align: 'right',
             cell: relay => (
-                <Actions>
+                <Actions permission='anchors.manage'>
                     <DropdownMenuItem
                         onClick={() => setTarget({ mode: 'edit', relay })}
                     >
@@ -202,10 +208,12 @@ const Relays = () => {
     ]
 
     const addButton = (
-        <Button onClick={() => setTarget({ mode: 'new' })}>
-            <IconPlus className={'size-4'} />
-            <Trans>Add relay</Trans>
-        </Button>
+        <Can permission='anchors.manage'>
+            <Button onClick={() => setTarget({ mode: 'new' })}>
+                <IconPlus className={'size-4'} />
+                <Trans>Add relay</Trans>
+            </Button>
+        </Can>
     )
 
     const relays = data?.items
@@ -220,6 +228,7 @@ const Relays = () => {
                 title: t`No relays`,
                 description: t`Add a relay for nodes that browsers can’t reach.`,
                 action: addButton,
+                permission: 'anchors.manage',
             }}
             dialogs={<RelayDialog target={target} setTarget={setTarget} />}
         >

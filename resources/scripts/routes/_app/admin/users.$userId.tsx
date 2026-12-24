@@ -98,5 +98,6 @@ export const Route = createFileRoute('/_app/admin/users/$userId')({
         // Names the section, not the row: the breadcrumb then reads "Users > Overview", and the
         // account's own name is already the sidebar's context header.
         title: msg`Users`,
+        permission: 'users.read',
     },
 })

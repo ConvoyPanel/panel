@@ -414,14 +414,14 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
                                                       )
                                             }
                                             className={'bg-muted h-1 flex-1'}
-                                            indicatorClassName={cn(
+                                            // The running one too: ink reads
+                                            // as a stray mark on a phone.
+                                            indicatorClassName={
                                                 step.status ===
-                                                    DeploymentStatus.Completed &&
-                                                    'bg-success',
-                                                step.status ===
-                                                    DeploymentStatus.Failed &&
-                                                    'bg-destructive'
-                                            )}
+                                                DeploymentStatus.Failed
+                                                    ? 'bg-destructive'
+                                                    : 'bg-success'
+                                            }
                                         />
                                     ))}
                                 </div>

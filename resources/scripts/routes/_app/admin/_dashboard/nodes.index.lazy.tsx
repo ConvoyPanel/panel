@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import {
     useNodeTags,
     useNodeUpdateCounts,
@@ -216,13 +217,15 @@ const NodesIndex = () => {
             <DropdownMenuItem onClick={() => copy(node.id.toString())}>
                 <Trans>Copy ID</Trans>
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-                variant={'destructive'}
-                onClick={() => confirmAndDelete(node)}
-            >
-                <Trans>Delete</Trans>
-            </DropdownMenuItem>
+            <Can permission='nodes.manage'>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    variant={'destructive'}
+                    onClick={() => confirmAndDelete(node)}
+                >
+                    <Trans>Delete</Trans>
+                </DropdownMenuItem>
+            </Can>
         </>
     )
 
@@ -318,10 +321,12 @@ const NodesIndex = () => {
     ]
 
     const addNode = (
-        <Link className={buttonVariants()} to='/admin/nodes/create'>
-            <IconPlus className={'size-4'} />
-            <Trans>Add node</Trans>
-        </Link>
+        <Can permission='anchors.manage'>
+            <Link className={buttonVariants()} to='/admin/nodes/create'>
+                <IconPlus className={'size-4'} />
+                <Trans>Add node</Trans>
+            </Link>
+        </Can>
     )
 
     return (
@@ -338,6 +343,7 @@ const NodesIndex = () => {
                 title: t`No nodes`,
                 description: t`Add a Proxmox host to run servers on.`,
                 action: addNode,
+                permission: 'anchors.manage',
             }}
             dialogs={
                 <>
@@ -422,13 +428,15 @@ const NodesIndex = () => {
                 }}
                 rightActions={addNode}
                 mobileAction={
-                    <Link
-                        className={buttonVariants({ size: 'icon' })}
-                        to='/admin/nodes/create'
-                        aria-label={t`Add node`}
-                    >
-                        <IconPlus className={'size-4'} />
-                    </Link>
+                    <Can permission='anchors.manage'>
+                        <Link
+                            className={buttonVariants({ size: 'icon' })}
+                            to='/admin/nodes/create'
+                            aria-label={t`Add node`}
+                        >
+                            <IconPlus className={'size-4'} />
+                        </Link>
+                    </Can>
                 }
                 {...tableProps}
                 columnVisibility={{

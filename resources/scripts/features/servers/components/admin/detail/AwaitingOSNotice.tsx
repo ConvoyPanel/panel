@@ -1,5 +1,4 @@
-import { useUser as useViewer } from '@/features/auth/api.ts'
-import { useUser } from '@/features/users/api.ts'
+import Can from '@/features/auth/components/Can.tsx'
 import useClipboard from '@/hooks/use-clipboard.ts'
 import type { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
@@ -21,10 +20,8 @@ import { Button } from '@/components/ui/Button'
  */
 const AwaitingOSNotice = ({ server }: { server: Server }) => {
     const { t } = useLingui()
-    const { data: viewer } = useViewer()
-    const { data: owner } = useUser(server.userId)
     const { copy, copied } = useClipboard({ timeout: 1400 })
-    const ownerName = owner && isolate(owner.name)
+    const ownerName = server.owner && isolate(server.owner.name)
 
     return (
         <Alert>
@@ -49,7 +46,7 @@ const AwaitingOSNotice = ({ server }: { server: Server }) => {
                 >
                     {copied ? t`Copied` : t`Copy link`}
                 </Button>
-                {viewer?.adminPermissions?.includes('servers.manage') && (
+                <Can permission='servers.manage'>
                     <Button variant={'outline'} size={'sm'} asChild>
                         <Link
                             to={'/servers/$serverUuid'}
@@ -58,7 +55,7 @@ const AwaitingOSNotice = ({ server }: { server: Server }) => {
                             <Trans>Install one now</Trans>
                         </Link>
                     </Button>
-                )}
+                </Can>
             </AlertAction>
         </Alert>
     )

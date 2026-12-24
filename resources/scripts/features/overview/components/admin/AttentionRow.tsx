@@ -108,7 +108,7 @@ const AttentionRow = ({ item }: { item: AttentionItem }) => {
                 )}
                 <span
                     className={cn(
-                        'text-foreground font-medium wrap-anywhere sm:truncate',
+                        'text-foreground font-medium wrap-anywhere sm:line-clamp-2',
                         canOpen && 'max-sm:hidden'
                     )}
                     title={title}

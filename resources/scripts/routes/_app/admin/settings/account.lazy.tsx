@@ -90,7 +90,7 @@ const AccountSettingsPage = () => {
             {isLoading ? (
                 <Skeleton className={'rounded-tray h-64'} />
             ) : (
-                <Form {...form}>
+                <Form {...form} permission='settings.manage'>
                     {/* One form across both trays: a single save, on the page
                         under them (Settings board). */}
                     <form

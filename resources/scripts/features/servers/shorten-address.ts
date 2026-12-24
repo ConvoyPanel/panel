@@ -1,8 +1,12 @@
-/** Longer than an IPv4 address with a port, so only IPv6 and names are cut. */
+/** Longer than an IPv4 address with a port. */
 const MAX_LENGTH = 24
 
 export const isLongAddress = (address: string): boolean =>
     address.length > MAX_LENGTH
+
+/** Not a name or an IPv4 address with a port. */
+const isIpv6 = (address: string): boolean =>
+    /^[\da-f:]+$/i.test(address) && address.split(':').length > 2
 
 /** An IPv6 address's eight groups, with the ones `::` stands for as 0. */
 const groupsOf = (address: string): string[] => {
@@ -23,7 +27,7 @@ const groupsOf = (address: string): string[] => {
  * and the last group, which tell two servers apart.
  */
 export const shortenAddress = (address: string): string => {
-    if (!isLongAddress(address) || !address.includes(':')) return address
+    if (!isLongAddress(address) || !isIpv6(address)) return address
 
     const groups = groupsOf(address)
 

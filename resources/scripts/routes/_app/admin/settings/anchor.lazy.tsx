@@ -76,7 +76,7 @@ const AnchorSettingsPage = () => {
             {isLoading ? (
                 <Skeleton className={'rounded-tray h-64'} />
             ) : (
-                <Form {...form}>
+                <Form {...form} permission='settings.manage'>
                     <form
                         noValidate
                         onSubmit={form.handleSubmit(submit)}

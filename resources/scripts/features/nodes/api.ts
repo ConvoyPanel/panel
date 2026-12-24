@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     overagePenaltyFields,
     overagePenaltyPayload,
@@ -231,7 +232,8 @@ export const nodeTagsQuery = queryOptions({
     queryFn: getNodeTags,
 })
 
-export const useNodeTags = () => useQuery(nodeTagsQuery)
+export const useNodeTags = () =>
+    useQuery({ ...nodeTagsQuery, enabled: useAdminPermission('nodes.read') })
 
 /** How many nodes have an update for each. */
 export type NodeUpdateCounts = Record<App.Enums.Node.NodeUpdateKind, number>

@@ -1,3 +1,4 @@
+import PageLink from '@/features/auth/components/PageLink.tsx'
 import BandwidthCard from '@/features/bandwidth/components/BandwidthCard.tsx'
 import { bandwidthAllowance } from '@/features/bandwidth/monthly-bandwidth.ts'
 import { useServer } from '@/features/servers/admin/api.ts'
@@ -23,14 +24,12 @@ import { serverQueries as clientServerQueries } from '@/features/servers/detail/
 import { isUsable } from '@/features/servers/lifecycle.ts'
 import { serverStateQueries } from '@/features/servers/state/api.ts'
 import useStateReading from '@/features/servers/use-state-reading.ts'
-import { useUser } from '@/features/users/api.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
 import { cn } from '@/utils'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
 
 import { pollUntilNotFound } from '@/lib/query-client.ts'
@@ -73,24 +72,20 @@ const lifecycles: Partial<Record<ServerLifecycle, [MessageDescriptor, Tone]>> =
 const linkClass =
     'text-foreground underline-offset-4 hover:underline focus-visible:shadow-focus rounded-sm outline-none'
 
-const Owner = ({ userId }: { userId: number }) => {
-    const { data: user } = useUser(userId)
-
-    return (
-        <Link
-            to={'/admin/users/$userId'}
-            params={{ userId: String(userId) }}
-            className={cn(linkClass, 'inline-flex items-center gap-2')}
-        >
-            <UserAvatar
-                name={user?.name}
-                src={user?.avatarUrl}
-                className={'size-5 text-[11px]'}
-            />
-            {user?.name ?? t`User ${userId}`}
-        </Link>
-    )
-}
+const Owner = ({ userId, owner }: Server) => (
+    <PageLink
+        to={'/admin/users/$userId'}
+        params={{ userId: String(userId) }}
+        className={cn(linkClass, 'inline-flex items-center gap-2')}
+    >
+        <UserAvatar
+            name={owner?.name}
+            src={owner?.avatarUrl}
+            className={'size-5 text-[11px]'}
+        />
+        {owner?.name ?? t`User ${userId}`}
+    </PageLink>
+)
 
 /** What the Details card says further down, where a phone has it at once. */
 const phoneDetails = (server: Server) =>
@@ -98,22 +93,22 @@ const phoneDetails = (server: Server) =>
         server.address && (
             <PhoneAddress key={'address'} address={server.address} short />
         ),
-        <Link
+        <PageLink
             key={'owner'}
             to={'/admin/users/$userId'}
             params={{ userId: String(server.userId) }}
             className={'min-w-0 truncate'}
         >
             <bdi>{server.owner?.name ?? t`User ${server.userId}`}</bdi>
-        </Link>,
-        <Link
+        </PageLink>,
+        <PageLink
             key={'node'}
             to={'/admin/nodes/$nodeId'}
             params={{ nodeId: String(server.nodeId) }}
             className={'min-w-0 truncate'}
         >
             <bdi>{server.node?.displayName ?? t`Node ${server.nodeId}`}</bdi>
-        </Link>,
+        </PageLink>,
     ].filter(Boolean)
 
 /* The allocations. Node sits with Details (where it runs, who owns it) so the
@@ -248,17 +243,17 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                         {server && (
                             <>
                                 <CardDetail label={t`Node`}>
-                                    <Link
+                                    <PageLink
                                         to={'/admin/nodes/$nodeId'}
                                         params={{ nodeId }}
                                         className={linkClass}
                                     >
                                         {server.node?.displayName ??
                                             t`Node ${nodeId}`}
-                                    </Link>
+                                    </PageLink>
                                 </CardDetail>
                                 <CardDetail label={t`Owner`}>
-                                    <Owner userId={server.userId} />
+                                    <Owner {...server} />
                                 </CardDetail>
                                 <CardDetail label={t`VMID`}>
                                     <CopyValue
@@ -312,7 +307,11 @@ const ServerDetailOverview = ({ serverId }: Props) => {
             </div>
 
             {isReady && !addressesFailed && (
-                <AddressesCard server={server} addresses={addresses} />
+                <AddressesCard
+                    source={'admin'}
+                    server={server}
+                    addresses={addresses}
+                />
             )}
         </>
     )

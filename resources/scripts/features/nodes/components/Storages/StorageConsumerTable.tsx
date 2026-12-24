@@ -89,6 +89,7 @@ const StorageConsumerTable = ({
                           // opening onto nothing. A backup has no detail, its
                           // age, until it has finished.
                           <Actions
+                              permission='nodes.manage'
                               disabledReason={
                                   row.deletable
                                       ? undefined

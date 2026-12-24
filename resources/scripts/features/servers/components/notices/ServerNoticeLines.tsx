@@ -1,4 +1,5 @@
 import { monthlyBandwidth } from '@/features/bandwidth/monthly-bandwidth.ts'
+import { useServerState } from '@/features/servers/detail/api.ts'
 import { isUsable, mustStayOff } from '@/features/servers/lifecycle.ts'
 import { describePendingChanges } from '@/features/servers/pending-changes.ts'
 import type { Server } from '@/types/server.ts'
@@ -18,6 +19,29 @@ interface Props {
     className?: string
     /** Lines that only one page has, before the others. */
     children?: ReactNode
+}
+
+/** It can be shut down, and then it stays off until the move is finished. */
+const KeptOff = ({ uuid }: { uuid: string }) => {
+    const { data: state, isPending } = useServerState(uuid)
+
+    if (isPending) return null
+
+    return (
+        <NoticeLine>
+            {state?.powerState === 'running' ? (
+                <Trans>
+                    This server can't be restarted right now. Contact your
+                    provider.
+                </Trans>
+            ) : (
+                <Trans>
+                    This server can't be started right now. Contact your
+                    provider.
+                </Trans>
+            )}
+        </NoticeLine>
+    )
 }
 
 /**
@@ -54,14 +78,7 @@ const ServerNoticeLines = ({
                 </NoticeLine>
             )}
             {/* And here how to finish the move. */}
-            {isKeptOff && !isAdmin && (
-                <NoticeLine>
-                    <Trans>
-                        This server can't be started right now. Contact your
-                        provider.
-                    </Trans>
-                </NoticeLine>
-            )}
+            {isKeptOff && !isAdmin && <KeptOff uuid={server.uuid} />}
             {children}
             {server.isNodeUnreachable &&
                 !server.isGuestMissing &&

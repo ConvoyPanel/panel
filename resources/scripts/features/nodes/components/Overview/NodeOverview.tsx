@@ -1,5 +1,6 @@
 import PanelLinkAlerts from '@/features/anchors/components/PanelLinkAlerts.tsx'
 import PanelLinkNotices from '@/features/anchors/components/PanelLinkNotices.tsx'
+import Can from '@/features/auth/components/Can.tsx'
 import {
     useCheckNode,
     useNode,
@@ -370,12 +371,14 @@ const UnmanagedGuestsRow = ({ nodeId }: { nodeId: number }) => {
     return (
         <SystemRow label={t`VMs not in Convoy`}>
             {data.unmanagedCount}{' '}
-            <Link
-                to={'/admin/servers/import'}
-                className={'ml-1 underline underline-offset-2'}
-            >
-                <Trans>Import</Trans>
-            </Link>
+            <Can permission='servers.manage'>
+                <Link
+                    to={'/admin/servers/import'}
+                    className={'ml-1 underline underline-offset-2'}
+                >
+                    <Trans>Import</Trans>
+                </Link>
+            </Can>
         </SystemRow>
     )
 }
@@ -402,31 +405,33 @@ const ClusterFlagNotice = ({ node }: { node: Node }) => {
                         node.clusterFlagProperties
                     )}
             </AlertDescription>
-            <AlertAction>
-                <Button
-                    variant={'outline'}
-                    size={'sm'}
-                    loading={unflagCluster.isPending}
-                    onClick={() =>
-                        node.clusterId !== null &&
-                        unflagCluster.mutate(node.clusterId, {
-                            onSuccess: () =>
-                                toast.add({
-                                    title: t`Members confirmed`,
-                                    type: 'success',
-                                }),
-                            onError: e =>
-                                toast.add({
-                                    title: t`Couldn't confirm the members`,
-                                    description: getApiErrorReason(e),
-                                    type: 'error',
-                                }),
-                        })
-                    }
-                >
-                    <Trans>Confirm members</Trans>
-                </Button>
-            </AlertAction>
+            <Can permission='nodes.manage'>
+                <AlertAction>
+                    <Button
+                        variant={'outline'}
+                        size={'sm'}
+                        loading={unflagCluster.isPending}
+                        onClick={() =>
+                            node.clusterId !== null &&
+                            unflagCluster.mutate(node.clusterId, {
+                                onSuccess: () =>
+                                    toast.add({
+                                        title: t`Members confirmed`,
+                                        type: 'success',
+                                    }),
+                                onError: e =>
+                                    toast.add({
+                                        title: t`Couldn't confirm the members`,
+                                        description: getApiErrorReason(e),
+                                        type: 'error',
+                                    }),
+                            })
+                        }
+                    >
+                        <Trans>Confirm members</Trans>
+                    </Button>
+                </AlertAction>
+            </Can>
         </Alert>
     )
 }

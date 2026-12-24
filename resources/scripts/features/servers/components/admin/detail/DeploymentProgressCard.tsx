@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     serverDeploymentQuery,
     serverQueries,
@@ -83,6 +84,7 @@ const DeploymentProgressCard = ({ server }: { server: Server }) => {
     const confirm = useConfirmationStore(store => store.confirm)
     const queryClient = useQueryClient()
     const cancellation = useCancelMigration()
+    const canManage = useAdminPermission('servers.manage')
     const { data } = useQuery({
         ...serverDeploymentQuery(server.uuid, server.lifecycle),
         refetchInterval: pollUntilNotFound(2_000),
@@ -102,6 +104,7 @@ const DeploymentProgressCard = ({ server }: { server: Server }) => {
 
     const wait = steps.find(step => step.wait)?.wait
     const isMigrationCancelable =
+        canManage &&
         deployment?.type === DeploymentType.Migrate &&
         (deployment.isCancelable || deployment.isCanceling)
 
@@ -156,15 +159,17 @@ const DeploymentProgressCard = ({ server }: { server: Server }) => {
                 ) : (
                     <Skeleton className={'h-5 w-48'} />
                 )}
-                <RebuildCancellation
-                    server={server}
-                    deployment={deployment}
-                    onSettled={() =>
-                        queryClient.invalidateQueries({
-                            queryKey: serverQueries.all(),
-                        })
-                    }
-                />
+                {canManage && (
+                    <RebuildCancellation
+                        server={server}
+                        deployment={deployment}
+                        onSettled={() =>
+                            queryClient.invalidateQueries({
+                                queryKey: serverQueries.all(),
+                            })
+                        }
+                    />
+                )}
             </CardContent>
             {isMigrationCancelable && (
                 <CardFooter>

@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { serverDeploymentQuery } from '@/features/servers/admin/api.ts'
 import { useDismissMigrationFailure } from '@/features/servers/admin/migration.ts'
 import ApplySettingsButton from '@/features/servers/components/admin/detail/ApplySettingsButton.tsx'
@@ -140,63 +141,66 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
                     </p>
                 )}
             </AlertDescription>
-            {isUnfinishedRestore && (
-                <AlertAction>
-                    <ApplySettingsButton uuid={server.uuid} />
-                </AlertAction>
-            )}
-            {server.lifecycle === ServerLifecycle.InstallFailed && (
-                <AlertAction>
-                    <Button variant={'outline'} size={'sm'} asChild>
-                        <Link
-                            to={'/servers/$serverUuid'}
-                            params={{ serverUuid: server.uuid }}
-                        >
-                            <Trans>Try again</Trans>
-                        </Link>
-                    </Button>
-                </AlertAction>
-            )}
-            {server.lifecycle === ServerLifecycle.DeletionFailed && (
-                <AlertAction>
-                    <Button
-                        variant={'outline'}
-                        size={'sm'}
-                        onClick={() => deletion.requestDelete(server)}
-                    >
-                        <Trans>Try again</Trans>
-                    </Button>
-                    {deletion.dialog}
-                </AlertAction>
-            )}
-            {isMigration && (
-                <AlertAction>
-                    {deployment.isResumable && (
-                        <ResumeMigrationButton uuid={server.uuid} />
-                    )}
-                    {/* Convoy still has the server on the node it left, so there is
-                        nothing to dismiss: the API refuses that too. */}
-                    {!server.isSwitchPending && (
+            <Can permission='servers.manage'>
+                {isUnfinishedRestore && (
+                    <AlertAction>
+                        <ApplySettingsButton uuid={server.uuid} />
+                    </AlertAction>
+                )}
+                {server.lifecycle === ServerLifecycle.InstallFailed && (
+                    <AlertAction>
+                        <Button variant={'outline'} size={'sm'} asChild>
+                            <Link
+                                to={'/servers/$serverUuid'}
+                                params={{ serverUuid: server.uuid }}
+                            >
+                                <Trans>Try again</Trans>
+                            </Link>
+                        </Button>
+                    </AlertAction>
+                )}
+                {server.lifecycle === ServerLifecycle.DeletionFailed && (
+                    <AlertAction>
                         <Button
                             variant={'outline'}
                             size={'sm'}
-                            loading={dismissal.isPending}
-                            onClick={() =>
-                                dismissal.mutate(server.uuid, {
-                                    onError: e =>
-                                        toast.add({
-                                            title: t`Couldn't dismiss the failure`,
-                                            description: getApiErrorReason(e),
-                                            type: 'error',
-                                        }),
-                                })
-                            }
+                            onClick={() => deletion.requestDelete(server)}
                         >
-                            <Trans>Dismiss</Trans>
+                            <Trans>Try again</Trans>
                         </Button>
-                    )}
-                </AlertAction>
-            )}
+                        {deletion.dialog}
+                    </AlertAction>
+                )}
+                {isMigration && (
+                    <AlertAction>
+                        {deployment.isResumable && (
+                            <ResumeMigrationButton uuid={server.uuid} />
+                        )}
+                        {/* Convoy still has the server on the node it left, so there is
+                        nothing to dismiss: the API refuses that too. */}
+                        {!server.isSwitchPending && (
+                            <Button
+                                variant={'outline'}
+                                size={'sm'}
+                                loading={dismissal.isPending}
+                                onClick={() =>
+                                    dismissal.mutate(server.uuid, {
+                                        onError: e =>
+                                            toast.add({
+                                                title: t`Couldn't dismiss the failure`,
+                                                description:
+                                                    getApiErrorReason(e),
+                                                type: 'error',
+                                            }),
+                                    })
+                                }
+                            >
+                                <Trans>Dismiss</Trans>
+                            </Button>
+                        )}
+                    </AlertAction>
+                )}
+            </Can>
         </Alert>
     )
 }

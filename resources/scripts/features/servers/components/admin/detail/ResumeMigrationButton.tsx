@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useResumeMigration } from '@/features/servers/admin/migration.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -11,23 +12,25 @@ const ResumeMigrationButton = ({ uuid }: { uuid: string }) => {
     const migration = useResumeMigration()
 
     return (
-        <Button
-            variant={'outline'}
-            size={'sm'}
-            loading={migration.isPending}
-            onClick={() =>
-                migration.mutate(uuid, {
-                    onError: e =>
-                        toast.add({
-                            title: t`Couldn't try the migration again`,
-                            description: getApiErrorReason(e),
-                            type: 'error',
-                        }),
-                })
-            }
-        >
-            <Trans>Try again</Trans>
-        </Button>
+        <Can permission='servers.manage'>
+            <Button
+                variant={'outline'}
+                size={'sm'}
+                loading={migration.isPending}
+                onClick={() =>
+                    migration.mutate(uuid, {
+                        onError: e =>
+                            toast.add({
+                                title: t`Couldn't try the migration again`,
+                                description: getApiErrorReason(e),
+                                type: 'error',
+                            }),
+                    })
+                }
+            >
+                <Trans>Try again</Trans>
+            </Button>
+        </Can>
     )
 }
 

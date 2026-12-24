@@ -224,6 +224,26 @@ test('a server’s page has its owner, its node and Suspend at once', async ({
     await expect(page.getByRole('menuitem', { name: 'Suspend' })).toHaveCount(0)
 })
 
+test('a name with a port is whole under a server’s name', async ({ page }) => {
+    const address = 'us-west.nodes.e2e.example:20106'
+    await page.route(/\/api\/admin\/servers\/\d+$/, async route => {
+        const response = await route.fetch()
+        const body = await response.json()
+        await route.fulfill({
+            response,
+            json: { ...body, data: { ...body.data, address } },
+        })
+    })
+    await page.goto('/admin/servers')
+    const { id } = await limitsServer(page)
+    await page.goto(`/admin/servers/${id}`)
+
+    await expect(
+        page.getByRole('button', { name: `Copy ${address}` })
+    ).toHaveText(address)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 test.describe('in German', () => {
     test.use({ locale: 'de-DE', viewport: { width: 320, height: 640 } })
 
@@ -343,6 +363,7 @@ test.describe('what a finger hits', () => {
         const actions = page.getByRole('button', {
             name: 'Actions for E2E User',
         })
+        await actions.scrollIntoViewIfNeeded()
         const { x, y, width, height } = (await actions.boundingBox())!
         expect(height).toBeLessThan(30)
 

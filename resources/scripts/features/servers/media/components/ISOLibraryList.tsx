@@ -132,13 +132,15 @@ const ISOLibraryList = ({ uuid }: Props) => {
                         <MountStatus iso={iso} />
                     </span>
                     {/* On a phone the size is the row's second line. */}
-                    <span
-                        className={
-                            'text-hint text-muted-foreground tabular-nums sm:hidden'
-                        }
-                    >
-                        {formatBytes(iso.size)}
-                    </span>
+                    {!!iso.size && (
+                        <span
+                            className={
+                                'text-hint text-muted-foreground tabular-nums sm:hidden'
+                            }
+                        >
+                            {formatBytes(iso.size)}
+                        </span>
+                    )}
                     <CopyStatus
                         iso={iso}
                         opensConsole={opensConsoleFor === iso.uuid}
@@ -153,7 +155,8 @@ const ISOLibraryList = ({ uuid }: Props) => {
             className:
                 'text-muted-foreground pr-4 whitespace-nowrap tabular-nums max-sm:hidden',
             headerClassName: 'pr-4 max-sm:hidden',
-            cell: iso => formatBytes(iso.size),
+            cell: iso =>
+                iso.size ? formatBytes(iso.size) : <Trans>Unknown</Trans>,
         },
         {
             key: 'action',

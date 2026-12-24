@@ -103,5 +103,6 @@ export const Route = createFileRoute('/_app/admin/nodes/$nodeId')({
     component: NodeLayout,
     staticData: {
         title: msg`Dashboard`,
+        permission: 'nodes.read',
     },
 })

@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useApproveClusterCa } from '@/features/nodes/api.ts'
 import type { Node } from '@/types/node.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
@@ -59,13 +60,15 @@ const ClusterCaNotice = ({ node }: { node: Node }) => {
         <>
             <NoticeLine
                 action={
-                    <Button
-                        variant={'outline'}
-                        size={'sm'}
-                        onClick={() => setOpen(true)}
-                    >
-                        <Trans>Review</Trans>
-                    </Button>
+                    <Can permission='nodes.manage'>
+                        <Button
+                            variant={'outline'}
+                            size={'sm'}
+                            onClick={() => setOpen(true)}
+                        >
+                            <Trans>Review</Trans>
+                        </Button>
+                    </Can>
                 }
             >
                 <Trans>

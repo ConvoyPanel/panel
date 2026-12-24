@@ -48,7 +48,7 @@ const MoreAddresses = ({ addresses }: { addresses: ConnectAddress[] }) => {
                     <button
                         type={'button'}
                         className={
-                            'bg-hover text-muted-foreground hover:text-foreground data-popup-open:text-foreground focus-visible:shadow-focus relative h-5 shrink-0 cursor-pointer rounded-[5px] px-1.5 text-xs font-medium tabular-nums outline-none after:absolute after:-inset-2 pointer-coarse:after:-inset-3'
+                            'bg-hover text-muted-foreground hover:text-foreground data-popup-open:text-foreground focus-visible:shadow-focus relative h-5 shrink-0 cursor-pointer rounded-[5px] px-1.5 text-xs font-medium tabular-nums outline-none after:absolute after:-inset-2 pointer-coarse:after:-top-1 pointer-coarse:after:-right-4 pointer-coarse:after:-bottom-4 pointer-coarse:after:-left-1'
                         }
                     >
                         +{more}{' '}
@@ -139,7 +139,9 @@ const ServerAddresses = ({ addresses, fit = false, className }: Props) => {
             value={value}
             className={cn(
                 'text-muted-foreground whitespace-nowrap',
-                isCut && tail > 0 && 'flex min-w-0'
+                isCut && tail > 0 && 'flex min-w-0',
+                // The server's name is right above it.
+                'pointer-coarse:after:-top-1'
             )}
         >
             {isCut && tail > 0 ? (

@@ -10,5 +10,6 @@ export const Route = createFileRoute('/_app/admin/_dashboard/isos')({
     },
     staticData: {
         title: msg`ISOs`,
+        permission: 'isos.read',
     },
 })

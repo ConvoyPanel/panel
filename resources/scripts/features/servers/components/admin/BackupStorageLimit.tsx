@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import { storageInventoryQuery } from '@/features/nodes/storages/api.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
@@ -12,6 +13,7 @@ const BackupStorageLimit = ({ name }: { name: string }) => {
     const { t } = useLingui()
     const { data: hasBackupServer } = useQuery({
         ...storageInventoryQuery,
+        enabled: useAdminPermission('nodes.read'),
         select: storages => storages.some(storage => storage.pveType === 'pbs'),
     })
 

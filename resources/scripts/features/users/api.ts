@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import type { UserInput } from '@/features/users/types.ts'
 import type {
     AdminUser,
@@ -187,7 +188,11 @@ export const userQueries = {
 export const useUsers = (params: UserQueryParams) =>
     useQuery(userQueries.list(params))
 
-export const useUser = (id: number | null) => useQuery(userQueries.detail(id))
+export const useUser = (id: number | null) =>
+    useQuery({
+        ...userQueries.detail(id),
+        enabled: useAdminPermission('users.read') && id !== null,
+    })
 
 /** Loads the user before its page renders, so a 404 can become the not-found page. */
 export const preloadUser = (id: number) =>

@@ -1,4 +1,5 @@
 import { useUser as useCurrentUser } from '@/features/auth/api.ts'
+import Can from '@/features/auth/components/Can.tsx'
 import {
     getSignInLink,
     setUserSuspended,
@@ -228,11 +229,15 @@ const UserOverview = () => {
             >
                 <div className={'flex min-w-0 flex-col gap-5'}>
                     <UserResourceCards resources={user?.resources} />
-                    <UserServersCard
-                        userId={numericUserId}
-                        resources={user?.resources}
-                    />
-                    <UserActivityCard userId={numericUserId} />
+                    <Can permission='servers.read'>
+                        <UserServersCard
+                            userId={numericUserId}
+                            resources={user?.resources}
+                        />
+                    </Can>
+                    <Can permission='audit-logs.read'>
+                        <UserActivityCard userId={numericUserId} />
+                    </Can>
                 </div>
                 <AccountCard user={user} />
             </div>

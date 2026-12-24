@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import type { AdminRole, AdminRoleInput } from '@/features/roles/types.ts'
 import AdminRoleController from '@/wayfinder/actions/App/Http/Controllers/Admin/AdminRoleController'
 import { queryOptions, useQuery } from '@tanstack/react-query'
@@ -26,7 +27,11 @@ export const roleQueries = {
         }),
 }
 
-export const useAdminRoles = () => useQuery(roleQueries.list())
+export const useAdminRoles = () =>
+    useQuery({
+        ...roleQueries.list(),
+        enabled: useAdminPermission('users.read'),
+    })
 
 const payload = ({ name, description, permissions }: AdminRoleInput) => ({
     name,

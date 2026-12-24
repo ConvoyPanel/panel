@@ -340,7 +340,9 @@ const columns = (
             skeletonWidth: '4rem',
         },
     },
-    actionsColumn<Server>(({ row }) => renderActions(row.original)),
+    actionsColumn<Server>(({ row }) => renderActions(row.original), {
+        permission: ['servers.power', 'servers.manage'],
+    }),
 ]
 
 /** The Node and Owner columns filter by id, and sort by name. */
@@ -444,6 +446,7 @@ const ServersIndex = () => {
             isLoading={!data && !isError}
             empty={{
                 illustration: 'server',
+                permission: 'servers.manage',
                 title: t`No servers`,
                 description: t`Create a server on one of your nodes, or import a VM already on one.`,
                 action: (
@@ -598,7 +601,11 @@ const ServersIndex = () => {
                                     />
                                 </span>
                             </div>
-                            <Actions>{renderActions(server)}</Actions>
+                            <Actions
+                                permission={['servers.power', 'servers.manage']}
+                            >
+                                {renderActions(server)}
+                            </Actions>
                         </div>
                     )
                 }}

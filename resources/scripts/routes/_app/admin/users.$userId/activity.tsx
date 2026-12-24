@@ -4,5 +4,6 @@ import { createFileRoute } from '@tanstack/react-router'
 export const Route = createFileRoute('/_app/admin/users/$userId/activity')({
     staticData: {
         title: msg`Activity`,
+        permission: 'audit-logs.read',
     },
 })

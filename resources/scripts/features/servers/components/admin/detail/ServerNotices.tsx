@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useServer } from '@/features/servers/admin/api.ts'
 import RestartButton, {
     useAfterRestart,
@@ -43,7 +44,11 @@ const ServerNotices = ({ serverId }: { serverId: number }) => {
         <ServerNoticeLines
             server={server}
             isAdmin
-            restart={<Restart server={server} />}
+            restart={
+                <Can permission='servers.power'>
+                    <Restart server={server} />
+                </Can>
+            }
         />
     )
 }

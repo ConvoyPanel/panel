@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import OveragePenaltyFields from '@/features/bandwidth/components/OveragePenaltyFields.tsx'
 import {
     BYTES_PER_MB,
@@ -204,7 +205,7 @@ const ServerBuildSettings = () => {
 
             <ServerHardwareCard server={server} />
 
-            <Form {...form}>
+            <Form {...form} permission='servers.manage'>
                 <form noValidate onSubmit={form.handleSubmit(submit as any)}>
                     <div className={'grid grid-cols-1 gap-4 @xl:grid-cols-2'}>
                         <Card>
@@ -262,7 +263,9 @@ const ServerBuildSettings = () => {
                             </CardContent>
                         </Card>
 
-                        <ServerNetworkFields server={server} />
+                        <Can permission='nodes.read'>
+                            <ServerNetworkFields server={server} />
+                        </Can>
 
                         <Card className={'@xl:col-span-2'}>
                             <CardHeader>

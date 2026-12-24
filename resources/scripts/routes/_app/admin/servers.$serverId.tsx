@@ -46,7 +46,7 @@ const ServerLayout = () => {
                   : 30_000,
         refetchOnWindowFocus: true,
     })
-    const canReadLog = useAdminPermission('audit-logs.read')
+    const canManage = useAdminPermission('servers.manage')
     useTitle(server?.name)
 
     // It was deleted while the page was open.
@@ -84,15 +84,11 @@ const ServerLayout = () => {
                             exact: true,
                         },
                     },
-                    ...(canReadLog
-                        ? [
-                              {
-                                  icon: IconActivity,
-                                  label: msg`Activity`,
-                                  path: `/admin/servers/${serverId}/activity`,
-                              },
-                          ]
-                        : []),
+                    {
+                        icon: IconActivity,
+                        label: msg`Activity`,
+                        path: `/admin/servers/${serverId}/activity`,
+                    },
                 ],
             },
             {
@@ -121,10 +117,10 @@ const ServerLayout = () => {
                 ],
             },
             // Mirror of the client sidebar's "Manage in Admin". The client route
-            // is keyed by uuid, which only arrives with the loaded server. Every
-            // route under /admin is root-admin only, and the server policy lets a
-            // root admin through for any server, so this never dead-ends.
-            ...(server
+            // is keyed by uuid, which only arrives with the loaded server. The
+            // server policy lets staff who manage servers through for any of
+            // them, and no other role.
+            ...(server && canManage
                 ? [
                       {
                           label: msg`Customer`,
@@ -155,5 +151,6 @@ export const Route = createFileRoute('/_app/admin/servers/$serverId')({
     component: ServerLayout,
     staticData: {
         title: msg`Server`,
+        permission: 'servers.read',
     },
 })

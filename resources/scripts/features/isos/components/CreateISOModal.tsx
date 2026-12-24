@@ -8,7 +8,11 @@ import {
     queryRemoteFile,
 } from '@/features/isos/api'
 import { formatBytes } from '@/features/servers/storage/api.ts'
-import { setFormError } from '@/utils/http.ts'
+import {
+    getApiErrorCode,
+    getApiErrorReason,
+    setFormError,
+} from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCloudUpload } from '@tabler/icons-react'
@@ -36,6 +40,8 @@ import { toast } from '@/components/ui/Toast'
 interface LinkCheck {
     url: string
     state: 'checking' | 'read' | 'page' | 'failed'
+    /** Why it couldn't be checked, when the panel knows. */
+    reason?: string
 }
 
 interface Props {
@@ -121,9 +127,9 @@ const CreateISOModal = ({ open, onOpenChange }: Props) => {
         setValue('size', null)
         setLink({ url, state: 'checking' })
 
-        const finish = (state: LinkCheck['state']) => {
+        const finish = (state: LinkCheck['state'], reason?: string) => {
             // Another link was entered in the meantime.
-            if (probed.current === url) setLink({ url, state })
+            if (probed.current === url) setLink({ url, state, reason })
         }
 
         try {
@@ -138,10 +144,16 @@ const CreateISOModal = ({ open, onOpenChange }: Props) => {
             suggestName(meta.fileName)
             setValue('size', meta.size)
             finish('read')
-        } catch {
+        } catch (e) {
             // A link Proxmox cannot inspect is still perfectly usable; the
-            // admin just fills in the name themselves.
-            finish('failed')
+            // admin just fills in the name themselves. For any other reason
+            // the panel says which.
+            finish(
+                'failed',
+                getApiErrorCode(e) === 'invalid_iso_link'
+                    ? undefined
+                    : getApiErrorReason(e)
+            )
         }
     }
 
@@ -156,7 +168,9 @@ const CreateISOModal = ({ open, onOpenChange }: Props) => {
     const linkHint = {
         checking: t`Checking the link…`,
         page: webPage,
-        failed: t`None of your nodes could check this link. Enter the file name yourself.`,
+        failed:
+            checked?.reason ??
+            t`None of your nodes could check this link. Enter the file name yourself.`,
         read: size
             ? t`${formatBytes(size)}. Your nodes must be able to reach it.`
             : t`Your nodes must be able to reach it.`,

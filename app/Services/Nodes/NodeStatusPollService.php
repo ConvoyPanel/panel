@@ -17,6 +17,7 @@ use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
 use App\Facades\Audit;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\SystemActor;
 use App\Services\Anchor\AnchorIdentityService;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
@@ -277,7 +278,12 @@ class NodeStatusPollService
         }
 
         if ($wasReported) {
-            Audit::record(AuditEvent::ADMIN_NODE_RECOVERED, subject: $node, properties: ['name' => $node->display_name]);
+            Audit::record(
+                AuditEvent::ADMIN_NODE_RECOVERED,
+                subject: $node,
+                properties: ['name' => $node->display_name],
+                actor: SystemActor::instance(),
+            );
         }
 
         return NodeStatus::ONLINE;
@@ -315,7 +321,7 @@ class NodeStatusPollService
                 'name' => $node->display_name,
                 'code' => $code->value,
                 'message' => $message,
-            ]);
+            ], actor: SystemActor::instance());
         }
 
         // A connection that was made and never answered isn't counted by the

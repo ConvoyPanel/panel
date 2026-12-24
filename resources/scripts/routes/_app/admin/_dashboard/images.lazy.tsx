@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useImageGroups } from '@/features/images/api.ts'
 import CreateImageGroupModal from '@/features/images/components/CreateImageGroupModal.tsx'
 import DeleteImageGroupModal from '@/features/images/components/DeleteImageGroupModal.tsx'
@@ -103,9 +104,10 @@ const columns: ColumnDef<ImageGroup>[] = [
             </span>
         ),
     },
-    actionsColumn<ImageGroup>(({ row }) => (
-        <ImageGroupActions group={row.original} />
-    )),
+    actionsColumn<ImageGroup>(
+        ({ row }) => <ImageGroupActions group={row.original} />,
+        { permission: 'image-groups.manage' }
+    ),
 ]
 
 const ImagesIndex = () => {
@@ -172,6 +174,7 @@ const ImagesIndex = () => {
                         {browse}
                     </>
                 ),
+                permission: 'image-groups.manage',
             }}
             dialogs={overlays}
         >
@@ -189,10 +192,10 @@ const ImagesIndex = () => {
                 isError={isError}
                 onRetry={refetch}
                 rightActions={
-                    <>
+                    <Can permission='image-groups.manage'>
                         {browse}
                         {addButton}
-                    </>
+                    </Can>
                 }
                 mobileRow={row => {
                     const group = row.original
@@ -210,7 +213,7 @@ const ImagesIndex = () => {
                                     </span>
                                 )}
                             </div>
-                            <Actions>
+                            <Actions permission='image-groups.manage'>
                                 <ImageGroupActions group={group} />
                             </Actions>
                         </div>

@@ -324,7 +324,7 @@ const ImageCard = ({ imageGroup, image }: Props) => {
                     </span>
                 )}
             </div>
-            <Actions name={image.name}>
+            <Actions name={image.name} permission={'image-groups.manage'}>
                 <DropdownMenuItem onClick={() => setShowingVersions(true)}>
                     <Trans>Versions</Trans>
                 </DropdownMenuItem>

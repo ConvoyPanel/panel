@@ -1,3 +1,5 @@
+import Can from '@/features/auth/components/Can.tsx'
+import PageLink from '@/features/auth/components/PageLink.tsx'
 import { useImageCatalog } from '@/features/images/use-image-catalog.ts'
 import {
     serverPresetQueries,
@@ -34,13 +36,13 @@ export const useServerPresetsModalStore = createModalStore<
 >()
 
 const PresetName = ({ preset }: { preset: ServerPreset }) => (
-    <Link
+    <PageLink
         to={'/admin/server-presets/$presetUuid'}
         params={{ presetUuid: preset.uuid }}
         className='text-foreground block max-w-full truncate text-left font-medium underline-offset-4 hover:underline'
     >
         <LongText>{preset.name}</LongText>
-    </Link>
+    </PageLink>
 )
 
 // A preset that names a node also carries that node's storage and bridge, so
@@ -137,19 +139,22 @@ const columns: ColumnDef<ServerPreset>[] = [
         meta: { skeletonWidth: '5rem' },
         cell: ({ row }) => <PresetScope preset={row.original} />,
     },
-    actionsColumn<ServerPreset>(({ row }) => (
-        <PresetActions preset={row.original} />
-    )),
+    actionsColumn<ServerPreset>(
+        ({ row }) => <PresetActions preset={row.original} />,
+        { permission: 'servers.manage' }
+    ),
 ]
 
 const NewPresetButton = () => (
-    <Link
-        to={'/admin/server-presets/create'}
-        className={buttonVariants({ variant: 'default' })}
-    >
-        <IconPlus className={'size-4'} />
-        <Trans>New preset</Trans>
-    </Link>
+    <Can permission='servers.manage'>
+        <Link
+            to={'/admin/server-presets/create'}
+            className={buttonVariants({ variant: 'default' })}
+        >
+            <IconPlus className={'size-4'} />
+            <Trans>New preset</Trans>
+        </Link>
+    </Can>
 )
 
 /**
@@ -182,6 +187,7 @@ const ServerPresetsIndex = () => {
                 title: t`No presets`,
                 description: t`Create a preset, or save one from the New server form.`,
                 action: <NewPresetButton />,
+                permission: 'servers.manage',
             }}
             dialogs={overlays}
         >
@@ -224,7 +230,7 @@ const ServerPresetsIndex = () => {
                                     </span>
                                 )}
                             </div>
-                            <Actions>
+                            <Actions permission='servers.manage'>
                                 <PresetActions preset={preset} />
                             </Actions>
                         </div>

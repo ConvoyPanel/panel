@@ -69,6 +69,13 @@ const FILTERS: AddressMapState[] = [
     'available',
 ]
 
+/**
+ * The state an address is counted and filtered under. One held for a move, or
+ * claimed by two servers, is reserved, as in the list and the block's counts.
+ */
+const filterOf = (state: AddressMapState): AddressMapState =>
+    state === 'migrating' || state === 'conflict' ? 'reserved' : state
+
 const describe = (unit: AddressMapUnit, block: AddressBlock) =>
     [
         fullAddress(block, unit.ip),
@@ -190,7 +197,8 @@ const AddressMap = ({
         const tally: Record<string, number> = {}
 
         for (const unit of units) {
-            tally[unit.state] = (tally[unit.state] ?? 0) + 1
+            const state = filterOf(unit.state)
+            tally[state] = (tally[state] ?? 0) + 1
         }
 
         return tally
@@ -562,7 +570,7 @@ const AddressMap = ({
                                 previewing={inDrag(index)}
                                 dimmed={
                                     filtering &&
-                                    !stateFilter.includes(unit.state)
+                                    !stateFilter.includes(filterOf(unit.state))
                                 }
                                 isTabStop={
                                     index ===

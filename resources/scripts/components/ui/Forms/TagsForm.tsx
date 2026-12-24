@@ -17,6 +17,7 @@ import {
     FormItem,
     FormLabel,
     FormMessage,
+    useFormAccess,
 } from '@/components/ui/Form'
 import { technicalInput } from '@/components/ui/Input/technical.ts'
 
@@ -58,6 +59,7 @@ const TagsForm = ({
     /** The draft as it stands at the end of the form's value, or null. */
     const [pending, setPending] = useState<string | null>(null)
     const listId = useId()
+    const canEdit = useFormAccess()
     const { isSubmitting } = useFormState()
 
     // Saved along with the rest, so it's a tag from here on.
@@ -76,7 +78,7 @@ const TagsForm = ({
                     pending !== null && value.at(-1) === pending
                         ? value.slice(0, -1)
                         : value
-                const isDisabled = disabled
+                const isDisabled = disabled || !canEdit
                 // Not disabled while saving (see InputForm), but the tags
                 // can't change either.
                 const isSaving = formState.isSubmitting

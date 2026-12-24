@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useBackupPolicies } from '@/features/backup-policies/api.ts'
 import PolicyDialog, {
     type PolicyDialogTarget,
@@ -31,10 +32,12 @@ const BackupPolicies = () => {
     const [scope, setScope] = useState<Scope>('every')
 
     const addButton = (
-        <Button onClick={() => setTarget({ mode: 'new' })}>
-            <IconPlus className='size-4' />
-            <Trans>New policy</Trans>
-        </Button>
+        <Can permission='servers.manage'>
+            <Button onClick={() => setTarget({ mode: 'new' })}>
+                <IconPlus className='size-4' />
+                <Trans>New policy</Trans>
+            </Button>
+        </Can>
     )
 
     const dialog = (
@@ -50,6 +53,7 @@ const BackupPolicies = () => {
             count={policies?.length}
             isLoading={!policies && !isError}
             empty={{
+                permission: 'servers.manage',
                 illustration: 'backup',
                 title: t`No backup policies`,
                 description: t`Back up every server on the panel, or only tagged ones.`,
