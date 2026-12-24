@@ -132,6 +132,15 @@ const SSHKeysCard = ({ uuid }: Props) => {
             }),
     })
 
+    const empty = (
+        <SimpleEmptyState
+            icon={IconKey}
+            illustration={'key'}
+            title={t`No SSH keys`}
+            description={t`None are set in the panel. Keys added inside the server aren’t listed here.`}
+        />
+    )
+
     return (
         <>
             <Card>
@@ -144,7 +153,12 @@ const SSHKeysCard = ({ uuid }: Props) => {
                     {isError && !serverKeys ? (
                         <CollectionErrorState onRetry={refetch} />
                     ) : isLoading ? (
-                        <Skeleton className={'h-32 w-full'} />
+                        // As tall as the empty card, so the cards under it
+                        // aren't pushed down.
+                        <div className={'relative flex'}>
+                            <div className={'invisible flex-1'}>{empty}</div>
+                            <Skeleton className={'absolute inset-0'} />
+                        </div>
                     ) : keys.length > 0 ? (
                         <OverflowItemGroup
                             max={4}
@@ -202,12 +216,7 @@ const SSHKeysCard = ({ uuid }: Props) => {
                             })}
                         />
                     ) : (
-                        <SimpleEmptyState
-                            icon={IconKey}
-                            illustration={'key'}
-                            title={t`No SSH keys`}
-                            description={t`None are set in the panel. Keys added inside the server aren’t listed here.`}
-                        />
+                        empty
                     )}
 
                     <div

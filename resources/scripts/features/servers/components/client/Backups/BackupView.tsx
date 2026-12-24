@@ -1,4 +1,6 @@
-import ScheduleTray from '@/features/backup-schedules/components/ScheduleTray.tsx'
+import ScheduleTray, {
+    ScheduleTraySkeleton,
+} from '@/features/backup-schedules/components/ScheduleTray.tsx'
 import {
     backupQueries,
     quotaBlockedReason,
@@ -21,6 +23,7 @@ import { useParams } from '@tanstack/react-router'
 import { Card, CardContent } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { PageToolbar } from '@/components/ui/PageToolbar'
+import Skeleton from '@/components/ui/Skeleton.tsx'
 import { Heading } from '@/components/ui/Typography'
 
 /**
@@ -43,6 +46,9 @@ const BackupView = () => {
         backupQueries.list(serverUuid, params).queryKey
     )
     const quota = useBackupQuota()
+    // The quota comes with the list. When that failed, the table says so and
+    // nothing else is on its way.
+    const isLoading = !quota && !isError
     const renderActions = useBackupActions()
 
     const create = (
@@ -85,10 +91,19 @@ const BackupView = () => {
             <Heading>
                 <Trans>Backups</Trans>
             </Heading>
-            <PageToolbar actions={quota && !quota.isUnavailable && create}>
-                <BackupQuota />
+            <PageToolbar
+                actions={
+                    isLoading ? (
+                        <Skeleton className={'h-[34px] w-32'} />
+                    ) : (
+                        quota && !quota.isUnavailable && create
+                    )
+                }
+            >
+                <BackupQuota isLoading={isLoading} />
             </PageToolbar>
             <RestoreFailureNotice />
+            {isLoading && <ScheduleTraySkeleton />}
             {quota && !quota.isUnavailable && (
                 <ScheduleTray serverUuid={serverUuid} />
             )}

@@ -39,7 +39,7 @@ const SpecificationsCard = ({ rows, notice }: Props) => (
         {notice}
         <CardContent variant={'rows'} as={'dl'}>
             {rows === undefined
-                ? [0, 1, 2].map(index => (
+                ? [0, 1, 2, 3, 4, 5, 6].map(index => (
                       <CardRow key={index}>
                           <Skeleton className={'h-4 w-20'} />
                           <Skeleton className={'h-4 w-16'} />

@@ -7,6 +7,7 @@ import { t } from '@lingui/core/macro'
 import byteSize from 'byte-size'
 
 import { LinearProgressBar } from '@/components/ui/Progress'
+import Skeleton from '@/components/ui/Skeleton.tsx'
 
 const formatBytes = (bytes: number) => {
     const { value, unit } = byteSize(bytes, { units: 'iec', precision: 1 })
@@ -104,15 +105,27 @@ const sizeMeter = (quota: Quota): MeterProps => {
  * by side in the toolbar's 34px row; stacked on a phone, where two 150px
  * meters and the button do not fit on one line.
  */
-const BackupQuota = () => {
+const BackupQuota = ({ isLoading }: { isLoading: boolean }) => {
     const quota = useBackupQuota()
 
-    if (!quota) return null
+    if (!quota && !isLoading) return null
 
     return (
         <div className='flex w-full flex-col gap-3 sm:h-[34px] sm:w-auto sm:flex-row sm:items-center sm:gap-5'>
-            <Meter {...countMeter(quota)} />
-            <Meter {...sizeMeter(quota)} />
+            {quota ? (
+                <>
+                    <Meter {...countMeter(quota)} />
+                    <Meter {...sizeMeter(quota)} />
+                </>
+            ) : (
+                // A meter's label, bar and the space between them.
+                [0, 1].map(index => (
+                    <Skeleton
+                        key={index}
+                        className='h-[30px] w-full sm:w-[150px]'
+                    />
+                ))
+            )}
         </div>
     )
 }
