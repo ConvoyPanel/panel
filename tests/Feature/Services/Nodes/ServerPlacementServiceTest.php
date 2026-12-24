@@ -4,17 +4,20 @@ use App\Data\Cluster\ServerResourceData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Cluster\ClusterFlagReason;
 use App\Enums\Server\ServerFlagReason;
+use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AuditLog;
 use App\Models\Cluster;
+use App\Models\FirewallPolicy;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
 use App\Services\Nodes\ServerPlacementService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 /** One `type=qemu` row as `/cluster/resources` reports it, placement fields only. */
 function placementGuest(int $vmid, string $nodeName, array $extra = []): ServerResourceData
@@ -53,6 +56,15 @@ it('re-homes a server whose guest is reported on another registered member', fun
         ->flagged_at->toBeNull();
 
     expect(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_REHOMED)->exists())->toBeTrue();
+});
+
+it('gives a server Proxmox moved the firewall policies of its new node', function () {
+    FirewallPolicy::factory()->create();
+    $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
+
+    $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
+
+    Queue::assertPushed(SyncServerFirewallPoliciesJob::class, fn ($job) => $job->uniqueId() === (string) $server->id);
 });
 
 it('leaves a server alone when the guest is on the recorded node or absent', function () {

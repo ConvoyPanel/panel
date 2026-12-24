@@ -14,10 +14,12 @@ use App\Jobs\Server\CommitServerMigrationJob;
 use App\Jobs\Server\MigrateVmJob;
 use App\Jobs\Server\StartMigratedGuestJob;
 use App\Jobs\Server\StopVmJob;
+use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
+use App\Models\FirewallPolicy;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\ProvisioningRun;
@@ -190,6 +192,20 @@ it('commits the rebind only once the guest has landed', function () {
 
     // A preserving migration touches no address at all.
     expect($this->held->fresh())->server_id->toBe($this->server->id)->state->toBe(AddressState::Assigned);
+});
+
+it('gives a moved server the firewall policies of its new node, also when it keeps its addresses', function () {
+    fakeMigrationPreflight();
+    FirewallPolicy::factory()->create();
+
+    $bridge = preservingDestination($this->target, $this->pool);
+    $deployment = $this->action->execute($this->server, $this->target, false);
+    $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
+
+    (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
+
+    Queue::assertPushed(SyncServerFirewallPoliciesJob::class, fn ($job) => $job->uniqueId() === (string) $this->server->id);
 });
 
 it('swaps the addresses over on a reallocating commit', function () {

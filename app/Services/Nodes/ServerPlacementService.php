@@ -7,8 +7,10 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\ProxmoxLock;
 use App\Enums\Server\ServerFlagReason;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
+use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Models\AddressBlockGroup;
 use App\Models\Cluster;
+use App\Models\FirewallPolicy;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -328,6 +330,11 @@ class ServerPlacementService
         $server->setRelation('networkInterface', $interface);
 
         $this->forwards->relocate($server, $previous);
+
+        // Policies apply by node, so the ones it had may not cover it here.
+        if (FirewallPolicy::query()->exists()) {
+            SyncServerFirewallPoliciesJob::dispatch($server->id);
+        }
 
         $this->settleNetwork($server, $target, $bridge, $interface);
     }

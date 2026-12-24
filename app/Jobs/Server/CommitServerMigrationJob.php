@@ -11,6 +11,7 @@ use App\Facades\Audit;
 use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Models\Address;
 use App\Models\DeploymentStep;
+use App\Models\FirewallPolicy;
 use App\Models\Node;
 use App\Models\SystemActor;
 use App\Services\Provisioners\ProvisioningService;
@@ -184,6 +185,12 @@ class CommitServerMigrationJob implements ShouldQueue
         }
 
         $forwards->relocate($server, $previous);
+
+        // The guest arrives with the policy groups of the node it left, which
+        // the new one may not have. Without any policy there is nothing to swap.
+        if (FirewallPolicy::query()->exists()) {
+            SyncServerFirewallPoliciesJob::dispatch($server->id);
+        }
 
         if ($this->disposition === MigrationDisposition::Reallocate) {
             $network->syncSettings($server);
