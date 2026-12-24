@@ -152,7 +152,7 @@ const SessionListCard = () => {
                             columns fold into a second line. */}
                         <span
                             className={
-                                'text-hint text-muted-foreground truncate @2xl:hidden'
+                                'text-hint text-muted-foreground wrap-anywhere @2xl:hidden'
                             }
                         >
                             {lastActive(session)} · {address(session)}
