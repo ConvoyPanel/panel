@@ -77,14 +77,17 @@ const NotFound = () => {
 }
 
 export const Route = createFileRoute('/auth')({
-    beforeLoad: async () => {
+    beforeLoad: async ({ location }) => {
         await cacheUser().catch(_ => {})
 
         const user = queryClient.getQueryData<AuthenticatedUser>(
             currentUserQueries.all()
         )
 
-        if (user !== undefined) {
+        // An invitation says who it is for, and who is signed in, by itself.
+        const isInvite = location.pathname.startsWith('/auth/invite/')
+
+        if (user !== undefined && !isInvite) {
             throw redirect({ to: '/' })
         }
     },
