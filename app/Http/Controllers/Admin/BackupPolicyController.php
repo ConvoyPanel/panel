@@ -8,11 +8,12 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\BackupPolicies\BackupPolicyRequest;
 use App\Models\BackupPolicy;
 use App\Models\BackupPolicyOverride;
-use App\Models\Node;
+use App\Models\Filters\FiltersCoveringNode;
+use App\Support\Api\QueryBuilder;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Spatie\QueryBuilder\AllowedFilter;
 
 /**
  * Panel-wide and tagged backup policies.
@@ -22,12 +23,10 @@ use Illuminate\Support\Facades\DB;
  */
 class BackupPolicyController
 {
-    public function index(Request $request)
+    public function index()
     {
-        $node = $request->integer('filter.node') ? Node::query()->findOrFail($request->integer('filter.node')) : null;
-
-        $policies = BackupPolicy::query()
-            ->when($node, fn ($query, Node $node) => $query->coveringNode($node))
+        $policies = QueryBuilder::for(BackupPolicy::query())
+            ->allowedFilters([AllowedFilter::custom('node', new FiltersCoveringNode)])
             ->orderBy('name')
             ->orderBy('id')
             ->get();

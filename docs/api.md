@@ -162,8 +162,8 @@ backups take.
   `filter[external_id][]=<value>`.
 - **Sorting** is `sort=name`, or `sort=-name` for the reverse. The reference lists each endpoint's.
 
-A filter without a value, a filter or sort the list doesn't have and any other unknown parameter are refused, so a
-misspelled filter never returns the whole list.
+A filter without a value is refused, and so is a filter or sort the endpoint doesn't have, so a misspelled filter never
+returns the whole list. Lists that come in pages refuse any other parameter they don't know, too.
 
 ## Units
 

@@ -3,6 +3,7 @@
 namespace App\Support\Api;
 
 use App\Exceptions\Http\Api\UnknownParameterException;
+use App\Http\Middleware\RefuseIgnoredListParameters;
 use App\Http\QueryBuilderRequest;
 use App\Models\Filters\FiltersExactText;
 use Illuminate\Database\Eloquent\Builder;
@@ -87,12 +88,14 @@ class QueryBuilder extends SpatieQueryBuilder
     {
         if (in_array($name, self::READS, true) && TokenRequest::is($this->request)) {
             $this->refuseWhatNobodyRead();
+            // On the request itself: this one is a copy.
+            RefuseIgnoredListParameters::markChecked(request());
         }
 
         return parent::__call($name, $arguments);
     }
 
-    /** A list that allows no filters or sorts never looks at them, so they'd be dropped. */
+    /** A list that allows no filters, sorts or includes never looks at them, so they'd be dropped. */
     private function refuseWhatNobodyRead(): void
     {
         if (! isset($this->allowedFilters) && $this->request->query->has('filter')) {
@@ -101,6 +104,10 @@ class QueryBuilder extends SpatieQueryBuilder
 
         if (! isset($this->allowedSorts) && $this->request->sorts()->isNotEmpty()) {
             $this->allowedSorts([]);
+        }
+
+        if (! isset($this->allowedIncludes) && $this->request->includes()->isNotEmpty()) {
+            $this->allowedIncludes([]);
         }
     }
 

@@ -1,8 +1,15 @@
 <?php
 
+use App\Http\Middleware\RefuseIgnoredListParameters;
+use App\Models\BackupPolicy;
+use App\Models\FirewallPolicy;
+use App\Models\Node;
 use App\Models\User;
 use App\Services\Api\CreateApplicationTokenService;
 use App\Support\Api\UnknownFields;
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 
 /*
  * What a program sends by mistake is refused, instead of being ignored.
@@ -51,6 +58,56 @@ describe('filters', function () {
         $this->getJson('/api/application/v1/webhooks?filter[url]=x')->assertUnprocessable();
         $this->getJson('/api/application/v1/server-presets?sort=shoe_size')->assertUnprocessable();
     });
+});
+
+describe('policies', function () {
+    it('takes a node that exists, and refuses any other filter or sort', function (string $list, string $class) {
+        $node = Node::factory()->create(['tags' => ['fra']]);
+        $everywhere = $class::factory()->create(['applies_to_all_nodes' => true]);
+        $class::factory()->create(['applies_to_all_nodes' => false, 'node_tags' => ['ams']]);
+
+        $this->getJson("/api/application/v1/{$list}?filter[node]={$node->id}")
+            ->assertOk()
+            ->assertJsonPath('data.*.uuid', [$everywhere->uuid]);
+
+        foreach (['abc', 'true', '', "{$node->id},{$node->id}", $node->id + 1, '99999999999999999999'] as $wrong) {
+            $this->getJson("/api/application/v1/{$list}?filter[node]={$wrong}")
+                ->assertUnprocessable()
+                ->assertJsonPath('code', 'validation_failed')
+                ->assertJsonValidationErrors('filter.node');
+        }
+
+        foreach (['filter[nod]=1' => 'filter.nod', 'sort=name' => 'sort', 'node=1' => 'node'] as $unknown => $name) {
+            $this->getJson("/api/application/v1/{$list}?{$unknown}")
+                ->assertUnprocessable()
+                ->assertJsonPath('code', 'unknown_parameter')
+                ->assertJsonPath("errors.{$name}", fn () => true);
+        }
+    })->with([
+        ['firewall-policies', FirewallPolicy::class],
+        ['backup-policies', BackupPolicy::class],
+    ]);
+});
+
+it('looks after the endpoints that read no filter at all', function () {
+    [, , $server] = createServerModel();
+    $disks = "/servers/{$server->uuid}/disks";
+
+    $this->getJson("/api/application/v1{$disks}?filter[interface]=scsi1&sort=size")
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'unknown_parameter')
+        ->assertJsonPath('errors', fn (array $errors) => array_keys($errors) === ['filter.interface', 'sort']);
+    $this->getJson("/api/application/v1{$disks}?filter=scsi1")->assertUnprocessable();
+    $this->getJson("/api/application/v1{$disks}")->assertOk();
+
+    // The panel keeps an old bookmark working.
+    $this->flushHeaders()->actingAs(admin())->getJson("/api/admin{$disks}?sort=size")->assertOk();
+
+    $unguarded = collect(Route::getRoutes()->getRoutes())
+        ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), ['api/application/v1/', 'api/client/v1/']) && in_array('GET', $route->methods(), true))
+        ->reject(fn (RoutingRoute $route) => in_array(RefuseIgnoredListParameters::class, $route->gatherMiddleware(), true))
+        ->map(fn (RoutingRoute $route) => $route->uri());
+    expect($unguarded->all())->toBe([]);
 });
 
 it('refuses a list parameter it does not know', function () {

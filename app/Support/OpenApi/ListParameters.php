@@ -2,6 +2,7 @@
 
 namespace App\Support\OpenApi;
 
+use App\Models\Filters\FiltersCoveringNode;
 use App\Models\Filters\FiltersExactTyped;
 use App\Models\Sorts\SortsByExpression;
 use App\Support\Api\Area;
@@ -18,6 +19,7 @@ use Dedoc\Scramble\Support\RouteInfo;
 use PhpParser\Node;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
@@ -144,7 +146,8 @@ class ListParameters extends OperationExtension
     {
         return match (true) {
             $this->isCall($filter, FiltersExactTyped::class, 'bigint'),
-            $this->isCall($filter, FiltersExactTyped::class, 'integer') => new IntegerType,
+            $this->isCall($filter, FiltersExactTyped::class, 'integer'),
+            $filter instanceof New_ && $filter->class instanceof Name && $filter->class->toString() === FiltersCoveringNode::class => new IntegerType,
             $this->isCall($filter, FiltersExactTyped::class, 'boolean') => new BooleanType,
             $this->isCall($filter, FiltersExactTyped::class, 'uuid') => (new StringType)->format('uuid'),
             default => new StringType,

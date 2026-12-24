@@ -18,6 +18,7 @@ use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\HandleIdempotencyKeys;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordSessionActivity;
+use App\Http\Middleware\RefuseIgnoredListParameters;
 use App\Http\Middleware\RefuseMalformedInput;
 use App\Http\Middleware\RefuseWhileNodeChangesPaused;
 use App\Http\Middleware\RequireUserAccount;
@@ -77,6 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     EnforceTokenAbilities::class.':'.AccountTokenAbilities::class,
                     RefuseWhileNodeChangesPaused::class.':client',
                     HandleIdempotencyKeys::class,
+                    RefuseIgnoredListParameters::class,
                 ])->prefix(Area::CLIENT->value)
                     ->as('client.')
                     ->scopeBindings()
@@ -122,6 +124,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     // Last, so a replay is only ever served to a request that would have been
                     // let through to do the work in the first place.
                     HandleIdempotencyKeys::class,
+                    RefuseIgnoredListParameters::class,
                 ])
                     ->prefix(Area::APPLICATION->value)
                     ->as('application.')

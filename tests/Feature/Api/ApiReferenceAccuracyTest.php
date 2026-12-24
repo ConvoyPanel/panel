@@ -260,6 +260,62 @@ it('names every filter and sort a list takes', function (string $api, string $pr
     'client' => ['client', '/api/client/v1'],
 ]);
 
+it('refuses a filter, sort or include a list does not have, on every list', function (string $api, string $prefix) {
+    config(['convoy.api.rate_limit' => 0]);
+    Http::fake([
+        '*/config*' => Http::response(serverConfigFixture()),
+        '*' => Http::response(['data' => []]),
+    ]);
+    $this->withToken(($api === 'default' ? $this->token : app(CreateAccountTokenService::class)->handle($this->owner, 'mine'))->plainTextToken);
+    $image = installableImage();
+    $ids = [
+        '{server}' => $this->server->uuid,
+        '{node}' => $this->node->id,
+        '{network_interface}' => $this->bridge->id,
+        '{storage}' => $this->server->storage_id,
+        '{user}' => $this->owner->id,
+        '{webhook}' => Webhook::create(['url' => 'https://a.test', 'events' => ['*'], 'secret' => Webhook::generateSecret()])->uuid,
+        '{image_group}' => $image->group->uuid,
+        '{image_definition}' => $image->uuid,
+        '{provisioner}' => Provisioner::factory()->create()->uuid,
+        '{address_block_group}' => $this->block->address_block_group_id,
+        '{address_block}' => $this->block->id,
+    ];
+    $required = ['GET /servers/{server}/statistics' => 'from=hour&'];
+    $document = OpenApiDocument::for($api);
+    $problems = [];
+    $lists = 0;
+
+    foreach ($document->operations() as $operation => $documented) {
+        $answer = $document->resolve($documented['responses']['200'] ?? [])['content']['application/json']['schema'] ?? [];
+        $data = $document->resolve($document->resolve($answer)['properties']['data'] ?? []);
+
+        if (! str_starts_with($operation, 'GET ') || ($data['type'] ?? null) !== 'array') {
+            continue;
+        }
+
+        $url = $prefix.strtr(Str::after($operation, 'GET '), $ids);
+        expect($url)->not->toContain('{', 'Say what goes there in $ids.');
+        $lists++;
+
+        foreach (['filter[nothing]=1' => 'filter.nothing', 'filter[nothing][]=1' => 'filter.nothing', 'sort=nothing' => 'sort', 'include=nothing' => 'include'] as $query => $name) {
+            $answer = $this->getJson("{$url}?".($required[$operation] ?? '').$query);
+
+            // Named as `filter` alone by an endpoint that takes none.
+            $isNamed = array_intersect([$name, Str::before($name, '.')], array_keys($answer->json('errors') ?? [])) !== [];
+
+            if ($answer->status() !== 422 || $answer->json('code') !== 'unknown_parameter' || ! $isNamed) {
+                $problems[] = "{$operation}: answers {$answer->status()} to {$query}: ".Str::limit((string) $answer->getContent(), 150);
+            }
+        }
+    }
+
+    expect($problems)->toBe([])->and($lists)->toBeGreaterThan(8);
+})->with([
+    'application' => ['default', '/api/application/v1'],
+    'client' => ['client', '/api/client/v1'],
+]);
+
 it('names every endpoint, and describes none with a note about the code', function (string $api) {
     $document = OpenApiDocument::for($api);
 

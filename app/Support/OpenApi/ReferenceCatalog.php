@@ -392,7 +392,7 @@ final class ReferenceCatalog
         'subject_id' => 'Only what was done to this record. Use it with `subject_type`.',
         'subject_type' => 'Only what was done to this kind of record, such as `server` or `user`.',
         'area' => 'Only events whose name starts with this, such as `server.backup`.',
-        'node' => 'Only what covers this node.',
+        'node' => 'Only what covers this node. An ID that no node has is refused.',
         'event' => 'Only events whose name has this in it.',
         'mode' => '`agent` or `relay`.',
         'network_interface_id' => 'Only from pools attached to this bridge.',

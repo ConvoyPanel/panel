@@ -8,14 +8,15 @@ use App\Facades\Audit;
 use App\Http\Requests\Admin\FirewallPolicies\FirewallPolicyRequest;
 use App\Jobs\Server\SyncFirewallPolicyJob;
 use App\Models\Cluster;
+use App\Models\Filters\FiltersCoveringNode;
 use App\Models\FirewallPolicy;
-use App\Models\Node;
 use App\Models\Server;
 use App\Services\Servers\FirewallPolicyService;
+use App\Support\Api\QueryBuilder;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Spatie\QueryBuilder\AllowedFilter;
 
 /**
  * Panel-wide and tagged firewall policies.
@@ -28,14 +29,11 @@ class FirewallPolicyController
 {
     public function __construct(private FirewallPolicyService $service) {}
 
-    public function index(Request $request)
+    public function index()
     {
-        $node = $request->integer('filter.node') ? Node::query()->findOrFail($request->integer('filter.node')) : null;
-
-        $policies = FirewallPolicy::query()
-            ->when($node, fn ($query, Node $node) => $query->coveringNode($node))
-            // The order they are checked in: the first rule that matches wins.
-            ->narrowestFirst()
+        // In the order they are checked: the first rule that matches wins.
+        $policies = QueryBuilder::for(FirewallPolicy::query()->narrowestFirst())
+            ->allowedFilters([AllowedFilter::custom('node', new FiltersCoveringNode)])
             ->get();
 
         return [
