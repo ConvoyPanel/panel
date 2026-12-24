@@ -75,6 +75,29 @@ const SegmentedFilter = <TData,>({
     )
 }
 
+const ToolbarFilter = <TData,>({
+    column,
+    field,
+}: {
+    column: Column<TData>
+    field: DataTableFilterField<TData>
+}) =>
+    field.variant === 'segmented' ? (
+        <SegmentedFilter column={column} field={field} />
+    ) : field.search ? (
+        <DataTableSearchFilter
+            column={column}
+            title={field.label}
+            search={field.search}
+        />
+    ) : (
+        <DataTableFacetedFilter
+            column={column}
+            title={field.label}
+            options={field.options ?? []}
+        />
+    )
+
 /**
  * The row above a DataTable, in `PageToolbar`'s shape: the 34px search, then
  * the filters, on the left; actions on the right (Servers and Nodes boards).
@@ -122,31 +145,10 @@ const DataTableToolbar = <TData,>({
         </Button>
     )
 
-    const filters = filterFields.flatMap(field => {
-        const column = table.getColumn(field.id)
-        if (!column) return []
-
-        return field.variant === 'segmented' ? (
-            <SegmentedFilter key={field.id} column={column} field={field} />
-        ) : field.search ? (
-            <DataTableSearchFilter
-                key={field.id}
-                column={column}
-                title={field.label}
-                search={field.search}
-            />
-        ) : (
-            <DataTableFacetedFilter
-                key={field.id}
-                column={column}
-                title={field.label}
-                options={field.options ?? []}
-            />
-        )
-    })
+    const filters = filterFields.filter(field => table.getColumn(field.id))
 
     return (
-        <div className='flex flex-wrap items-center gap-3'>
+        <div className='flex flex-wrap items-start gap-3'>
             {/* PageToolbar's filter group: a row of its own on a phone. */}
             <div className='flex min-w-0 flex-1 flex-wrap items-center gap-3 empty:hidden max-sm:basis-full'>
                 {searchable && (
@@ -168,19 +170,21 @@ const DataTableToolbar = <TData,>({
                         )}
                     </div>
                 )}
-                {filters.map((filter, index) =>
-                    index === filters.length - 1 ? (
-                        <div
-                            key='last'
-                            className='flex max-w-full min-w-0 items-center gap-1'
-                        >
-                            {filter}
-                            {resetButton(!isFiltered && 'invisible')}
-                        </div>
-                    ) : (
-                        filter
-                    )
-                )}
+                {filters.map((field, index) => (
+                    // A box round each, not only the last: filters can come
+                    // later, and one that moved into a box would close.
+                    <div
+                        key={field.id}
+                        className='flex max-w-full min-w-0 items-center gap-1'
+                    >
+                        <ToolbarFilter
+                            column={table.getColumn(field.id)!}
+                            field={field}
+                        />
+                        {index === filters.length - 1 &&
+                            resetButton(!isFiltered && 'invisible')}
+                    </div>
+                ))}
                 {filters.length === 0 &&
                     searchable &&
                     resetButton(
