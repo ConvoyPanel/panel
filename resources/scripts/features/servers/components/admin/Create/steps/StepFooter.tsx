@@ -1,44 +1,35 @@
 import type { ReactNode } from 'react'
 
+import { PageFooterBar } from '@/components/ui/FormToolbar'
+
 interface Props {
     /** Left out on the first step. */
     back?: ReactNode
     /** A quiet action beside Back, such as Save as preset. */
     extra?: ReactNode
+    /** Left out on a phone, where the browser's Back and the menu leave. */
     cancel: ReactNode
     /** Continue, or what the last step does. */
     children: ReactNode
 }
 
-/**
- * The buttons under a stepped page (New server, Import server). In one row
- * where the step's column is wide enough; in a narrow one, Back and the button
- * that moves on share the width and the rest goes on a line below, so nothing
- * runs off the screen in any language.
- */
+/** The buttons of a stepped page (New server, Import server), at the bottom of the window. */
 const StepFooter = ({ back, extra, cancel, children }: Props) => (
-    <div className={'flex flex-wrap items-center gap-2'}>
-        {back && (
-            <div className={'order-1 flex grow *:grow @lg:order-0 @lg:grow-0'}>
-                {back}
-            </div>
-        )}
-        <div
-            className={
-                'order-3 flex basis-full flex-wrap items-center justify-between gap-2 @lg:contents'
-            }
-        >
+    <PageFooterBar>
+        <div className={'flex flex-wrap items-center gap-1 sm:gap-2'}>
+            {back}
             {extra}
-            <div className={'ml-auto'}>{cancel}</div>
         </div>
+        {/* On a line of their own, they fill it. */}
         <div
             className={
-                'order-2 flex grow-2 basis-0 flex-wrap gap-2 *:grow @lg:order-0 @lg:grow-0 @lg:basis-auto @lg:flex-nowrap'
+                'ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:grow max-sm:*:last:grow'
             }
         >
+            <span className={'hidden sm:contents'}>{cancel}</span>
             {children}
         </div>
-    </div>
+    </PageFooterBar>
 )
 
 export default StepFooter

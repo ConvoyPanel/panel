@@ -218,6 +218,9 @@ const ReviewStep = ({ onEdit }: { onEdit: (step: number) => void }) => {
                         >
                             {values.accountPassword ? t`Set` : null}
                         </CardDetail>
+                        {values.sshKey && (
+                            <CardDetail label={t`SSH key`}>{t`Set`}</CardDetail>
+                        )}
                         <CardDetail label={t`Start once installed`}>
                             {values.shouldStartOnCompletion ? t`Yes` : t`No`}
                         </CardDetail>

@@ -1,6 +1,7 @@
 import { Page, expect, test } from '@playwright/test'
 
 import { api, findUser } from './support/api'
+import { giveImagesABuild } from './support/images'
 import { BUILD_NODE, UPLOAD_IMAGE, storageState, users } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -77,7 +78,9 @@ test.describe('Owner', () => {
         const dialog = page.getByRole('dialog', { name: 'Add user' })
         await expect(dialog.getByLabel('Email')).toHaveValue(email)
         await dialog.getByLabel('Name').fill('Ada Byron')
-        await dialog.getByLabel('Password').fill(`long-enough-${email}`)
+        await dialog
+            .getByRole('textbox', { name: 'Password' })
+            .fill(`long-enough-${email}`)
         await dialog.getByRole('button', { name: 'Add user' }).click()
 
         await expect(dialog).toBeHidden()
@@ -92,34 +95,7 @@ test.describe('Owner', () => {
 })
 
 test('Enter in the image search takes the only match', async ({ page }) => {
-    // The seeded image has no build, so it can't be picked. Give it one.
-    await page.route(
-        url => /\/image-groups\/[^/]+\/images$/.test(url.pathname),
-        async route => {
-            const response = await route.fetch()
-            const { data } = await response.json()
-
-            await route.fulfill({
-                response,
-                json: {
-                    data: data.map((image: object) => ({
-                        ...image,
-                        latestVersion: {
-                            uuid: crypto.randomUUID(),
-                            version: '1.0.0',
-                            disks: [],
-                            size: 0,
-                            minimumDisk: 0,
-                            source: 'manual',
-                            isActive: true,
-                            builtAt: null,
-                        },
-                    })),
-                },
-            })
-        }
-    )
-
+    await giveImagesABuild(page)
     await page.goto('/admin/servers')
     await page.getByRole('button', { name: 'New server' }).click()
 
@@ -257,9 +233,8 @@ const fillAllSteps = async (page: Page) => {
     await page.getByLabel('Network interface').click()
     await page.getByRole('option').filter({ hasText: 'vmbr0' }).click()
     await next(page)
-    await page
-        .getByRole('checkbox', { name: 'Let the owner choose the OS' })
-        .click()
+    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    await page.getByRole('button', { name: 'Owner chooses' }).click()
     await next(page)
     await expect(
         page.getByRole('button', { name: 'Create server' })
@@ -321,7 +296,10 @@ test.describe('steps', () => {
                                 status: 409,
                                 json: { code: 'no_vmid', message: reason },
                             }
-                          : { status: 200, json: { data: {} } }
+                          : {
+                                status: 200,
+                                json: { data: { id: 1, name: 'web-1' } },
+                            }
                   )
         )
 
@@ -333,6 +311,11 @@ test.describe('steps', () => {
 
         refuse = false
         await create.click()
+        const created = page.getByRole('dialog', { name: 'web-1 is created' })
+        await expect(created).toContainText(
+            'The owner chooses the operating system.'
+        )
+        await created.getByRole('button', { name: 'Done' }).click()
         await expect(page).toHaveURL(/\/admin\/servers$/)
     })
 
@@ -344,18 +327,16 @@ test.describe('steps', () => {
             await next(page)
             await expect(page.getByLabel('vCPU')).toBeVisible()
 
-            const main = (await page.getByRole('main').boundingBox())!
             for (const button of [
                 page.getByRole('button', { name: 'Back', exact: true }),
                 page.getByRole('button', { name: 'Save as preset' }),
-                page.getByRole('link', { name: 'Cancel' }),
+                // The browser's Back leaves on a phone.
+                ...(width < 640
+                    ? []
+                    : [page.getByRole('link', { name: 'Cancel' })]),
                 page.getByRole('button', { name: 'Continue' }),
             ]) {
-                const box = (await button.boundingBox())!
-                expect(box.x).toBeGreaterThanOrEqual(main.x)
-                expect(box.x + box.width).toBeLessThanOrEqual(
-                    main.x + main.width
-                )
+                await expect(button).toBeInViewport({ ratio: 1 })
             }
 
             // Wide enough to read what's in it, also beside the sidebar.
@@ -363,4 +344,124 @@ test.describe('steps', () => {
             expect(field.width).toBeGreaterThan(120)
         })
     }
+})
+
+/** The dialog filled in, with an image that signs in as root, up to Create server. */
+const fillDialog = async (page: Page, name: string) => {
+    await giveImagesABuild(page, { hardware: { ciuser: 'root' } })
+    await page.goto('/admin/servers')
+    await page.getByRole('button', { name: 'New server' }).click()
+
+    const dialog = page.getByRole('dialog', { name: 'New server' })
+    await owner(page).click()
+    await page.getByPlaceholder('Search users').fill(users.user)
+    await page.getByRole('option', { name: users.user }).click()
+    await dialog.getByLabel('Server name').fill(name)
+    await dialog.getByRole('button', { name: 'Image', exact: true }).click()
+    await page
+        .getByRole('searchbox', { name: 'Search images' })
+        .fill(UPLOAD_IMAGE)
+    await page.getByRole('option', { name: UPLOAD_IMAGE }).click()
+
+    return dialog
+}
+
+test.describe('a created server', () => {
+    test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
+
+    test('shows how to sign in, and the next one keeps the rest', async ({
+        page,
+    }) => {
+        const sent: Record<string, unknown>[] = []
+        await page.route('**/api/admin/servers', route => {
+            if (route.request().method() !== 'POST') return route.fallback()
+
+            sent.push(route.request().postDataJSON())
+
+            return route.fulfill({
+                json: {
+                    data: { id: 1, name: 'web-1', address: '203.0.113.57' },
+                },
+            })
+        })
+
+        const dialog = await fillDialog(page, 'web-1')
+        await dialog.getByRole('button', { name: 'Generate' }).click()
+        const password = await dialog
+            .getByRole('textbox', { name: 'Password' })
+            .inputValue()
+        await dialog.getByLabel('SSH key').fill('ssh-ed25519 AAAA web')
+        await dialog.getByRole('button', { name: 'Create server' }).click()
+
+        const created = page.getByRole('dialog', {
+            name: 'web-1 is installing',
+        })
+        await expect(created).toContainText('203.0.113.57')
+        await expect(created).not.toContainText(password)
+        // It's nowhere else, so a press beside the dialog doesn't lose it.
+        await page.mouse.click(5, 5)
+        await created.getByRole('button', { name: 'Show password' }).click()
+        await expect(created).toContainText(password)
+        await created.getByRole('button', { name: 'Copy', exact: true }).click()
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+            `Address: 203.0.113.57\nUser: root\nPassword: ${password}`
+        )
+        expect(sent[0]).toMatchObject({
+            account_password: password,
+            ssh_keys: ['ssh-ed25519 AAAA web'],
+        })
+
+        await created.getByRole('button', { name: 'Create another' }).click()
+        await expect(dialog.getByLabel('Server name')).toHaveValue('')
+        await expect(
+            dialog.getByRole('textbox', { name: 'Password' })
+        ).toHaveValue('')
+        await expect(dialog.getByLabel('SSH key')).toHaveValue('')
+        await expect(
+            dialog.getByRole('button', { name: 'Image', exact: true })
+        ).toContainText(UPLOAD_IMAGE)
+    })
+
+    test('needs no password with an SSH key', async ({ page }) => {
+        await page.route('**/api/admin/servers', route =>
+            route.request().method() !== 'POST'
+                ? route.fallback()
+                : route.fulfill({
+                      json: { data: { id: 1, name: 'web-1', address: null } },
+                  })
+        )
+
+        const dialog = await fillDialog(page, 'web-1')
+        await dialog.getByRole('button', { name: 'Create server' }).click()
+        await expect(
+            dialog.getByRole('textbox', { name: 'Password' })
+        ).toHaveAttribute('aria-invalid', 'true')
+
+        await dialog.getByLabel('SSH key').fill('ssh-ed25519 AAAA web')
+        await dialog.getByRole('button', { name: 'Create server' }).click()
+        await expect(
+            page.getByRole('dialog', { name: 'web-1 is installing' })
+        ).toContainText('You sign in with the SSH key.')
+    })
+})
+
+test('a preset can be duplicated', async ({ page }) => {
+    await page.goto('/admin/server-presets')
+    const name = `E2E preset ${Date.now()}`
+    const response = await api(page).post('/api/admin/server-presets', {
+        name,
+        settings: { cpu: 3, memory: 3072, disk: 30720 },
+    })
+    expect(response.ok(), await response.text()).toBe(true)
+    const { uuid } = (await response.json()).data
+    await page.reload()
+
+    await page.getByRole('button', { name: `Actions for ${name}` }).click()
+    await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+        `Copy of ${name}`
+    )
+    await expect(page.getByLabel('vCPU')).toHaveValue('3')
+
+    await api(page).delete(`/api/admin/server-presets/${uuid}`)
 })

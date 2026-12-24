@@ -278,6 +278,7 @@ export const serverSchema = z
         // Server creation options
         deferredOsSelection: z.boolean(),
         accountPassword: optionalAccountPasswordSchema,
+        sshKey: z.string().trim().optional(),
         imageUuid: z.string().optional(),
         /** By field key, for the image's provisioners. */
         provisionerFields: z
@@ -302,7 +303,8 @@ export const serverSchema = z
             })
         }
         if (!data.deferredOsSelection) {
-            if (!data.accountPassword) {
+            // Either gets the owner in.
+            if (!data.accountPassword && !data.sshKey) {
                 ctx.addIssue({
                     code: 'custom',
                     path: ['accountPassword'],
@@ -641,6 +643,7 @@ export const createServer = async ({
     addresses,
     deferredOsSelection,
     accountPassword,
+    sshKey,
     imageUuid,
     provisionerFields,
     shouldStartOnCompletion,
@@ -697,6 +700,7 @@ export const createServer = async ({
                     },
                     deferred_os_selection: deferredOsSelection,
                     account_password: accountPassword,
+                    ssh_keys: sshKey ? [sshKey] : undefined,
                     image_uuid: imageUuid,
                     // Only a build from an image runs provisioners; anything
                     // else would send fields the panel has nothing to match.

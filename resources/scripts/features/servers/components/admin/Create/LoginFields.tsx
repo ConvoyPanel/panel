@@ -2,18 +2,22 @@ import AccountPasswordField from '@/features/images/components/AccountPasswordFi
 import { useImageDefinitions } from '@/features/images/definitions/api.ts'
 import { useWatch } from 'react-hook-form'
 
-/** The new server's password, for the account of the image in the form. */
-const AccountPassword = () => {
+import SSHKeyField from './SSHKeyField'
+
+/** The new server's password and SSH key, for the account of the image in the form. */
+const LoginFields = () => {
     const [imageGroupId, imageUuid] = useWatch({
         name: ['imageGroupId', 'imageUuid'],
     })
     const { data: images } = useImageDefinitions(imageGroupId || null, {})
+    const image = images?.find(image => image.uuid === imageUuid)
 
     return (
-        <AccountPasswordField
-            image={images?.find(image => image.uuid === imageUuid)}
-        />
+        <>
+            <AccountPasswordField image={image} />
+            <SSHKeyField image={image} />
+        </>
     )
 }
 
-export default AccountPassword
+export default LoginFields

@@ -11,13 +11,14 @@ import { Trans } from '@lingui/react/macro'
 import { IconArrowRight } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { type FieldErrors, useForm, useWatch } from 'react-hook-form'
 
 import { queryClient } from '@/lib/query-client.ts'
 
 import { Button } from '@/components/ui/Button'
 import { Form, FormButton } from '@/components/ui/Form'
-import { CheckboxForm, InputForm } from '@/components/ui/Forms'
+import { InputForm } from '@/components/ui/Forms'
 import {
     ResponsiveDialogBody,
     ResponsiveDialogClose,
@@ -26,14 +27,18 @@ import {
     ResponsiveDialogHeader,
     ResponsiveDialogTitle,
 } from '@/components/ui/ResponsiveDialog'
-import { toast } from '@/components/ui/Toast'
 
-import AccountPassword from './AccountPassword'
+import CreatedServer, {
+    type CreatedServerInfo,
+    createdServer,
+} from './CreatedServer'
+import LoginFields from './LoginFields'
 import PlacementCard from './PlacementCard'
 import ProvisionerFields from './ProvisionerFields'
 import {
     type ServerFormInput,
     type ServerFormValues,
+    anotherServer,
     checkImageFits,
     serverErrors,
     serverFormDefaults,
@@ -56,6 +61,7 @@ const quickField = (key: string): string => {
     if (key === 'user_id') return 'userId'
     if (key === 'image_uuid') return 'imageUuid'
     if (key === 'account_password') return 'accountPassword'
+    if (key.startsWith('ssh_keys')) return 'sshKey'
     if (key.startsWith('provisioner_fields.')) {
         return `provisionerFields.${key.slice('provisioner_fields.'.length)}`
     }
@@ -71,28 +77,20 @@ const quickField = (key: string): string => {
     return 'nodeId'
 }
 
-/**
- * The image and its password, or, once a preset hands the choice to the owner,
- * the box that says so. Unticking it asks for an image after all.
- */
+/** The image and how to sign in, or that the owner chooses. */
 const OperatingSystemFields = () => {
     const deferredOsSelection = useWatch({ name: 'deferredOsSelection' })
     useStartFollowsDeferral()
 
-    if (deferredOsSelection) {
-        return (
-            <CheckboxForm
-                name={'deferredOsSelection'}
-                label={t`Let the owner choose the OS`}
-            />
-        )
-    }
-
     return (
         <>
             <ImagePicker />
-            <AccountPassword />
-            <ProvisionerFields />
+            {!deferredOsSelection && (
+                <>
+                    <LoginFields />
+                    <ProvisionerFields />
+                </>
+            )}
         </>
     )
 }
@@ -103,6 +101,7 @@ interface Props {
 
 const QuickForm = ({ onDone }: Props) => {
     const navigate = useNavigate()
+    const [created, setCreated] = useState<CreatedServerInfo | null>(null)
     const form = useForm<ServerFormInput, unknown, ServerFormValues>({
         resolver: zodResolver(serverSchema),
         defaultValues: serverFormDefaults,
@@ -132,11 +131,10 @@ const QuickForm = ({ onDone }: Props) => {
         if (!checkImageFits(form.getValues(), form.setError)) return
 
         try {
-            await create.mutateAsync(data)
-            toast.add({ title: t`Server created`, type: 'success' })
-            onDone()
+            setCreated(createdServer(await create.mutateAsync(data), data))
+            // Its placement as well: the addresses it took are gone.
             void queryClient.invalidateQueries({
-                queryKey: serverQueries.lists(),
+                queryKey: serverQueries.all(),
             })
         } catch (e) {
             const errors = Object.entries(serverErrors(e))
@@ -186,6 +184,19 @@ const QuickForm = ({ onDone }: Props) => {
         stashServerDraft(form.getValues())
         onDone()
         navigate({ to: '/admin/servers/create' })
+    }
+
+    if (created) {
+        return (
+            <CreatedServer
+                server={created}
+                onDone={onDone}
+                onAnother={() => {
+                    form.reset(anotherServer(form.getValues()))
+                    setCreated(null)
+                }}
+            />
+        )
     }
 
     return (
