@@ -460,6 +460,58 @@ it('enrolls a whole rack from one reusable key', function () {
     expect(Node::orderBy('name')->pluck('name')->all())->toBe(['pve-01', 'pve-02', 'pve-03']);
 });
 
+/** A cluster CA the panel can read, unlike CLUSTER_CA. */
+function readableCa(): string
+{
+    $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    openssl_x509_export(openssl_csr_sign(openssl_csr_new(['commonName' => 'Proxmox Virtual Environment'], $key), null, $key, 30), $pem);
+
+    return $pem;
+}
+
+it('refuses a host that is a node already, without spending the key', function (array $node, array $report) {
+    $existing = Node::factory()->withAgent()->create([
+        'name' => 'pve-07',
+        'display_name' => 'us-west',
+        'fqdn' => '192.0.2.44',
+        ...$node,
+    ]);
+    $secret = $existing->agent_secret;
+
+    $this->postJson('/api/anchor/enroll', ['token' => issueKey(), 'mode' => 'agent', 'report' => hostReport($report)])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'This host is already us-west in Convoy. Open its Settings and use Install and enroll Anchor.');
+
+    expect(Node::sole()->agent_secret)->toBe($secret)
+        ->and($existing->refresh()->agent_pending_secret)->toBeNull()
+        ->and(AnchorEnrollmentKey::sole()->uses)->toBe(0)
+        ->and($GLOBALS['agentTries'])->toBe([]);
+})->with([
+    'at the address it reports' => [['fqdn' => 'PVE-07.example.com'], []],
+    'at the address it calls from, and before Anchor' => [['fqdn' => '127.0.0.1', 'agent_uuid' => null, 'agent_secret' => null, 'agent_enrolled_at' => null], []],
+    'with the same cluster CA' => function () {
+        $ca = readableCa();
+
+        return [['tls_ca' => $ca], ['proxmox_ca' => $ca]];
+    },
+]);
+
+it('takes a host that only shares its Proxmox name or its CA with a node', function (array $node) {
+    $ca = readableCa();
+    Node::factory()->withAgent()->create(['fqdn' => '192.0.2.44', ...$node, 'tls_ca' => ($node['tls_ca'] ?? null) === 'same' ? $ca : readableCa()]);
+
+    $this->postJson('/api/anchor/enroll', [
+        'token' => issueKey(),
+        'mode' => 'agent',
+        'report' => hostReport(['proxmox_ca' => $ca]),
+    ])->assertOk();
+
+    expect(Node::count())->toBe(2);
+})->with([
+    'the name every fresh install suggests' => [['name' => 'pve-07']],
+    'another member of its cluster' => [['name' => 'pve-08', 'tls_ca' => 'same']],
+]);
+
 it('lets the enroll page find the node a key created', function () {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),

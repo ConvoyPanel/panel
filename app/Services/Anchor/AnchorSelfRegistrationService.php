@@ -17,7 +17,8 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  *
  * The agent reports the host's hardware and holds the API token the panel's
  * Proxmox calls go through, so there is nothing left to ask anyone. Tags come
- * from the key. Overcommit and relay start unset and are edited on the node.
+ * from the key. Overcommit and relay start unset and are edited on the node. A
+ * host that is a node already is turned away.
  *
  * Which address reaches the node is settled before the panel replies:
  * `anchor enroll` answers on port 2115 while it waits, and
@@ -73,6 +74,7 @@ class AnchorSelfRegistrationService
 
         $name = trim($name);
         $addresses = $this->addresses($report);
+        $this->ensureNewHost($name, $addresses, $ca);
 
         // Before the transaction: each address can take seconds, and the key's
         // row stays locked for as long as the transaction is open.
@@ -131,6 +133,36 @@ class AnchorSelfRegistrationService
         });
 
         return ['node' => $node, 'check' => $check];
+    }
+
+    /**
+     * Turns away a host that is a node already, before the key is spent. A
+     * second node for it would take over the agent, and the first one, with
+     * all of its servers, would be unreachable from then on.
+     *
+     * It is the same host when its Proxmox name is, and the cluster's CA or
+     * the address too. A name alone says little: every fresh install suggests
+     * the same one.
+     *
+     * @param  non-empty-list<string>  $addresses
+     *
+     * @throws UnprocessableEntityHttpException
+     */
+    private function ensureNewHost(string $name, array $addresses, ?string $ca): void
+    {
+        $fingerprint = ClusterCaService::fingerprint($ca);
+        $addresses = array_map(mb_strtolower(...), $addresses);
+
+        $known = Node::query()->where('name', $name)->orderBy('id')->get()->first(
+            fn (Node $node) => in_array(mb_strtolower($node->fqdn), $addresses, true)
+                || ($fingerprint !== null && ClusterCaService::fingerprint($node->tls_ca) === $fingerprint),
+        );
+
+        if ($known !== null) {
+            throw new UnprocessableEntityHttpException(
+                "This host is already {$known->display_name} in Convoy. Open its Settings and use Install and enroll Anchor.",
+            );
+        }
     }
 
     /**
