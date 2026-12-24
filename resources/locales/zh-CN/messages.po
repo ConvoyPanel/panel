@@ -16,25 +16,45 @@ msgstr "“{comment}”将立即停止生效。"
 msgid "{0, plural, one {# change} other {# changes}}"
 msgstr ""
 
+#. placeholder {0}: more.length
+#: resources/scripts/components/ui/TagList.tsx
+msgid "{0, plural, one {# more tag} other {# more tags}}"
+msgstr ""
+
+#. placeholder {0}: down.length
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {# node is unreachable} other {# nodes are unreachable}}"
+msgstr ""
+
 #. placeholder {0}: nodes.length
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{0, plural, one {# node runs an older version.} other {# nodes run an older version.}}"
 msgstr "{0, plural, other {# 个节点运行的是旧版本。}}"
 
-#. placeholder {0}: pveUpdate.packagesCount
-#: resources/scripts/features/nodes/components/NodeVersions.tsx
-msgid "{0, plural, one {# package to update} other {# packages to update}}"
-msgstr "{0, plural, other {# 个软件包可更新}}"
+#. placeholder {0}: storage.servers
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {# server has a disk on it.} other {# servers have a disk on it.}}"
+msgstr ""
+
+#. placeholder {0}: missing.length
+#: resources/scripts/features/nodes/components/Overview/MissingGuestsNotice.tsx
+msgid "{0, plural, one {# server has no VM on this node anymore} other {# servers have no VM on this node anymore}}"
+msgstr ""
 
 #. placeholder {0}: entry.batchSize
 #: resources/scripts/features/audit/components/BatchEntries.tsx
 msgid "{0, plural, one {# server} other {# servers}}"
 msgstr ""
 
+#. placeholder {0}: data.failingWebhooks
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{0, plural, one {# webhook failing} other {# webhooks failing}}"
+msgstr ""
+
 #. placeholder {0}: nodes.length
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
-msgid "{0, plural, one {Proxmox VE update on # node} other {Proxmox VE updates on # nodes}}"
-msgstr "{0, plural, other {# 个节点有 Proxmox VE 更新}}"
+msgid "{0, plural, one {Proxmox VE {version} for # node} other {Proxmox VE {version} for # nodes}}"
+msgstr ""
 
 #. placeholder {0}: nodes.length
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
@@ -44,6 +64,11 @@ msgstr "{0, plural, other {# 个节点有 Anchor 安全更新}}"
 #. placeholder {0}: policy.nodes.length
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{0, plural, one {The node didn’t answer. Convoy tries again when it’s back.} other {The nodes didn’t answer. Convoy tries again when they’re back.}}"
+msgstr ""
+
+#. placeholder {0}: formatBytes(size)
+#: resources/scripts/features/isos/components/CreateISOModal.tsx
+msgid "{0}. Your nodes must be able to reach it."
 msgstr ""
 
 #: resources/scripts/features/servers/firewall/api.ts
@@ -152,6 +177,10 @@ msgstr "{actor} 请求了密码重置链接"
 
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{actor} attached a node to a pool"
+msgstr ""
+
+#: resources/scripts/features/audit/event-copy.ts
+msgid "{actor} canceled the server's migration"
 msgstr ""
 
 #: resources/scripts/features/audit/event-copy.ts
@@ -862,8 +891,11 @@ msgstr "{actor} 上传了 ISO"
 msgid "{address} is incomplete. Enter {network} for the whole network."
 msgstr ""
 
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "{address} isn't an IP address."
+msgstr ""
+
 #: resources/scripts/features/nodes/components/NodeVersions.tsx
-#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{agentVersion} can’t verify the panel’s replies."
 msgstr "{agentVersion} 无法验证面板的响应。"
 
@@ -878,6 +910,10 @@ msgstr "{attempts, plural, other {尝试 # 次}}"
 #: resources/scripts/features/overview/components/admin/FleetCapacityCard.tsx
 msgid "{available} available"
 msgstr "{available} 可用"
+
+#: resources/scripts/features/nodes/components/Storages/DeleteStorageModal.tsx
+msgid "{backups, plural, one {Its # backup is removed from Convoy too, and can no longer be restored from here.} other {Its # backups are removed from Convoy too, and can no longer be restored from here.}}"
+msgstr ""
 
 #: resources/scripts/features/servers/security/components/HostKeysCard.tsx
 msgid "{bits} bits"
@@ -898,6 +934,10 @@ msgstr "{bridge} 未启用 VLAN 感知"
 #: resources/scripts/features/account/sessions/api.ts
 msgid "{browser} on {os}"
 msgstr "{os} 上的 {browser}"
+
+#: resources/scripts/features/audit/event-copy.ts
+msgid "{command}, failed"
+msgstr ""
 
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "{containerCount, plural, one {# container isn't listed. Convoy imports virtual machines only.} other {# containers aren't listed. Convoy imports virtual machines only.}}"
@@ -973,6 +1013,10 @@ msgstr "{count, plural, other {# 个节点具有全部这些标签}}"
 msgid "{count, plural, one {# node has this tag} other {# nodes have this tag}}"
 msgstr "{count, plural, other {# 个节点具有此标签}}"
 
+#: resources/scripts/routes/_app/admin/_dashboard/relays.lazy.tsx
+msgid "{count, plural, one {# node still uses it. Move the node to another relay first.} other {# nodes still use it. Move them to another relay first.}}"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "{count, plural, one {# off} other {# off}}"
 msgstr "{count, plural, other {# 台已关闭}}"
@@ -988,6 +1032,10 @@ msgstr "{count, plural, other {# 个预设}}"
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "{count, plural, one {# provisioner} other {# provisioners}}"
 msgstr "{count, plural, other {# 个初始化脚本}}"
+
+#: resources/scripts/components/ui/Command/Command.tsx
+msgid "{count, plural, one {# result} other {# results}}"
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/api.ts
 msgid "{count, plural, one {# rule} other {# rules}}"
@@ -1017,9 +1065,17 @@ msgstr "{count, plural, other {# 台服务器未暂停}}"
 msgid "{count, plural, one {# server still suspended} other {# servers still suspended}}"
 msgstr "{count, plural, other {# 台服务器仍处于暂停状态}}"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{count, plural, one {# server} other {# servers}}"
+msgstr ""
+
 #: resources/scripts/features/audit/event-copy.ts
 msgid "{count, plural, one {# session} other {# sessions}}"
 msgstr "{count, plural, other {# 个会话}}"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "{count, plural, one {# update} other {# updates}}"
+msgstr ""
 
 #: resources/scripts/features/servers/addresses/components/AddServerAddressesModal.tsx
 msgid "{count, plural, one {Add # address} other {Add # addresses}}"
@@ -1049,13 +1105,17 @@ msgstr "{count, plural, other {删除此策略会从 # 台服务器上移除其�
 msgid "{count, plural, one {Deleting this provisioner removes it from # image. Servers already being built still run it. This can’t be undone.} other {Deleting this provisioner removes it from # images. Servers already being built still run it. This can’t be undone.}}"
 msgstr "{count, plural, other {删除后，此初始化脚本将从 # 个镜像中移除。正在创建的服务器仍会运行它。此操作无法撤销。}}"
 
-#: resources/scripts/routes/_app/admin/_dashboard/relays.lazy.tsx
-msgid "{count, plural, one {Deleting this relay stops console sessions through it for the node that uses it.} other {Deleting this relay stops console sessions through it for the # nodes that use it.}}"
-msgstr "{count, plural, other {删除此中继后，使用它的 # 个节点将无法再通过它建立控制台会话。}}"
-
 #: resources/scripts/features/firewall-policies/components/FirewallOffBanner.tsx
 msgid "{count, plural, one {Firewall off in # cluster} other {Firewall off in # clusters}}"
 msgstr "{count, plural, other {# 个集群的防火墙已关闭}}"
+
+#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
+msgid "{count, plural, one {Force off # server?} other {Force off # servers?}}"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
+msgid "{count, plural, one {Force off queued for # server} other {Force off queued for # servers}}"
+msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/GenerateAddressesModal.tsx
 msgid "{count, plural, one {Generated # address} other {Generated # addresses}}"
@@ -1068,14 +1128,6 @@ msgstr "{count, plural, other {将生成 {cidr} 中尚未创建的 # 个地址�
 #: resources/scripts/features/backup-policies/components/PolicyTable.tsx
 msgid "{count, plural, one {It stops backing up # server. Backups it already made stay until they are deleted.} other {It stops backing up # servers. Backups it already made stay until they are deleted.}}"
 msgstr "{count, plural, other {将停止备份 # 台服务器。已有的备份会保留，直到被删除。}}"
-
-#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
-msgid "{count, plural, one {Kill # server?} other {Kill # servers?}}"
-msgstr "{count, plural, other {强制停止 # 台服务器？}}"
-
-#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
-msgid "{count, plural, one {Kill queued for # server} other {Kill queued for # servers}}"
-msgstr "{count, plural, other {已提交 # 台服务器的强制停止操作}}"
 
 #: resources/scripts/features/servers/firewall/components/FirewallLogCard.tsx
 msgid "{count, plural, one {Latest # entry} other {Latest # entries}}"
@@ -1287,8 +1339,8 @@ msgid "{free, plural, one {Reserve #} other {Reserve #}}"
 msgstr "{free, plural, other {保留 # 个}}"
 
 #: resources/scripts/features/servers/components/admin/Create/pickers/StoragePicker.tsx
-msgid "{free} free of {total}"
-msgstr "{free} 空闲，共 {total}"
+msgid "{free} free"
+msgstr ""
 
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "{free} left. The panel stops when it’s full."
@@ -1304,6 +1356,10 @@ msgstr "{from} 至 {to}"
 
 #: resources/scripts/features/ipam/components/AddressBlock/GatewayNote.tsx
 msgid "{gateway} isn’t in {baseIp}/{prefixLengthFrom}. Servers can only reach it if the network routes it to them."
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/Create/pickers/StoragePicker.tsx
+msgid "{given} of {total} handed out"
 msgstr ""
 
 #: resources/scripts/routes/_app/admin/settings/permissions.lazy.tsx
@@ -1330,11 +1386,11 @@ msgstr "{held, plural, other {释放 # 个}}"
 msgid "{holder} stops holding it in Convoy. If {holder}'s guest still uses it, the two will clash."
 msgstr "{holder} 在 Convoy 中将不再占用该地址。如果 {holder} 的客户机仍在使用它，两者会发生冲突。"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
+#: resources/scripts/features/servers/console/diagnosis.ts
 msgid "{host} answered this browser but refused the console session. The panel and the agent may no longer share a secret, or the session may have expired before it was used."
 msgstr "{host} 响应了此浏览器，但拒绝了控制台会话。面板与 Agent 的共享密钥可能已不一致，或会话在使用前已过期。"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
+#: resources/scripts/features/servers/console/diagnosis.ts
 msgid "{host} could not be reached from this browser. The agent has to be reachable from here, not only from the panel, with a certificate this browser already trusts."
 msgstr "无法从此浏览器连接 {host}。不仅面板需要能访问该 Agent，此浏览器也需要能访问，并且其证书须受此浏览器信任。"
 
@@ -1378,6 +1434,10 @@ msgstr "{keep, plural, other {# 个备份}}"
 msgid "{label} (optional)"
 msgstr "{label}（选填）"
 
+#: resources/scripts/components/ui/Chart/ChartSummary.tsx
+msgid "{label} from {from} to {to}: lowest {low}, highest {high}"
+msgstr ""
+
 #: resources/scripts/features/updates/status.ts
 msgid "{latestVersion} is available"
 msgstr "{latestVersion} 可用"
@@ -1418,9 +1478,17 @@ msgstr "内存 {memory}%"
 msgid "{memorySize} RAM"
 msgstr "{memorySize} 内存"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
+msgid "{minutes, plural, one {The migration is undone after # minute.} other {The migration is undone after # minutes.}}"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "{minutes}m"
 msgstr "{minutes} 分钟"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{missingGuests, plural, one {# has no VM on its node. The server's page says what to do.} other {# have no VM on their node. The server's page says what to do.}}"
+msgstr ""
 
 #: resources/scripts/routes/_app/servers.$serverUuid/sharing.lazy.tsx
 msgid "{name} ({email}) loses access to this server immediately."
@@ -1434,6 +1502,10 @@ msgstr "{name} 失败"
 msgid "{name} is built in"
 msgstr "{name} 是内置角色"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{name} is flagged"
+msgstr ""
+
 #: resources/scripts/routes/_app/admin/_dashboard/roles.lazy.tsx
 msgid "{name} is in use"
 msgstr "{name} 正在使用中"
@@ -1441,6 +1513,18 @@ msgstr "{name} 正在使用中"
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "{name} is locked"
 msgstr "{name} 已锁定"
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "{name} is off"
+msgstr ""
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "{name} is starting"
+msgstr ""
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{name} is unreachable"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Network/NetworkInterfaceTable.tsx
 msgid "{name} isn’t VLAN-aware in Proxmox."
@@ -1482,6 +1566,10 @@ msgstr "{names}，另有 {more} 个"
 msgid "{newOwner} gets the server and its backups. {currentOwner} and anyone it's shared with lose access. Passwords and SSH keys set on the server itself keep working until it's reinstalled."
 msgstr "{newOwner} 将获得此服务器及其备份。{currentOwner} 以及所有共享用户将失去访问权限。在服务器内部设置的密码和 SSH 密钥在重装系统之前仍然有效。"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
+msgid "{node} hasn't answered for {duration}."
+msgstr ""
+
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "{nodeName} · VMID {vmid}"
 msgstr "{nodeName} · VMID {vmid}"
@@ -1506,6 +1594,10 @@ msgstr "{nodes, plural, other {# 个节点}}和 {relays, plural, other {# 个中
 msgid "{nodes, plural, one {Anchor on # node accepts it because the panel key vouches for it.} other {Anchor on # nodes accepts it because the panel key vouches for it.}}"
 msgstr "{nodes, plural, other {# 个节点上的 Anchor 仍接受该证书，因为面板密钥为其提供了担保。}}"
 
+#: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
+msgid "{nodes} uses the same namespace on this backup server. Give each node or cluster its own. Otherwise the backups of servers with the same VMID end up in one group and are pruned together."
+msgstr ""
+
 #: resources/scripts/features/users/components/Overview/UserResourceCards.tsx
 msgid "{nodesCount, plural, one {on # node} other {on # nodes}}"
 msgstr "{nodesCount, plural, other {分布于 # 个节点}}"
@@ -1513,6 +1605,10 @@ msgstr "{nodesCount, plural, other {分布于 # 个节点}}"
 #: resources/scripts/features/anchors/components/PanelKeyCard.tsx
 msgid "{onKeyCount} of {total}"
 msgstr "{onKeyCount} / {total}"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "{packagesCount, plural, one {# package to update} other {# packages to update}}"
+msgstr ""
 
 #: resources/scripts/features/ipam/capacity.ts
 msgid "{percent} of usable addresses are in use"
@@ -1574,6 +1670,10 @@ msgstr "{relays, plural, other {# 个中继上的 Anchor 仍接受该证书，�
 msgid "{remaining, plural, one {# step after this} other {# steps after this}}"
 msgstr "{remaining, plural, other {之后还有 # 个步骤}}"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{rest, plural, one {# more} other {# more}}"
+msgstr ""
+
 #: resources/scripts/features/servers/flag-copy.ts
 msgid "{rest} and {last}"
 msgstr "{rest} 和 {last}"
@@ -1581,6 +1681,10 @@ msgstr "{rest} 和 {last}"
 #: resources/scripts/features/roles/components/RoleFormDialog.tsx
 msgid "{roleName} copy"
 msgstr "{roleName} 副本"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{runs} can’t verify the panel’s replies."
+msgstr ""
 
 #: resources/scripts/features/servers/addresses/components/AddressChecklist.tsx
 msgid "{selected, plural, one {# selected} other {# selected}}"
@@ -1593,6 +1697,14 @@ msgstr "已选 {selectedCount} 项"
 #: resources/scripts/features/images/uploads/DiskUploadField.tsx
 msgid "{sent} of {total}"
 msgstr "{sent} / {total}"
+
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "{serverName} didn't shut down"
+msgstr ""
+
+#: resources/scripts/features/nodes/components/Storages/DeleteStorageModal.tsx
+msgid "{servers, plural, one {# server has a disk on it. Move or delete the server first.} other {# servers have a disk on it. Move or delete them first.}}"
+msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/DetachNodeModal.tsx
 msgid "{servers, plural, one {# server here keeps its addresses from the pool.} other {# servers here keep their addresses from the pool.}}"
@@ -1613,6 +1725,14 @@ msgstr "{servers, plural, other {在 Proxmox 防火墙开启之前，策略对 #
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
 msgid "{servers, plural, one {They're signed out and can't sign in or use their API keys. Their server is suspended and stopped.} other {They're signed out and can't sign in or use their API keys. Their # servers are suspended and stopped.}}"
 msgstr "{servers, plural, other {用户会退出登录，且无法登录或使用其 API 密钥。其 # 台服务器已暂停并停止。}}"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{servers} on {names}."
+msgstr ""
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "{servers}. Last seen {since}."
+msgstr ""
 
 #: resources/scripts/features/users/hooks/use-user-deletion.ts
 msgid "{serversCount, plural, one {# server still belongs to this account. Transfer or delete it first.} other {# servers still belong to this account. Transfer or delete them first.}}"
@@ -1708,10 +1828,6 @@ msgstr "{used} / {total}"
 msgid "{uses} of {maxUses}"
 msgstr "{uses} / {maxUses}"
 
-#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
-msgid "{version} is available."
-msgstr "{version} 可用。"
-
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "<0>{allocated}</0> of {total}"
 msgstr "<0>{allocated}</0> / {total}"
@@ -1731,10 +1847,6 @@ msgstr "<0>{inUse}</0> / {usable}"
 #: resources/scripts/features/overview/components/admin/FleetCapacityCard.tsx
 msgid "<0>{memoryAllocated}</0> <1>of {memoryTotal}</1>"
 msgstr "<0>{memoryAllocated}</0> <1>/ {memoryTotal}</1>"
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "<0>{name}</0> has a display from its next boot onwards. Restart it to use this console."
-msgstr "<0>{name}</0> 从下次启动起将具有显示设备。请重启以使用此控制台。"
 
 #: resources/scripts/features/users/components/UserFormDialog.tsx
 msgid "<0>{name}</0> includes: {permissionList}."
@@ -1870,6 +1982,10 @@ msgstr "网络共享。挂载它的每个节点看到的文件都相同。"
 msgid "A new hostname applies inside the server the next time it restarts."
 msgstr "新主机名将在服务器下次重启后在系统内生效。"
 
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "A new one took its place. You find it, and your authenticator app, in your account's security settings."
+msgstr ""
+
 #: resources/scripts/features/nodes/api.ts
 msgid "A node can have up to 32 tags"
 msgstr "每个节点最多 32 个标签"
@@ -1893,10 +2009,6 @@ msgstr ""
 #: resources/scripts/features/nodes/storages/capacity.ts
 msgid "A Proxmox Backup Server. Backups only, deduplicated, so it stores far less than the backups add up to."
 msgstr "Proxmox Backup Server。仅存放备份并进行去重，因此实际占用远小于备份大小之和。"
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "A serial console needs a serial device on the VM (serial0) and a login prompt bound to it inside the guest. The display console does not."
-msgstr "串口控制台需要虚拟机上有串口设备（serial0），并且客户机内有绑定到该设备的登录提示符。图形控制台则不需要。"
 
 #: resources/scripts/features/servers/import/api.ts
 msgid "A server in Convoy has this VMID"
@@ -1961,7 +2073,6 @@ msgstr "访问权限已移除"
 msgid "Access updated"
 msgstr "访问权限已更新"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/users/components/Overview/AccountCard.tsx
 #: resources/scripts/features/users/components/UserFormDialog.tsx
 #: resources/scripts/routes/_app/_dashboard.tsx
@@ -1980,6 +2091,10 @@ msgstr "账号设置"
 #: resources/scripts/routes/_app/admin/settings/account.lazy.tsx
 msgid "Account settings updated"
 msgstr "账号设置已更新"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "account, name, email, avatar, picture, language"
+msgstr ""
 
 #: resources/scripts/features/roles/types.ts
 #: resources/scripts/features/webhooks/types.ts
@@ -2009,6 +2124,7 @@ msgstr "规则 {position} 的操作"
 msgid "Actions"
 msgstr "操作"
 
+#: resources/scripts/components/ui/Table/Actions.tsx
 #: resources/scripts/features/servers/storage/components/DeviceRow.tsx
 msgid "Actions for {name}"
 msgstr ""
@@ -2026,6 +2142,9 @@ msgstr "有效"
 msgid "Active {when}"
 msgstr "上次活跃：{when}"
 
+#: resources/scripts/routes/_app/admin/servers.$serverId.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId/activity.lazy.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId/activity.tsx
 #: resources/scripts/routes/_app/admin/users.$userId.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/activity.lazy.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/activity.tsx
@@ -2039,6 +2158,10 @@ msgstr "活动"
 #: resources/scripts/routes/_app/admin/settings/account.lazy.tsx
 msgid "Activity log"
 msgstr "活动日志"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "activity, history, event"
+msgstr ""
 
 #: resources/scripts/features/provisioners/components/ProvisionerPicker.tsx
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
@@ -2086,8 +2209,13 @@ msgid "Add a network interface on this node."
 msgstr "在此节点上添加网络接口。"
 
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+#: resources/scripts/features/servers/components/admin/Create/pickers/NodePicker.tsx
 msgid "Add a node"
 msgstr "添加节点"
+
+#: resources/scripts/features/overview/components/admin/NodesCard.tsx
+msgid "Add a node to start creating servers."
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Add a Proxmox host to run servers on."
@@ -2133,6 +2261,10 @@ msgstr "添加地址"
 msgid "Add addresses from the pools on this server’s network interface."
 msgstr "从此服务器网络接口上的地址池中添加地址。"
 
+#: resources/scripts/features/servers/components/admin/Create/pickers/ImagePicker.tsx
+msgid "Add an image"
+msgstr ""
+
 #: resources/scripts/features/images/components/ImageGroupSidebar.tsx
 msgid "Add an image to this group."
 msgstr "向此组添加镜像。"
@@ -2140,6 +2272,10 @@ msgstr "向此组添加镜像。"
 #: resources/scripts/routes/_app/admin/_dashboard/isos.lazy.tsx
 msgid "Add an ISO to mount on servers."
 msgstr "添加 ISO 以挂载到服务器。"
+
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "Add an SSH key"
+msgstr ""
 
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "Add another node"
@@ -2211,7 +2347,12 @@ msgstr "添加 DNS 服务器"
 msgid "Add network interface"
 msgstr "添加网络接口"
 
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+#: resources/scripts/features/overview/components/admin/NodesCard.tsx
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Add node"
 msgstr "添加节点"
@@ -2269,6 +2410,14 @@ msgstr "添加角色"
 msgid "Add rule"
 msgstr "添加规则"
 
+#: resources/scripts/features/servers/firewall/components/ChainSection.tsx
+msgid "Add rule, inbound"
+msgstr ""
+
+#: resources/scripts/features/servers/firewall/components/ChainSection.tsx
+msgid "Add rule, outbound"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 msgid "Add serial device"
 msgstr "添加串口设备"
@@ -2289,6 +2438,18 @@ msgstr "添加 SSH 密钥"
 #: resources/scripts/features/nodes/components/Storages/CreateStorageModal.tsx
 msgid "Add storage"
 msgstr "添加存储"
+
+#: resources/scripts/features/account/components/AuthenticatorSetup.tsx
+msgid "Add the key to your authenticator app, then enter the 6-digit code it shows."
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
+msgid "Add the node"
+msgstr ""
+
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
+msgid "Add the Proxmox host whose VMs you want to import."
+msgstr ""
 
 #: resources/scripts/features/servers/import/components/DetailsStep.tsx
 msgid "Add them"
@@ -2342,15 +2503,20 @@ msgstr "添加 SSH 密钥"
 msgid "Adding SSH keys failed"
 msgstr "添加 SSH 密钥失败"
 
+#: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/servers/components/client/Overview/AddressesCard.tsx
 msgid "address"
 msgstr ""
 
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/ipam/components/AddressBlock/AssignAddressModal.tsx
+#: resources/scripts/features/ipam/components/AddressBlock/AttachedNodesTab.tsx
+#: resources/scripts/features/nodes/components/sections/ConnectionSection.tsx
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
 #: resources/scripts/features/servers/networking/components/AddressList.tsx
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId/index.lazy.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Address"
 msgstr "地址"
 
@@ -2361,6 +2527,10 @@ msgstr "地址段"
 #: resources/scripts/features/ipam/components/AddressBlock/DeleteAddressModal.tsx
 msgid "Address deleted"
 msgstr "地址已删除"
+
+#: resources/scripts/features/nodes/api.ts
+msgid "Address is required"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId/index.lazy.tsx
 msgid "Address released"
@@ -2416,10 +2586,6 @@ msgstr "可添加计划，并在管理员允许的范围内更改策略。"
 msgid "Admin"
 msgstr "管理"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Admin action"
-msgstr "管理操作"
-
 #: resources/scripts/components/ui/Navigation/AccountMenu.tsx
 msgid "Admin console"
 msgstr "管理后台"
@@ -2452,10 +2618,6 @@ msgstr "管理员角色"
 #: resources/scripts/routes/_app/admin/_dashboard/roles.lazy.tsx
 msgid "Admin roles"
 msgstr "管理员角色"
-
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Admin servers"
-msgstr "管理服务器"
 
 #: resources/scripts/routes/_app/admin/_dashboard/audit-log.lazy.tsx
 msgid "Admin: addressing"
@@ -2596,6 +2758,14 @@ msgstr "在 Proxmox 中允许某个存储存放备份后，它就会显示在这
 msgid "Allow guest-file-open, guest-file-read and guest-file-close in /etc/sysconfig/qemu-ga, then restart the agent."
 msgstr "请在 /etc/sysconfig/qemu-ga 中允许 guest-file-open、guest-file-read 和 guest-file-close，然后重启 Agent。"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Allow the clipboard for this site, then try again."
+msgstr ""
+
+#: resources/scripts/features/audit/value-labels.ts
+msgid "allowed"
+msgstr ""
+
 #: resources/scripts/features/tokens/components/EditTokenNetworksModal.tsx
 msgid "Allowed addresses and ranges"
 msgstr "允许的地址和范围"
@@ -2635,10 +2805,6 @@ msgstr "新添加的镜像会在其他初始化脚本之后运行此脚本。可
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "An install, migration or deletion that didn't finish."
 msgstr "未完成的安装、迁移或删除操作。"
-
-#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
-msgid "An unexpected error occurred"
-msgstr "发生意外错误"
 
 #: resources/scripts/routes/_app/admin/settings.tsx
 #: resources/scripts/routes/_app/admin/settings/anchor.lazy.tsx
@@ -2682,10 +2848,6 @@ msgstr "Anchor 通过 HTTP 连接面板"
 msgid "Anchor copy"
 msgstr "Anchor 复制"
 
-#: resources/scripts/features/nodes/connection-errors.ts
-msgid "Anchor couldn’t reach Proxmox"
-msgstr "Anchor 无法连接 Proxmox"
-
 #: resources/scripts/features/anchors/components/PanelLinkNotices.tsx
 msgid "Anchor doesn’t check that replies come from this panel. Update Anchor to 0.1.0-alpha.4 or later, then run this on the node as root:"
 msgstr "Anchor 不会检查响应是否来自此面板。请将 Anchor 更新到 0.1.0-alpha.4 或更高版本，然后在节点上以 root 身份运行："
@@ -2707,8 +2869,8 @@ msgid "Anchor enrollment key"
 msgstr "Anchor 注册密钥"
 
 #: resources/scripts/features/nodes/connection-errors.ts
-msgid "Anchor is running, but the Proxmox API on the node did not answer it. Check pveproxy on the node (systemctl status pveproxy)."
-msgstr "Anchor 正在运行，但节点上的 Proxmox API 未响应它。请检查节点上的 pveproxy（systemctl status pveproxy）。"
+msgid "Anchor is running, but the Proxmox API did not answer it. Check pveproxy and pvedaemon on the node (systemctl status pveproxy pvedaemon). A storage that hangs can keep pvedaemon busy."
+msgstr ""
 
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 msgid "Anchor isn’t installed on this node. The panel reaches Proxmox only through Anchor, so it can’t manage this node until Anchor is installed and enrolled."
@@ -2747,24 +2909,36 @@ msgid "Anchor pinned a retired panel key"
 msgstr "Anchor 固定了已弃用的面板密钥"
 
 #: resources/scripts/features/nodes/connection-errors.ts
-msgid "Anchor reached the Proxmox API, but Proxmox doesn’t recognize its token. Run the enrollment command from this page on the node again. It creates a new token."
-msgstr "Anchor 已连接到 Proxmox API，但 Proxmox 无法识别其令牌。请在节点上再次运行此页面中的注册命令，以创建新令牌。"
+msgid "Anchor reached the Proxmox API, but Proxmox doesn’t recognize its token. Run the enrollment command on the node again, from Anchor in the node’s settings. It creates a new token."
+msgstr ""
 
 #: resources/scripts/features/nodes/connection-errors.ts
-msgid "Anchor reached the Proxmox API, but Proxmox refused its token with a 401. Joining a cluster does this, because the cluster’s API tokens replace the node’s own. Run the enrollment command from this page on the node again. It creates a new token."
-msgstr "Anchor 已连接到 Proxmox API，但 Proxmox 以 401 拒绝了其令牌。加入集群会导致此问题，因为集群的 API 令牌会替换节点自身的令牌。请在节点上再次运行此页面中的注册命令，以创建新令牌。"
+msgid "Anchor reached the Proxmox API, but Proxmox refused its token with a 401. Joining a cluster does this, because the cluster’s API tokens replace the node’s own. Run the enrollment command on the node again, from Anchor in the node’s settings. It creates a new token."
+msgstr ""
 
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "Anchor refuses the panel’s replies until the new key is pinned."
 msgstr "在固定新密钥之前，Anchor 会拒绝面板的响应。"
 
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
+msgid "Anchor security"
+msgstr ""
+
 #: resources/scripts/routes/_app/admin/settings/anchor.lazy.tsx
 msgid "Anchor settings updated"
 msgstr "Anchor 设置已更新"
 
+#: resources/scripts/features/nodes/connection-errors.ts
+msgid "Anchor takes a call only when its clock and Convoy’s agree within a few minutes. Set the time on the node, for example with systemctl restart chrony, and check the panel’s host too."
+msgstr ""
+
 #: resources/scripts/features/audit/value-labels.ts
 msgid "Anchor URL"
 msgstr "Anchor URL"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "anchor, console, tunnel"
+msgstr ""
 
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "Anchor’s API token lacks permissions"
@@ -2773,6 +2947,14 @@ msgstr "Anchor 的 API 令牌缺少权限"
 #: resources/scripts/features/tokens/types.ts
 msgid "Anchors"
 msgstr "Anchor"
+
+#: resources/scripts/features/nodes/components/Overview/MissingGuestsNotice.tsx
+msgid "and {rest} more"
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "Another node uses this VMID in the backup server’s namespace. Give each node its own namespace."
+msgstr ""
 
 #: resources/scripts/features/firewall-policies/api.ts
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
@@ -2845,7 +3027,6 @@ msgstr "API 令牌"
 msgid "API token revoked"
 msgstr "API 令牌已撤销"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/account/components/ApiKeysCard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/tokens.lazy.tsx
@@ -2876,7 +3057,7 @@ msgstr "适用范围"
 msgid "Apply anyway"
 msgstr "仍要应用"
 
-#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+#: resources/scripts/features/servers/components/admin/detail/ApplySettingsButton.tsx
 msgid "Apply settings again"
 msgstr "重新应用设置"
 
@@ -2896,11 +3077,20 @@ msgstr "批准"
 msgid "Approve the new cluster CA?"
 msgstr "批准新的集群 CA？"
 
+#. placeholder {0}: formatDayTime(new Date(storage.observedAt))
+#: resources/scripts/features/nodes/components/Storages/StorageCells.tsx
+msgid "as of {0}"
+msgstr ""
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "as of {day}"
+msgstr ""
+
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "As Proxmox knows it, such as sctp or gre."
 msgstr ""
 
-#: resources/scripts/components/ui/DataTable/DataTableSortMenu.tsx
+#: resources/scripts/components/ui/Table/SortMenu.tsx
 msgid "Ascending"
 msgstr "升序"
 
@@ -2974,6 +3164,10 @@ msgstr ""
 msgid "Attach node"
 msgstr "关联节点"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AttachedNodesTab.tsx
+msgid "Attach the nodes whose servers can use this group's addresses."
+msgstr ""
+
 #: resources/scripts/features/servers/storage/components/AttachedMediaCard.tsx
 msgid "Attached media"
 msgstr "已挂载的介质"
@@ -3011,7 +3205,7 @@ msgstr "身份验证失败"
 msgid "Authenticator app"
 msgstr "验证器应用"
 
-#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorMainDialog.tsx
 msgid "Authenticator app set up"
 msgstr "验证器应用已设置"
 
@@ -3019,17 +3213,13 @@ msgstr "验证器应用已设置"
 msgid "Authenticator app turned off"
 msgstr "验证器应用已关闭"
 
-#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorSetup.tsx
 msgid "Authenticator code"
 msgstr "验证器应用验证码"
 
 #: resources/scripts/routes/_app/admin/settings/sign-in.lazy.tsx
 msgid "Authorization endpoint"
 msgstr "授权端点"
-
-#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
-msgid "Authorization required"
-msgstr "需要授权"
 
 #: resources/scripts/features/servers/components/admin/Create/PlacementCard.tsx
 msgid "Auto"
@@ -3047,6 +3237,7 @@ msgstr "自动清理不会删除它。"
 msgid "Automatic placement"
 msgstr "自动分配"
 
+#: resources/scripts/components/ui/Navigation/use-entity-search.ts
 #: resources/scripts/features/ipam/components/AddressStateLabel.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId/index.lazy.tsx
 msgid "Available"
@@ -3055,11 +3246,6 @@ msgstr "可用"
 #: resources/scripts/features/servers/components/admin/detail/ServerHardwareCard.tsx
 msgid "Available once the server is built."
 msgstr "服务器创建完成后可用。"
-
-#: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
-#: resources/scripts/features/servers/components/client/Status/DeferredOSSelection.tsx
-msgid "Awaiting OS selection"
-msgstr "等待选择操作系统"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.create.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.import.lazy.tsx
@@ -3070,9 +3256,9 @@ msgstr "返回"
 msgid "Back on the policy’s schedule"
 msgstr "已恢复为策略的计划"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Back to {parent}"
-msgstr "返回 {parent}"
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Back to 80 columns. Types stty, so use it at a command prompt."
+msgstr ""
 
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "Back to server"
@@ -3096,6 +3282,10 @@ msgstr "按计划备份此节点上的所有服务器。"
 msgid "Backed up"
 msgstr "纳入备份"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Background jobs haven’t run since {since}"
+msgstr ""
+
 #: resources/scripts/features/servers/storage/components/DevicesCard.tsx
 msgid "Backing"
 msgstr "后端存储"
@@ -3103,6 +3293,10 @@ msgstr "后端存储"
 #: resources/scripts/features/servers/import/api.ts
 msgid "Backing up"
 msgstr "正在备份"
+
+#: resources/scripts/features/servers/components/client/Backups/CreateBackupModal.tsx
+msgid "Backup {createdAt}"
+msgstr ""
 
 #: resources/scripts/features/audit/value-labels.ts
 msgid "backup count limit"
@@ -3128,6 +3322,10 @@ msgstr "备份上限：{total} / {limit}"
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "Backup locked"
 msgstr "备份已锁定"
+
+#: resources/scripts/features/nodes/components/Storages/LoadBalancerSidebar.tsx
+msgid "Backup order"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Storages/LoadBalancerSidebar.tsx
 msgid "Backup order saved"
@@ -3171,6 +3369,14 @@ msgstr "备份存储"
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
 msgid "Backup unlocked"
 msgstr "备份已解锁"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "backup, schedule, firewall, rule"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "backup, schedule, firewall, rule, retention"
+msgstr ""
 
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 msgid "backups"
@@ -3385,6 +3591,10 @@ msgstr "网桥默认（VLAN {bridgeTag}）"
 msgid "Bridge detached"
 msgstr "网桥已解除关联"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "bridge, interface, vlan, nat"
+msgstr ""
+
 #: resources/scripts/features/ipam/addressLabel.ts
 msgid "Broadcast"
 msgstr ""
@@ -3401,6 +3611,14 @@ msgstr "浏览 ISO 库"
 #: resources/scripts/features/nodes/components/Overview/ConnectivityCard.tsx
 msgid "Browser"
 msgstr "浏览器"
+
+#: resources/scripts/features/servers/console/diagnosis.ts
+msgid "Browsers block this console because its connection isn't encrypted. Contact your provider."
+msgstr ""
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Browsers only share it with a panel that is open over HTTPS."
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Overview/ConnectivityCard.tsx
 msgid "Browsers open this node’s consoles through the relay."
@@ -3472,7 +3690,7 @@ msgstr "服务器所在节点恢复后才能读取。"
 #: resources/scripts/components/ui/Dialog/ConfirmWithAuthDialog.tsx
 #: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
 #: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
-#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorSetup.tsx
 #: resources/scripts/features/account/components/AvatarCropDialog.tsx
 #: resources/scripts/features/account/components/EmailChangeDialog.tsx
 #: resources/scripts/features/account/components/PasskeyDeleteDialog.tsx
@@ -3539,6 +3757,7 @@ msgstr "服务器所在节点恢复后才能读取。"
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildConfirmDialog.tsx
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 #: resources/scripts/features/servers/import/components/AddBlockDialog.tsx
+#: resources/scripts/features/servers/media/components/ISOLibraryCard.tsx
 #: resources/scripts/features/servers/port-forwards/components/PortForwardDialog.tsx
 #: resources/scripts/features/servers/presets/components/DeletePresetModal.tsx
 #: resources/scripts/features/servers/presets/components/PresetEditor.tsx
@@ -3558,6 +3777,14 @@ msgstr "服务器所在节点恢复后才能读取。"
 msgid "Cancel"
 msgstr "取消"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
+msgid "Cancel migration"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
+msgid "Cancel this migration?"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/sections/SpecificationsSection.tsx
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 msgid "Capacity"
@@ -3566,6 +3793,10 @@ msgstr "容量"
 #: resources/scripts/features/nodes/components/sections/SpecificationsSection.tsx
 msgid "Caps all servers’ vCPUs together."
 msgstr "限制所有服务器的 vCPU 总数。"
+
+#: resources/scripts/routes/_app/admin/servers.$serverId/settings.lazy.tsx
+msgid "Caps every NIC at {mbit} Mbit/s."
+msgstr ""
 
 #: resources/scripts/features/bandwidth/components/PenaltyActionFields.tsx
 msgid "Caps every NIC on the server at the rate below once its quota is used up."
@@ -3576,8 +3807,20 @@ msgid "Caps every NIC."
 msgstr "对每张网卡限速。"
 
 #: resources/scripts/features/servers/storage/api.ts
-msgid "CD-ROM"
-msgstr "CD-ROM"
+msgid "CD drive"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "cd, dvd, media, installer"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "cd, dvd, media, rescue, boot, installer"
+msgstr ""
+
+#: resources/scripts/features/servers/storage/api.ts
+msgid "CD: {name}"
+msgstr ""
 
 #: resources/scripts/features/nodes/storages/capacity.ts
 msgid "Ceph block storage, shared across the cluster. Disk images only."
@@ -3675,9 +3918,6 @@ msgid "Check again"
 msgstr "重新检查"
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
-msgid "Check anyway"
-msgstr "仍要检查"
-
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 msgid "Check now"
 msgstr "立即检查"
@@ -3702,9 +3942,17 @@ msgstr "请先确认您可以通过其他方式登录。"
 msgid "Check the address and try again."
 msgstr "请检查网址后重试。"
 
+#: resources/scripts/components/ui/Navigation/ErrorPages/PageErrorState.tsx
+msgid "Check your connection, then try again."
+msgstr ""
+
 #: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
 msgid "Check your email"
 msgstr "请查收邮件"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Checked {checked}"
+msgstr ""
 
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 msgid "Checked {when}"
@@ -3721,6 +3969,10 @@ msgstr "检查副本失败"
 #: resources/scripts/features/images/uploads/DiskUploadField.tsx
 msgid "Checking the file"
 msgstr "正在检查文件"
+
+#: resources/scripts/features/isos/components/CreateISOModal.tsx
+msgid "Checking the link…"
+msgstr ""
 
 #: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
 msgid "Choose a new password"
@@ -3758,6 +4010,14 @@ msgstr ""
 #: resources/scripts/features/servers/addresses/components/AddressChecklist.tsx
 msgid "Clear"
 msgstr "清除"
+
+#: resources/scripts/features/audit/components/DateRangeFilter.tsx
+msgid "Clear dates"
+msgstr ""
+
+#: resources/scripts/features/audit/components/RecordFilter.tsx
+msgid "Clear filter"
+msgstr ""
 
 #: resources/scripts/components/ui/DataTable/DataTableFacetedFilter.tsx
 #: resources/scripts/components/ui/DataTable/DataTableFilteredEmpty.tsx
@@ -3817,23 +4077,23 @@ msgstr "克隆镜像失败"
 msgid "Close"
 msgstr "关闭"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
+#: resources/scripts/features/servers/console/diagnosis.ts
 msgid "Close code {code}"
 msgstr "关闭代码 {code}"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
+#: resources/scripts/features/servers/console/diagnosis.ts
 msgid "Close code 1000: the console process exited"
 msgstr "关闭代码 1000：控制台进程已退出"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
+#: resources/scripts/features/servers/console/diagnosis.ts
 msgid "Close code 1005: the console process exited without a status"
 msgstr "关闭代码 1005：控制台进程已退出，未返回状态"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
+#: resources/scripts/features/servers/console/diagnosis.ts
 msgid "Close code 1006: the connection dropped without a close frame"
 msgstr "关闭代码 1006：连接已断开，未收到关闭帧"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
+#: resources/scripts/features/servers/console/diagnosis.ts
 msgid "Close code 1011: the agent reported an internal error"
 msgstr "关闭代码 1011：Agent 报告了内部错误"
 
@@ -3856,6 +4116,10 @@ msgstr ""
 #: resources/scripts/features/servers/networking/components/AddressesCard.tsx
 msgid "Cloud-init sets up the primary address of each version. Add the others in the server’s operating system."
 msgstr "Cloud-init 会配置每个 IP 版本的主地址。其余地址请在服务器的操作系统中添加。"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "cloud-init, script, first boot"
+msgstr ""
 
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
@@ -3931,6 +4195,10 @@ msgstr "压缩"
 msgid "Configuration"
 msgstr "配置"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "configuration, options"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Configuring VM"
 msgstr "配置虚拟机"
@@ -3944,6 +4212,10 @@ msgstr "配置虚拟机失败"
 #: resources/scripts/components/ui/Dialog/AuthDialog.tsx
 msgid "Confirm"
 msgstr "确认"
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "Confirm it's you"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "Confirm members"
@@ -3985,7 +4257,11 @@ msgstr "已连接"
 msgid "Connected accounts"
 msgstr "已连接的账号"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
+#: resources/scripts/features/servers/console/use-connection.ts
+msgid "Connected again."
+msgstr ""
+
+#: resources/scripts/features/servers/console/use-connection.ts
 msgid "Connected. This screen stays blank until the server writes to the serial port; press Enter to prompt it."
 msgstr "已连接。在服务器向串口写入内容之前，屏幕会保持空白；按 Enter 键可触发输出。"
 
@@ -4021,6 +4297,10 @@ msgstr "控制台选项…"
 msgid "Console relay"
 msgstr "控制台中继"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Console type"
+msgstr ""
+
 #: resources/scripts/routes/_app/admin/settings/anchor.lazy.tsx
 msgid "Consoles for nodes without a relay of their own go through this one."
 msgstr "没有专属中继的节点会通过此中继连接控制台。"
@@ -4032,10 +4312,6 @@ msgstr ""
 #: resources/scripts/features/servers/components/client/Status/SuspendedServer.tsx
 msgid "Contact your provider to get access back."
 msgstr "请联系服务商以恢复访问。"
-
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Context"
-msgstr "上下文"
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.create.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.import.lazy.tsx
@@ -4055,9 +4331,21 @@ msgstr "Convoy {latestVersion} 可用"
 msgid "Convoy and the node can end up out of sync"
 msgstr "Convoy 与节点的状态可能不一致"
 
+#: resources/scripts/features/servers/components/client/Status/GuestMissingNotice.tsx
+msgid "Convoy can't find its virtual machine on the node. An administrator has to restore it from a backup. Until then it can't be started or changed."
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Status/NodeUnreachableNotice.tsx
 msgid "Convoy can't tell whether the server is running. Power actions, the console, usage and firewall changes don't work until the node is back."
 msgstr "Convoy 无法判断服务器是否在运行。节点恢复之前，电源操作、控制台、用量和防火墙更改均不可用。"
+
+#: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+msgid "Convoy checks again every minute."
+msgstr ""
+
+#: resources/scripts/features/nodes/components/NodeStatusIndicator.tsx
+msgid "Convoy checks every node each minute, but hasn’t checked this one lately. Its background jobs may have stopped."
+msgstr ""
 
 #: resources/scripts/features/nodes/connection-errors.ts
 msgid "Convoy could not connect to this host"
@@ -4068,16 +4356,12 @@ msgid "Convoy could not get a reply before giving up. The host may be powered of
 msgstr "Convoy 在超时前未收到响应。主机可能已关机或无法从当前网络访问，也可能是防火墙静默丢弃了流量，而不是拒绝连接。"
 
 #: resources/scripts/features/nodes/connection-errors.ts
-msgid "Convoy could not look up the node’s address, so it never reached the node. Check it for typos, and make sure the name resolves from wherever Convoy runs. An internal-only name will not resolve from outside your network."
-msgstr "Convoy 无法解析节点的地址，因此未能连接到节点。请检查地址是否有拼写错误，并确保 Convoy 的运行环境能够解析该名称。仅供内网使用的名称无法在网络外部解析。"
+msgid "Convoy could not look up the node’s address, so it never reached the node. Check it for typos, and make sure the name resolves from wherever Convoy runs. An internal-only name will not resolve from outside your network. If the name worked before and the panel’s machine has just restarted, run convoy restart there."
+msgstr ""
 
 #: resources/scripts/features/servers/flag-copy.ts
 msgid "Convoy doesn't recognize the VM with VMID {vmid} on {node} as this server's, so it won't start, stop, rebuild or delete it. If it's this server's VM and only its SMBIOS UUID was changed, confirm it. If it isn't, delete this server and keep the VM."
 msgstr ""
-
-#: resources/scripts/features/nodes/components/NodeStatusIndicator.tsx
-msgid "Convoy has not checked this node recently. Its scheduled status poll may not be running."
-msgstr "Convoy 近期未检查此节点。其定时状态轮询可能未在运行。"
 
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Convoy manages one interface per server"
@@ -4087,23 +4371,35 @@ msgstr "Convoy 为每台服务器管理一个接口"
 msgid "Convoy migrated this server but couldn't confirm that {node} deleted its old copy, VMID {vmid}. If it's still on {node}, delete it there in Proxmox. The flag clears once Convoy sees it's gone."
 msgstr "Convoy 迁移了此服务器，但无法确认 {node} 是否已删除旧副本（VMID {vmid}）。如果它仍在 {node} 上，请在该节点的 Proxmox 中将其删除。Convoy 确认其已不存在后，此异常标记会清除。"
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "Convoy migrated this server, but its old copy, VMID {vmid}, is running on {node} with the same addresses. Stop and delete it there in Proxmox. The flag clears once Convoy sees it's gone."
+msgstr ""
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "Convoy password"
+msgstr ""
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "Convoy password for {email}"
+msgstr ""
+
 #: resources/scripts/features/nodes/connection-errors.ts
-msgid "Convoy reached Anchor on the node but could not verify its certificate, which is the node’s Proxmox certificate. Run the enrollment command from this page on the node again if the cluster’s CA changed. On a trusted private network, you can switch off “Verify TLS certificate” instead."
-msgstr "Convoy 已连接到节点上的 Anchor，但无法验证其证书，即节点的 Proxmox 证书。如果集群的 CA 已更改，请在节点上再次运行此页面中的注册命令。在可信的私有网络中，也可以关闭“验证 TLS 证书”。"
+msgid "Convoy reached Anchor on the node but could not verify its certificate. It takes the one the node’s Proxmox cluster signed, or a public one for exactly this address. If the cluster’s CA changed, run the enrollment command again, from Anchor in the node’s settings. On a trusted private network, you can switch off “Verify TLS certificate” instead."
+msgstr ""
 
 #: resources/scripts/features/nodes/components/NodeStatusIndicator.tsx
 msgid "Convoy reached this node’s API on its last check."
 msgstr "Convoy 上次检查时可以连接此节点的 API。"
 
 #: resources/scripts/features/nodes/connection-errors.ts
-msgid "Convoy reaches the node’s Proxmox API only through Anchor. Install or update Anchor on the node, then run the enrollment command from this page there."
-msgstr "Convoy 只能通过 Anchor 访问节点的 Proxmox API。请在节点上安装或更新 Anchor，然后在该节点上运行此页面中的注册命令。"
+msgid "Convoy reaches the node’s Proxmox API only through Anchor. Install or update Anchor on the node, then run the enrollment command there. It’s under Anchor in the node’s settings."
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Overview/ClusterCaNotice.tsx
 msgid "Convoy uses the current CA until you approve the new one."
 msgstr "在您批准新 CA 之前，Convoy 会继续使用当前 CA。"
 
-#: resources/scripts/features/servers/components/admin/detail/ServerFlagAlert.tsx
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagNotice.tsx
 msgid "Convoy will start, stop, rebuild and delete it as {name}. Compare its disks and addresses in Proxmox first."
 msgstr ""
 
@@ -4120,12 +4416,7 @@ msgstr "已复制"
 msgid "Copied from the server"
 msgstr "已从服务器复制"
 
-#: resources/scripts/features/servers/security/components/HostKeysCard.tsx
-msgid "Copied known_hosts lines"
-msgstr "已复制 known_hosts 条目"
-
-#: resources/scripts/features/account/components/RecoveryCodesMainDialog.tsx
-#: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
+#: resources/scripts/features/account/components/RecoveryCodeList.tsx
 msgid "Copied recovery codes to clipboard"
 msgstr "已将恢复码复制到剪贴板"
 
@@ -4133,22 +4424,13 @@ msgstr "已将恢复码复制到剪贴板"
 msgid "Copied the public key"
 msgstr "已复制公钥"
 
-#: resources/scripts/components/ui/CopyValue.tsx
-msgid "Copied to clipboard"
-msgstr "已复制到剪贴板"
+#: resources/scripts/features/account/components/RecoveryCodeList.tsx
+msgid "Copy"
+msgstr ""
 
 #: resources/scripts/components/ui/CopyValue.tsx
 msgid "Copy {label}"
 msgstr "复制 {label}"
-
-#: resources/scripts/features/account/components/RecoveryCodesMainDialog.tsx
-#: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
-msgid "Copy codes"
-msgstr "复制恢复码"
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Copy from guest"
-msgstr "从客户机复制"
 
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Copy ID"
@@ -4178,6 +4460,14 @@ msgstr "复制公钥"
 msgid "Copy the token now. It isn't shown again."
 msgstr "请立即复制令牌，之后不会再次显示。"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Copy what the server copied"
+msgstr ""
+
+#: resources/scripts/features/servers/media/components/ISOLibraryCard.tsx
+msgid "Copying to the server’s node. It’s mounted when that’s done."
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Copying VM to the new node"
 msgstr "将虚拟机复制到新节点"
@@ -4199,7 +4489,6 @@ msgid "Could not add the serial device"
 msgstr "无法添加串口设备"
 
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
-#: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "Could not change the display"
 msgstr "无法更改显示设置"
 
@@ -4269,13 +4558,17 @@ msgstr "无法添加规则"
 msgid "Couldn’t add the storage."
 msgstr "无法添加存储。"
 
-#: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
+#: resources/scripts/features/servers/components/admin/detail/ApplySettingsButton.tsx
 msgid "Couldn't apply the settings"
 msgstr "无法应用设置"
 
 #: resources/scripts/features/nodes/components/Overview/ClusterCaNotice.tsx
 msgid "Couldn't approve the new CA"
 msgstr "无法批准新 CA"
+
+#: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
+msgid "Couldn't ask Proxmox where this server can go. Check that its node is reachable, then try again."
+msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/AssignAddressModal.tsx
 msgid "Couldn't assign the address"
@@ -4292,6 +4585,14 @@ msgstr "无法关联节点"
 #: resources/scripts/features/settings/components/TelemetryReportDialog.tsx
 msgid "Couldn't build the report."
 msgstr "无法生成报告。"
+
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
+msgid "Couldn't cancel the migration"
+msgstr ""
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Couldn't change the display"
+msgstr ""
 
 #: resources/scripts/features/account/components/EmailChangeDialog.tsx
 msgid "Couldn't change the email"
@@ -4313,21 +4614,33 @@ msgstr "无法更改策略。"
 msgid "Couldn't change the primary address"
 msgstr "无法更改主地址"
 
-#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Couldn’t check for updates"
+msgstr ""
+
+#: resources/scripts/features/account/components/AuthenticatorSetup.tsx
 msgid "Couldn't check that code. Try again."
 msgstr "无法校验该验证码，请重试。"
+
+#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
+msgid "Couldn't check your password. Try again."
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "Couldn't confirm the members"
 msgstr "无法确认成员"
 
-#: resources/scripts/features/servers/components/admin/detail/ServerFlagAlert.tsx
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagNotice.tsx
 msgid "Couldn't confirm the VM"
 msgstr ""
 
 #: resources/scripts/features/nodes/components/TestConnectionButton.tsx
 msgid "Couldn’t connect"
 msgstr "无法连接"
+
+#: resources/scripts/features/servers/media/components/ISOLibraryCard.tsx
+msgid "Couldn’t copy it to the server’s node."
+msgstr ""
 
 #: resources/scripts/hooks/use-clipboard.ts
 msgid "Couldn't copy to the clipboard"
@@ -4362,6 +4675,10 @@ msgstr "无法创建服务器"
 #: resources/scripts/features/tokens/components/CreateTokenModal.tsx
 msgid "Couldn't create the token"
 msgstr "无法创建令牌"
+
+#: resources/scripts/routes/_app/admin/_dashboard/relays.lazy.tsx
+msgid "Couldn't delete {name}"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 msgid "Couldn’t delete that."
@@ -4488,13 +4805,17 @@ msgstr "无法忽略该通知"
 msgid "Couldn't eject the ISO"
 msgstr "无法弹出 ISO"
 
+#: resources/scripts/features/servers/detail/use-power-action-toast.ts
+msgid "Couldn't force the server off"
+msgstr ""
+
 #: resources/scripts/features/ipam/components/AddressBlock/GenerateAddressesModal.tsx
 msgid "Couldn't generate addresses"
 msgstr "无法生成地址"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
-msgid "Couldn’t import the image."
-msgstr "无法导入镜像。"
+msgid "Couldn’t import {name}."
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.import.lazy.tsx
 msgid "Couldn't import the server"
@@ -4503,10 +4824,6 @@ msgstr "无法导入服务器"
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "Couldn't kill {name}"
 msgstr "无法强制停止 {name}"
-
-#: resources/scripts/features/servers/detail/use-power-action-toast.ts
-msgid "Couldn't kill the server"
-msgstr "无法强制停止服务器"
 
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Couldn't list the guests."
@@ -4536,6 +4853,10 @@ msgstr ""
 msgid "Couldn’t load this content"
 msgstr "无法加载此内容"
 
+#: resources/scripts/components/ui/Navigation/ErrorPages/PageErrorState.tsx
+msgid "Couldn’t load this page"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Overview/usage.ts
 msgid "Couldn't load usage history"
 msgstr "无法加载历史用量"
@@ -4560,6 +4881,10 @@ msgstr "无法移动地址段"
 msgid "Couldn’t move the disk"
 msgstr "无法移动磁盘"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Couldn't open the console"
+msgstr ""
+
 #: resources/scripts/features/backup-policies/components/PolicyTable.tsx
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "Couldn’t pause the policy."
@@ -4572,6 +4897,14 @@ msgstr "无法发布版本。"
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 msgid "Couldn't reach GitHub to check for updates"
 msgstr "无法连接 GitHub 检查更新"
+
+#: resources/scripts/components/ui/Navigation/ErrorPages/PageErrorState.tsx
+msgid "Couldn’t reach the panel"
+msgstr ""
+
+#: resources/scripts/utils/http.ts
+msgid "Couldn't reach the panel. Check your connection and try again."
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Storages/CreateStorageModal.tsx
 msgid "Couldn’t reach this node"
@@ -4816,6 +5149,10 @@ msgstr "无法保存计划。"
 msgid "Couldn’t save the storage."
 msgstr "无法保存存储。"
 
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
+msgid "Couldn’t save the tags, because the command has ended. Create a new one."
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/ServerBulkTags.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Couldn't save the tags."
@@ -4877,6 +5214,10 @@ msgstr "无法登录"
 msgid "Couldn't sign in as the user"
 msgstr "无法以该用户身份登录"
 
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "Couldn't sign out"
+msgstr ""
+
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "Couldn't sign out the session"
 msgstr "无法注销该会话"
@@ -4898,11 +5239,12 @@ msgstr "无法开始安装。"
 msgid "Couldn't start the passkey check"
 msgstr "无法开始通行密钥验证"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
 #: resources/scripts/features/servers/detail/use-power-action-toast.ts
 msgid "Couldn't start the server"
 msgstr "无法将服务器开机"
 
-#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorSetup.tsx
 msgid "Couldn't start the setup"
 msgstr "无法开始设置"
 
@@ -5048,10 +5390,6 @@ msgstr "无法更新单点登录设置"
 msgid "Couldn’t update the SSH keys"
 msgstr "无法更新 SSH 密钥"
 
-#: resources/scripts/features/isos/components/CreateISOModal.tsx
-msgid "Couldn’t upload the ISO."
-msgstr "无法上传 ISO。"
-
 #: resources/scripts/features/account/components/ProfileCard.tsx
 msgid "Couldn't upload the picture"
 msgstr "无法上传头像"
@@ -5100,6 +5438,14 @@ msgstr "CPU 类型和 Agent 的更改会在服务器下次关机后重新开机�
 msgid "CPU usage"
 msgstr "CPU 使用率"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "cpu, memory, ram, disk, backup, bandwidth, owner, vlan"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "cpu, memory, ram, traffic, usage, statistics"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/sections/SpecificationsSection.tsx
 msgid "CPUs"
 msgstr "CPU"
@@ -5144,10 +5490,6 @@ msgstr "创建备份"
 msgid "Create NAT network"
 msgstr "创建 NAT 网络"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Create node"
-msgstr "创建节点"
-
 #: resources/scripts/features/servers/components/client/Backups/BackupView.tsx
 msgid "Create one now, or add a schedule to make them automatically."
 msgstr "立即创建备份，或添加计划以自动备份。"
@@ -5165,7 +5507,6 @@ msgstr "创建预设"
 msgid "Create schedule"
 msgstr "创建计划"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/servers/components/admin/Create/NewServerDialog.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.create.lazy.tsx
 msgid "Create server"
@@ -5183,6 +5524,11 @@ msgstr ""
 
 #: resources/scripts/features/servers/components/admin/Create/pickers/UserPicker.tsx
 msgid "Create user <0>{term}</0>"
+msgstr ""
+
+#. Search words for creating a server
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "create, add, vps, vm, deploy"
 msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
@@ -5232,10 +5578,6 @@ msgstr "当前密码"
 msgid "Current usage"
 msgstr "当前用量"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Current view"
-msgstr "当前视图"
-
 #: resources/scripts/features/bandwidth/components/OveragePenaltyFields.tsx
 #: resources/scripts/features/nodes/components/Overview/ConnectivityCard.tsx
 msgid "Custom"
@@ -5245,7 +5587,6 @@ msgstr "自定义"
 msgid "Custom protocol and port"
 msgstr "自定义协议和端口"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/users/components/Overview/AccountCard.tsx
 #: resources/scripts/features/users/components/UserFormDialog.tsx
@@ -5254,11 +5595,16 @@ msgid "Customer"
 msgstr "客户"
 
 #: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 msgid "Customer area"
 msgstr ""
 
 #: resources/scripts/routes/_app/admin/servers.$serverId.tsx
 msgid "Customer view"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "customer, client, account, email"
 msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/users.lazy.tsx
@@ -5297,7 +5643,6 @@ msgstr "每天 {time}"
 msgid "Dark"
 msgstr "深色"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/overview/components/admin/OverviewContainer.tsx
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
@@ -5316,6 +5661,10 @@ msgstr "数据"
 #: resources/scripts/features/servers/firewall/components/SourceField.tsx
 msgid "Datacenter groups"
 msgstr "数据中心组"
+
+#: resources/scripts/features/audit/components/DateRangeFilter.tsx
+msgid "Dates"
+msgstr ""
 
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 msgid "Day"
@@ -5350,7 +5699,7 @@ msgstr "去重"
 msgid "Default"
 msgstr "默认"
 
-#: resources/scripts/components/ui/DataTable/DataTableSortMenu.tsx
+#: resources/scripts/components/ui/Table/SortMenu.tsx
 msgctxt "order of a list"
 msgid "Default"
 msgstr "默认"
@@ -5452,6 +5801,14 @@ msgstr "删除 {name}？"
 msgid "Delete <0>{name}</0>?"
 msgstr "删除 <0>{name}</0>？"
 
+#: resources/scripts/features/backup-schedules/components/ScheduleDialog.tsx
+msgid "Delete a backup or ask your provider for more."
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Backups/BackupQuota.tsx
+msgid "Delete a backup to make room."
+msgstr ""
+
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 msgid "Delete backup"
 msgstr "删除备份"
@@ -5502,6 +5859,7 @@ msgid "Delete schedule"
 msgstr "删除计划"
 
 #: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 msgid "Delete server"
 msgstr "删除服务器"
 
@@ -5537,12 +5895,17 @@ msgstr "删除 VLAN {tag}？"
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 #: resources/scripts/features/servers/lifecycle.ts
+#: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 msgid "Deleting"
 msgstr "删除中"
 
 #: resources/scripts/features/servers/components/admin/use-server-deletion.tsx
 msgid "Deleting {name}"
 msgstr "正在删除 {name}"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Deleting {name} failed"
+msgstr ""
 
 #: resources/scripts/features/servers/import/api.ts
 msgid "Deleting a snapshot"
@@ -5597,8 +5960,8 @@ msgid "Deleting this image group also deletes its images and their versions. Ser
 msgstr "删除此镜像组会同时删除其中的镜像及其版本。已用这些镜像创建的服务器会继续运行。此操作无法撤销。"
 
 #: resources/scripts/routes/_app/admin/_dashboard/isos.lazy.tsx
-msgid "Deleting this ISO removes it from the library. Nodes that already fetched it keep their copy."
-msgstr "删除后，此 ISO 将从库中移除。已获取该文件的节点会保留副本。"
+msgid "Deleting this ISO removes it from the library. A server that has it mounted keeps it until it’s ejected."
+msgstr ""
 
 #: resources/scripts/features/anchors/components/EnrollmentKeysCard.tsx
 msgid "Deleting this key removes it from Convoy. Nodes that enrolled with it keep working."
@@ -5683,11 +6046,15 @@ msgstr "已送达"
 msgid "Deliveries"
 msgstr "投递记录"
 
+#: resources/scripts/features/webhooks/hooks/use-webhook-actions.ts
+msgid "Deliveries are signed with both the current and the new secret for 24 hours, then only with the new one."
+msgstr ""
+
 #: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
 msgid "Deploy CLI"
 msgstr "部署 CLI"
 
-#: resources/scripts/components/ui/DataTable/DataTableSortMenu.tsx
+#: resources/scripts/components/ui/Table/SortMenu.tsx
 msgid "Descending"
 msgstr "降序"
 
@@ -5757,6 +6124,7 @@ msgid "Detail"
 msgstr "详情"
 
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
+#: resources/scripts/features/servers/console/ConsoleView.tsx
 #: resources/scripts/features/servers/import/components/ReviewStep.tsx
 #: resources/scripts/features/servers/import/form.ts
 msgid "Details"
@@ -5783,8 +6151,7 @@ msgid "Directory"
 msgstr "目录"
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
-#: resources/scripts/routes/_app/admin/_dashboard/webhooks.$webhookUuid.lazy.tsx
-#: resources/scripts/routes/_app/admin/_dashboard/webhooks.index.lazy.tsx
+#: resources/scripts/features/webhooks/components/WebhookState.tsx
 msgid "Disabled"
 msgstr "已禁用"
 
@@ -5831,6 +6198,10 @@ msgstr "磁盘"
 msgid "Disk"
 msgstr "磁盘"
 
+#: resources/scripts/features/servers/storage/api.ts
+msgid "Disk ({size})"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/SizeStep.tsx
 #: resources/scripts/features/servers/presets/components/PresetEditor.tsx
@@ -5853,6 +6224,14 @@ msgstr "磁盘已移除"
 msgid "Disk resized"
 msgstr "磁盘大小已调整"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "disk, boot order, space, resize"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "disk, datastore, space"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/detail/ServerDisksPanel.tsx
 #: resources/scripts/features/servers/import/components/DetailsStep.tsx
 #: resources/scripts/routes/_app/admin/servers.$serverId.tsx
@@ -5860,23 +6239,23 @@ msgstr "磁盘大小已调整"
 msgid "Disks"
 msgstr "磁盘"
 
-#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+#: resources/scripts/features/overview/components/admin/AttentionRow.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "Dismiss"
 msgstr "忽略"
 
-#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+#: resources/scripts/features/overview/components/admin/AttentionRow.tsx
 msgid "Dismiss: {title}"
 msgstr "忽略：{title}"
+
+#: resources/scripts/features/audit/value-labels.ts
+msgid "display"
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "Display"
 msgstr "图形控制台"
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Display console unavailable"
-msgstr "图形控制台不可用"
 
 #: resources/scripts/features/audit/value-labels.ts
 msgid "display name"
@@ -5907,6 +6286,7 @@ msgid "Don't log"
 msgstr "不记录"
 
 #: resources/scripts/features/account/components/ApiKeyCreateDialog.tsx
+#: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
 #: resources/scripts/features/anchors/components/RelayDialog.tsx
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 #: resources/scripts/features/subusers/components/ShareServerDialog.tsx
@@ -5922,6 +6302,7 @@ msgstr "完成"
 msgid "Down"
 msgstr "下降"
 
+#: resources/scripts/features/account/components/RecoveryCodeList.tsx
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 msgid "Download"
 msgstr "下载大小"
@@ -5962,6 +6343,10 @@ msgstr "光驱为空"
 msgid "Drop"
 msgstr "丢弃"
 
+#: resources/scripts/features/audit/value-labels.ts
+msgid "dropped"
+msgstr ""
+
 #: resources/scripts/features/servers/firewall/api.ts
 msgid "Dropped"
 msgstr "丢弃"
@@ -5979,8 +6364,8 @@ msgid "Each code signs you in once if you lose your authenticator app or passkey
 msgstr "如果丢失了验证器应用或通行密钥，每个恢复码可用于登录一次。"
 
 #: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
-msgid "Each code signs you in once if you lose your other ways of signing in. They aren't shown again."
-msgstr "如果无法使用其他登录方式，每个恢复码可用于登录一次。恢复码不会再次显示。"
+msgid "Each code signs you in once if you lose your other ways of signing in. You can see them again in your account's security settings."
+msgstr ""
 
 #: resources/scripts/components/ui/Forms/FieldFold.tsx
 #: resources/scripts/features/backup-policies/components/PolicyTable.tsx
@@ -6098,10 +6483,6 @@ msgstr "编辑用户"
 msgid "Edit VLAN {tag}"
 msgstr "编辑 VLAN {tag}"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Edit your profile"
-msgstr "编辑个人资料"
-
 #: resources/scripts/features/bandwidth/components/OveragePenaltyFields.tsx
 msgid "Effective: {penalty} (from global)"
 msgstr "当前生效：{penalty}（来自全局设置）"
@@ -6155,8 +6536,7 @@ msgstr "启用图形输出"
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 #: resources/scripts/features/webhooks/components/WebhookFormDialog.tsx
-#: resources/scripts/routes/_app/admin/_dashboard/webhooks.$webhookUuid.lazy.tsx
-#: resources/scripts/routes/_app/admin/_dashboard/webhooks.index.lazy.tsx
+#: resources/scripts/features/webhooks/components/WebhookState.tsx
 msgid "Enabled"
 msgstr "已启用"
 
@@ -6168,25 +6548,11 @@ msgstr "加密方式"
 msgid "Ends before it starts"
 msgstr "结束值小于起始值"
 
-#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.tsx
-msgid "Enroll"
-msgstr "注册"
-
-#: resources/scripts/features/overview/components/admin/NodesCard.tsx
-#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
-msgid "Enroll a node"
-msgstr "注册节点"
-
-#: resources/scripts/features/overview/components/admin/NodesCard.tsx
-msgid "Enroll a node to start creating servers."
-msgstr "注册节点后即可创建服务器。"
-
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 msgid "Enroll again"
 msgstr ""
 
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
-#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Enroll the node"
 msgstr "注册节点"
 
@@ -6206,12 +6572,26 @@ msgstr "注册密钥已撤销"
 msgid "Enrollment keys"
 msgstr "注册密钥"
 
+#: resources/scripts/features/images/versions/api.ts
+#: resources/scripts/features/isos/api.ts
+msgid "Enter a full link, with https://"
+msgstr ""
+
 #: resources/scripts/lib/zod-messages.ts
 msgid "Enter a full URL, starting with https://"
 msgstr ""
 
+#: resources/scripts/features/images/versions/api.ts
+#: resources/scripts/features/isos/api.ts
+msgid "Enter a link or upload a file."
+msgstr ""
+
 #: resources/scripts/lib/zod-messages.ts
 msgid "Enter a number"
+msgstr ""
+
+#: resources/scripts/features/servers/presets/api.ts
+msgid "Enter a number, or turn this limit off"
 msgstr ""
 
 #: resources/scripts/features/servers/port-forwards/api.ts
@@ -6240,6 +6620,10 @@ msgstr "请输入以 http:// 或 https:// 开头的 URL"
 msgid "Enter a valid email address"
 msgstr "请输入有效的邮箱地址"
 
+#: resources/scripts/features/nodes/api.ts
+msgid "Enter an IP address or a name, without a port."
+msgstr ""
+
 #: resources/scripts/utils/firewall-rule.ts
 msgid "Enter an IP address, a network such as 203.0.113.0/24 or a range such as 203.0.113.5-203.0.113.20."
 msgstr ""
@@ -6256,9 +6640,13 @@ msgstr ""
 msgid "Enter no more than 100 addresses or CIDR ranges."
 msgstr "最多输入 100 个地址或 CIDR 范围。"
 
-#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorSetup.tsx
 msgid "Enter the 6-digit code from your app"
 msgstr "请输入应用中的 6 位验证码"
+
+#: resources/scripts/features/images/versions/api.ts
+msgid "Enter the 64-character checksum of the file."
+msgstr ""
 
 #: resources/scripts/features/settings/api.ts
 msgid "Enter the address mail should be sent from."
@@ -6276,9 +6664,13 @@ msgstr "请输入结束端口。"
 msgid "Enter the name mail should be sent from."
 msgstr "请输入发件人名称。"
 
-#: resources/scripts/components/ui/Dialog/AuthDialog.tsx
-msgid "Enter your credentials to continue."
-msgstr "请输入凭据以继续。"
+#: resources/scripts/features/images/versions/api.ts
+msgid "Enter the size of the disk."
+msgstr ""
+
+#: resources/scripts/features/images/versions/api.ts
+msgid "Enter the size of the file."
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/components/FirewallLogCard.tsx
 msgid "Entries {first}–{last}"
@@ -6289,8 +6681,8 @@ msgid "Erase disk and install"
 msgstr "清空磁盘并安装"
 
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildForm.tsx
-msgid "Erases the {diskSize} disk and the firewall’s rules and policies. Backups, ISOs, network settings and the SSH keys set in the panel are kept."
-msgstr "会清空 {diskSize} 磁盘以及防火墙的规则和策略。备份、ISO、网络设置和在面板中设置的 SSH 密钥会保留。"
+msgid "Erases the {diskSize} disk and the firewall’s rules and policies, and ejects a mounted ISO. Backups, the ISO library, network settings and the SSH keys set in the panel are kept."
+msgstr ""
 
 #: resources/scripts/features/subusers/types.ts
 msgid "Erases the disk and installs a fresh OS."
@@ -6305,6 +6697,10 @@ msgstr "错误"
 msgid "Event"
 msgstr "事件"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "event, callback, integration"
+msgstr ""
+
 #: resources/scripts/features/webhooks/components/WebhookFormDialog.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/webhooks.index.lazy.tsx
 msgid "Events"
@@ -6317,6 +6713,14 @@ msgstr "此地址段中的所有地址均已分配或保留。"
 #: resources/scripts/features/nodes/components/Network/CreateNetworkModal.tsx
 msgid "Every bridge Proxmox lists on this node is added."
 msgstr "Proxmox 在此节点上列出的网桥均已添加。"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Every delivery has failed lately."
+msgstr ""
+
+#: resources/scripts/features/webhooks/components/WebhookState.tsx
+msgid "Every delivery has failed since {since}"
+msgstr ""
 
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "Every device signed in to this account has to sign in again, including any that chose \"remember me\"."
@@ -6350,9 +6754,18 @@ msgstr "您节点上的每台虚拟机都已是 Convoy 中的服务器。"
 msgid "Everything"
 msgstr "全部"
 
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "Everything on the server's disks is replaced with this backup from {createdAt}. Anything saved since then is lost, and the server's password and SSH keys go back to what they were then. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are."
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
 msgid "Exempt servers"
 msgstr "豁免服务器"
+
+#. Search words for importing a VM
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "existing, vm, guest, adopt"
+msgstr ""
 
 #: resources/scripts/components/ui/Navigation/Sidebar/Sidebar.tsx
 msgid "Expand sidebar"
@@ -6414,6 +6827,7 @@ msgid "Failed"
 msgstr "失败"
 
 #: resources/scripts/features/nodes/components/Overview/ConnectivityCard.tsx
+#: resources/scripts/features/webhooks/components/WebhookState.tsx
 msgid "Failing"
 msgstr "异常"
 
@@ -6434,6 +6848,7 @@ msgstr "字段"
 msgid "Fields"
 msgstr "字段"
 
+#: resources/scripts/features/isos/components/CreateISOModal.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/isos.lazy.tsx
 msgid "File"
 msgstr "文件"
@@ -6458,6 +6873,10 @@ msgstr "文件系统"
 #: resources/scripts/features/servers/storage/components/StorageUsageCard.tsx
 msgid "Filesystem usage"
 msgstr "文件系统用量"
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Fill the window. Types stty, so use it at a command prompt."
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/audit-log.lazy.tsx
 msgid "Filter activity"
@@ -6540,8 +6959,12 @@ msgstr "移除防火墙规则和策略"
 msgid "First port"
 msgstr "起始端口"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Fit to the window"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
-#: resources/scripts/features/servers/components/admin/detail/ServerFlagAlert.tsx
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagNotice.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 msgid "Flagged"
@@ -6576,9 +6999,29 @@ msgstr "适用于镜像的默认用户，例如 debian 或 ubuntu。"
 msgid "For the image’s default user, such as debian or ubuntu. The image doesn’t set another account."
 msgstr "适用于镜像的默认用户，例如 debian 或 ubuntu。该镜像未指定其他账号。"
 
+#: resources/scripts/features/audit/value-labels.ts
+#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
+#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
 #: resources/scripts/features/subusers/types.ts
 msgid "Force off"
 msgstr "强制停止"
+
+#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
+msgid "Force off {name}?"
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+msgid "Force off {server}?"
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
+msgid "Force off queued for {name}"
+msgstr ""
+
+#: resources/scripts/features/servers/detail/use-power-action-toast.ts
+msgid "Forcing the server off…"
+msgstr ""
 
 #: resources/scripts/routes/auth/(password-reset)/forgot-password.tsx
 msgid "Forgot password"
@@ -6591,10 +7034,6 @@ msgstr "忘记密码？"
 #: resources/scripts/features/nodes/components/Network/NetworkInterfaceFields.tsx
 msgid "Forwards per server"
 msgstr "每台服务器的转发数"
-
-#: resources/scripts/features/audit/value-labels.ts
-msgid "FQDN"
-msgstr "FQDN"
 
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
 #: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
@@ -6618,6 +7057,10 @@ msgstr "此服务器网络接口上各地址池中的空闲地址。"
 msgid "Free addresses in the pools on this server’s node."
 msgstr "此服务器所在节点上各地址池中的空闲地址。"
 
+#: resources/scripts/features/servers/components/admin/Create/pickers/StoragePicker.tsx
+msgid "Free space unknown"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 msgid "Free to allocate"
 msgstr "可分配空间"
@@ -6634,9 +7077,19 @@ msgstr "每周五"
 msgid "Fridays at {time}"
 msgstr "每周五 {time}"
 
+#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
+msgctxt "firewall rule"
+msgid "from"
+msgstr ""
+
+#: resources/scripts/features/audit/components/DateRangeFilter.tsx
 #: resources/scripts/features/nodes/components/sections/VmidSection.tsx
 msgid "From"
 msgstr "从"
+
+#: resources/scripts/features/audit/components/DateRangeFilter.tsx
+msgid "From {from}"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/sections/VmidSection.tsx
 msgid "From {rangeStart}"
@@ -6669,8 +7122,8 @@ msgid "Full access to your account’s resources."
 msgstr "可完全访问您账号下的资源。"
 
 #: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Fullscreen"
-msgstr "全屏"
+msgid "Full screen"
+msgstr ""
 
 #: resources/scripts/features/audit/value-labels.ts
 msgid "gateway"
@@ -6727,13 +7180,9 @@ msgstr "获得"
 msgid "Gets new addresses"
 msgstr "将获得新地址"
 
-#: resources/scripts/features/images/versions/api.ts
-msgid "Give the disk a URL or upload a file, not both."
-msgstr "请为磁盘填写 URL 或上传文件，不能同时使用。"
-
-#: resources/scripts/features/isos/api.ts
-msgid "Give the ISO a URL or upload a file, not both."
-msgstr "请为 ISO 填写 URL 或上传文件，不能同时使用。"
+#: resources/scripts/features/nodes/components/Storages/CreateStorageModal.tsx
+msgid "Give each node or cluster that uses this backup server its own namespace. If the backups are encrypted, keep a copy of the key: without it they can’t be restored."
+msgstr ""
 
 #: resources/scripts/components/layouts/FullscreenLayout.tsx
 #: resources/scripts/components/ui/Navigation/ErrorPages/ErrorComponent.tsx
@@ -6744,6 +7193,10 @@ msgstr "返回"
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
 msgid "Go to servers"
 msgstr "前往服务器列表"
+
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "Go to your servers"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/Create/pickers/NetworkInterfacePicker.tsx
 msgid "Gone from Proxmox"
@@ -6868,10 +7321,6 @@ msgstr "隐藏"
 msgid "Hide from customers"
 msgstr "对客户隐藏"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Hide keyboard keys"
-msgstr "隐藏键盘按键"
-
 #: resources/scripts/routes/_app/admin/users.$userId.tsx
 msgid "History"
 msgstr "历史记录"
@@ -6880,6 +7329,10 @@ msgstr "历史记录"
 #: resources/scripts/components/ui/Navigation/ErrorPages/NotFoundComponent.tsx
 msgid "Home"
 msgstr "首页"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "home, overview, status"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/settings/mail.lazy.tsx
 msgid "Host"
@@ -6915,7 +7368,6 @@ msgstr "主机名"
 #: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 #: resources/scripts/features/servers/import/components/DetailsStep.tsx
 #: resources/scripts/features/servers/import/components/ReviewStep.tsx
-#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/servers.lazy.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/servers.lazy.tsx
@@ -6934,10 +7386,6 @@ msgstr "地址分配方式"
 msgid "How far the disk handed out may exceed the storage’s size. For thin storage, where free space doesn’t show what servers were promised."
 msgstr "分配出去的磁盘总量可超出存储大小的比例。适用于精简置备的存储，因为其空闲空间无法反映已分配给服务器的容量。"
 
-#: resources/scripts/features/account/components/RecoveryCodesRevealDialog.tsx
-msgid "I saved them"
-msgstr "我已保存"
-
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "ICMP type"
 msgstr "ICMP 类型"
@@ -6954,6 +7402,10 @@ msgstr "图标"
 msgid "If {sentTo} has an account, you'll get an email with a reset link."
 msgstr "如果 {sentTo} 有对应账号，您会收到包含重置链接的邮件。"
 
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
+msgid "If Convoy reaches the node over a VPN such as Tailscale, add <0>--bind-address</0> and the node’s VPN address to the command."
+msgstr ""
+
 #: resources/scripts/features/anchors/components/PanelLinkNotices.tsx
 msgid "If this panel was restored from a backup, put its key file back instead. See <0>Restoring a backup</0>."
 msgstr ""
@@ -6969,6 +7421,10 @@ msgstr "镜像"
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
 msgid "Image catalog"
 msgstr "镜像库"
+
+#: resources/scripts/routes/_app/admin/_dashboard/server-presets.index.lazy.tsx
+msgid "Image deleted"
+msgstr ""
 
 #: resources/scripts/features/images/definitions/api.ts
 msgid "Image deleted successfully"
@@ -7006,7 +7462,6 @@ msgstr "镜像上传"
 msgid "Image version"
 msgstr "镜像版本"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/servers/components/admin/Create/pickers/ImagePicker.tsx
 #: resources/scripts/features/tokens/types.ts
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
@@ -7041,6 +7496,7 @@ msgid "Implicit TLS (port 465)"
 msgstr "隐式 TLS（端口 465）"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
+#: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 #: resources/scripts/features/servers/import/components/ImportServerButton.tsx
 msgid "Import"
 msgstr "导入"
@@ -7069,8 +7525,8 @@ msgid "Imported {name}"
 msgstr "已导入 {name}"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
-msgid "Imported the build from {date}"
-msgstr "已导入 {date} 的构建版本"
+msgid "Imported {name}, built on {date}"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard/servers.import.lazy.tsx
 msgid "Importing"
@@ -7091,10 +7547,6 @@ msgstr "位于 {block}，但 {pool} 未关联到 {bridge}"
 #: resources/scripts/features/servers/import/api.ts
 msgid "In {blocks}"
 msgstr "位于 {blocks}"
-
-#: resources/scripts/features/audit/event-copy.ts
-msgid "in {inbound}, out {outbound}"
-msgstr "入站 {inbound}，出站 {outbound}"
 
 #: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
 msgid "In progress"
@@ -7121,6 +7573,10 @@ msgstr "未激活"
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "Inbound"
 msgstr "入站"
+
+#: resources/scripts/features/audit/event-copy.ts
+msgid "inbound {inbound}, outbound {outbound}"
+msgstr ""
 
 #: resources/scripts/features/roles/types.ts
 msgid "Includes mail, accounts, guest access and webhooks."
@@ -7174,7 +7630,6 @@ msgstr "请在此服务器上安装并启动 SSH 服务。"
 msgid "install command"
 msgstr "安装命令"
 
-#: resources/scripts/features/anchors/components/RelayDialog.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/relays.lazy.tsx
 msgid "Install command"
 msgstr "安装命令"
@@ -7202,6 +7657,10 @@ msgstr "安装操作系统"
 msgid "Install or update Anchor"
 msgstr "安装或更新 Anchor"
 
+#: resources/scripts/features/anchors/components/RelayDialog.tsx
+msgid "Install relay"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
 msgid "Installation"
 msgstr ""
@@ -7222,12 +7681,17 @@ msgstr "已安装"
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 #: resources/scripts/features/servers/lifecycle.ts
+#: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 msgid "Installing"
 msgstr "安装中"
 
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Installing {imageLabel}"
 msgstr "正在安装 {imageLabel}"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Installing {name} failed"
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Installing server"
@@ -7245,10 +7709,6 @@ msgstr "无效"
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
 msgid "Invalid code"
 msgstr "验证码无效"
-
-#: resources/scripts/utils/validation.ts
-msgid "Invalid hostname"
-msgstr "主机名无效"
 
 #: resources/scripts/hooks/use-passkey-confirmation.ts
 msgid "Invalid passkey. Try again."
@@ -7307,6 +7767,7 @@ msgstr "IO 线程"
 msgid "IP address blocks"
 msgstr "IP 地址段"
 
+#: resources/scripts/components/ui/Navigation/use-entity-search.ts
 #: resources/scripts/features/overview/components/admin/FleetCapacityCard.tsx
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
 #: resources/scripts/features/servers/networking/components/AddressesCard.tsx
@@ -7323,7 +7784,22 @@ msgstr "分配给此服务器的 IP 地址"
 msgid "IP ranges"
 msgstr "IP 范围"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "ip, address, dns, nameserver, port, forwarding, mac, gateway"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "ip, address, pool"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "ip, address, subnet, block, pool, network, nat"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "ip, network, mac, gateway"
+msgstr ""
+
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/ipam.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/index.lazy.tsx
@@ -7343,7 +7819,7 @@ msgstr "IPv4 地址"
 msgid "IPv6 addresses"
 msgstr "IPv6 地址"
 
-#: resources/scripts/features/servers/components/admin/detail/ServerFlagAlert.tsx
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagNotice.tsx
 msgid "Is VM {vmid} {name}'s?"
 msgstr ""
 
@@ -7397,6 +7873,14 @@ msgstr "ISO"
 msgid "Issuer URL"
 msgstr "颁发者 URL"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "It gets one at its next restart."
+msgstr ""
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "It has {length} characters. Up to {typingLimit} can be typed at once."
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
 msgid "It is stopped, moved, and started again on the new address. Anything pointing at the old one stops working."
 msgstr "服务器会停止、移动，然后使用新地址重新开机。指向旧地址的服务将无法使用。"
@@ -7417,9 +7901,18 @@ msgstr "它会拒绝面板的响应，因此收不到新设置。请在面板主
 msgid "It refuses the panel’s replies, so it gets no new settings. Run this on the relay’s host as root:"
 msgstr "它会拒绝面板的响应，因此收不到新设置。请在中继主机上以 root 身份运行："
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "It runs {runs}."
+msgstr ""
+
 #: resources/scripts/features/servers/security/components/PasswordCard.tsx
 msgid "It takes effect the next time the server restarts."
 msgstr "将在服务器下次重启时生效。"
+
+#. placeholder {0}: node.addressInUse
+#: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+msgid "It uses the last address that worked, {0}. If the panel’s machine has just restarted, run <0>convoy restart</0> there."
+msgstr ""
 
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
 msgid "It was deleted, or you no longer have access to it."
@@ -7429,9 +7922,21 @@ msgstr "它已被删除，或您不再有访问权限。"
 msgid "Its addresses move with it and stay assigned to their servers."
 msgstr "其中的地址会一并移动，并继续分配给原服务器。"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Its display is set to {current}. A real one shows up after a restart. The serial terminal keeps working."
+msgstr ""
+
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "Its enrollment token and secret can be read on the network."
 msgstr "其注册令牌和密钥可在网络上被读取。"
+
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "Its file was already deleted outside Convoy. This takes it off the list."
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "Its file was deleted outside Convoy."
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
 msgid "Its owner can use it again. It starts if it was running when it was suspended."
@@ -7457,6 +7962,10 @@ msgstr "至少保留 1 个"
 msgid "Keep at most 1000"
 msgstr "最多保留 1000 个"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
+msgid "Keep migrating"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
 msgid "Keep the VM on Proxmox"
 msgstr "在 Proxmox 上保留虚拟机"
@@ -7470,57 +7979,23 @@ msgstr "保留"
 msgid "Keeps its addresses"
 msgstr "保留其地址"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "Kernel"
 msgstr "内核"
 
 #: resources/scripts/features/nodes/components/NodeVersions.tsx
-msgid "Kernel {kernelVersion}"
-msgstr "内核 {kernelVersion}"
+msgid "Kernel {restartKernelVersion} is installed"
+msgstr ""
 
 #: resources/scripts/features/provisioners/components/ProvisionerFormDialog.tsx
 msgid "Key"
 msgstr "键"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Keys the browser intercepts"
-msgstr "会被浏览器拦截的按键"
-
-#: resources/scripts/features/audit/value-labels.ts
-#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
-#: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
-#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
-msgid "Kill"
-msgstr "强制停止"
-
-#: resources/scripts/features/servers/components/client/Backups/CreateBackupModal.tsx
-msgid "Kill (stops the server)"
-msgstr "强制停止（会停止服务器）"
-
-#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
-msgid "Kill {name}?"
-msgstr "强制停止 {name}？"
-
-#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
-msgid "Kill {server}?"
-msgstr "强制停止 {server}？"
-
-#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
-msgid "Kill cuts the power without shutting down. Anything on it that isn't saved is lost."
-msgstr "强制停止会直接切断电源，不会正常关机。服务器上未保存的内容将丢失。"
-
-#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
-msgid "Kill cuts the power without shutting down. Anything on them that isn't saved is lost."
-msgstr "强制停止会直接切断电源，不会正常关机。这些服务器上未保存的内容将丢失。"
-
-#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
-msgid "Kill queued for {name}"
-msgstr "已提交 {name} 的强制停止操作"
-
-#: resources/scripts/features/servers/detail/use-power-action-toast.ts
-msgid "Killing server…"
-msgstr "正在强制停止服务器…"
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "key, integration, billing"
+msgstr ""
 
 #: resources/scripts/features/provisioners/components/ProvisionerFormDialog.tsx
 msgid "Label"
@@ -7545,6 +8020,11 @@ msgstr "上次运行"
 #: resources/scripts/routes/_app/admin/_dashboard/relays.lazy.tsx
 msgid "Last seen"
 msgstr "上次在线"
+
+#. placeholder {0}: formatDistanceToNowStrict( node.lastSeenAt, { addSuffix: true } )
+#: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+msgid "Last seen {0}. Convoy checks again every minute."
+msgstr ""
 
 #: resources/scripts/features/anchors/status.ts
 msgid "Last seen {when}"
@@ -7605,10 +8085,18 @@ msgstr "留空则改为发送邀请。"
 msgid "Leave blank to use the panel's own address."
 msgstr "留空则使用面板自身的地址。"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Leave full screen"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Rebuild/OSSelectionForm.tsx
 #: resources/scripts/features/servers/components/client/Rebuild/RebuildForm.tsx
 msgid "Leave it off to attach an ISO or change settings before the first boot."
 msgstr "如需在首次启动前挂载 ISO 或更改设置，请保持关闭。"
+
+#: resources/scripts/features/auth/components/SessionEnded.tsx
+msgid "Leave this page"
+msgstr ""
 
 #: resources/scripts/hooks/use-unsaved-changes.ts
 msgid "Leave without saving?"
@@ -7646,6 +8134,10 @@ msgstr "限额"
 #: resources/scripts/features/tokens/api.ts
 msgid "Line {line} must be a valid IPv4 or IPv6 address or CIDR range."
 msgstr "第 {line} 行必须是有效的 IPv4 或 IPv6 地址，或 CIDR 范围。"
+
+#: resources/scripts/utils/ssh-key.ts
+msgid "Line {position} isn't an SSH public key. Each key is one line that starts with ssh-ed25519 or ssh-rsa."
+msgstr ""
 
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
 #: resources/scripts/features/isos/components/CreateISOModal.tsx
@@ -7694,10 +8186,6 @@ msgstr "实时资源"
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "Load average"
 msgstr "平均负载"
-
-#: resources/scripts/features/nodes/components/Storages/LoadBalancerSidebar.tsx
-msgid "Load balancer"
-msgstr "负载均衡"
 
 #: resources/scripts/features/images/hardware/HardwareForm.tsx
 msgid "Loading Proxmox settings…"
@@ -7752,9 +8240,26 @@ msgstr "记录被丢弃的入站流量"
 msgid "Log matches"
 msgstr "记录匹配的流量"
 
+#. Search words for signing out
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "log out, logout, log off, exit"
+msgstr ""
+
 #: resources/scripts/features/servers/firewall/components/ChainSection.tsx
 msgid "Log unmatched traffic"
 msgstr "记录未匹配的流量"
+
+#: resources/scripts/features/servers/firewall/components/ChainSection.tsx
+msgid "Log unmatched traffic, inbound"
+msgstr ""
+
+#: resources/scripts/features/servers/firewall/components/ChainSection.tsx
+msgid "Log unmatched traffic, outbound"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "log, history, audit"
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/components/FirewallLogCard.tsx
 msgid "Logged by individual rules"
@@ -7858,10 +8363,6 @@ msgstr "启用 VLAN 感知"
 msgid "Manage"
 msgstr "管理"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Manage account security"
-msgstr "管理账号安全"
-
 #: resources/scripts/features/roles/types.ts
 msgid "Manage accounts and roles"
 msgstr "管理账号和角色"
@@ -7941,7 +8442,6 @@ msgstr "内存"
 
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 #: resources/scripts/features/nodes/components/sections/SpecificationsSection.tsx
-#: resources/scripts/features/overview/components/admin/NodesCard.tsx
 #: resources/scripts/features/servers/components/admin/Create/PlacementCard.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/SizeStep.tsx
@@ -7968,6 +8468,10 @@ msgstr "{name} 已分配内存：{rounded}%"
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "Memory committed"
 msgstr "已分配内存"
+
+#: resources/scripts/features/overview/components/admin/NodesCard.tsx
+msgid "Memory in use"
+msgstr ""
 
 #: resources/scripts/features/audit/value-labels.ts
 msgid "memory overallocation"
@@ -7999,10 +8503,12 @@ msgstr "迁移 <0>{serverName}</0>"
 
 #: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
 #: resources/scripts/features/ipam/components/AddressStateLabel.tsx
+#: resources/scripts/features/overview/components/admin/LifecycleCard.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 #: resources/scripts/features/servers/import/api.ts
 #: resources/scripts/features/servers/lifecycle.ts
+#: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 msgid "Migrating"
 msgstr "迁移中"
 
@@ -8027,6 +8533,10 @@ msgstr "迁移失败"
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
 msgid "Migration started"
 msgstr "迁移已开始"
+
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "Missing"
+msgstr ""
 
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 #: resources/scripts/features/servers/components/client/Backups/CreateBackupModal.tsx
@@ -8057,6 +8567,7 @@ msgstr "每月配额"
 msgid "More"
 msgstr "更多"
 
+#: resources/scripts/components/ui/PageToolbar/PageToolbar.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailToolbar.tsx
 #: resources/scripts/features/servers/components/client/Overview/Toolbar.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/webhooks.$webhookUuid.lazy.tsx
@@ -8086,6 +8597,10 @@ msgstr "挂载 ISO"
 #: resources/scripts/features/servers/media/components/ISOLibraryCard.tsx
 msgid "Mounted"
 msgstr "已挂载"
+
+#: resources/scripts/features/servers/media/components/ISOLibraryCard.tsx
+msgid "Mounted at the next restart"
+msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/MoveAddressBlockModal.tsx
 #: resources/scripts/features/servers/components/admin/detail/MoveServerDiskModal.tsx
@@ -8126,6 +8641,10 @@ msgstr "已改用新密钥"
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
 msgid "Moves without stopping"
 msgstr "迁移时不停机"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Moving {name} failed"
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Moving server to another node"
@@ -8196,7 +8715,6 @@ msgid "Must be at least 1"
 msgstr "不能小于 1"
 
 #: resources/scripts/features/servers/admin/api.ts
-#: resources/scripts/features/servers/presets/api.ts
 msgid "Must be at least 1 GiB"
 msgstr "不能小于 1 GiB"
 
@@ -8210,9 +8728,9 @@ msgstr "不能小于 1 MB/s"
 msgid "Must be at least 128 MiB"
 msgstr "不能小于 128 MiB"
 
-#: resources/scripts/features/servers/admin/api.ts
-msgid "Must be at least 8 characters"
-msgstr "至少 8 个字符"
+#: resources/scripts/utils/validation.ts
+msgid "Must be at least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol"
+msgstr ""
 
 #: resources/scripts/lib/zod-messages.ts
 msgid "Must be at most {count}"
@@ -8241,6 +8759,7 @@ msgstr "不能大于 10240 GiB"
 #: resources/scripts/features/servers/presets/api.ts
 #: resources/scripts/features/users/types.ts
 #: resources/scripts/features/webhooks/api.ts
+#: resources/scripts/utils/validation.ts
 msgid "Must be at most 191 characters"
 msgstr "最多 191 个字符"
 
@@ -8286,7 +8805,11 @@ msgstr "必须包含字母或数字"
 msgid "Must match the guest."
 msgstr "必须与客户机系统一致。"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/utils/validation.ts
+msgid "Must use only characters on a US keyboard"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/use-entity-search.ts
 msgid "My servers"
 msgstr "我的服务器"
 
@@ -8361,6 +8884,10 @@ msgstr "请填写名称。"
 msgid "Name staff"
 msgstr "显示工作人员姓名"
 
+#: resources/scripts/features/servers/networking/components/NameserversCard.tsx
+msgid "Nameserver {number}"
+msgstr ""
+
 #: resources/scripts/features/audit/value-labels.ts
 msgid "nameservers"
 msgstr "DNS 服务器"
@@ -8383,10 +8910,6 @@ msgstr "<1>{nodeName}</1> 上的 NAT 网络 <0>{name}</0>"
 #: resources/scripts/features/nodes/components/Network/CreateNatNetworkModal.tsx
 msgid "NAT network created"
 msgstr "NAT 网络已创建"
-
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Navigation"
-msgstr "导航"
 
 #: resources/scripts/features/servers/components/admin/Create/form.ts
 msgid "Needs {size} disk"
@@ -8541,6 +9064,7 @@ msgstr "新建预设"
 msgid "New schedule"
 msgstr "新建计划"
 
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/servers/components/admin/Create/NewServerButton.tsx
 #: resources/scripts/features/servers/components/admin/Create/NewServerDialog.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.create.lazy.tsx
@@ -8576,6 +9100,11 @@ msgstr "新大小（GiB）"
 msgid "New version"
 msgstr "新建版本"
 
+#. Search words for adding a node
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "new, create, enroll, proxmox, host"
+msgstr ""
+
 #: resources/scripts/features/servers/firewall/components/FirewallLogCard.tsx
 msgid "Newer"
 msgstr "较新"
@@ -8610,6 +9139,14 @@ msgstr "下一个空闲 ID"
 msgid "Next run"
 msgstr "下次运行"
 
+#: resources/scripts/features/webhooks/components/DeliveryDialog.tsx
+msgid "Next try"
+msgstr ""
+
+#: resources/scripts/features/webhooks/components/DeliveryStatusBadge.tsx
+msgid "Next try {time}"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
 msgid "No"
 msgstr "否"
@@ -8626,6 +9163,7 @@ msgstr "暂无访问权限"
 #: resources/scripts/features/audit/components/AuditFeed.tsx
 #: resources/scripts/features/users/components/Overview/UserActivityCard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/audit-log.lazy.tsx
+#: resources/scripts/routes/_app/admin/servers.$serverId/activity.lazy.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/activity.lazy.tsx
 #: resources/scripts/routes/_app/servers.$serverUuid/activity.lazy.tsx
 msgid "No activity"
@@ -8690,6 +9228,10 @@ msgstr "暂无备份存储"
 msgid "No backups"
 msgstr "暂无备份"
 
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBlockTab.tsx
+msgid "No blocks"
+msgstr ""
+
 #: resources/scripts/features/anchors/components/PanelLinkNotices.tsx
 msgid "No certificate authority issued the panel’s certificate for the address Anchor uses. Anchor accepts it because the panel key vouches for it. To clear this, move the panel to a domain name."
 msgstr "面板在 Anchor 所用地址上的证书并非由证书颁发机构签发。Anchor 仍接受该证书，因为面板密钥为其提供了担保。要消除此提示，请将面板迁移到域名。"
@@ -8714,6 +9256,10 @@ msgstr "没有已启用的规则允许 22 端口的入站流量，因此更改�
 msgid "No enrollment keys"
 msgstr "暂无注册密钥"
 
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "No file on the storage"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicies.tsx
 msgid "No firewall policies"
 msgstr "暂无防火墙策略"
@@ -8733,10 +9279,6 @@ msgstr "此节点上的地址池中没有空闲地址。"
 #: resources/scripts/features/servers/addresses/components/AddressChecklist.tsx
 msgid "No free addresses match “{debouncedQuery}”."
 msgstr "没有与“{debouncedQuery}”匹配的空闲地址。"
-
-#: resources/scripts/features/servers/networking/components/AddressList.tsx
-msgid "No gateway reported"
-msgstr "未上报网关"
 
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "No guests match \"{query}\"."
@@ -8789,10 +9331,6 @@ msgstr "不限"
 msgid "No linked logins"
 msgstr "没有关联的登录方式"
 
-#: resources/scripts/features/servers/networking/components/AddressList.tsx
-msgid "No MAC address reported"
-msgstr "未上报 MAC 地址"
-
 #: resources/scripts/routes/_app/admin/_dashboard/audit-log.lazy.tsx
 msgid "No matching activity"
 msgstr "没有匹配的活动"
@@ -8818,6 +9356,10 @@ msgstr ""
 msgid "No network interfaces"
 msgstr "暂无网络接口"
 
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/storages.lazy.tsx
+msgid "No new figures for {names}"
+msgstr ""
+
 #: resources/scripts/features/policies/components/AppliesToField.tsx
 msgid "No node has all of these tags"
 msgstr "没有节点具有全部这些标签"
@@ -8825,6 +9367,10 @@ msgstr "没有节点具有全部这些标签"
 #: resources/scripts/features/policies/components/AppliesToField.tsx
 msgid "No node has this tag"
 msgstr "没有节点具有此标签"
+
+#: resources/scripts/features/servers/components/admin/Create/PlacementCard.tsx
+msgid "No node is tagged {wantedTags}"
+msgstr ""
 
 #: resources/scripts/features/images/hardware/HardwareForm.tsx
 msgid "No node responded, so these options come from Convoy’s bundled copy of the Proxmox settings."
@@ -8838,7 +9384,9 @@ msgstr "带有标签 {wantedTags} 的节点均无可用容量"
 msgid "No node uses this pool. Attach one on the pool's Nodes page first."
 msgstr ""
 
+#: resources/scripts/features/ipam/components/AddressBlock/AttachedNodesTab.tsx
 #: resources/scripts/features/overview/components/admin/NodesCard.tsx
+#: resources/scripts/features/servers/import/components/GuestStep.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "No nodes"
 msgstr "暂无节点"
@@ -8882,6 +9430,14 @@ msgstr "未找到预设"
 msgid "No provisioners"
 msgstr "暂无初始化脚本"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "No Proxmox repository is set up"
+msgstr ""
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "No Proxmox repository is set up, so this node gets no updates. Without a subscription, use the no-subscription repository."
+msgstr ""
+
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "No quorum on {name}"
 msgstr ""
@@ -8889,6 +9445,10 @@ msgstr ""
 #: resources/scripts/routes/_app/admin/_dashboard/relays.lazy.tsx
 msgid "No relays"
 msgstr "暂无中继"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "No repository"
+msgstr ""
 
 #: resources/scripts/features/servers/presets/form-mapping.ts
 msgid "No resource limits saved"
@@ -8904,6 +9464,7 @@ msgid "No results found"
 msgstr "未找到结果"
 
 #: resources/scripts/components/ui/DataTable/DataTableFacetedFilter.tsx
+#: resources/scripts/features/audit/components/RecordFilter.tsx
 msgid "No results found."
 msgstr "未找到结果。"
 
@@ -9071,6 +9632,7 @@ msgstr "节点名称"
 msgid "Node saved"
 msgstr "节点已保存"
 
+#: resources/scripts/features/policies/components/AppliesToField.tsx
 #: resources/scripts/features/servers/presets/components/PresetEditor.tsx
 msgid "Node tags"
 msgstr ""
@@ -9083,7 +9645,7 @@ msgstr "节点 TLS 验证"
 msgid "Node-specific"
 msgstr "指定节点"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/components/ui/Navigation/use-entity-search.ts
 #: resources/scripts/features/ipam/components/AddressPoolCard.tsx
 #: resources/scripts/features/nodes/components/Storages/StorageInventory.tsx
 #: resources/scripts/features/overview/components/admin/MetricTiles.tsx
@@ -9181,6 +9743,10 @@ msgstr "所选地址均无法释放"
 msgid "None of those could be reserved"
 msgstr "所选地址均无法保留"
 
+#: resources/scripts/features/isos/components/CreateISOModal.tsx
+msgid "None of your nodes could check this link. Enter the file name yourself."
+msgstr ""
+
 #: resources/scripts/features/provisioners/components/ProvisionerPicker.tsx
 msgid "None. Add one under Provisioners."
 msgstr "暂无，请在“初始化脚本”中添加。"
@@ -9263,10 +9829,6 @@ msgstr "未安排"
 msgid "Not set"
 msgstr "未设置"
 
-#: resources/scripts/features/account/components/AuthenticatorStatus.tsx
-msgid "Not set up"
-msgstr "未设置"
-
 #: resources/scripts/routes/_app/servers.$serverUuid/sharing.lazy.tsx
 msgid "Not shared"
 msgstr "未共享"
@@ -9346,6 +9908,10 @@ msgstr "没有开启任何设备，因此此服务器无法启动系统，会停
 msgid "Nothing logged yet"
 msgstr "暂无日志记录"
 
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "Nothing was restored. Shut it down or stop it, then restore again."
+msgstr ""
+
 #: resources/scripts/features/users/components/UserFormDialog.tsx
 msgid "Nothing will be emailed to this account."
 msgstr "不会向此账号发送任何邮件。"
@@ -9410,6 +9976,14 @@ msgstr "关闭后，面板不会为新服务器自动选择此网桥，但仍可
 msgid "Off, the panel doesn’t pick this storage for a new server. It can still be chosen by hand."
 msgstr "关闭后，面板不会为新服务器自动选择此存储，但仍可手动选择。"
 
+#: resources/scripts/features/nodes/components/Storages/StorageCells.tsx
+msgid "Offline"
+msgstr ""
+
+#: resources/scripts/features/nodes/components/Storages/StorageCells.tsx
+msgid "Offline on {names}"
+msgstr ""
+
 #: resources/scripts/features/anchors/components/PanelKeyCard.tsx
 msgid "Old key"
 msgstr "旧密钥"
@@ -9465,6 +10039,7 @@ msgstr "每行一个 IPv4 或 IPv6 地址，或 CIDR 范围。留空表示允许
 msgid "One node"
 msgstr "单个节点"
 
+#: resources/scripts/features/servers/components/client/Rebuild/SSHKeysField.tsx
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "One-off key"
 msgstr "一次性密钥"
@@ -9479,8 +10054,8 @@ msgid "Only a full administrator can change roles."
 msgstr "只有完全管理员才能更改角色。"
 
 #: resources/scripts/features/nodes/components/Overview/ConnectivityCard.tsx
-msgid "Only for a proxy in front of Anchor, with a certificate from a public certificate authority. Leave blank to use the node’s FQDN on port 2115. To reach the node over a VPN, change the FQDN in the node’s settings."
-msgstr "仅用于 Anchor 前端的代理，且其证书须由公共证书颁发机构签发。留空则使用节点的 FQDN 和端口 2115。如需通过 VPN 访问节点，请在节点设置中更改 FQDN。"
+msgid "Only for a proxy in front of Anchor, with a certificate from a public certificate authority. Leave blank to use the node’s address on port 2115. To reach the node over a VPN, change the address in the node’s settings."
+msgstr ""
 
 #: resources/scripts/features/anchors/components/RelayDialog.tsx
 msgid "Only needed when the relay reaches the panel at a different address."
@@ -9489,10 +10064,6 @@ msgstr "仅当中继通过其他地址访问面板时才需要填写。"
 #: resources/scripts/features/servers/storage/components/DevicesCard.tsx
 msgid "Only the cloud-init drive is switched on. It holds no operating system, so this server will stop at its firmware. Switch on a disk to boot from."
 msgstr "仅开启了 cloud-init 驱动器。它不包含操作系统，因此此服务器会停在固件界面。请开启一个磁盘用于启动。"
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Only the first {typingLimit} characters will be typed"
-msgstr "仅会输入前 {typingLimit} 个字符"
 
 #: resources/scripts/routes/_app/admin/_dashboard/users.lazy.tsx
 msgid "Open"
@@ -9515,6 +10086,7 @@ msgstr "打开账号菜单"
 msgid "Open admin console"
 msgstr ""
 
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 #: resources/scripts/features/servers/components/client/Overview/Toolbar.tsx
 msgid "Open console"
@@ -9524,9 +10096,17 @@ msgstr "打开控制台"
 msgid "Open console in new window"
 msgstr "在新窗口中打开控制台"
 
+#: resources/scripts/features/nodes/components/Overview/MissingGuestsNotice.tsx
+msgid "Open each one to restore a backup or delete it."
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 msgid "Open in a new window"
 msgstr "在新窗口中打开"
+
+#: resources/scripts/features/account/components/AuthenticatorSetup.tsx
+msgid "Open in authenticator app"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/ipam.lazy.tsx
 msgid "Open IPAM"
@@ -9537,6 +10117,11 @@ msgstr "打开 IPAM"
 msgid "Open menu"
 msgstr "打开菜单"
 
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagNotice.tsx
+msgid "Open network"
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Status/NodeUnreachableNotice.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Open node"
 msgstr "打开节点"
@@ -9740,6 +10325,10 @@ msgstr "防火墙记录数据包后，会显示在这里。"
 msgid "Page not found"
 msgstr "页面不存在"
 
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Pages"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/Overview/ConnectivityCard.tsx
 #: resources/scripts/features/roles/types.ts
 msgid "Panel"
@@ -9866,27 +10455,9 @@ msgstr "{account} 的密码"
 msgid "Password must be at least {PASSWORD_MIN_LENGTH} characters"
 msgstr "密码至少需要 {PASSWORD_MIN_LENGTH} 个字符"
 
-#: resources/scripts/features/servers/detail/api.ts
-#: resources/scripts/features/servers/security/api.ts
-msgid "Password must be at least 8 characters"
-msgstr "密码至少需要 8 个字符"
-
 #: resources/scripts/features/users/types.ts
 msgid "Password must be at most {PASSWORD_MAX_BYTES} bytes"
 msgstr "密码最多 {PASSWORD_MAX_BYTES} 字节"
-
-#: resources/scripts/features/servers/detail/api.ts
-#: resources/scripts/features/servers/security/api.ts
-msgid "Password must be at most 191 characters"
-msgstr "密码最多 191 个字符"
-
-#: resources/scripts/features/servers/security/api.ts
-msgid "Password must contain 1 uppercase, 1 lowercase, 1 number and 1 special character"
-msgstr "密码必须包含 1 个大写字母、1 个小写字母、1 个数字和 1 个特殊字符"
-
-#: resources/scripts/features/servers/security/api.ts
-msgid "Password must only contain characters from the US keyboard"
-msgstr "密码只能包含美式键盘上的字符"
 
 #: resources/scripts/routes/_app/admin/settings/account.lazy.tsx
 #: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
@@ -9902,15 +10473,23 @@ msgstr "密码已保存"
 msgid "Password updated"
 msgstr "密码已更新"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "password, 2fa, two-factor, authenticator, passkey, ssh key, sessions, api token"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "password, 2fa, two-factor, passkey"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "password, email, two-factor, 2fa"
+msgstr ""
+
 #: resources/scripts/features/account/components/PasswordChangeDialog.tsx
 #: resources/scripts/features/servers/detail/api.ts
 #: resources/scripts/features/servers/security/api.ts
 msgid "Passwords don't match"
 msgstr "两次输入的密码不一致"
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Paste"
-msgstr "粘贴"
 
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "Paste a key"
@@ -9919,6 +10498,10 @@ msgstr "粘贴密钥"
 #: resources/scripts/features/servers/security/components/PasteKeyDialog.tsx
 msgid "Paste a one-off key"
 msgstr "粘贴一次性密钥"
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Paste text"
+msgstr ""
 
 #: resources/scripts/features/backup-policies/components/PolicyTable.tsx
 #: resources/scripts/features/backup-schedules/components/ScheduleTray.tsx
@@ -9948,6 +10531,10 @@ msgstr "等待中"
 #: resources/scripts/routes/_app/servers.$serverUuid/sharing.lazy.tsx
 msgid "People this server is shared with"
 msgstr "此服务器的共享用户"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "permission, staff, administrator"
+msgstr ""
 
 #: resources/scripts/routes/_app/servers.$serverUuid/sharing.lazy.tsx
 msgid "Person"
@@ -10003,9 +10590,9 @@ msgstr "图片必须小于 10 MB"
 msgid "Placement"
 msgstr "部署位置"
 
-#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
-msgid "Placement couldn't be reconciled automatically."
-msgstr "无法自动校正服务器所在的节点。"
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "plan, package, size, template"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/policies.lazy.tsx
@@ -10095,6 +10682,10 @@ msgstr "此服务器所在节点未设置端口转发。"
 msgid "Port forwards"
 msgstr "端口转发"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "port, rule, allow, block, open"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
 msgid "Ports"
 msgstr "端口"
@@ -10131,6 +10722,10 @@ msgstr "正在执行电源操作…"
 #: resources/scripts/features/roles/types.ts
 msgid "Power servers on and off"
 msgstr "服务器开机和关机"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "power, start, stop, restart, reboot, shut down, console, status"
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Preparing setup scripts"
@@ -10276,6 +10871,10 @@ msgstr "初始化脚本仅在 Linux 镜像上运行。"
 msgid "Provisioning"
 msgstr "部署"
 
+#: resources/scripts/features/nodes/components/Storages/CreateStorageModal.tsx
+msgid "Proxmox can’t read it"
+msgstr ""
+
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "Proxmox can't start or change servers there."
 msgstr ""
@@ -10288,9 +10887,9 @@ msgstr "Proxmox 会在服务器运行时复制磁盘，然后将其从 <0>{stora
 msgid "Proxmox copies the disk while the server runs, then removes it from its storage."
 msgstr "Proxmox 会在服务器运行时复制磁盘，然后将其从原存储中移除。"
 
-#: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
-msgid "Proxmox could not be asked where this server can go. Check the node is reachable and try again."
-msgstr "无法向 Proxmox 查询此服务器可以迁移到哪里。请检查能否连接该节点，然后重试。"
+#: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
+msgid "Proxmox deletes older backups on this storage by its own rule ({rule}). Locked backups are kept."
+msgstr ""
 
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Proxmox didn't answer for {pickedNode}."
@@ -10309,6 +10908,14 @@ msgstr "Proxmox 尚未上报此存储的容量。"
 #: resources/scripts/features/nodes/components/Storages/StorageList.tsx
 msgid "Proxmox ID"
 msgstr "Proxmox ID"
+
+#: resources/scripts/features/nodes/connection-errors.ts
+msgid "Proxmox isn’t answering on the node"
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/storages.lazy.tsx
+msgid "Proxmox last read these at {at}. A storage that doesn’t respond, such as a network share that’s gone, stops it from reading the node’s other storages too."
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
 msgid "Proxmox migration"
@@ -10350,21 +10957,25 @@ msgstr "Proxmox 设置"
 msgid "Proxmox starts the server when the node boots."
 msgstr "节点启动时，Proxmox 会自动将服务器开机。"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Proxmox VE {version} for {name}"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/sections/ConnectionSection.tsx
 msgid "Proxmox VE interface with the node ‘us-southeast-2’ selected under Datacenter (cluster01)."
 msgstr "Proxmox VE 界面，在“Datacenter (cluster01)”下选中了节点“us-southeast-2”。"
 
-#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
-msgid "Proxmox VE update on {name}"
-msgstr "{name} 有 Proxmox VE 更新"
-
 #: resources/scripts/features/nodes/connection-errors.ts
-msgid "Proxmox will not let the token Anchor holds manage this node. Run the enrollment command from this page on the node again. It creates a new token with the permissions Convoy needs."
-msgstr "Proxmox 不允许 Anchor 持有的令牌管理此节点。请在节点上再次运行此页面中的注册命令，以创建具有 Convoy 所需权限的新令牌。"
+msgid "Proxmox will not let the token Anchor holds manage this node. Run the enrollment command on the node again, from Anchor in the node’s settings. It creates a new token with the permissions Convoy needs."
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
 msgid "Proxmox will not move this guest while {devices} is passed through to it."
 msgstr "{devices} 直通给此客户机期间，Proxmox 不会迁移它。"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "proxmox, hypervisor, host, cluster"
+msgstr ""
 
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
 msgid "Public"
@@ -10485,6 +11096,10 @@ msgstr "近期活动"
 msgid "Reconnect"
 msgstr "重新连接"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Reconnecting…"
+msgstr ""
+
 #: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
 msgid "Recovery code"
 msgstr "恢复码"
@@ -10527,6 +11142,10 @@ msgstr "刷新"
 msgid "Refresh host keys"
 msgstr "刷新主机密钥"
 
+#: resources/scripts/features/servers/components/client/Backups/BackupStatus.tsx
+msgid "Refused by the backup server"
+msgstr ""
+
 #: resources/scripts/features/audit/value-labels.ts
 msgid "registration"
 msgstr "注册"
@@ -10535,9 +11154,17 @@ msgstr "注册"
 msgid "Reinstall"
 msgstr "重装系统"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "reinstall, os, operating system, image, wipe, format"
+msgstr ""
+
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "Reject"
 msgstr "拒绝"
+
+#: resources/scripts/features/audit/value-labels.ts
+msgid "rejected"
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/api.ts
 msgid "Rejected"
@@ -10556,7 +11183,10 @@ msgstr "中继"
 msgid "Relay deleted"
 msgstr "中继已删除"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "relay, console, version"
+msgstr ""
+
 #: resources/scripts/features/tokens/types.ts
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/relays.lazy.tsx
@@ -10604,6 +11234,7 @@ msgstr "释放"
 #: resources/scripts/features/account/components/ProfileCard.tsx
 #: resources/scripts/features/images/hardware/HardwareForm.tsx
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
+#: resources/scripts/features/isos/components/CreateISOModal.tsx
 #: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDisksPanel.tsx
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
@@ -10634,6 +11265,10 @@ msgstr "移除 {tag}"
 #: resources/scripts/routes/_app/servers.$serverUuid/sharing.lazy.tsx
 msgid "Remove access"
 msgstr "移除访问权限"
+
+#: resources/scripts/features/servers/addresses/components/ServerAddressesPanel.tsx
+msgid "Remove address"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/ServerDisksPanel.tsx
 msgid "Remove disk"
@@ -10727,6 +11362,10 @@ msgstr "重命名…"
 msgid "Renaming a VLAN doesn’t change any server’s tag."
 msgstr "重命名 VLAN 不会更改任何服务器的标签。"
 
+#: resources/scripts/features/nodes/connection-errors.ts
+msgid "Renew it on the node with pvecm updatecerts --force, then restart pveproxy (systemctl restart pveproxy)."
+msgstr ""
+
 #: resources/scripts/features/servers/firewall/components/ChainSection.tsx
 #: resources/scripts/features/servers/storage/components/DevicesCard.tsx
 msgid "Reorder"
@@ -10747,10 +11386,6 @@ msgstr "重复"
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "Replace it on the panel’s machine, then run convoy up."
 msgstr ""
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Replay your clipboard as keystrokes. Works on installers and BIOS screens, but follows the guest keyboard layout."
-msgstr "将剪贴板内容以按键方式输入。适用于安装程序和 BIOS 界面，但取决于客户机的键盘布局。"
 
 #: resources/scripts/routes/auth/(password-reset)/reset-password.$token.lazy.tsx
 msgid "Request a new link"
@@ -10794,6 +11429,7 @@ msgstr "保留 {ip}"
 msgid "Reserve address"
 msgstr "保留地址"
 
+#: resources/scripts/components/ui/Navigation/use-entity-search.ts
 #: resources/scripts/features/ipam/capacity.ts
 #: resources/scripts/features/ipam/components/AddressBlock/AddressBlockCard.tsx
 #: resources/scripts/features/ipam/components/AddressBlock/AddressMap.tsx
@@ -10879,6 +11515,10 @@ msgstr "调整大小"
 msgid "Resize disk"
 msgstr "调整磁盘大小"
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "Resolve the flag on this server first."
+msgstr ""
+
 #: resources/scripts/features/servers/import/components/DetailsStep.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
@@ -10911,9 +11551,25 @@ msgstr "重启 {name}？"
 msgid "Restart {server}?"
 msgstr "重启 {server}？"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Restart pending"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "Restart queued for {name}"
 msgstr "已提交 {name} 的重启操作"
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Restart the node to use kernel {restartKernelVersion}. It runs {currentKernelVersion}."
+msgstr ""
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Restart the node to use the new kernel."
+msgstr ""
+
+#: resources/scripts/features/servers/media/components/ISOLibraryCard.tsx
+msgid "Restart the server from the panel to use it."
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
 #: resources/scripts/features/servers/components/client/Overview/ServerHeading.tsx
@@ -10943,6 +11599,7 @@ msgstr "恢复"
 msgid "Restore {serverName} from {backupName}?"
 msgstr "从 {backupName} 恢复 {serverName}？"
 
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
 #: resources/scripts/features/servers/components/client/Status/RetryInstallation.tsx
 msgid "Restore a backup"
 msgstr ""
@@ -10962,7 +11619,12 @@ msgstr "恢复失败"
 msgid "Restore not finished"
 msgstr "恢复未完成"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "restore, snapshot, schedule"
+msgstr ""
+
 #: resources/scripts/features/overview/components/admin/LifecycleCard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 msgid "Restoring"
 msgstr "恢复中"
 
@@ -10978,12 +11640,8 @@ msgid "Restoring backup failed"
 msgstr "恢复备份失败"
 
 #: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "Restoring from {name}"
-msgstr "正在从 {name} 恢复"
-
-#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
-msgid "Restoring replaces everything on the server's disks with this backup from {createdAt}. Anything saved since then is lost. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are."
-msgstr "恢复会用 {createdAt} 的此备份替换服务器磁盘上的所有内容。此后保存的内容都会丢失。在此备份之后添加的磁盘会原样保留。当前的套餐、网络和防火墙规则保持不变。"
+msgid "Restoring from {backupName}"
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "Restrict to one device, e.g. net0."
@@ -11013,14 +11671,13 @@ msgid "Retired"
 msgstr "已停用"
 
 #: resources/scripts/components/ui/Navigation/ErrorPages/ErrorComponent.tsx
-#: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 msgid "Retry"
 msgstr "重试"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Return to the parent view"
-msgstr "返回上级视图"
+#: resources/scripts/features/webhooks/components/DeliveryStatusBadge.tsx
+msgid "Retrying"
+msgstr ""
 
 #: resources/scripts/features/firewall-policies/components/FirewallOffBanner.tsx
 #: resources/scripts/features/nodes/components/Overview/ClusterCaNotice.tsx
@@ -11167,7 +11824,7 @@ msgid "Rules"
 msgstr "规则"
 
 #: resources/scripts/features/firewall-policies/components/PolicyRulesField.tsx
-msgid "Rules are checked from the top, and the first match wins. Policies for tagged servers come first, then tagged nodes, then all servers. A client’s own rules come last."
+msgid "Rules are checked from the top, and the first match wins. Policies for tagged servers come first, then tagged nodes, then all servers. A customer’s own rules come last."
 msgstr ""
 
 #: resources/scripts/features/provisioners/components/ProvisionerPicker.tsx
@@ -11178,10 +11835,6 @@ msgstr "将 {label} 提前运行"
 msgid "Run {label} later"
 msgstr "将 {label} 延后运行"
 
-#: resources/scripts/features/anchors/components/RelayDialog.tsx
-msgid "Run as root on the relay host."
-msgstr "在中继主机上以 root 身份运行。"
-
 #: resources/scripts/features/nodes/components/sections/AnchorSection.tsx
 msgid "Run both as root on <0>{nodeName}</0>. Enrolling replaces Anchor’s credentials, so open consoles on this node disconnect."
 msgstr "在 <0>{nodeName}</0> 上以 root 身份运行这两条命令。注册会替换 Anchor 的凭据，因此此节点上已打开的控制台会断开连接。"
@@ -11189,6 +11842,14 @@ msgstr "在 <0>{nodeName}</0> 上以 root 身份运行这两条命令。注册�
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
 msgid "Run both as root on the Proxmox host."
 msgstr "在 Proxmox 主机上以 root 身份运行这两条命令。"
+
+#: resources/scripts/features/anchors/components/RelayDialog.tsx
+msgid "Run both as root on the relay host."
+msgstr ""
+
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Run on the node as root:"
+msgstr ""
 
 #: resources/scripts/features/provisioners/components/ProvisionerPicker.tsx
 msgid "Run this earlier"
@@ -11262,7 +11923,6 @@ msgstr "每周六 {time}"
 #: resources/scripts/features/nodes/components/sections/VmidSection.tsx
 #: resources/scripts/features/provisioners/components/ProvisionerImagesDialog.tsx
 #: resources/scripts/features/roles/components/RoleFormDialog.tsx
-#: resources/scripts/features/servers/components/admin/detail/ServerHardwareCard.tsx
 #: resources/scripts/features/servers/port-forwards/components/PortForwardDialog.tsx
 #: resources/scripts/features/subusers/components/EditSubuserDialog.tsx
 #: resources/scripts/features/users/components/UserFormDialog.tsx
@@ -11283,6 +11943,7 @@ msgstr "另存为预设"
 #: resources/scripts/features/nodes/components/Storages/EditStorageModal.tsx
 #: resources/scripts/features/provisioners/components/ProvisionerFormDialog.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerGeneralCard.tsx
+#: resources/scripts/features/servers/components/admin/detail/ServerHardwareCard.tsx
 #: resources/scripts/features/servers/networking/components/NameserversCard.tsx
 #: resources/scripts/features/servers/presets/components/PresetEditor.tsx
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
@@ -11323,14 +11984,6 @@ msgstr "保存这些恢复码"
 #: resources/scripts/features/nodes/components/Storages/LoadBalancerSidebar.tsx
 msgid "Saving the backup order"
 msgstr "正在保存备份顺序"
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Scale to fit"
-msgstr "缩放以适应"
-
-#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
-msgid "Scan the QR code with the app, then enter the 6-digit code it shows."
-msgstr "使用应用扫描二维码，然后输入应用显示的 6 位验证码。"
 
 #: resources/scripts/features/servers/components/client/Backups/BackupTable.tsx
 msgid "Schedule"
@@ -11414,8 +12067,12 @@ msgid "Search nodes"
 msgstr "搜索节点"
 
 #: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Search pages, servers and nodes"
-msgstr "搜索页面、服务器和节点"
+msgid "Search pages and servers"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Search pages, servers, users and addresses"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/ipam.lazy.tsx
 msgid "Search pools"
@@ -11433,6 +12090,7 @@ msgstr "搜索预设"
 #: resources/scripts/features/firewall-policies/components/ExemptServersField.tsx
 #: resources/scripts/features/ipam/components/AddressBlock/ServerPicker.tsx
 #: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/audit-log.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/servers.lazy.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/servers.lazy.tsx
@@ -11444,6 +12102,7 @@ msgid "Search services"
 msgstr ""
 
 #: resources/scripts/features/servers/components/admin/Create/pickers/UserPicker.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/audit-log.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/users.lazy.tsx
 msgid "Search users"
 msgstr "搜索用户"
@@ -11492,6 +12151,7 @@ msgstr "有可用的安全更新"
 msgid "Security update for Anchor on {name}"
 msgstr "{name} 有 Anchor 安全更新"
 
+#: resources/scripts/components/ui/DataTable/DataTable.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
 msgid "Select {name}"
 msgstr "选择 {name}"
@@ -11571,10 +12231,6 @@ msgstr "发送测试"
 msgid "Send test email"
 msgstr "发送测试邮件"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Send your clipboard to the guest. Needs a clipboard agent running inside it."
-msgstr "将剪贴板内容发送到客户机。客户机内需要运行剪贴板 Agent。"
-
 #: resources/scripts/routes/_app/admin/settings/mail.lazy.tsx
 msgid "Sender"
 msgstr "发件人"
@@ -11587,11 +12243,12 @@ msgstr "会返回拒绝响应，发送方会立即失败。“丢弃”则不作
 msgid "Separated by commas. openid is always asked for."
 msgstr "用逗号分隔。始终会请求 openid。"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Serial console unavailable"
-msgstr "串口控制台不可用"
+#: resources/scripts/features/audit/value-labels.ts
+msgid "serial terminal"
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
+#: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "Serial terminal"
 msgstr "串口终端"
 
@@ -11600,6 +12257,7 @@ msgstr "串口终端"
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/OwnerStep.tsx
 #: resources/scripts/features/servers/presets/components/PresetEditor.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/audit-log.lazy.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/ipam/$addressBlockGroupId/blocks.$addressBlockId/index.lazy.tsx
 #: resources/scripts/routes/_app/admin/servers.$serverId.tsx
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
@@ -11632,13 +12290,13 @@ msgstr "在 Proxmox 防火墙开启之前，服务器防火墙规则和地址过
 msgid "Server firewall rules don't apply until you turn it on."
 msgstr "开启之前，服务器防火墙规则不会生效。"
 
+#: resources/scripts/features/servers/detail/use-power-action-toast.ts
+msgid "Server forced off"
+msgstr ""
+
 #: resources/scripts/features/servers/security/components/HostKeysCard.tsx
 msgid "Server is off"
 msgstr "服务器已关机"
-
-#: resources/scripts/features/servers/detail/use-power-action-toast.ts
-msgid "Server killed"
-msgstr "服务器已强制停止"
 
 #: resources/scripts/routes/_app/admin/servers.$serverId/settings.lazy.tsx
 msgid "Server limits updated"
@@ -11723,11 +12381,15 @@ msgstr "服务器已开机"
 msgid "Server suspended"
 msgstr "服务器已暂停"
 
+#: resources/scripts/features/policies/components/AppliesToField.tsx
+msgid "Server tags"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/detail/ServerGeneralCard.tsx
 msgid "Server updated"
 msgstr "服务器已更新"
 
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+#: resources/scripts/components/ui/Navigation/use-entity-search.ts
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 #: resources/scripts/features/nodes/components/Network/NetworkInterfaceTable.tsx
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
@@ -11762,6 +12424,10 @@ msgstr "服务器生命周期分布"
 #: resources/scripts/features/nodes/components/sections/SpecificationsSection.tsx
 msgid "Servers can be given"
 msgstr "可分配给服务器"
+
+#: resources/scripts/features/ipam/components/AddressBlock/AddressBlockTab.tsx
+msgid "Servers get their addresses from this group's blocks."
+msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/DetachNodeModal.tsx
 msgid "Servers on this bridge stop getting new addresses from this pool. The node's other bridges keep it."
@@ -11849,7 +12515,7 @@ msgstr "仅当服务的自动发现无法使用时才需设置端点。"
 msgid "Set up"
 msgstr "设置"
 
-#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorSetup.tsx
 msgid "Set up authenticator app"
 msgstr "设置验证器应用"
 
@@ -11874,6 +12540,7 @@ msgstr "设置用于登录操作系统的凭据。"
 msgid "settings"
 msgstr "设置"
 
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/subusers/types.ts
 #: resources/scripts/features/tokens/types.ts
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
@@ -11899,9 +12566,9 @@ msgstr "添加 {bridge} 后即可解决"
 msgid "Setup"
 msgstr "初始化设置"
 
-#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
-msgid "Setup key <0>{secretKey}</0>"
-msgstr "设置密钥 <0>{secretKey}</0>"
+#: resources/scripts/features/account/components/AuthenticatorSetup.tsx
+msgid "Setup key"
+msgstr ""
 
 #: resources/scripts/features/servers/security/components/HostKeysCard.tsx
 msgid "SHA256 fingerprint"
@@ -12009,6 +12676,10 @@ msgstr "将 {server} 关机？"
 msgid "Shut down {serverName} first"
 msgstr "请先将 {serverName} 关机"
 
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "Shut down and restore"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "Shut down queued for {name}"
 msgstr "已提交 {name} 的关机操作"
@@ -12023,6 +12694,10 @@ msgstr "关机中"
 msgid "Shutting down {name}"
 msgstr "正在将 {name} 关机"
 
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "Shutting down {serverName} to restore it…"
+msgstr ""
+
 #: resources/scripts/features/servers/detail/use-power-action-toast.ts
 msgid "Shutting down server…"
 msgstr "正在将服务器关机…"
@@ -12032,11 +12707,16 @@ msgstr "正在将服务器关机…"
 msgid "Shutting down…"
 msgstr "正在关机…"
 
+#: resources/scripts/features/auth/components/SessionEnded.tsx
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
 #: resources/scripts/routes/auth/(login)/login.lazy.tsx
 #: resources/scripts/routes/auth/(login)/login.tsx
 msgid "Sign in"
 msgstr "登录"
+
+#: resources/scripts/features/auth/components/SessionEnded.tsx
+msgid "Sign in again in a new tab, then come back here. The text you typed stays on this page."
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/users.$userId/index.lazy.tsx
 msgid "Sign in as"
@@ -12051,6 +12731,7 @@ msgid "Sign in as an account"
 msgstr "以账号身份登录"
 
 #: resources/scripts/components/ui/Navigation/AccountMenu.tsx
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "Sign out"
 msgstr "退出登录"
@@ -12063,6 +12744,10 @@ msgstr "注销 {device}？"
 msgid "Sign out all"
 msgstr "全部注销"
 
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "Sign out and continue"
+msgstr ""
+
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "Sign out every session?"
 msgstr "注销所有会话？"
@@ -12074,6 +12759,10 @@ msgstr "登录方式"
 #: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
 msgid "Signing in with a password will no longer ask for a code from the app."
 msgstr "使用密码登录时将不再要求输入应用中的验证码。"
+
+#: resources/scripts/features/nodes/components/NodeStatusIndicator.tsx
+msgid "since {checked}"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/settings.tsx
 #: resources/scripts/routes/_app/admin/settings/sign-in.lazy.tsx
@@ -12116,6 +12805,10 @@ msgstr "大小（GiB）"
 msgid "Size and limits"
 msgstr "规格和限额"
 
+#: resources/scripts/components/ui/Navigation/SkipLink.tsx
+msgid "Skip to content"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "Skipping {names}, whose state couldn't be read."
 msgstr "将跳过 {names}：无法读取其状态。"
@@ -12123,6 +12816,10 @@ msgstr "将跳过 {names}：无法读取其状态。"
 #: resources/scripts/routes/_app/admin/settings/mail.lazy.tsx
 msgid "SMTP server"
 msgstr "SMTP 服务器"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "smtp, email, sender"
+msgstr ""
 
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 msgid "Snapshot"
@@ -12148,7 +12845,7 @@ msgstr "插槽"
 msgid "Something went wrong"
 msgstr "出错了"
 
-#: resources/scripts/components/ui/DataTable/DataTableSortMenu.tsx
+#: resources/scripts/components/ui/Table/SortMenu.tsx
 msgctxt "order a list"
 msgid "Sort"
 msgstr "排序"
@@ -12200,6 +12897,10 @@ msgstr "使用协议 {protocol}，而此面板使用 {panelProtocol}。在两者
 msgid "Speaks protocol {protocol}, which this panel supports."
 msgstr "使用协议 {protocol}，此面板支持该协议。"
 
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "Special keys"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Overview/SpecificationsCard.tsx
 msgid "Specifications"
 msgstr "规格"
@@ -12239,6 +12940,7 @@ msgstr "SSH 密钥已撤销"
 
 #: resources/scripts/features/account/components/KeychainCard.tsx
 #: resources/scripts/features/audit/value-labels.ts
+#: resources/scripts/features/servers/components/client/Rebuild/SSHKeysField.tsx
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 #: resources/scripts/features/users/components/Overview/AccountCard.tsx
 #: resources/scripts/features/users/components/Security/SSHKeysCard.tsx
@@ -12257,6 +12959,14 @@ msgstr "SSH 密钥已更新"
 msgid "ssh-ed25519 AAAA… user@host"
 msgstr "ssh-ed25519 AAAA… user@host"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "ssh, key, password, root, login"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "sso, oidc, oauth, login"
+msgstr ""
+
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
 msgid "Stable"
 msgstr "稳定版"
@@ -12269,6 +12979,7 @@ msgstr "独立节点"
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 #: resources/scripts/features/servers/components/admin/ServerPowerActions.tsx
 #: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+#: resources/scripts/features/servers/console/ConsoleView.tsx
 #: resources/scripts/features/subusers/types.ts
 msgid "Start"
 msgstr "开机"
@@ -12276,10 +12987,6 @@ msgstr "开机"
 #: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
 msgid "Start {name}?"
 msgstr "将 {name} 开机？"
-
-#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
-msgid "Start {server}?"
-msgstr "将 {server} 开机？"
 
 #: resources/scripts/features/audit/value-labels.ts
 msgid "start on boot"
@@ -12315,13 +13022,10 @@ msgstr "安装完成后将服务器开机"
 msgid "Start the server, then try again."
 msgstr "请将服务器开机，然后重试。"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Started {started}"
 msgstr "开始于 {started}"
-
-#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
-msgid "Started {started} ago"
-msgstr "{started}前开始"
 
 #: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
 #: resources/scripts/features/servers/components/client/Overview/ServerHeading.tsx
@@ -12376,9 +13080,21 @@ msgstr "状态"
 msgid "Status"
 msgstr "状态"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "status, node, usage"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "status, usage, version"
+msgstr ""
+
 #: resources/scripts/hooks/use-unsaved-changes.ts
 msgid "Stay"
 msgstr "留下"
+
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "Stay signed in"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/Create/steps/StepList.tsx
 msgid "Steps"
@@ -12388,9 +13104,17 @@ msgstr "步骤"
 msgid "Still on the old key"
 msgstr "仍使用旧密钥"
 
+#: resources/scripts/features/nodes/components/Storages/StorageConsumerTable.tsx
+msgid "Still running"
+msgstr ""
+
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 msgid "Stop"
 msgstr "停止"
+
+#: resources/scripts/features/servers/components/client/Backups/CreateBackupModal.tsx
+msgid "Stop (server is off meanwhile)"
+msgstr ""
 
 #: resources/scripts/features/servers/storage/components/DeviceRow.tsx
 msgid "Stop booting from {name}"
@@ -12436,7 +13160,6 @@ msgid "Stops and restarts"
 msgstr "停止后重新开机"
 
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
-#: resources/scripts/features/overview/components/admin/NodesCard.tsx
 #: resources/scripts/features/servers/components/admin/Create/pickers/StoragePicker.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDisksPanel.tsx
@@ -12451,6 +13174,10 @@ msgstr "停止后重新开机"
 #: resources/scripts/routes/_app/servers.$serverUuid/storage.tsx
 msgid "Storage"
 msgstr "存储"
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "Storage {name} is offline on {nodes}"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Storages/CreateStorageModal.tsx
 msgid "Storage added"
@@ -12468,6 +13195,10 @@ msgstr "存储和网络"
 msgid "Storage deleted"
 msgstr "存储已删除"
 
+#: resources/scripts/features/overview/components/admin/NodesCard.tsx
+msgid "Storage in use"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/detail/AddServerDiskModal.tsx
 msgid "Storage is required."
 msgstr "请选择存储。"
@@ -12480,9 +13211,17 @@ msgstr "超出存储配额"
 msgid "Storage updated"
 msgstr "存储已更新"
 
+#: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
+msgid "Storage used"
+msgstr ""
+
 #: resources/scripts/features/overview/components/admin/NodesCard.tsx
 msgid "Storage used on {name}"
 msgstr "{name} 的存储使用情况"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "storage, boot order, size, resize"
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/nodes.$nodeId.tsx
 #: resources/scripts/routes/_app/admin/nodes.$nodeId/storages.lazy.tsx
@@ -12497,6 +13236,10 @@ msgstr "所有节点上的存储"
 #: resources/scripts/features/nodes/components/Storages/StorageList.tsx
 msgid "Storages on this node"
 msgstr "此节点上的存储"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "subuser, access, invite, permission"
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/components/RuleFormDialog.tsx
 msgid "Such as 443 or 80:85. Leave blank for any."
@@ -12580,18 +13323,6 @@ msgstr "暂停中"
 msgid "Suspending server…"
 msgstr "正在暂停服务器…"
 
-#: resources/scripts/features/servers/storage/components/AttachedMediaCard.tsx
-msgid "Switch the drive on above to boot from it. An attached image the boot order skips is never read."
-msgstr "要从中启动，请在上方开启该光驱。启动顺序中跳过的镜像不会被读取。"
-
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Switch to admin console"
-msgstr "切换到管理后台"
-
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
-msgid "Switch to customer area"
-msgstr ""
-
 #: resources/scripts/components/ui/Navigation/AccountMenu.tsx
 #: resources/scripts/components/ui/ThemeToggle.tsx
 #: resources/scripts/features/ipam/capacity.ts
@@ -12629,6 +13360,7 @@ msgstr "带标签的服务器"
 msgid "tags"
 msgstr "标签"
 
+#: resources/scripts/components/ui/TagList.tsx
 #: resources/scripts/features/nodes/components/sections/GeneralSection.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
@@ -12682,7 +13414,7 @@ msgstr "TCP"
 msgid "TCP and UDP"
 msgstr "TCP 和 UDP"
 
-#: resources/scripts/features/nodes/components/TestConnectionButton.tsx
+#: resources/scripts/features/nodes/components/TechnicalDetails.tsx
 msgid "Technical details"
 msgstr "技术详情"
 
@@ -12708,9 +13440,14 @@ msgstr "模板"
 msgid "Template group"
 msgstr "模板组"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "Terminal"
-msgstr "终端"
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "template, os, operating system, windows, linux"
+msgstr ""
+
+#. Search words for opening a console
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "terminal, vnc, serial, screen"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/TestConnectionButton.tsx
 msgid "Test connection"
@@ -12736,6 +13473,14 @@ msgstr "该账号已关联到其他 Convoy 用户。"
 msgid "That address doesn't resolve"
 msgstr "该地址无法解析"
 
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "That code didn't work. Enter the one your app shows now."
+msgstr ""
+
+#: resources/scripts/utils/ssh-key.ts
+msgid "That isn't an SSH public key. It's one line that starts with ssh-ed25519 or ssh-rsa."
+msgstr ""
+
 #: resources/scripts/features/servers/security/components/SSHKeysCard.tsx
 msgid "That key is already on this server"
 msgstr "此服务器上已有该密钥"
@@ -12744,9 +13489,29 @@ msgstr "此服务器上已有该密钥"
 msgid "That passkey did not work"
 msgstr "该通行密钥无效"
 
+#: resources/scripts/routes/auth/(authenticator)/login.authenticator.lazy.tsx
+msgid "That recovery code is used up"
+msgstr ""
+
+#: resources/scripts/features/auth/oauth.ts
+msgid "That sign-in link doesn't work. Sign in here, or open the link again from where you got it."
+msgstr ""
+
+#: resources/scripts/features/auth/oauth.ts
+msgid "That sign-in link has already been used. Sign in here, or open the link again from where you got it."
+msgstr ""
+
+#: resources/scripts/features/auth/oauth.ts
+msgid "That sign-in link has expired. Sign in here, or open the link again from where you got it."
+msgstr ""
+
 #: resources/scripts/features/auth/oauth.ts
 msgid "That single sign-on provider is not available."
 msgstr "该单点登录服务不可用。"
+
+#: resources/scripts/utils/ssh-key.ts
+msgid "That's a private key. Paste the contents of the .pub file instead."
+msgstr ""
 
 #: resources/scripts/features/users/components/Security/OAuthConnectionsCard.tsx
 msgid "The {provider} login will stop working immediately. The account can still sign in with its password, and can link the provider again."
@@ -12760,7 +13525,7 @@ msgstr "用户登录时使用的地址。更改前始终需要先确认身份。
 msgid "The admin who created it is suspended or can no longer manage API tokens."
 msgstr "创建它的管理员已被暂停，或不再有权管理 API 令牌。"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
+#: resources/scripts/features/servers/console/diagnosis.ts
 msgid "The agent accepted the session but the VNC handshake never finished, which usually means the one-time password was refused. noVNC logs the step it stopped on to the browser console."
 msgstr "Agent 接受了会话，但 VNC 握手始终未完成，这通常表示一次性密码被拒绝。noVNC 会将停止时所在的步骤记录到浏览器控制台。"
 
@@ -12769,32 +13534,40 @@ msgid "The boot order changed elsewhere while you were editing. Your unsaved ord
 msgstr "您编辑期间，启动顺序已在其他位置更改。您未保存的顺序仍在下方，保存后会替换较新的顺序。"
 
 #: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "The browser could not open a console connection to {host}."
-msgstr "浏览器无法打开到 {host} 的控制台连接。"
+msgid "The browser didn't share the clipboard"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Overview/QuorumNotice.tsx
 msgid "The cluster has no quorum"
 msgstr ""
 
+#: resources/scripts/features/servers/console/diagnosis.ts
+msgid "The connection dropped and didn't come back. Try again. If it keeps happening, contact your provider."
+msgstr ""
+
 #: resources/scripts/features/nodes/connection-errors.ts
-msgid "The connection failed for a reason Convoy does not recognize. The technical details below are the raw error from the host."
-msgstr "连接失败，Convoy 无法识别原因。以下技术详情是主机返回的原始错误。"
+msgid "The connection failed for a reason Convoy does not recognize. The details have the error as it came."
+msgstr ""
+
+#: resources/scripts/features/servers/console/diagnosis.ts
+msgid "The console didn't open. Try again. If it keeps happening, contact your provider."
+msgstr ""
 
 #: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "The console ended without saying why. Its last output is below."
-msgstr "控制台已结束，未说明原因。最后的输出如下。"
+msgid "The console disconnected"
+msgstr ""
+
+#: resources/scripts/features/servers/console/diagnosis.ts
+msgid "The console isn't available right now. Try again. If it keeps happening, contact your provider."
+msgstr ""
 
 #: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "The console session could not be created."
-msgstr "无法创建控制台会话。"
+msgid "The console opens again when the node is back."
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/ServerHardwareCard.tsx
 msgid "The CPU type and guest agent change the next time the server starts from off."
 msgstr "CPU 类型和 Guest Agent 的更改会在服务器下次关机后重新开机时生效。"
-
-#: resources/scripts/features/webhooks/hooks/use-webhook-actions.ts
-msgid "The current secret stops working immediately. Deliveries are signed with the new one from then on."
-msgstr "当前密钥将立即失效。此后的投递均使用新密钥签名。"
 
 #: resources/scripts/features/nodes/components/Overview/FirewallNotice.tsx
 msgid "The datacenter firewall is turned on. Server rules, policies and address filtering then apply."
@@ -12803,10 +13576,6 @@ msgstr "数据中心防火墙会开启，服务器规则、策略和地址过滤
 #: resources/scripts/features/servers/components/admin/detail/MoveServerDiskModal.tsx
 msgid "The disk stays usable while it copies."
 msgstr "复制期间磁盘仍可使用。"
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "The display console disconnected."
-msgstr "图形控制台已断开连接。"
 
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 msgid "The display is set but only takes effect once the server boots. Restart <0>{name}</0> to finish enabling it."
@@ -12849,10 +13618,6 @@ msgstr "Guest Agent 未响应，因此无法获知文件系统的使用情况。
 msgid "The guest changed since it was read. Check it again."
 msgstr "读取后客户机已发生变化，请重新检查。"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "The guest copied something; put it on your clipboard."
-msgstr "客户机复制了内容，可将其放入您的剪贴板。"
-
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "The guest has no network card. Add one in Proxmox, or import it without a network."
 msgstr ""
@@ -12873,6 +13638,10 @@ msgstr "主机未及时响应"
 #: resources/scripts/features/servers/components/client/Overview/RenameServerDialog.tsx
 msgid "The hostname changes inside the server the next time it restarts."
 msgstr "主机名将在服务器下次重启时在系统内更改。"
+
+#: resources/scripts/features/servers/components/admin/Create/pickers/ImagePicker.tsx
+msgid "The image chosen before was deleted. Choose another one."
+msgstr ""
 
 #: resources/scripts/features/servers/import/components/ReviewStep.tsx
 msgid "The import turns on old firewall rules"
@@ -12911,6 +13680,10 @@ msgstr "下方也提供了链接。"
 msgid "The link stops working."
 msgstr "该链接将失效。"
 
+#: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
+msgid "The mounted ISO is ejected before the move. It stays in the library, so it can be mounted again afterwards."
+msgstr ""
+
 #: resources/scripts/features/isos/components/CreateISOModal.tsx
 msgid "The name on each node."
 msgstr "在每个节点上使用的文件名。"
@@ -12923,8 +13696,20 @@ msgstr "{block} 的网络地址、广播地址或网关地址"
 msgid "The new owner gets the server and its backups. The current owner and anyone it's shared with lose access. Passwords and SSH keys set on the server itself keep working until it's reinstalled."
 msgstr "新所有者将获得此服务器及其备份。当前所有者以及所有共享用户将失去访问权限。在服务器内部设置的密码和 SSH 密钥在重装系统之前仍然有效。"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
+msgid "The node"
+msgstr ""
+
 #: resources/scripts/features/firewall-policies/components/FirewallPolicyTable.tsx
 msgid "The node didn’t answer. Convoy tries again when it’s back."
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/storages.lazy.tsx
+msgid "The node isn’t answering"
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
+msgid "The node isn't answering. Convoy is waiting for it."
 msgstr ""
 
 #: resources/scripts/features/nodes/connection-errors.ts
@@ -12934,6 +13719,18 @@ msgstr "节点拒绝了连接"
 #: resources/scripts/features/servers/components/client/Status/StepFailure.tsx
 msgid "The node reported an error."
 msgstr "节点报告了错误。"
+
+#: resources/scripts/features/nodes/connection-errors.ts
+msgid "The node’s address is an IPv6 address, which Convoy can’t reach. Turn on IPv6 for Docker on the panel’s host, or use an IPv4 address or name for the node."
+msgstr ""
+
+#: resources/scripts/features/nodes/connection-errors.ts
+msgid "The node’s certificate expired"
+msgstr ""
+
+#: resources/scripts/features/nodes/connection-errors.ts
+msgid "The node’s clock is wrong"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/sections/ConnectionSection.tsx
 msgid "The node’s name in Proxmox, listed under Datacenter. Usually its hostname."
@@ -12947,9 +13744,14 @@ msgstr "节点自身的 CPU。速度最快；仅支持在相同 CPU 之间实时
 msgid "The other server stops holding it in Convoy. If its guest still uses it, the two will clash."
 msgstr "另一台服务器在 Convoy 中将不再占用该地址。如果其客户机仍在使用它，两者会发生冲突。"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "The panel is served over HTTPS, so this browser will not open an insecure console connection to {host}. Give this Anchor an https:// public URL."
-msgstr "面板通过 HTTPS 提供服务，因此此浏览器不会打开到 {host} 的不安全控制台连接。请为此 Anchor 设置 https:// 公开 URL。"
+#. placeholder {0}: node.fqdn
+#: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+msgid "The panel can’t look up {0}"
+msgstr ""
+
+#: resources/scripts/features/servers/console/diagnosis.ts
+msgid "The panel is served over HTTPS and the console at {host} isn't. Give this Anchor an https:// public URL."
+msgstr ""
 
 #: resources/scripts/features/nodes/components/sections/ConnectionSection.tsx
 msgid "The panel reaches Anchor at {agentUrlOverride}, set on the node’s Connectivity card."
@@ -12983,9 +13785,29 @@ msgstr "该范围和网关是 <0>{natName}</0> 在 Proxmox 中的子网，因此
 msgid "The rebuild failed. Your server wasn't changed."
 msgstr ""
 
+#: resources/scripts/components/ui/AlertDialog/use-confirmation-store.ts
+msgid "The request failed. Try again."
+msgstr ""
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "The scheduler has stopped, so statuses are out of date. Run “convoy restart scheduler” on the panel’s server."
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 msgid "The serial device is added but only appears once the server boots. Restart <0>{name}</0> to finish enabling it."
 msgstr "串口设备已添加，但要到服务器下次启动后才会出现。请重启 <0>{name}</0> 以完成启用。"
+
+#: resources/scripts/features/servers/console/diagnosis.ts
+msgid "The serial terminal didn't answer. It needs a login prompt on the server's serial port. The display console works without one."
+msgstr ""
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "The server"
+msgstr ""
+
+#: resources/scripts/features/servers/storage/components/AttachedMediaCard.tsx
+msgid "The server gets it when it’s restarted from the panel."
+msgstr ""
 
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "The server is ready and stays powered off"
@@ -13011,12 +13833,24 @@ msgstr "服务器将失去此地址。该地址将退回地址池。"
 msgid "The server pauses while it runs"
 msgstr "备份期间服务器会暂停"
 
+#: resources/scripts/features/servers/components/admin/detail/DeploymentProgressCard.tsx
+msgid "The server stays on its node, and starts again there if it was running. What was already copied is deleted."
+msgstr ""
+
 #: resources/scripts/features/backup-schedules/components/CadenceFields.tsx
 msgid "The server stops while it runs"
 msgstr "备份期间服务器会停止"
 
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 msgid "The server wasn't changed. It still has the system it had."
+msgstr ""
+
+#: resources/scripts/features/servers/port-forwards/components/PortForwardDialog.tsx
+msgid "The server's firewall blocks {traffic}. Add a rule on the Firewall page to let it in."
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/detail/MigrateServerModal.tsx
+msgid "The server's node can't be reached, so nothing can be moved off it."
 msgstr ""
 
 #: resources/scripts/routes/_app/servers.$serverUuid.tsx
@@ -13031,6 +13865,10 @@ msgstr ""
 msgid "The server's owner has to choose one. This page follows along when they do."
 msgstr ""
 
+#: resources/scripts/features/servers/components/client/Backups/use-backup-actions.tsx
+msgid "The server's VM is gone from its node. It's created again from this backup from {createdAt}, with the current plan and network. The firewall rules are those in the backup. Disks that aren't in it can't be recovered."
+msgstr ""
+
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 msgid "The servers' IP addresses go back to their pools and can be assigned to new servers. If any of these VMs still run, two machines can end up with the same address."
 msgstr "这些服务器的 IP 地址会退回地址池，并可分配给新服务器。如果其中仍有虚拟机在运行，可能会出现两台机器使用同一地址的情况。"
@@ -13043,12 +13881,20 @@ msgstr "单点登录请求已过期或无效，请重试。"
 msgid "The test message could not be sent."
 msgstr "无法发送测试邮件。"
 
-#: resources/scripts/features/images/uploads/use-image-disk-upload.ts
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "The text is too long to type"
+msgstr ""
+
+#: resources/scripts/features/images/uploads/use-chunked-upload.ts
 msgid "The upload stopped."
 msgstr "上传已停止。"
 
 #: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
 msgid "The VM is created when they do. They choose it on the server's page."
+msgstr ""
+
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "The worker has stopped or can’t keep up, so builds and power actions wait. Run “convoy restart worker” on the panel’s server."
 msgstr ""
 
 #: resources/scripts/features/users/hooks/use-user-deletion.ts
@@ -13063,6 +13909,19 @@ msgstr "它们的版本无法验证面板的响应。"
 #: resources/scripts/components/ui/ThemeToggle.tsx
 msgid "Theme"
 msgstr "主题"
+
+#. Search words for changing the theme
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "theme, mode, appearance, colors"
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Rebuild/ImageGroupField.tsx
+msgid "There's no operating system to install. Ask your provider to add one."
+msgstr ""
+
+#: resources/scripts/routes/_app/admin/nodes.$nodeId/storages.lazy.tsx
+msgid "These figures are from {at}."
+msgstr ""
 
 #: resources/scripts/features/servers/firewall/components/FirewallLedger.tsx
 msgid "These rules and policies don't apply until your provider turns on the firewall for this server's node."
@@ -13101,13 +13960,13 @@ msgstr "此 Anchor 尚未告知面板它支持哪些协议版本。注册后首�
 msgid "This authenticator is already registered"
 msgstr "此验证设备已注册"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "This browser would not share the clipboard"
-msgstr "此浏览器不允许共享剪贴板"
+#: resources/scripts/features/servers/console/diagnosis.ts
+msgid "This browser can't reach the console of this server. Check your connection, then try again. If it keeps happening, contact your provider."
+msgstr ""
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
-msgid "This build is already here"
-msgstr "此构建版本已存在"
+msgid "This build of {name} is already here"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 msgid "This can't be undone."
@@ -13124,6 +13983,14 @@ msgstr "此操作会更改 {clusterName} 中的所有节点。"
 #: resources/scripts/features/nodes/components/Overview/FirewallNotice.tsx
 msgid "This changes this node."
 msgstr "此操作会更改此节点。"
+
+#: resources/scripts/features/servers/components/client/Overview/PowerButtons.tsx
+msgid "This cuts the power without shutting down. Anything on it that isn't saved is lost."
+msgstr ""
+
+#: resources/scripts/features/servers/components/admin/ServerBulkPowerActions.tsx
+msgid "This cuts the power without shutting down. Anything on them that isn't saved is lost."
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/ServerDisksPanel.tsx
 msgid "This detaches {name} and permanently destroys its data on Proxmox. This cannot be undone."
@@ -13150,10 +14017,14 @@ msgid "This guest can't be imported right now"
 msgstr "目前无法导入此客户机"
 
 #: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "This invitation is for someone else"
+msgstr ""
+
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
 msgid "This invitation is no longer valid"
 msgstr "此邀请已失效"
 
-#: resources/scripts/features/servers/components/admin/detail/ServerFlagAlert.tsx
+#: resources/scripts/features/servers/components/admin/detail/ServerFlagNotice.tsx
 msgid "This is its VM"
 msgstr ""
 
@@ -13164,6 +14035,10 @@ msgstr "此密钥将立即失效。使用它的程序将失去 API 访问权限�
 #: resources/scripts/features/users/components/Security/SSHKeysCard.tsx
 msgid "This key will stop working immediately. Servers it was already added to keep it until they are rebuilt."
 msgstr "此密钥将立即失效。已添加此密钥的服务器在重装系统之前会继续保留它。"
+
+#: resources/scripts/features/isos/components/CreateISOModal.tsx
+msgid "This link opens a web page, not an ISO file."
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Network/CreateNatNetworkModal.tsx
 msgid "This node has post-up commands in /etc/network/interfaces. Creating the network runs them again."
@@ -13181,6 +14056,14 @@ msgstr "此页面不是通过经 CA 验证的连接加载的。运行命令前�
 msgid "This page didn’t come over a CA-verified connection. Check the fingerprint against <0>convoy panel-key</0> on the panel’s host."
 msgstr "此页面不是通过经 CA 验证的连接加载的。请在面板主机上用 <0>convoy panel-key</0> 核对指纹。"
 
+#: resources/scripts/components/ui/Navigation/ErrorPages/PageErrorState.tsx
+msgid "This page opens once you’re connected again."
+msgstr ""
+
+#: resources/scripts/features/nodes/connection-errors.ts
+msgid "This panel has no IPv6 connection"
+msgstr ""
+
 #: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 msgid "This panel is running {currentVersion}."
 msgstr "此面板当前运行 {currentVersion}。"
@@ -13197,10 +14080,6 @@ msgstr "此规则将立即停止生效。"
 msgid "This server does not have any IP addresses assigned to it."
 msgstr "此服务器未分配任何 IP 地址。"
 
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "This server has a display from its next boot onwards. Restart it to use this console."
-msgstr "此服务器从下次启动起将具有显示设备。请重启以使用此控制台。"
-
 #: resources/scripts/features/servers/backups/api.ts
 msgid "This server has no backup storage allowance."
 msgstr "此服务器没有备份存储配额。"
@@ -13208,6 +14087,10 @@ msgstr "此服务器没有备份存储配额。"
 #: resources/scripts/features/servers/storage/components/DevicesCard.tsx
 msgid "This server has no disks or drives on it yet."
 msgstr "此服务器上还没有磁盘或驱动器。"
+
+#: resources/scripts/features/servers/console/ConsoleView.tsx
+msgid "This server has no display"
+msgstr ""
 
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
 msgid "This server has no IPv4 address to forward to."
@@ -13225,19 +14108,24 @@ msgstr ""
 msgid "This server is suspended"
 msgstr "此服务器已暂停"
 
+#: resources/scripts/features/servers/components/client/Status/GuestMissingNotice.tsx
+msgid "This server isn't available"
+msgstr ""
+
+#: resources/scripts/features/servers/components/client/Backups/BackupView.tsx
+msgid "This server's backup limit is 0, so no new backups can be made. Your administrator can raise it."
+msgstr ""
+
 #: resources/scripts/features/servers/backups/api.ts
 msgid "This server’s backup storage is full. Delete a backup to make room."
 msgstr "此服务器的备份存储已满。请删除一个备份以腾出空间。"
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgid "This server's display is set to {currentDisplay}, so there is no screen to show. Giving it one takes a restart, and leaves the serial console as it is."
-msgstr "此服务器的显示设备为 {currentDisplay}，因此没有画面可显示。添加显示设备需要重启，且不影响串口控制台。"
 
 #: resources/scripts/features/servers/components/client/Overview/ConsolePicker.tsx
 msgid "This server's display is set to <0>{displayType}</0>, so it has no screen for the display console to show. Giving it one takes a restart, and does not affect the serial console."
 msgstr "此服务器的显示设备为 <0>{displayType}</0>，因此图形控制台没有画面可显示。添加显示设备需要重启，且不影响串口控制台。"
 
 #: resources/scripts/features/servers/components/client/Status/NodeUnreachableNotice.tsx
+#: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "This server's node can't be reached"
 msgstr "无法连接此服务器所在的节点"
 
@@ -13249,6 +14137,10 @@ msgstr "此服务器所在节点没有备份存储，可由管理员添加。"
 #: resources/scripts/features/servers/media/components/ISOLibraryCard.tsx
 msgid "This server’s node has no ISO images available."
 msgstr "此服务器所在节点没有可用的 ISO 镜像。"
+
+#: resources/scripts/features/servers/components/admin/detail/GuestMissingNotice.tsx
+msgid "This server's VM is gone"
+msgstr ""
 
 #: resources/scripts/features/users/components/Security/SessionsCard.tsx
 msgid "This session will stop working immediately. The device has to sign in again."
@@ -13308,6 +14200,12 @@ msgstr "TLS CA"
 msgid "TLS verification"
 msgstr "TLS 验证"
 
+#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
+msgctxt "firewall rule"
+msgid "to"
+msgstr ""
+
+#: resources/scripts/features/audit/components/DateRangeFilter.tsx
 #: resources/scripts/features/nodes/components/sections/VmidSection.tsx
 msgid "To"
 msgstr "至"
@@ -13319,6 +14217,10 @@ msgstr "按空格键可拿起可拖动项。拖动时，使用方向键移动该
 #: resources/scripts/features/servers/port-forwards/components/PortForwardsCard.tsx
 msgid "To port {privatePort}"
 msgstr "到端口 {privatePort}"
+
+#: resources/scripts/features/servers/storage/components/AttachedMediaCard.tsx
+msgid "To start from an ISO, move its drive above the disk, save, and restart the server."
+msgstr ""
 
 #: resources/scripts/routes/_app/admin/users.$userId/activity.lazy.tsx
 msgid "To this account"
@@ -13352,6 +14254,10 @@ msgstr "令牌端点"
 msgid "Token revoked"
 msgstr "令牌已撤销"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "token, vmid, certificate, dns, nameserver"
+msgstr ""
+
 #: resources/scripts/features/backup-schedules/cadence.ts
 msgid "Tomorrow, {time}"
 msgstr "明天 {time}"
@@ -13364,12 +14270,19 @@ msgstr "尝试次数过多，请一分钟后重试。"
 msgid "Topology"
 msgstr "拓扑"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "traffic, overage, limit, speed"
+msgstr ""
+
 #: resources/scripts/routes/_app/admin/settings/sign-in.lazy.tsx
 msgid "Trust this provider's email addresses"
 msgstr "信任此服务提供的邮箱地址"
 
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
+#: resources/scripts/components/ui/Navigation/ErrorPages/PageErrorState.tsx
 #: resources/scripts/features/anchors/components/EnrollmentPanel.tsx
+#: resources/scripts/features/nodes/components/Overview/ConnectivityCard.tsx
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
 #: resources/scripts/features/servers/addresses/components/AddressChecklist.tsx
 #: resources/scripts/features/servers/components/admin/detail/DeploymentFailureNotice.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
@@ -13380,6 +14293,10 @@ msgstr "重试"
 
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Try again below. If it fails again, contact your provider."
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/ErrorPages/PageErrorState.tsx
+msgid "Try again in a moment."
 msgstr ""
 
 #: resources/scripts/components/ui/EmptyStates/CollectionErrorState.tsx
@@ -13416,6 +14333,10 @@ msgstr "关闭 {name}"
 msgid "Turn off only on a trusted private network."
 msgstr "仅在可信的私有网络中关闭。"
 
+#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
+msgid "Turn off rule {ordinal}"
+msgstr ""
+
 #: resources/scripts/features/account/components/AuthenticatorDisableDialog.tsx
 msgid "Turn off the authenticator app?"
 msgstr "关闭验证器应用？"
@@ -13441,6 +14362,10 @@ msgstr "开启"
 msgid "Turn on {name}"
 msgstr "开启 {name}"
 
+#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
+msgid "Turn on rule {ordinal}"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/Overview/FirewallNotice.tsx
 msgid "Turn on the Proxmox firewall?"
 msgstr "开启 Proxmox 防火墙？"
@@ -13448,14 +14373,6 @@ msgstr "开启 Proxmox 防火墙？"
 #: resources/scripts/features/servers/import/components/NetworkStep.tsx
 msgid "Turn on VLAN aware for {bridge} in Proxmox"
 msgstr "在 Proxmox 中为 {bridge} 开启“VLAN 感知”"
-
-#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
-msgid "Turn rule off"
-msgstr "关闭规则"
-
-#: resources/scripts/features/servers/firewall/components/LedgerRuleRow.tsx
-msgid "Turn rule on"
-msgstr "开启规则"
 
 #: resources/scripts/routes/_app/admin/settings/telemetry.lazy.tsx
 msgid "Turned off by {disabledBy}."
@@ -13493,11 +14410,6 @@ msgstr "类型"
 #: resources/scripts/features/servers/networking/components/AddressList.tsx
 msgid "Type"
 msgstr "类型"
-
-#: resources/scripts/features/servers/console/ConsoleView.tsx
-msgctxt "button that types text into the console"
-msgid "Type"
-msgstr "输入文本"
 
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 #: resources/scripts/features/servers/components/admin/DeleteServerDialog.tsx
@@ -13673,6 +14585,10 @@ msgstr "已解除暂停，但部分服务器仍处于暂停状态"
 msgid "Untagged"
 msgstr "无标签"
 
+#: resources/scripts/features/audit/components/DateRangeFilter.tsx
+msgid "Until {to}"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 #: resources/scripts/features/nodes/storages/capacity.ts
 msgid "Untracked"
@@ -13681,10 +14597,6 @@ msgstr "未跟踪"
 #: resources/scripts/features/overview/components/admin/MetricTiles.tsx
 msgid "Up"
 msgstr "上升"
-
-#: resources/scripts/features/servers/components/client/Overview/ServerHeading.tsx
-msgid "Up {uptime}"
-msgstr "已运行 {uptime}"
 
 #: resources/scripts/features/nodes/components/sections/VmidSection.tsx
 msgid "Up to {rangeEnd}"
@@ -13700,13 +14612,8 @@ msgid "Up to date"
 msgstr "已是最新"
 
 #: resources/scripts/features/images/registry/ImageCatalogSheet.tsx
-#: resources/scripts/features/nodes/components/NodeVersions.tsx
 msgid "Update"
 msgstr "更新"
-
-#: resources/scripts/features/nodes/components/NodeVersions.tsx
-msgid "Update {name}"
-msgstr "更新 {name}"
 
 #: resources/scripts/features/nodes/components/NodeVersions.tsx
 #: resources/scripts/features/updates/components/UpdateStatusCard.tsx
@@ -13726,6 +14633,10 @@ msgstr "更新命令"
 msgid "Updates"
 msgstr "更新"
 
+#: resources/scripts/features/nodes/components/NodeVersions.tsx
+msgid "Updates for {name}"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Status/DeploymentStepRow.tsx
 msgid "Updating password"
 msgstr "更新密码"
@@ -13742,17 +14653,13 @@ msgstr "上传"
 msgid "Upload an ISO"
 msgstr "上传 ISO"
 
-#: resources/scripts/features/isos/components/CreateISOModal.tsx
-msgid "Uploaded. Convoy serves this file to your nodes."
-msgstr "已上传。Convoy 会向您的节点提供此文件。"
-
-#: resources/scripts/features/isos/components/CreateISOModal.tsx
-msgid "Uploading {percent}"
-msgstr "正在上传 {percent}"
-
 #: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
 msgid "Uptime"
 msgstr "运行时间"
+
+#: resources/scripts/features/servers/components/client/Overview/ServerHeading.tsx
+msgid "Uptime: {uptime}"
+msgstr ""
 
 #: resources/scripts/features/audit/value-labels.ts
 #: resources/scripts/features/webhooks/components/WebhookFormDialog.tsx
@@ -13770,6 +14677,10 @@ msgstr "用量"
 #: resources/scripts/routes/_app/admin/settings/telemetry.lazy.tsx
 msgid "Usage report"
 msgstr "使用情况报告"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "usage, report, privacy"
+msgstr ""
 
 #: resources/scripts/features/backup-schedules/schema.ts
 msgid "Use 24-hour time, like 03:00"
@@ -13808,6 +14719,10 @@ msgstr "用于自动分配"
 msgid "Use for new servers"
 msgstr "用于新服务器"
 
+#: resources/scripts/utils/validation.ts
+msgid "Use letters, digits, hyphens and dots, like web1.example.com"
+msgstr ""
+
 #: resources/scripts/features/nodes/network-interfaces/api.ts
 msgid "Use lowercase letters and digits, starting with a letter."
 msgstr "请使用小写字母和数字，并以字母开头。"
@@ -13815,6 +14730,18 @@ msgstr "请使用小写字母和数字，并以字母开头。"
 #: resources/scripts/features/images/versions/api.ts
 msgid "Use major.minor.patch"
 msgstr "请使用 major.minor.patch 格式"
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Use the dark theme"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Use the light theme"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
+msgid "Use the system theme"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/Storages/StorageDetail.tsx
 #: resources/scripts/features/nodes/components/Storages/StorageInventory.tsx
@@ -13839,6 +14766,7 @@ msgid "Used up"
 msgstr "已用完"
 
 #: resources/scripts/features/audit/value-labels.ts
+#: resources/scripts/routes/_app/admin/_dashboard/audit-log.lazy.tsx
 #: resources/scripts/routes/_app/admin/users.$userId.tsx
 msgid "User"
 msgstr "用户"
@@ -13875,6 +14803,10 @@ msgstr "已解除用户的暂停"
 msgid "User updated"
 msgstr "用户已更新"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "user, access, invite, permission, team"
+msgstr ""
+
 #: resources/scripts/routes/_app/admin/settings/sign-in.lazy.tsx
 msgid "Userinfo endpoint"
 msgstr "用户信息端点"
@@ -13883,6 +14815,7 @@ msgstr "用户信息端点"
 msgid "Username"
 msgstr "用户名"
 
+#: resources/scripts/components/ui/Navigation/use-entity-search.ts
 #: resources/scripts/features/overview/components/admin/MetricTiles.tsx
 #: resources/scripts/features/tokens/types.ts
 #: resources/scripts/routes/_app/admin/_dashboard.tsx
@@ -13937,7 +14870,7 @@ msgstr "此节点的 anchor.toml 关闭了验证，因此节点与面板之间�
 msgid "Verification is off in this relay’s anchor.toml, so anyone on the network between the relay and the panel can read the enrollment token and the secret the panel sends back. Set tls_verify = true in /etc/anchor/anchor.toml, then restart Anchor."
 msgstr "此中继的 anchor.toml 关闭了验证，因此中继与面板之间网络上的任何人都能读取注册令牌以及面板返回的密钥。请在 /etc/anchor/anchor.toml 中设置 tls_verify = true，然后重启 Anchor。"
 
-#: resources/scripts/features/account/components/AuthenticatorEnableDialog.tsx
+#: resources/scripts/features/account/components/AuthenticatorSetup.tsx
 msgid "Verify"
 msgstr "验证"
 
@@ -13961,6 +14894,10 @@ msgstr "版本不匹配"
 #: resources/scripts/features/images/versions/ImageVersionsSheet.tsx
 msgid "Version published"
 msgstr "版本已发布"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "version, upgrade, release"
+msgstr ""
 
 #: resources/scripts/features/images/components/ImageCard.tsx
 msgid "Versions"
@@ -14077,14 +15014,26 @@ msgstr "VLAN 感知"
 msgid "VLAN-aware ({restricted})"
 msgstr "VLAN 感知（{restricted}）"
 
+#: resources/scripts/features/servers/flag-copy.ts
+msgid "VM {vmid} is no longer on {node}. Restore a backup, or delete the server if it isn't coming back. The flag clears by itself when the VM is on {node} again."
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/Create/steps/OwnerStep.tsx
 #: resources/scripts/features/servers/components/admin/Create/steps/ReviewStep.tsx
 msgid "VM ID"
 msgstr "VM ID"
 
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "vm, vps, guest"
+msgstr ""
+
 #: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
 msgid "VMID"
 msgstr "VMID"
+
+#: resources/scripts/features/servers/components/ServerMatch.tsx
+msgid "VMID {value}"
+msgstr ""
 
 #: resources/scripts/features/nodes/components/sections/VmidSection.tsx
 msgid "VMID range"
@@ -14098,9 +15047,21 @@ msgstr "VMID 范围已保存"
 msgid "VMIDs"
 msgstr "VMID"
 
+#: resources/scripts/features/nodes/components/Overview/NodeOverview.tsx
+msgid "VMs not in Convoy"
+msgstr ""
+
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 msgid "VMs, disks and backups on the host stay there. Convoy stops tracking them, and adding the node again doesn't bring them back."
 msgstr "主机上的虚拟机、磁盘和备份会保留。Convoy 将不再跟踪它们，重新添加该节点也不会恢复这些记录。"
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "vps, vm, virtual machine"
+msgstr ""
+
+#: resources/scripts/components/ui/Navigation/page-keywords.ts
+msgid "vps, vm, virtual machine, guest"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
 msgid "Waiting for {ownerName} to choose an operating system"
@@ -14110,6 +15071,8 @@ msgstr ""
 msgid "Waiting for an operating system"
 msgstr ""
 
+#: resources/scripts/features/servers/components/admin/detail/ServerDetailOverview.tsx
+#: resources/scripts/features/servers/components/client/Status/DeferredOSSelection.tsx
 #: resources/scripts/features/servers/lifecycle.ts
 msgid "Waiting for an OS"
 msgstr "等待选择操作系统"
@@ -14118,9 +15081,18 @@ msgstr "等待选择操作系统"
 msgid "Waiting for install"
 msgstr "等待安装"
 
+#: resources/scripts/routes/_app/admin/_dashboard/nodes.create.lazy.tsx
+msgid "Waiting for the node"
+msgstr ""
+
 #: resources/scripts/features/servers/components/client/Status/InstallingServer.tsx
 msgid "Waiting for the node to pick it up"
 msgstr "正在等待节点处理"
+
+#: resources/scripts/features/overview/components/admin/LifecycleCard.tsx
+#: resources/scripts/routes/_app/admin/_dashboard/servers.index.lazy.tsx
+msgid "Waiting for the owner"
+msgstr ""
 
 #: resources/scripts/features/servers/components/admin/detail/AwaitingOSNotice.tsx
 msgid "Waiting for the owner to choose an operating system"
@@ -14184,6 +15156,10 @@ msgstr "欢迎，<0>{name}</0>"
 msgid "What is this rule for?"
 msgstr "此规则的用途是什么？"
 
+#: resources/scripts/features/overview/components/admin/NeedsAttentionCard.tsx
+msgid "What Proxmox has doesn’t match what Convoy recorded."
+msgstr ""
+
 #: resources/scripts/routes/_app/admin/settings/account.lazy.tsx
 msgid "What users can change"
 msgstr "用户可以更改的内容"
@@ -14212,6 +15188,10 @@ msgstr "只能输入整数"
 msgid "Windows image"
 msgstr "Windows 镜像"
 
+#: resources/scripts/features/servers/components/client/Rebuild/SSHKeysField.tsx
+msgid "With a key, the password is optional."
+msgstr ""
+
 #: resources/scripts/features/ipam/components/AddressBlock/PoolVlanPicker.tsx
 msgid "With a VLAN, only servers on that VLAN get addresses from this pool."
 msgstr "设置 VLAN 后，只有该 VLAN 中的服务器才能从此地址池获得地址。"
@@ -14224,6 +15204,10 @@ msgstr "如未设置，服务器会获得与新服务器相同的 DNS 服务器"
 msgid "Without being able to change or delete them."
 msgstr "不能更改或删除。"
 
+#: resources/scripts/features/webhooks/components/WebhookFormDialog.tsx
+msgid "Without https, anyone on the way can read the deliveries, which include staff IP addresses."
+msgstr ""
+
 #: resources/scripts/features/account/components/SSHKeyCreateDialog.tsx
 msgid "Work laptop"
 msgstr "工作笔记本"
@@ -14233,7 +15217,6 @@ msgid "Working"
 msgstr "正常"
 
 #: resources/scripts/components/ui/Navigation/AccountMenu.tsx
-#: resources/scripts/components/ui/Navigation/NavSearchDialog.tsx
 msgid "Workspace"
 msgstr "工作区"
 
@@ -14274,6 +15257,26 @@ msgstr "您无权访问此页面"
 msgid "You'll be signed out of your own account."
 msgstr "您将退出自己的账号。"
 
+#: resources/scripts/components/ui/Navigation/ErrorPages/PageErrorState.tsx
+msgid "You’re offline"
+msgstr ""
+
+#: resources/scripts/utils/http.ts
+msgid "You're offline. Check your connection and try again."
+msgstr ""
+
+#: resources/scripts/routes/auth/(invite)/invite.$token.lazy.tsx
+msgid "You're signed in as {email}. The invitation is for {invited}. Sign out to accept it."
+msgstr ""
+
+#: resources/scripts/features/auth/components/SessionEnded.tsx
+msgid "You've been signed out"
+msgstr ""
+
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+msgid "You've been signed out."
+msgstr ""
+
 #: resources/scripts/routes/auth/(login)/login.lazy.tsx
 #: resources/scripts/routes/auth/(password-reset)/forgot-password.lazy.tsx
 msgid "you@example.com"
@@ -14302,6 +15305,14 @@ msgstr "您的密钥库"
 #: resources/scripts/features/isos/components/CreateISOModal.tsx
 msgid "Your nodes must be able to reach it."
 msgstr "您的节点必须能访问该地址。"
+
+#: resources/scripts/routes/auth/(login)/login.lazy.tsx
+msgid "Your provider can reset it for you."
+msgstr ""
+
+#: resources/scripts/routes/_app/_dashboard/index.lazy.tsx
+msgid "Your provider creates your servers. An SSH key you add now can be used when you install one."
+msgstr ""
 
 #: resources/scripts/features/account/components/AvatarCropDialog.tsx
 msgid "Zoom"
