@@ -1,3 +1,4 @@
+import { afterSignIn } from '@/features/auth/after-sign-in.ts'
 import {
     getSecondFactorPasskeyOptions,
     useSecondFactorMethods,
@@ -83,9 +84,7 @@ const Authenticator = () => {
     const code = form.watch('code')
 
     const finishLogin = async () => {
-        await navigate({
-            to: redirect ? `/${redirect.slice(1)}` : '/',
-        })
+        await navigate(afterSignIn(redirect))
     }
 
     const { mutate: authenticateWithPasskey, isPending: isPasskeyPending } =

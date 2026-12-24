@@ -40,15 +40,14 @@ Route::middleware('throttle:'.config('fortify.limiters.login'))->group(function 
 });
 
 /*
- | Single sign-on deep link (minted by Admin\UserController::getSSOToken). The `signed`
- | middleware verifies the HMAC + expiry; the controller enforces single use. Named so
+ | Single sign-on deep link (minted by Admin\UserController::getSSOToken). The controller checks
+ | the signature, the expiry and single use, so that a dead link leads to the sign-in page. Named so
  | `URL::temporarySignedRoute('auth.sso.consume', …)` can address it. Outside the guest group
  | on purpose: an admin using "Sign in as" opens it while signed in, and `guest` would bounce
  | them to the dashboard still signed in as themselves. The link replaces whatever session the
  | browser has.
  */
 Route::get('/sso/{uuid}', [Auth\SsoController::class, 'consume'])
-    ->middleware('signed')
     ->name('auth.sso.consume');
 
 Route::middleware('guest')->group(function () {

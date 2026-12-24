@@ -1,7 +1,12 @@
+import { afterSignIn } from '@/features/auth/after-sign-in.ts'
 import { login } from '@/features/auth/api.ts'
 import LoginWithPasskeyButton from '@/features/auth/components/LoginWithPasskeyButton.tsx'
 import OAuthProviderButtons from '@/features/auth/components/OAuthProviderButtons.tsx'
-import { oauthErrorMessage, oauthProviders } from '@/features/auth/oauth.ts'
+import {
+    linkErrorMessage,
+    oauthErrorMessage,
+    oauthProviders,
+} from '@/features/auth/oauth.ts'
 import {
     PASSKEY_AUTOFILL_AUTOCOMPLETE,
     usePasskeyAutofill,
@@ -39,6 +44,7 @@ const Login = () => {
         redirect,
         oauth_error: oauthError,
         oauth_link: oauthLink,
+        link_error: linkError,
         email,
     } = Route.useSearch()
     const navigate = Route.useNavigate()
@@ -90,9 +96,7 @@ const Login = () => {
                 return
             }
 
-            await navigate({
-                to: redirect ? `/${redirect.slice(1)}` : '/',
-            })
+            await navigate(afterSignIn(redirect))
         } catch (e) {
             // The server's own message, on the email field: a wrong password, or an account that
             // is suspended or can't sign in, which it says only once the password was right.
@@ -114,6 +118,11 @@ const Login = () => {
                 <CardTitle as={'h1'}>
                     <Trans>Sign in</Trans>
                 </CardTitle>
+                {linkError && (
+                    <CardDescription role={'status'}>
+                        {linkErrorMessage(linkError)}
+                    </CardDescription>
+                )}
                 {linkingProvider && (
                     <CardDescription>
                         <Trans>

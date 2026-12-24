@@ -2,43 +2,55 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Auth\AccountSuspension;
 use App\Models\User;
+use App\Rules\PanelPath;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
 class SsoController
 {
     /**
      * Consume a signed SSO deep link and start a web session for the target user.
      *
-     * The `signed` middleware has already verified the HMAC and expiry, so the URL is authentic
-     * and unexpired here. This method enforces single use (the nonce is burned on first hit) and
-     * resolves the user by uuid before logging them in.
+     * The signature covers the whole URL, so the user, the nonce and the page to open are the
+     * ones the link was minted with. A link that no longer works leads to the sign-in page, which
+     * says why (see `linkErrorMessage` in the front end).
      */
-    public function consume(Request $request, string $uuid)
+    public function consume(Request $request, string $uuid): RedirectResponse
     {
+        if (! URL::hasCorrectSignature($request)) {
+            return $this->refuse('link_invalid');
+        }
+
+        $page = $request->query('redirect');
+        $page = PanelPath::matches($page) ? $page : '/';
+
+        if (! URL::signatureHasNotExpired($request)) {
+            return $this->finish($uuid, $page) ?? $this->refuse('link_expired', $page);
+        }
+
         // Single-use: Cache::add is an atomic SETNX, so the first request wins and any replay of
         // the same (still-signed, still-unexpired) link finds the nonce already burned. The TTL
         // outlives the signature so a consumed nonce can't be reused even at the edge of expiry.
         $nonce = (string) $request->query('nonce');
 
         if ($nonce === '' || ! Cache::add("sso-nonce:{$nonce}", true, now()->addSeconds(config('sso.link_ttl') + 60))) {
-            throw new UnauthorizedHttpException('', __('This single sign-on link has already been used or is invalid.'));
+            return $this->finish($uuid, $page) ?? $this->refuse('link_used', $page);
         }
 
         $user = Str::isUuid($uuid) ? User::where('uuid', '=', $uuid)->first() : null;
 
         if (! $user instanceof User) {
-            throw new UnauthorizedHttpException('', __('The single sign-on link references an unknown user.'));
+            return $this->refuse('link_invalid');
         }
 
         if ($user->isSuspended()) {
-            throw new UnauthorizedHttpException('', AccountSuspension::message());
+            return $this->refuse('account_suspended');
         }
 
         // Whoever is signed in on this browser (usually the admin who minted the link) is signed
@@ -60,6 +72,20 @@ class SsoController
             'user_agent' => $request->userAgent(),
         ]);
 
-        return redirect()->route('index');
+        return redirect()->to($page);
+    }
+
+    /** Going back to a spent link, or reloading it, in the browser it signed in opens its page. */
+    private function finish(string $uuid, string $page): ?RedirectResponse
+    {
+        return Auth::user()?->uuid === $uuid ? redirect()->to($page) : null;
+    }
+
+    private function refuse(string $code, string $page = '/'): RedirectResponse
+    {
+        return redirect()->to('/auth/login?'.http_build_query(array_filter([
+            'link_error' => $code,
+            'redirect' => $page === '/' ? null : $page,
+        ])));
     }
 }

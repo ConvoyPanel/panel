@@ -9,6 +9,7 @@ use App\Data\User\UserInviteData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\User\UserType;
 use App\Facades\Audit;
+use App\Http\Requests\Admin\Users\CreateSignInLinkRequest;
 use App\Http\Requests\Admin\Users\StoreUserRequest;
 use App\Http\Requests\Admin\Users\UpdateUserRequest;
 use App\Models\Filters\FiltersExactTyped;
@@ -374,7 +375,7 @@ class UserController
         ]);
     }
 
-    public function getSSOToken(User $user)
+    public function getSSOToken(CreateSignInLinkRequest $request, User $user)
     {
         // A guest is not a customer of the provider, so there is no billing session for this link
         // to land in. Minting one would put an operator inside an account that exists only because
@@ -393,7 +394,11 @@ class UserController
         $link = URL::temporarySignedRoute(
             'auth.sso.consume',
             CarbonImmutable::now()->addSeconds(config('sso.link_ttl')),
-            ['uuid' => $user->uuid, 'nonce' => Str::random(40)],
+            array_filter([
+                'uuid' => $user->uuid,
+                'nonce' => Str::random(40),
+                'redirect' => $request->validated('redirect'),
+            ]),
         );
 
         // Admin-only in the catalog: this mints a link that logs the admin in as the user, and
@@ -401,9 +406,9 @@ class UserController
         // recorded — it is a working credential until it is consumed.
         Audit::record(AuditEvent::ADMIN_USER_SSO_TOKEN_GENERATED, subject: $user);
 
-        return new SSOTokenData(
-            userId: $user->id,
-            link: $link,
-        );
+        // It works once, so an idempotency key must not bring it back (see HandleIdempotencyKeys).
+        return (new SSOTokenData(userId: $user->id, link: $link))
+            ->toResponse($request)
+            ->withHeaders(['Cache-Control' => 'no-store']);
     }
 }

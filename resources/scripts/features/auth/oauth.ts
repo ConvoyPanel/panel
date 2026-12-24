@@ -20,6 +20,20 @@ export const oauthRedirectUrl = (
     return intended ? `${base}?intended=${encodeURIComponent(intended)}` : base
 }
 
+/** Why a sign-in link from another system, such as a billing panel, didn't sign the person in. */
+export const linkErrorMessage = (code: string): string => {
+    switch (code) {
+        case 'link_used':
+            return t`That sign-in link has already been used. Sign in here, or open the link again from where you got it.`
+        case 'link_expired':
+            return t`That sign-in link has expired. Sign in here, or open the link again from where you got it.`
+        case 'account_suspended':
+            return t`This account is suspended.`
+        default:
+            return t`That sign-in link doesn't work. Sign in here, or open the link again from where you got it.`
+    }
+}
+
 /** Human-readable copy for the `oauth_error` codes the callback can redirect back with. */
 export const oauthErrorMessage = (code: string): string => {
     switch (code) {

@@ -26,6 +26,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * - Keys are per token, so two integrations cannot collide on the same key.
  * - Only successful (2xx) responses are remembered. A request that failed validation did
  *   nothing, so it can be corrected and sent again under the same key.
+ * - Nor is one marked `no-store`, such as a sign-in link, which works once.
  * - A key sent again with a different method, path or body is refused with 422, since it
  *   almost certainly means two operations were given one key by mistake.
  * - A key whose first request is still running gets 409 and a Retry-After.
@@ -117,6 +118,7 @@ class HandleIdempotencyKeys
     private function rememberable(Response $response): bool
     {
         return $response->isSuccessful()
+            && ! $response->headers->hasCacheControlDirective('no-store')
             && ! $response instanceof StreamedResponse
             && ! $response instanceof BinaryFileResponse;
     }

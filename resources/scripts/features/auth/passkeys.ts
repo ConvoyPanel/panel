@@ -1,3 +1,4 @@
+import { afterSignIn } from '@/features/auth/after-sign-in.ts'
 import {
     getPasskeyAuthenticationOptions,
     verifyPasskeyAuthentication,
@@ -42,9 +43,6 @@ const assertPasskey = async (useBrowserAutofill = false) => {
     await verifyPasskeyAuthentication(response)
 }
 
-const redirectPath = (redirectTo?: string) =>
-    redirectTo ? `/${redirectTo.slice(1)}` : '/'
-
 /**
  * The explicit "use a passkey" path — the fallback for when the browser's own
  * offer never appears (no conditional UI support, a security key that has to be
@@ -65,7 +63,7 @@ export const usePasskeyLogin = (redirectTo?: string) => {
 
             await assertPasskey()
         },
-        onSuccess: () => navigate({ to: redirectPath(redirectTo) }),
+        onSuccess: () => navigate(afterSignIn(redirectTo)),
         onError: e => {
             if (isPasskeyDismissal(e)) return
 
@@ -98,7 +96,7 @@ export const usePasskeyAutofill = (redirectTo?: string) => {
             return
         }
 
-        await navigate({ to: redirectPath(redirectTo) })
+        await navigate(afterSignIn(redirectTo))
     }, [navigate, redirectTo])
 
     useEffect(() => {
