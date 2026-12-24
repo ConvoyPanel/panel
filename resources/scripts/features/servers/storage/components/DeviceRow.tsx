@@ -1,8 +1,7 @@
 import {
     type StorageDevice,
     describeBacking,
-    deviceKind,
-    deviceKindLabels,
+    deviceName,
     deviceOptions,
     formatBytes,
 } from '@/features/servers/storage/api.ts'
@@ -13,7 +12,6 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { IconGripVertical } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
-import { Badge } from '@/components/ui/Badge.tsx'
 import { Switch } from '@/components/ui/Switch'
 import { TableCell, TableRow } from '@/components/ui/Table'
 
@@ -34,9 +32,8 @@ const DeviceCells = ({
     onToggleBoot,
     handle,
 }: CellProps) => {
-    const { t, i18n } = useLingui()
-    const { interface: name } = device
-    const kind = deviceKind(device)
+    const { t } = useLingui()
+    const name = deviceName(device)
     const backing = describeBacking(device)
     const options = deviceOptions(device)
 
@@ -69,14 +66,18 @@ const DeviceCells = ({
                 />
             </TableCell>
 
-            <TableCell className={'w-44'}>
-                <span className={'flex items-center gap-2'}>
-                    <span className={'font-mono text-sm font-medium'}>
+            <TableCell className={'w-60 max-w-60'}>
+                <span className={'flex min-w-0 items-center gap-2'}>
+                    <span className={'truncate font-medium'} title={name}>
+                        {name}
+                    </span>
+                    <span
+                        className={
+                            'text-muted-foreground shrink-0 font-mono text-xs'
+                        }
+                    >
                         {device.interface}
                     </span>
-                    <Badge variant={'secondary'} className={'font-normal'}>
-                        {i18n._(deviceKindLabels[kind])}
-                    </Badge>
                 </span>
             </TableCell>
 
@@ -132,7 +133,7 @@ type Props = Omit<CellProps, 'handle'>
  */
 const DeviceRow = ({ device, rank, ...cells }: Props) => {
     const { t } = useLingui()
-    const { interface: name } = device
+    const name = deviceName(device)
     const {
         attributes,
         listeners,

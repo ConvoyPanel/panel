@@ -269,7 +269,7 @@ it('checks a Windows password against Windows rules before setting it', function
 });
 
 it('can fetch available ISOs', function () {
-    fakeProxmox();
+    fakeProxmox(['*/pending' => Http::response(['data' => []])]);
 
     [$user, $_, $server] = createServerModel();
 
@@ -282,20 +282,6 @@ it('can fetch available ISOs', function () {
     $response->assertOk();
 });
 
-it('can mount visible ISOs', function () {
-    fakeProxmox();
-
-    [$user, $_, $server] = createServerModel();
-
-    $iso = ISO::factory()->create(['is_admin_only' => false]);
-
-    $response = $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/settings/hardware/isos/{$iso->uuid}/mount",
-    );
-
-    $response->assertNoContent();
-});
-
 it('can\'t mount hidden ISOs as non-admin user', function () {
     [$user, $_, $server] = createServerModel();
 
@@ -306,21 +292,6 @@ it('can\'t mount hidden ISOs as non-admin user', function () {
     );
 
     $response->assertStatus(403);
-});
-
-it('mounts an ISO no node has fetched yet', function () {
-    fakeProxmox();
-
-    [$user, $_, $server] = createServerModel();
-
-    // The library is panel-wide: an ISO is offerable everywhere, and whether
-    // this node happens to hold the file is settled by fetching it, not by
-    // refusing. There is no such thing as an ISO "from another node" any more.
-    $iso = ISO::factory()->create(['is_admin_only' => false]);
-
-    $this->actingAs($user)->postJson(
-        "/api/client/servers/{$server->uuid}/settings/hardware/isos/{$iso->uuid}/mount",
-    )->assertNoContent();
 });
 
 it('can\'t unmount a hidden ISO as a non-admin user', function () {

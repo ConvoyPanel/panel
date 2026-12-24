@@ -331,6 +331,16 @@ Route::prefix('/servers/{server}')->middleware(
             [Client\Servers\SettingsController::class, 'getMedia'],
         )->middleware('can:manageMedia,server');
 
+        // What is in the drives, by drive: it can have left the library since.
+        Route::get(
+            '/hardware/media',
+            [Client\Servers\SettingsController::class, 'getMountedMedia'],
+        )->middleware('can:manageMedia,server');
+        Route::delete(
+            '/hardware/media/{drive}',
+            [Client\Servers\SettingsController::class, 'ejectMedia'],
+        )->middleware('can:manageMedia,server');
+
         // {iso} cannot be scoped through {server}: the library is panel-wide,
         // so an ISO has no node_id or server_id to resolve against and no
         // Server::isos() for scoped binding to call. MediaRequest carries the

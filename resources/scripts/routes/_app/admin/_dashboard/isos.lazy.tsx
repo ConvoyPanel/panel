@@ -75,7 +75,7 @@ function IsoLibrary() {
         const name = isolate(iso.name)
         const ok = await confirm({
             title: t`Delete ${name}?`,
-            description: t`Deleting this ISO removes it from the library. Nodes that already fetched it keep their copy.`,
+            description: t`Deleting this ISO removes it from the library. A server that has it mounted keeps it until it’s ejected.`,
             confirmText: t`Delete ISO`,
             confirmButton: { variant: 'destructive' },
         })

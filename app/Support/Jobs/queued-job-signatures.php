@@ -142,6 +142,12 @@ return [
         ['name' => 'upid', 'type' => 'string', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'backupId', 'type' => '?int', 'optional' => true, 'promoted' => false, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\MountCopiedISOJob' => [
+        ['name' => 'server', 'type' => 'App\\Models\\Server', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'iso', 'type' => 'App\\Models\\ISO', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'upid', 'type' => 'string', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\PrepareProvisionersJob' => [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'fields', 'type' => 'array', 'optional' => true, 'promoted' => true, 'variadic' => false],

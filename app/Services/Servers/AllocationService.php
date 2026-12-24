@@ -12,15 +12,11 @@ use App\Exceptions\Service\Server\Allocation\CannotModifyPrimaryDiskException;
 use App\Exceptions\Service\Server\Allocation\CannotShrinkDiskException;
 use App\Exceptions\Service\Server\Allocation\DiskResizeFailedException;
 use App\Exceptions\Service\Server\Allocation\DiskUpdateFailedException;
-use App\Exceptions\Service\Server\Allocation\ISOAlreadyMountedException;
-use App\Exceptions\Service\Server\Allocation\ISOAlreadyUnmountedException;
 use App\Exceptions\Service\Server\Allocation\NoAvailableDiskInterfaceException;
 use App\Exceptions\Service\Server\Allocation\ServerDisksBusyException;
-use App\Models\ISO;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\ServerDisk;
-use App\Services\ISOs\ISOResidencyService;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
@@ -33,7 +29,6 @@ class AllocationService
         private ProxmoxConfigClient $configClient,
         private DiskResizeService $diskResize,
         private SerialConsoleService $serialConsole,
-        private ISOResidencyService $isoResidency,
     ) {}
 
     /**
@@ -456,83 +451,5 @@ class AllocationService
         $this->configClient->setServer($server)->update([
             'boot' => count($disks) > 0 ? 'order='.Arr::join($disks, ';') : '',
         ]);
-    }
-
-    public function mountISO(Server $server, ISO $iso): void
-    {
-        // Put the file on the node first. The library is panel-wide, so this
-        // node may never have seen this ISO -- and mounting a volume that is
-        // not there gives the guest an empty drive rather than an error.
-        $this->isoResidency->ensureResident($server->node, $iso);
-
-        // One read tells us everything: whether the ISO is already mounted,
-        // which IDE slot is free, and the digest to guard the write with (a
-        // concurrent mount could otherwise claim the same slot).
-        $config = $this->configClient->setServer($server)->getConfig();
-
-        if ($this->findMountedISODisk($config->disks, $iso, $server->node)) {
-            throw new ISOAlreadyMountedException;
-        }
-
-        $ideIndex = 0; // max IDE index is '3'
-        $usedKeys = $config->disks
-            ->map(fn (DiskData $disk) => $disk->interface->value)
-            ->all();
-        for ($i = 0; $i <= 4; $i++) {
-            if ($i === 4) {
-                throw new NoAvailableDiskInterfaceException;
-            }
-
-            if (! in_array("ide$i", $usedKeys)) {
-                $ideIndex = $i;
-                break;
-            }
-        }
-
-        $this->configClient->update([
-            "ide$ideIndex" => $this->isoVolume($iso, $server->node).',media=cdrom',
-        ], $config->digest);
-    }
-
-    public function unmountISO(Server $server, ISO $iso): void
-    {
-        // Read the full config (not just the disks) so we can guard the delete
-        // with its digest — the interface we delete is derived from this read.
-        $config = $this->configClient->setServer($server)->getConfig();
-
-        $disk = $this->findMountedISODisk($config->disks, $iso, $server->node);
-
-        if ($disk === null) {
-            throw new ISOAlreadyUnmountedException;
-        }
-
-        $this->configClient->update(['delete' => $disk->interface->value], $config->digest);
-    }
-
-    /**
-     * The Proxmox volume string a mounted copy of this ISO takes, e.g.
-     * "local:iso/debian-12.iso" — the same value {@see mountISO} writes.
-     *
-     * It depends on the node, because the storage the file lands on does: the
-     * library entry itself has no storage any more.
-     */
-    private function isoVolume(ISO $iso, Node $node): string
-    {
-        return $this->isoResidency->volume($node, $iso);
-    }
-
-    /**
-     * Find the cdrom disk this ISO is mounted on, if any. Matches on the
-     * backing volume (not a non-existent "media_name"), so it correctly
-     * identifies the mount instead of never matching.
-     *
-     * @param  Collection<int, DiskData>  $disks
-     */
-    public function findMountedISODisk(Collection $disks, ISO $iso, Node $node): ?DiskData
-    {
-        $volume = $this->isoVolume($iso, $node);
-
-        return $disks->first(fn (DiskData $disk) => $disk->diskMediaType === DiskMediaType::CDROM
-            && $disk->volume === $volume);
     }
 }

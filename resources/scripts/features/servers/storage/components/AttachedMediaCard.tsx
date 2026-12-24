@@ -1,9 +1,10 @@
 import {
+    type MountedMedia,
+    ejectMedia,
     mediaQueries,
-    unmountMedia,
-    useMedia,
+    useMountedMedia,
 } from '@/features/servers/media/api.ts'
-import { formatBytes } from '@/features/servers/storage/api.ts'
+import { formatBytes, storageQueries } from '@/features/servers/storage/api.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDisc } from '@tabler/icons-react'
@@ -31,26 +32,17 @@ interface Props {
     uuid: string
 }
 
-/**
- * What is in the server's optical drive, on the page that lists the drive.
- *
- * The ISO library stays the place to browse and pick an image; this is the
- * other half of that story — the mount itself, next to the boot order that
- * decides whether the server tries it.
- */
-const AttachedMediaCard = ({ uuid }: Props) => {
+const MountedISO = ({ uuid, media }: { uuid: string; media: MountedMedia }) => {
     const { t } = useLingui()
     const queryClient = useQueryClient()
-    const { data: media, isLoading, isError, error, refetch } = useMedia(uuid)
-
-    const mounted = media?.find(iso => iso.mounted)
+    const size = media.size > 0 ? formatBytes(media.size) : null
 
     const { mutate: eject, isPending } = useMutation({
-        mutationFn: (isoUuid: string) => unmountMedia(uuid, isoUuid),
+        mutationFn: () => ejectMedia(uuid, media.drive),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: mediaQueries.all(uuid) })
             queryClient.invalidateQueries({
-                queryKey: ['servers', uuid, 'storage'],
+                queryKey: storageQueries.all(uuid),
             })
             toast.add({ title: t`ISO ejected`, type: 'success' })
         },
@@ -62,6 +54,54 @@ const AttachedMediaCard = ({ uuid }: Props) => {
     })
 
     return (
+        <Item variant={'muted'} size={'sm'}>
+            <ItemMedia variant={'icon'}>
+                <IconDisc />
+            </ItemMedia>
+            <ItemContent className={'overflow-x-hidden'}>
+                <ItemTitle className={'truncate'}>{media.name}</ItemTitle>
+                <ItemDescription>
+                    {media.state === 'at_restart' ? (
+                        <Trans>
+                            The server gets it when it’s restarted from the
+                            panel.
+                        </Trans>
+                    ) : (
+                        size
+                    )}
+                </ItemDescription>
+            </ItemContent>
+            <ItemActions>
+                <Button
+                    variant={'outline'}
+                    loading={isPending}
+                    onClick={() => eject()}
+                >
+                    <Trans>Eject</Trans>
+                </Button>
+            </ItemActions>
+        </Item>
+    )
+}
+
+/**
+ * What is in the server's optical drives, on the page that lists the drives.
+ *
+ * The ISO library stays the place to browse and pick an image; this is the
+ * other half of that story — the mounts themselves, next to the boot order
+ * that decides whether the server tries them.
+ */
+const AttachedMediaCard = ({ uuid }: Props) => {
+    const { t } = useLingui()
+    const {
+        data: media,
+        isLoading,
+        isError,
+        error,
+        refetch,
+    } = useMountedMedia(uuid)
+
+    return (
         <Card>
             <CardHeader>
                 <CardTitle>
@@ -71,37 +111,21 @@ const AttachedMediaCard = ({ uuid }: Props) => {
             <CardContent className={'flex-1'}>
                 {isError && !media ? (
                     <CollectionErrorState error={error} onRetry={refetch} />
-                ) : isLoading ? (
+                ) : isLoading || !media ? (
                     <Skeleton className={'h-20 w-full'} />
-                ) : mounted ? (
+                ) : media.length > 0 ? (
                     <div className={'flex flex-col gap-3'}>
-                        <Item variant={'muted'} size={'sm'}>
-                            <ItemMedia variant={'icon'}>
-                                <IconDisc />
-                            </ItemMedia>
-                            <ItemContent className={'overflow-x-hidden'}>
-                                <ItemTitle className={'truncate'}>
-                                    {mounted.name}
-                                </ItemTitle>
-                                <ItemDescription>
-                                    {formatBytes(mounted.size)}
-                                </ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                                <Button
-                                    variant={'outline'}
-                                    loading={isPending}
-                                    onClick={() => eject(mounted.uuid)}
-                                >
-                                    <Trans>Eject</Trans>
-                                </Button>
-                            </ItemActions>
-                        </Item>
+                        {media.map(iso => (
+                            <MountedISO
+                                key={iso.drive}
+                                uuid={uuid}
+                                media={iso}
+                            />
+                        ))}
                         <p className={'text-muted-foreground text-xs'}>
                             <Trans>
-                                Switch the drive on above to boot from it. An
-                                attached image the boot order skips is never
-                                read.
+                                To start from an ISO, move its drive above the
+                                disk, save, and restart the server.
                             </Trans>
                         </p>
                     </div>

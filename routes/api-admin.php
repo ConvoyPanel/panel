@@ -389,6 +389,8 @@ Route::prefix('/servers')->group(function () {
                     Route::get('/hardware/display-console', [Admin\Servers\SettingsController::class, 'getDisplayConsole']);
                     Route::post('/hardware/display-console', [Admin\Servers\SettingsController::class, 'enableDisplayConsole']);
                     Route::get('/hardware/isos', [Admin\Servers\SettingsController::class, 'getMedia']);
+                    Route::get('/hardware/media', [Admin\Servers\SettingsController::class, 'getMountedMedia']);
+                    Route::delete('/hardware/media/{drive}', [Admin\Servers\SettingsController::class, 'ejectMedia']);
                     // The ISO library is panel-wide; see the client route for why this
                     // cannot scope through the server.
                     Route::post('/hardware/isos/{iso}/mount', [Admin\Servers\SettingsController::class, 'mountMedia'])

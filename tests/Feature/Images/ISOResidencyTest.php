@@ -18,11 +18,11 @@ function isoStorageOn(Node $node): Storage
 }
 
 /** PVE's ISO content listing, plus a stub for the download it may start. */
-function fakeISOContent(array $volids, ?callable $onDownload = null): void
+function fakeISOContent(array $volids, ?callable $onDownload = null, int $size = 700 * 1048576): void
 {
     Http::fake([
-        '*/storage/*/content*' => Http::response([
-            'data' => array_map(fn (string $volid) => ['volid' => $volid], $volids),
+        '*/storage/*/content*' => fn ($request) => Http::response([
+            'data' => $request->method() === 'DELETE' ? null : array_map(fn (string $volid) => ['volid' => $volid, 'size' => $size], $volids),
         ]),
         '*/download-url' => function ($request) use ($onDownload) {
             $onDownload && $onDownload($request);
@@ -67,6 +67,37 @@ it('does nothing when the node already has the file', function () {
     expect($service->isResident($node, $iso))->toBeTrue()
         ->and($service->ensureResident($node, $iso))->toBeNull();
 });
+
+it('leaves a file alone that may be somebody else\'s ISO', function () {
+    [, $node] = createServerModel();
+    isoStorageOn($node);
+    fakeISOContent(['local:iso/debian-12.iso'], size: 60 * 1048576);
+
+    expect(app(ISOResidencyService::class)->ensureResident(
+        $node,
+        ISO::factory()->create(['file_name' => 'debian-12.iso', 'size' => 700 * 1048576]),
+    ))->toBeNull();
+});
+
+it('replaces a copy that is too small to be the ISO', function (int $size) {
+    // What a link that has expired leaves on a node: the page that says so, under the ISO's name.
+    [, $node] = createServerModel();
+    isoStorageOn($node);
+    fakeISOContent(['local:iso/debian-12.iso'], size: $size);
+    $iso = ISO::factory()->create(['file_name' => 'debian-12.iso', 'size' => 700 * 1048576]);
+    $service = app(ISOResidencyService::class);
+
+    expect($service->isResident($node, $iso))->toBeFalse()
+        ->and($service->ensureResident($node, $iso))->toBe('UPID:download');
+
+    Http::assertSentInOrder([
+        fn () => true,
+        fn () => true,
+        fn () => true,
+        fn ($request) => $request->method() === 'DELETE' && str_contains(urldecode($request->url()), 'local:iso/debian-12.iso'),
+        fn ($request) => str_contains($request->url(), 'download-url'),
+    ]);
+})->with(['a web page' => 2048, 'a long one' => 300 * 1024]);
 
 it('sends no checksum when the library has no hash', function () {
     // A hash is optional -- an operator may only have a link -- and sending an
