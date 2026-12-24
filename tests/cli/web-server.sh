@@ -61,31 +61,39 @@ echo '<?php echo "the panel ", $_SERVER["REQUEST_URI"];' > "$work/public/index.p
 echo 'x' > "$work/public/build/here-abc.js"
 chmod -R a+rX "$work"
 etc=/etc/frankenphp
-container="$(docker run -d --rm -p 127.0.0.1::8443 \
-    -e SSL_MODE=full -e CADDY_AUTO_HTTPS=off -e APP_DOMAIN=panel.example.com -e CADDY_GLOBAL_OPTIONS="default_sni panel.example.com" \
-    -e CADDY_HTTP_SERVER_ADDRESS=http://panel.example.com -e CADDY_HTTPS_SERVER_ADDRESS=https://panel.example.com \
-    -e CADDY_LOG_FORMAT=convoy -e FRANKENPHP_CONFIG="import /tmp/convoy-threads.caddyfile" -e TRUSTED_PROXY=off \
-    -v "$work/public:/var/www/html/public:ro" \
-    -v "$root/docker/entrypoint.d/4-convoy-tls.sh:/etc/entrypoint.d/4-convoy-tls.sh:ro" \
-    -v "$root/docker/entrypoint.d/42-convoy-web-server.sh:/etc/entrypoint.d/42-convoy-web-server.sh:ro" \
-    -v "$root/docker/caddy/convoy-internal.caddyfile:$etc/caddyfile.d/convoy-internal.caddyfile:ro" \
-    -v "$root/docker/caddy/convoy-anchor-any-host.caddyfile:$etc/caddyfile.d/convoy-anchor-any-host.caddyfile:ro" \
-    -v "$root/docker/caddy/convoy-server.caddyfile:$etc/caddyfile-server.d/convoy-server.caddyfile:ro" \
-    -v "$root/docker/caddy/convoy-global.caddyfile:$etc/caddyfile-global.d/convoy-global.caddyfile:ro" \
-    -v "$root/docker/caddy/convoy-log.caddyfile:$etc/log-format/convoy.caddyfile:ro" \
-    "$image")" || exit 1
-trap 'docker stop -t 1 "$container" >/dev/null 2>&1; rm -rf "${work:?}"' EXIT
-port="$(docker port "$container" 8443 | head -n 1 | sed 's/.*://')"
+# start HTTPS OPTIONS: a web server with automatic HTTPS on or off, in $containers.
+containers=()
+start() {
+    containers+=("$(docker run -d --rm -p 127.0.0.1::8443 \
+        -e SSL_MODE=full -e "CADDY_AUTO_HTTPS=$1" -e APP_DOMAIN=panel.example.com \
+        -e CADDY_GLOBAL_OPTIONS="default_sni panel.example.com
+$2" \
+        -e CADDY_HTTP_SERVER_ADDRESS=http://panel.example.com -e CADDY_HTTPS_SERVER_ADDRESS=https://panel.example.com \
+        -e CADDY_LOG_FORMAT=convoy -e FRANKENPHP_CONFIG="import /tmp/convoy-threads.caddyfile" -e TRUSTED_PROXY=off \
+        -v "$work/public:/var/www/html/public:ro" \
+        -v "$root/docker/entrypoint.d/4-convoy-tls.sh:/etc/entrypoint.d/4-convoy-tls.sh:ro" \
+        -v "$root/docker/entrypoint.d/42-convoy-web-server.sh:/etc/entrypoint.d/42-convoy-web-server.sh:ro" \
+        -v "$root/docker/caddy/convoy-internal.caddyfile:$etc/caddyfile.d/convoy-internal.caddyfile:ro" \
+        -v "$root/docker/caddy/convoy-anchor-any-host.caddyfile:$etc/caddyfile.d/convoy-anchor-any-host.caddyfile:ro" \
+        -v "$root/docker/caddy/convoy-server.caddyfile:$etc/caddyfile-server.d/convoy-server.caddyfile:ro" \
+        -v "$root/docker/caddy/convoy-global.caddyfile:$etc/caddyfile-global.d/convoy-global.caddyfile:ro" \
+        -v "$root/docker/caddy/convoy-log.caddyfile:$etc/log-format/convoy.caddyfile:ro" \
+        "$image")") || exit 1
+    container="${containers[-1]}"
+    port="$(docker port "$container" 8443 | head -n 1 | sed 's/.*://')"
+    for _ in $(seq 30); do
+        [[ "$(get panel.example.com /)" == 200* ]] && break
+        sleep 1
+    done
+}
+trap 'docker stop -t 1 "${containers[@]}" >/dev/null 2>&1; rm -rf "${work:?}"' EXIT
 # get HOST PATH: status, Cache-Control and body.
 get() {
     curl -sk --max-time 10 --connect-to "$1:443:127.0.0.1:$port" -D "$work/headers" "https://$1$2" > "$work/body"
     printf '%s|%s|%s' "$(sed -nE '1s/^HTTP[^ ]* ([0-9]+).*/\1/p' "$work/headers")" \
         "$(tr -d '\r' < "$work/headers" | sed -nE 's/^cache-control: //Ip' | tr '\n' ';')" "$(cat "$work/body")"
 }
-for _ in $(seq 30); do
-    [[ "$(get panel.example.com /)" == 200* ]] && break
-    sleep 1
-done
+start off ""
 expect "a page goes to the panel" "200||the panel /admin/servers" "$(get panel.example.com /admin/servers)"
 expect_part "a script that's there is cached for a year" "max-age=31536000" "$(get panel.example.com /build/here-abc.js)"
 expect "one that isn't is a 404 nothing keeps" "404|no-store;|" "$(get panel.example.com /build/gone-abc.js)"
@@ -102,5 +110,13 @@ expect_part "with a reset link's token left out" '"uri": "/auth/reset-password/[
 expect_not "and every other secret in a link" "SECRET" "$log"
 expect_not "without headers" "User-Agent" "$log"
 expect_not "or the panel's scripts" "/build/here-abc.js" "$log"
+
+# With certificates it gets by itself, here from its own authority. A name it
+# has none for used to fail the handshake.
+start on "local_certs"
+expect "a node on the panel's old domain still reaches it" "200||the panel /api/anchor/config" "$(get old.example.com /api/anchor/config)"
+expect_part "and people are sent to the new one" "308" "$(get old.example.com /servers)"
+expect_part "with the certificate of the new one" "panel.example.com" \
+    "$(openssl s_client -connect "127.0.0.1:$port" -servername old.example.com < /dev/null 2>/dev/null | openssl x509 -noout -ext subjectAltName)"
 
 finish
