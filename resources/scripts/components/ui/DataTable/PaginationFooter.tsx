@@ -1,8 +1,21 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ReactNode } from 'react'
+import { MouseEvent, ReactNode } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { CardFooter } from '@/components/ui/Card'
+
+/**
+ * Back to the top of the list the footer belongs to, when that is above the
+ * window: the next page starts with its first row.
+ */
+const showListTop = (footer: Element) => {
+    const list = footer.closest('[data-slot=card]')
+    const padding = getComputedStyle(document.documentElement).scrollPaddingTop
+
+    if (list && list.getBoundingClientRect().top < (parseFloat(padding) || 0)) {
+        list.scrollIntoView({ block: 'start' })
+    }
+}
 
 interface PaginationFooterProps {
     /** 1-based. */
@@ -46,6 +59,11 @@ const PaginationFooter = ({
     const last = i18n.number(to)
     const count = i18n.number(total)
 
+    const turnTo = (event: MouseEvent, target: number) => {
+        onPageChange(target)
+        showListTop(event.currentTarget as Element)
+    }
+
     return (
         <CardFooter>
             <span>{total > 0 && t`${first} to ${last} of ${count}`}</span>
@@ -53,14 +71,14 @@ const PaginationFooter = ({
                 {children}
                 <Button
                     variant={'outline'}
-                    onClick={() => onPageChange(page - 1)}
+                    onClick={event => turnTo(event, page - 1)}
                     disabled={page <= 1}
                 >
                     <Trans>Previous</Trans>
                 </Button>
                 <Button
                     variant={'outline'}
-                    onClick={() => onPageChange(page + 1)}
+                    onClick={event => turnTo(event, page + 1)}
                     disabled={page >= pages}
                 >
                     <Trans>Next</Trans>

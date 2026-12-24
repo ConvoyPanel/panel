@@ -295,6 +295,14 @@
            reveals the html element's background, which otherwise falls back to
            the browser default (black) and flashes behind sheets/dialogs. */
         @apply bg-background h-full w-full;
+
+        /* What scrolls into view stops 8px short of the window's edge, or of
+           the top bar, which is pinned below sm. */
+        scroll-padding-top: calc(--spacing(14) + 8px);
+
+        @media (width >= 40rem) {
+            scroll-padding-top: 8px;
+        }
     }
 
     /*
