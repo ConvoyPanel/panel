@@ -2,7 +2,7 @@ import { Trans } from '@lingui/react/macro'
 import { Fragment } from 'react'
 
 /** A long address, which may only break after a colon. */
-const Breakable = ({ children }: { children: string }) =>
+export const Breakable = ({ children }: { children: string }) =>
     children.split(/(?<=:)/).map((part, index) => (
         <Fragment key={index}>
             {index > 0 && <wbr />}

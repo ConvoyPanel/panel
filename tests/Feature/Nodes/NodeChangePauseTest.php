@@ -174,6 +174,7 @@ it('allows only routes that exist, and nothing else that changes something', fun
 
     expect($open)->toEqualCanonicalizing([
         'DELETE servers/migrations',
+        'DELETE servers/*/address-change',
         'POST servers/import/guests/*/*',
         'PATCH servers/*',
         'POST servers/*/confirm-guest',
