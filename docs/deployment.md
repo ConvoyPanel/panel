@@ -556,9 +556,10 @@ discovery keep working, and so does the guests' internet access.
 
 - **DNS.** A guest that has the node as its nameserver can't look up names behind the
   block. Convoy lists these servers and can give them the nameservers of their pool,
-  the node or Settings first. A server takes them over when it's next restarted in
-  Convoy, and the block waits for that. On a node with Tailscale, lookups that guests
-  send to 100.100.100.100 go to a public nameserver instead.
+  the node or Settings first. A server uses them once it has restarted, and the block
+  starts within 15 minutes of the last restart. Convoy only notices a restart
+  from inside a server if that has the QEMU guest agent. On a node with Tailscale, lookups
+  that guests send to 100.100.100.100 go to a public nameserver instead.
 - **A bridge the node is managed through.** Anchor keeps the address the panel connects
   from open, and refuses to block the bridge that has the node's default route. Enter
   any other address you manage the node from in the dialog.

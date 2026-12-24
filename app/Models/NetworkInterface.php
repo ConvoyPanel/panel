@@ -25,7 +25,7 @@ use Illuminate\Support\Collection;
  * @property bool $is_isolated On a NAT network Convoy made: its servers can't reach each other on it.
  * @property bool $is_node_blocked The node's Anchor keeps the servers on it off the node's own ports and its tailnet.
  * @property bool $is_node_block_waiting It will, once no server on it uses the node for DNS.
- * @property array<int, int>|null $node_block_waits Those servers: id => when it was last seen to, as a Unix time.
+ * @property array<int, int>|null $node_block_waits Those servers: id => when it was last seen to, as a Unix time. 0 for one that couldn't be read.
  * @property list<string>|null $node_access_allowed Addresses that keep Anchor's port and Proxmox's while it is blocked.
  * @property list<string>|null $node_interfaces The interfaces its servers reach the node through: itself, or one of the node's on a VLAN. Null until the node was read.
  * @property ?int $port_forward_start

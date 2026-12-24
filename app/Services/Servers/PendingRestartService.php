@@ -94,6 +94,16 @@ class PendingRestartService
                 ->map(fn (PendingChange $change) => $this->entry($change))));
     }
 
+    /**
+     * What the running guest still has of it, and since when it waits. Null when it doesn't.
+     *
+     * @return Entry|null
+     */
+    public function find(Server $server, PendingChange $change): ?array
+    {
+        return collect($server->pending_changes)->firstWhere('change', $change->value);
+    }
+
     /** The guest has it already, such as a password set through its agent. */
     public function applied(Server $server, PendingChange $change): void
     {

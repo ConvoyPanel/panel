@@ -23,8 +23,10 @@ use Illuminate\Support\Str;
 
 /**
  * A node with Tailscale, a bridge vmbr1 the admin made and two servers on it. `$this->world` is
- * what Proxmox answers with, and Anchor's check-in works like its heartbeat: the setting is taken
- * up first and reported the next time.
+ * what Proxmox answers with: when each VM started and each guest itself, and per VMID the
+ * nameservers its cloud-init drive was made with (`value`) and those that changed since
+ * (`pending`). Anchor's check-in works like its heartbeat: the setting is taken up first and
+ * reported the next time.
  */
 beforeEach(function () {
     $this->node = Node::factory()->withAgent()->create([
@@ -36,6 +38,7 @@ beforeEach(function () {
         ->all();
 
     $this->world = (object) [
+        'start' => now()->subDay()->getTimestamp(),
         'interfaces' => [
             ['iface' => 'vmbr0', 'type' => 'bridge', 'cidr' => '203.0.113.5/24', 'address' => '203.0.113.5', 'gateway' => '203.0.113.1'],
             ['iface' => 'vmbr1', 'type' => 'bridge', 'cidr' => '10.21.0.1/24', 'address' => '10.21.0.1', 'cidr6' => 'fd00:21::1/64'],
@@ -43,7 +46,9 @@ beforeEach(function () {
         ],
         'dns' => ['100.100.100.100'],
         'nameservers' => [],
-        'uptime' => [],
+        'startedAt' => [],
+        'guestStartedAt' => [],
+        'unreadable' => [],
         'taken' => null,
         'refused' => [],
         'checkIns' => 0,
@@ -54,6 +59,7 @@ beforeEach(function () {
         $world = $this->world;
         $url = strtok($request->url(), '?');
         $vmid = preg_match('#/qemu/(\d+)/#', $url, $matches) ? (int) $matches[1] : null;
+        $uptime = fn (int $vmid) => now()->getTimestamp() - ($world->startedAt[$vmid] ?? $world->start);
 
         return match (true) {
             str_ends_with($url, '/network') => Http::response(['data' => $world->interfaces]),
@@ -66,19 +72,33 @@ beforeEach(function () {
                     'vmid' => $server->vmid,
                     'node' => $this->node->name,
                     'status' => 'running',
-                    'uptime' => $world->uptime[$server->id] ?? 86400,
+                    'uptime' => $uptime($server->vmid),
                 ])]),
-            str_ends_with($url, '/cloudinit') => Http::response(['data' => array_filter([
-                ['key' => 'ciuser', 'value' => 'root'],
-                isset($world->nameservers[$vmid]) ? ['key' => 'nameserver', ...$world->nameservers[$vmid]] : null,
-            ])]),
-            str_ends_with($url, '/config') && $request->method() === 'GET' => Http::response(serverConfigFixture()),
+            str_ends_with($url, '/status/current') => Http::response(['data' => serverStateFixture(['uptime' => $uptime($vmid)])]),
+            str_ends_with($url, '/agent/file-read') => isset($world->guestStartedAt[$vmid])
+                ? Http::response(['data' => ['content' => (now()->getTimestamp() - $world->guestStartedAt[$vmid]).'.05 1.00']])
+                : Http::response(['data' => null, 'message' => 'QEMU guest agent is not running'], 500),
+            str_ends_with($url, '/cloudinit') && $request->method() === 'PUT' => (function () use ($world, $vmid) {
+                $new = $world->nameservers[$vmid]['pending'] ?? null;
+
+                if ($new !== null) {
+                    $world->nameservers[$vmid] = ['value' => $new];
+                }
+
+                return Http::response(['data' => null]);
+            })(),
+            str_ends_with($url, '/cloudinit') => in_array($vmid, $world->unreadable, true)
+                ? Http::response(['data' => null], 500)
+                : Http::response(['data' => array_filter([
+                    ['key' => 'ciuser', 'value' => 'root'],
+                    isset($world->nameservers[$vmid]) ? ['key' => 'nameserver', ...$world->nameservers[$vmid]] : null,
+                ])]),
+            str_ends_with($url, '/config') && $request->method() === 'GET' => Http::response(serverConfigFixture([
+                'nameserver' => $world->nameservers[$vmid]['pending'] ?? $world->nameservers[$vmid]['value'] ?? '',
+            ])),
             str_ends_with($url, '/config') && $request->method() === 'PUT' => (function () use ($request, $world, $vmid) {
                 if (isset($request['nameserver'])) {
-                    $world->nameservers[$vmid] = [
-                        ...array_intersect_key($world->nameservers[$vmid] ?? [], ['value' => true]),
-                        'pending' => $request['nameserver'],
-                    ];
+                    $world->nameservers[$vmid]['pending'] = $request['nameserver'];
                 }
 
                 return Http::response(['data' => null]);
@@ -266,11 +286,14 @@ describe('servers that use the node for DNS', function () {
 
     it('gives them others, and blocks once each has started with them', function () {
         $this->world->nameservers = [$this->web->vmid => ['value' => '10.21.0.1']];
+        // A minute before, so still with the node.
+        $this->world->startedAt[$this->web->vmid] = now()->subMinute()->getTimestamp();
 
         $this->putJson("{$this->url}/{$this->bridge->id}/node-access", ['is_blocked' => true, 'replace_nameservers' => true])->assertOk();
         runNodeAccessJob();
 
-        expect($this->world->nameservers[$this->web->vmid])->toBe(['value' => '10.21.0.1', 'pending' => '1.1.1.1 9.9.9.9 2606:4700:4700::1111'])
+        // The cloud-init drive is made again at once, and Proxmox forgets what the guest runs with.
+        expect($this->world->nameservers[$this->web->vmid])->toBe(['value' => '1.1.1.1 9.9.9.9 2606:4700:4700::1111'])
             ->and($this->world->nameservers)->not->toHaveKey($this->mail->vmid)
             // Nothing is blocked yet, only the bridge's NAT rule fixed.
             ->and($this->world->taken['networks'])->toBe([]);
@@ -278,21 +301,56 @@ describe('servers that use the node for DNS', function () {
             ->assertJsonPath('data.0.node_access.state', 'waiting')
             ->assertJsonPath('data.0.node_access.waiting_servers_count', 1);
         $this->getJson("{$this->url}/{$this->bridge->id}/node-access/dns-clients")
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.nameservers', ['10.21.0.1'])
             ->assertJsonPath('data.0.is_restart_pending', true);
 
-        // A new cloud-init drive, as a password change makes one, isn't a restart.
-        $this->travel(20)->minutes();
-        $this->world->nameservers[$this->web->vmid] = ['value' => '1.1.1.1'];
+        $this->travel(15)->minutes();
         checkNodeAccess($this->node);
         expect($this->bridge->refresh()->is_node_block_waiting)->toBeTrue();
 
-        $this->travel(20)->minutes();
-        $this->world->uptime[$this->web->id] = 60;
+        $this->travel(15)->minutes();
+        $this->world->startedAt[$this->web->vmid] = now()->subMinute()->getTimestamp();
         checkNodeAccess($this->node);
 
         expect($this->bridge->refresh()->is_node_blocked)->toBeTrue()
             ->and($this->bridge->is_node_block_waiting)->toBeFalse();
         $this->getJson($this->url)->assertJsonPath('data.0.node_access.state', 'blocked');
+    });
+
+    it('waits as well for a server whose list of pending changes is missing', function () {
+        $this->world->nameservers = [$this->web->vmid => ['value' => '10.21.0.1']];
+
+        $this->putJson("{$this->url}/{$this->bridge->id}/node-access", ['is_blocked' => true, 'replace_nameservers' => true])->assertOk();
+        runNodeAccessJob();
+        $this->web->refresh()->update(['pending_changes' => null]);
+
+        // Asking for it again doesn't forget whom it waits for.
+        $this->putJson("{$this->url}/{$this->bridge->id}/node-access", ['is_blocked' => true, 'replace_nameservers' => true])->assertOk();
+        runNodeAccessJob();
+        expect($this->bridge->refresh()->is_node_block_waiting)->toBeTrue();
+
+        // From inside, which only the guest can tell.
+        $this->travel(10)->minutes();
+        $this->world->guestStartedAt[$this->web->vmid] = now()->subMinute()->getTimestamp();
+        checkNodeAccess($this->node);
+        expect($this->bridge->refresh()->is_node_blocked)->toBeTrue();
+    });
+
+    it('doesn\'t ask for another restart when a server can\'t be read for a while', function () {
+        $this->world->nameservers = [$this->web->vmid => ['value' => '10.21.0.1']];
+        $this->putJson("{$this->url}/{$this->bridge->id}/node-access", ['is_blocked' => true, 'replace_nameservers' => true])->assertOk();
+        runNodeAccessJob();
+
+        $this->travel(10)->minutes();
+        $this->world->startedAt[$this->web->vmid] = now()->subMinute()->getTimestamp();
+        $this->world->unreadable = [$this->web->vmid, $this->mail->vmid];
+        checkNodeAccess($this->node);
+        $this->getJson($this->url)->assertJsonPath('data.0.node_access.waiting_servers_count', 2);
+
+        $this->world->unreadable = [];
+        checkNodeAccess($this->node);
+        expect($this->bridge->refresh()->is_node_blocked)->toBeTrue();
     });
 
     it('gives a new server on a blocked bridge nameservers it can reach', function () {
@@ -341,13 +399,55 @@ describe('the networks Convoy made', function () {
         expect($this->bridge->refresh()->is_node_blocked)->toBeTrue();
     });
 
-    it('waits for an Anchor that can block', function () {
+    it('waits for the restart of a server that got other nameservers before it was looked at', function () {
+        $this->world->nameservers = [$this->web->vmid => ['value' => '10.50.0.1']];
+
+        app(CloudinitService::class)->setNameservers($this->web->refresh(), ['9.9.9.9']);
+        checkNodeAccess($this->node);
+
+        expect($this->world->nameservers[$this->web->vmid])->toBe(['value' => '9.9.9.9'])
+            ->and($this->bridge->refresh()->is_node_block_waiting)->toBeTrue();
+
+        $this->travel(10)->minutes();
+        $this->world->startedAt[$this->web->vmid] = now()->subMinute()->getTimestamp();
+        checkNodeAccess($this->node);
+
+        expect($this->bridge->refresh()->is_node_blocked)->toBeTrue();
+    });
+
+    it('counts from the change, not from when it last looked', function () {
+        $this->world->nameservers = [$this->web->vmid => ['value' => '10.50.0.1']];
+        checkNodeAccess($this->node);
+
+        // A restart with the node's, and only then others.
+        $this->travel(5)->minutes();
+        $this->world->startedAt[$this->web->vmid] = now()->getTimestamp();
+        $this->travel(5)->minutes();
+        app(CloudinitService::class)->setNameservers($this->web->refresh(), ['9.9.9.9']);
+        $this->travel(5)->minutes();
+        checkNodeAccess($this->node);
+
+        expect($this->bridge->refresh()->is_node_block_waiting)->toBeTrue();
+    });
+
+    it('waits for an Anchor that can block, and knows by then what the servers run with', function () {
+        $capabilities = $this->node->agent_capabilities;
         $this->node->update(['agent_capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY]]);
+        // Changed before the upgrade, which left the cloud-init drive as it was.
+        $this->world->nameservers = [$this->web->vmid => ['value' => '10.50.0.1', 'pending' => '9.9.9.9']];
 
         checkNodeAccess($this->node);
 
         expect($this->bridge->refresh()->is_node_block_waiting)->toBeTrue();
         $this->getJson($this->url)->assertJsonPath('data.0.node_access.state', NodeAccess::OPEN->value);
+
+        // As a new password does.
+        $this->travel(5)->minutes();
+        $this->world->nameservers[$this->web->vmid] = ['value' => '9.9.9.9'];
+        $this->node->refresh()->update(['agent_capabilities' => $capabilities]);
+        checkNodeAccess($this->node);
+
+        expect($this->bridge->refresh()->is_node_block_waiting)->toBeTrue();
     });
 });
 

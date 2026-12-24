@@ -12,7 +12,7 @@ class NodeDnsClientData extends Data
         public string $uuid,
         public string $name,
         /**
-         * The nameservers it has now that it would lose. Empty when its settings couldn't be read.
+         * The nameservers it has now that it would lose. Empty when that can't be told.
          *
          * @var list<string>
          */
