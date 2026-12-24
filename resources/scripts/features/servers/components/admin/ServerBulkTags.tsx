@@ -31,12 +31,17 @@ import { toast } from '@/components/ui/Toast'
 /** `value` for the row that adds what was typed. A tag can't have a space. */
 const ADD = 'add tag'
 
+interface Props {
+    servers: Server[]
+    onDone?: () => void
+}
+
 /**
  * Tags on every selected server at once, in the server list's selection bar.
  * A tag only some of them have shows a dash and how many, and stays as it is
  * unless it's clicked.
  */
-const ServerBulkTags = ({ servers }: { servers: Server[] }) => {
+const ServerBulkTags = ({ servers, onDone }: Props) => {
     const { t } = useLingui()
     const { data: used } = useServerTags()
     const { mutateAsync: update, isPending } = useUpdateServerTags()
@@ -98,6 +103,7 @@ const ServerBulkTags = ({ servers }: { servers: Server[] }) => {
                           }),
                 type: 'success',
             })
+            onDone?.()
         } catch (e) {
             toast.add({
                 title:
@@ -132,6 +138,22 @@ const ServerBulkTags = ({ servers }: { servers: Server[] }) => {
                     />
                     <CommandList className='max-h-60'>
                         <CommandEmpty>{problem ?? t`No tags`}</CommandEmpty>
+                        {/* First, so Enter adds what was typed and not a
+                            longer tag that contains it. */}
+                        {canAdd && (
+                            <CommandItem
+                                value={ADD}
+                                onSelect={() => toggle(draft)}
+                            >
+                                <IconPlus
+                                    className='text-muted-foreground'
+                                    stroke={2}
+                                />
+                                <span className='truncate'>
+                                    {t`Add ${draft}`}
+                                </span>
+                            </CommandItem>
+                        )}
                         {shown.map(tag => {
                             const count = countAfter(tag)
                             const state =
@@ -160,41 +182,28 @@ const ServerBulkTags = ({ servers }: { servers: Server[] }) => {
                                 </CommandItem>
                             )
                         })}
-                        {canAdd && (
-                            <CommandItem
-                                value={ADD}
-                                onSelect={() => toggle(draft)}
-                            >
-                                <IconPlus
-                                    className='text-muted-foreground'
-                                    stroke={2}
-                                />
-                                <span className='truncate'>
-                                    {t`Add ${draft}`}
-                                </span>
-                            </CommandItem>
-                        )}
                     </CommandList>
-                    <PopoverFooter className='justify-end pl-1.5'>
-                        <Button
-                            type='button'
-                            variant='ghost'
-                            size='sm'
-                            onClick={() => setOpen(false)}
-                        >
-                            <Trans>Cancel</Trans>
-                        </Button>
-                        <Button
-                            type='button'
-                            size='sm'
-                            loading={isPending}
-                            disabled={add.length + remove.length === 0}
-                            onClick={save}
-                        >
-                            <Trans>Save tags</Trans>
-                        </Button>
-                    </PopoverFooter>
                 </Command>
+                {/* Outside the command, which takes Enter for its own rows. */}
+                <PopoverFooter className='justify-end pl-1.5'>
+                    <Button
+                        type='button'
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => setOpen(false)}
+                    >
+                        <Trans>Cancel</Trans>
+                    </Button>
+                    <Button
+                        type='button'
+                        size='sm'
+                        loading={isPending}
+                        disabled={add.length + remove.length === 0}
+                        onClick={save}
+                    >
+                        <Trans>Save tags</Trans>
+                    </Button>
+                </PopoverFooter>
             </PopoverContent>
         </Popover>
     )

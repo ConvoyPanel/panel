@@ -41,6 +41,11 @@ const AppliesTo = ({ policy }: Props) => {
                                 ? policy.serverTags
                                 : policy.nodeTags
                         }
+                        to={
+                            kind === 'servers'
+                                ? '/admin/servers'
+                                : '/admin/nodes'
+                        }
                     />
                 </>
             )}

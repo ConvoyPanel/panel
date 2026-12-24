@@ -1,8 +1,10 @@
 import {
+    getServer,
     refreshServerTags,
     serverGeneralSchema,
     serverQueries,
     updateServerGeneral,
+    updateServerTags,
 } from '@/features/servers/admin/api.ts'
 import UserPicker from '@/features/servers/components/admin/Create/pickers/UserPicker.tsx'
 import ServerTagsField from '@/features/servers/components/admin/detail/ServerTagsField.tsx'
@@ -12,11 +14,12 @@ import { Server } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
 import { keepEdits, pickDirty } from '@/utils/forms.ts'
 import { handleFormErrors } from '@/utils/http.ts'
+import { applyListChange, listChange } from '@/utils/list.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -63,8 +66,18 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
     })
     const { isDirty, dirtyFields } = form.formState
 
+    // The tags the edit started from: they're saved as a change to the list, so
+    // a tag put on elsewhere in the meantime stays.
+    const tagsBefore = useRef(server.tags)
+
     useEffect(() => {
+        const change = listChange(tagsBefore.current, form.getValues('tags'))
+
+        tagsBefore.current = server.tags
         form.reset(valuesOf(server), keepEdits)
+        form.setValue('tags', applyListChange(server.tags, change), {
+            shouldDirty: true,
+        })
     }, [form, server])
 
     const ownerId = String(server.userId)
@@ -75,8 +88,20 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
     )
 
     const { mutateAsync: save } = useMutation({
-        mutationFn: (data: GeneralInput) =>
-            updateServerGeneral(server.id, pickDirty(data, dirtyFields)),
+        mutationFn: async (data: GeneralInput) => {
+            const { tags, ...general } = pickDirty(data, dirtyFields)
+
+            if (tags) {
+                await updateServerTags({
+                    servers: [server.uuid],
+                    ...listChange(tagsBefore.current, tags),
+                })
+            }
+
+            return Object.keys(general).length > 0
+                ? updateServerGeneral(server.id, general)
+                : getServer(server.id)
+        },
     })
 
     const submit = async (data: GeneralInput) => {

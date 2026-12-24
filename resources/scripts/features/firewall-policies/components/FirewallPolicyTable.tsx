@@ -117,9 +117,21 @@ const Servers = ({ policy }: { policy: FirewallPolicy }) => {
         .filter(Boolean)
         .join(' · ')
 
+    const count = Math.max(0, policy.serverCount - skipped)
+
     return (
         <span className='whitespace-nowrap tabular-nums'>
-            {Math.max(0, policy.serverCount - skipped)}
+            {policy.serverTags.length > 0 ? (
+                <Link
+                    to='/admin/servers'
+                    search={{ tags: policy.serverTags.join(',') }}
+                    className='underline-offset-4 hover:underline'
+                >
+                    {count}
+                </Link>
+            ) : (
+                count
+            )}
             {detail && <span className='text-faint'> · {detail}</span>}
         </span>
     )
