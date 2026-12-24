@@ -27,7 +27,7 @@ class FiltersAddressState extends FiltersOneOf
                 'system' => $query
                     ->where('state', AddressState::Reserved)
                     ->where('state_reason', AddressStateReason::System),
-                'reserved' => $query
+                default => $query
                     ->where('state', AddressState::Reserved)
                     ->where(fn (Builder $reason) => $reason
                         ->whereNull('state_reason')

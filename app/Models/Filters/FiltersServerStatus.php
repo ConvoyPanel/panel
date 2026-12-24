@@ -20,8 +20,8 @@ class FiltersServerStatus extends FiltersOneOf
                 'ready' => $query->where('lifecycle', ServerLifecycle::READY)->whereNull('suspended_at'),
                 'waiting' => $query->where('lifecycle', ServerLifecycle::DEFERRED_OS_SELECTION),
                 'restoring' => $query->where('lifecycle', ServerLifecycle::RESTORING_BACKUP),
-                'installing', 'deleting' => $query->where('lifecycle', $status),
                 'migrating' => $query->where('lifecycle', $status)->orWhereHas('queuedMigration'),
+                default => $query->where('lifecycle', $status),
             },
         );
     }

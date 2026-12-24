@@ -119,7 +119,7 @@ class WebhookServiceProvider extends ServiceProvider
 
         $server = $deployment->server;
         // The last one. A move goes on after it couldn't delete the old VM, and can still fail.
-        $failedStep = $isDone ? null : $deployment->steps()->where('status', DeploymentStatus::FAILED)->get()->last();
+        $failedStep = $isDone ? null : $deployment->steps()->where('status', DeploymentStatus::FAILED)->reorder('sequence', 'desc')->orderByDesc('id')->first();
 
         $details = ['deployment' => [
             'id' => $deployment->id,

@@ -80,15 +80,21 @@ class QueryBuilder extends SpatieQueryBuilder
             ])->all());
         }
 
-        $problems = $this->allowedFilters
-            ->filter(fn (AllowedFilter $filter) => $this->isFilterRequested($filter) && $filter->getFilterClass() instanceof ChecksValue)
-            ->mapWithKeys(fn (AllowedFilter $filter) => [
-                "filter.{$filter->getName()}" => $filter->getFilterClass()->problemWith($this->request->filters()->get($filter->getName())),
-            ])
-            ->filter();
+        $problems = [];
 
-        if ($problems->isNotEmpty()) {
-            throw ValidationException::withMessages($problems->all());
+        foreach ($this->allowedFilters as $filter) {
+            $class = $filter->getFilterClass();
+            $problem = $class instanceof ChecksValue && $this->isFilterRequested($filter)
+                ? $class->problemWith($this->request->filters()->get($filter->getName()))
+                : null;
+
+            if ($problem !== null) {
+                $problems["filter.{$filter->getName()}"] = $problem;
+            }
+        }
+
+        if ($problems !== []) {
+            throw ValidationException::withMessages($problems);
         }
     }
 

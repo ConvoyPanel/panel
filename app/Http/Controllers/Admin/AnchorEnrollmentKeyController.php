@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
 use App\Support\Api\QueryBuilder;
 use App\Support\PerPage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 
@@ -37,9 +38,10 @@ class AnchorEnrollmentKeyController
                 AllowedFilter::custom('mode', FiltersExactTyped::enum(AnchorMode::class)),
                 // Status is derived from three columns and the clock, so it
                 // cannot be an exact filter on one of them.
-                AllowedFilter::custom('usable', new FiltersFlag(fn ($query, bool $isUsable) => $isUsable
-                    ? $query->usable()
-                    : $query->whereNot(fn ($query) => $query->usable()))),
+                AllowedFilter::custom('usable', new FiltersFlag(function (Builder $query, bool $isUsable) {
+                    /** @var Builder<AnchorEnrollmentKey> $query */
+                    return $isUsable ? $query->usable() : $query->whereNot(fn (Builder $query) => $query->usable());
+                })),
             ])
             ->paginate(PerPage::from($request))
             ->appends($request->query());

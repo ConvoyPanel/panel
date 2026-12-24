@@ -3,7 +3,9 @@
 namespace App\Models\Filters;
 
 use App\Models\AuditLog;
+use App\Support\Database\ColumnValue;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Spatie\QueryBuilder\Filters\Filter;
 
 /**
@@ -13,22 +15,17 @@ use Spatie\QueryBuilder\Filters\Filter;
  */
 class FiltersAuditActor implements ChecksValue, Filter
 {
-    private readonly FiltersExactTyped $isId;
-
-    public function __construct()
-    {
-        $this->isId = FiltersExactTyped::bigint();
-    }
-
     public function problemWith(mixed $value): ?string
     {
-        return $this->isId->problemWith($value);
+        return FiltersExactTyped::bigint()->problemWith($value);
     }
 
     public function __invoke(Builder $query, mixed $value, string $property): void
     {
+        $ids = array_map(ColumnValue::bigint(...), Arr::flatten([$value]));
+
         $query->where(fn (Builder $either) => $either
-            ->where(fn (Builder $actor) => ($this->isId)($actor, $value, 'actor_id'))
-            ->orWhere(fn (Builder $actedAs) => ($this->isId)($actedAs, $value, 'acted_as_id')));
+            ->whereIn('actor_id', $ids)
+            ->orWhereIn('acted_as_id', $ids));
     }
 }
