@@ -36,7 +36,7 @@ class InstalledPackagesData extends Data
      * Every kernel is a package named after its release, such as
      * `proxmox-kernel-7.0.14-36-pve-signed`, and a host boots the newest.
      *
-     * @param  Collection<int, array<string, mixed>>  $packages
+     * @param  Collection<int, covariant array<string, mixed>>  $packages
      */
     private static function newestKernel(Collection $packages): ?string
     {

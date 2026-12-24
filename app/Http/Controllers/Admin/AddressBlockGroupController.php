@@ -243,7 +243,9 @@ class AddressBlockGroupController
             ->paginate(PerPage::from($request))
             ->appends($request->query());
 
-        NetworkInterface::loadVlanUsage($interfaces->getCollection());
+        /** @var list<NetworkInterface> $rows */
+        $rows = $interfaces->items();
+        NetworkInterface::loadVlanUsage($rows);
 
         return PaginationMeta::paginate($interfaces, NetworkInterfaceData::class);
     }

@@ -44,7 +44,7 @@ class NodeAddressMemory
         return fn (callable $handler) => function (RequestInterface $request, array $options) use ($handler, $node): PromiseInterface {
             $host = trim($request->getUri()->getHost(), '[]');
 
-            if ($node->id === null || ($options['verify'] ?? true) === false || filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            if (! $node->exists || ($options['verify'] ?? true) === false || filter_var($host, FILTER_VALIDATE_IP) !== false) {
                 return $handler($request, $options);
             }
 

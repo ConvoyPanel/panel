@@ -42,7 +42,7 @@ class NodeCertificateTrust
             return self::PUBLIC;
         }
 
-        $remembered = rescue(fn () => $node->id === null ? null : Cache::get($this->key($node)), report: false);
+        $remembered = rescue(fn () => $node->exists ? Cache::get($this->key($node)) : null, report: false);
 
         return in_array($remembered, [self::CLUSTER, self::PUBLIC], true)
             ? $remembered
@@ -74,7 +74,7 @@ class NodeCertificateTrust
                     // Nothing of the request was sent yet.
                     return $this->send($handler, $request, self::withTrust($options, $node, $second))->then(
                         function (mixed $response) use ($node, $second) {
-                            if ($node->id !== null) {
+                            if ($node->exists) {
                                 rescue(fn () => Cache::put($this->key($node), $second, self::TTL_SECONDS), report: false);
                             }
 

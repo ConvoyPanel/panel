@@ -134,7 +134,7 @@ class AnchorEnrollmentKey extends Model
      * Keys that ended without letting anything in. One that did is the record
      * of which nodes and relays it admitted, and stays.
      *
-     * @return Builder<AnchorEnrollmentKey>
+     * @return Builder<static>
      */
     public function prunable(): Builder
     {
