@@ -319,6 +319,12 @@ test.describe('as a customer', () => {
             await page.goto(path)
             await expect(button('Shut down')).toBeEnabled()
             await expect(button('Restart')).toBeDisabled()
+            await expect(
+                page.getByText(
+                    "This server can't be restarted right now. Contact your provider."
+                )
+            ).toBeVisible()
+            await expect(line).toHaveCount(0)
 
             powerState = 'stopped'
             isPending = false

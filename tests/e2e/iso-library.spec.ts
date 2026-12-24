@@ -21,7 +21,11 @@ const WAITING = 'Waiting for the server to start'
  * A running server and one ISO. Mounting it answers `answer`; where it is after
  * that is up to the test.
  */
-const openLibrary = async (page: Page, answer: MountState) => {
+const openLibrary = async (
+    page: Page,
+    answer: MountState,
+    size = 700 * 1024 ** 2
+) => {
     const world = {
         mount: null as MountState | null,
         isRestartPending: false,
@@ -44,7 +48,7 @@ const openLibrary = async (page: Page, answer: MountState) => {
                         {
                             uuid: 'debian',
                             name: 'Debian 13 netinst',
-                            size: 700 * 1024 ** 2,
+                            size,
                             is_admin_only: false,
                             mounted:
                                 world.mount === 'mounted' ||
@@ -147,6 +151,13 @@ test('an ISO is only mounted while the server must stay off', async ({
     await expect(page.getByText('ISO mounted')).toBeVisible()
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect(world.sentRestart).toBe(false)
+})
+
+test('an ISO whose size nobody knows has none', async ({ page }) => {
+    await openLibrary(page, 'mounted', 0)
+
+    await expect(page.getByRole('cell', { name: 'Unknown' })).toBeVisible()
+    await expect(page.getByText('0 B')).toHaveCount(0)
 })
 
 test('the ISO library shows a restart that somebody else waits for', async ({
