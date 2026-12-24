@@ -45,7 +45,9 @@ const MissedStartRow = ({
     onStart,
 }: Props) => {
     const name = isolate(server.name)
-    const detail = failure ?? missedStartReason(server)
+    const isRunning = state?.powerState === 'running'
+    // Why it was off is over once it runs.
+    const detail = isRunning ? null : (failure ?? missedStartReason(server))
 
     return (
         <li className={'flex min-w-0 items-center gap-3 py-2.5 pr-2.5 pl-3'}>
@@ -58,12 +60,13 @@ const MissedStartRow = ({
                     className={
                         'text-hint text-muted-foreground line-clamp-2 wrap-anywhere'
                     }
-                    title={detail}
+                    title={detail ?? undefined}
                 >
-                    <bdi>{server.ownerName}</bdi> · {detail}
+                    <bdi>{server.ownerName}</bdi>
+                    {detail !== null && ` · ${detail}`}
                 </span>
             </span>
-            {state?.powerState === 'running' ? (
+            {isRunning ? (
                 <span
                     className={
                         'text-muted-foreground flex h-7 shrink-0 items-center gap-1.5 pr-1'
