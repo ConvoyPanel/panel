@@ -25,29 +25,29 @@ it('shows a node\'s key and connection, and the pin command when it has no key',
     $unpinned = keyedNode(['agent_panel_key' => null]);
 
     $this->actingAs(admin())->getJson("/api/admin/nodes/{$pinned->id}")
-        ->assertJsonPath('data.agentPanelKeyStatus', 'pinned')
-        ->assertJsonPath('data.agentPanelTlsMode', 'pinned')
-        ->assertJsonPath('data.agentPanelKeyCommand', null);
+        ->assertJsonPath('data.agent_panel_key_status', 'pinned')
+        ->assertJsonPath('data.agent_panel_tls_mode', 'pinned')
+        ->assertJsonPath('data.agent_panel_key_command', null);
 
     $this->actingAs(admin())->getJson("/api/admin/nodes/{$unpinned->id}")
-        ->assertJsonPath('data.agentPanelKeyStatus', 'none')
-        ->assertJsonPath('data.agentPanelKeyCommand', "anchor pin-panel-key {$identity->fingerprint()}");
+        ->assertJsonPath('data.agent_panel_key_status', 'none')
+        ->assertJsonPath('data.agent_panel_key_command', "anchor pin-panel-key {$identity->fingerprint()}");
 });
 
 it('gives the pin command to a node on a key the panel no longer holds', function () {
     $node = keyedNode(['agent_panel_key' => '0123456789abcdef']);
 
     $this->actingAs(admin())->getJson("/api/admin/nodes/{$node->id}")
-        ->assertJsonPath('data.agentPanelKeyStatus', 'retired')
-        ->assertJsonPath('data.agentPanelKeyCommand', app(PanelIdentity::class)->pinCommand());
+        ->assertJsonPath('data.agent_panel_key_status', 'retired')
+        ->assertJsonPath('data.agent_panel_key_command', app(PanelIdentity::class)->pinCommand());
 });
 
 it('says nothing about the key of a node that has not enrolled', function () {
     $node = Node::factory()->withoutAgent()->create();
 
     $this->actingAs(admin())->getJson("/api/admin/nodes/{$node->id}")
-        ->assertJsonPath('data.agentPanelKeyStatus', null)
-        ->assertJsonPath('data.agentPanelKeyCommand', null);
+        ->assertJsonPath('data.agent_panel_key_status', null)
+        ->assertJsonPath('data.agent_panel_key_command', null);
 });
 
 it('shows a relay\'s, with the bundled relay\'s command run through convoy', function () {
@@ -57,10 +57,10 @@ it('shows a relay\'s, with the bundled relay\'s command run through convoy', fun
 
     $relays = collect($this->actingAs(admin())->getJson('/api/admin/relays')->assertOk()->json('data'))->keyBy('id');
 
-    expect($relays[$relay->id]['panelTlsMode'])->toBe('off')
-        ->and($relays[$relay->id]['panelKeyStatus'])->toBe('none')
-        ->and($relays[$relay->id]['panelKeyCommand'])->toBe($command)
-        ->and($relays[$bundled->id]['panelKeyCommand'])->toBe("convoy shell relay {$command}");
+    expect($relays[$relay->id]['panel_tls_mode'])->toBe('off')
+        ->and($relays[$relay->id]['panel_key_status'])->toBe('none')
+        ->and($relays[$relay->id]['panel_key_command'])->toBe($command)
+        ->and($relays[$bundled->id]['panel_key_command'])->toBe("convoy shell relay {$command}");
 });
 
 it('puts every node\'s and relay\'s connection in the overview', function () {
@@ -71,13 +71,13 @@ it('puts every node\'s and relay\'s connection in the overview', function () {
     $response = $this->actingAs(admin())->getJson('/api/admin/overview')->assertOk();
 
     expect(collect($response->json('data.nodes'))->firstWhere('id', $node->id))
-        ->toMatchArray(['panelTlsMode' => 'pinned', 'panelKeyStatus' => 'pinned'])
+        ->toMatchArray(['panel_tls_mode' => 'pinned', 'panel_key_status' => 'pinned'])
         ->and($response->json('data.relays'))->toBe([[
             'id' => $relay->id,
             'name' => $relay->name,
             'bundled' => false,
-            'panelTlsMode' => 'off',
-            'panelKeyStatus' => 'none',
+            'panel_tls_mode' => 'off',
+            'panel_key_status' => 'none',
         ]]);
 });
 
@@ -96,13 +96,13 @@ it('shows Settings → Anchor the key and which installations are on it', functi
     $data = $this->actingAs(admin())->getJson('/api/admin/anchors/panel-key')->assertOk()->json('data');
 
     expect($data['fingerprint'])->toBe($new->fingerprint())
-        ->and($data['pinCommand'])->toBe("anchor pin-panel-key {$new->fingerprint()}")
-        ->and($data['previousFingerprint'])->toBe($old->fingerprint())
-        ->and($data['rotationStartedAt'])->toStartWith('2025-12-18T12:00:00')
+        ->and($data['pin_command'])->toBe("anchor pin-panel-key {$new->fingerprint()}")
+        ->and($data['previous_fingerprint'])->toBe($old->fingerprint())
+        ->and($data['rotation_started_at'])->toStartWith('2025-12-18T12:00:00')
         ->and($data['installations'])->toBe([
-            ['mode' => 'agent', 'id' => $moved->id, 'name' => 'pve-1', 'keyStatus' => 'pinned', 'tlsMode' => null],
-            ['mode' => 'agent', 'id' => $waiting->id, 'name' => 'pve-2', 'keyStatus' => 'previous', 'tlsMode' => null],
-            ['mode' => 'relay', 'id' => $relay->id, 'name' => 'Edge relay', 'keyStatus' => 'none', 'tlsMode' => 'pinned'],
+            ['mode' => 'agent', 'id' => $moved->id, 'name' => 'pve-1', 'key_status' => 'pinned', 'tls_mode' => null],
+            ['mode' => 'agent', 'id' => $waiting->id, 'name' => 'pve-2', 'key_status' => 'previous', 'tls_mode' => null],
+            ['mode' => 'relay', 'id' => $relay->id, 'name' => 'Edge relay', 'key_status' => 'none', 'tls_mode' => 'pinned'],
         ]);
 });
 

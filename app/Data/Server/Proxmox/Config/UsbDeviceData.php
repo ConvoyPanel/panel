@@ -7,7 +7,6 @@ use App\Extensions\Spatie\Data\Proxmox\MapsProxmoxProperties;
 use App\Extensions\Spatie\Data\Proxmox\PropertyList;
 use App\Extensions\Spatie\Data\Proxmox\ProxmoxProperty;
 use Illuminate\Support\Str;
-use Spatie\LaravelData\Attributes\MapOutputName;
 use Spatie\LaravelData\Data;
 
 class UsbDeviceData extends Data
@@ -39,7 +38,6 @@ class UsbDeviceData extends Data
          * Whether this is a USB3 device or port.
          * For modern guests, this flag is irrelevant (all devices are plugged into a xhci controller).
          */
-        #[MapOutputName('is_usb3')]
         #[ProxmoxProperty('usb3', PveBooleanCast::class)]
         public bool $isUsb3,
     ) {}

@@ -43,7 +43,7 @@ it('returns one cell per unit, in address order', function () {
 
     expect($map['window'])->toBeNull()
         ->and($map['match'])->toBeNull()
-        ->and($map['nextFree'])->toBe('192.0.2.2')
+        ->and($map['next_free'])->toBe('192.0.2.2')
         ->and($map['units'])->toHaveCount(256);
 
     // .0 network, .1 gateway and .255 broadcast are the panel's own, and they sit exactly where
@@ -77,9 +77,9 @@ it('places an address by its address, not by its row order', function () {
         // address, because a cell labeled only by its offset tells an operator nothing.
         ->and($map['units'][0]['state'])->toBe('ungenerated')
         ->and($map['units'][0]['ip'])->toBe('192.0.2.0')
-        ->and($map['units'][0]['addressId'])->toBeNull()
+        ->and($map['units'][0]['address_id'])->toBeNull()
         ->and($map['units'][32]['ip'])->toBe('192.0.2.32')
-        ->and($map['units'][32]['addressId'])->toBeNull();
+        ->and($map['units'][32]['address_id'])->toBeNull();
 });
 
 it('names the server on an assigned cell', function () {
@@ -100,7 +100,7 @@ it('names the server on an assigned cell', function () {
         ->json('data.units.42');
 
     expect($unit['state'])->toBe('assigned')
-        ->and($unit['serverName'])->toBe('web-fra-01');
+        ->and($unit['server_name'])->toBe('web-fra-01');
 });
 
 /** A /64 of single IPv6 addresses, which has no rows until something takes one. */
@@ -126,12 +126,12 @@ it('draws an on-demand block a part at a time, with addresses that have no row a
     $map = readMap($block)->assertSuccessful()->json('data');
 
     expect($map['units'])->toHaveCount(256)
-        ->and($map['units'][0])->toMatchArray(['ip' => '2001:db8::', 'state' => 'system', 'addressId' => null])
+        ->and($map['units'][0])->toMatchArray(['ip' => '2001:db8::', 'state' => 'system', 'address_id' => null])
         ->and($map['units'][1]['state'])->toBe('system')
-        ->and($map['units'][2])->toMatchArray(['ip' => '2001:db8::2', 'state' => 'available', 'addressId' => null])
+        ->and($map['units'][2])->toMatchArray(['ip' => '2001:db8::2', 'state' => 'available', 'address_id' => null])
         ->and($map['units'][255]['ip'])->toBe('2001:db8::ff')
-        ->and($map['window'])->toBe(['previous' => null, 'next' => '2001:db8::100', 'inUse' => []])
-        ->and($map['nextFree'])->toBe('2001:db8::2')
+        ->and($map['window'])->toBe(['previous' => null, 'next' => '2001:db8::100', 'in_use' => []])
+        ->and($map['next_free'])->toBe('2001:db8::2')
         // Looking at the map writes nothing.
         ->and(Address::query()->count())->toBe(0);
 });
@@ -148,9 +148,9 @@ it('moves through a large block', function () {
         ->and($map['window'])->toBe([
             'previous' => '2001:db8::4f00',
             'next' => '2001:db8::5100',
-            'inUse' => ['2001:db8::', '2001:db8::5000'],
+            'in_use' => ['2001:db8::', '2001:db8::5000'],
         ])
-        ->and($map['nextFree'])->toBe('2001:db8::3');
+        ->and($map['next_free'])->toBe('2001:db8::3');
 
     expect(readMap($block, ['at' => '2001:db8::ffff:ffff:ffff:ffff'])->json('data.window.next'))->toBeNull();
     readMap($block, ['at' => '2001:db9::'])->assertJsonValidationErrors('at');
@@ -166,8 +166,8 @@ it('draws a block that hands out /64s', function (int $from) {
         ->and($map['units'][0]['ip'])->toBe('2001:db8:0:100::')
         ->and($map['units'])->toHaveCount(256)
         ->and($map['window']['previous'])->toBe('2001:db8::')
-        ->and($map['window']['inUse'])->toBe(['2001:db8::'])
-        ->and($map['nextFree'])->toBe('2001:db8:0:1::');
+        ->and($map['window']['in_use'])->toBe(['2001:db8::'])
+        ->and($map['next_free'])->toBe('2001:db8:0:1::');
 })->with(['generated ahead of time' => 48, 'on demand' => 40]);
 
 it('draws a /16 a part at a time', function () {

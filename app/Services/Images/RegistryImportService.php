@@ -113,10 +113,8 @@ class RegistryImportService
                 'version' => (string) $this->nextBuildNumber($definition),
                 'source' => ImageSource::REGISTRY->value,
                 'built_at' => $template->builtAt ?: null,
-                // Written out by hand rather than with `toArray()`: the disk
-                // DTO maps its input from snake_case, so a camelCased blob
-                // would round-trip back with `virtual_size` missing and the
-                // plan floor silently at zero.
+                // Written out rather than with `toArray()`, which has the
+                // API's names: what is stored shouldn't change with those.
                 'disks' => $template->disks->toCollection()
                     ->map(fn (ImageDiskData $disk) => [
                         'slot' => $disk->slot,

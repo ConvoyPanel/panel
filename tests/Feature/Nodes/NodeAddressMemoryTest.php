@@ -49,7 +49,7 @@ it('uses the last address that worked while the name does not resolve', function
 
     $this->actingAs(User::factory()->create(['is_root_admin' => true]))
         ->getJson("/api/admin/nodes/{$this->node->id}")
-        ->assertJsonPath('data.addressInUse', '100.64.0.7');
+        ->assertJsonPath('data.address_in_use', '100.64.0.7');
 
     $this->resolves = true;
     ($this->call)();

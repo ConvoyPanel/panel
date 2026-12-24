@@ -29,9 +29,9 @@ it('lists every storage across every node', function () {
     // With no node in scope, every node the storage reaches is named -- that is
     // the column the whole page exists for.
     $byName = collect($rows)->keyBy('name');
-    expect(array_column($byName['ceph-vm']['sharedWith'], 'name'))->toBe(['pve-1', 'pve-2'])
-        ->and(array_column($byName['local-lvm']['sharedWith'], 'name'))->toBe(['pve-1'])
-        ->and($byName['ceph-vm']['sharedWith'][0]['id'])->toBe($one->id);
+    expect(array_column($byName['ceph-vm']['shared_with'], 'name'))->toBe(['pve-1', 'pve-2'])
+        ->and(array_column($byName['local-lvm']['shared_with'], 'name'))->toBe(['pve-1'])
+        ->and($byName['ceph-vm']['shared_with'][0]['id'])->toBe($one->id);
 });
 
 it('reads recorded capacity without calling Proxmox', function () {
@@ -53,9 +53,9 @@ it('reads recorded capacity without calling Proxmox', function () {
         ->assertOk()
         ->json('data.0');
 
-    expect($row['capacitySource'])->toBe('recorded')
-        ->and($row['physicalTotal'])->toBe(1_000)
-        ->and($row['physicalUsed'])->toBe(400)
+    expect($row['capacity_source'])->toBe('recorded')
+        ->and($row['physical_total'])->toBe(1_000)
+        ->and($row['physical_used'])->toBe(400)
         ->and($row['online'])->toBeTrue();
 });
 

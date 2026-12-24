@@ -237,7 +237,11 @@ export const useNodeTags = () => useQuery(nodeTagsQuery)
 export type NodeUpdateCounts = Record<App.Enums.Node.NodeUpdateKind, number>
 
 const getNodeUpdateCounts = async (): Promise<NodeUpdateCounts> =>
-    (await apiFetch<DataResponse<NodeUpdateCounts>>(updatesRoute())).data
+    (
+        await apiFetch<DataResponse<NodeUpdateCounts>>(updatesRoute(), {
+            keepNames: true,
+        })
+    ).data
 
 export const nodeUpdateCountsQuery = queryOptions({
     queryKey: [...nodeQueries.all(), 'updates'] as const,

@@ -23,7 +23,7 @@ it('declares a vlan that no server uses yet', function () {
     $response->assertCreated()
         ->assertJsonPath('data.tag', 205)
         ->assertJsonPath('data.name', 'Customer A')
-        ->assertJsonPath('data.serversCount', 0);
+        ->assertJsonPath('data.servers_count', 0);
 });
 
 it('adopts the servers already carrying a tag when it is declared', function () {
@@ -37,7 +37,7 @@ it('adopts the servers already carrying a tag when it is declared', function () 
         'name' => 'Customer A',
     ]);
 
-    $response->assertCreated()->assertJsonPath('data.serversCount', 2);
+    $response->assertCreated()->assertJsonPath('data.servers_count', 2);
 });
 
 it('rejects a duplicate tag on the same interface', function () {
@@ -115,7 +115,7 @@ it('refuses a tag the bridge does not allow in Proxmox', function () {
     $this->actingAs($this->user)
         ->postJson($this->url, ['tag' => 150])
         ->assertCreated()
-        ->assertJsonPath('data.isAllowed', true);
+        ->assertJsonPath('data.is_allowed', true);
 });
 
 it('reads the bridge from Proxmox before declaring a vlan on it', function () {
@@ -140,5 +140,5 @@ it('still renames a vlan that Proxmox stopped allowing', function () {
         ->putJson("{$this->url}/{$vlan->id}", ['tag' => 205, 'name' => 'Old customers'])
         ->assertOk()
         ->assertJsonPath('data.name', 'Old customers')
-        ->assertJsonPath('data.isAllowed', false);
+        ->assertJsonPath('data.is_allowed', false);
 });

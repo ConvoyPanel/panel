@@ -84,13 +84,13 @@ describe('external ids', function () {
         $this->withToken($this->token)
             ->postJson('/api/application/servers', provisioningPayload(['node_id' => $node->id, 'external_id' => 'whmcs-42']))
             ->assertCreated()
-            ->assertJsonPath('data.externalId', 'whmcs-42');
+            ->assertJsonPath('data.external_id', 'whmcs-42');
 
         $this->withToken($this->token)
             ->getJson('/api/application/servers?filter[external_id]=whmcs-42')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.externalId', 'whmcs-42');
+            ->assertJsonPath('data.0.external_id', 'whmcs-42');
     });
 
     it('refuses a second server with the same external id', function () {
@@ -109,7 +109,7 @@ describe('external ids', function () {
         $this->actingAs($this->owner)
             ->getJson("/api/client/servers/{$server->uuid}")
             ->assertOk()
-            ->assertJsonPath('data.externalId', null);
+            ->assertJsonPath('data.external_id', null);
     });
 
     it('stores, filters and updates a user external id', function () {
@@ -127,18 +127,18 @@ describe('external ids', function () {
         $this->withToken($this->token)
             ->getJson('/api/application/users?filter[external_id]=client-7')
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.externalId', 'client-7');
+            ->assertJsonPath('data.0.external_id', 'client-7');
 
         // Left alone when an update does not mention it.
         $this->withToken($this->token)
             ->putJson("/api/application/users/{$user->id}", ['name' => 'Ada L', 'email' => 'ada@example.test'])
             ->assertOk()
-            ->assertJsonPath('data.externalId', 'client-7');
+            ->assertJsonPath('data.external_id', 'client-7');
 
         $this->withToken($this->token)
             ->putJson("/api/application/users/{$user->id}", ['name' => 'Ada L', 'email' => 'ada@example.test', 'external_id' => null])
             ->assertOk()
-            ->assertJsonPath('data.externalId', null);
+            ->assertJsonPath('data.external_id', null);
     });
 });
 
@@ -237,7 +237,7 @@ describe('placement', function () {
         $this->withToken($this->token)
             ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['FRA', 'nvme']]))
             ->assertCreated()
-            ->assertJsonPath('data.nodeId', $idle->id);
+            ->assertJsonPath('data.node_id', $idle->id);
 
         $server = Server::query()->latest('id')->first();
         expect($server->storage_id)->toBe($idle->storages()->first()->id)
@@ -250,7 +250,7 @@ describe('placement', function () {
         $this->withToken($this->token)
             ->postJson('/api/application/servers', provisioningPayload(['node_tags' => []]))
             ->assertCreated()
-            ->assertJsonPath('data.nodeId', $node->id);
+            ->assertJsonPath('data.node_id', $node->id);
     });
 
     it('says so when no node with the tags has room', function () {
@@ -298,7 +298,7 @@ describe('presets', function () {
         $this->withToken($this->token)
             ->postJson('/api/application/servers', $payload)
             ->assertCreated()
-            ->assertJsonPath('data.nodeId', $node->id);
+            ->assertJsonPath('data.node_id', $node->id);
 
         $server = Server::query()->latest('id')->first();
         expect($server->cpu)->toBe(2) // the request wins
@@ -317,7 +317,7 @@ describe('presets', function () {
         $this->withToken($this->token)
             ->postJson('/api/application/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid]))
             ->assertCreated()
-            ->assertJsonPath('data.nodeId', $fra->id);
+            ->assertJsonPath('data.node_id', $fra->id);
     });
 
     it('gives a server the preset tags unless the request names its own', function () {
@@ -342,7 +342,7 @@ describe('presets', function () {
         $this->withToken($this->token)
             ->postJson('/api/application/servers', provisioningPayload(['server_preset_uuid' => $preset->uuid, 'node_id' => $ams->id]))
             ->assertCreated()
-            ->assertJsonPath('data.nodeId', $ams->id);
+            ->assertJsonPath('data.node_id', $ams->id);
     });
 });
 
@@ -363,7 +363,7 @@ describe('node and storage limits', function () {
         $this->withToken($this->token)
             ->postJson('/api/application/servers', provisioningPayload(['node_tags' => ['fra']]))
             ->assertCreated()
-            ->assertJsonPath('data.nodeId', $open->id);
+            ->assertJsonPath('data.node_id', $open->id);
     });
 
     it('holds a node to its vCPU overallocation', function () {

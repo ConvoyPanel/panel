@@ -81,11 +81,11 @@ it('names the server and its owner with their external IDs', function () {
     endDeployment($this->server, DeploymentType::REINSTALL, DeploymentStatus::COMPLETED);
 
     expect(sentData())
-        ->server->toMatchArray(['id' => $this->server->id, 'uuid' => $this->server->uuid, 'externalId' => 'service-7', 'lifecycle' => 'ready'])
+        ->server->toMatchArray(['id' => $this->server->id, 'uuid' => $this->server->uuid, 'external_id' => 'service-7', 'lifecycle' => 'ready'])
         ->user->toBe([
             'id' => $this->user->id,
             'uuid' => $this->user->uuid,
-            'externalId' => 'client-9',
+            'external_id' => 'client-9',
             'name' => $this->user->name,
             'email' => $this->user->email,
         ])
@@ -101,9 +101,9 @@ it('says how background work ended', function (DeploymentType $type, DeploymentS
 
     if ($status === DeploymentStatus::FAILED) {
         expect(sentData()['deployment'])->toMatchArray([
-            'failedStep' => 'some-step',
-            'errorCode' => 'timeout',
-            'errorMessage' => 'took too long',
+            'failed_step' => 'some-step',
+            'error_code' => 'timeout',
+            'error_message' => 'took too long',
         ]);
     }
 })->with([
@@ -154,7 +154,7 @@ it('says when a server nears and reaches its bandwidth limit, and what happens t
         ->and($warning['data'])
         ->bandwidth->toMatchArray(['usage' => 850, 'limit' => 1000])
         ->penalty->toEqual(['action' => 'throttle', 'rate' => 125_000])
-        ->user->externalId->toBe('client-9')
+        ->user->external_id->toBe('client-9')
         ->and($exceeded['data']['bandwidth']['usage'])->toBe(1000);
 });
 
@@ -170,7 +170,7 @@ it('says which addresses and ports a move changed', function () {
     expect(sentData())
         ->addresses->toEqual([['version' => 'ipv4', 'from' => '192.0.2.10', 'to' => '198.51.100.7']])
         ->ports->{0}->toMatchArray(['protocol' => 'tcp', 'from' => '203.0.113.1:10022', 'to' => null])
-        ->user->externalId->toBe('client-9');
+        ->user->external_id->toBe('client-9');
 });
 
 it('says when a node stops answering and when it answers again', function () {
@@ -219,7 +219,7 @@ it('says how a backup ended', function (?string $error, string $event) {
     expect(sentEvents())->toBe([$event])
         ->and(sentData())
         ->backup->uuid->toBe($backup->uuid)
-        ->user->externalId->toBe('client-9');
+        ->user->external_id->toBe('client-9');
 })->with([
     [null, 'backup.completed'],
     ['timeout', 'backup.failed'],
@@ -244,8 +244,8 @@ it('follows a server from its creation to its deletion', function () {
     expect(sentEvents())->toBe(['server.created', 'server.updated', 'server.deleted'])
         ->and($deliveries[1]->payload['data']['changed'])->toBe(['name', 'limits.cpu'])
         ->and($deliveries[2]->payload['data'])
-        ->server->externalId->toBe('service-8')
-        ->user->externalId->toBe('client-9');
+        ->server->external_id->toBe('service-8')
+        ->user->external_id->toBe('client-9');
 });
 
 it('sends nothing for a change that was rolled back', function () {
@@ -288,9 +288,9 @@ it('gives an audit event the IDs of the server or the account it is about', func
     [$server, $user, $node] = WebhookDelivery::query()->orderBy('id')->get()->map(fn ($delivery) => $delivery->payload['data'])->all();
 
     expect($server)->event->toBe('admin.server.updated')
-        ->server->externalId->toBe('service-7')
-        ->user->externalId->toBe('client-9')
-        ->and($user)->not->toHaveKey('server')->user->externalId->toBe('client-9')
+        ->server->external_id->toBe('service-7')
+        ->user->external_id->toBe('client-9')
+        ->and($user)->not->toHaveKey('server')->user->external_id->toBe('client-9')
         ->and($node)->not->toHaveKeys(['server', 'user']);
 });
 

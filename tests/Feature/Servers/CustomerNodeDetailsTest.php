@@ -13,7 +13,7 @@ it('leaves the node out for a customer', function () {
 
         expect($response->getContent())->not->toContain('100.105.148.78')
             ->and($response->json($path))
-            ->toHaveKey('nodeId', $this->node->id)
+            ->toHaveKey('node_id', $this->node->id)
             ->not->toHaveKey('node');
     }
 });

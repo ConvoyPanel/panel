@@ -63,9 +63,9 @@ class WebhookServiceProvider extends ServiceProvider
                 'uuid' => $backup->uuid,
                 'name' => $backup->name,
                 'size' => $backup->size,
-                'addedSize' => $backup->added_size,
-                'errorCode' => $backup->error_code?->value,
-                'errorMessage' => $backup->error_message,
+                'added_size' => $backup->added_size,
+                'error_code' => $backup->error_code?->value,
+                'error_message' => $backup->error_message,
             ]];
 
             $this->webhooks()->notify($event, $backup->server, $details);
@@ -94,9 +94,9 @@ class WebhookServiceProvider extends ServiceProvider
             'id' => $deployment->id,
             'type' => $deployment->type->value,
             'status' => $deployment->status->value,
-            'failedStep' => $failedStep?->name,
-            'errorCode' => $failedStep?->error_code,
-            'errorMessage' => $failedStep?->error_message,
+            'failed_step' => $failedStep?->name,
+            'error_code' => $failedStep?->error_code,
+            'error_message' => $failedStep?->error_message,
         ]];
 
         $this->webhooks()->notify($event, $server, [

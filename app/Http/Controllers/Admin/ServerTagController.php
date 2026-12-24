@@ -25,7 +25,7 @@ class ServerTagController
                 ->groupBy('tag')
                 ->orderBy('tag')
                 ->get()
-                ->map(fn (object $row) => ['tag' => $row->tag, 'serverCount' => (int) $row->servers]),
+                ->map(fn (object $row) => ['tag' => $row->tag, 'server_count' => (int) $row->servers]),
         ];
     }
 

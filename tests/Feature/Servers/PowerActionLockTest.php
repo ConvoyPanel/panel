@@ -177,7 +177,7 @@ it('surfaces the pending power action on the server state', function () {
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.pendingPowerAction', null);
+        ->assertJsonPath('data.pending_power_action', null);
 
     $this->actingAs($admin)
         ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'start'])
@@ -187,7 +187,7 @@ it('surfaces the pending power action on the server state', function () {
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.pendingPowerAction.command', 'start');
+        ->assertJsonPath('data.pending_power_action.command', 'start');
 });
 
 it('clears the pending action once the Proxmox task finishes', function () {
@@ -206,14 +206,14 @@ it('clears the pending action once the Proxmox task finishes', function () {
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.pendingPowerAction.command', 'kill');
+        ->assertJsonPath('data.pending_power_action.command', 'kill');
 
     // Task finished: the lock is gone and the user can act again without waiting
     // out the TTL.
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.pendingPowerAction', null);
+        ->assertJsonPath('data.pending_power_action', null);
 
     expect(app(ServerPowerLockService::class)->pending($server))->toBeNull();
 
@@ -237,18 +237,18 @@ it('surfaces a successful outcome once the task finishes, tied to the action tha
     // requestedAt the outcome must later carry so the UI can correlate them.
     $requestedAt = $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
-        ->assertJsonPath('data.lastPowerAction', null)
-        ->json('data.pendingPowerAction.requestedAt');
+        ->assertJsonPath('data.last_power_action', null)
+        ->json('data.pending_power_action.requested_at');
 
     // Task done: the outcome appears alongside the now-cleared pending action.
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.pendingPowerAction', null)
-        ->assertJsonPath('data.lastPowerAction.command', 'start')
-        ->assertJsonPath('data.lastPowerAction.ok', true)
-        ->assertJsonPath('data.lastPowerAction.exitStatus', 'OK')
-        ->assertJsonPath('data.lastPowerAction.requestedAt', $requestedAt);
+        ->assertJsonPath('data.pending_power_action', null)
+        ->assertJsonPath('data.last_power_action.command', 'start')
+        ->assertJsonPath('data.last_power_action.ok', true)
+        ->assertJsonPath('data.last_power_action.exit_status', 'OK')
+        ->assertJsonPath('data.last_power_action.requested_at', $requestedAt);
 });
 
 it('surfaces a failed outcome with the Proxmox exit string', function () {
@@ -264,17 +264,17 @@ it('surfaces a failed outcome with the Proxmox exit string', function () {
     // Running poll — still pending, no outcome.
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
-        ->assertJsonPath('data.pendingPowerAction.command', 'shutdown');
+        ->assertJsonPath('data.pending_power_action.command', 'shutdown');
 
     // Finished-but-failed: the lock clears and the failure is reported with the
     // raw exit string for the UI to show as detail.
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.pendingPowerAction', null)
-        ->assertJsonPath('data.lastPowerAction.command', 'shutdown')
-        ->assertJsonPath('data.lastPowerAction.ok', false)
-        ->assertJsonPath('data.lastPowerAction.exitStatus', "command 'qm shutdown 100' failed: got timeout");
+        ->assertJsonPath('data.pending_power_action', null)
+        ->assertJsonPath('data.last_power_action.command', 'shutdown')
+        ->assertJsonPath('data.last_power_action.ok', false)
+        ->assertJsonPath('data.last_power_action.exit_status', "command 'qm shutdown 100' failed: got timeout");
 
     // The entry in Activity says so too. It was written when the command was sent.
     $entry = AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_POWER_SENT)->sole();
@@ -296,12 +296,12 @@ it('clears a reboot as soon as its task finishes and the guest has started again
     // Task running — still pending.
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
-        ->assertJsonPath('data.pendingPowerAction.command', 'restart');
+        ->assertJsonPath('data.pending_power_action.command', 'restart');
 
     // Task done — cleared, despite the guest reading 'running' throughout.
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
-        ->assertJsonPath('data.pendingPowerAction', null);
+        ->assertJsonPath('data.pending_power_action', null);
 });
 
 it('keeps a restart pending until the guest runs again', function (string $url) {
@@ -318,15 +318,15 @@ it('keeps a restart pending until the guest runs again', function (string $url) 
     $this->postJson("{$url}/power", ['command' => 'restart'])->assertNoContent();
 
     // Still the guest from before: it has been up for an hour.
-    $state()->assertJsonPath('data.pendingPowerAction.command', 'restart');
+    $state()->assertJsonPath('data.pending_power_action.command', 'restart');
 
     $guest = ['status' => 'stopped', 'uptime' => 0];
-    $state()->assertJsonPath('data.pendingPowerAction.command', 'restart')
-        ->assertJsonPath('data.lastPowerAction', null);
+    $state()->assertJsonPath('data.pending_power_action.command', 'restart')
+        ->assertJsonPath('data.last_power_action', null);
 
     $guest = ['status' => 'running', 'uptime' => 1];
-    $state()->assertJsonPath('data.pendingPowerAction', null)
-        ->assertJsonPath('data.lastPowerAction.ok', true);
+    $state()->assertJsonPath('data.pending_power_action', null)
+        ->assertJsonPath('data.last_power_action.ok', true);
 })->with(['/api/admin/servers/%s', '/api/client/servers/%s']);
 
 it('stops waiting for a guest that does not come back from a restart', function () {
@@ -337,10 +337,10 @@ it('stops waiting for a guest that does not come back from a restart', function 
         ->assertNoContent();
     $state = fn () => $this->getJson("/api/admin/servers/{$server->uuid}/state")->assertOk();
 
-    $state()->assertJsonPath('data.pendingPowerAction.command', 'restart');
+    $state()->assertJsonPath('data.pending_power_action.command', 'restart');
     $this->travel(31)->seconds();
 
-    $state()->assertJsonPath('data.pendingPowerAction', null);
+    $state()->assertJsonPath('data.pending_power_action', null);
 });
 
 it('keeps the lock in place when Proxmox cannot report on the task', function () {
@@ -370,7 +370,7 @@ it('keeps the lock in place when Proxmox cannot report on the task', function ()
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.pendingPowerAction.command', 'shutdown');
+        ->assertJsonPath('data.pending_power_action.command', 'shutdown');
 });
 
 it('lets a different server be powered while another holds its lock', function () {

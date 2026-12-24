@@ -539,7 +539,11 @@ export const updateTelemetrySettings = async (
     ).data
 
 const getTelemetryReport = async (): Promise<TelemetryReport> =>
-    (await apiFetch<DataResponse<TelemetryReport>>(telemetryReportRoute())).data
+    (
+        await apiFetch<DataResponse<TelemetryReport>>(telemetryReportRoute(), {
+            keepNames: true,
+        })
+    ).data
 
 /** Built fresh on every open, so it always matches what would be sent at that moment. */
 export const telemetryReportQuery = () =>

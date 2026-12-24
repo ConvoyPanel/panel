@@ -13,6 +13,7 @@ use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
+use App\Support\StoredData;
 use Illuminate\Support\Facades\Cache;
 
 beforeEach(function () {
@@ -65,7 +66,7 @@ it('drops a previous action result when a new action is acquired', function () {
     // A finished action left its outcome behind; starting a fresh action must
     // clear it so a stale result can't sit alongside the one now in flight.
     $stale = new PowerActionResultData(PowerCommand::SHUTDOWN, now()->toIso8601String(), true, 'OK');
-    Cache::put($this->lock->resultKey($this->server), $stale->toArray(), 30);
+    Cache::put($this->lock->resultKey($this->server), StoredData::toArray($stale), 30);
 
     expect($this->lock->result($this->server))->not->toBeNull();
 

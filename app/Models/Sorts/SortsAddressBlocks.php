@@ -25,7 +25,7 @@ class SortsAddressBlocks implements Sort
                 SortsByExpression::alphabetical("coalesce(nullif(address_blocks.name, ''), address_blocks.description)")." {$direction} nulls last",
             ),
             // inet orders v4 before v6, then by address. Same base, smaller prefix first.
-            'baseIp' => $query
+            'base_ip' => $query
                 ->orderBy('address_blocks.base_ip', $direction)
                 ->orderBy('address_blocks.prefix_length_from', $direction),
             // 2^(to - from) units, so the exponent orders them. On-demand blocks are the largest.
@@ -35,7 +35,7 @@ class SortsAddressBlocks implements Sort
             // The share of usable addresses in use, as the meter draws it. An on-demand block and
             // one with nothing generated have no share and go last either way; ties fall back to the
             // count in use.
-            'inUse' => $query
+            'in_use' => $query
                 ->orderByRaw(
                     'case when address_blocks.prefix_length_to - address_blocks.prefix_length_from <= ? '
                     .'and exists (select 1 from addresses where addresses.address_block_id = address_blocks.id) '

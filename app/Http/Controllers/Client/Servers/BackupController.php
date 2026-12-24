@@ -47,7 +47,7 @@ class BackupController
                     'size',
                     'case when backups.error_code is null and backups.completed_at is not null then '.Backup::COUNTED_SIZE.' end',
                 ),
-                SortsByExpression::named('createdAt', 'backups.created_at'),
+                SortsByExpression::named('created_at', 'backups.created_at'),
             ])
             ->paginate(PerPage::from($request, 20, 50));
 

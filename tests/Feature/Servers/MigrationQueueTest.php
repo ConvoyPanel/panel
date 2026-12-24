@@ -89,10 +89,10 @@ it('says in the servers list what waits to move, and records who asked for it', 
 
     $servers = collect($this->getJson('/api/admin/servers?filter[status]=migrating')->assertOk()->json('data'))->keyBy('name');
     expect($servers)->toHaveCount(3)
-        ->and($servers['web'])->lifecycle->toBe('migrating')->waitsToMoveTo->toBeNull()
-        ->and($servers['mail'])->lifecycle->toBe('ready')->waitsToMoveTo->toBe('pve2');
+        ->and($servers['web'])->lifecycle->toBe('migrating')->waits_to_move_to->toBeNull()
+        ->and($servers['mail'])->lifecycle->toBe('ready')->waits_to_move_to->toBe('pve2');
 
-    $this->getJson("/api/admin/servers/{$this->servers[1]->uuid}")->assertJsonPath('data.waitsToMoveTo', 'pve2');
+    $this->getJson("/api/admin/servers/{$this->servers[1]->uuid}")->assertJsonPath('data.waits_to_move_to', 'pve2');
 
     expect(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATION_QUEUED)->count())->toBe(3)
         ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATED)->sole()->actor_id)->toBe($this->admin->id);

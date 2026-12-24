@@ -25,10 +25,10 @@ it('serves the last completed check without touching GitHub', function () use ($
 
     $this->actingAs($admin)->getJson('/api/admin/version')
         ->assertOk()
-        ->assertJsonPath('data.currentVersion', '4.6.1')
-        ->assertJsonPath('data.latestVersion', '4.7.0')
+        ->assertJsonPath('data.current_version', '4.6.1')
+        ->assertJsonPath('data.latest_version', '4.7.0')
         ->assertJsonPath('data.status', 'update_available')
-        ->assertJsonPath('data.updateAvailable', true)
+        ->assertJsonPath('data.update_available', true)
         ->assertJsonPath('data.repository', 'ConvoyPanel/panel');
 
     // The read path must never block on a third party being reachable.
@@ -41,7 +41,7 @@ it('reports an unknown status rather than failing before the first check', funct
     $this->actingAs($admin)->getJson('/api/admin/version')
         ->assertOk()
         ->assertJsonPath('data.status', 'unknown')
-        ->assertJsonPath('data.latestVersion', null);
+        ->assertJsonPath('data.latest_version', null);
 });
 
 it('checks on demand', function () use ($release) {
@@ -52,7 +52,7 @@ it('checks on demand', function () use ($release) {
     // object answers with in this app, not because anything was created.
     $this->actingAs($admin)->postJson('/api/admin/version/check')
         ->assertCreated()
-        ->assertJsonPath('data.latestVersion', '4.7.0');
+        ->assertJsonPath('data.latest_version', '4.7.0');
 });
 
 it('checks for a newer Anchor as well', function () {

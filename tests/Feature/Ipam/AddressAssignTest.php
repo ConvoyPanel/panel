@@ -40,8 +40,8 @@ it('gives a server an address that has no row yet', function () {
         ->assertSuccessful()
         ->assertJsonPath('data.ip', '2001:db8::50')
         ->assertJsonPath('data.state', 'assigned')
-        ->assertJsonPath('data.serverId', $this->server->id)
-        ->assertJsonPath('data.prefixLength', 64);
+        ->assertJsonPath('data.server_id', $this->server->id)
+        ->assertJsonPath('data.prefix_length', 64);
 
     Queue::assertPushed(SyncNetworkSettingsJob::class, 1);
 });

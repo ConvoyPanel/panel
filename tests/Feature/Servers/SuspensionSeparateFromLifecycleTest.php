@@ -102,7 +102,7 @@ it('exposes lifecycle and suspension as separate fields', function () {
         ->getJson("/api/admin/servers/{$server->uuid}")
         ->assertOk()
         ->assertJsonPath('data.lifecycle', ServerLifecycle::READY->value)
-        ->assertJsonPath('data.suspendedAt', fn ($value) => $value !== null);
+        ->assertJsonPath('data.suspended_at', fn ($value) => $value !== null);
 });
 
 it('counts a suspended ready server as suspended rather than ready', function () {

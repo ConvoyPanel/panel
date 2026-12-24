@@ -61,6 +61,6 @@ it('shows on the node and on the dashboard', function () {
     $this->node->update(['has_quorum' => false]);
     $this->actingAs(admin());
 
-    $this->getJson("/api/admin/nodes/{$this->node->id}")->assertOk()->assertJsonPath('data.hasQuorum', false);
-    $this->getJson('/api/admin/overview')->assertOk()->assertJsonPath('data.nodes.0.hasQuorum', false);
+    $this->getJson("/api/admin/nodes/{$this->node->id}")->assertOk()->assertJsonPath('data.has_quorum', false);
+    $this->getJson('/api/admin/overview')->assertOk()->assertJsonPath('data.nodes.0.has_quorum', false);
 });

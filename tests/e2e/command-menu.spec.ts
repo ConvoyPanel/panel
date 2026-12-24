@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test'
 
-import { api } from './support/api'
+import { api, readJson } from './support/api'
 import { BUILD_NODE, LIMITS_SERVER, storageState, users } from './support/users'
 
 const open = async (page: Page, path: string) => {
@@ -48,7 +48,7 @@ test.describe('as staff', () => {
         const response = await api(page).get(
             `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
         )
-        const [server] = (await response.json()).data
+        const [server] = (await readJson(response)).data
         const { input, option } = await open(page, '/admin')
 
         await input.fill(String(server.vmid))

@@ -32,7 +32,7 @@ it('creates a provisioner', function () {
         ->assertJsonPath('data.fields.0.key', 'domain')
         ->assertJsonPath('data.fields.0.required', true)
         ->assertJsonPath('data.fields.1.required', false)
-        ->assertJsonPath('data.imageCount', 0);
+        ->assertJsonPath('data.image_count', 0);
 
     $provisioner = Provisioner::query()->sole();
 
@@ -160,10 +160,10 @@ it('attaches provisioners to an image in order and merges their fields', functio
             'provisioner_uuids' => [$mail->uuid, $web->uuid],
         ])
         ->assertOk()
-        ->assertJsonPath('data.provisionerUuids', [$mail->uuid, $web->uuid])
+        ->assertJsonPath('data.provisioner_uuids', [$mail->uuid, $web->uuid])
         // One `domain`, named by the first provisioner, required because one
         // of them requires it.
-        ->assertJsonPath('data.provisionerFields', [
+        ->assertJsonPath('data.provisioner_fields', [
             ['key' => 'domain', 'label' => 'Mail domain', 'required' => true],
             ['key' => 'email', 'label' => 'Email', 'required' => false],
         ]);
@@ -177,7 +177,7 @@ it('attaches provisioners to an image in order and merges their fields', functio
             'ostype' => 'l26',
         ])
         ->assertOk()
-        ->assertJsonPath('data.provisionerUuids', [$mail->uuid, $web->uuid]);
+        ->assertJsonPath('data.provisioner_uuids', [$mail->uuid, $web->uuid]);
 
     $this->actingAs($this->admin)
         ->putJson("/api/admin/image-groups/{$image->group->uuid}/images/{$image->uuid}", [
@@ -186,7 +186,7 @@ it('attaches provisioners to an image in order and merges their fields', functio
             'provisioner_uuids' => [],
         ])
         ->assertOk()
-        ->assertJsonPath('data.provisionerUuids', []);
+        ->assertJsonPath('data.provisioner_uuids', []);
 });
 
 it('refuses provisioners on a Windows image', function () {
@@ -210,7 +210,7 @@ it('counts the images that run a provisioner', function () {
 
     $this->actingAs($this->admin)
         ->getJson('/api/admin/provisioners')
-        ->assertJsonPath('data.0.imageCount', 2);
+        ->assertJsonPath('data.0.image_count', 2);
 });
 
 it('records only the fields an image update changed', function () {
@@ -241,7 +241,7 @@ it('lists every image and whether it runs the provisioner', function () {
         ->getJson("/api/admin/provisioners/{$provisioner->uuid}/images")
         ->assertOk()
         ->assertJsonCount(2, 'data')
-        ->assertJsonFragment(['uuid' => $runs->uuid, 'attached' => true, 'provisionerCount' => 1])
+        ->assertJsonFragment(['uuid' => $runs->uuid, 'attached' => true, 'provisioner_count' => 1])
         ->assertJsonFragment(['uuid' => $other->uuid, 'attached' => false, 'ostype' => 'win11']);
 });
 
@@ -256,7 +256,7 @@ it('attaches a provisioner to images from its side, after their own', function (
     $this->actingAs($this->admin)
         ->putJson("/api/admin/provisioners/{$provisioner->uuid}/images", ['image_uuids' => [$image->uuid]])
         ->assertOk()
-        ->assertJsonFragment(['uuid' => $image->uuid, 'attached' => true, 'provisionerCount' => 2])
+        ->assertJsonFragment(['uuid' => $image->uuid, 'attached' => true, 'provisioner_count' => 2])
         ->assertJsonFragment(['uuid' => $dropped->uuid, 'attached' => false]);
 
     expect($image->fresh()->provisioners->pluck('uuid')->all())->toBe([$first->uuid, $provisioner->uuid])

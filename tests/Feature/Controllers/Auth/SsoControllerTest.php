@@ -112,7 +112,7 @@ describe('making a link', function () {
     it('takes the page to open', function () {
         $link = $this->postJson("/api/application/users/{$this->user->id}/generate-sso-token", ['redirect' => '/servers/1a2b3c4d'])
             ->assertCreated()
-            ->assertJsonPath('data.userId', $this->user->id)
+            ->assertJsonPath('data.user_id', $this->user->id)
             ->json('data.link');
 
         // A browser, not the token that made the link.

@@ -93,11 +93,11 @@ it('says how long it has waited, by the clock of the panel', function () {
     ($this->send)('restart');
     $this->travel(45)->seconds();
 
-    ($this->state)()->assertJsonPath('data.pendingPowerAction.waitedSeconds', 45);
+    ($this->state)()->assertJsonPath('data.pending_power_action.waited_seconds', 45);
 
     // The lock of any other command is gone by now.
     $this->travel(240)->seconds();
-    ($this->state)()->assertJsonPath('data.pendingPowerAction.command', 'restart');
+    ($this->state)()->assertJsonPath('data.pending_power_action.command', 'restart');
 });
 
 it('cuts the power of a guest that is still shutting down', function (string $command) {
@@ -106,7 +106,7 @@ it('cuts the power of a guest that is still shutting down', function (string $co
     ($this->send)('kill')->assertNoContent();
 
     expect($this->calls)->toBe([$command === 'restart' ? 'reboot' : $command, 'DELETE task', 'stop']);
-    ($this->state)()->assertJsonPath('data.pendingPowerAction.command', 'kill');
+    ($this->state)()->assertJsonPath('data.pending_power_action.command', 'kill');
 
     // It was forced off, so nothing starts it again.
     $this->guest = ['status' => 'stopped', 'uptime' => 0];
@@ -128,7 +128,7 @@ it('starts a server again after it forced the restart', function () {
 
     $this->guest = ['status' => 'stopped', 'uptime' => 0];
     $this->task = ['status' => 'stopped', 'exitstatus' => 'OK'];
-    ($this->state)()->assertJsonPath('data.pendingPowerAction.command', 'reset');
+    ($this->state)()->assertJsonPath('data.pending_power_action.command', 'reset');
     ($this->finish)()->assertReleased();
     expect($this->calls)->toBe(['reboot', 'DELETE task', 'stop', 'start']);
 
@@ -138,9 +138,9 @@ it('starts a server again after it forced the restart', function () {
 
     $this->travel(8)->seconds();
     $this->guest = ['status' => 'running', 'uptime' => 2];
-    ($this->state)()->assertJsonPath('data.pendingPowerAction', null)
-        ->assertJsonPath('data.lastPowerAction.command', 'reset')
-        ->assertJsonPath('data.lastPowerAction.ok', true);
+    ($this->state)()->assertJsonPath('data.pending_power_action', null)
+        ->assertJsonPath('data.last_power_action.command', 'reset')
+        ->assertJsonPath('data.last_power_action.ok', true);
     ($this->finish)()->assertNotReleased();
 });
 
@@ -153,9 +153,9 @@ it('says why a server did not come back from a forced restart', function () {
 
     $this->task = ['status' => 'stopped', 'exitstatus' => "storage 'nas' is not online"];
 
-    ($this->state)()->assertJsonPath('data.pendingPowerAction', null)
-        ->assertJsonPath('data.lastPowerAction.ok', false)
-        ->assertJsonPath('data.lastPowerAction.exitStatus', "storage 'nas' is not online");
+    ($this->state)()->assertJsonPath('data.pending_power_action', null)
+        ->assertJsonPath('data.last_power_action.ok', false)
+        ->assertJsonPath('data.last_power_action.exit_status', "storage 'nas' is not online");
     ($this->finish)()->assertNotReleased();
     expect($this->calls)->toHaveCount(4);
 });
@@ -202,9 +202,9 @@ it('starts a guest that shuts down after Proxmox stopped waiting for it', functi
     $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
     ($this->finish)()->assertReleased(10);
 
-    ($this->state)()->assertJsonPath('data.pendingPowerAction', null)
-        ->assertJsonPath('data.lastPowerAction.ok', false)
-        ->assertJsonPath('data.lastPowerAction.timedOut', true);
+    ($this->state)()->assertJsonPath('data.pending_power_action', null)
+        ->assertJsonPath('data.last_power_action.ok', false)
+        ->assertJsonPath('data.last_power_action.timed_out', true);
     $entry = AuditLog::query()->where('event', AuditEvent::SERVER_POWER_SENT)->sole();
     expect($entry->properties->get('failed'))->toBeTrue()
         ->and($this->calls)->toBe(['reboot']);
@@ -308,7 +308,7 @@ it('shuts a server down for work that needs it off', function () {
         ->and($shutdown->isOff($this->server))->toBeFalse();
 
     // Its owner sees the wait and can force it.
-    ($this->state)()->assertJsonPath('data.pendingPowerAction.command', 'shutdown');
+    ($this->state)()->assertJsonPath('data.pending_power_action.command', 'shutdown');
 
     $this->guest = ['status' => 'stopped', 'uptime' => 0];
     $this->task = ['status' => 'stopped', 'exitstatus' => 'OK'];

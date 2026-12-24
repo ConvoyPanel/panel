@@ -485,19 +485,19 @@ it('says since when a storage is offline, on the storage pages and the dashboard
     };
 
     $poll('available');
-    $this->getJson('/api/admin/storages')->assertJsonPath('data.0.offlineOn', []);
-    $this->getJson('/api/admin/overview')->assertJsonPath('data.offlineStorages', []);
+    $this->getJson('/api/admin/storages')->assertJsonPath('data.0.offline_on', []);
+    $this->getJson('/api/admin/overview')->assertJsonPath('data.offline_storages', []);
 
     $poll('unknown');
     $since = linkFor($this->node, $storage)->offline_since;
     $poll('unknown');
 
     expect(linkFor($this->node, $storage)->offline_since->equalTo($since))->toBeTrue();
-    $this->getJson('/api/admin/storages')->assertJsonPath('data.0.offlineOn.0.id', $this->node->id);
+    $this->getJson('/api/admin/storages')->assertJsonPath('data.0.offline_on.0.id', $this->node->id);
     $this->getJson('/api/admin/overview')
-        ->assertJsonPath('data.offlineStorages.0.name', $storage->display_name ?? 'nas')
-        ->assertJsonPath('data.offlineStorages.0.nodes', [$this->node->display_name])
-        ->assertJsonPath('data.offlineStorages.0.servers', 1);
+        ->assertJsonPath('data.offline_storages.0.name', $storage->display_name ?? 'nas')
+        ->assertJsonPath('data.offline_storages.0.nodes', [$this->node->display_name])
+        ->assertJsonPath('data.offline_storages.0.servers', 1);
 
     $poll('available');
     expect(linkFor($this->node, $storage)->offline_since)->toBeNull();

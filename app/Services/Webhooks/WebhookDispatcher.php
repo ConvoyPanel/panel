@@ -50,7 +50,7 @@ class WebhookDispatcher
             $delivery->update(['payload' => [
                 'id' => $delivery->uuid,
                 'event' => $event,
-                'occurredAt' => now()->toIso8601ZuluString(),
+                'occurred_at' => now()->toIso8601ZuluString(),
                 'data' => $data,
             ]]);
 
@@ -163,11 +163,11 @@ class WebhookDispatcher
         return [
             'id' => $server->id,
             'uuid' => $server->uuid,
-            'externalId' => $server->external_id,
+            'external_id' => $server->external_id,
             'name' => $server->name,
             'hostname' => $server->hostname,
-            'userId' => $server->user_id,
-            'nodeId' => $server->node_id,
+            'user_id' => $server->user_id,
+            'node_id' => $server->node_id,
             'lifecycle' => $server->lifecycle->value,
             'suspended' => $server->isSuspended(),
         ];
@@ -183,7 +183,7 @@ class WebhookDispatcher
         return $user === null ? null : [
             'id' => $user->id,
             'uuid' => $user->uuid,
-            'externalId' => $user->external_id,
+            'external_id' => $user->external_id,
             'name' => $user->name,
             'email' => $user->email,
         ];

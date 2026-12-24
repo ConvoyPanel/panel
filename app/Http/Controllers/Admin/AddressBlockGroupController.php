@@ -59,9 +59,9 @@ class AddressBlockGroupController
             ->allowedSorts([
                 'id',
                 SortsByExpression::text('name', 'address_block_groups.name'),
-                SortsByExpression::named('addressBlocksCount', 'address_blocks_count'),
-                SortsByExpression::named('nodesCount', 'nodes_count'),
-                AllowedSort::custom('inUse', new SortsAddressBlockGroupsByUse),
+                SortsByExpression::named('address_blocks_count', 'address_blocks_count'),
+                SortsByExpression::named('nodes_count', 'nodes_count'),
+                AllowedSort::custom('in_use', new SortsAddressBlockGroupsByUse),
             ])
             ->allowedFilters(
                 AllowedFilter::custom(

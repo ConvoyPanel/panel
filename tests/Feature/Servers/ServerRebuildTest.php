@@ -71,7 +71,7 @@ it('hands the kept SSH keys to another try when the rebuild fails', function () 
 
     $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
         ->assertOk()
-        ->assertJsonPath('data.settings.sshKeys', [KEPT_KEY]);
+        ->assertJsonPath('data.settings.ssh_keys', [KEPT_KEY]);
 });
 
 it('clears the SSH keys when it is sent an empty list', function () {
@@ -225,16 +225,16 @@ it('lists every disk it erases, before and in its answer', function (string $url
     ]])]);
     $url = sprintf($url, $this->server->uuid);
     $disks = [
-        ['size' => 10 * 1024 ** 3, 'isPrimary' => true],
-        ['size' => 20 * 1024 ** 3, 'isPrimary' => false],
+        ['size' => 10 * 1024 ** 3, 'is_primary' => true],
+        ['size' => 20 * 1024 ** 3, 'is_primary' => false],
     ];
     $this->actingAs($isStaff ? admin() : $this->user)->withSession(confirmedSession());
 
-    $this->getJson("{$url}/settings/reinstall")->assertOk()->assertExactJson(['data' => ['erasedDisks' => $disks]]);
+    $this->getJson("{$url}/settings/reinstall")->assertOk()->assertExactJson(['data' => ['erased_disks' => $disks]]);
 
     $this->postJson("{$url}/settings/reinstall", ['image_uuid' => installableImage()->uuid, 'should_start_on_completion' => true, 'account_password' => 'Str0ng!Passw0rd'])
         ->assertAccepted()
-        ->assertExactJson(['data' => ['erasedDisks' => $disks]]);
+        ->assertExactJson(['data' => ['erased_disks' => $disks]]);
 })->with([
     'customer' => ['/api/client/servers/%s', false],
     'admin' => ['/api/admin/servers/%s', true],
@@ -250,7 +250,7 @@ it('lists the disks on record while the node does not answer', function () {
 
     $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")
         ->assertOk()
-        ->assertJsonPath('data.erasedDisks.*.size', [10 * 1024 ** 3, 20 * 1024 ** 3]);
+        ->assertJsonPath('data.erased_disks.*.size', [10 * 1024 ** 3, 20 * 1024 ** 3]);
 });
 
 it('has no disks to erase on a server without a system', function () {
@@ -258,7 +258,7 @@ it('has no disks to erase on a server without a system', function () {
 
     $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/settings/reinstall")
         ->assertOk()
-        ->assertJsonPath('data.erasedDisks', []);
+        ->assertJsonPath('data.erased_disks', []);
 });
 
 it('shows what a rebuild erases only to someone who may rebuild', function () {
@@ -320,12 +320,12 @@ describe('canceling', function () {
     it('is offered until the old system is being stopped, and refused after that', function () {
         $url = "/api/client/servers/{$this->server->uuid}";
         ($this->step)('fetch-image')->markRunning();
-        $this->getJson("{$url}/deployment")->assertOk()->assertJsonPath('data.isCancelable', true);
+        $this->getJson("{$url}/deployment")->assertOk()->assertJsonPath('data.is_cancelable', true);
 
         ($this->step)('fetch-image')->markCompleted();
         expect(goesOn(new StopVmJob(($this->step)('stop-vm'))))->toBeTrue();
 
-        $this->getJson("{$url}/deployment")->assertOk()->assertJsonPath('data.isCancelable', false);
+        $this->getJson("{$url}/deployment")->assertOk()->assertJsonPath('data.is_cancelable', false);
         $this->deleteJson("{$url}/settings/reinstall")
             ->assertConflict()
             ->assertJsonPath('code', 'rebuild_past_cancel');

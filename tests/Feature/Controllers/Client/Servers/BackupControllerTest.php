@@ -61,7 +61,7 @@ function testCreateBackup(
 
         $response->assertCreated()
             ->assertJsonPath('data.name', 'Test Backup')
-            ->assertJsonPath('data.isLocked', false);
+            ->assertJsonPath('data.is_locked', false);
 
         Queue::assertPushed(
             MonitorBackupJob::class,
@@ -161,7 +161,7 @@ it('persists the requested backup lock', function () {
         ],
     )
         ->assertCreated()
-        ->assertJsonPath('data.isLocked', true);
+        ->assertJsonPath('data.is_locked', true);
 
     $this->assertDatabaseHas('backups', [
         'server_id' => $server->id,
@@ -421,7 +421,7 @@ describe('locking', function () {
 
         $this->patchJson($this->url, ['is_locked' => false])
             ->assertOk()
-            ->assertJsonPath('data.isLocked', false);
+            ->assertJsonPath('data.is_locked', false);
 
         $this->deleteJson($this->url)->assertNoContent();
 

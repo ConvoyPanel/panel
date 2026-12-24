@@ -41,12 +41,12 @@ export const acceptInvite = async (
     token: string,
     password: string
 ): Promise<{ twoFactor: boolean }> => {
-    const data = await apiFetch<{ two_factor?: boolean }>(
+    const data = await apiFetch<{ twoFactor?: boolean }>(
         InviteController.store(token),
         { body: { password, password_confirmation: password } }
     )
 
-    return { twoFactor: Boolean(data?.two_factor) }
+    return { twoFactor: Boolean(data?.twoFactor) }
 }
 
 /**
@@ -65,8 +65,8 @@ export const acceptInviteWithPasskey = async (
 
     const registration = await startRegistration({ optionsJSON })
 
-    const { recovery_codes: recoveryCodes } = await apiFetch<{
-        recovery_codes: string[] | null
+    const { recoveryCodes } = await apiFetch<{
+        recoveryCodes: string[] | null
     }>(InviteController.storePasskey(token), { body: { ...registration } })
 
     return recoveryCodes

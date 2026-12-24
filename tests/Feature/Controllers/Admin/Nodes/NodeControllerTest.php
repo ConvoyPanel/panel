@@ -103,12 +103,12 @@ it('can fetch live node status', function () {
     );
 
     $response->assertOk()
-        ->assertJsonPath('data.cpuUsage', 0.125)
-        ->assertJsonPath('data.loadAverage.1', 0.75)
+        ->assertJsonPath('data.cpu_usage', 0.125)
+        ->assertJsonPath('data.load_average.1', 0.75)
         ->assertJsonPath('data.memory.available', 24_000)
-        ->assertJsonPath('data.rootFilesystem.total', 100_000)
+        ->assertJsonPath('data.root_filesystem.total', 100_000)
         ->assertJsonPath('data.boot.mode', 'efi')
-        ->assertJsonPath('data.uptimeSeconds', 90_061);
+        ->assertJsonPath('data.uptime_seconds', 90_061);
 });
 
 it('handles optional live node status fields', function () {
@@ -132,7 +132,7 @@ it('handles optional live node status fields', function () {
         ->assertJsonPath('data.cpu.flags', '')
         ->assertJsonPath('data.memory.available', null)
         ->assertJsonPath('data.swap.total', 0)
-        ->assertJsonPath('data.boot.secureBoot', null);
+        ->assertJsonPath('data.boot.secure_boot', null);
 });
 
 it('reports why live node status could not be read', function () {
@@ -190,7 +190,7 @@ it('classifies any 401 Proxmox sends through Anchor as Anchor\'s token rejected'
             'should_verify_tls' => false,
         ])
         ->assertJsonPath('data.success', false)
-        ->assertJsonPath('data.errorCode', 'anchor_token_rejected');
+        ->assertJsonPath('data.error_code', 'anchor_token_rejected');
 });
 
 it('tests an edited address on an unsaved copy of the node, through its agent', function () {
@@ -327,10 +327,10 @@ it('exposes the node override and the global default it falls back to', function
     // The settings screen needs both: the node's own override, and the global
     // tier it would inherit if the override were cleared (the "effective" hint).
     $response->assertOk()
-        ->assertJsonPath('data.overagePenalty.action', 'throttle')
-        ->assertJsonPath('data.overagePenalty.rate', 5_000_000)
-        ->assertJsonPath('data.defaultOveragePenalty.action', 'throttle')
-        ->assertJsonPath('data.defaultOveragePenalty.rate', 1_000_000);
+        ->assertJsonPath('data.overage_penalty.action', 'throttle')
+        ->assertJsonPath('data.overage_penalty.rate', 5_000_000)
+        ->assertJsonPath('data.default_overage_penalty.action', 'throttle')
+        ->assertJsonPath('data.default_overage_penalty.rate', 1_000_000);
 });
 
 it('reports a null override when the node inherits', function () {
@@ -339,8 +339,8 @@ it('reports a null override when the node inherits', function () {
     );
 
     $response->assertOk()
-        ->assertJsonPath('data.overagePenalty', null)
-        ->assertJsonPath('data.defaultOveragePenalty.action', 'throttle');
+        ->assertJsonPath('data.overage_penalty', null)
+        ->assertJsonPath('data.default_overage_penalty.action', 'throttle');
 });
 
 it("can't downsize memory below what's allocated", function () {
@@ -516,15 +516,15 @@ it('closes a node to new servers and sets its vCPU overallocation', function () 
             'cpu_overallocate' => 200,
         ]))
         ->assertOk()
-        ->assertJsonPath('data.isAcceptingServers', false)
-        ->assertJsonPath('data.cpuOverallocate', 200);
+        ->assertJsonPath('data.is_accepting_servers', false)
+        ->assertJsonPath('data.cpu_overallocate', 200);
 
     // Null puts the vCPUs back to no limit; leaving the switch out leaves it as it is.
     $this->actingAs($this->user)
         ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['cpu_overallocate' => null]))
         ->assertOk()
-        ->assertJsonPath('data.isAcceptingServers', false)
-        ->assertJsonPath('data.cpuOverallocate', null);
+        ->assertJsonPath('data.is_accepting_servers', false)
+        ->assertJsonPath('data.cpu_overallocate', null);
 });
 
 it('changes only the fields that are given', function () {
@@ -534,13 +534,13 @@ it('changes only the fields that are given', function () {
     $before = $attributes();
     $patch = fn (array $fields) => $this->actingAs($this->user)->patchJson("/api/admin/nodes/{$this->node->id}", $fields);
 
-    $patch(['is_accepting_servers' => false])->assertOk()->assertJsonPath('data.isAcceptingServers', false);
+    $patch(['is_accepting_servers' => false])->assertOk()->assertJsonPath('data.is_accepting_servers', false);
 
     expect(array_keys(array_diff_assoc($attributes(), $before)))->toBe(['is_accepting_servers'])
         ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_NODE_UPDATED)->sole()->properties['changed'])
         ->toBe(['is_accepting_servers']);
 
-    $patch(['is_accepting_servers' => true])->assertOk()->assertJsonPath('data.isAcceptingServers', true);
+    $patch(['is_accepting_servers' => true])->assertOk()->assertJsonPath('data.is_accepting_servers', true);
     $patch(['memory_overallocate' => 50])->assertJsonValidationErrorFor('memory');
     $patch(['memory_overallocate' => 100])->assertOk();
     $patch(['display_name' => ''])->assertJsonValidationErrorFor('display_name');

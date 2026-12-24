@@ -31,9 +31,9 @@ class TokenController
             ->allowedSorts([
                 'id',
                 SortsByExpression::text('name', 'personal_access_tokens.name'),
-                SortsByExpression::text('createdBy', '(select name from users where users.id = personal_access_tokens.created_by)'),
-                SortsByExpression::named('lastUsedAt', 'personal_access_tokens.last_used_at'),
-                SortsByExpression::named('expiresAt', 'personal_access_tokens.expires_at'),
+                SortsByExpression::text('created_by', '(select name from users where users.id = personal_access_tokens.created_by)'),
+                SortsByExpression::named('last_used_at', 'personal_access_tokens.last_used_at'),
+                SortsByExpression::named('expires_at', 'personal_access_tokens.expires_at'),
             ])
             ->where('personal_access_tokens.type', ApiKeyType::APPLICATION->value)
             ->paginate(PerPage::from($request))->appends(

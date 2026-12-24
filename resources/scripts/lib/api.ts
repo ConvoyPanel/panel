@@ -22,6 +22,8 @@ export type ApiFetchInit = {
     headers?: Record<string, string>
     /** Abort the request — what a Cancel button is wired to. */
     signal?: AbortSignal
+    /** For an answer whose names are data: keep them as the server sent them. */
+    keepNames?: boolean
     /** Bytes sent so far, for a request large enough to be worth showing. */
     onUploadProgress?: (loaded: number, total?: number) => void
 }
@@ -37,6 +39,7 @@ export async function apiFetch<TResponse>(
         params: init.params,
         headers: init.headers,
         signal: init.signal,
+        keepNames: init.keepNames,
         onUploadProgress: init.onUploadProgress
             ? event => init.onUploadProgress!(event.loaded, event.total)
             : undefined,

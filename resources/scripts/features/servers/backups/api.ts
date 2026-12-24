@@ -26,11 +26,9 @@ export type BackupListParams = QueryBuilderParams<
 // row needs date/enum normalization via rawDataToBackup.
 type RawBackupsResponse = PaginatedResponse<unknown> & {
     meta: {
-        /* eslint-disable camelcase */
-        backup_count: number
-        backup_size: number
-        can_compress: boolean
-        /* eslint-enable camelcase */
+        backupCount: number
+        backupSize: number
+        canCompress: boolean
     }
 }
 
@@ -54,9 +52,9 @@ export const backupQueries = {
                 return {
                     items: res.data.map(rawDataToBackup),
                     pagination: res.pagination,
-                    backupCount: res.meta.backup_count,
-                    backupSize: res.meta.backup_size,
-                    canCompress: res.meta.can_compress,
+                    backupCount: res.meta.backupCount,
+                    backupSize: res.meta.backupSize,
+                    canCompress: res.meta.canCompress,
                 }
             },
             placeholderData: keepPreviousData,

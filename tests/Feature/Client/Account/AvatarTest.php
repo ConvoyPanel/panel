@@ -97,7 +97,7 @@ it('removes the picture and its file', function () {
     $this->actingAs($user)
         ->deleteJson('/api/client/account/avatar')
         ->assertSuccessful()
-        ->assertJsonPath('data.avatarUrl', null);
+        ->assertJsonPath('data.avatar_url', null);
 
     expect($user->refresh()->avatar_path)->toBeNull();
     $disk->assertMissing($path);
@@ -121,7 +121,7 @@ it('serves a stored picture to a signed-in browser and nobody else', function ()
 
     // The URL the account actually hands the frontend, not one rebuilt here:
     // an accessor that prefixed the path twice still passed a test that did.
-    $url = parse_url($response->json('data.avatarUrl'), PHP_URL_PATH);
+    $url = parse_url($response->json('data.avatar_url'), PHP_URL_PATH);
 
     // With an extension, the image's Caddyfile adds a public cache header next
     // to the private one this route sends. See User::avatarUrl().

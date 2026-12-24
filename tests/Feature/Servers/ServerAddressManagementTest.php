@@ -57,8 +57,8 @@ it('adds free addresses from the server\'s bridge and writes them to the guest',
         ->assertOk()
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.ip', '203.0.113.10')
-        ->assertJsonPath('data.0.isPrimary', true)
-        ->assertJsonPath('data.1.isPrimary', false);
+        ->assertJsonPath('data.0.is_primary', true)
+        ->assertJsonPath('data.1.is_primary', false);
 
     expect($server->refresh()->primary_ipv4_address_id)->toBe($addresses['203.0.113.10']->id)
         ->and($addresses['203.0.113.11']->refresh()->state)->toBe(AddressState::Assigned)
@@ -131,7 +131,7 @@ it('moves the primary to another address when it is removed, and frees the addre
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.ip', '203.0.113.11')
-        ->assertJsonPath('data.0.isPrimary', true);
+        ->assertJsonPath('data.0.is_primary', true);
 
     $freed = $addresses['203.0.113.10']->refresh();
     expect($server->refresh()->primary_ipv4_address_id)->toBe($addresses['203.0.113.11']->id)
@@ -161,7 +161,7 @@ it('makes an address the primary one', function () {
         ->postJson(addressesUrl($server, "/{$addresses['203.0.113.11']->id}/primary"))
         ->assertOk()
         ->assertJsonPath('data.0.ip', '203.0.113.11')
-        ->assertJsonPath('data.0.isPrimary', true);
+        ->assertJsonPath('data.0.is_primary', true);
 
     expect($server->refresh()->primary_ipv4_address_id)->toBe($addresses['203.0.113.11']->id);
 });
@@ -292,7 +292,7 @@ it('tells the customer which address cloud-init sets up', function () {
         ->getJson("/api/client/servers/{$server->uuid}/addresses")
         ->assertOk()
         ->assertJsonPath('data.0.ip', '203.0.113.10')
-        ->assertJsonPath('data.0.isPrimary', false)
+        ->assertJsonPath('data.0.is_primary', false)
         ->assertJsonPath('data.1.ip', '203.0.113.12')
-        ->assertJsonPath('data.1.isPrimary', true);
+        ->assertJsonPath('data.1.is_primary', true);
 });

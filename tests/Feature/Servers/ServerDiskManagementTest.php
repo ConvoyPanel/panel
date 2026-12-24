@@ -26,8 +26,8 @@ it('lists a server\'s disks ordered by index', function () {
         ->getJson("/api/admin/servers/{$server->uuid}/disks")
         ->assertOk()
         ->assertJsonCount(2, 'data')
-        ->assertJsonPath('data.0.isPrimary', true)
-        ->assertJsonPath('data.1.isPrimary', false);
+        ->assertJsonPath('data.0.is_primary', true)
+        ->assertJsonPath('data.1.is_primary', false);
 });
 
 it('fills in the primary disk\'s slot from the guest for a server built before it was recorded', function () {
@@ -69,7 +69,7 @@ it('adds a secondary disk and allocates it on Proxmox', function () {
             'size' => 50 * BYTES_PER_GIB,
         ])
         ->assertCreated()
-        ->assertJsonPath('data.isPrimary', false);
+        ->assertJsonPath('data.is_primary', false);
 
     // A new secondary row exists, allocated on the first free scsi slot (the
     // fixture has no scsi disks) via the STORAGE:SIZE_GiB syntax.

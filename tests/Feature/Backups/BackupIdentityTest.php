@@ -76,7 +76,7 @@ it('does not restore another VM\'s backup for a customer', function (array $body
     assertNothingRestored();
 
     $this->getJson("/api/client/servers/{$this->server->uuid}/backups")
-        ->assertJsonPath('data.0.isUnrecognized', true);
+        ->assertJsonPath('data.0.is_unrecognized', true);
 })->with([
     'asked' => [[]],
     'claiming it is theirs' => [['confirm_guest' => true]],
@@ -101,7 +101,7 @@ it('tells an administrator whose VM it is, and restores it once they confirm', f
             'name' => 'db-prod',
             'addresses' => ['203.0.113.9'],
             'uuid' => OTHER_GUEST,
-            'serverUuid' => FIXTURE_GUEST_UUID,
+            'server_uuid' => FIXTURE_GUEST_UUID,
         ]);
 
     expect($response->json('message'))

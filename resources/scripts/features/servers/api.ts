@@ -3,6 +3,7 @@ import ServerController from '@/wayfinder/actions/App/Http/Controllers/Client/Se
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 
 import { type PaginatedResponse, apiFetch } from '@/lib/api'
+import { toSnakeCase } from '@/lib/wire.ts'
 
 export type ServerData = App.Data.Server.ServerData
 
@@ -18,7 +19,7 @@ const buildListParams = (params: ServerListParams = {}) => ({
     'page': params.page,
     'filter[*]': params.filter?.['*'],
     'per_page': params.perPage,
-    'sort': params.sort,
+    'sort': params.sort && toSnakeCase(params.sort),
 })
 
 const toPaginatedResult = <T>(
@@ -50,11 +51,5 @@ export const serverQueries = {
             // guest-state cache and never touches PVE, so this costs a query,
             // not a round trip per server.
             refetchInterval: 30_000,
-        }),
-
-    detail: (uuid: string) =>
-        queryOptions({
-            queryKey: [...serverQueries.all(), 'detail', uuid] as const,
-            queryFn: () => apiFetch<ServerData>(ServerController.show(uuid)),
         }),
 }

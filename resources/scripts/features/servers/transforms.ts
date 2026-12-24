@@ -2,9 +2,8 @@ import { Backup, BackupErrorCode } from '@/features/servers/types.ts'
 import { ServerResources } from '@/types/server'
 
 export const rawDataToServerResources = (data: any): ServerResources => ({
-    // ResourceController emits snake_case (it returns a raw array, not a laravel-data DTO).
-    usedBytes: data.used_bytes,
-    totalBytes: data.total_bytes,
+    usedBytes: data.usedBytes,
+    totalBytes: data.totalBytes,
 })
 
 export const rawDataToBackup = (data: any): Backup => ({

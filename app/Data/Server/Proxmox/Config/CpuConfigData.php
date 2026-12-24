@@ -45,7 +45,7 @@ class CpuConfigData extends Data
 
         // TODO: parsing of NUMA topology
 
-        public int $hotpluggedVCpuCount,
+        public int $hotpluggedVcpuCount,
 
         /**
          * @var $affinity
@@ -69,7 +69,7 @@ class CpuConfigData extends Data
             weight: $get('cpuunits', 100),
             freezeAtStartup: $get('freeze', false),
             isNumaEnabled: $get('numa', false),
-            hotpluggedVCpuCount: $get('vcpus', 0),
+            hotpluggedVcpuCount: $get('vcpus', 0),
             affinity: $get('affinity'),
         );
     }

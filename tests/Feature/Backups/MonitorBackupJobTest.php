@@ -129,8 +129,8 @@ it('says that the storage couldn\'t be reached, and which one, to an administrat
         ->error_message->toStartWith("Couldn't reach {$this->backup->storage->name} from {$server->node->display_name}: ");
 
     $this->actingAs($server->user)->getJson("/api/client/servers/{$server->uuid}/backups")
-        ->assertJsonPath('data.0.errorCode', 'storage_unreachable')
-        ->assertJsonPath('data.0.errorMessage', null);
+        ->assertJsonPath('data.0.error_code', 'storage_unreachable')
+        ->assertJsonPath('data.0.error_message', null);
 })->with([
     'a backup server that\'s down' => [
         ['INFO: starting new backup job: vzdump 100 --storage pbs-test'],

@@ -13,16 +13,8 @@ const guestsRoute = NodeGuestController['/api/admin/nodes/{node}/guests']
 export const nodeGuestsQuery = (nodeId: number) =>
     queryOptions({
         queryKey: [...nodeQueries.details(), nodeId, 'guests'] as const,
-        queryFn: async (): Promise<NodeGuests> => {
-            const { data } = await apiFetch<
-                DataResponse<
-                    Omit<NodeGuests, 'missing'> & {
-                        missing: { data: NodeGuests['missing'] }
-                    }
-                >
-            >(guestsRoute(nodeId))
-
-            return { ...data, missing: data.missing.data }
-        },
+        queryFn: async (): Promise<NodeGuests> =>
+            (await apiFetch<DataResponse<NodeGuests>>(guestsRoute(nodeId)))
+                .data,
         refetchInterval: pollUntilNotFound(60_000),
     })

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Ipam\GenerateAddressesAction;
 use App\Data\Ipam\BulkAddressResultData;
-use App\Data\Ipam\GeneratedAddressesData;
 use App\Data\Ipam\IpamAddressData;
 use App\Data\PaginationMeta;
 use App\Enums\Audit\AuditEvent;
@@ -169,7 +168,7 @@ class AddressController
             properties: ['base_ip' => $addressBlock->base_ip],
         );
 
-        return GeneratedAddressesData::from($result);
+        return $result;
     }
 
     public function update(UpdateAddressRequest $request, AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock, Address $address)

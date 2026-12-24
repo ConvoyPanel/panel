@@ -41,7 +41,7 @@ it('counts the servers attached to each interface', function () {
     );
 
     $response->assertOk();
-    expect(collect($response->json('data'))->pluck('serversCount', 'id')->all())
+    expect(collect($response->json('data'))->pluck('servers_count', 'id')->all())
         ->toBe([
             $this->interface->id => 2,
             $empty->id => 0,
@@ -64,7 +64,7 @@ it('returns a zero count for a freshly created interface', function () {
         ['name' => 'vmbr2', 'is_vlan_aware' => false],
     );
 
-    $response->assertCreated()->assertJsonPath('data.serversCount', 0);
+    $response->assertCreated()->assertJsonPath('data.servers_count', 0);
 });
 
 it('creates an interface that is not vlan-aware when the field is left out', function () {
@@ -74,8 +74,8 @@ it('creates an interface that is not vlan-aware when the field is left out', fun
     );
 
     $response->assertCreated()
-        ->assertJsonPath('data.isVlanAware', false)
-        ->assertJsonPath('data.vlanTag', null)
+        ->assertJsonPath('data.is_vlan_aware', false)
+        ->assertJsonPath('data.vlan_tag', null)
         ->assertJsonPath('data.vlans', []);
     expect(NetworkInterface::find($response->json('data.id'))->is_vlan_aware)->toBeFalse();
 });
@@ -109,7 +109,7 @@ it('lists declared and undeclared vlans together', function () {
         ->firstWhere('id', $trunk->id)['vlans'];
 
     expect(collect($vlans)->map(fn ($vlan) => [
-        $vlan['tag'], $vlan['serversCount'], $vlan['id'] !== null,
+        $vlan['tag'], $vlan['servers_count'], $vlan['id'] !== null,
     ])->all())->toBe([
         [100, 1, false],  // in use via inheritance, undeclared
         [205, 1, true],   // declared and in use
@@ -137,7 +137,7 @@ it('counts the address pools attached to an interface', function () {
         "/api/admin/nodes/{$this->node->id}/network-interfaces",
     );
 
-    $response->assertOk()->assertJsonPath('data.0.addressPoolsCount', 1);
+    $response->assertOk()->assertJsonPath('data.0.address_pools_count', 1);
 });
 
 it('lists the ip ranges of the pools attached to an interface', function () {
@@ -162,7 +162,7 @@ it('lists the ip ranges of the pools attached to an interface', function () {
     $this->actingAs($this->user)
         ->getJson("/api/admin/nodes/{$this->node->id}/network-interfaces")
         ->assertOk()
-        ->assertJsonPath('data.0.ipRanges', ['198.51.100.0/25', '203.0.113.0/24', '2001:db8::/64']);
+        ->assertJsonPath('data.0.ip_ranges', ['198.51.100.0/25', '203.0.113.0/24', '2001:db8::/64']);
 });
 
 it('drops declared vlans when an admin turns off VLAN-aware on a bridge Proxmox does not list', function () {
@@ -196,7 +196,7 @@ it('keeps the count on the update response', function () {
         ['name' => 'vmbr0', 'description' => 'Primary bridge'],
     );
 
-    $response->assertOk()->assertJsonPath('data.serversCount', 3);
+    $response->assertOk()->assertJsonPath('data.servers_count', 3);
 });
 
 it('records only the fields an interface update changed', function () {
@@ -242,9 +242,9 @@ it('lists the bridges the node reports', function () {
         [
             'name' => 'natnet',
             'kind' => 'sdn',
-            'isVlanAware' => false,
-            'allowedVlanTags' => null,
-            'isActive' => true,
+            'is_vlan_aware' => false,
+            'allowed_vlan_tags' => null,
+            'is_active' => true,
             'cidr' => null,
             'cidr6' => null,
             'gateway' => null,
@@ -253,9 +253,9 @@ it('lists the bridges the node reports', function () {
         [
             'name' => 'vmbr0',
             'kind' => 'linux',
-            'isVlanAware' => false,
-            'allowedVlanTags' => null,
-            'isActive' => true,
+            'is_vlan_aware' => false,
+            'allowed_vlan_tags' => null,
+            'is_active' => true,
             'cidr' => '203.0.113.10/24',
             'cidr6' => null,
             'gateway' => '203.0.113.1',
@@ -264,10 +264,10 @@ it('lists the bridges the node reports', function () {
         [
             'name' => 'vmbr2',
             'kind' => 'linux',
-            'isVlanAware' => true,
+            'is_vlan_aware' => true,
             // No `bridge_vids`: Proxmox's own default.
-            'allowedVlanTags' => '2-4094',
-            'isActive' => false,
+            'allowed_vlan_tags' => '2-4094',
+            'is_active' => false,
             'cidr' => null,
             'cidr6' => null,
             'gateway' => null,
@@ -289,9 +289,9 @@ it('takes the VLAN settings of a bridge the node lists from Proxmox', function (
     );
 
     $response->assertCreated()
-        ->assertJsonPath('data.isVlanAware', true)
-        ->assertJsonPath('data.allowedVlanTags', '10,20,100-200')
-        ->assertJsonPath('data.vlanTag', 150);
+        ->assertJsonPath('data.is_vlan_aware', true)
+        ->assertJsonPath('data.allowed_vlan_tags', '10,20,100-200')
+        ->assertJsonPath('data.vlan_tag', 150);
 });
 
 it('refuses a VLAN-aware setting that Proxmox contradicts', function () {
@@ -318,9 +318,9 @@ it('keeps the admin’s VLAN setting for a bridge the node does not list', funct
             ['name' => 'vmbr9', 'is_vlan_aware' => true, 'vlan_tag' => 300],
         )
         ->assertCreated()
-        ->assertJsonPath('data.isVlanAware', true)
-        ->assertJsonPath('data.allowedVlanTags', '2-4094')
-        ->assertJsonPath('data.vlanTag', 300);
+        ->assertJsonPath('data.is_vlan_aware', true)
+        ->assertJsonPath('data.allowed_vlan_tags', '2-4094')
+        ->assertJsonPath('data.vlan_tag', 300);
 });
 
 it('refuses a default tag the bridge does not allow', function () {
@@ -380,9 +380,9 @@ it('brings the saved interfaces up to date when the node’s bridges are read', 
             ->json('data'),
     )->keyBy('name');
 
-    expect(collect($interfaces['vmbr5']['vlans'])->map(fn ($vlan) => [$vlan['tag'], $vlan['serversCount'], $vlan['isAllowed']])->all())
+    expect(collect($interfaces['vmbr5']['vlans'])->map(fn ($vlan) => [$vlan['tag'], $vlan['servers_count'], $vlan['is_allowed']])->all())
         ->toBe([[205, 1, false]])
-        ->and(collect($interfaces['vmbr6']['vlans'])->map(fn ($vlan) => [$vlan['tag'], $vlan['isAllowed']])->all())
+        ->and(collect($interfaces['vmbr6']['vlans'])->map(fn ($vlan) => [$vlan['tag'], $vlan['is_allowed']])->all())
         ->toBe([[15, true], [30, false]]);
 });
 
@@ -400,7 +400,7 @@ it('keeps the default tag when a bridge Proxmox stopped reporting as VLAN-aware 
             ['name' => 'vmbr5', 'description' => 'Uplink', 'vlan_tag' => null],
         )
         ->assertOk()
-        ->assertJsonPath('data.isVlanAware', false);
+        ->assertJsonPath('data.is_vlan_aware', false);
 
     expect($trunk->refresh()->vlan_tag)->toBe(100)
         ->and($server->refresh()->vlan_tag)->toBe(205);

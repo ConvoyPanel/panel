@@ -93,7 +93,7 @@ class NetworkInterfaceController
      */
     public function natWarnings(Node $node)
     {
-        return ['data' => ['rerunsCommands' => $this->network->setNode($node)->hasInterfaceCommands()]];
+        return ['data' => ['reruns_commands' => $this->network->setNode($node)->hasInterfaceCommands()]];
     }
 
     /**

@@ -118,7 +118,7 @@ it('lists the networks of a pool, and finds it by one or by an address in it', f
     $response = $this->actingAs(admin())->getJson('/api/admin/address-block-groups?filter[*]='.urlencode($search))->assertOk();
 
     if ($found) {
-        $response->assertJsonPath('data.0.ipRanges', ['203.0.113.0/24', '2001:db8::/64']);
+        $response->assertJsonPath('data.0.ip_ranges', ['203.0.113.0/24', '2001:db8::/64']);
     } else {
         $response->assertJsonCount(0, 'data');
     }
@@ -151,9 +151,9 @@ describe('a new pool in one request', function () {
             'vlan_tag' => 10,
         ])
             ->assertCreated()
-            ->assertJsonPath('data.addressBlocksCount', 1)
-            ->assertJsonPath('data.nodesCount', 1)
-            ->assertJsonPath('data.capacity.totalUnits', 256)
+            ->assertJsonPath('data.address_blocks_count', 1)
+            ->assertJsonPath('data.nodes_count', 1)
+            ->assertJsonPath('data.capacity.total_units', 256)
             ->json('data.id');
 
         $block = AddressBlock::query()->sole();
@@ -178,7 +178,7 @@ describe('a new pool in one request', function () {
     ]);
 
     it('can still be only a name', function () {
-        ($this->pool)([])->assertCreated()->assertJsonPath('data.addressBlocksCount', 0);
+        ($this->pool)([])->assertCreated()->assertJsonPath('data.address_blocks_count', 0);
 
         // As the form sends it when nothing else was entered.
         ($this->pool)(['cidr' => '', 'gateway' => '', 'network_interface_id' => null, 'vlan_tag' => null])->assertCreated();

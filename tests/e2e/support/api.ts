@@ -1,5 +1,6 @@
-import { APIResponse, Page } from '@playwright/test'
+import { APIResponse, Page, Response } from '@playwright/test'
 
+import { fromWire } from '../../../resources/scripts/lib/wire'
 import { PASSWORD } from './users'
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -36,6 +37,10 @@ export const api = (page: Page) => ({
     delete: (url: string) => call(page, 'DELETE', url),
 })
 
+/** An answer's body with the names the panel's own code has for it. */
+export const readJson = async (response: APIResponse | Response) =>
+    fromWire(await response.json()) as any
+
 /** `GET` and unwrap `data`, failing loudly on anything but 2xx. */
 export const getData = async <T = any>(page: Page, url: string): Promise<T> => {
     const response = await api(page).get(url)
@@ -46,7 +51,7 @@ export const getData = async <T = any>(page: Page, url: string): Promise<T> => {
         )
     }
 
-    return (await response.json()).data
+    return (await readJson(response)).data
 }
 
 export interface AdminUser {
@@ -69,7 +74,7 @@ export const findUser = async (
         )
     }
 
-    const [user] = (await response.json()).data
+    const [user] = (await readJson(response)).data
 
     if (!user)
         throw new Error(`No account for ${email}; did the E2eSeeder run?`)
@@ -91,7 +96,7 @@ export const findServer = async (
         )
     }
 
-    const [server] = (await response.json()).data
+    const [server] = (await readJson(response)).data
 
     if (!server) throw new Error(`No ${name} server; did the E2eSeeder run?`)
 

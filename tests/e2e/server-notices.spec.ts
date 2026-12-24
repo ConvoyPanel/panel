@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 
-import { getData } from './support/api'
+import { getData, readJson } from './support/api'
 import {
     customerServer,
     mockState,
@@ -121,7 +121,7 @@ test.describe('as a customer', () => {
         }))
         await page.route(/\/api\/client\/servers(\?.*)?$/, async route => {
             const response = await route.fetch()
-            const { data, ...rest } = await response.json()
+            const { data, ...rest } = await readJson(response)
             await route.fulfill({
                 json: {
                     ...rest,
@@ -169,7 +169,7 @@ test.describe('as an admin', () => {
             url => /\/api\/admin\/servers\/\d+$/.test(url.pathname),
             async route => {
                 const response = await route.fetch()
-                const { data } = await response.json()
+                const { data } = await readJson(response)
                 await route.fulfill({ json: { data: { ...data, ...patch() } } })
             }
         )

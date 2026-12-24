@@ -28,7 +28,7 @@ it('shows whether reports go out', function () {
     $this->actingAs(admin())
         ->getJson('/api/admin/settings/telemetry')
         ->assertOk()
-        ->assertExactJson(['data' => ['enabled' => true, 'disabledBy' => null]]);
+        ->assertExactJson(['data' => ['enabled' => true, 'disabled_by' => null]]);
 });
 
 it('names the environment variable that turned telemetry off', function (array $config, string $variable) {
@@ -38,7 +38,7 @@ it('names the environment variable that turned telemetry off', function (array $
         ->getJson('/api/admin/settings/telemetry')
         ->assertOk()
         ->assertJsonPath('data.enabled', false)
-        ->assertJsonPath('data.disabledBy', $variable);
+        ->assertJsonPath('data.disabled_by', $variable);
 })->with([
     [['convoy.telemetry.enabled' => false], 'CONVOY_TELEMETRY_ENABLED'],
     [['convoy.telemetry.url' => ''], 'CONVOY_TELEMETRY_URL'],

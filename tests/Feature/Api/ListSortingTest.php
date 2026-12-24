@@ -123,7 +123,7 @@ describe('users', function () {
 
         expect(sorted('/api/admin/users', $sort, 'name', $viewer))
             ->toBe(['Superadmin', 'Billing', 'NOC 2', 'NOC 10', 'Support', 'nobody']);
-    })->with(['isRootAdmin', 'adminRoleId']);
+    })->with(['is_root_admin', 'admin_role_id']);
 });
 
 it('sorts nodes', function (string $sort, array $expected) {
@@ -141,10 +141,10 @@ it('sorts nodes', function (string $sort, array $expected) {
     Server::factory()->for(Node::firstWhere('display_name', 'Alpha'))->create(['memory' => 500 * 1024 ** 2]);
     Server::factory()->for(Node::firstWhere('display_name', 'bravo'))->create(['memory' => 1000 * 1024 ** 2]);
 
-    expect(sorted('/api/admin/nodes', $sort, 'displayName'))->toBe($expected);
+    expect(sorted('/api/admin/nodes', $sort, 'display_name'))->toBe($expected);
 })->with([
-    'name' => ['displayName', ['Alpha', 'bravo', 'charlie']],
-    'name, descending' => ['-displayName', ['charlie', 'bravo', 'Alpha']],
+    'name' => ['display_name', ['Alpha', 'bravo', 'charlie']],
+    'name, descending' => ['-display_name', ['charlie', 'bravo', 'Alpha']],
     'FQDN' => ['fqdn', ['bravo', 'charlie', 'Alpha']],
     'status, unreachable first' => ['status', ['bravo', 'charlie', 'Alpha']],
     'memory' => ['memory', ['charlie', 'bravo', 'Alpha']],
@@ -184,10 +184,10 @@ describe('IPAM', function () {
     })->with([
         'name' => ['name', ['empty', 'full', 'Half', 'sparse']],
         'name, descending' => ['-name', ['sparse', 'Half', 'full', 'empty']],
-        'blocks' => ['addressBlocksCount', ['full', 'sparse', 'empty', 'Half']],
-        'nodes, descending' => ['-nodesCount', ['sparse', 'empty', 'full', 'Half']],
-        'in use' => ['inUse', ['Half', 'full', 'sparse', 'empty']],
-        'in use, descending' => ['-inUse', ['full', 'Half', 'empty', 'sparse']],
+        'blocks' => ['address_blocks_count', ['full', 'sparse', 'empty', 'Half']],
+        'nodes, descending' => ['-nodes_count', ['sparse', 'empty', 'full', 'Half']],
+        'in use' => ['in_use', ['Half', 'full', 'sparse', 'empty']],
+        'in use, descending' => ['-in_use', ['full', 'Half', 'empty', 'sparse']],
     ]);
 
     it('sorts a group\'s nodes', function (string $sort, array $expected) {
@@ -197,7 +197,7 @@ describe('IPAM', function () {
             $group->networkInterfaces()->attach(NetworkInterface::factory()->for($node)->create(['name' => $bridge]));
         }
 
-        expect(sorted("/api/admin/address-block-groups/{$group->id}/nodes", $sort, 'node.displayName'))->toBe($expected);
+        expect(sorted("/api/admin/address-block-groups/{$group->id}/nodes", $sort, 'node.display_name'))->toBe($expected);
     })->with([
         'node' => ['node', ['Alpha', 'bravo']],
         'node, descending' => ['-node', ['bravo', 'Alpha']],
@@ -245,10 +245,10 @@ it('sorts API tokens', function (string $sort, array $expected) {
     expect(sorted('/api/admin/tokens', $sort, 'name'))->toBe($expected);
 })->with([
     'name' => ['name', ['Alpha', 'bravo', 'charlie']],
-    'creator' => ['createdBy', ['Alpha', 'bravo', 'charlie']],
-    'creator, descending' => ['-createdBy', ['bravo', 'Alpha', 'charlie']],
-    'last used, latest first' => ['-lastUsedAt', ['charlie', 'bravo', 'Alpha']],
-    'expiry, soonest first' => ['expiresAt', ['charlie', 'Alpha', 'bravo']],
+    'creator' => ['created_by', ['Alpha', 'bravo', 'charlie']],
+    'creator, descending' => ['-created_by', ['bravo', 'Alpha', 'charlie']],
+    'last used, latest first' => ['-last_used_at', ['charlie', 'bravo', 'Alpha']],
+    'expiry, soonest first' => ['expires_at', ['charlie', 'Alpha', 'bravo']],
 ]);
 
 describe('webhooks', function () {
@@ -281,16 +281,16 @@ describe('webhooks', function () {
         'no sort, oldest first' => ['', ['bravo', 'alpha', 'charlie']],
         'URL' => ['url', ['alpha', 'bravo', 'charlie']],
         'description, descending' => ['-description', ['charlie', 'bravo', 'alpha']],
-        'state, enabled first' => ['isEnabled', ['alpha', 'charlie', 'bravo']],
-        'latest delivery, newest first' => ['-latestDelivery', ['bravo', 'alpha', 'charlie']],
+        'state, enabled first' => ['is_enabled', ['alpha', 'charlie', 'bravo']],
+        'latest delivery, newest first' => ['-latest_delivery', ['bravo', 'alpha', 'charlie']],
     ]);
 
     it('sorts a webhook\'s deliveries', function (string $sort, array $expected) {
         expect(sorted("/api/admin/webhooks/{$this->bravo->uuid}/deliveries", $sort, 'attempts'))->toBe($expected);
     })->with([
-        'time' => ['createdAt', [1, 2, 3]],
+        'time' => ['created_at', [1, 2, 3]],
         'attempts, descending' => ['-attempts', [3, 2, 1]],
-        'response' => ['responseStatus', [1, 3, 2]],
+        'response' => ['response_status', [1, 3, 2]],
     ]);
 });
 
@@ -303,7 +303,7 @@ it('sorts ISOs', function (string $sort, array $expected) {
     expect(sorted('/api/admin/isos', $sort, 'name'))->toBe($expected);
 })->with([
     'name' => ['name', ['Alpha', 'bravo', 'charlie']],
-    'file' => ['fileName', ['bravo', 'charlie', 'Alpha']],
+    'file' => ['file_name', ['bravo', 'charlie', 'Alpha']],
     'size' => ['size', ['charlie', 'bravo', 'Alpha']],
     'size, descending' => ['-size', ['bravo', 'charlie', 'Alpha']],
 ]);
@@ -320,6 +320,6 @@ it('sorts a server\'s backups', function (string $sort, array $expected) {
     'name' => ['name', ['Alpha', 'bravo', 'charlie']],
     'size, unfinished last' => ['size', ['Alpha', 'bravo', 'charlie']],
     'size, descending' => ['-size', ['bravo', 'Alpha', 'charlie']],
-    'created' => ['createdAt', ['Alpha', 'charlie', 'bravo']],
+    'created' => ['created_at', ['Alpha', 'charlie', 'bravo']],
     'created, by its older name' => ['-created_at', ['bravo', 'charlie', 'Alpha']],
 ]);

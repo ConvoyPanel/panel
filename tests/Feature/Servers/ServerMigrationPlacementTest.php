@@ -285,8 +285,8 @@ it('takes the picks over the API', function () {
 
     $this->getJson("/api/admin/servers/{$this->server->uuid}/migration/{$this->target->id}?storage_id={$nvme->id}&network_interface_id={$uplink->id}")
         ->assertOk()
-        ->assertJsonPath('data.storageId', $nvme->id)
-        ->assertJsonPath('data.networkInterfaceId', $uplink->id);
+        ->assertJsonPath('data.storage_id', $nvme->id)
+        ->assertJsonPath('data.network_interface_id', $uplink->id);
 
     $this->postJson("/api/admin/servers/{$this->server->uuid}/migration", ['node_id' => $this->target->id])
         ->assertConflict()

@@ -60,28 +60,26 @@ class UserController
                         'email',
                         array_map(fn ($email) => mb_strtolower(trim((string) $email)), (array) $value),
                     )),
-                    AllowedFilter::exact('externalId', 'external_id'),
                     AllowedFilter::exact('external_id'),
                     // Guests are provisioned by a customer sharing a server rather than by the
                     // operator, and conflating the two is exactly what this filter exists to
                     // prevent. `admin_role_id` filters staff the same way.
                     AllowedFilter::exact('type'),
-                    AllowedFilter::custom('adminRoleId', FiltersExactTyped::bigint(), 'admin_role_id'),
+                    AllowedFilter::custom('admin_role_id', FiltersExactTyped::bigint()),
                     AllowedFilter::custom('*', new FiltersUserWildcard),
                 ],
             )
-            // The admin list is sortable by every column it shows. Sorts are named after the
-            // response's camelCase properties, since the table sends the column it sorted by.
+            // The admin list is sortable by every column it shows, named like the answer's properties.
             ->allowedSorts([
                 'id',
                 SortsByExpression::text('name', 'users.name'),
                 SortsByExpression::text('email', 'users.email'),
                 // The Role column: Superadmin first, then the roles by name.
-                SortsByExpression::text('isRootAdmin', self::ROLE_ORDER),
-                SortsByExpression::text('adminRoleId', self::ROLE_ORDER),
+                SortsByExpression::text('is_root_admin', self::ROLE_ORDER),
+                SortsByExpression::text('admin_role_id', self::ROLE_ORDER),
                 SortsByExpression::named('type', 'users.type'),
-                SortsByExpression::named('serversCount', 'servers_count'),
-                SortsByExpression::named('createdAt', 'users.created_at'),
+                SortsByExpression::named('servers_count', 'servers_count'),
+                SortsByExpression::named('created_at', 'users.created_at'),
             ])
             ->defaultSort(SortsByExpression::text('name', 'users.name'))
             ->paginate(PerPage::from($request))->appends(

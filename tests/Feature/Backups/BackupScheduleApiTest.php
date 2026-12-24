@@ -49,15 +49,15 @@ describe('client schedules', function () {
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Panel safety net')
             ->assertJsonPath('data.0.kind', 'policy')
-            ->assertJsonPath('data.0.canChange', false)
+            ->assertJsonPath('data.0.can_change', false)
             ->assertJsonPath('data.1.name', 'Nightly')
             ->assertJsonPath('data.1.kind', 'schedule')
-            ->assertJsonPath('data.1.nextRunAt', '2026-12-08T03:00:00+00:00')
+            ->assertJsonPath('data.1.next_run_at', '2026-12-08T03:00:00+00:00')
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.limit', 10)
             // 2 + 3 kept by the schedule and the policy, and the manual backup.
             ->assertJsonPath('meta.committed', 6)
-            ->assertJsonPath('meta.canManage', true);
+            ->assertJsonPath('meta.can_manage', true);
     });
 
     it('counts the backups each row has made, for a meter that agrees with saving', function () {
@@ -80,7 +80,7 @@ describe('client schedules', function () {
         $this->server->node->storages()->sync(Storage::factory()->create(['pve_type' => 'pbs', 'pve_content' => 'backup']));
         $this->actingAs($this->owner);
 
-        $this->getJson("{$this->base}/backup-schedules")->assertJsonPath('meta.canCompress', false);
+        $this->getJson("{$this->base}/backup-schedules")->assertJsonPath('meta.can_compress', false);
         $this->getJson("{$this->base}/backups")->assertJsonPath('meta.can_compress', false);
     });
 
@@ -93,7 +93,7 @@ describe('client schedules', function () {
             ]))
             ->assertCreated()
             ->assertJsonPath('data.weekdays', [1, 6])
-            ->assertJsonPath('data.nextRunAt', '2026-12-12T04:30:00+00:00');
+            ->assertJsonPath('data.next_run_at', '2026-12-12T04:30:00+00:00');
 
         expect(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_SCHEDULE_CREATED->value)->exists())->toBeTrue();
     });
@@ -156,8 +156,8 @@ describe('client schedules', function () {
         $this->actingAs($this->owner)
             ->putJson("{$this->base}/backup-schedules/{$schedule->uuid}", ['is_enabled' => false])
             ->assertOk()
-            ->assertJsonPath('data.isEnabled', false)
-            ->assertJsonPath('data.nextRunAt', null);
+            ->assertJsonPath('data.is_enabled', false)
+            ->assertJsonPath('data.next_run_at', null);
 
         expect($schedule->fresh()->is_enabled)->toBeFalse()
             ->and($schedule->fresh()->time)->toBe('03:00');
@@ -195,7 +195,7 @@ describe('client schedules', function () {
 
         $this->actingAs($reader)->getJson("{$this->base}/backup-schedules")
             ->assertOk()
-            ->assertJsonPath('meta.canManage', false);
+            ->assertJsonPath('meta.can_manage', false);
         $this->actingAs($reader)->postJson("{$this->base}/backup-schedules", scheduleBody())->assertForbidden();
         $this->actingAs($reader)->putJson("{$this->base}/backup-schedules/{$schedule->uuid}", ['is_enabled' => false])->assertForbidden();
         $this->actingAs($reader)->deleteJson("{$this->base}/backup-schedules/{$schedule->uuid}")->assertForbidden();
@@ -214,14 +214,14 @@ describe('client changes to a policy', function () {
                 'keep' => 2,
             ])
             ->assertOk()
-            ->assertJsonPath('data.isChanged', true)
+            ->assertJsonPath('data.is_changed', true)
             ->assertJsonPath('data.keep', 2)
-            ->assertJsonPath('data.nextRunAt', '2026-12-15T05:00:00+00:00');
+            ->assertJsonPath('data.next_run_at', '2026-12-15T05:00:00+00:00');
 
         $this->actingAs($this->owner)
             ->postJson("{$this->base}/backup-policies/{$policy->uuid}/reset")
             ->assertOk()
-            ->assertJsonPath('data.isChanged', false)
+            ->assertJsonPath('data.is_changed', false)
             ->assertJsonPath('data.keep', 3)
             ->assertJsonPath('data.time', '02:00');
 
@@ -234,8 +234,8 @@ describe('client changes to a policy', function () {
         $this->actingAs($this->owner)
             ->putJson("{$this->base}/backup-policies/{$policy->uuid}", ['is_enabled' => false])
             ->assertOk()
-            ->assertJsonPath('data.isEnabled', false)
-            ->assertJsonPath('data.nextRunAt', null);
+            ->assertJsonPath('data.is_enabled', false)
+            ->assertJsonPath('data.next_run_at', null);
     });
 
     it('refuses what the admin did not allow, even to the owner', function (array $body) {
@@ -271,10 +271,10 @@ describe('admin policies', function () {
                 'clients_can_disable' => false,
             ])
             ->assertCreated()
-            ->assertJsonPath('data.appliesToAllNodes', true)
-            ->assertJsonPath('data.serverCount', 1)
-            ->assertJsonPath('data.clientsCanChange', true)
-            ->assertJsonPath('data.lastRun', null);
+            ->assertJsonPath('data.applies_to_all_nodes', true)
+            ->assertJsonPath('data.server_count', 1)
+            ->assertJsonPath('data.clients_can_change', true)
+            ->assertJsonPath('data.last_run', null);
 
         expect(AuditLog::query()->where('event', AuditEvent::ADMIN_BACKUP_POLICY_CREATED->value)->exists())->toBeTrue();
     });
@@ -301,8 +301,8 @@ describe('admin policies', function () {
                 'node_tags' => ['NVMe ', 'fra', 'fra'],
             ])
             ->assertCreated()
-            ->assertJsonPath('data.nodeTags', ['fra', 'nvme'])
-            ->assertJsonPath('data.serverCount', 1);
+            ->assertJsonPath('data.node_tags', ['fra', 'nvme'])
+            ->assertJsonPath('data.server_count', 1);
         BackupPolicy::factory()->create(['name' => 'Everywhere']);
 
         $this->actingAs(admin())->getJson("/api/admin/backup-policies?filter[node]={$this->node->id}")
@@ -328,8 +328,8 @@ describe('admin policies', function () {
         $this->actingAs(admin())
             ->putJson("/api/admin/backup-policies/{$policy->uuid}", ['applies_to_all_nodes' => false, 'node_tags' => ['fra']])
             ->assertOk()
-            ->assertJsonPath('data.nodeTags', ['fra'])
-            ->assertJsonPath('data.serverTags', []);
+            ->assertJsonPath('data.node_tags', ['fra'])
+            ->assertJsonPath('data.server_tags', []);
     });
 
     it('drops a policy\'s tags when it is made panel-wide', function () {
@@ -338,8 +338,8 @@ describe('admin policies', function () {
         $this->actingAs(admin())
             ->putJson("/api/admin/backup-policies/{$policy->uuid}", ['applies_to_all_nodes' => true])
             ->assertOk()
-            ->assertJsonPath('data.appliesToAllNodes', true)
-            ->assertJsonPath('data.nodeTags', []);
+            ->assertJsonPath('data.applies_to_all_nodes', true)
+            ->assertJsonPath('data.node_tags', []);
 
         expect($policy->fresh()->node_tags)->toBe([]);
     });
@@ -350,7 +350,7 @@ describe('admin policies', function () {
         $this->actingAs(admin())
             ->putJson("/api/admin/backup-policies/{$policy->uuid}", ['is_enabled' => false])
             ->assertOk()
-            ->assertJsonPath('data.isEnabled', false)
+            ->assertJsonPath('data.is_enabled', false)
             ->assertJsonPath('data.time', '06:00');
 
         $tagged = BackupPolicy::factory()->forTags(['fra'])->create();
@@ -358,7 +358,7 @@ describe('admin policies', function () {
         $this->actingAs(admin())
             ->putJson("/api/admin/backup-policies/{$tagged->uuid}", ['is_enabled' => false])
             ->assertOk()
-            ->assertJsonPath('data.nodeTags', ['fra']);
+            ->assertJsonPath('data.node_tags', ['fra']);
     });
 
     it('counts how the last run went', function () {
@@ -377,9 +377,9 @@ describe('admin policies', function () {
         $make(['scheduled_for' => '2026-12-06 02:00:00', 'error_code' => 'other']);
 
         $this->actingAs(admin())->getJson("/api/admin/backup-policies/{$policy->uuid}")
-            ->assertJsonPath('data.lastRun.total', 3)
-            ->assertJsonPath('data.lastRun.failed', 1)
-            ->assertJsonPath('data.lastRun.running', 1);
+            ->assertJsonPath('data.last_run.total', 3)
+            ->assertJsonPath('data.last_run.failed', 1)
+            ->assertJsonPath('data.last_run.running', 1);
     });
 
     it('restarts stale client times when changing is allowed again', function () {

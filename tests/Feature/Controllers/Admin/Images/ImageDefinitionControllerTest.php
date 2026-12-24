@@ -13,8 +13,8 @@ it('has no vCPU or memory minimum on an image', function () {
             'minimum_memory' => 8192,
         ])
         ->assertCreated()
-        ->assertJsonMissingPath('data.minimumCores')
-        ->assertJsonMissingPath('data.minimumMemory');
+        ->assertJsonMissingPath('data.minimum_cores')
+        ->assertJsonMissingPath('data.minimum_memory');
 
     expect($group->definitions()->sole()->getAttributes())
         ->not->toHaveKeys(['minimum_cores', 'minimum_memory']);

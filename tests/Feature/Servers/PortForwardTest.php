@@ -104,12 +104,12 @@ it('shows what this server can forward', function () {
     $this->actingAs($this->owner)
         ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
         ->assertOk()
-        ->assertJsonPath('data.unavailableReason', null)
-        ->assertJsonPath('data.rangeStart', 20000)
-        ->assertJsonPath('data.rangeEnd', 20009)
+        ->assertJsonPath('data.unavailable_reason', null)
+        ->assertJsonPath('data.range_start', 20000)
+        ->assertJsonPath('data.range_end', 20009)
         ->assertJsonPath('data.limit', 3)
-        ->assertJsonPath('data.publicAddress', 'pve-01.example.com')
-        ->assertJsonPath('data.privateAddress', '10.98.0.5')
+        ->assertJsonPath('data.public_address', 'pve-01.example.com')
+        ->assertJsonPath('data.private_address', '10.98.0.5')
         ->assertJsonPath('data.forwards', []);
 });
 
@@ -121,7 +121,7 @@ it('picks the first free port and hands the agent the full set', function () {
             'private_port' => 22,
         ])
         ->assertCreated()
-        ->assertJsonPath('data.publicPort', 20000);
+        ->assertJsonPath('data.public_port', 20000);
 
     $this->actingAs($this->owner)
         ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", [
@@ -130,7 +130,7 @@ it('picks the first free port and hands the agent the full set', function () {
             'description' => 'Game server',
         ])
         ->assertCreated()
-        ->assertJsonPath('data.publicPort', 20001)
+        ->assertJsonPath('data.public_port', 20001)
         ->assertJsonPath('data.protocol', 'both');
 
     expect(lastPush($this))->toBe([
@@ -186,7 +186,7 @@ it('is unavailable on a bridge without forwarding or a node without the agent', 
 
     $this->actingAs($this->owner)
         ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
-        ->assertJsonPath('data.unavailableReason', 'no-agent');
+        ->assertJsonPath('data.unavailable_reason', 'no-agent');
 
     $this->actingAs($this->owner)
         ->postJson("/api/client/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
@@ -196,8 +196,8 @@ it('is unavailable on a bridge without forwarding or a node without the agent', 
 
     $this->actingAs($this->owner)
         ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
-        ->assertJsonPath('data.unavailableReason', 'not-enabled')
-        ->assertJsonPath('data.publicAddress', null);
+        ->assertJsonPath('data.unavailable_reason', 'not-enabled')
+        ->assertJsonPath('data.public_address', null);
 
     runPortForwardSyncs($this);
     expect($this->pushes)->toBe([]);
@@ -217,7 +217,7 @@ it('changes and deletes a forward', function () {
             'private_port' => 2222,
         ])
         ->assertOk()
-        ->assertJsonPath('data.publicPort', 20009);
+        ->assertJsonPath('data.public_port', 20009);
 
     expect(lastPush($this))->toBe([
         ['protocol' => 'tcp', 'port' => 20009, 'destination' => '10.98.0.5', 'destination_port' => 2222],
@@ -334,7 +334,7 @@ it('manages a server\'s forwards with an application token', function () {
     $id = $this->withToken($token)
         ->postJson($url, ['protocol' => 'tcp', 'private_port' => 22])
         ->assertCreated()
-        ->assertJsonPath('data.publicPort', 20000)
+        ->assertJsonPath('data.public_port', 20000)
         ->json('data.id');
 
     $this->withToken($token)->getJson($url)->assertOk()->assertJsonCount(1, 'data.forwards');
@@ -342,7 +342,7 @@ it('manages a server\'s forwards with an application token', function () {
     $this->withToken($token)
         ->putJson("{$url}/{$id}", ['protocol' => 'udp', 'public_port' => 20005, 'private_port' => 53])
         ->assertOk()
-        ->assertJsonPath('data.publicPort', 20005);
+        ->assertJsonPath('data.public_port', 20005);
 
     $this->withToken($token)->deleteJson("{$url}/{$id}")->assertNoContent();
 
@@ -378,11 +378,11 @@ it('shows a forward the node refused, and sends the set again until it is in pla
     $service->sync($this->node);
 
     $this->actingAs($this->owner)->getJson($url)
-        ->assertJsonPath('data.forwards.0.isRefused', true)
-        ->assertJsonPath('data.forwards.0.refusedReason', null)
-        ->assertJsonPath('data.forwards.1.isRefused', false);
+        ->assertJsonPath('data.forwards.0.is_refused', true)
+        ->assertJsonPath('data.forwards.0.refused_reason', null)
+        ->assertJsonPath('data.forwards.1.is_refused', false);
     $this->actingAs(admin())->getJson($url)
-        ->assertJsonPath('data.forwards.0.refusedReason', 'port 20001 is in use on this node');
+        ->assertJsonPath('data.forwards.0.refused_reason', 'port 20001 is in use on this node');
 
     // An application token signs in as the system rather than as an administrator.
     $token = app(CreateApplicationTokenService::class)
@@ -390,7 +390,7 @@ it('shows a forward the node refused, and sends the set again until it is in pla
         ->plainTextToken;
     app('auth')->forgetGuards();
     $this->withToken($token)->getJson("/api/application/servers/{$this->server->id}/port-forwards")
-        ->assertJsonPath('data.forwards.0.refusedReason', 'port 20001 is in use on this node');
+        ->assertJsonPath('data.forwards.0.refused_reason', 'port 20001 is in use on this node');
 
     $service->sync($this->node);
     $service->sync($this->node);
@@ -403,12 +403,12 @@ it('shows customers the node\'s address only when they can reach it', function (
 
     $this->actingAs($this->owner)
         ->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
-        ->assertJsonPath('data.publicAddress', $shown);
+        ->assertJsonPath('data.public_address', $shown);
 
     // One an admin entered always wins.
     $this->interface->update(['public_address' => '203.0.113.9']);
     $this->getJson("/api/client/servers/{$this->server->uuid}/port-forwards")
-        ->assertJsonPath('data.publicAddress', '203.0.113.9');
+        ->assertJsonPath('data.public_address', '203.0.113.9');
 })->with([
     'a public name' => ['pve-02.example.com', 'pve-02.example.com'],
     'a public address' => ['8.8.8.8', '8.8.8.8'],

@@ -197,14 +197,14 @@ it('lets an admin approve a held CA', function () {
 
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}")
-        ->assertJsonPath('data.clusterCaFingerprint', OLD_CA_FINGERPRINT)
-        ->assertJsonPath('data.pendingClusterCaFingerprint', NEW_CA_FINGERPRINT);
+        ->assertJsonPath('data.cluster_ca_fingerprint', OLD_CA_FINGERPRINT)
+        ->assertJsonPath('data.pending_cluster_ca_fingerprint', NEW_CA_FINGERPRINT);
 
     $this->actingAs($admin = admin())
         ->postJson("/api/admin/nodes/{$node->id}/cluster-ca/approve")
         ->assertOk()
-        ->assertJsonPath('data.clusterCaFingerprint', NEW_CA_FINGERPRINT)
-        ->assertJsonPath('data.pendingClusterCaFingerprint', null);
+        ->assertJsonPath('data.cluster_ca_fingerprint', NEW_CA_FINGERPRINT)
+        ->assertJsonPath('data.pending_cluster_ca_fingerprint', null);
 
     expect($node->refresh()->tls_ca)->toBe(clusterCa('new'))
         ->and($node->pending_tls_ca)->toBeNull()

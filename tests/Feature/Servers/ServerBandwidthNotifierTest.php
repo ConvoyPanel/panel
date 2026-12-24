@@ -189,8 +189,8 @@ it('sends customers what really happens at the limit', function () {
     $this->actingAs($this->owner)
         ->getJson("/api/client/servers/{$this->server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.overagePenalty', null)
-        ->assertJsonPath('data.effectiveOveragePenalty.action', 'disconnect');
+        ->assertJsonPath('data.overage_penalty', null)
+        ->assertJsonPath('data.effective_overage_penalty.action', 'disconnect');
 });
 
 it('lets an admin switch the emails off', function () {
@@ -200,10 +200,10 @@ it('lets an admin switch the emails off', function () {
     $this->actingAs($admin)
         ->putJson('/api/admin/settings/bandwidth', [...$penalty, 'send_usage_emails' => false])
         ->assertOk()
-        ->assertJsonPath('data.sendUsageEmails', false);
+        ->assertJsonPath('data.send_usage_emails', false);
 
     // Left out, it stays.
     $this->actingAs($admin)->putJson('/api/admin/settings/bandwidth', $penalty)
         ->assertOk()
-        ->assertJsonPath('data.sendUsageEmails', false);
+        ->assertJsonPath('data.send_usage_emails', false);
 });

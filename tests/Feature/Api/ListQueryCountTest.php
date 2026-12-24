@@ -75,6 +75,6 @@ it('says for each server whether its node has a storage for backups', function (
 
     $rows = $this->actingAs(admin())->getJson('/api/admin/servers')->assertOk()->json('data');
 
-    expect(collect($rows)->groupBy('name')->map(fn ($servers) => $servers->pluck('hasBackupStorage')->all())->all())
+    expect(collect($rows)->groupBy('name')->map(fn ($servers) => $servers->pluck('has_backup_storage')->all())->all())
         ->toEqualCanonicalizing(['node-0' => [true, true], 'node-1' => [false, false]]);
 });

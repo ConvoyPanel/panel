@@ -67,14 +67,14 @@ it('names what has an update and the nodes it is for', function () {
     [$anchor, $proxmox, $panel] = noticesFor($this->admin)->all();
 
     // One for Anchor, about the nodes that need it for security.
-    expect($anchor)->kind->toBe('anchor')->version->toBe('0.1.0-alpha.6')->isSecurityUpdate->toBeTrue()
-        ->and(array_column($anchor['nodes'], 'displayName'))->toBe(['eu-central-1'])
+    expect($anchor)->kind->toBe('anchor')->version->toBe('0.1.0-alpha.6')->is_security_update->toBeTrue()
+        ->and(array_column($anchor['nodes'], 'display_name'))->toBe(['eu-central-1'])
         ->and($anchor['nodes'][0]['version'])->toBe('0.1.0-alpha.3')
         // The highest of the versions the nodes are offered, compared as versions.
-        ->and($proxmox)->kind->toBe('proxmox')->version->toBe('9.2.10')->isSecurityUpdate->toBeFalse()
+        ->and($proxmox)->kind->toBe('proxmox')->version->toBe('9.2.10')->is_security_update->toBeFalse()
         // A kernel update is only marked in the nodes list.
-        ->and(array_column($proxmox['nodes'], 'displayName'))->toBe(['eu-central-1', 'us-east-2'])
-        ->and($panel)->kind->toBe('panel')->version->toBe('6.0.0-alpha.9')->currentVersion->toBe('6.0.0-alpha.8')->nodes->toBe([]);
+        ->and(array_column($proxmox['nodes'], 'display_name'))->toBe(['eu-central-1', 'us-east-2'])
+        ->and($panel)->kind->toBe('panel')->version->toBe('6.0.0-alpha.9')->current_version->toBe('6.0.0-alpha.8')->nodes->toBe([]);
 });
 
 it('is no security update once no node needs it for that', function () {
@@ -82,8 +82,8 @@ it('is no security update once no node needs it for that', function () {
 
     $anchor = noticesFor($this->admin)->firstWhere('kind', 'anchor');
 
-    expect($anchor['isSecurityUpdate'])->toBeFalse()
-        ->and(array_column($anchor['nodes'], 'displayName'))->toBe(['eu-central-1', 'us-east-2']);
+    expect($anchor['is_security_update'])->toBeFalse()
+        ->and(array_column($anchor['nodes'], 'display_name'))->toBe(['eu-central-1', 'us-east-2']);
 });
 
 it('has none when everything is current', function () {

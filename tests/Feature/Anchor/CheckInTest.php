@@ -152,7 +152,7 @@ it('says which address a silent agent calls, why, and what to run', function () 
         'command' => <<<'SH'
             sed -i 's|^panel_url = .*|panel_url = "https://new.example.com/"|' /etc/anchor/anchor.toml && systemctl restart anchor
             SH,
-        'canRetry' => true,
+        'can_retry' => true,
     ]);
 });
 
@@ -186,7 +186,7 @@ it('tries refused settings again on request', function (bool $canCheckIn, ?bool 
             'retrying' => $isRetrying,
         ], fn ($value) => $value !== null),
     ]);
-    expect(agentToPanel($this->node)['canRetry'])->toBeTrue();
+    expect(agentToPanel($this->node)['can_retry'])->toBeTrue();
 
     $this->actingAs(admin())->postJson("/api/admin/nodes/{$this->node->id}/connectivity/retry")->assertSuccessful();
 

@@ -1,6 +1,7 @@
 import { Page, Request, expect, test } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 
+import { readJson } from './support/api'
 import { UPLOAD_GROUP, UPLOAD_IMAGE, storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -68,11 +69,14 @@ test('a 48 MiB image goes up in three chunks, then is finalized', async ({
         .locator('input[type="file"]')
         .setInputFiles(await diskImage(testInfo.outputPath('disk.raw'), 1))
 
-    expect((await (await opened).json()).chunk_size).toBe(CHUNK)
+    expect((await readJson(await opened)).data.chunkSize).toBe(CHUNK)
 
     const result = await finalized
     expect(result.ok()).toBe(true)
-    expect(await result.json()).toMatchObject({ size: SIZE, format: 'raw' })
+    expect((await readJson(result)).data).toMatchObject({
+        size: SIZE,
+        format: 'raw',
+    })
 
     expect(offsets).toEqual([0, CHUNK, 2 * CHUNK])
     await expect(dialog.getByText(/Hosted by Convoy/)).toBeVisible()
@@ -111,7 +115,7 @@ test('an interrupted upload resumes from the offset the server holds', async ({
 
     await resume.click()
 
-    expect((await (await probed).json()).offset).toBe(CHUNK)
+    expect((await readJson(await probed)).data.offset).toBe(CHUNK)
     expect((await finalized).ok()).toBe(true)
 
     // The dropped chunk is sent again from the server's offset, not restarted from zero.

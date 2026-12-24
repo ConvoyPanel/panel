@@ -11,8 +11,8 @@ it('returns the global bandwidth defaults', function () {
     $this->actingAs($this->user)
         ->getJson('/api/admin/settings/bandwidth')
         ->assertOk()
-        ->assertJsonPath('data.overagePenalty.action', 'throttle')
-        ->assertJsonPath('data.overagePenalty.rate', 1_000_000);
+        ->assertJsonPath('data.overage_penalty.action', 'throttle')
+        ->assertJsonPath('data.overage_penalty.rate', 1_000_000);
 });
 
 it('updates the global overage penalty', function () {
@@ -21,7 +21,7 @@ it('updates the global overage penalty', function () {
             'overage_penalty' => ['action' => 'throttle', 'rate' => 25_000_000],
         ])
         ->assertOk()
-        ->assertJsonPath('data.overagePenalty.rate', 25_000_000);
+        ->assertJsonPath('data.overage_penalty.rate', 25_000_000);
 
     expect(app(BandwidthSettings::class)->overage_rate)->toBe(25_000_000);
 });
@@ -34,7 +34,7 @@ it('keeps the stored rate when switching to disconnect', function () {
             'overage_penalty' => ['action' => 'disconnect'],
         ])
         ->assertOk()
-        ->assertJsonPath('data.overagePenalty.action', 'disconnect');
+        ->assertJsonPath('data.overage_penalty.action', 'disconnect');
 
     $settings = app(BandwidthSettings::class);
     expect($settings->overage_action)->toBe('disconnect')

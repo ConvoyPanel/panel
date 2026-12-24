@@ -88,7 +88,7 @@ describe('enrollment commands', function () {
 
         expect($data['command'])->toEndWith(" --panel-key {$fingerprint}")
             ->and($data['command'])->not->toContain('--panel-tls-sha256')
-            ->and($data['panelKey'])->toBe($fingerprint)
+            ->and($data['panel_key'])->toBe($fingerprint)
             ->and($fingerprint)->toMatch('/^sha256:[0-9a-f]{64}$/');
     });
 
@@ -117,11 +117,11 @@ describe('enrollment commands', function () {
 
         $this->actingAs(admin())
             ->postJson('/api/admin/nodes/'.enrolledNode()->id.'/agent/enrollment')
-            ->assertJsonPath('data.checkPanelKey', $check);
+            ->assertJsonPath('data.check_panel_key', $check);
 
         $this->actingAs(admin())
             ->postJson('/api/admin/anchors/enrollment-keys', ['name' => 'Rack 4'])
-            ->assertJsonPath('data.checkPanelKey', $check);
+            ->assertJsonPath('data.check_panel_key', $check);
     })->with([
         'a domain with a CA certificate' => ['https://panel.example.com', false, false],
         'an IP address' => ['https://203.0.113.5', true, true],

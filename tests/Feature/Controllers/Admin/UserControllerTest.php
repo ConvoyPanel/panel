@@ -78,7 +78,7 @@ it('mints a single-use signed SSO link for a user', function () {
         ->postJson("/api/admin/users/{$target->id}/generate-sso-token")
         ->assertSuccessful();
 
-    $response->assertJsonPath('data.userId', $target->id);
+    $response->assertJsonPath('data.user_id', $target->id);
     $link = $response->json('data.link');
     expect($link)->toContain('/api/auth/sso/'.$target->uuid)
         ->and($link)->toContain('signature=');
@@ -117,8 +117,8 @@ it('creates a user under the panel password policy', function () {
     ])->assertSuccessful();
 
     $response->assertJsonPath('data.email', 'wren@example.com')
-        ->assertJsonPath('data.isRootAdmin', false)
-        ->assertJsonPath('data.serversCount', 0);
+        ->assertJsonPath('data.is_root_admin', false)
+        ->assertJsonPath('data.servers_count', 0);
 
     $created = User::query()->where('email', 'wren@example.com')->sole();
     expect(Hash::check(ADMIN_SET_PASSPHRASE, $created->password))->toBeTrue();
@@ -290,9 +290,9 @@ it('sorts the list by the columns the admin table offers', function () {
 
     expect($names('name'))->toBe(['Aurelio', 'Beatrix'])
         ->and($names('-name'))->toBe(['Beatrix', 'Aurelio'])
-        ->and($names('serversCount'))->toHaveCount(2)
-        ->and($names('createdAt'))->toHaveCount(2)
-        ->and($names('isRootAdmin'))->toHaveCount(2);
+        ->and($names('servers_count'))->toHaveCount(2)
+        ->and($names('created_at'))->toHaveCount(2)
+        ->and($names('is_root_admin'))->toHaveCount(2);
 
     expect($other->fresh())->not->toBeNull();
 });
@@ -327,14 +327,14 @@ it('reports what the account owns as one aggregate, in bytes', function () {
         ->json('data.resources');
 
     expect($resources)->toMatchArray([
-        'serversCount' => 2,
-        'suspendedCount' => 1,
-        'nodesCount' => 1,
+        'servers_count' => 2,
+        'suspended_count' => 1,
+        'nodes_count' => 1,
         'cpu' => 6,
         'memory' => 10 * 1024 * 1024 * 1024,
         'disk' => 200 * 1024 * 1024 * 1024,
-        'bandwidthUsage' => 400 * 1024 * 1024,
-        'bandwidthLimit' => 2 * 1024 * 1024 * 1024,
+        'bandwidth_usage' => 400 * 1024 * 1024,
+        'bandwidth_limit' => 2 * 1024 * 1024 * 1024,
     ]);
 });
 
@@ -352,8 +352,8 @@ it('reports no bandwidth ceiling once a server is unmetered', function () {
         ->assertOk()
         ->json('data.resources');
 
-    expect($resources['bandwidthLimit'])->toBeNull()
-        ->and($resources['serversCount'])->toBe(2);
+    expect($resources['bandwidth_limit'])->toBeNull()
+        ->and($resources['servers_count'])->toBe(2);
 });
 
 it('counts only servers that were never built as not built', function () {
@@ -369,8 +369,8 @@ it('counts only servers that were never built as not built', function () {
     $this->actingAs($admin)
         ->getJson("/api/admin/users/{$target->id}")
         ->assertOk()
-        ->assertJsonPath('data.resources.serversCount', count(ServerLifecycle::cases()))
-        ->assertJsonPath('data.resources.unbuiltCount', 3);
+        ->assertJsonPath('data.resources.servers_count', count(ServerLifecycle::cases()))
+        ->assertJsonPath('data.resources.unbuilt_count', 3);
 });
 
 it('counts the credentials on the account and finds its last sign-in', function () {
@@ -389,11 +389,11 @@ it('counts the credentials on the account and finds its last sign-in', function 
         ->json('data');
 
     // One account key, not two: the application token belongs to the panel.
-    expect($payload['apiKeysCount'])->toBe(1)
-        ->and($payload['sshKeysCount'])->toBe(1)
-        ->and($payload['passkeysCount'])->toBe(0)
-        ->and($payload['twoFactorEnabled'])->toBeFalse()
-        ->and($payload['lastLoginAt'])->not->toBeNull();
+    expect($payload['api_keys_count'])->toBe(1)
+        ->and($payload['ssh_keys_count'])->toBe(1)
+        ->and($payload['passkeys_count'])->toBe(0)
+        ->and($payload['two_factor_enabled'])->toBeFalse()
+        ->and($payload['last_login_at'])->not->toBeNull();
 });
 
 it('does not count an admin\'s "Sign in as" as the customer\'s last sign-in', function () {
@@ -405,7 +405,7 @@ it('does not count an admin\'s "Sign in as" as the customer\'s last sign-in', fu
     $lastLogin = fn () => test()->actingAs($admin)
         ->getJson("/api/admin/users/{$target->id}")
         ->assertOk()
-        ->json('data.lastLoginAt');
+        ->json('data.last_login_at');
 
     $this->actingAs($admin);
     $this->get($link('admin'))->assertRedirect(route('index'));
@@ -433,7 +433,7 @@ it('says when the account\'s invite lapses, and null once there is none', functi
     $show = fn () => $this->actingAs($admin)
         ->getJson("/api/admin/users/{$target->id}")
         ->assertOk()
-        ->json('data.inviteExpiresAt');
+        ->json('data.invite_expires_at');
 
     expect($show())->toBeNull();
 
@@ -453,11 +453,11 @@ it('keeps the detail fields off the list and the session payload', function () {
     // Every detail field is Optional so those responses stay exactly as they were.
     $row = $this->actingAs($admin)->getJson('/api/admin/users')->assertOk()->json('data.0');
     expect($row)->not->toHaveKey('resources')
-        ->and($row)->not->toHaveKey('twoFactorEnabled')
-        ->and($row)->toHaveKey('serversCount');
+        ->and($row)->not->toHaveKey('two_factor_enabled')
+        ->and($row)->toHaveKey('servers_count');
 
     $session = $this->actingAs($admin)->getJson('/api/client/user')->assertOk()->json('data');
-    expect($session)->not->toHaveKey('twoFactorEnabled')
-        ->and($session)->not->toHaveKey('lastLoginIp')
-        ->and($session)->not->toHaveKey('inviteExpiresAt');
+    expect($session)->not->toHaveKey('two_factor_enabled')
+        ->and($session)->not->toHaveKey('last_login_ip')
+        ->and($session)->not->toHaveKey('invite_expires_at');
 });

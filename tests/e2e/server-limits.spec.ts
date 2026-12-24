@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test'
 
-import { api } from './support/api'
+import { api, readJson } from './support/api'
 import { LIMITS_SERVER, storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -20,7 +20,7 @@ const openLimits = async (page: Page) => {
         )
     }
 
-    const [server] = (await response.json()).data
+    const [server] = (await readJson(response)).data
 
     if (!server)
         throw new Error(`No ${LIMITS_SERVER} server; did the E2eSeeder run?`)
@@ -136,7 +136,7 @@ test('saves an edit beside limits that are not whole MiB, and sends only that', 
         url => /\/api\/admin\/servers\/\d+$/.test(url.pathname),
         async route => {
             const response = await route.fetch()
-            const body = await response.json()
+            const body = await readJson(response)
             body.data.limits.backups.size = limit
             body.data.limits.bandwidth = limit
             await route.fulfill({ response, json: body })

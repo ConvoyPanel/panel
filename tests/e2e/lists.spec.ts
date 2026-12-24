@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test'
 
-import { api } from './support/api'
+import { api, readJson } from './support/api'
 import { storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -52,7 +52,7 @@ test('drops a sort the list does not have', async ({ page }) => {
 })
 
 test('finds a node in the command menu', async ({ page }) => {
-    const nodes = await (await api(page).get('/api/admin/nodes')).json()
+    const nodes = await readJson(await api(page).get('/api/admin/nodes'))
     const name: string = nodes.data[0].displayName
 
     await page.goto('/admin')
@@ -67,7 +67,7 @@ test('finds a node in the command menu', async ({ page }) => {
 
 test('shows the secret of the first webhook', async ({ page }) => {
     const client = api(page)
-    const { data } = await (await client.get('/api/admin/webhooks')).json()
+    const { data } = await readJson(await client.get('/api/admin/webhooks'))
     for (const { uuid } of data) {
         await client.delete(`/api/admin/webhooks/${uuid}`)
     }

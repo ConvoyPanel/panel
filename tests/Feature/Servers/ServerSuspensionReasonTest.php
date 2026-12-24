@@ -32,8 +32,8 @@ it('keeps who suspended a server and why, until it is unsuspended', function () 
 
     $this->getJson("/api/admin/servers/{$this->server->id}")
         ->assertOk()
-        ->assertJsonPath('data.suspensionReason', 'Invoice 1042 is unpaid.')
-        ->assertJsonPath('data.suspendedBy', 'Anna Smith');
+        ->assertJsonPath('data.suspension_reason', 'Invoice 1042 is unpaid.')
+        ->assertJsonPath('data.suspended_by', 'Anna Smith');
 
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_SUSPENDED)->sole()->properties->get('reason'))
         ->toBe('Invoice 1042 is unpaid.');
@@ -43,7 +43,7 @@ it('keeps who suspended a server and why, until it is unsuspended', function () 
     expect($this->server->fresh())
         ->suspension_reason->toBeNull()
         ->suspended_by->toBeNull();
-    $this->getJson("/api/admin/servers/{$this->server->id}")->assertJsonMissingPath('data.suspendedBy');
+    $this->getJson("/api/admin/servers/{$this->server->id}")->assertJsonMissingPath('data.suspended_by');
 });
 
 it('tells the owner why, and nobody the server is shared with', function () {
@@ -52,9 +52,9 @@ it('tells the owner why, and nobody the server is shared with', function () {
 
     $url = "/api/client/servers/{$this->server->uuid}";
     $this->actingAs($this->owner)->getJson($url)
-        ->assertJsonPath('data.suspensionReason', 'Invoice 1042 is unpaid.')
-        ->assertJsonMissingPath('data.suspendedBy');
-    $this->actingAs($guest)->getJson($url)->assertJsonPath('data.suspensionReason', null);
+        ->assertJsonPath('data.suspension_reason', 'Invoice 1042 is unpaid.')
+        ->assertJsonMissingPath('data.suspended_by');
+    $this->actingAs($guest)->getJson($url)->assertJsonPath('data.suspension_reason', null);
 
     // Nor in its activity, once it is back.
     $this->server->update(['suspended_at' => null]);

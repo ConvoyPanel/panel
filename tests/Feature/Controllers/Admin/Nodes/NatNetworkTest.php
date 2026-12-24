@@ -139,11 +139,11 @@ it('creates an SDN NAT network with a pool for it', function () {
 
     $response->assertCreated()
         ->assertJsonPath('data.name', 'natnet')
-        ->assertJsonPath('data.isManagedNat', true)
-        ->assertJsonPath('data.portForwardStart', 20000)
-        ->assertJsonPath('data.portForwardEnd', 20999)
-        ->assertJsonPath('data.portForwardLimit', 5)
-        ->assertJsonPath('data.addressPoolsCount', 1);
+        ->assertJsonPath('data.is_managed_nat', true)
+        ->assertJsonPath('data.port_forward_start', 20000)
+        ->assertJsonPath('data.port_forward_end', 20999)
+        ->assertJsonPath('data.port_forward_limit', 5)
+        ->assertJsonPath('data.address_pools_count', 1);
 
     Http::assertSent(fn (Request $request) => $request->method() === 'POST'
         && str_ends_with($request->url(), '/cluster/sdn/zones')
@@ -357,18 +357,18 @@ it('says which NAT network a pool belongs to', function () {
     $this->actingAs($this->user)
         ->getJson("/api/admin/address-block-groups/{$pool->id}")
         ->assertOk()
-        ->assertJsonPath('data.natNetwork', [
+        ->assertJsonPath('data.nat_network', [
             'id' => $interface->id,
             'name' => 'natnet',
-            'nodeId' => $this->node->id,
-            'nodeName' => 'pve-01',
+            'node_id' => $this->node->id,
+            'node_name' => 'pve-01',
         ]);
 
     $this->actingAs($this->user)
         ->getJson('/api/admin/address-block-groups')
         ->assertOk()
-        ->assertJsonPath('data.0.natNetwork', null)
-        ->assertJsonPath('data.1.natNetwork.name', 'natnet');
+        ->assertJsonPath('data.0.nat_network', null)
+        ->assertJsonPath('data.1.nat_network.name', 'natnet');
 
     expect($other->fresh()->nat_network_id)->toBeNull();
 });
@@ -479,7 +479,7 @@ it('says whether applying the network runs commands of the node\'s own again', f
     $this->actingAs($this->user)
         ->getJson("/api/admin/nodes/{$this->node->id}/network-interfaces/nat")
         ->assertOk()
-        ->assertJsonPath('data.rerunsCommands', $reruns);
+        ->assertJsonPath('data.reruns_commands', $reruns);
 })->with([
     'a port forward' => [['iface' => 'eno1', 'options' => ["post-up iptables -t nat -A PREROUTING -p tcp --dport 21025 -j DNAT --to 10.0.0.2:22\n"]], true],
     'other options' => [['iface' => 'eno1', 'options' => ["ethtool-offload-tso off\n"], 'options6' => []], false],
@@ -491,7 +491,7 @@ it('keeps the servers of a new network apart, unless they should reach each othe
     $this->actingAs($this->user)
         ->postJson("/api/admin/nodes/{$this->node->id}/network-interfaces/nat", ['name' => 'natnet', 'cidr' => '10.98.0.0/24', ...$extra])
         ->assertCreated()
-        ->assertJsonPath('data.isIsolated', $isIsolated);
+        ->assertJsonPath('data.is_isolated', $isIsolated);
 
     expect($sdn->isolated)->toBe(['natnet' => $isIsolated]);
 })->with([
@@ -508,12 +508,12 @@ it('changes whether the servers of a network reach each other', function () {
     // One from before the setting stays as it is until someone changes it.
     $this->actingAs($this->user)->putJson($url, ['name' => 'natnet', 'description' => 'Shared'])
         ->assertOk()
-        ->assertJsonPath('data.isIsolated', false);
+        ->assertJsonPath('data.is_isolated', false);
     expect($sdn->isolated)->toBe([]);
 
     $this->putJson($url, ['name' => 'natnet', 'is_isolated' => true])
         ->assertOk()
-        ->assertJsonPath('data.isIsolated', true);
+        ->assertJsonPath('data.is_isolated', true);
     expect($sdn->isolated)->toBe(['natnet' => true])
         ->and($sdn->calls)->toContain('PUT /api2/json/cluster/sdn')
         ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_NODE_INTERFACE_UPDATED)->latest('id')->first()->properties->get('changed'))->toBe(['is_isolated']);

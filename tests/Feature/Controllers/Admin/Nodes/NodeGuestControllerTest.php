@@ -16,9 +16,9 @@ it("lists the servers whose VM isn't on the node anymore", function () {
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$node->id}/guests")
         ->assertOk()
-        ->assertJsonPath('data.missing', [['serverId' => $gone->id, 'serverName' => 'web', 'vmid' => 122]]);
+        ->assertJsonPath('data.missing', [['server_id' => $gone->id, 'server_name' => 'web', 'vmid' => 122]]);
 
     $this->getJson('/api/admin/overview')
         ->assertOk()
-        ->assertJsonPath('data.servers.missingGuests', 2);
+        ->assertJsonPath('data.servers.missing_guests', 2);
 });

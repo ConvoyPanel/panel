@@ -129,5 +129,5 @@ it('is what the list of backups shows and sorts by', function () {
         ->assertJsonPath('meta.backup_size', 53 * 1024 ** 3);
 
     expect($response->json('data.*.name'))->toBe(['second', 'first', 'unknown'])
-        ->and($response->json('data.*.addedSize'))->toBe([1024 ** 3, 12 * 1024 ** 3, null]);
+        ->and($response->json('data.*.added_size'))->toBe([1024 ** 3, 12 * 1024 ** 3, null]);
 });

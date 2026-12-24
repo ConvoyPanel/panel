@@ -281,7 +281,7 @@ describe('approving', function () {
         $this->actingAs(admin())
             ->getJson("/api/admin/nodes/{$node->id}")
             ->assertOk()
-            ->assertJsonPath('data.clusterFirewallEnforced', false)
-            ->assertJsonPath('data.clusterFirewallError', 'pve-firewall busy');
+            ->assertJsonPath('data.cluster_firewall_enforced', false)
+            ->assertJsonPath('data.cluster_firewall_error', 'pve-firewall busy');
     });
 });

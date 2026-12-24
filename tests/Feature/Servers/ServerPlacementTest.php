@@ -172,7 +172,7 @@ it('goes on to the next node when the emptiest has no addresses or storage', fun
     $full = Node::factory()->create(['display_name' => 'us-central', 'tags' => ['fra']]);
     placementPool(placementBridge($full), 10);
 
-    placeServer()->assertCreated()->assertJsonPath('data.nodeId', $this->node->id);
+    placeServer()->assertCreated()->assertJsonPath('data.node_id', $this->node->id);
 });
 
 it('says what is missing on each node', function () {
@@ -200,13 +200,13 @@ it('counts only what can be given out as free', function () {
 
     $this->getJson("/api/application/servers/placement?node_id={$this->node->id}&addresses_ipv4_count=1&disk=".PLACEMENT_GIB)
         ->assertOk()
-        ->assertJsonPath('data.nodeId', $this->node->id)
-        ->assertJsonPath('data.network.vlanTag', 10)
+        ->assertJsonPath('data.node_id', $this->node->id)
+        ->assertJsonPath('data.network.vlan_tag', 10)
         ->assertJsonPath('data.problem', null)
-        ->assertJsonPath('data.networks.*.vlanTag', [null, 10, 20])
-        ->assertJsonPath('data.networks.*.freeIpv4Count', [0, 2, 0])
-        ->assertJsonPath('data.networks.*.freeIpv6Count', [0, 0, null])
-        ->assertJsonPath('data.networks.*.hasEnough', [false, true, false]);
+        ->assertJsonPath('data.networks.*.vlan_tag', [null, 10, 20])
+        ->assertJsonPath('data.networks.*.free_ipv4_count', [0, 2, 0])
+        ->assertJsonPath('data.networks.*.free_ipv6_count', [0, 0, null])
+        ->assertJsonPath('data.networks.*.has_enough', [false, true, false]);
 
     // One chosen by hand is checked for the server, and the others stay listed to change to.
     $this->getJson("/api/application/servers/placement?node_id={$this->node->id}&addresses_ipv4_count=1&network_interface_id={$this->bridge->id}&vlan_tag=")
@@ -218,7 +218,7 @@ it('counts only what can be given out as free', function () {
     // IPv6 only comes from the other one.
     $this->getJson('/api/application/servers/placement?node_tags[]=FRA&addresses_ipv6_count=1')
         ->assertOk()
-        ->assertJsonPath('data.network.vlanTag', 20);
+        ->assertJsonPath('data.network.vlan_tag', 20);
 });
 
 it('answers with the problem instead of failing', function () {
@@ -227,13 +227,13 @@ it('answers with the problem instead of failing', function () {
 
     $this->getJson('/api/application/servers/placement?addresses_ipv4_count=1')
         ->assertOk()
-        ->assertJsonPath('data.nodeId', $this->node->id)
+        ->assertJsonPath('data.node_id', $this->node->id)
         ->assertJsonPath('data.network', null)
         ->assertJsonPath('data.problem', 'network_not_chosen');
 
     $this->getJson('/api/application/servers/placement?node_tags[]=ams')
         ->assertOk()
-        ->assertJsonPath('data.nodeId', null)
+        ->assertJsonPath('data.node_id', null)
         ->assertJsonPath('data.problem', null)
         ->assertJsonPath('data.message', 'No node with these tags has room for this server.');
 });

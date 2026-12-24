@@ -3,6 +3,7 @@
 namespace App\Data\Server\Deployments;
 
 use App\Models\Deployment;
+use App\Support\StoredData;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Spatie\LaravelData\Data;
@@ -26,7 +27,7 @@ class InstallSettingsData extends Data
     /** What goes in the deployment's context. Provisioner fields can hold a license or an API key. */
     public function toContext(): array
     {
-        return ['install' => Crypt::encryptString((string) json_encode($this->toArray()))];
+        return ['install' => Crypt::encryptString(StoredData::toJson($this))];
     }
 
     public static function fromDeployment(Deployment $deployment): ?self

@@ -63,9 +63,9 @@ it('gives the owner a sentence and no detail', function () {
     $this->actingAs($server->user)
         ->getJson("/api/client/servers/{$server->uuid}/deployment")
         ->assertOk()
-        ->assertJsonPath('data.steps.0.errorCode', 'guest_missing')
-        ->assertJsonPath('data.steps.0.errorReason', "The server's virtual machine wasn't found on its node.")
-        ->assertJsonPath('data.steps.0.errorMessage', null);
+        ->assertJsonPath('data.steps.0.error_code', 'guest_missing')
+        ->assertJsonPath('data.steps.0.error_reason', "The server's virtual machine wasn't found on its node.")
+        ->assertJsonPath('data.steps.0.error_message', null);
 });
 
 it('also gives an admin what the node said, without its JSON', function () {
@@ -75,8 +75,8 @@ it('also gives an admin what the node said, without its JSON', function () {
     $this->actingAs(admin())
         ->getJson("/api/admin/servers/{$server->uuid}/deployment")
         ->assertOk()
-        ->assertJsonPath('data.steps.0.errorReason', "The server's virtual machine wasn't found on its node.")
-        ->assertJsonPath('data.steps.0.errorMessage', "Configuration file 'nodes/us-west/qemu-server/109.conf' does not exist");
+        ->assertJsonPath('data.steps.0.error_reason', "The server's virtual machine wasn't found on its node.")
+        ->assertJsonPath('data.steps.0.error_message', "Configuration file 'nodes/us-west/qemu-server/109.conf' does not exist");
 });
 
 it('gives an application token the detail too', function () {
@@ -87,8 +87,8 @@ it('gives an application token the detail too', function () {
     $this->withToken($token)
         ->getJson("/api/application/servers/{$server->uuid}/deployment")
         ->assertOk()
-        ->assertJsonPath('data.steps.0.errorCode', 'guest_locked')
-        ->assertJsonPath('data.steps.0.errorMessage', 'VM is locked (backup)');
+        ->assertJsonPath('data.steps.0.error_code', 'guest_locked')
+        ->assertJsonPath('data.steps.0.error_message', 'VM is locked (backup)');
 });
 
 it('cleans a message stored raw before messages were cleaned', function () {
@@ -102,8 +102,8 @@ it('cleans a message stored raw before messages were cleaned', function () {
     $response = $this->actingAs(admin())
         ->getJson("/api/admin/servers/{$server->uuid}/deployment")
         ->assertOk()
-        ->assertJsonPath('data.steps.0.errorCode', 'storage_full')
-        ->assertJsonPath('data.steps.0.errorMessage', 'HTTP 503 fetching https://pve1.example.com:2115/artifacts/0f0f: storage is full');
+        ->assertJsonPath('data.steps.0.error_code', 'storage_full')
+        ->assertJsonPath('data.steps.0.error_message', 'HTTP 503 fetching https://pve1.example.com:2115/artifacts/0f0f: storage is full');
 
     expect($response->getContent())->not->toContain(ARTIFACT_TOKEN);
 });
@@ -115,9 +115,9 @@ it('says nothing about a step that did not fail', function () {
     $this->actingAs(admin())
         ->getJson("/api/admin/servers/{$server->uuid}/deployment")
         ->assertOk()
-        ->assertJsonPath('data.steps.0.errorCode', null)
-        ->assertJsonPath('data.steps.0.errorReason', null)
-        ->assertJsonPath('data.steps.0.errorMessage', null);
+        ->assertJsonPath('data.steps.0.error_code', null)
+        ->assertJsonPath('data.steps.0.error_reason', null)
+        ->assertJsonPath('data.steps.0.error_message', null);
 });
 
 it('lets an admin read why a deletion failed', function () {
@@ -129,5 +129,5 @@ it('lets an admin read why a deletion failed', function () {
         ->getJson("/api/admin/servers/{$server->uuid}/deployment")
         ->assertOk()
         ->assertJsonPath('data.type', 'delete')
-        ->assertJsonPath('data.steps.0.errorCode', 'guest_locked');
+        ->assertJsonPath('data.steps.0.error_code', 'guest_locked');
 });

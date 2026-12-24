@@ -51,7 +51,7 @@ class ISOController
             ->allowedSorts([
                 'id',
                 SortsByExpression::text('name', 'iso_library.name'),
-                SortsByExpression::text('fileName', 'iso_library.file_name'),
+                SortsByExpression::text('file_name', 'iso_library.file_name'),
                 SortsByExpression::named('size', 'nullif(iso_library.size, 0)'),
             ])
             ->paginate(PerPage::from($request))

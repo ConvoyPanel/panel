@@ -80,7 +80,7 @@ it('keeps what the finished period used and sends it', function () {
     $delivery = WebhookDelivery::query()->sole();
     expect($delivery->event)->toBe('bandwidth.reset')
         ->and($delivery->payload['data'])
-        ->server->externalId->toBe('service-7')
+        ->server->external_id->toBe('service-7')
         ->bandwidth->toBe(['usage' => 700, 'limit' => 1000, 'from' => '2026-05-15T00:05:00+00:00', 'to' => '2026-06-15T00:05:00+00:00']);
 });
 

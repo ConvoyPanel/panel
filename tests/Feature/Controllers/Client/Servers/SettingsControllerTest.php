@@ -108,7 +108,7 @@ it('can change server passwords', function () {
     );
 
     // One that is off gets it from cloud-init at its next boot.
-    $response->assertOk()->assertJsonPath('data.isApplied', false);
+    $response->assertOk()->assertJsonPath('data.is_applied', false);
     expect(sentCipassword())->toBeTrue();
 });
 
@@ -249,7 +249,7 @@ it('sets a Windows password at once through the guest agent', function () {
 
     setWindowsPassword($user, $server)
         ->assertOk()
-        ->assertJsonPath('data.isApplied', true);
+        ->assertJsonPath('data.is_applied', true);
 
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/agent/set-user-password')
         && $request['username'] === 'Administrator'
@@ -266,7 +266,7 @@ it('saves a Windows password for the next boot when the guest agent is not runni
 
     setWindowsPassword($user, $server)
         ->assertOk()
-        ->assertJsonPath('data.isApplied', false);
+        ->assertJsonPath('data.is_applied', false);
 
     expect(sentCipassword())->toBeTrue();
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/cloudinit') && $request->method() === 'PUT');
@@ -283,7 +283,7 @@ it('tries a timed-out guest agent once more', function () {
         ->push(['data' => ['result' => []]])]);
     [$user, $server] = windowsServer();
 
-    setWindowsPassword($user, $server)->assertJsonPath('data.isApplied', true);
+    setWindowsPassword($user, $server)->assertJsonPath('data.is_applied', true);
 
     expect(Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/agent/set-user-password')))->toHaveCount(2);
 });
@@ -296,7 +296,7 @@ it('falls back to the next boot when the guest agent times out twice', function 
         ->push(['data' => ['result' => []]])]);
     [$user, $server] = windowsServer();
 
-    setWindowsPassword($user, $server)->assertJsonPath('data.isApplied', false);
+    setWindowsPassword($user, $server)->assertJsonPath('data.is_applied', false);
 
     expect(Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/agent/set-user-password')))->toHaveCount(2)
         ->and(sentCipassword())->toBeTrue();
@@ -383,10 +383,10 @@ it('returns every device with the boot ordering over them', function () {
         ->assertJsonPath('data.devices.0.interface', 'sata0')
         ->assertJsonPath('data.devices.0.media', 'disk')
         ->assertJsonPath('data.devices.1.interface', 'ide0')
-        ->assertJsonPath('data.bootOrder', ['sata0']);
+        ->assertJsonPath('data.boot_order', ['sata0']);
 
     expect($response->json('data.devices'))->toBeList()
-        ->and($response->json('data.bootOrder'))->toBeList();
+        ->and($response->json('data.boot_order'))->toBeList();
 });
 
 it('reads back every device in a multi-device boot order', function () {
@@ -404,7 +404,7 @@ it('reads back every device in a multi-device boot order', function () {
         "/api/client/servers/{$server->uuid}/settings/hardware/storage",
     )
         ->assertOk()
-        ->assertJsonPath('data.bootOrder', ['ide0', 'sata0']);
+        ->assertJsonPath('data.boot_order', ['ide0', 'sata0']);
 });
 
 it('keeps the boot order when a legacy entry precedes it', function () {
@@ -418,7 +418,7 @@ it('keeps the boot order when a legacy entry precedes it', function () {
         "/api/client/servers/{$server->uuid}/settings/hardware/storage",
     )
         ->assertOk()
-        ->assertJsonPath('data.bootOrder', ['sata0', 'ide0']);
+        ->assertJsonPath('data.boot_order', ['sata0', 'ide0']);
 });
 
 it('narrows a device down to the fields the client can act on', function () {
@@ -433,10 +433,10 @@ it('narrows a device down to the fields the client can act on', function () {
     // `sata0: local-lvm:vm-608782004-disk-0,discard=on,size=4712M,ssd=1`
     $response->assertOk()
         ->assertJsonPath('data.devices.0.volume', 'local-lvm:vm-608782004-disk-0')
-        ->assertJsonPath('data.devices.0.isEmulatingSSD', true)
-        ->assertJsonPath('data.devices.0.discardMode', 'on')
-        ->assertJsonPath('data.devices.0.isCloudinitDrive', false)
-        ->assertJsonPath('data.devices.0.mediaName', null);
+        ->assertJsonPath('data.devices.0.is_emulating_ssd', true)
+        ->assertJsonPath('data.devices.0.discard_mode', 'on')
+        ->assertJsonPath('data.devices.0.is_cloudinit_drive', false)
+        ->assertJsonPath('data.devices.0.media_name', null);
 
     // PVE's host-identifying plumbing has no business on a client screen.
     expect($response->json('data.devices.0'))
@@ -456,8 +456,8 @@ it('marks the cloud-init drive rather than calling it a CD-ROM', function () {
 
     $response->assertOk()
         ->assertJsonPath('data.devices.1.media', 'cdrom')
-        ->assertJsonPath('data.devices.1.isCloudinitDrive', true)
-        ->assertJsonPath('data.devices.1.mediaName', null);
+        ->assertJsonPath('data.devices.1.is_cloudinit_drive', true)
+        ->assertJsonPath('data.devices.1.media_name', null);
 });
 
 it('marks the cloud-init drive on a directory storage too', function () {
@@ -468,6 +468,6 @@ it('marks the cloud-init drive on a directory storage too', function () {
 
     $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/settings/hardware/storage")
         ->assertOk()
-        ->assertJsonPath('data.devices.1.isCloudinitDrive', true)
-        ->assertJsonPath('data.devices.1.mediaName', null);
+        ->assertJsonPath('data.devices.1.is_cloudinit_drive', true)
+        ->assertJsonPath('data.devices.1.media_name', null);
 });

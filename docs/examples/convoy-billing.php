@@ -41,7 +41,7 @@ class ConvoyBilling
         // and the create below fails because its email is taken.
         $user = $this->first('/users', ['email' => $email]);
 
-        if ($user !== null && $user['externalId'] === null) {
+        if ($user !== null && $user['external_id'] === null) {
             return $this->request('PUT', "/users/{$user['id']}", ['external_id' => $customerId])['data'];
         }
 
@@ -163,12 +163,12 @@ class ConvoyBilling
     {
         for ($page = 1, $pages = 1; $page <= $pages; $page++) {
             $answer = $this->request('GET', '/servers?'.http_build_query(['per_page' => 100, 'page' => $page, 'sort' => 'id']));
-            $pages = $answer['pagination']['totalPages'];
+            $pages = $answer['pagination']['total_pages'];
 
             foreach ($answer['data'] as $server) {
-                if ($server['externalId'] !== null) {
-                    yield $server['externalId'] => [
-                        'used' => $server['bandwidthUsage'],
+                if ($server['external_id'] !== null) {
+                    yield $server['external_id'] => [
+                        'used' => $server['bandwidth_usage'],
                         'limit' => $server['limits']['bandwidth'] === -1 ? null : $server['limits']['bandwidth'],
                     ];
                 }

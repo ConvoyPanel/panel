@@ -275,13 +275,13 @@ it('keeps it on the list over another restart, and asks the node nothing in betw
 
 it('is in the dashboard\'s answer, uncached', function () {
     $admin = admin();
-    $overview = fn () => $this->actingAs($admin)->getJson('/api/admin/overview')->assertOk()->json('data.missedStarts');
+    $overview = fn () => $this->actingAs($admin)->getJson('/api/admin/overview')->assertOk()->json('data.missed_starts');
 
     expect($overview())->toBe([]);
 
     restartNode();
 
     expect($overview())->toHaveCount(1)
-        ->and($overview()[0])->toMatchArray(['nodeId' => $this->node->id, 'nodeName' => 'us-west'])
+        ->and($overview()[0])->toMatchArray(['node_id' => $this->node->id, 'node_name' => 'us-west'])
         ->and($overview()[0]['servers'][0])->toMatchArray(['uuid' => $this->db->uuid, 'name' => 'db', 'cause' => 'unknown', 'storage' => null]);
 });

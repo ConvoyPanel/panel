@@ -39,7 +39,7 @@ it('names a proxy the panel doesn\'t trust', function () {
         ->withServerVariables(['REMOTE_ADDR' => $address])
         ->getJson('/api/admin/overview', $headers)
         ->assertOk()
-        ->json('data.panel.untrustedProxy');
+        ->json('data.panel.untrusted_proxy');
 
     expect($proxy('172.18.0.1'))->toBe('172.18.0.1')
         // Straight to the panel, or a visitor who sends the header.
@@ -134,7 +134,7 @@ it('returns overview metrics for admins', function () {
         ->assertOk()
         ->assertJsonPath('data.summary.servers', 2)
         ->assertJsonPath('data.summary.nodes', 1)
-        ->assertJsonPath('data.summary.failedServers', 1)
+        ->assertJsonPath('data.summary.failed_servers', 1)
         ->assertJsonPath('data.servers.ready', 1)
         ->assertJsonPath('data.servers.failed', 1)
         ->assertJsonPath('data.memory.allocated', 12 * 1024 * 1024 * 1024)
@@ -143,7 +143,7 @@ it('returns overview metrics for admins', function () {
         ->assertJsonPath('data.storage.total', 500 * 1024 * 1024 * 1024)
         ->assertJsonPath('data.addresses.pools', 2)
         ->assertJsonPath('data.addresses.total', 5)
-        ->assertJsonPath('data.addresses.inUse', 2)
+        ->assertJsonPath('data.addresses.in_use', 2)
         ->assertJsonPath('data.addresses.assigned', 1)
         ->assertJsonPath('data.addresses.available', 3)
         ->assertJsonPath('data.backups.total', 2)
@@ -341,11 +341,11 @@ it('lists the storages that are nearly full, the fullest first', function () {
 
     $this->getJson('/api/admin/overview')
         ->assertOk()
-        ->assertJsonCount(2, 'data.fullStorages')
-        ->assertJsonPath('data.fullStorages.0.name', 'ceph')
-        ->assertJsonPath('data.fullStorages.0.node', null)
-        ->assertJsonPath('data.fullStorages.0.percent', 96)
-        ->assertJsonPath('data.fullStorages.1', [
+        ->assertJsonCount(2, 'data.full_storages')
+        ->assertJsonPath('data.full_storages.0.name', 'ceph')
+        ->assertJsonPath('data.full_storages.0.node', null)
+        ->assertJsonPath('data.full_storages.0.percent', 96)
+        ->assertJsonPath('data.full_storages.1', [
             'id' => $local->id,
             'name' => 'local-lvm',
             'node' => $first->display_name,
@@ -356,8 +356,8 @@ it('lists the storages that are nearly full, the fullest first', function () {
         ]);
 
     // From the cache as well.
-    expect($this->getJson('/api/admin/overview')->json('data.fullStorages'))->toHaveCount(2)
-        ->and($this->getJson('/api/admin/overview')->json('data.lowAddressPools'))->toBe([]);
+    expect($this->getJson('/api/admin/overview')->json('data.full_storages'))->toHaveCount(2)
+        ->and($this->getJson('/api/admin/overview')->json('data.low_address_pools'))->toBe([]);
 });
 
 it('lists the address pools with less than a tenth left', function () {
@@ -395,7 +395,7 @@ it('lists the address pools with less than a tenth left', function () {
 
     $this->getJson('/api/admin/overview')
         ->assertOk()
-        ->assertJsonPath('data.lowAddressPools', [
+        ->assertJsonPath('data.low_address_pools', [
             ['id' => $empty->id, 'name' => 'empty', 'left' => 0, 'total' => 13],
             ['id' => $low->id, 'name' => 'low', 'left' => 1, 'total' => 13],
         ]);
@@ -411,16 +411,16 @@ it('names the server when only one failed', function () {
     $overview()
         ->assertJsonPath('data.servers.waiting', 1)
         ->assertJsonPath('data.servers.failed', 1)
-        ->assertJsonPath('data.servers.onlyFailed.id', $failed->id)
-        ->assertJsonPath('data.servers.onlyFailed.lifecycle', 'install_failed')
-        ->assertJsonPath('data.servers.onlyFlagged', null);
+        ->assertJsonPath('data.servers.only_failed.id', $failed->id)
+        ->assertJsonPath('data.servers.only_failed.lifecycle', 'install_failed')
+        ->assertJsonPath('data.servers.only_flagged', null);
 
     Server::factory()->for($admin)->create(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
     Cache::flush();
 
     $overview()
         ->assertJsonPath('data.servers.failed', 2)
-        ->assertJsonPath('data.servers.onlyFailed', null);
+        ->assertJsonPath('data.servers.only_failed', null);
 });
 
 it('says since when a node has been unreachable', function () {
@@ -435,8 +435,8 @@ it('says since when a node has been unreachable', function () {
 
     $this->actingAs($admin)->getJson('/api/admin/overview')
         ->assertOk()
-        ->assertJsonPath('data.nodes.0.statusCode', 'connection_refused')
-        ->assertJsonPath('data.nodes.0.lastSeenAt', now()->subHour()->toIso8601String());
+        ->assertJsonPath('data.nodes.0.status_code', 'connection_refused')
+        ->assertJsonPath('data.nodes.0.last_seen_at', now()->subHour()->toIso8601String());
 });
 
 describe('background jobs', function () {
@@ -446,7 +446,7 @@ describe('background jobs', function () {
         $this->stopped = fn () => $this->actingAs($this->admin)
             ->getJson('/api/admin/overview')
             ->assertOk()
-            ->json('data.backgroundJobs');
+            ->json('data.background_jobs');
         // What the schedule runs every minute. The queue is faked, so the worker's part is up to the test.
         $this->minutePasses = function (bool $worker) {
             $this->travel(1)->minutes();
@@ -474,7 +474,7 @@ describe('background jobs', function () {
         // The figures were cached a moment before.
         app(OverviewService::class)->metrics();
 
-        expect(($this->stopped)())->toBe(['since' => $since, 'schedulerStopped' => true]);
+        expect(($this->stopped)())->toBe(['since' => $since, 'scheduler_stopped' => true]);
     });
 
     it('notices a worker that stopped while the scheduler runs', function () {
@@ -485,7 +485,7 @@ describe('background jobs', function () {
             ($this->minutePasses)(worker: false);
         }
 
-        expect(($this->stopped)())->toBe(['since' => $since, 'schedulerStopped' => false]);
+        expect(($this->stopped)())->toBe(['since' => $since, 'scheduler_stopped' => false]);
     });
 
     it('waits after the cache was emptied before it says anything', function () {
@@ -494,7 +494,7 @@ describe('background jobs', function () {
         $since = now()->toIso8601String();
         $this->travel(3)->minutes();
 
-        expect(($this->stopped)())->toBe(['since' => $since, 'schedulerStopped' => true]);
+        expect(($this->stopped)())->toBe(['since' => $since, 'scheduler_stopped' => true]);
     });
 
     it('is recorded every minute', function () {
@@ -515,10 +515,10 @@ it('checks the setup steps off one by one until none is left', function () {
 
     $node = Node::factory()->create();
     AddressBlock::factory()->create();
-    expect(array_keys(array_filter($setup())))->toBe(['hasNode', 'hasAddresses']);
+    expect(array_keys(array_filter($setup())))->toBe(['has_node', 'has_addresses']);
 
     $this->postJson('/api/admin/settings/mail/skip')->assertNoContent();
-    expect(array_keys(array_filter($setup())))->toBe(['hasNode', 'hasAddresses', 'isMailSkipped']);
+    expect(array_keys(array_filter($setup())))->toBe(['has_node', 'has_addresses', 'is_mail_skipped']);
 
     // Created or imported, a server shows that the steps before it are done.
     $server = Server::factory()->for($node)->create();
@@ -527,7 +527,7 @@ it('checks the setup steps off one by one until none is left', function () {
     $settings = app(MailSettings::class);
     $settings->is_skipped = false;
     $settings->save();
-    expect(array_keys(array_filter($setup(), fn (bool $done) => ! $done)))->toBe(['hasMail', 'isMailSkipped']);
+    expect(array_keys(array_filter($setup(), fn (bool $done) => ! $done)))->toBe(['has_mail', 'is_mail_skipped']);
 
     $settings->host = 'smtp.example.com';
     $settings->save();

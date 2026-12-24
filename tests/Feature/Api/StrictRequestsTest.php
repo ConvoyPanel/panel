@@ -125,7 +125,7 @@ it('changes a user by the fields that change', function (string $method) {
     $this->json($method, "/api/application/users/{$user->id}", ['external_id' => 'whmcs-2'])
         ->assertOk()
         ->assertJsonPath('data.name', 'Ada')
-        ->assertJsonPath('data.externalId', 'whmcs-2');
+        ->assertJsonPath('data.external_id', 'whmcs-2');
     $this->json($method, "/api/application/users/{$user->id}", ['name' => ''])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('name');

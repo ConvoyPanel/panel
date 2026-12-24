@@ -74,7 +74,7 @@ class ServerController
                 SortsByExpression::text('hostname', 'servers.hostname'),
                 SortsByExpression::text('owner', '(select name from users where users.id = servers.user_id)'),
                 SortsByExpression::text('node', '(select display_name from nodes where nodes.id = servers.node_id)'),
-                SortsByExpression::named('createdAt', 'servers.created_at'),
+                SortsByExpression::named('created_at', 'servers.created_at'),
             ])
             ->allowedFilters(
                 [

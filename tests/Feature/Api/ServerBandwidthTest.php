@@ -49,9 +49,9 @@ it('lists every server with this month and the last one', function () {
         ->and($rows[0])->toBe([
             'id' => $this->server->id,
             'uuid' => $this->server->uuid,
-            'externalId' => 'service-7',
+            'external_id' => 'service-7',
             'name' => $this->server->name,
-            'userId' => $this->user->id,
+            'user_id' => $this->user->id,
             'current' => $this->current,
             'previous' => $this->previous,
         ])

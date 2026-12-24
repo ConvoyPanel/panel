@@ -60,7 +60,7 @@ it('hands the settings of a failed install back, but not the password', function
     $deployment->fail();
 
     $response = $this->getJson("{$this->url}/deployment")->assertOk();
-    expect($response->json('data.settings.sshKeys'))->toHaveCount(1)
+    expect($response->json('data.settings.ssh_keys'))->toHaveCount(1)
         ->and($response->getContent())->not->toContain('Correct-Horse')
         ->and((string) DB::table('deployments')->value('context'))->not->toContain('Correct-Horse')->not->toContain('ssh-ed25519');
 });
@@ -71,7 +71,7 @@ it('shows the settings only to people who may install', function () {
         'context' => new InstallSettingsData(null, [], ['license_key' => 'AAAA-BBBB'])->toContext(),
     ]);
     $this->server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
-    $fields = fn (User $user) => $this->actingAs($user)->getJson("{$this->url}/deployment")->assertOk()->json('data.settings.provisionerFields');
+    $fields = fn (User $user) => $this->actingAs($user)->getJson("{$this->url}/deployment")->assertOk()->json('data.settings.provisioner_fields');
 
     expect($fields($this->owner))->toBe(['license_key' => 'AAAA-BBBB'])
         ->and($fields(subuser($this->server, [ServerPermission::POWER_START])))->toBeNull()
@@ -114,9 +114,9 @@ it('reports a failed install with what the server is now and why', function () {
     expect($data['server']['lifecycle'])->toBe('install_failed')
         ->and($data['deployment'])->toMatchArray([
             'status' => 'failed',
-            'failedStep' => 'import-vm',
-            'errorCode' => 'storage_full',
-            'errorMessage' => 'no space left on device',
+            'failed_step' => 'import-vm',
+            'error_code' => 'storage_full',
+            'error_message' => 'no space left on device',
         ]);
 });
 

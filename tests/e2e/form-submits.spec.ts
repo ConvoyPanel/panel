@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { api } from './support/api'
+import { api, readJson } from './support/api'
 import { PASSWORD, UPLOAD_GROUP, storageState, users } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -103,7 +103,7 @@ test('adding a block to a pool updates its count', async ({ page }) => {
         `/api/admin/address-block-groups?filter[*]=${encodeURIComponent(name)}`
     )
     expect(search.ok()).toBe(true)
-    const pools: { id: number; name: string }[] = (await search.json()).data
+    const pools: { id: number; name: string }[] = (await readJson(search)).data
     for (const leftover of pools.filter(pool => pool.name === name)) {
         await api(page).delete(`/api/admin/address-block-groups/${leftover.id}`)
     }
@@ -112,7 +112,7 @@ test('adding a block to a pool updates its count', async ({ page }) => {
         name,
     })
     expect(created.ok()).toBe(true)
-    const pool = (await created.json()).data as { id: number }
+    const pool = (await readJson(created)).data as { id: number }
 
     try {
         await page.goto(`/admin/ipam/${pool.id}`)

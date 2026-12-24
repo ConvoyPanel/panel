@@ -19,6 +19,7 @@ use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Support\StoredData;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 
@@ -119,7 +120,7 @@ class ServerPowerLockService
     private function claim(Server $server, PendingPowerActionData $pending): bool
     {
         return Cache::add($this->key($server), [
-            'action' => $pending->toArray(),
+            'action' => StoredData::toArray($pending),
             'upid' => null,
         ], $this->ttl($pending->command));
     }
@@ -156,7 +157,7 @@ class ServerPowerLockService
 
         $pending = new PendingPowerActionData($command, now()->toIso8601String());
 
-        Cache::put($this->key($server), ['action' => $pending->toArray(), 'upid' => null], $this->ttl($command));
+        Cache::put($this->key($server), ['action' => StoredData::toArray($pending), 'upid' => null], $this->ttl($command));
 
         $this->supersede($server, $pending);
 
@@ -486,7 +487,7 @@ class ServerPowerLockService
             $this->forgetRestart($server);
         }
 
-        Cache::put($this->resultKey($server), $result->toArray(), self::RESULT_TTL_SECONDS);
+        Cache::put($this->resultKey($server), StoredData::toArray($result), self::RESULT_TTL_SECONDS);
 
         // The entry was written when the command was sent. Without this, one that
         // failed reads the same in Activity as one that worked.

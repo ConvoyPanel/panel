@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Casts\OveragePenaltyCast;
+use App\Casts\StoredDataCast;
 use App\Data\Server\OveragePenaltyData;
 use App\Enums\Anchor\AnchorMode;
 use App\Enums\Anchor\PanelTlsMode;
@@ -198,7 +198,7 @@ class Node extends Model
             'is_accepting_servers' => 'boolean',
             'cpu_overallocate' => 'integer',
             'nameservers' => 'array',
-            'overage_penalty' => OveragePenaltyCast::class,
+            'overage_penalty' => StoredDataCast::class.':'.OveragePenaltyData::class,
             'status' => NodeStatus::class,
             'status_code' => ConnectionErrorCode::class,
             'last_seen_at' => 'datetime',

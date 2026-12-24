@@ -12,12 +12,6 @@ interface Payload {
     password?: string | null
 }
 
-interface RawIdentityStatus {
-    confirmed: boolean
-    expires_in: number | null
-    has_passkey: boolean
-}
-
 export interface IdentityStatus {
     confirmed: boolean
     /** Seconds left on the confirmation, or null when there is none. */
@@ -25,12 +19,6 @@ export interface IdentityStatus {
     /** Whether the account can confirm with a passkey instead of its password. */
     hasPasskey: boolean
 }
-
-const toIdentityStatus = (raw: RawIdentityStatus): IdentityStatus => ({
-    confirmed: raw.confirmed,
-    expiresIn: raw.expires_in,
-    hasPasskey: raw.has_passkey,
-})
 
 /**
  * Whether this session's identity is confirmed, according to the server.
@@ -42,10 +30,8 @@ const toIdentityStatus = (raw: RawIdentityStatus): IdentityStatus => ({
  * the window lapsing. RequireIdentityConfirmation is what actually enforces
  * this, so it is what gets asked.
  */
-export const getIdentityStatus = async (): Promise<IdentityStatus> =>
-    toIdentityStatus(
-        await apiFetch<RawIdentityStatus>(ConfirmableIdentityController.show())
-    )
+export const getIdentityStatus = (): Promise<IdentityStatus> =>
+    apiFetch<IdentityStatus>(ConfirmableIdentityController.show())
 
 export const identityQueries = {
     all: () => ['auth', 'identity'] as const,
@@ -90,21 +76,16 @@ export const useHasPasskey = (): boolean =>
     useQuery(identityQueries.status()).data?.hasPasskey === true
 
 /** Returns the fresh status, so the caller can seed the cache without a refetch. */
-export const confirmIdentity = async ({
+export const confirmIdentity = ({
     passkey,
     password,
 }: Payload): Promise<IdentityStatus> =>
-    toIdentityStatus(
-        await apiFetch<RawIdentityStatus>(
-            ConfirmableIdentityController.store(),
-            {
-                body: {
-                    passkey: passkey ? JSON.stringify(passkey) : undefined,
-                    password,
-                },
-            }
-        )
-    )
+    apiFetch<IdentityStatus>(ConfirmableIdentityController.store(), {
+        body: {
+            passkey: passkey ? JSON.stringify(passkey) : undefined,
+            password,
+        },
+    })
 
 export const getPasskeyAuthenticationOptions =
     (): Promise<PublicKeyCredentialRequestOptionsJSON> =>

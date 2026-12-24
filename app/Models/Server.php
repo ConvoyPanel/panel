@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Casts\OveragePenaltyCast;
+use App\Casts\StoredDataCast;
 use App\Data\Server\OveragePenaltyData;
 use App\Data\Server\ServerAddressChangeData;
 use App\Enums\Network\AddressState;
@@ -160,8 +160,8 @@ class Server extends Model
             'bandwidth_emailed_level' => 'integer',
             'backup_size_limit' => 'integer',
             'speed_limit' => 'integer',
-            'overage_penalty' => OveragePenaltyCast::class,
-            'address_change' => ServerAddressChangeData::class,
+            'overage_penalty' => StoredDataCast::class.':'.OveragePenaltyData::class,
+            'address_change' => StoredDataCast::class.':'.ServerAddressChangeData::class,
             'bandwidth_reset_day' => 'integer',
             'bandwidth_period_started_at' => 'immutable_datetime',
             'vlan_tag' => 'integer',

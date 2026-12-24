@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test'
 
-import { api, assignRole } from './support/api'
+import { api, assignRole, readJson } from './support/api'
 import { PASSWORD, ROLE_PREFIX, storageState, users } from './support/users'
 
 test.describe.configure({ mode: 'serial' })
@@ -55,7 +55,7 @@ test.describe('as the superadmin', () => {
 
         const response = await created
         expect(response.status()).toBe(201)
-        const body = await response.json()
+        const body = await readJson(response)
         const role = body.data ?? body
         expect([...role.permissions].sort()).toEqual(
             Object.keys(PERMISSIONS).sort()
@@ -252,7 +252,7 @@ test.describe('as the plain user holding the limited role', () => {
             permissions: ['settings.manage'],
         })
         expect(response.status()).toBe(403)
-        expect((await response.json()).message).toBe(
+        expect((await readJson(response)).message).toBe(
             'Only a full administrator can author roles.'
         )
     })

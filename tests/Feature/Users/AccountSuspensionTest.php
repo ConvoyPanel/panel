@@ -40,7 +40,7 @@ it('suspends the account, signs it out and suspends its servers', function () {
     suspendAccount($this->admin, $this->owner)
         ->assertOk()
         ->assertJsonPath('meta.failed_servers', [])
-        ->assertJsonPath('data.suspendedAt', fn ($value) => $value !== null);
+        ->assertJsonPath('data.suspended_at', fn ($value) => $value !== null);
 
     $server = $this->server->fresh();
     expect($this->owner->fresh()->isSuspended())->toBeTrue()

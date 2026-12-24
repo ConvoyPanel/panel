@@ -190,7 +190,7 @@ describe('mount and restart', function () {
         $node = fakeDrives([...$this->disk, 'boot' => ['value' => 'order=scsi0']], files: [], task: null);
 
         ($this->mount)()->assertAccepted()->assertJsonPath('data.state', 'copying');
-        $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.isRestartPending', true);
+        $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.is_restart_pending', true);
 
         $node->files = ['debian-13.iso'];
         $node->task = 'OK';
@@ -203,7 +203,7 @@ describe('mount and restart', function () {
 
         expect($node->commands)->toBe(['reboot'])
             ->and($node->rows['boot'])->toBe(['value' => 'order=ide0;scsi0']);
-        $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.isRestartPending', false)->assertJsonPath('data.0.mounted', true);
+        $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.is_restart_pending', false)->assertJsonPath('data.0.mounted', true);
     });
 
     it('mounts nothing while another power action runs', function () {
@@ -232,8 +232,8 @@ it('names a mounted ISO on the Storage page as the library does', function () {
 
     $devices = collect($this->getJson("{$this->base}/storage")->assertOk()->json('data.devices'))->keyBy('interface');
 
-    expect($devices['ide0']['mediaName'])->toBe('gone.iso')
-        ->and($devices['ide2']['mediaName'])->toBe('Debian 13');
+    expect($devices['ide0']['media_name'])->toBe('gone.iso')
+        ->and($devices['ide2']['media_name'])->toBe('Debian 13');
 });
 
 it('takes back a drive the server never got', function () {

@@ -52,7 +52,7 @@ it('lists groups and their images by sort order, then name', function () {
             'sort_order' => 0,
         ])
         ->assertOk()
-        ->assertJsonPath('data.sortOrder', 0);
+        ->assertJsonPath('data.sort_order', 0);
 
     $this->actingAs(admin())
         ->getJson('/api/admin/image-groups')

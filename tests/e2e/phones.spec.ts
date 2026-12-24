@@ -1,6 +1,6 @@
 import { Locator, Page, devices, expect, test } from '@playwright/test'
 
-import { api, findUser } from './support/api'
+import { api, findUser, readJson } from './support/api'
 import {
     LIMITS_SERVER,
     ROLE_PREFIX,
@@ -20,7 +20,7 @@ const limitsServer = async (
         `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
     )
 
-    return (await response.json()).data[0]
+    return (await readJson(response)).data[0]
 }
 
 test('Back closes a sheet and stays on the page', async ({ page }) => {

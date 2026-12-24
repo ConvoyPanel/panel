@@ -195,7 +195,7 @@ class ProxmoxStorageClient extends ProxmoxClient
 
         foreach ($response as $iso) {
             $isos[] = new ISOData(
-                file_name: explode('/', $iso['volid'])[1],
+                fileName: explode('/', $iso['volid'])[1],
                 size     : $iso['size'],
                 createdAt: CarbonImmutable::createFromTimestamp($iso['ctime']),
             );

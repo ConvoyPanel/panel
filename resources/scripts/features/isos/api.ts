@@ -1,9 +1,11 @@
+import type { PaginatedResult } from '@/utils/http.ts'
 import ISOController from '@/wayfinder/actions/App/Http/Controllers/Admin/ISOs/ISOController'
 import { t } from '@lingui/core/macro'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
-import { type DataResponse, apiFetch } from '@/lib/api'
+import { type DataResponse, type PaginatedResponse, apiFetch } from '@/lib/api'
+import { toSnakeCase } from '@/lib/wire.ts'
 
 export interface ISO {
     uuid: string
@@ -64,18 +66,22 @@ const destroyRoute = ISOController.destroy['/api/admin/isos/{iso}']
 const queryLinkRoute =
     ISOController.queryLink['/api/admin/isos/query-remote-file']
 
-interface Paginated {
-    items: ISO[]
-    pagination: App.Data.PaginationMeta
-}
-
 export const getISOs = async (
     search?: string,
     sort?: string
-): Promise<Paginated> =>
-    apiFetch<Paginated>(indexRoute(), {
-        params: { 'filter[name]': search || undefined, sort },
-    })
+): Promise<PaginatedResult<ISO>> => {
+    const { data, pagination } = await apiFetch<PaginatedResponse<ISO>>(
+        indexRoute(),
+        {
+            params: {
+                'filter[name]': search || undefined,
+                'sort': sort && toSnakeCase(sort),
+            },
+        }
+    )
+
+    return { items: data, pagination }
+}
 
 export const isoQueries = {
     all: () => ['admin', 'isos'] as const,

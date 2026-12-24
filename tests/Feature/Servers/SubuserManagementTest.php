@@ -32,7 +32,7 @@ it('shares a server with an account that already exists', function () {
         ->assertSuccessful()
         ->assertJsonPath('data.email', 'ada@example.test')
         ->assertJsonPath('data.permissions', ['power.start', 'backup.read'])
-        ->assertJsonPath('data.isPending', false);
+        ->assertJsonPath('data.is_pending', false);
 
     expect($this->server->subusers()->where('user_id', $invitee->id)->exists())->toBeTrue();
 
@@ -68,10 +68,10 @@ it('creates and invites a guest when guest accounts are switched on', function (
             'permissions' => ['power.start'],
         ])
         ->assertSuccessful()
-        ->assertJsonPath('data.isPending', true)
+        ->assertJsonPath('data.is_pending', true)
         // The link comes back the once, the same way admin user creation returns it: mail is not
         // proof of delivery and plenty of installs have no SMTP.
-        ->assertJsonStructure(['meta' => ['invite' => ['link', 'expiresAt', 'emailed']]]);
+        ->assertJsonStructure(['meta' => ['invite' => ['link', 'expires_at', 'emailed']]]);
 
     $guest = User::query()->where('email', 'stranger@example.test')->firstOrFail();
 

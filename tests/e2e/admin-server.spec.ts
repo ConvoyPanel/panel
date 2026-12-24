@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 
-import { getData } from './support/api'
+import { getData, readJson } from './support/api'
 import { LIMITS_SERVER, storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -11,7 +11,7 @@ const openServer = async (page: Page, patch: Record<string, unknown>) => {
         url => /\/api\/admin\/servers\/\d+$/.test(url.pathname),
         async route => {
             const response = await route.fetch()
-            const body = await response.json()
+            const body = await readJson(response)
             Object.assign(body.data, patch)
             await route.fulfill({ response, json: body })
         }

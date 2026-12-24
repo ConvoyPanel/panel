@@ -8,7 +8,7 @@ use Spatie\LaravelData\Data;
 class ISOData extends Data
 {
     public function __construct(
-        public string $file_name,
+        public string $fileName,
         public int $size,
         public CarbonInterface $createdAt,
     ) {}

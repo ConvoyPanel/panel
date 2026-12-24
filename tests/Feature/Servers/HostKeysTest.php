@@ -68,7 +68,7 @@ it('reads the host keys through the guest agent and keeps them', function () {
         ->assertJsonPath('data.keys.0.type', 'ed25519')
         ->assertJsonPath('data.keys.0.bits', 256)
         ->assertJsonPath('data.keys.0.fingerprint', HOST_KEY_ED25519_FINGERPRINT)
-        ->assertJsonPath('data.keys.0.publicKey', HOST_KEY_ED25519)
+        ->assertJsonPath('data.keys.0.public_key', HOST_KEY_ED25519)
         ->assertJsonPath('data.keys.1.type', 'ecdsa')
         ->assertJsonPath('data.keys.1.fingerprint', HOST_KEY_ECDSA_FINGERPRINT)
         ->assertJsonPath('data.keys.2.type', 'rsa')
@@ -139,7 +139,7 @@ it('shows the keys from the last read while the server is off', function () {
         ->assertOk()
         ->assertJsonPath('data.failure', 'server_stopped')
         ->assertJsonPath('data.keys.0.fingerprint', HOST_KEY_ED25519_FINGERPRINT)
-        ->assertJsonPath('data.fetchedAt', '2026-12-12T09:30:00+00:00');
+        ->assertJsonPath('data.fetched_at', '2026-12-12T09:30:00+00:00');
 
     expect($server->refresh()->host_keys)->toBe([HOST_KEY_ED25519]);
 });
@@ -151,7 +151,7 @@ it('says why nothing could be read', function (string $message, string $failure)
     getHostKeys($server)
         ->assertOk()
         ->assertJsonCount(0, 'data.keys')
-        ->assertJsonPath('data.fetchedAt', null)
+        ->assertJsonPath('data.fetched_at', null)
         ->assertJsonPath('data.failure', $failure);
 })->with([
     'agent not running' => ["QEMU guest agent is not running\n", 'agent_unavailable'],

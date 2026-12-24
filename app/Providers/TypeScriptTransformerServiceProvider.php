@@ -17,6 +17,9 @@ class TypeScriptTransformerServiceProvider extends BaseTypeScriptTransformerServ
 {
     protected function configure(TypeScriptTransformerConfigFactory $config): void
     {
+        // The panel's pages have the names from PHP. lib/wire.ts converts what they receive.
+        config(['data.name_mapping_strategy.output' => null]);
+
         $config
             ->extension(new LaravelDataTypeScriptTransformerExtension)
             ->transformer(EnumTransformer::class)

@@ -16,7 +16,6 @@ use App\Extensions\Spatie\Data\Proxmox\MapsProxmoxProperties;
 use App\Extensions\Spatie\Data\Proxmox\PropertyList;
 use App\Extensions\Spatie\Data\Proxmox\ProxmoxProperty;
 use App\Support\ByteUnit;
-use Spatie\LaravelData\Attributes\MapOutputName;
 use Spatie\LaravelData\Data;
 
 class DiskData extends Data
@@ -32,75 +31,52 @@ class DiskData extends Data
         public ?DiskCacheMode $cacheMode,
         public ?DiskAioMode $aioMode,
         public ?DiskDiscardMode $discardMode,
-        #[MapOutputName('is_emulating_ssd')]
         #[ProxmoxProperty('ssd', PveBooleanCast::class)]
-        public bool $isEmulatingSSD,
+        public bool $isEmulatingSsd,
         #[ProxmoxProperty('backup', PveBooleanCast::class)]
         public bool $isIncludedInBackup,
         #[ProxmoxProperty('replicate', PveBooleanCast::class)]
         public bool $isReplicated,
         #[ProxmoxProperty('ro', PveBooleanCast::class)]
         public bool $isReadonly,
-        #[MapOutputName('is_io_thread_enabled')]
         #[ProxmoxProperty('iothread', PveBooleanCast::class)]
-        public bool $isIOThreadEnabled,
+        public bool $isIoThreadEnabled,
         public ?int $bps,
-        #[MapOutputName('bps_max')]
         public ?int $bpsMax,
-        #[MapOutputName('bps_read')]
         public ?int $bpsRead,
-        #[MapOutputName('bps_read_max')]
         public ?int $bpsReadMax,
-        #[MapOutputName('bps_write')]
         public ?int $bpsWrite,
-        #[MapOutputName('bps_write_max')]
         public ?int $bpsWriteMax,
         public ?int $iops,
-        #[MapOutputName('iops_max')]
         public ?int $iopsMax,
-        #[MapOutputName('iops_read')]
         public ?int $iopsRead,
-        #[MapOutputName('iops_read_max')]
         public ?int $iopsReadMax,
-        #[MapOutputName('iops_write')]
         public ?int $iopsWrite,
-        #[MapOutputName('iops_write_max')]
         public ?int $iopsWriteMax,
         #[ProxmoxProperty('snapshot', PveBooleanCast::class)]
         public ?bool $isSnapshot,
         #[ProxmoxProperty('shared', PveBooleanCast::class)]
         public bool $isShared,
-        #[MapOutputName('detect_zeroes')]
         #[ProxmoxProperty('detect_zeroes', PveBooleanCast::class)]
         public bool $detectZeroes,
-        #[MapOutputName('read_error_action')]
         public ?DiskReadErrorAction $readErrorAction,
-        #[MapOutputName('write_error_action')]
         public ?DiskWriteErrorAction $writeErrorAction,
-        #[MapOutputName('translation_mode')]
         public ?DiskTranslationMode $translationMode,
         #[ProxmoxProperty('wwn')]
         public ?string $wwn,
-        #[MapOutputName('bps_max_length')]
         public ?int $bpsMaxLength,
-        #[MapOutputName('bps_read_max_length')]
         public ?int $bpsReadMaxLength,
-        #[MapOutputName('bps_write_max_length')]
         public ?int $bpsWriteMaxLength,
         public ?int $cylinders,
         public ?int $heads,
-        #[MapOutputName('iops_max_length')]
         public ?int $iopsMaxLength,
-        #[MapOutputName('iops_read_max_length')]
         public ?int $iopsReadMaxLength,
-        #[MapOutputName('iops_write_max_length')]
         public ?int $iopsWriteMaxLength,
         #[ProxmoxProperty('model')]
         public ?string $model,
         #[ProxmoxProperty('product')]
         public ?string $product,
         public ?int $queues,
-        #[MapOutputName('is_scsi_block')]
         #[ProxmoxProperty('scsiblock', PveBooleanCast::class)]
         public bool $isScsiBlock,
         public ?int $sectors,
@@ -212,11 +188,11 @@ class DiskData extends Data
             cacheMode: $cacheMode,
             aioMode: $aioMode,
             discardMode: $discardMode,
-            isEmulatingSSD: $mapped['isEmulatingSSD'] ?? false,
+            isEmulatingSsd: $mapped['isEmulatingSsd'] ?? false,
             isIncludedInBackup: $mapped['isIncludedInBackup'] ?? true,
             isReplicated: $mapped['isReplicated'] ?? true,
             isReadonly: $mapped['isReadonly'] ?? false,
-            isIOThreadEnabled: $mapped['isIOThreadEnabled'] ?? false,
+            isIoThreadEnabled: $mapped['isIoThreadEnabled'] ?? false,
             bps: $bps,
             bpsMax: $bpsMax,
             bpsRead: $bpsRead,

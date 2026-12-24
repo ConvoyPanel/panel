@@ -24,7 +24,7 @@ it('describes the application api', function () {
 
     // Data classes are described field by field, not as an empty object.
     $server = $spec['components']['schemas']['ServerData'];
-    expect($server['properties'])->toHaveKeys(['uuid', 'externalId', 'lifecycle'])
+    expect($server['properties'])->toHaveKeys(['uuid', 'external_id', 'lifecycle'])
         ->and($server['properties']['lifecycle'])->toHaveKey('$ref');
 
     // Lists carry their item type.

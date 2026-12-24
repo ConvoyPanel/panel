@@ -148,13 +148,13 @@ export const setUserSuspended = async (
 ): Promise<{ user: AdminUser; failedServers: SuspensionFailure[] }> => {
     const response = await apiFetch<
         DataResponse<unknown> & {
-            meta: { failed_servers: SuspensionFailure[] }
+            meta: { failedServers: SuspensionFailure[] }
         }
     >((suspended ? suspendRoute : unsuspendRoute)(id))
 
     return {
         user: rawDataToAdminUser(response.data),
-        failedServers: response.meta.failed_servers,
+        failedServers: response.meta.failedServers,
     }
 }
 

@@ -117,9 +117,9 @@ it('takes a service from order to cancellation', function () {
         ->and(iterator_to_array($convoy->usage()))->toBe(['service-42' => ['used' => 512, 'limit' => 20 * 1000 ** 4]]);
 
     $convoy->suspend($server['uuid'], 'Invoice 1042 is unpaid.');
-    expect($convoy->server('service-42')['suspendedAt'])->not->toBeNull();
+    expect($convoy->server('service-42')['suspended_at'])->not->toBeNull();
     $convoy->unsuspend($server['uuid']);
-    expect($convoy->server('service-42')['suspendedAt'])->toBeNull();
+    expect($convoy->server('service-42')['suspended_at'])->toBeNull();
 
     $convoy->changePlan($server['uuid'], [...$this->plan, 'cores' => 4, 'traffic_tb' => null], 'invoice-1093');
     expect($convoy->server('service-42'))->limits->toMatchArray(['cpu' => 4, 'bandwidth' => -1]);

@@ -57,7 +57,7 @@ it('resets a root password without an identity confirmation', function () {
             'password' => 'Correct-Horse-9!',
         ])
         ->assertOk()
-        ->assertJsonPath('data.isApplied', false);
+        ->assertJsonPath('data.is_applied', false);
 });
 
 it('sets ssh keys and counts them', function () {
@@ -193,7 +193,7 @@ it('lets a personal token set a root password on its own server', function () {
             'password' => 'Correct-Horse-9!',
         ])
         ->assertOk()
-        ->assertJsonPath('data.isApplied', false);
+        ->assertJsonPath('data.is_applied', false);
 });
 
 it('still asks a browser session to confirm identity', function () {

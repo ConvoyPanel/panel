@@ -19,7 +19,7 @@ use Illuminate\Http\Response;
  */
 class BackupScheduleController
 {
-    /** @response array{data: list<BackupScheduleData>, meta: array{limit: int, committed: int, canCompress: bool, canManage: bool}} */
+    /** @response array{data: list<BackupScheduleData>, meta: array{limit: int, committed: int, can_compress: bool, can_manage: bool}} */
     public function index(Request $request, Server $server)
     {
         $schedules = new ServerBackupSchedules($server);
@@ -30,8 +30,8 @@ class BackupScheduleController
                 // -1 is "no limit", the same as on the server itself.
                 'limit' => $server->backup_count_limit,
                 'committed' => $schedules->committed(),
-                'canCompress' => $server->backupStorage()?->compressesBackups() ?? true,
-                'canManage' => $request->user()->can('manageBackupSchedules', $server),
+                'can_compress' => $server->backupStorage()?->compressesBackups() ?? true,
+                'can_manage' => $request->user()->can('manageBackupSchedules', $server),
             ],
         ];
     }

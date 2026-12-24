@@ -17,8 +17,8 @@ it('parses a fully specified disk', function () {
         ->and($disk->format)->toBe(DiskFormat::RAW)
         ->and($disk->cacheMode)->toBe(DiskCacheMode::WRITEBACK)
         ->and($disk->discardMode)->toBe(DiskDiscardMode::ON)
-        ->and($disk->isEmulatingSSD)->toBeTrue()
-        ->and($disk->isIOThreadEnabled)->toBeTrue()
+        ->and($disk->isEmulatingSsd)->toBeTrue()
+        ->and($disk->isIoThreadEnabled)->toBeTrue()
         ->and($disk->isIncludedInBackup)->toBeFalse();
 });
 
@@ -63,9 +63,9 @@ it('defaults backup and replicate to true when absent', function () {
 
     expect($disk->isIncludedInBackup)->toBeTrue()
         ->and($disk->isReplicated)->toBeTrue()
-        ->and($disk->isEmulatingSSD)->toBeFalse()
+        ->and($disk->isEmulatingSsd)->toBeFalse()
         ->and($disk->isReadonly)->toBeFalse()
-        ->and($disk->isIOThreadEnabled)->toBeFalse();
+        ->and($disk->isIoThreadEnabled)->toBeFalse();
 });
 
 it('defaults an absent iops to 0 but an absent bps to null', function () {

@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test'
 
-import { api } from './support/api'
+import { api, readJson } from './support/api'
 import { LIMITS_SERVER, storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -8,7 +8,7 @@ test.use({ storageState: storageState('superadmin') })
 /** The seeded server, with something in the log about it. */
 const changedServer = async (page: Page) => {
     const url = `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
-    const [server] = (await (await api(page).get(url)).json()).data
+    const [server] = (await readJson(await api(page).get(url))).data
 
     const response = await api(page).patch(
         `/api/admin/servers/${server.uuid}`,

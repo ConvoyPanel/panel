@@ -63,7 +63,7 @@ class NodeController
             ->defaultSort('id')
             ->allowedSorts([
                 'id',
-                SortsByExpression::text('displayName', 'nodes.display_name'),
+                SortsByExpression::text('display_name', 'nodes.display_name'),
                 SortsByExpression::text('fqdn', 'nodes.fqdn'),
                 // Unreachable first, then unknown, then online. An old check reads as unknown, as
                 // in Node::currentStatus().

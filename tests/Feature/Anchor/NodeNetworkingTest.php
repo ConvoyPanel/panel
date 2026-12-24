@@ -545,7 +545,7 @@ describe('connectivity card', function () {
             ->assertOk()
             ->json('data');
 
-        expect($data['hasAgent'])->toBeFalse()
+        expect($data['has_agent'])->toBeFalse()
             ->and(collect($data['rows'])->where('state', 'off')->pluck('path')->all())
             ->toBe(['agent_to_panel', 'panel_to_agent', 'console']);
     });
@@ -559,7 +559,7 @@ describe('connectivity card', function () {
             'agent_public_url' => 'https://agent.example.net',
             'agent_panel_url_override' => 'https://panel.internal',
             'relay_id' => $relay->id,
-        ])->assertOk()->assertJsonPath('data.agentUrlOverride', 'https://agent.example.net');
+        ])->assertOk()->assertJsonPath('data.agent_url_override', 'https://agent.example.net');
 
         expect($node->refresh())
             ->agent_public_url->toBe('https://agent.example.net')

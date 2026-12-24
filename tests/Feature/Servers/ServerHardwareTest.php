@@ -32,10 +32,10 @@ it('reads the CPU type, start on boot and agent from the guest', function () {
 
     $this->actingAs($this->admin)->getJson($this->url)
         ->assertOk()
-        ->assertJsonPath('data.cpuType', 'host')
-        ->assertJsonPath('data.startOnBoot', true)
-        ->assertJsonPath('data.qemuAgent', true)
-        ->assertJsonPath('data.hasPendingChanges', true);
+        ->assertJsonPath('data.cpu_type', 'host')
+        ->assertJsonPath('data.start_on_boot', true)
+        ->assertJsonPath('data.qemu_agent', true)
+        ->assertJsonPath('data.has_pending_changes', true);
 });
 
 it('changes only what was asked, keeps the other options, and remembers it for a rebuild', function () {

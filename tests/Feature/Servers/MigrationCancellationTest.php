@@ -140,10 +140,10 @@ it("says which node a step waits for, and leaves the node's name out for custome
     $fail($unanswered);
     app(NodeReachability::class)->markDown($transfer->destinationNode, ConnectionErrorCode::TIMEOUT, 'down');
 
-    expect($wait())->toMatchArray(['node' => 'us-east', 'undoneAfterMinutes' => 10]);
+    expect($wait())->toMatchArray(['node' => 'us-east', 'undone_after_minutes' => 10]);
 
     $this->actingAs($this->server->user);
-    expect($wait())->toMatchArray(['node' => null, 'undoneAfterMinutes' => 10]);
+    expect($wait())->toMatchArray(['node' => null, 'undone_after_minutes' => 10]);
 
     // It answers, but with something else to say.
     $fail(new RuntimeException('VM is locked'));

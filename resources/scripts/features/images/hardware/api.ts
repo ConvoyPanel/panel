@@ -18,6 +18,8 @@ export const getHardwareSchema = async (
 ): Promise<HardwareSchema> => {
     const { data: raw } = await apiFetch<DataResponse<any>>(schemaRoute(), {
         params: nodeId ? { node_id: nodeId } : undefined,
+        // Its keys are Proxmox's.
+        keepNames: true,
     })
 
     return {

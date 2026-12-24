@@ -42,7 +42,7 @@ it('adds an ISO from a URL, without downloading anything', function () {
             'is_admin_only' => false,
         ])
         ->assertCreated()
-        ->assertJsonPath('data.isHosted', false);
+        ->assertJsonPath('data.is_hosted', false);
 
     expect(ISO::where('file_name', 'debian-12.iso')->exists())->toBeTrue();
 });
@@ -127,7 +127,7 @@ it('changes the file name, URL and checksum of a linked ISO', function () {
             'file_name' => 'os-2.iso',
         ])
         ->assertOk()
-        ->assertJsonPath('data.fileName', 'os-2.iso');
+        ->assertJsonPath('data.file_name', 'os-2.iso');
 
     expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_ISO_UPDATED)->latest('id')->first()->properties['changed'])
         ->toContain('file_name', 'sha256');
@@ -192,7 +192,7 @@ it('asks another node about a link when the first is down', function () {
     // A 500 before: the form said nothing and the ISO couldn't be added.
     $ask()->assertUnprocessable()->assertJsonPath('code', 'invalid_iso_link');
     $isDown = false;
-    $ask()->assertOk()->assertJsonPath('data.fileName', 'os.iso');
+    $ask()->assertOk()->assertJsonPath('data.file_name', 'os.iso');
 });
 
 it('adds a link nobody could check, whose size is unknown', function () {
@@ -231,7 +231,7 @@ it('reads a link that answers without a size or type', function () {
     $this->actingAs($this->user)
         ->postJson('/api/admin/isos/query-remote-file', ['link' => 'https://example.invalid/os.iso'])
         ->assertOk()
-        ->assertJsonPath('data.fileName', 'os.iso')
+        ->assertJsonPath('data.file_name', 'os.iso')
         ->assertJsonPath('data.size', null);
 });
 

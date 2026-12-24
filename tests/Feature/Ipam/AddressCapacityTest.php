@@ -63,13 +63,13 @@ it('reports a block’s capacity split by state', function () {
 
     $capacity = $response->json('data.0.capacity');
 
-    expect($capacity['totalUnits'])->toBe(256)
-        ->and($capacity['isSparse'])->toBeFalse()
-        ->and($capacity['generatedCount'])->toBe(14)
-        ->and($capacity['assignedCount'])->toBe(4)
-        ->and($capacity['reservedCount'])->toBe(2)
-        ->and($capacity['systemCount'])->toBe(3)
-        ->and($capacity['availableCount'])->toBe(5);
+    expect($capacity['total_units'])->toBe(256)
+        ->and($capacity['is_sparse'])->toBeFalse()
+        ->and($capacity['generated_count'])->toBe(14)
+        ->and($capacity['assigned_count'])->toBe(4)
+        ->and($capacity['reserved_count'])->toBe(2)
+        ->and($capacity['system_count'])->toBe(3)
+        ->and($capacity['available_count'])->toBe(5);
 });
 
 it('rolls a block’s capacity up onto its pool', function () {
@@ -79,11 +79,11 @@ it('rolls a block’s capacity up onto its pool', function () {
 
     $capacity = $response->json('data.0.capacity');
 
-    expect($capacity['totalUnits'])->toBe(256)
-        ->and($capacity['assignedCount'])->toBe(4)
-        ->and($capacity['reservedCount'])->toBe(2)
-        ->and($capacity['systemCount'])->toBe(3)
-        ->and($capacity['availableCount'])->toBe(5);
+    expect($capacity['total_units'])->toBe(256)
+        ->and($capacity['assigned_count'])->toBe(4)
+        ->and($capacity['reserved_count'])->toBe(2)
+        ->and($capacity['system_count'])->toBe(3)
+        ->and($capacity['available_count'])->toBe(5);
 });
 
 it('reports no total for a sparse block rather than a made-up one', function () {
@@ -102,8 +102,8 @@ it('reports no total for a sparse block rather than a made-up one', function () 
     $capacity = $response->json('data.0.capacity');
 
     expect($sparse->isSparse())->toBeTrue()
-        ->and($capacity['totalUnits'])->toBeNull()
-        ->and($capacity['isSparse'])->toBeTrue();
+        ->and($capacity['total_units'])->toBeNull()
+        ->and($capacity['is_sparse'])->toBeTrue();
 });
 
 it('measures a pool by its sized blocks and names the sparse ones', function () {
@@ -126,11 +126,11 @@ it('measures a pool by its sized blocks and names the sparse ones', function () 
         ->assertSuccessful()
         ->json('data.0.capacity');
 
-    expect($capacity['totalUnits'])->toBe(256)
-        ->and($capacity['isSparse'])->toBeFalse()
-        ->and($capacity['sparseBlockCount'])->toBe(1)
+    expect($capacity['total_units'])->toBe(256)
+        ->and($capacity['is_sparse'])->toBeFalse()
+        ->and($capacity['sparse_block_count'])->toBe(1)
         // The sparse block's own address is not counted against the /24's denominator.
-        ->and($capacity['reservedCount'])->toBe(2);
+        ->and($capacity['reserved_count'])->toBe(2);
 });
 
 it('reports no pool total when every block is sparse', function () {
@@ -147,9 +147,9 @@ it('reports no pool total when every block is sparse', function () {
         ->assertSuccessful()
         ->json('data.0.capacity');
 
-    expect($capacity['totalUnits'])->toBeNull()
-        ->and($capacity['isSparse'])->toBeTrue()
-        ->and($capacity['sparseBlockCount'])->toBe(1);
+    expect($capacity['total_units'])->toBeNull()
+        ->and($capacity['is_sparse'])->toBeTrue()
+        ->and($capacity['sparse_block_count'])->toBe(1);
 });
 
 it('filters addresses by the four states an operator sees', function () {
@@ -209,14 +209,14 @@ it('summarizes every pool, not just the page on screen', function () {
         ->assertSuccessful()
         ->json('data');
 
-    expect($summary['poolsCount'])->toBe(1)
-        ->and($summary['blocksCount'])->toBe(1)
-        ->and($summary['capacity']['totalUnits'])->toBe(256)
-        ->and($summary['capacity']['assignedCount'])->toBe(4)
-        ->and($summary['capacity']['availableCount'])->toBe(5)
+    expect($summary['pools_count'])->toBe(1)
+        ->and($summary['blocks_count'])->toBe(1)
+        ->and($summary['capacity']['total_units'])->toBe(256)
+        ->and($summary['capacity']['assigned_count'])->toBe(4)
+        ->and($summary['capacity']['available_count'])->toBe(5)
         // 6 of 253 usable is nowhere near full.
-        ->and($summary['blocksNearlyFull'])->toBe(0)
-        ->and($summary['fullestBlock'])->toBeNull();
+        ->and($summary['blocks_nearly_full'])->toBe(0)
+        ->and($summary['fullest_block'])->toBeNull();
 });
 
 it('names the block that is about to fill up', function () {
@@ -239,10 +239,10 @@ it('names the block that is about to fill up', function () {
         ->assertSuccessful()
         ->json('data');
 
-    expect($summary['blocksNearlyFull'])->toBe(1)
-        ->and($summary['fullestBlock']['label'])->toBe('198.51.100.0/29')
-        ->and($summary['fullestBlock']['percent'])->toEqual(100)
-        ->and($summary['fullestBlock']['id'])->toBe($full->id);
+    expect($summary['blocks_nearly_full'])->toBe(1)
+        ->and($summary['fullest_block']['label'])->toBe('198.51.100.0/29')
+        ->and($summary['fullest_block']['percent'])->toEqual(100)
+        ->and($summary['fullest_block']['id'])->toBe($full->id);
 });
 
 it('does not call an ungenerated block nearly full', function () {
@@ -258,5 +258,5 @@ it('does not call an ungenerated block nearly full', function () {
         ->assertSuccessful()
         ->json('data');
 
-    expect($summary['blocksNearlyFull'])->toBe(0);
+    expect($summary['blocks_nearly_full'])->toBe(0);
 });

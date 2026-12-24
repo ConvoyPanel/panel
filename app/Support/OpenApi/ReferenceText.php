@@ -15,6 +15,7 @@ use Dedoc\Scramble\Support\Generator\Types\MixedType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Dedoc\Scramble\Support\Generator\Types\Type;
+use Illuminate\Support\Str;
 
 /**
  * Gives every endpoint a name, and every description a text for whoever calls the API instead of
@@ -39,10 +40,18 @@ final class ReferenceText
         }
 
         foreach ($document->paths as $path) {
+            $path->path = self::snakePath($path->path);
+
             foreach ($path->operations as $operation) {
                 $this->describeOperation($operation);
             }
         }
+    }
+
+    /** Scramble names what is in a path after the controller's arguments. */
+    private static function snakePath(string $path): string
+    {
+        return (string) preg_replace_callback('/\{\w+/', fn (array $match) => Str::snake($match[0]), $path);
     }
 
     /**
@@ -83,6 +92,7 @@ final class ReferenceText
 
     private function describeOperation(Operation $operation): void
     {
+        $operation->path = self::snakePath($operation->path);
         $method = strtoupper($operation->method);
         // The base path is still on it here: `api/application/servers`.
         $path = '/'.preg_replace('/^api\/\w+\//', '', ltrim($operation->path, '/'));
@@ -93,6 +103,7 @@ final class ReferenceText
 
         foreach ($operation->parameters as $parameter) {
             if ($parameter instanceof Parameter) {
+                $parameter->name = $parameter->in === 'path' ? Str::snake($parameter->name) : $parameter->name;
                 $parameter->description = PublicText::from($parameter->description);
                 $this->describe($parameter->schema, null);
             }

@@ -25,8 +25,7 @@ use ReflectionNamedType;
 use ReflectionProperty;
 use ReflectionUnionType;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
-use Spatie\LaravelData\Attributes\MapName;
-use Spatie\LaravelData\Attributes\MapOutputName;
+use Spatie\LaravelData\Attributes\Hidden;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 use Spatie\LaravelData\Lazy;
@@ -41,6 +40,7 @@ use Spatie\TypeScriptTransformer\Attributes\LiteralTypeScriptType;
  * add-on, so without this the reference would show `{}` for nearly every endpoint. Read from the
  * promoted constructor properties, which is what laravel-data serializes:
  *
+ * - Names are snake_case, per `config/data.php`.
  * - `Optional` and `Lazy` members make a property optional, since they are left out unless set
  *   or loaded.
  * - `array` takes its items from `#[DataCollectionOf]` or its `@var` docblock, where
@@ -65,7 +65,6 @@ class LaravelDataToSchema extends TypeToSchemaExtension
     {
         $class = new ReflectionClass($type->name);
         $schema = new OpenApi\ObjectType;
-        $snakeCase = $this->outputsSnakeCase($class);
 
         foreach ($class->getConstructor()?->getParameters() ?? [] as $parameter) {
             if (! $parameter->isPromoted()) {
@@ -73,8 +72,13 @@ class LaravelDataToSchema extends TypeToSchemaExtension
             }
 
             $property = $class->getProperty($parameter->getName());
+
+            if ($property->getAttributes(Hidden::class) !== []) {
+                continue;
+            }
+
             [$propertySchema, $optional] = $this->propertySchema($property);
-            $name = $this->outputName($property, $snakeCase);
+            $name = (new SnakeCaseMapper)->map($property->getName());
 
             $schema->addProperty($name, $propertySchema);
 
@@ -233,34 +237,6 @@ class LaravelDataToSchema extends TypeToSchemaExtension
         }
 
         return null;
-    }
-
-    private function outputsSnakeCase(ReflectionClass $class): bool
-    {
-        foreach ([...$class->getAttributes(MapOutputName::class), ...$class->getAttributes(MapName::class)] as $attribute) {
-            $arguments = $attribute->getArguments();
-            $output = $arguments['output'] ?? $arguments[1] ?? $arguments['input'] ?? $arguments[0] ?? null;
-
-            if ($output === SnakeCaseMapper::class) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function outputName(ReflectionProperty $property, bool $snakeCase): string
-    {
-        foreach ([...$property->getAttributes(MapOutputName::class), ...$property->getAttributes(MapName::class)] as $attribute) {
-            $arguments = $attribute->getArguments();
-            $output = $arguments['output'] ?? $arguments[1] ?? $arguments['input'] ?? $arguments[0] ?? null;
-
-            if (is_string($output) && ! class_exists($output)) {
-                return $output;
-            }
-        }
-
-        return $snakeCase ? (new SnakeCaseMapper)->map($property->getName()) : $property->getName();
     }
 
     /** The first line of prose in the property's docblock, if it has one. */

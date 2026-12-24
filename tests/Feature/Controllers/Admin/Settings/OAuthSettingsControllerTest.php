@@ -35,8 +35,8 @@ it('turns a provider on for sign-in, and never sends its secret back', function 
         ]))
         ->assertOk()
         ->assertJsonPath('data.github.enabled', true)
-        ->assertJsonPath('data.github.clientId', 'gh-id')
-        ->assertJsonPath('data.github.clientSecretSet', true)
+        ->assertJsonPath('data.github.client_id', 'gh-id')
+        ->assertJsonPath('data.github.client_secret_set', true)
         ->assertJsonMissing(['gh-secret']);
 
     expect(app(OAuthSettings::class)->github_client_secret)->toBe('gh-secret')
@@ -65,7 +65,7 @@ it('keeps the stored secret when the form leaves it out', function () {
     $this->actingAs($this->admin)
         ->putJson('/api/admin/settings/oauth', oauthPayload(['google' => ['enabled' => false, 'client_id' => '']]))
         ->assertOk()
-        ->assertJsonPath('data.google.clientSecretSet', false);
+        ->assertJsonPath('data.google.client_secret_set', false);
 });
 
 it('needs an issuer or all three endpoints for OpenID Connect', function () {
@@ -93,8 +93,8 @@ it('trusts email addresses per provider', function () {
             'gitlab' => ['enabled' => true, 'client_id' => 'gl-id', 'client_secret' => 'gl-secret', 'trust_email' => true],
         ]))
         ->assertOk()
-        ->assertJsonPath('data.gitlab.trustEmail', true)
-        ->assertJsonPath('data.google.trustEmail', false);
+        ->assertJsonPath('data.gitlab.trust_email', true)
+        ->assertJsonPath('data.google.trust_email', false);
 
     expect(app(OAuthSettings::class)->gitlab_trust_email)->toBeTrue()
         ->and(app(OAuthSettings::class)->google_trust_email)->toBeFalse()

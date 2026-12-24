@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { getData } from './api'
+import { getData, readJson } from './api'
 import { LIMITS_SERVER } from './users'
 
 /** The plain user's server. Signed in as them, its pages are a customer's. */
@@ -59,7 +59,7 @@ export const patchServer = async (
 ) => {
     await page.route(/\/api\/client\/servers\/[\w-]+$/, async route => {
         const response = await route.fetch()
-        const { data } = await response.json()
+        const { data } = await readJson(response)
         const { limits, ...rest } = patch()
         await route.fulfill({
             json: {

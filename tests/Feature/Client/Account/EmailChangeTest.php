@@ -44,8 +44,8 @@ it('keeps the old address until the link sent to the new one is opened', functio
     ($this->change)(['email' => 'New@Example.com'])
         ->assertOk()
         ->assertJsonPath('data.email', 'old@example.com')
-        ->assertJsonPath('data.pendingEmail', 'new@example.com')
-        ->assertJsonPath('data.needsEmailConfirmation', true);
+        ->assertJsonPath('data.pending_email', 'new@example.com')
+        ->assertJsonPath('data.needs_email_confirmation', true);
 
     Notification::assertSentOnDemand(
         EmailConfirmation::class,
@@ -100,11 +100,11 @@ it('refuses a link that shouldn\'t work any more', function (Closure $since) {
 it('replaces a change that waits, and drops it when the account keeps its address', function () {
     ($this->change)(['email' => 'typo@example.com'])->assertOk();
     $first = ($this->token)();
-    ($this->change)(['email' => 'new@example.com'])->assertJsonPath('data.pendingEmail', 'new@example.com');
+    ($this->change)(['email' => 'new@example.com'])->assertJsonPath('data.pending_email', 'new@example.com');
 
     ($this->open)($first)->assertNotFound();
 
-    ($this->change)(['email' => 'old@example.com'])->assertOk()->assertJsonPath('data.pendingEmail', null);
+    ($this->change)(['email' => 'old@example.com'])->assertOk()->assertJsonPath('data.pending_email', null);
     expect($this->user->fresh()->pending_email_token)->toBeNull();
 });
 
@@ -117,8 +117,8 @@ it('takes the address twice and at once when the panel can\'t send mail', functi
     ($this->change)(['email' => 'new@example.com', 'email_confirmation' => 'new@example.com'])
         ->assertOk()
         ->assertJsonPath('data.email', 'new@example.com')
-        ->assertJsonPath('data.pendingEmail', null)
-        ->assertJsonPath('data.needsEmailConfirmation', false);
+        ->assertJsonPath('data.pending_email', null)
+        ->assertJsonPath('data.needs_email_confirmation', false);
 });
 
 it('says nothing about the account to an address that may be a stranger\'s', function () {

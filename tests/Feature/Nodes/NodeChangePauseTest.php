@@ -331,14 +331,14 @@ it('lists the servers without a VM, the VMs without a server, and what changes a
 
     expect($response->json('data.missing'))->toHaveCount(2)
         ->and($response->json('data.missing.0'))->toMatchArray([
-            'name' => 'gone', 'ownerName' => $this->owner->name, 'nodeName' => $this->node->display_name, 'vmid' => 201, 'isReplaced' => false,
+            'name' => 'gone', 'owner_name' => $this->owner->name, 'node_name' => $this->node->display_name, 'vmid' => 201, 'is_replaced' => false,
         ])
-        ->and($response->json('data.missing.1'))->toMatchArray(['name' => 'replaced', 'isReplaced' => true])
+        ->and($response->json('data.missing.1'))->toMatchArray(['name' => 'replaced', 'is_replaced' => true])
         ->and($response->json('data.unmanaged'))->toHaveCount(1)
         ->and($response->json('data.unmanaged.0'))->toMatchArray(['vmid' => 301, 'name' => 'new', 'state' => 'running'])
         ->and(collect($response->json('data.changing'))->pluck('change', 'name')->all())->toBe(['moving' => 'undo_migration', 'unpaid' => 'stop'])
-        ->and($response->json('data.uncheckedNodes'))->toBe([
-            ['id' => $away->id, 'displayName' => $away->display_name, 'isUnreachable' => true],
+        ->and($response->json('data.unchecked_nodes'))->toBe([
+            ['id' => $away->id, 'display_name' => $away->display_name, 'is_unreachable' => true],
         ]);
 });
 
@@ -347,10 +347,10 @@ it('ends the pause, sends what was held back and records who did it', function (
     $this->pause->deferImport($this->server, ['net1']);
 
     $this->actingAs($admin = admin());
-    $this->getJson('/api/admin/node-changes')->assertOk()->assertJsonPath('data.isPaused', true);
+    $this->getJson('/api/admin/node-changes')->assertOk()->assertJsonPath('data.is_paused', true);
     $this->postJson('/api/admin/node-changes/resume')->assertNoContent();
     $this->postJson('/api/admin/node-changes/resume')->assertNoContent();
-    $this->getJson('/api/admin/node-changes')->assertJsonPath('data.isPaused', false);
+    $this->getJson('/api/admin/node-changes')->assertJsonPath('data.is_paused', false);
 
     Queue::assertPushed(FinishGuestImportJob::class, 1);
     Queue::assertPushed(FinishGuestImportJob::class, fn (FinishGuestImportJob $job) => $job->server->is($this->server) && $job->removeInterfaces === ['net1']);

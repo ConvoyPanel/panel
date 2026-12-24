@@ -40,7 +40,7 @@ it('mints an application token owned by the system actor, not the admin', functi
         ->and($token->type)->toBe(ApiKeyType::APPLICATION)
         ->and($token->created_by)->toBe($admin->id);
 
-    $response->assertJsonPath('data.createdBy.id', $admin->id);
+    $response->assertJsonPath('data.created_by.id', $admin->id);
 });
 
 it('keeps the token working after the creating admin is deleted', function () {
@@ -136,7 +136,7 @@ it('detaches a node whose servers use the pool, and they keep their addresses', 
 
     $this->withToken($token)
         ->getJson("/api/application/address-block-groups/{$group->id}/nodes")
-        ->assertJsonPath('data.0.poolServersCount', 1);
+        ->assertJsonPath('data.0.pool_servers_count', 1);
 
     $this->withToken($token)
         ->deleteJson("/api/application/address-block-groups/{$group->id}/nodes/{$node->id}")

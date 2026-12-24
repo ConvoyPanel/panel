@@ -69,7 +69,7 @@ it('hands a block\'s MAC out uppercase and colon-separated, however it was typed
             addressBlockPayload($block, ['mac_address' => 'bc-24-11-87-bf-59']),
         )
         ->assertOk()
-        ->assertJsonPath('data.macAddress', 'BC:24:11:87:BF:59');
+        ->assertJsonPath('data.mac_address', 'BC:24:11:87:BF:59');
 
     expect($block->fresh()->mac_address)->toBe('BC:24:11:87:BF:59')
         // A macaddr, which Postgres prints lowercase.
@@ -203,7 +203,7 @@ it('treats an IPv6 base IP typed another way as unchanged', function (bool $assi
             addressBlockPayload($block, ['name' => 'Renamed', 'base_ip' => '2001:0DB8:0000:0000:0000:0000:0000:0000']),
         )
         ->assertOk()
-        ->assertJsonPath('data.baseIp', '2001:db8::');
+        ->assertJsonPath('data.base_ip', '2001:db8::');
 
     expect(Address::query()->whereKey($address->id)->exists())->toBeTrue()
         ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_ADDRESS_BLOCK_UPDATED)->sole()->properties['changed'])
@@ -305,12 +305,12 @@ it('sorts blocks by each sortable column', function (string $sort, array $expect
 })->with([
     'name' => ['name', ['full', 'sparse', 'half', 'empty']],
     'name, descending' => ['-name', ['half', 'sparse', 'full', 'empty']],
-    'block' => ['baseIp', ['half', 'empty', 'full', 'sparse']],
-    'block, descending' => ['-baseIp', ['sparse', 'full', 'empty', 'half']],
+    'block' => ['base_ip', ['half', 'empty', 'full', 'sparse']],
+    'block, descending' => ['-base_ip', ['sparse', 'full', 'empty', 'half']],
     'units' => ['units', ['full', 'half', 'empty', 'sparse']],
     'units, descending' => ['-units', ['sparse', 'empty', 'half', 'full']],
-    'in use' => ['inUse', ['half', 'full', 'empty', 'sparse']],
-    'in use, descending' => ['-inUse', ['full', 'half', 'sparse', 'empty']],
+    'in use' => ['in_use', ['half', 'full', 'empty', 'sparse']],
+    'in use, descending' => ['-in_use', ['full', 'half', 'sparse', 'empty']],
 ]);
 
 describe('a new block', function () {
@@ -338,19 +338,19 @@ describe('a new block', function () {
     it('has all its addresses, with the network, gateway and broadcast held back', function () {
         ($this->add)()
             ->assertSuccessful()
-            ->assertJsonPath('data.capacity.generatedCount', 256)
-            ->assertJsonPath('data.capacity.systemCount', 3)
-            ->assertJsonPath('data.capacity.availableCount', 253);
+            ->assertJsonPath('data.capacity.generated_count', 256)
+            ->assertJsonPath('data.capacity.system_count', 3)
+            ->assertJsonPath('data.capacity.available_count', 253);
     });
 
     it('has them all in one go however many there are', function () {
         ($this->add)(['base_ip' => '10.200.0.0', 'gateway' => '10.200.0.1', 'prefix_length_from' => 16])
             ->assertSuccessful()
-            ->assertJsonPath('data.capacity.generatedCount', 65536);
+            ->assertJsonPath('data.capacity.generated_count', 65536);
     });
 
     it('is stored by its network address', function () {
-        ($this->add)(['base_ip' => '203.0.113.7'])->assertJsonPath('data.baseIp', '203.0.113.0');
+        ($this->add)(['base_ip' => '203.0.113.7'])->assertJsonPath('data.base_ip', '203.0.113.0');
     });
 
     it('can have its gateway outside of it', function () {

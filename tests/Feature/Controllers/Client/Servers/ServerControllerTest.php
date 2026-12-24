@@ -83,14 +83,14 @@ it('writes a live state read back into the guest state cache', function () {
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.powerState', PowerState::RUNNING->value);
+        ->assertJsonPath('data.power_state', PowerState::RUNNING->value);
 
     expect(app(GuestStateCache::class)->stateFor($server->fresh()))->toBe(PowerState::RUNNING);
 
     $this->actingAs($owner)
         ->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonPath('data.0.powerState', PowerState::RUNNING->value);
+        ->assertJsonPath('data.0.power_state', PowerState::RUNNING->value);
 });
 
 it('says a server is off while a backup holds it paused', function () {
@@ -104,8 +104,8 @@ it('says a server is off while a backup holds it paused', function () {
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.powerState', PowerState::STOPPED->value)
-        ->assertJsonMissingPath('data.isHeldPaused');
+        ->assertJsonPath('data.power_state', PowerState::STOPPED->value)
+        ->assertJsonMissingPath('data.is_held_paused');
 });
 
 it('returns the guest disk and network counters with the live state', function () {
@@ -126,10 +126,10 @@ it('returns the guest disk and network counters with the live state', function (
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.diskRead', 4096)
-        ->assertJsonPath('data.diskWrite', 2048)
-        ->assertJsonPath('data.netIn', 300)
-        ->assertJsonPath('data.netOut', 600);
+        ->assertJsonPath('data.disk_read', 4096)
+        ->assertJsonPath('data.disk_write', 2048)
+        ->assertJsonPath('data.net_in', 300)
+        ->assertJsonPath('data.net_out', 600);
 });
 
 it('does not let a non-owner send a power command', function () {
@@ -343,21 +343,21 @@ it('says when the server\'s node can\'t be reached', function () {
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.isNodeUnreachable', false)
-        ->assertJsonPath('data.powerState', PowerState::RUNNING->value);
+        ->assertJsonPath('data.is_node_unreachable', false)
+        ->assertJsonPath('data.power_state', PowerState::RUNNING->value);
 
     $node->forceFill(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()])->save();
 
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.isNodeUnreachable', true)
-        ->assertJsonPath('data.powerState', null);
+        ->assertJsonPath('data.is_node_unreachable', true)
+        ->assertJsonPath('data.power_state', null);
 
     $this->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonPath('data.0.isNodeUnreachable', true)
-        ->assertJsonPath('data.0.powerState', null);
+        ->assertJsonPath('data.0.is_node_unreachable', true)
+        ->assertJsonPath('data.0.power_state', null);
 });
 
 it('lists the size of every disk of a single server', function () {
@@ -371,16 +371,16 @@ it('lists the size of every disk of a single server', function () {
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.diskSizes', [10, 20, 30]);
+        ->assertJsonPath('data.disk_sizes', [10, 20, 30]);
 
     $this->getJson('/api/client/servers')
         ->assertOk()
-        ->assertJsonMissingPath('data.0.diskSizes');
+        ->assertJsonMissingPath('data.0.disk_sizes');
 
     $this->actingAs(admin())
         ->getJson("/api/admin/servers/{$server->id}")
         ->assertOk()
-        ->assertJsonPath('data.diskSizes', [10, 20, 30]);
+        ->assertJsonPath('data.disk_sizes', [10, 20, 30]);
 });
 
 it("says when the server's VM is gone, and refuses what needs it", function () {
@@ -397,9 +397,9 @@ it("says when the server's VM is gone, and refuses what needs it", function () {
 
     $this->getJson("/api/client/servers/{$server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.isGuestMissing', true)
+        ->assertJsonPath('data.is_guest_missing', true)
         // The reason names the node, so it stays with admins.
-        ->assertJsonPath('data.flagReason', null);
+        ->assertJsonPath('data.flag_reason', null);
 
     $this->postJson("/api/client/servers/{$server->uuid}/power", ['command' => 'start'])
         ->assertConflict()

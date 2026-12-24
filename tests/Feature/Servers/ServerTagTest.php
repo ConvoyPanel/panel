@@ -189,7 +189,7 @@ describe('several servers', function () {
         $line = $this->getJson('/api/admin/audit-logs?collapse_batches=1')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.batchSize', 3)
+            ->assertJsonPath('data.0.batch_size', 3)
             ->assertJsonPath('data.0.actor.id', $admin->id)
             // Of the server that changed most.
             ->assertJsonPath('data.0.properties', ['added' => ['nomail'], 'removed' => ['old']])
@@ -197,7 +197,7 @@ describe('several servers', function () {
 
         $this->getJson("/api/admin/audit-logs?filter[batch]={$line['batch']}")
             ->assertJsonCount(3, 'data')
-            ->assertJsonPath('data.0.batchSize', null);
+            ->assertJsonPath('data.0.batch_size', null);
         // Asked about one server, its own entry shows.
         $this->getJson("/api/admin/audit-logs?collapse_batches=1&filter[subject_id]={$servers[1]->id}")
             ->assertJsonCount(1, 'data');
@@ -247,8 +247,8 @@ it('lists the tags in use and filters servers by them', function () {
         ->getJson('/api/admin/servers/tags')
         ->assertOk()
         ->assertExactJson(['data' => [
-            ['tag' => 'managed', 'serverCount' => 1],
-            ['tag' => 'nomail', 'serverCount' => 2],
+            ['tag' => 'managed', 'server_count' => 1],
+            ['tag' => 'nomail', 'server_count' => 2],
         ]]);
 
     $this->getJson('/api/admin/servers?filter[tags]=nomail')->assertOk()->assertJsonCount(2, 'data');

@@ -32,11 +32,11 @@ const device = (name: string) => ({
     isCloudinitDrive: false,
     size: 1024 ** 3,
     format: 'raw',
-    isEmulatingSSD: false,
+    isEmulatingSsd: false,
     isIncludedInBackup: true,
     isReadonly: false,
     discardMode: null,
-    isIOThreadEnabled: false,
+    isIoThreadEnabled: false,
 })
 
 /** The firewall as Proxmox would hold it; the seeded node has nothing behind it. */

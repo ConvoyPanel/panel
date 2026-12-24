@@ -39,11 +39,11 @@ class StorageDeviceData extends Data
         public bool $isCloudinitDrive,
         public int $size,
         public DiskFormat $format,
-        public bool $isEmulatingSSD,
+        public bool $isEmulatingSsd,
         public bool $isIncludedInBackup,
         public bool $isReadonly,
         public ?DiskDiscardMode $discardMode,
-        public bool $isIOThreadEnabled,
+        public bool $isIoThreadEnabled,
     ) {}
 
     public static function fromDisk(DiskData $disk): self
@@ -62,11 +62,11 @@ class StorageDeviceData extends Data
             isCloudinitDrive: $isCloudinit,
             size: $disk->size,
             format: $disk->format,
-            isEmulatingSSD: $disk->isEmulatingSSD,
+            isEmulatingSsd: $disk->isEmulatingSsd,
             isIncludedInBackup: $disk->isIncludedInBackup,
             isReadonly: $disk->isReadonly,
             discardMode: $disk->discardMode,
-            isIOThreadEnabled: $disk->isIOThreadEnabled,
+            isIoThreadEnabled: $disk->isIoThreadEnabled,
         );
     }
 

@@ -138,7 +138,7 @@ Every answer has its content under `data`. A long list comes in pages, with `pag
 ```json
 {
   "data": [],
-  "pagination": { "total": 132, "count": 50, "perPage": 50, "currentPage": 1, "totalPages": 3 }
+  "pagination": { "total": 132, "count": 50, "per_page": 50, "current_page": 1, "total_pages": 3 }
 }
 ```
 
@@ -156,14 +156,14 @@ misspelled filter never returns the whole list.
 
 ## Units
 
-- Sizes (`limits.memory`, `limits.disk`, `limits.bandwidth`, `bandwidthUsage` and so on) are in bytes. 1 GiB is
+- Sizes (`limits.memory`, `limits.disk`, `limits.bandwidth`, `bandwidth_usage` and so on) are in bytes. 1 GiB is
   `1073741824`.
 - A disk's size is a whole number of GiB.
 - `cpu` is a number of cores, and `speed_limit` is in bytes a second.
 - What a server may use has the same names everywhere, under `limits`: when you create a server, change its plan, save a
   preset or read a server.
 - `-1` is no limit for traffic and backups. `speed_limit` is `null` for no limit.
-- A backup's `size` is that of the server's disks. On a Proxmox Backup Server `addedSize` is what the backup added, which
+- A backup's `size` is that of the server's disks. On a Proxmox Backup Server `added_size` is what the backup added, which
   counts toward the limit instead. It's `null` on other storages, and when Proxmox didn't say. Then `size` counts.
 - Times are ISO 8601 in UTC, such as `2026-11-21T12:00:00Z`.
 
@@ -225,7 +225,7 @@ those servers the tag:
 }
 ```
 
-`unappliedNodes` on a policy lists the nodes that don't have its latest version, with what Proxmox answered as `error`,
+`unapplied_nodes` on a policy lists the nodes that don't have its latest version, with what Proxmox answered as `error`,
 or `null` when the node didn't answer. The panel tries again when the node is back and every 15 minutes.
 
 The panel copies the tags to the VM in Proxmox and keeps any tags added there by hand, until a rebuild replaces the VM.
@@ -258,7 +258,7 @@ It doesn't read tags back from Proxmox.
 optional. Rebuilds (`POST /servers/{server}/settings/reinstall`) take `ssh_keys` too. Leave it out of a rebuild to keep
 the keys the server has, or send an empty list to clear them.
 
-The password and the keys go to the account the image sets, which is `effectiveHardware.ciuser` on the image, or
+The password and the keys go to the account the image sets, which is `effective_hardware.ciuser` on the image, or
 Administrator on Windows. An image that sets none gives them to its distribution's default user, such as `debian`. On a
 built server, `username` in `GET /servers/{server}/settings/auth` is that account.
 
@@ -276,7 +276,7 @@ A create returns once the server is saved. The OS installs in the background. To
 `status` starts as `pending` or `running` and ends as `completed` or `failed`. It answers 204 with no body when nothing
 was ever installed, such as on a server that waits for its owner to choose an image.
 
-A restore names its backup in `backupName`. One asked for with `shut_down` also shuts the server down and starts it
+A restore names its backup in `backup_name`. One asked for with `shut_down` also shuts the server down and starts it
 again. If the server doesn't shut down within five minutes, the restore fails with `still_running` and nothing is
 changed. If only the start at the end fails, the restore is `completed` and its `start-vm` step `failed`.
 
@@ -290,42 +290,42 @@ The server's own `lifecycle` says whether it can be used:
 | `install_failed`, `deletion_failed` | An administrator has to look at it. `POST /servers/{server}/retry-installation` tries an installation again, and `DELETE /servers/{server}` a deletion. |
 | `migration_failed` | The server still works. |
 
-A suspended server keeps its `lifecycle` and has `suspendedAt` set.
+A suspended server keeps its `lifecycle` and has `suspended_at` set.
 
 ## Changing a server
 
 - **Plan:** `PATCH /servers/{server}/settings/build` takes `limits` with the names and units of a create: `cpu`,
   `memory`, `disk`, `bandwidth`, `speed_limit`, and `count` and `size` in `backups`. Send only what changes. With
   `server_preset_uuid`, a preset fills in those of them that you leave out, and the rest of the preset is ignored. CPU
-  and memory apply when the server next starts, and `pendingChanges` of the server lists what still waits for that. The
+  and memory apply when the server next starts, and `pending_changes` of the server lists what still waits for that. The
   disk can only grow: for a smaller plan, send `limits.disk` with the size the server has.
 - **Name, hostname, owner, external ID and tags:** `PATCH /servers/{server}`.
 - **Password:** `PUT /servers/{server}/settings/auth` with `{"type": "password", "password": "..."}`. It needs at least
-  8 characters from a US keyboard, with an uppercase letter, a lowercase letter, a number and a symbol. `isApplied` in
+  8 characters from a US keyboard, with an uppercase letter, a lowercase letter, a number and a symbol. `is_applied` in
   the answer says whether the server already has it. A running server gets it at once if its guest agent answers. If
-  not, it applies when the server next starts, and `pendingChanges` has `password` until then.
+  not, it applies when the server next starts, and `pending_changes` has `password` until then.
 - **Rebuild:** `POST /servers/{server}/settings/reinstall` erases every disk of the server, extra disks included, and
-  installs an image. It answers 202 with the disks in `erasedDisks`. `GET` on the same path lists them beforehand:
+  installs an image. It answers 202 with the disks in `erased_disks`. `GET` on the same path lists them beforehand:
 
   ```json
   {
     "data": {
-      "erasedDisks": [
-        { "size": 10737418240, "isPrimary": true },
-        { "size": 21474836480, "isPrimary": false }
+      "erased_disks": [
+        { "size": 10737418240, "is_primary": true },
+        { "size": 21474836480, "is_primary": false }
       ]
     }
   }
   ```
 
-  The old system keeps running until the node has the image. Until then `isCancelable` is `true` in
+  The old system keeps running until the node has the image. Until then `is_cancelable` is `true` in
   `GET /servers/{server}/deployment`, and `DELETE` on the same path cancels the rebuild. The server is `ready` again and
-  keeps its old system. The rebuild ends as `failed`, with `canceled` as the `errorCode` of its step.
+  keeps its old system. The rebuild ends as `failed`, with `canceled` as the `error_code` of its step.
 
 ## Power commands
 
 `POST /servers/{server}/power` answers once Proxmox has taken the command. `GET /servers/{server}/state` follows it:
-`pendingPowerAction` while it runs, with its `waitedSeconds`, then `lastPowerAction` for 30 seconds.
+`pending_power_action` while it runs, with its `waited_seconds`, then `last_power_action` for 30 seconds.
 
 The next command is accepted once the one before has ended. Until then it's refused with `power_action_in_progress`, so
 send it again after a second.
@@ -334,14 +334,14 @@ send it again after a second.
 except the two that cut the power: `kill` turns the server off, and `reset` turns it off and starts it again. Changes to
 the virtual machine, such as its boot order, are refused with `server_locked`.
 
-After five minutes `lastPowerAction` has `ok: false` and `timedOut: true`, and the server may still be running. Nothing
+After five minutes `last_power_action` has `ok: false` and `timed_out: true`, and the server may still be running. Nothing
 is forced. A server that was told to restart is started again if it shuts down within the next hour, unless another
 power command was sent.
 
 ### Changes that wait for a restart
 
-`pendingChanges` of a server lists what was changed while it ran and only counts after a restart, each with `change` and
-`changedAt`. `change` is `password`, `ssh_keys`, `hostname`, `nameservers`, `addresses`, `memory`, `cpu`, `boot_order` or
+`pending_changes` of a server lists what was changed while it ran and only counts after a restart, each with `change` and
+`changed_at`. `change` is `password`, `ssh_keys`, `hostname`, `nameservers`, `addresses`, `memory`, `cpu`, `boot_order` or
 `hardware`. A restart from inside the server counts for the first five. The list is empty again within five minutes of the
 restart, or right after it while somebody has the server open in the panel.
 
@@ -361,7 +361,7 @@ only be deleted once they have no servers.
 
 ## Bandwidth
 
-A server's usage counts what it sent and received since its reset day, `bandwidthResetDay`. On that day the month's
+A server's usage counts what it sent and received since its reset day, `bandwidth_reset_day`. On that day the month's
 total is kept and the usage starts over. All numbers are in bytes, and a `limit` of -1 is unlimited.
 
 - `GET /servers/bandwidth` lists every server with its external ID, what it used so far this month (`current`) and in
@@ -372,7 +372,7 @@ total is kept and the usage starts over. All numbers are in bytes, and a `limit`
 
 ```json
 {
-  "id": 12, "uuid": "…", "externalId": "service-42", "name": "web-1", "userId": 7,
+  "id": 12, "uuid": "…", "external_id": "service-42", "name": "web-1", "user_id": 7,
   "current": { "usage": 81604378624, "limit": 1099511627776, "from": "2026-12-14T00:05:01+00:00", "to": "2027-01-14T00:00:00+00:00" },
   "previous": { "usage": 912680550400, "limit": 1099511627776, "from": "2026-11-14T00:05:00+00:00", "to": "2026-12-14T00:05:01+00:00" }
 }
@@ -381,7 +381,7 @@ total is kept and the usage starts over. All numbers are in bytes, and a `limit`
 A server's first month starts when it's created, and one whose reset day was changed can be shorter or longer. `from`
 and `to` say what a total covers. The client API has `GET /servers/{server}/bandwidth` too, for a customer's own servers.
 
-In a server's own data, `bandwidthResetsAt` is when its quota starts over, and `effectiveOveragePenalty` is what happens
+In a server's own data, `bandwidth_resets_at` is when its quota starts over, and `effective_overage_penalty` is what happens
 at the limit: `throttle` with a `rate` in bytes a second, or `disconnect`.
 
 Convoy emails the owner when a server has used 80% of its bandwidth and when it has used all of it, once each until the
@@ -397,7 +397,7 @@ A link that was used, has expired or isn't valid leads to the sign-in page, whic
 in to the same account in that browser, it opens the page anyway.
 
 The customer is signed in as themselves. "Sign in as" in the admin area is different: the audit log says which staff
-member was in the account, in `actor`, and whose it was, in `actedAs`.
+member was in the account, in `actor`, and whose it was, in `acted_as`.
 
 ## Webhooks
 
@@ -449,22 +449,22 @@ them.
 {
   "id": "9a1c0e4e-8d0c-4b8e-9d55-0f3c2b1a7e21",
   "event": "server.ready",
-  "occurredAt": "2026-11-21T12:00:00Z",
+  "occurred_at": "2026-11-21T12:00:00Z",
   "data": {
-    "server": { "id": 12, "uuid": "…", "externalId": "whmcs-42", "name": "web-1", "lifecycle": "ready", "…": "…" },
-    "user": { "id": 7, "uuid": "…", "externalId": "client-9", "name": "Wanda Weber", "email": "wanda@example.com" },
+    "server": { "id": 12, "uuid": "…", "external_id": "whmcs-42", "name": "web-1", "lifecycle": "ready", "…": "…" },
+    "user": { "id": 7, "uuid": "…", "external_id": "client-9", "name": "Wanda Weber", "email": "wanda@example.com" },
     "deployment": {
       "id": 31, "type": "install", "status": "completed",
-      "failedStep": null, "errorCode": null, "errorMessage": null
+      "failed_step": null, "error_code": null, "error_message": null
     }
   }
 }
 ```
 
-After a failure, `failedStep`, `errorCode` and `errorMessage` say what went wrong, and
+After a failure, `failed_step`, `error_code` and `error_message` say what went wrong, and
 `server.lifecycle` what the server is now. A rebuild that fails before it deletes the old system leaves the server
 `ready`. A migration that was canceled has
-`canceled` as its `errorCode`.
+`canceled` as its `error_code`.
 
 For an audit event, `data` is the audit entry, shaped as `GET /api/application/audit-logs` returns it, including the
 token that made the change. An entry about a server also has the `server` and `user` above, and one about an account the
@@ -517,12 +517,12 @@ sent as basic authentication and is never shown again.
 A delivery counts as successful when your endpoint answers with a 2xx within 10 seconds. Otherwise the panel tries
 again 10 seconds, 1 minute, 5 minutes, 30 minutes and 2 hours later, then marks the delivery failed. If your endpoint
 answers with a `Retry-After` header, the panel waits at least that long, up to a day. Each delivery shows how many
-attempts it took, the last response and, in `nextAttemptAt`, when it's tried again. To send one again at once, use
+attempts it took, the last response and, in `next_attempt_at`, when it's tried again. To send one again at once, use
 `POST /api/application/webhooks/{webhook}/deliveries/{delivery}/redeliver`. Disabling a webhook also stops the retries
 that are waiting.
 
 The panel sends at most two deliveries to a webhook at the same time, and doesn't keep them in order: sort by
-`occurredAt` if the order matters. After three failed attempts in a row, the webhook's `failingSince` is set and the
+`occurred_at` if the order matters. After three failed attempts in a row, the webhook's `failing_since` is set and the
 dashboard says so. The panel never disables a webhook itself.
 
 To check that your endpoint works, send a `webhook.ping` with `POST /api/application/webhooks/{webhook}/test`.

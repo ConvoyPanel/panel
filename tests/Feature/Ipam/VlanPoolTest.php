@@ -81,7 +81,7 @@ it('says which VLAN a pool is kept to, and keeps a VLAN off a bridge that isn\'t
     $this->actingAs($this->admin)
         ->getJson("/api/admin/address-block-groups/{$this->vlan10->id}/nodes")
         ->assertOk()
-        ->assertJsonPath('data.0.poolVlanTag', 10);
+        ->assertJsonPath('data.0.pool_vlan_tag', 10);
 
     $plain = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr1']);
 

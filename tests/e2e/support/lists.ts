@@ -1,5 +1,7 @@
 import { Page } from '@playwright/test'
 
+import { readJson } from './api'
+
 /**
  * Serves the Users list with `count` made-up accounts around the real ones,
  * which are repeated under other names, so a list can be longer than the
@@ -9,7 +11,7 @@ import { Page } from '@playwright/test'
 export const fillUsers = (page: Page, count: number, last: string) =>
     page.route(/\/api\/admin\/users\?/, async route => {
         const response = await route.fetch()
-        const { data } = await response.json()
+        const { data } = await readJson(response)
         const query = new URL(route.request().url()).searchParams
         const current = Number(query.get('page') ?? 1)
         const perPage = Number(query.get('per_page') ?? 20)

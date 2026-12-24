@@ -16,13 +16,13 @@ it('starts permissive on every switch', function () {
     $this->actingAs($this->user)
         ->getJson('/api/admin/settings/account')
         ->assertOk()
-        ->assertJsonPath('data.allowNameChange', true)
-        ->assertJsonPath('data.allowEmailChange', true)
-        ->assertJsonPath('data.allowPasswordChange', true)
-        ->assertJsonPath('data.allowAvatarChange', true)
+        ->assertJsonPath('data.allow_name_change', true)
+        ->assertJsonPath('data.allow_email_change', true)
+        ->assertJsonPath('data.allow_password_change', true)
+        ->assertJsonPath('data.allow_avatar_change', true)
         // Off until asked for: it makes the mailbox a way into the account.
-        ->assertJsonPath('data.allowPasswordReset', false)
-        ->assertJsonPath('data.sendServerReadyEmail', true);
+        ->assertJsonPath('data.allow_password_reset', false)
+        ->assertJsonPath('data.send_server_ready_email', true);
 });
 
 it('stores the policy it was given', function () {
@@ -37,13 +37,13 @@ it('stores the policy it was given', function () {
             'reveal_staff_identity' => true,
         ])
         ->assertOk()
-        ->assertJsonPath('data.revealStaffIdentity', true)
-        ->assertJsonPath('data.allowNameChange', false)
-        ->assertJsonPath('data.allowEmailChange', false)
-        ->assertJsonPath('data.allowPasswordChange', true)
-        ->assertJsonPath('data.allowAvatarChange', false)
-        ->assertJsonPath('data.allowPasswordReset', true)
-        ->assertJsonPath('data.sendServerReadyEmail', false);
+        ->assertJsonPath('data.reveal_staff_identity', true)
+        ->assertJsonPath('data.allow_name_change', false)
+        ->assertJsonPath('data.allow_email_change', false)
+        ->assertJsonPath('data.allow_password_change', true)
+        ->assertJsonPath('data.allow_avatar_change', false)
+        ->assertJsonPath('data.allow_password_reset', true)
+        ->assertJsonPath('data.send_server_ready_email', false);
 
     $settings = app(AccountSettings::class)->refresh();
 

@@ -45,8 +45,8 @@ it('lists a changed hostname until the server restarts', function () {
 
     $this->getJson($this->url)
         ->assertOk()
-        ->assertJsonPath('data.pendingChanges.0.change', 'hostname')
-        ->assertJsonPath('data.pendingChanges.0.changedAt', now()->toIso8601String());
+        ->assertJsonPath('data.pending_changes.0.change', 'hostname')
+        ->assertJsonPath('data.pending_changes.0.changed_at', now()->toIso8601String());
 
     $event = AuditLog::query()->where('event', AuditEvent::SERVER_RESTART_PENDING)->sole();
     expect($event->properties->all())->toBe(['changes' => ['hostname']]);
@@ -103,7 +103,7 @@ it('sets a password through the agent of a Linux server, for the account cloud-i
 
     $this->withSession(confirmedSession())->putJson("{$this->url}/settings/auth", ['type' => 'password', 'password' => 'Correct-horse-9'])
         ->assertOk()
-        ->assertJsonPath('data.isApplied', $account !== null);
+        ->assertJsonPath('data.is_applied', $account !== null);
 
     expect(($this->waiting)())->toBe($account === null ? ['password'] : []);
 
@@ -144,7 +144,7 @@ it('waits for a restart when the agent of a Linux server refuses the password', 
 
     $this->withSession(confirmedSession())->putJson("{$this->url}/settings/auth", ['type' => 'password', 'password' => 'Correct-horse-9'])
         ->assertOk()
-        ->assertJsonPath('data.isApplied', false);
+        ->assertJsonPath('data.is_applied', false);
 
     expect(($this->waiting)())->toBe(['password']);
     // Neither the old nor the new one is kept.
@@ -159,7 +159,7 @@ it('adds an SSH key through the agent, as the account it is for', function (bool
 
     $this->putJson("{$this->url}/settings/auth", ['type' => 'ssh_keys', 'ssh_keys' => NEW_KEY])
         ->assertOk()
-        ->assertJsonPath('data.isAddedToGuest', $works);
+        ->assertJsonPath('data.is_added_to_guest', $works);
 
     expect(($this->waiting)())->toBe($works ? [] : ['ssh_keys']);
 

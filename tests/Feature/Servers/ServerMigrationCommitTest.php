@@ -413,7 +413,7 @@ it('serves the plan and the preview over the admin API', function () {
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$this->server->uuid}/migration")
         ->assertOk()
-        ->assertJsonPath('data.candidates.0.nodeName', 'pve2')
+        ->assertJsonPath('data.candidates.0.node_name', 'pve2')
         ->assertJsonPath('data.candidates.0.disposition', MigrationDisposition::Preserve->value);
 
     $this->actingAs($admin)

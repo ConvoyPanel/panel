@@ -44,7 +44,7 @@ class InviteController
             'data' => [
                 'name' => $invite->user->name,
                 'email' => $invite->user->email,
-                'expiresAt' => $invite->expires_at->toIso8601String(),
+                'expires_at' => $invite->expires_at->toIso8601String(),
             ],
         ]);
     }

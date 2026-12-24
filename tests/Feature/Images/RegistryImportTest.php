@@ -218,7 +218,7 @@ it('says which catalog entries are held and which have been rebuilt', function (
         ->getJson('/api/admin/images/registry')
         ->assertOk()
         ->assertJsonPath('data.groups.0.templates.0.status', RegistryImportStatus::IMPORTED->value)
-        ->assertJsonPath('data.groups.0.templates.0.importedVersion', '1')
+        ->assertJsonPath('data.groups.0.templates.0.imported_version', '1')
         ->assertJsonPath('data.groups.1.templates.0.status', RegistryImportStatus::NEW->value);
 
     fakeRegistry(rebuiltDebian(...));

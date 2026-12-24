@@ -365,8 +365,8 @@ describe('the client policies list', function () {
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.uuid', $shown->uuid)
             ->assertJsonPath('data.0.note', 'Open a ticket to send mail.')
-            ->assertJsonPath('data.0.rules.0.destinationPort', '25,465,587')
-            ->assertJsonPath('data.0.isOn', true);
+            ->assertJsonPath('data.0.rules.0.destination_port', '25,465,587')
+            ->assertJsonPath('data.0.is_on', true);
     });
 
     it("can't turn off a policy the admin locked", function () {
@@ -386,7 +386,7 @@ describe('the client policies list', function () {
         $this->actingAs($user)
             ->putJson("/api/client/servers/{$server->uuid}/firewall/policies/{$policy->uuid}", ['is_enabled' => false])
             ->assertOk()
-            ->assertJsonPath('data.isOn', false);
+            ->assertJsonPath('data.is_on', false);
 
         expect(FirewallPolicy::appliedTo($server->fresh())->count())->toBe(0);
         Bus::assertDispatched(SyncServerFirewallPoliciesJob::class);
@@ -419,8 +419,8 @@ describe('the admin API', function () {
                 'exempt_servers' => [$server->uuid],
             ])
             ->assertCreated()
-            ->assertJsonPath('data.rules.0.isEnabled', true)
-            ->assertJsonPath('data.exemptServers.0.uuid', $server->uuid);
+            ->assertJsonPath('data.rules.0.is_enabled', true)
+            ->assertJsonPath('data.exempt_servers.0.uuid', $server->uuid);
 
         Bus::assertDispatched(SyncFirewallPolicyJob::class);
     });
@@ -435,10 +435,10 @@ describe('the admin API', function () {
         $this->actingAs(admin())
             ->postJson('/api/admin/firewall-policies', policyBody(['applies_to_all_nodes' => false, 'server_tags' => ['noMail']]))
             ->assertCreated()
-            ->assertJsonPath('data.appliesToAllNodes', false)
-            ->assertJsonPath('data.nodeTags', [])
-            ->assertJsonPath('data.serverTags', ['nomail'])
-            ->assertJsonPath('data.serverCount', 2);
+            ->assertJsonPath('data.applies_to_all_nodes', false)
+            ->assertJsonPath('data.node_tags', [])
+            ->assertJsonPath('data.server_tags', ['nomail'])
+            ->assertJsonPath('data.server_count', 2);
 
         // The node's list has it only where one of the node's servers is tagged.
         $empty = Node::factory()->create();
@@ -465,9 +465,9 @@ describe('the admin API', function () {
         $this->actingAs(admin())
             ->putJson("/api/admin/firewall-policies/{$policy->uuid}", ['applies_to_all_nodes' => false, 'server_tags' => ['nomail']])
             ->assertOk()
-            ->assertJsonPath('data.nodeTags', [])
-            ->assertJsonPath('data.serverTags', ['nomail'])
-            ->assertJsonCount(0, 'data.exemptServers');
+            ->assertJsonPath('data.node_tags', [])
+            ->assertJsonPath('data.server_tags', ['nomail'])
+            ->assertJsonCount(0, 'data.exempt_servers');
 
         $this->putJson("/api/admin/firewall-policies/{$policy->uuid}", ['exempt_servers' => [$server->uuid]])
             ->assertJsonValidationErrors('exempt_servers');
@@ -484,7 +484,7 @@ describe('the admin API', function () {
             ->getJson('/api/admin/firewall-policies')
             ->assertOk()
             ->assertJsonCount(1, 'meta.unenforced')
-            ->assertJsonPath('meta.unenforced.0.serverCount', 1);
+            ->assertJsonPath('meta.unenforced.0.server_count', 1);
     });
 
     it('updates a group left in a cluster the policy no longer reaches, without making new ones', function () {
@@ -508,7 +508,7 @@ describe('the admin API', function () {
         $this->actingAs(admin())
             ->postJson('/api/admin/firewall-policies', policyBody(['applies_to_all_nodes' => true, 'rules' => [$rule]]))
             ->assertCreated()
-            ->assertJsonPath('data.rules.0.destinationPort', '25,465,587');
+            ->assertJsonPath('data.rules.0.destination_port', '25,465,587');
 
         $this->postJson('/api/admin/firewall-policies', policyBody(['rules' => [[...$rule, 'destination_port' => '25 465']]]))
             ->assertJsonValidationErrors('rules.0.destination_port');

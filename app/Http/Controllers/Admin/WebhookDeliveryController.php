@@ -26,9 +26,9 @@ class WebhookDeliveryController
             ->defaultSort('-id')
             ->allowedSorts([
                 'id',
-                SortsByExpression::named('responseStatus', 'webhook_deliveries.response_status'),
+                SortsByExpression::named('response_status', 'webhook_deliveries.response_status'),
                 SortsByExpression::named('attempts', 'webhook_deliveries.attempts'),
-                SortsByExpression::named('createdAt', 'webhook_deliveries.created_at'),
+                SortsByExpression::named('created_at', 'webhook_deliveries.created_at'),
             ])
             ->paginate(PerPage::from($request, 25))
             ->appends($request->query());

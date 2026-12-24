@@ -53,7 +53,7 @@ it('answers junk in an ID filter with nothing', function (string $url, string $f
     'audit since' => ['/api/admin/audit-logs', 'since'],
     'audit until' => ['/api/admin/audit-logs', 'until'],
     'user ID' => ['/api/admin/users', 'id'],
-    'user role' => ['/api/admin/users', 'adminRoleId'],
+    'user role' => ['/api/admin/users', 'admin_role_id'],
     'server node' => ['/api/admin/servers', 'node_id'],
     'server owner' => ['/api/admin/servers', 'user_id'],
     'node ID' => ['/api/admin/nodes', 'id'],
@@ -90,7 +90,7 @@ it('still matches the IDs among a list with junk in it', function () {
         ->getJson("/api/admin/servers?filter[user_id]={$owner->id},abc")
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.userId', $owner->id);
+        ->assertJsonPath('data.0.user_id', $owner->id);
 });
 
 it('filters the audit log by actor, subject and batch', function () {

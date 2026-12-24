@@ -74,7 +74,7 @@ it('adopts the environment SMTP settings when it is installed', function () {
         ->assertOk()
         ->assertJsonPath('data.host', 'smtp.example.com')
         ->assertJsonPath('data.port', 587)
-        ->assertJsonPath('data.fromAddress', 'panel@example.com')
+        ->assertJsonPath('data.from_address', 'panel@example.com')
         ->assertJsonPath('data.configured', true);
 });
 
@@ -88,7 +88,7 @@ it('reports that nothing can deliver once the form is cleared', function () {
         ->getJson('/api/admin/settings/mail')
         ->assertOk()
         ->assertJsonPath('data.host', '')
-        ->assertJsonPath('data.passwordSet', false)
+        ->assertJsonPath('data.password_set', false)
         ->assertJsonPath('data.configured', false);
 });
 
@@ -146,7 +146,7 @@ it('stores what it was given', function () {
         ->assertOk()
         ->assertJsonPath('data.host', 'smtp.example.com')
         ->assertJsonPath('data.encryption', 'ssl')
-        ->assertJsonPath('data.passwordSet', true)
+        ->assertJsonPath('data.password_set', true)
         ->assertJsonPath('data.configured', true);
 
     $settings = app(MailSettings::class)->refresh();
@@ -190,7 +190,7 @@ it('keeps the stored password when the key is absent', function () {
         'encryption' => 'tls',
         'from_address' => 'panel@example.com',
         'from_name' => 'Convoy',
-    ])->assertOk()->assertJsonPath('data.passwordSet', true);
+    ])->assertOk()->assertJsonPath('data.password_set', true);
 
     expect(app(MailSettings::class)->refresh()->password)->toBe('hunter2');
 });
@@ -206,7 +206,7 @@ it('clears the credential along with the host', function () {
     $this->actingAs($this->user)
         ->putJson('/api/admin/settings/mail', ['host' => ''])
         ->assertOk()
-        ->assertJsonPath('data.passwordSet', false)
+        ->assertJsonPath('data.password_set', false)
         ->assertJsonPath('data.configured', false);
 
     // Keeping a relay password for a relay the panel no longer talks to would be a
@@ -395,12 +395,12 @@ it('accepts a self-signed certificate if told to', function () {
     $this->actingAs($this->user)
         ->putJson('/api/admin/settings/mail', [...$form, 'accept_self_signed_certificate' => true])
         ->assertOk()
-        ->assertJsonPath('data.acceptSelfSignedCertificate', true);
+        ->assertJsonPath('data.accept_self_signed_certificate', true);
 
     expect(Mail::mailer('smtp')->getSymfonyTransport()->getStream()->getStreamOptions()['ssl'])
         ->toBe(['verify_peer' => false, 'verify_peer_name' => false]);
 
-    $this->putJson('/api/admin/settings/mail', $form)->assertJsonPath('data.acceptSelfSignedCertificate', false);
+    $this->putJson('/api/admin/settings/mail', $form)->assertJsonPath('data.accept_self_signed_certificate', false);
 });
 
 it('turns mail off without a port', function () {

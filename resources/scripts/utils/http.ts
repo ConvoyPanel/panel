@@ -8,27 +8,7 @@ import type {
     UseFormSetError,
 } from 'react-hook-form'
 
-export interface FractalResponseData {
-    [k: string]: any
-}
-
-export interface FractalResponseList {
-    data: FractalResponseData[]
-}
-
-export interface FractalPaginatedResponse extends FractalResponseList {
-    meta: {
-        pagination: {
-            total: number
-            count: number
-            /* eslint-disable camelcase */
-            per_page: number
-            current_page: number
-            total_pages: number
-            /* eslint-enable camelcase */
-        }
-    }
-}
+import { toCamelCase, toSnakeCase } from '@/lib/wire.ts'
 
 export interface PaginatedResult<T> {
     items: T[]
@@ -41,16 +21,6 @@ export interface PaginationDataSet {
     perPage: number
     currentPage: number
     totalPages: number
-}
-
-export function getPaginationSet(data: any): PaginationDataSet {
-    return {
-        total: data.total,
-        count: data.count,
-        perPage: data.perPage,
-        currentPage: data.currentPage,
-        totalPages: data.totalPages,
-    }
 }
 
 type QueryBuilderFilterValue = string | number | boolean | null
@@ -75,6 +45,9 @@ export interface QueryBuilderParams<
  * Helper function that parses a data object provided and builds query parameters
  * for the Laravel Query Builder package automatically. This will apply sorts and
  * filters deterministically based on the provided values.
+ *
+ * Lists name what they sort and filter by like the answer's properties. A table
+ * has the panel's names for its columns, so they are converted here.
  */
 export const withQueryBuilderParams = (
     data?: QueryBuilderParams
@@ -87,7 +60,7 @@ export const withQueryBuilderParams = (
 
             return !value || value === ''
                 ? obj
-                : { ...obj, [`filter[${key}]`]: value }
+                : { ...obj, [`filter[${toSnakeCase(key)}]`]: value }
         },
         {} as NonNullable<QueryBuilderParams['filters']>
     )
@@ -98,7 +71,10 @@ export const withQueryBuilderParams = (
             return arr
         }
 
-        return [...arr, (value === -1 || value === 'desc' ? '-' : '') + key]
+        return [
+            ...arr,
+            (value === -1 || value === 'desc' ? '-' : '') + toSnakeCase(key),
+        ]
     }, [] as string[])
 
     return {
@@ -280,12 +256,6 @@ export const getApiErrorCode = (error: unknown): string | null => {
 export const getApiErrorDetails = <T>(error: unknown): T | undefined =>
     (error as { response?: { data?: { details?: T } } })?.response?.data
         ?.details
-
-/**
- * Converts snake_case string to camelCase.
- */
-const toCamelCase = (str: string): string =>
-    str.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase())
 
 /**
  * Handles form validation errors by mapping snake_case fields to camelCase and setting errors.

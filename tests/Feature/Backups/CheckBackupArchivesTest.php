@@ -72,10 +72,10 @@ it('marks a backup whose archive is gone, and stops counting it', function () {
         ->and($running->fresh()->missing_since)->toBeNull()
         ->and($this->server->backups()->nonFailed()->pluck('id')->all())->toEqualCanonicalizing([$kept->id, $running->id]);
 
-    $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups?sort=createdAt")
+    $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups?sort=created_at")
         ->assertOk()
         ->assertJsonPath('meta.backup_count', 2)
-        ->assertJsonPath('data.1.isMissing', true);
+        ->assertJsonPath('data.1.is_missing', true);
 });
 
 it('takes the mark off when the archive is back', function () {
@@ -187,13 +187,13 @@ it('records which backup server a storage points to, and that Proxmox deletes ba
 
     expect($this->storage->fresh()->remote_target)->toBe('pbs.example.com:8007/main')
         ->and($row($this->storage))
-        ->sameDatastoreOn->toBe([$other->display_name])
+        ->same_datastore_on->toBe([$other->display_name])
         ->retention->toBe('keep-last=3');
 
     $definition = [...$definition, 'namespace' => 'node-2', 'prune-backups' => 'keep-all=1'];
     $check($theirs);
 
-    expect($row($this->storage)['sameDatastoreOn'])->toBe([])
+    expect($row($this->storage)['same_datastore_on'])->toBe([])
         ->and($row($theirs)['retention'])->toBeNull();
 });
 

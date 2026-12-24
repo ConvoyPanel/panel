@@ -123,7 +123,7 @@ describe('subscriptions', function () {
 
         $delivery = WebhookDelivery::query()->sole();
         expect($delivery->event)->toBe('server.installation.completed')
-            ->and($delivery->payload['data']['server']['externalId'])->toBe('whmcs-9')
+            ->and($delivery->payload['data']['server']['external_id'])->toBe('whmcs-9')
             ->and($delivery->payload['data']['deployment']['type'])->toBe('install');
     });
 
@@ -137,7 +137,7 @@ describe('subscriptions', function () {
 
         $delivery = WebhookDelivery::query()->sole();
         expect($delivery->event)->toBe('server.backup.failed')
-            ->and($delivery->payload['data']['backup']['errorCode'])->toBe('timeout');
+            ->and($delivery->payload['data']['backup']['error_code'])->toBe('timeout');
     });
 });
 
@@ -293,7 +293,7 @@ describe('delivery', function () {
         $this->actingAs(admin())
             ->postJson("/api/admin/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}/redeliver")
             ->assertCreated()
-            ->assertJsonPath('data.nextAttemptAt', null);
+            ->assertJsonPath('data.next_attempt_at', null);
 
         runQueued($retry);
         Http::assertSentCount(1);
@@ -334,15 +334,15 @@ describe('delivery', function () {
 
         deliver(delivery($hook));
         deliver(delivery($hook));
-        $this->getJson($url)->assertJsonPath('data.failingSince', null);
+        $this->getJson($url)->assertJsonPath('data.failing_since', null);
 
         deliver(delivery($hook));
-        expect($this->getJson($url)->json('data.failingSince'))->not->toBeNull()
-            ->and($this->getJson('/api/admin/overview')->json('data.failingWebhooks'))->toBe(1);
+        expect($this->getJson($url)->json('data.failing_since'))->not->toBeNull()
+            ->and($this->getJson('/api/admin/overview')->json('data.failing_webhooks'))->toBe(1);
 
         $answer = 200;
         deliver(delivery($hook));
-        $this->getJson($url)->assertJsonPath('data.failingSince', null);
+        $this->getJson($url)->assertJsonPath('data.failing_since', null);
     });
 
     it('signs with the old secret as well for a day after a rotation', function () {
@@ -384,7 +384,7 @@ describe('the admin api', function () {
                 'events' => ['server.*', 'admin.user.created'],
             ])
             ->assertCreated()
-            ->assertJsonPath('data.isEnabled', true);
+            ->assertJsonPath('data.is_enabled', true);
 
         expect($created->json('data.secret'))->toStartWith('whsec_');
 
@@ -416,7 +416,7 @@ describe('the admin api', function () {
         $this->withToken($this->token)
             ->putJson("/api/application/webhooks/{$hook->uuid}", ['url' => $hook->url, 'is_enabled' => false])
             ->assertOk()
-            ->assertJsonPath('data.isEnabled', false);
+            ->assertJsonPath('data.is_enabled', false);
     });
 
     it('refuses events nested in a list', function () {
@@ -469,7 +469,7 @@ describe('the admin api', function () {
         $this->withToken($this->token)
             ->putJson("/api/application/webhooks/{$hook->uuid}", ['url' => 'https://hooks.example.test/new'])
             ->assertOk()
-            ->assertJsonPath('data.failingSince', null);
+            ->assertJsonPath('data.failing_since', null);
         expect($hook->fresh()->failed_attempts)->toBe(0);
     });
 
@@ -481,7 +481,7 @@ describe('the admin api', function () {
             ->getJson("/api/application/webhooks/{$hook->uuid}/deliveries/{$delivery->uuid}")
             ->assertOk()
             ->assertJsonPath('data.uuid', $delivery->uuid)
-            ->assertJsonPath('data.nextAttemptAt', null);
+            ->assertJsonPath('data.next_attempt_at', null);
     });
 
     it('records only the fields an update changed, and never the secret', function () {

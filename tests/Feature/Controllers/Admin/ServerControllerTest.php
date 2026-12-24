@@ -27,7 +27,7 @@ it('returns cached guest power state in the admin server list', function () {
         ->getJson('/api/admin/servers')
         ->assertOk()
         ->assertJsonPath('data.0.id', $server->id)
-        ->assertJsonPath('data.0.powerState', PowerState::RUNNING->value);
+        ->assertJsonPath('data.0.power_state', PowerState::RUNNING->value);
 });
 
 it('names each server\'s owner in the admin server list only', function () {
@@ -120,7 +120,7 @@ it('lets a root admin read any server state', function () {
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}/state")
         ->assertOk()
-        ->assertJsonPath('data.powerState', PowerState::RUNNING->value);
+        ->assertJsonPath('data.power_state', PowerState::RUNNING->value);
 });
 
 it('rejects a non-admin from the admin power endpoint', function () {
@@ -179,10 +179,10 @@ it('updates build limits and server bandwidth overrides without touching address
 
     $response->assertOk()
         ->assertJsonPath('data.limits.backups.count', 8)
-        ->assertJsonPath('data.limits.speedLimit', 100_000_000)
-        ->assertJsonPath('data.overagePenalty.action', 'throttle')
-        ->assertJsonPath('data.overagePenalty.rate', 10_000_000)
-        ->assertJsonPath('data.node.overagePenalty.action', 'disconnect');
+        ->assertJsonPath('data.limits.speed_limit', 100_000_000)
+        ->assertJsonPath('data.overage_penalty.action', 'throttle')
+        ->assertJsonPath('data.overage_penalty.rate', 10_000_000)
+        ->assertJsonPath('data.node.overage_penalty.action', 'disconnect');
 
     $server->refresh();
 
@@ -286,8 +286,8 @@ it('clears a server speed cap and overage override back to inherited defaults', 
             'overage_penalty' => null,
         ]),
     )->assertOk()
-        ->assertJsonPath('data.limits.speedLimit', null)
-        ->assertJsonPath('data.overagePenalty', null);
+        ->assertJsonPath('data.limits.speed_limit', null)
+        ->assertJsonPath('data.overage_penalty', null);
 
     expect($server->refresh()->speed_limit)->toBeNull()
         ->and($server->overage_penalty)->toBeNull();
@@ -329,17 +329,17 @@ it('hides the flag reason from the owning client', function () {
     $this->actingAs($owner)
         ->getJson("/api/client/servers/{$server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.flaggedAt', null)
-        ->assertJsonPath('data.flagReason', null)
-        ->assertJsonPath('data.flagProperties', null);
+        ->assertJsonPath('data.flagged_at', null)
+        ->assertJsonPath('data.flag_reason', null)
+        ->assertJsonPath('data.flag_properties', null);
 
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)
         ->getJson("/api/admin/servers/{$server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.flagReason', 'unregistered_node')
-        ->assertJsonPath('data.flagProperties.node', 'pve9');
+        ->assertJsonPath('data.flag_reason', 'unregistered_node')
+        ->assertJsonPath('data.flag_properties.node', 'pve9');
 });
 
 it('records only the fields a server update changed', function () {
@@ -505,7 +505,7 @@ it('moves the day a server\'s bandwidth quota resets', function () {
     $this->actingAs(User::factory()->create(['is_root_admin' => true]))
         ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildBody($server, ['bandwidth_reset_day' => 15]))
         ->assertOk()
-        ->assertJsonPath('data.bandwidthResetDay', 15);
+        ->assertJsonPath('data.bandwidth_reset_day', 15);
 
     $this->actingAs(User::factory()->create(['is_root_admin' => true]))
         ->patchJson("/api/admin/servers/{$server->uuid}/settings/build", buildBody($server, ['bandwidth_reset_day' => 32]))

@@ -102,10 +102,10 @@ export const deviceOptions = (device: StorageDevice): string[] => {
     if (deviceKind(device) !== 'disk') return []
 
     return [
-        device.isEmulatingSSD && 'SSD',
+        device.isEmulatingSsd && 'SSD',
         device.discardMode === 'on' &&
             t({ message: 'Discard', context: 'disk option (TRIM)' }),
-        device.isIOThreadEnabled && t`IO thread`,
+        device.isIoThreadEnabled && t`IO thread`,
         device.isIncludedInBackup && t`Backed up`,
         device.isReadonly && t`Read-only`,
     ].filter((option): option is string => typeof option === 'string')

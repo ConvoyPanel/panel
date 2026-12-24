@@ -1,6 +1,6 @@
 import { Locator, Page, expect, test } from '@playwright/test'
 
-import { api } from './support/api'
+import { api, readJson } from './support/api'
 import { BIDI_RENAMES, storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -93,7 +93,7 @@ test('refuses an override in a new name', async ({ page }) => {
     })
 
     expect(response.status()).toBe(422)
-    expect((await response.json()).errors.name[0]).toContain(
+    expect((await readJson(response)).errors.name[0]).toContain(
         'change text direction'
     )
 })

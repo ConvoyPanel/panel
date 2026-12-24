@@ -91,11 +91,11 @@ function testListFirewallRules(
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.direction', 'in')
             ->assertJsonPath('data.0.action', 'ACCEPT')
-            ->assertJsonPath('data.0.destinationPort', '22')
-            ->assertJsonPath('data.0.sourceAddress', '+trusted')
+            ->assertJsonPath('data.0.destination_port', '22')
+            ->assertJsonPath('data.0.source_address', '+trusted')
             // Rule-level `enable` is an integer on the wire and a bool here.
-            ->assertJsonPath('data.0.isEnabled', true)
-            ->assertJsonPath('data.1.isEnabled', false);
+            ->assertJsonPath('data.0.is_enabled', true)
+            ->assertJsonPath('data.1.is_enabled', false);
     };
 }
 
@@ -333,10 +333,10 @@ describe('options', function () {
         )
             ->assertOk()
             // Absent is Proxmox's default for a guest: DROP inbound, ACCEPT outbound.
-            ->assertJsonPath('data.inboundPolicy', 'DROP')
-            ->assertJsonPath('data.outboundPolicy', 'ACCEPT')
-            ->assertJsonPath('data.inboundLogLevel', 'nolog')
-            ->assertJsonPath('data.hasIpFilter', false);
+            ->assertJsonPath('data.inbound_policy', 'DROP')
+            ->assertJsonPath('data.outbound_policy', 'ACCEPT')
+            ->assertJsonPath('data.inbound_log_level', 'nolog')
+            ->assertJsonPath('data.has_ip_filter', false);
     });
 
     it('says whether the node enforces the firewall', function () {
@@ -346,13 +346,13 @@ describe('options', function () {
 
         $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/firewall/options")
             ->assertOk()
-            ->assertJsonPath('data.isEnforced', null);
+            ->assertJsonPath('data.is_enforced', null);
 
         $cluster = Cluster::factory()->standalone()->create(['firewall_enforced' => false]);
         $server->node->forceFill(['cluster_id' => $cluster->id])->save();
 
         $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/firewall/options")
-            ->assertJsonPath('data.isEnforced', false);
+            ->assertJsonPath('data.is_enforced', false);
     });
 
     it('never writes the Convoy-managed options', function () {
@@ -564,9 +564,9 @@ describe('log', function () {
             ->assertOk()
             ->assertJsonPath('data.0.action', 'DROP')
             ->assertJsonPath('data.0.direction', 'in')
-            ->assertJsonPath('data.0.sourceAddress', '45.83.64.12')
-            ->assertJsonPath('data.0.destinationAddress', '10.0.10.24')
-            ->assertJsonPath('data.0.destinationPort', 22)
+            ->assertJsonPath('data.0.source_address', '45.83.64.12')
+            ->assertJsonPath('data.0.destination_address', '10.0.10.24')
+            ->assertJsonPath('data.0.destination_port', 22)
             ->assertJsonPath('data.0.protocol', 'tcp');
     });
 });

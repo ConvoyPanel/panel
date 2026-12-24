@@ -145,7 +145,7 @@ class FirewallPolicyController
      * servers, which Proxmox ignores their firewall rules on.
      *
      * @param  iterable<FirewallPolicy>  $policies
-     * @return list<array{clusterId: int, name: string, nodeId: int, serverCount: int}>
+     * @return list<array{cluster_id: int, name: string, node_id: int, server_count: int}>
      */
     private function unenforced(iterable $policies): array
     {
@@ -170,10 +170,10 @@ class FirewallPolicyController
                 }
 
                 return [
-                    'clusterId' => $cluster->id,
+                    'cluster_id' => $cluster->id,
                     'name' => $cluster->name ?? $nodes->first()->display_name,
-                    'nodeId' => $nodes->first()->id,
-                    'serverCount' => Server::query()
+                    'node_id' => $nodes->first()->id,
+                    'server_count' => Server::query()
                         ->whereIn('node_id', $nodes->pluck('id'))
                         ->where(fn (Builder $query) => $running->each(
                             fn (FirewallPolicy $policy) => $query->orWhere(fn (Builder $query) => $policy->limitToScope($query)),

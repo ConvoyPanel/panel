@@ -41,6 +41,6 @@ it('loads the nodes of a list together', function (string $url) {
 it('gives the figures of a pool\'s nodes', function () {
     $this->actingAs($this->admin)
         ->getJson("/api/admin/address-block-groups/{$this->pool->id}/nodes")
-        ->assertJsonPath('data.0.node.memoryAllocated', 512 * 1048576)
-        ->assertJsonPath('data.0.node.serversCount', 1);
+        ->assertJsonPath('data.0.node.memory_allocated', 512 * 1048576)
+        ->assertJsonPath('data.0.node.servers_count', 1);
 });

@@ -33,7 +33,7 @@ it('defaults to a single-use, short-lived key', function () {
     $this->actingAs(admin())
         ->postJson('/api/admin/anchors/enrollment-keys', ['name' => 'One box'])
         ->assertCreated()
-        ->assertJsonPath('data.maxUses', 1)
+        ->assertJsonPath('data.max_uses', 1)
         ->assertJsonPath('data.mode', null);
 
     $key = AnchorEnrollmentKey::sole();
@@ -53,8 +53,8 @@ it('makes the dangerous shape reachable only by asking for it explicitly', funct
             'expires_in_minutes' => null,
         ])
         ->assertCreated()
-        ->assertJsonPath('data.maxUses', null)
-        ->assertJsonPath('data.expiresAt', null);
+        ->assertJsonPath('data.max_uses', null)
+        ->assertJsonPath('data.expires_at', null);
 
     expect(AnchorEnrollmentKey::sole()->status())->toBe(EnrollmentKeyStatus::ACTIVE);
 });
@@ -222,7 +222,7 @@ it('gives an application token a key', function () {
     $this->withToken($token)
         ->postJson('/api/application/anchors/enrollment-keys', ['name' => 'Rack 4'])
         ->assertCreated()
-        ->assertJsonPath('data.createdBy', null);
+        ->assertJsonPath('data.created_by', null);
 
     expect(AnchorEnrollmentKey::sole()->created_by)->toBeNull();
 });

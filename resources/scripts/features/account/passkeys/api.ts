@@ -27,7 +27,7 @@ export const getRegistrationOptions =
 export const verifyRegistration = async (passkey: RegistrationResponseJSON) => {
     const response = await apiFetch<
         DataResponse<unknown> & {
-            meta: { recovery_codes: string[] | null }
+            meta: { recoveryCodes: string[] | null }
         }
     >(PasskeyController.store(), {
         body: { ...passkey },
@@ -35,7 +35,7 @@ export const verifyRegistration = async (passkey: RegistrationResponseJSON) => {
 
     return {
         passkey: rawDataToPasskey(response.data),
-        recoveryCodes: response.meta.recovery_codes,
+        recoveryCodes: response.meta.recoveryCodes,
     }
 }
 

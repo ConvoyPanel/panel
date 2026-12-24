@@ -39,7 +39,7 @@ it('writes a free row for an IPv6 address the pool hasn\'t handed out yet', func
         ->postJson(resolveUrl($node), ['ip' => '2001:DB8::0050', 'network_interface_id' => $interface->id])
         ->assertOk()
         ->assertJsonPath('data.ip', '2001:db8::50')
-        ->assertJsonPath('data.addressBlockId', $block->id)
+        ->assertJsonPath('data.address_block_id', $block->id)
         ->assertJsonPath('data.state', 'available');
 
     // Asking again finds the same row.

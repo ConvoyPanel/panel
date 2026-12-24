@@ -1,5 +1,6 @@
 import { Page, expect, test } from '@playwright/test'
 
+import { readJson } from './support/api'
 import { LIMITS_SERVER, storageState } from './support/users'
 
 test.use({ storageState: storageState('user') })
@@ -57,9 +58,9 @@ const answers: [RegExp, unknown][] = [
 
 /** Opens a server page with every answer held back, each a little longer. */
 const openSlowly = async (page: Page, path: string) => {
-    const { data } = await (
+    const { data } = await readJson(
         await page.request.get('/api/client/servers')
-    ).json()
+    )
     const server = data.find(
         (item: { name: string }) => item.name === LIMITS_SERVER
     )
@@ -104,7 +105,7 @@ const openSlowly = async (page: Page, path: string) => {
     // The server's node has no backup storage, which has a page of its own.
     await page.route(`**/api/client/servers/${server.uuid}`, async route => {
         const response = await route.fetch()
-        const { data } = await response.json()
+        const { data } = await readJson(response)
 
         await route.fulfill({
             json: {
@@ -162,9 +163,9 @@ for (const [name, path, title] of [
 test('another range keeps the old graphs until it has its own', async ({
     page,
 }) => {
-    const { data } = await (
+    const { data } = await readJson(
         await page.request.get('/api/client/servers')
-    ).json()
+    )
     const { uuid } = data.find(
         (item: { name: string }) => item.name === LIMITS_SERVER
     )

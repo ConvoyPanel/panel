@@ -1,5 +1,6 @@
 import { Page, expect, test } from '@playwright/test'
 
+import { readJson } from './support/api'
 import { LIMITS_SERVER, storageState } from './support/users'
 
 interface Look {
@@ -123,9 +124,9 @@ test.describe('with motion', () => {
         test('a confirmation is never an empty card while it closes', async ({
             page,
         }) => {
-            const { data } = await (
+            const { data } = await readJson(
                 await page.request.get('/api/client/servers')
-            ).json()
+            )
             const { uuid } = data.find(
                 (item: { name: string }) => item.name === LIMITS_SERVER
             )

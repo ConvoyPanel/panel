@@ -52,7 +52,7 @@ it('takes one plan for a new server, a change and a preset, and answers with it'
 
     foreach ([$created, $changed, $saved] as $limits) {
         expect(Arr::only($limits, ['cpu', 'memory', 'disk', 'bandwidth', 'backups']))->toEqual(Arr::except($this->plan, 'speed_limit'))
-            ->and($limits)->toHaveKey('speedLimit', null);
+            ->and($limits)->toHaveKey('speed_limit', null);
     }
 });
 

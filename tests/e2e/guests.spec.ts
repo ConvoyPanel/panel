@@ -1,6 +1,6 @@
 import { Browser, Page, expect, test } from '@playwright/test'
 
-import { api } from './support/api'
+import { api, readJson } from './support/api'
 import { signIn } from './support/auth'
 import { PASSWORD, storageState, users } from './support/users'
 
@@ -68,7 +68,7 @@ test('turning guest accounts off signs a signed-in guest out', async ({
     // The session cookie is still there; every request it makes is refused.
     const refused = await api(guest).get('/api/client/user')
     expect(refused.status()).toBe(403)
-    expect((await refused.json()).message).toBe(LOCKED_OUT)
+    expect((await readJson(refused)).message).toBe(LOCKED_OUT)
 
     await guest.reload()
     await expect(guest).toHaveURL(/\/auth\/login/)

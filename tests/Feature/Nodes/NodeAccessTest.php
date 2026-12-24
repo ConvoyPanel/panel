@@ -127,8 +127,8 @@ describe('what servers can reach', function () {
             ->and($this->node->refresh()->network_addresses)->toBe(['10.21.0.1', '203.0.113.5', 'fd00:21::1']);
 
         $this->getJson($this->url)
-            ->assertJsonPath('data.*.nodeAccess.state', ['open', 'none', 'none'])
-            ->assertJsonPath('data.0.nodeAccess.canBlock', true);
+            ->assertJsonPath('data.*.node_access.state', ['open', 'none', 'none'])
+            ->assertJsonPath('data.0.node_access.can_block', true);
     });
 
     it('finds the node on a VLAN its servers are on, and on no other', function () {
@@ -167,8 +167,8 @@ describe('what servers can reach', function () {
         $this->node->update(['agent_tailnet_exposed' => [['bridge' => 'vmbr1', 'rule' => $rule]]]);
 
         $this->getJson($this->url)
-            ->assertJsonPath('data.0.nodeAccess.state', 'open')
-            ->assertJsonPath('data.0.nodeAccess.tailnetRule', $rule);
+            ->assertJsonPath('data.0.node_access.state', 'open')
+            ->assertJsonPath('data.0.node_access.tailnet_rule', $rule);
     });
 });
 
@@ -188,14 +188,14 @@ describe('blocking', function () {
             ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_NODE_ACCESS_BLOCKED)->sole()->properties->get('name'))->toBe('vmbr1');
 
         $this->getJson($this->url)
-            ->assertJsonPath('data.0.nodeAccess.state', 'blocked')
-            ->assertJsonPath('data.0.nodeAccess.allowedAddresses', ['10.21.0.15']);
+            ->assertJsonPath('data.0.node_access.state', 'blocked')
+            ->assertJsonPath('data.0.node_access.allowed_addresses', ['10.21.0.15']);
 
         $this->putJson("{$this->url}/{$this->bridge->id}/node-access", ['is_blocked' => false])->assertOk();
         runNodeAccessJob();
 
         expect($this->world->taken['networks'])->toBe([]);
-        $this->getJson($this->url)->assertJsonPath('data.0.nodeAccess.state', 'open');
+        $this->getJson($this->url)->assertJsonPath('data.0.node_access.state', 'open');
     });
 
     it('says why Anchor refused it', function () {
@@ -205,14 +205,14 @@ describe('blocking', function () {
         runNodeAccessJob();
 
         $this->getJson($this->url)
-            ->assertJsonPath('data.0.nodeAccess.state', 'failed')
-            ->assertJsonPath('data.0.nodeAccess.error', 'the panel hasn\'t sent this node a request');
+            ->assertJsonPath('data.0.node_access.state', 'failed')
+            ->assertJsonPath('data.0.node_access.error', 'the panel hasn\'t sent this node a request');
     });
 
     it('shows a block on its way until Anchor confirms it', function () {
         $this->putJson("{$this->url}/{$this->bridge->id}/node-access", ['is_blocked' => true])
             ->assertOk()
-            ->assertJsonPath('data.nodeAccess.state', 'blocking');
+            ->assertJsonPath('data.node_access.state', 'blocking');
     });
 
     it('asks for a newer Anchor where it can\'t block', function () {
@@ -222,8 +222,8 @@ describe('blocking', function () {
             ->assertConflict()
             ->assertJsonPath('code', 'anchor_too_old');
         $this->getJson($this->url)
-            ->assertJsonPath('data.0.nodeAccess.state', 'open')
-            ->assertJsonPath('data.0.nodeAccess.canBlock', false);
+            ->assertJsonPath('data.0.node_access.state', 'open')
+            ->assertJsonPath('data.0.node_access.can_block', false);
     });
 
     it('refuses an address that isn\'t one', function () {
@@ -245,8 +245,8 @@ describe('servers that use the node for DNS', function () {
         $this->getJson("{$this->url}/{$this->bridge->id}/node-access/dns-clients")
             ->assertOk()
             ->assertJsonCount(2, 'data')
-            ->assertJsonFragment(['id' => $this->web->id, 'nameservers' => ['10.21.0.1'], 'isRestartPending' => false])
-            ->assertJsonFragment(['id' => $this->mail->id, 'nameservers' => ['100.64.0.9'], 'isRestartPending' => false]);
+            ->assertJsonFragment(['id' => $this->web->id, 'nameservers' => ['10.21.0.1'], 'is_restart_pending' => false])
+            ->assertJsonFragment(['id' => $this->mail->id, 'nameservers' => ['100.64.0.9'], 'is_restart_pending' => false]);
     });
 
     it('leaves out those with none of their own when the node has Tailscale\'s or public ones', function (string $nodeDns) {
@@ -275,10 +275,10 @@ describe('servers that use the node for DNS', function () {
             // Nothing is blocked yet, only the bridge's NAT rule fixed.
             ->and($this->world->taken['networks'])->toBe([]);
         $this->getJson($this->url)
-            ->assertJsonPath('data.0.nodeAccess.state', 'waiting')
-            ->assertJsonPath('data.0.nodeAccess.waitingServersCount', 1);
+            ->assertJsonPath('data.0.node_access.state', 'waiting')
+            ->assertJsonPath('data.0.node_access.waiting_servers_count', 1);
         $this->getJson("{$this->url}/{$this->bridge->id}/node-access/dns-clients")
-            ->assertJsonPath('data.0.isRestartPending', true);
+            ->assertJsonPath('data.0.is_restart_pending', true);
 
         // A new cloud-init drive, as a password change makes one, isn't a restart.
         $this->travel(20)->minutes();
@@ -292,7 +292,7 @@ describe('servers that use the node for DNS', function () {
 
         expect($this->bridge->refresh()->is_node_blocked)->toBeTrue()
             ->and($this->bridge->is_node_block_waiting)->toBeFalse();
-        $this->getJson($this->url)->assertJsonPath('data.0.nodeAccess.state', 'blocked');
+        $this->getJson($this->url)->assertJsonPath('data.0.node_access.state', 'blocked');
     });
 
     it('gives a new server on a blocked bridge nameservers it can reach', function () {
@@ -332,8 +332,8 @@ describe('the networks Convoy made', function () {
             // Its settings are the customer's, so they aren't changed unasked.
             ->and($this->world->nameservers[$this->web->vmid])->toBe(['value' => '10.50.0.1']);
         $this->getJson($this->url)
-            ->assertJsonPath('data.0.nodeAccess.state', 'waiting')
-            ->assertJsonPath('data.0.nodeAccess.waitingServersCount', 1);
+            ->assertJsonPath('data.0.node_access.state', 'waiting')
+            ->assertJsonPath('data.0.node_access.waiting_servers_count', 1);
 
         $this->web->update(['network_interface_id' => null]);
         checkNodeAccess($this->node);
@@ -347,13 +347,13 @@ describe('the networks Convoy made', function () {
         checkNodeAccess($this->node);
 
         expect($this->bridge->refresh()->is_node_block_waiting)->toBeTrue();
-        $this->getJson($this->url)->assertJsonPath('data.0.nodeAccess.state', NodeAccess::OPEN->value);
+        $this->getJson($this->url)->assertJsonPath('data.0.node_access.state', NodeAccess::OPEN->value);
     });
 });
 
 it('says when separated servers still reach each other by way of the node', function () {
     $this->bridge->update(['sdn_zone' => 'vmbr1', 'is_isolated' => true]);
-    $path = 'data.0.nodeAccess.isSeparationIncomplete';
+    $path = 'data.0.node_access.is_separation_incomplete';
 
     $this->getJson($this->url)->assertJsonPath($path, true);
 

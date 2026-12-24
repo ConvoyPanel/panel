@@ -55,7 +55,7 @@ it('records the VMs that no server is for, and forgets them again', function () 
 
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$this->node->id}/guests")
-        ->assertJsonPath('data.unmanagedCount', 1);
+        ->assertJsonPath('data.unmanaged_count', 1);
 
     $this->guests->record($this->node, null, collect([guestOn('us-west', 100)]));
 

@@ -65,8 +65,8 @@ const toState = ({ data: raw }: DataResponse<any>): UploadState => ({
     uuid: raw.uuid,
     offset: raw.offset,
     size: raw.size,
-    chunkSize: raw.chunk_size,
-    fileName: raw.file_name,
+    chunkSize: raw.chunkSize,
+    fileName: raw.fileName,
     format: raw.format,
 })
 
@@ -129,8 +129,8 @@ export const finalizeUpload = async (
         path: data.path,
         sha256: data.sha256,
         size: data.size,
-        fileName: data.file_name ?? fileName,
-        virtualSize: data.virtual_size ?? data.size,
+        fileName: data.fileName ?? fileName,
+        virtualSize: data.virtualSize ?? data.size,
         format: data.format ?? 'iso',
     }
 }

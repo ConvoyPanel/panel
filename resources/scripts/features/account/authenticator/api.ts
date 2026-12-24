@@ -35,12 +35,11 @@ export const isAuthenticatorEnabled = async (): Promise<boolean> => {
 }
 
 export const getSecretKey = async (): Promise<string> => {
-    // eslint-disable-next-line camelcase
-    const { data } = await apiFetch<DataResponse<{ secret_key: string }>>(
+    const { data } = await apiFetch<DataResponse<{ secretKey: string }>>(
         AuthenticatorController.secretKey()
     )
 
-    return data.secret_key
+    return data.secretKey
 }
 
 export const getQrCode = async (): Promise<AuthenticatorQrCode> =>

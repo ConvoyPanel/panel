@@ -419,7 +419,7 @@ it('lists, previews and imports over the admin API', function () {
         ->getJson("/api/admin/servers/import/guests/{$this->node->id}/101")
         ->assertOk()
         ->assertJsonPath('data.addresses.0.verdict', 'mint')
-        ->assertJsonPath('data.extraInterfaces.0', 'net1');
+        ->assertJsonPath('data.extra_interfaces.0', 'net1');
 
     $this->actingAs($admin)
         ->postJson("/api/admin/servers/import/guests/{$this->node->id}/101", ($this->input)(['remove_interfaces' => ['net1']]))

@@ -127,7 +127,7 @@ describe('disks', function () {
 
         $this->actingAs($this->user)->getJson("/api/client/servers/{$this->server->uuid}/backups")
             ->assertOk()
-            ->assertJsonPath('data.0.hasNewerDisks', $expected);
+            ->assertJsonPath('data.0.has_newer_disks', $expected);
     })->with([
         'added after' => [1, true],
         'added before' => [-1, false],
@@ -404,7 +404,7 @@ describe('when the settings cannot be applied', function () {
             ->json('data.steps');
 
         expect($steps[0]['status'])->toBe('completed')
-            ->and($steps[1]['errorReason'])->toContain("The backup was restored, but the server's plan, network and firewall settings weren't applied");
+            ->and($steps[1]['error_reason'])->toContain("The backup was restored, but the server's plan, network and firewall settings weren't applied");
 
         $this->postJson("/api/client/servers/{$this->server->uuid}/power", ['command' => 'start'])->assertConflict();
 
@@ -552,8 +552,8 @@ describe('a running server', function () {
 
         $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
             ->assertJsonPath('data.status', 'completed')
-            ->assertJsonPath('data.backupName', $this->backup->name)
-            ->assertJsonPath('data.shouldStartOnCompletion', true);
+            ->assertJsonPath('data.backup_name', $this->backup->name)
+            ->assertJsonPath('data.should_start_on_completion', true);
     });
 
     it('restores only once when the job runs twice', function () {
@@ -580,7 +580,7 @@ describe('a running server', function () {
 
         $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")
             ->assertJsonPath('data.status', 'failed')
-            ->assertJsonPath('data.steps.0.errorReason', "The server didn't shut down within 5 minutes. Nothing was restored.");
+            ->assertJsonPath('data.steps.0.error_reason', "The server didn't shut down within 5 minutes. Nothing was restored.");
 
         Queue::assertNotPushed(MonitorBackupRestorationJob::class);
     });
@@ -596,7 +596,7 @@ describe('a running server', function () {
             ->and($this->guest->isRunning)->toBeTrue()
             ->and(($this->steps)())->toBe([['shut-down-vm', 'completed'], ['restore-backup', 'failed']]);
 
-        $reason = $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")->json('data.steps.1.errorReason');
+        $reason = $this->getJson("/api/client/servers/{$this->server->uuid}/deployment")->json('data.steps.1.error_reason');
         expect($reason)->toEndWith('Nothing was restored.');
     });
 

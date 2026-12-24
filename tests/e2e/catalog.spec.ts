@@ -1,6 +1,6 @@
 import { Locator, Page, expect, test } from '@playwright/test'
 
-import { api, getData } from './support/api'
+import { api, getData, readJson } from './support/api'
 import { REGISTRY_URL } from './support/registry'
 import { storageState } from './support/users'
 
@@ -50,7 +50,7 @@ const importFromSheet = async (page: Page, display: string) => {
     )
     await row(sheet, display).getByRole('button', { name: 'Import' }).click()
 
-    const [result] = (await (await response).json()).data as ImportResult[]
+    const [result] = (await readJson(await response)).data as ImportResult[]
 
     return { sheet, result }
 }
@@ -90,7 +90,7 @@ test('importing the same build again adds nothing', async ({ page }) => {
     )
     expect(response.ok()).toBe(true)
 
-    const [result] = (await response.json()).data as ImportResult[]
+    const [result] = (await readJson(response)).data as ImportResult[]
     expect(result.created).toBe(false)
     expect(await versionsOf(page, result)).toHaveLength(1)
 

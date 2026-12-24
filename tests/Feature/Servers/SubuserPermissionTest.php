@@ -154,7 +154,7 @@ it('lets a sub-user with no permissions see the server and nothing else', functi
     $this->actingAs($user)
         ->getJson("/api/client/servers/{$this->server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.isOwner', false)
+        ->assertJsonPath('data.is_owner', false)
         ->assertJsonPath('data.permissions', []);
 
     $this->actingAs($user)
@@ -175,7 +175,7 @@ it('reports the caller\'s own permissions on the server payload', function () {
     $this->actingAs($this->owner)
         ->getJson("/api/client/servers/{$this->server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.isOwner', true)
+        ->assertJsonPath('data.is_owner', true)
         ->assertJsonCount(count(ServerPermission::cases()), 'data.permissions');
 });
 

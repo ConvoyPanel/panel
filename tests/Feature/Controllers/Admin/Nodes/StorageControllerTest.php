@@ -67,16 +67,16 @@ it('draws the figures the poll recorded and derives untracked + free-for-convoy'
     $row = $response->json('data.0');
 
     expect($row['online'])->toBeTrue();
-    expect($row['physicalTotal'])->toBe(1_000_000_000);
-    expect($row['physicalUsed'])->toBe(600_000_000);
-    expect($row['physicalFree'])->toBe(400_000_000);
+    expect($row['physical_total'])->toBe(1_000_000_000);
+    expect($row['physical_used'])->toBe(600_000_000);
+    expect($row['physical_free'])->toBe(400_000_000);
     // No servers/backups/isos attached ⇒ Convoy committed nothing.
-    expect($row['allocatedByConvoy'])->toBe(0);
+    expect($row['allocated_by_convoy'])->toBe(0);
     // Untracked = physicalUsed − committed = the base-system slice, made explicit.
     expect($row['untracked'])->toBe(600_000_000);
     // Free for Convoy = physicalFree − reserve (100 MiB).
-    expect($row['freeForConvoy'])->toBe(400_000_000 - 100 * 1048576);
-    expect($row['reservedBytes'])->toBe(100 * 1048576);
+    expect($row['free_for_convoy'])->toBe(400_000_000 - 100 * 1048576);
+    expect($row['reserved_bytes'])->toBe(100 * 1048576);
 });
 
 it('falls back gracefully when the node is offline', function () {
@@ -92,15 +92,15 @@ it('falls back gracefully when the node is offline', function () {
 
     expect($row['online'])->toBeFalse();
     // Never discovered either, so there is genuinely nothing to show.
-    expect($row['capacitySource'])->toBe('unknown');
-    expect($row['physicalTotal'])->toBeNull();
-    expect($row['physicalUsed'])->toBeNull();
-    expect($row['physicalFree'])->toBeNull();
+    expect($row['capacity_source'])->toBe('unknown');
+    expect($row['physical_total'])->toBeNull();
+    expect($row['physical_used'])->toBeNull();
+    expect($row['physical_free'])->toBeNull();
     expect($row['untracked'])->toBeNull();
-    expect($row['freeForConvoy'])->toBeNull();
+    expect($row['free_for_convoy'])->toBeNull();
     // The Convoy-side record still renders.
     expect($row['name'])->toBe($this->storage->name);
-    expect($row['reservedBytes'])->toBe(100 * 1048576);
+    expect($row['reserved_bytes'])->toBe(100 * 1048576);
 });
 
 it('shows the last recorded capacity when the node is unreachable', function () {
@@ -122,13 +122,13 @@ it('shows the last recorded capacity when the node is unreachable', function () 
         ->json('data.0');
 
     expect($row['online'])->toBeFalse()
-        ->and($row['capacitySource'])->toBe('recorded')
-        ->and($row['physicalTotal'])->toBe(1_000_000_000)
-        ->and($row['physicalUsed'])->toBe(600_000_000)
-        ->and($row['physicalFree'])->toBe(400_000_000)
+        ->and($row['capacity_source'])->toBe('recorded')
+        ->and($row['physical_total'])->toBe(1_000_000_000)
+        ->and($row['physical_used'])->toBe(600_000_000)
+        ->and($row['physical_free'])->toBe(400_000_000)
         ->and($row['untracked'])->toBe(600_000_000)
-        ->and($row['freeForConvoy'])->toBe(400_000_000 - 100 * 1048576)
-        ->and($row['observedAt'])->not->toBeNull();
+        ->and($row['free_for_convoy'])->toBe(400_000_000 - 100 * 1048576)
+        ->and($row['observed_at'])->not->toBeNull();
 
     // Asking the node here would make the page wait for a storage that hangs.
     Http::assertNothingSent();
@@ -142,7 +142,7 @@ it('lists what the node has without waiting for the storages themselves', functi
         ->assertOk()
         ->assertJsonPath('data.0.name', 'hanging')
         ->assertJsonPath('data.0.online', false)
-        ->assertJsonPath('data.0.storesKvm', true);
+        ->assertJsonPath('data.0.stores_kvm', true);
 
     // `/nodes/{node}/storage` reads every storage, and one that hangs keeps a pvedaemon worker.
     Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/storage'));
@@ -171,11 +171,11 @@ it('does not report untracked space on a thin backend', function () {
         ->assertOk()
         ->json('data.0');
 
-    expect($row['isThin'])->toBeTrue()
+    expect($row['is_thin'])->toBeTrue()
         ->and($row['untracked'])->toBeNull()
         // Everything else still reports -- only the invalid subtraction is withheld.
-        ->and($row['physicalUsed'])->toBe(600_000_000)
-        ->and($row['freeForConvoy'])->toBe(400_000_000 - 100 * 1048576);
+        ->and($row['physical_used'])->toBe(600_000_000)
+        ->and($row['free_for_convoy'])->toBe(400_000_000 - 100 * 1048576);
 });
 
 it('treats a Proxmox Backup Server datastore as thin', function () {
@@ -190,7 +190,7 @@ it('treats a Proxmox Backup Server datastore as thin', function () {
         ->assertOk()
         ->json('data.0');
 
-    expect($row['isThin'])->toBeTrue()
+    expect($row['is_thin'])->toBeTrue()
         ->and($row['untracked'])->toBeNull();
 });
 
@@ -204,7 +204,7 @@ it('still reports untracked space on a thick backend', function () {
         ->assertOk()
         ->json('data.0');
 
-    expect($row['isThin'])->toBeFalse()
+    expect($row['is_thin'])->toBeFalse()
         ->and($row['untracked'])->toBe(600_000_000);
 });
 
@@ -300,8 +300,8 @@ it('asks before it deletes a storage with backups', function () {
 
     $this->actingAs($this->user)
         ->getJson("/api/admin/storages/{$this->storage->id}/consumers")
-        ->assertJsonPath('data.restorableBackups', 2)
-        ->assertJsonPath('data.restorableBackupServers', 1);
+        ->assertJsonPath('data.restorable_backups', 2)
+        ->assertJsonPath('data.restorable_backup_servers', 1);
 
     $this->deleteJson($url)
         ->assertConflict()
@@ -381,7 +381,7 @@ it('names the other nodes a shared storage reaches', function () {
         ->json('data.0');
 
     // The node being viewed is excluded -- it is not "shared with" itself.
-    expect($row['sharedWith'])->toBe([['id' => $peer->id, 'name' => 'pve-2']]);
+    expect($row['shared_with'])->toBe([['id' => $peer->id, 'name' => 'pve-2']]);
 });
 
 it('reports no other nodes for a storage only this one reaches', function () {
@@ -392,7 +392,7 @@ it('reports no other nodes for a storage only this one reaches', function () {
         ->assertOk()
         ->json('data.0');
 
-    expect($row['sharedWith'])->toBe([]);
+    expect($row['shared_with'])->toBe([]);
 });
 
 it('creates a storage without a display name', function () {
@@ -408,7 +408,7 @@ it('creates a storage without a display name', function () {
         ])
         ->assertCreated()
         ->assertJsonPath('data.name', 'new-pool')
-        ->assertJsonPath('data.displayName', null);
+        ->assertJsonPath('data.display_name', null);
 
     expect($this->node->storages()->where('name', 'new-pool')->exists())->toBeTrue();
 });
@@ -440,9 +440,9 @@ it('takes the content types from Proxmox, not from the request', function () {
             'stores_kvm' => false,
         ])
         ->assertCreated()
-        ->assertJsonPath('data.storesKvm', true)
-        ->assertJsonPath('data.storesLxcTemplates', true)
-        ->assertJsonPath('data.storesBackups', false);
+        ->assertJsonPath('data.stores_kvm', true)
+        ->assertJsonPath('data.stores_lxc_templates', true)
+        ->assertJsonPath('data.stores_backups', false);
 
     expect(Storage::query()->where('name', 'new-pool')->sole())
         ->stores_kvm->toBeTrue()
@@ -503,7 +503,7 @@ it('sets a storage overallocation and keeps it out of automatic placement', func
         ])
         ->assertOk()
         ->assertJsonPath('data.overallocate', 50)
-        ->assertJsonPath('data.isPlacementTarget', false);
+        ->assertJsonPath('data.is_placement_target', false);
 });
 
 it('sets the limits of a local storage for the node they are edited on', function () {
@@ -520,13 +520,13 @@ it('sets the limits of a local storage for the node they are edited on', functio
             'overallocate' => 20,
         ])
         ->assertOk()
-        ->assertJsonPath('data.reservedBytes', 5)
+        ->assertJsonPath('data.reserved_bytes', 5)
         ->assertJsonPath('data.overallocate', 20);
 
     expect($this->storage->refresh())
         ->reserved_bytes->toBe(100 * 1048576)
         ->settingsOn($peer)->reserved_bytes->toBe(100 * 1048576)
-        ->and($this->actingAs($this->user)->getJson("/api/admin/nodes/{$this->node->id}/storages")->json('data.0.reservedBytes'))->toBe(5)
+        ->and($this->actingAs($this->user)->getJson("/api/admin/nodes/{$this->node->id}/storages")->json('data.0.reserved_bytes'))->toBe(5)
         ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_NODE_STORAGE_UPDATED)->sole()->properties['changed'])
         ->toContain('reserved_bytes', 'overallocate');
 });
@@ -539,7 +539,7 @@ it('keeps the limits given when a second node adds a local storage the first alr
     $this->actingAs($this->user)
         ->postJson("/api/admin/nodes/{$peer->id}/storages", ['name' => $this->storage->name, 'size' => 1_000_000_000, 'reserved_bytes' => 7])
         ->assertSuccessful()
-        ->assertJsonPath('data.reservedBytes', 7);
+        ->assertJsonPath('data.reserved_bytes', 7);
 
     expect($this->storage->refresh()->settingsOn($this->node)['reserved_bytes'])->toBe(100 * 1048576);
 });

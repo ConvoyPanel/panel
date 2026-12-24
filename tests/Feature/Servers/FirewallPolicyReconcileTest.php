@@ -35,7 +35,7 @@ beforeEach(function () {
     $this->guest = (new FakeGuest([], []))->fake();
     $this->rows = fn () => array_column($this->guest->firewall['rules'], 'action');
     $this->reconcile = fn () => app()->call([new ReconcileFirewallPoliciesJob($this->node->id), 'handle']);
-    $this->unapplied = fn () => $this->actingAs(admin())->getJson('/api/admin/firewall-policies')->assertOk()->json('data.0.unappliedNodes');
+    $this->unapplied = fn () => $this->actingAs(admin())->getJson('/api/admin/firewall-policies')->assertOk()->json('data.0.unapplied_nodes');
 });
 
 it('gives a node the policies it misses', function () {
@@ -77,8 +77,8 @@ it('says why Proxmox refused a policy, also on the overview', function () {
 
     $this->getJson('/api/admin/overview')
         ->assertOk()
-        ->assertJsonPath('data.unappliedPolicies.0.name', 'Mail')
-        ->assertJsonPath('data.unappliedPolicies.0.nodes.0.name', $this->node->display_name);
+        ->assertJsonPath('data.unapplied_policies.0.name', 'Mail')
+        ->assertJsonPath('data.unapplied_policies.0.nodes.0.name', $this->node->display_name);
 });
 
 it('keeps what a node misses when it stops answering halfway', function () {

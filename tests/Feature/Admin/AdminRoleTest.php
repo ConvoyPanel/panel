@@ -241,7 +241,7 @@ it('lets an operator clone a built-in role and edit the copy', function () {
             ],
         ])
         ->assertSuccessful()
-        ->assertJsonPath('data.isSystem', false);
+        ->assertJsonPath('data.is_system', false);
 
     $clone = AdminRole::query()->where('name', 'Support and Network')->firstOrFail();
 

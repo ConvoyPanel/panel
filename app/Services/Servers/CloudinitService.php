@@ -13,6 +13,7 @@ use App\Models\Server;
 use App\Services\Nodes\NodeNameservers;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Settings\NameserverSettings;
+use App\Support\StoredData;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use IPLib\Address\AddressInterface;
@@ -192,7 +193,7 @@ class CloudinitService
 
             $previous = $stale->isEmpty()
                 ? null
-                : $config->cloudinit->ipConfigs->get($stale->first()->id)?->toArray() ?? [];
+                : (($current = $config->cloudinit->ipConfigs->get($stale->first()->id)) ? StoredData::toArray($current) : []);
 
             return $stale
                 ->mapWithKeys(fn (NetworkDeviceData $device) => ["ipconfig$device->id" => $payload])
@@ -200,7 +201,7 @@ class CloudinitService
         });
 
         if ($previous !== null) {
-            $this->pendingRestart->cloudinitChanged($server, PendingChange::ADDRESSES, $previous, $desired->toArray());
+            $this->pendingRestart->cloudinitChanged($server, PendingChange::ADDRESSES, $previous, StoredData::toArray($desired));
         }
     }
 }

@@ -19,7 +19,7 @@ describe('expiry', function () {
             ->postJson('/api/admin/tokens', ['name' => 'ci', 'expires_at' => $expires->toIso8601String()])
             ->assertSuccessful();
 
-        expect(CarbonImmutable::parse($response->json('data.expiresAt'))->equalTo($expires))->toBeTrue();
+        expect(CarbonImmutable::parse($response->json('data.expires_at'))->equalTo($expires))->toBeTrue();
 
         expect(PersonalAccessToken::query()->latest('id')->first()->expires_at->equalTo($expires))->toBeTrue();
     });
@@ -37,7 +37,7 @@ describe('expiry', function () {
         $plain = $this->actingAs($user)->withSession(confirmedSession())
             ->postJson('/api/client/account/api-keys', ['name' => 'cli', 'expires_at' => now()->addHour()->toIso8601String()])
             ->assertSuccessful()
-            ->json('data.plainTextToken');
+            ->json('data.plain_text_token');
 
         $this->app['auth']->forgetGuards();
         $this->flushSession();

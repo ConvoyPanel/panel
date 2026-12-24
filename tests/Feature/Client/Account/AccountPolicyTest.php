@@ -26,10 +26,10 @@ it('tells the account what it may change about itself', function () {
     $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson('/api/client/user')
         ->assertOk()
-        ->assertJsonPath('data.accountCapabilities.canChangeName', true)
-        ->assertJsonPath('data.accountCapabilities.canChangeEmail', false)
-        ->assertJsonPath('data.accountCapabilities.canChangePassword', true)
-        ->assertJsonPath('data.accountCapabilities.canChangeAvatar', true);
+        ->assertJsonPath('data.account_capabilities.can_change_name', true)
+        ->assertJsonPath('data.account_capabilities.can_change_email', false)
+        ->assertJsonPath('data.account_capabilities.can_change_password', true)
+        ->assertJsonPath('data.account_capabilities.can_change_avatar', true);
 });
 
 it('refuses a name change once the operator turns it off', function () {
@@ -123,9 +123,9 @@ it('never binds an admin to the policy', function () {
 
     $this->actingAs($admin)
         ->getJson('/api/client/user')
-        ->assertJsonPath('data.accountCapabilities.canChangeName', true)
-        ->assertJsonPath('data.accountCapabilities.canChangePassword', true)
-        ->assertJsonPath('data.accountCapabilities.canChangeAvatar', true);
+        ->assertJsonPath('data.account_capabilities.can_change_name', true)
+        ->assertJsonPath('data.account_capabilities.can_change_password', true)
+        ->assertJsonPath('data.account_capabilities.can_change_avatar', true);
 
     $this->actingAs($admin)
         ->patchJson('/api/client/account/profile', ['name' => 'After'])

@@ -53,7 +53,7 @@ it('moves a block and its addresses to another pool', function () {
 
     moveBlock($this->block, $this->target)
         ->assertOk()
-        ->assertJsonPath('data.addressBlockGroupId', $this->target->id);
+        ->assertJsonPath('data.address_block_group_id', $this->target->id);
 
     expect($this->block->fresh()->address_block_group_id)->toBe($this->target->id)
         ->and($address->fresh()->address_block_id)->toBe($this->block->id)

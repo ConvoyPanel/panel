@@ -29,7 +29,7 @@ it('lists the keys the guest has and the account they sign in to', function () {
 
     $this->actingAs($this->user)->getJson($this->url)
         ->assertOk()
-        ->assertJsonPath('data.sshKeys', [LAPTOP_KEY, OLD_KEY])
+        ->assertJsonPath('data.ssh_keys', [LAPTOP_KEY, OLD_KEY])
         ->assertJsonPath('data.username', 'admin');
 });
 
@@ -39,7 +39,7 @@ it('takes a removed key out of the guest through its agent', function () {
         '*/agent/exec-status*' => Http::response(['data' => ['exited' => 1, 'exitcode' => 0]]),
     ]);
 
-    ($this->save)(LAPTOP_KEY)->assertOk()->assertJsonPath('data.isRemovedFromGuest', true);
+    ($this->save)(LAPTOP_KEY)->assertOk()->assertJsonPath('data.is_removed_from_guest', true);
 
     Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
         && ($request->data()['sshkeys'] ?? null) === rawurlencode(LAPTOP_KEY));
@@ -51,7 +51,7 @@ it('takes a removed key out of the guest through its agent', function () {
 it('says when a removed key still works in the guest', function () {
     guestWithKeys(['*/agent/exec' => Http::response(['data' => null, 'message' => 'QEMU guest agent is not running'], 500)]);
 
-    ($this->save)('')->assertOk()->assertJsonPath('data.isRemovedFromGuest', false);
+    ($this->save)('')->assertOk()->assertJsonPath('data.is_removed_from_guest', false);
 
     Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
         && ($request->data()['delete'] ?? null) === 'sshkeys');
@@ -65,8 +65,8 @@ it('removes nothing from the guest when keys are only added', function () {
 
     ($this->save)(implode("\n", [LAPTOP_KEY, OLD_KEY, 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDuZOxXIKQkqqdNISzaRgctuD7uub7joKxZW3UF6wD422Kusmac8Tv9IijfdO2Y+NGU0E1gZZNHWciHYroPKoeo4+Qu/Z9zCh01UELBmfA5XHTNKR3netmqt+2DiZouUIcfRJcA/lVnECZWfRQ1Mfd8RvVqD/fBxQJR3evGpvS2GSy/QLz4OzZtAy/xi8odupxDM1eJktl3AFcezpyJnSYypENSaF4egJI9jxfWnU8j0wCWcuTvROksHW5L6sPVPLnjKUB53sgKIcAsNpPpuWJauW7afFtarMxD6st63PBVHzFMN4RrPYyAgPovF77h7nLC8Rf7KIBBM8XemHK/Ykh0ArLBeZ/lU7dJ6Yx5bJJ8MZT+GojSWSkLjJXnPqxqhW3IBl7xJJocXnsaJfkNio0vI6/3omADrfcAGk/RWILe+3YSQ2+a/6h8OiwAwsAY+4H+2WOGX7gOYkypaLNNLxCPRuf5JeMToI+0/DL77WVqb8/F1iMh5gLJy/eItrBs9Y8=']))
         ->assertOk()
-        ->assertJsonPath('data.isRemovedFromGuest', null)
-        ->assertJsonPath('data.isAddedToGuest', true);
+        ->assertJsonPath('data.is_removed_from_guest', null)
+        ->assertJsonPath('data.is_added_to_guest', true);
 
     $commands = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/agent/exec'));
     expect($commands)->toHaveCount(1)

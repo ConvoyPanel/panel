@@ -306,20 +306,20 @@ describe('the nodes list', function () {
     it('sends both versions and what each can move to, without asking anyone', function () {
         Http::fake();
 
-        $nodes = collect($this->actingAs($this->admin)->getJson('/api/admin/nodes')->assertOk()->json('data'))->keyBy('displayName');
+        $nodes = collect($this->actingAs($this->admin)->getJson('/api/admin/nodes')->assertOk()->json('data'))->keyBy('display_name');
 
-        expect($nodes['current'])->pveVersion->toBe('9.2.4')->pveUpdate->toBeNull()->agentUpdate->toBeNull()
-            ->and($nodes['old-proxmox']['pveUpdate'])->toMatchArray(['version' => '9.2.4', 'kernelVersion' => null, 'qemuVersion' => null, 'packagesCount' => 23, 'hasRepository' => true])
-            ->and($nodes['old-kernel']['pveUpdate'])->toMatchArray(['version' => null, 'kernelVersion' => '7.0.14-36', 'qemuVersion' => null, 'packagesCount' => 11])
-            ->and($nodes['other-packages']['pveUpdate'])->toBeNull()
-            ->and($nodes['waits-for-restart']['pveUpdate'])->toMatchArray(['kernelVersion' => null, 'currentKernelVersion' => '7.0.14-34', 'restartKernelVersion' => '7.0.14-36'])
-            ->and($nodes['old-anchor']['agentUpdate'])->toBe([
+        expect($nodes['current'])->pve_version->toBe('9.2.4')->pve_update->toBeNull()->agent_update->toBeNull()
+            ->and($nodes['old-proxmox']['pve_update'])->toMatchArray(['version' => '9.2.4', 'kernel_version' => null, 'qemu_version' => null, 'packages_count' => 23, 'has_repository' => true])
+            ->and($nodes['old-kernel']['pve_update'])->toMatchArray(['version' => null, 'kernel_version' => '7.0.14-36', 'qemu_version' => null, 'packages_count' => 11])
+            ->and($nodes['other-packages']['pve_update'])->toBeNull()
+            ->and($nodes['waits-for-restart']['pve_update'])->toMatchArray(['kernel_version' => null, 'current_kernel_version' => '7.0.14-34', 'restart_kernel_version' => '7.0.14-36'])
+            ->and($nodes['old-anchor']['agent_update'])->toBe([
                 'version' => '0.1.0-alpha.10',
-                'releaseUrl' => 'https://github.com/ConvoyPanel/anchor/releases/tag/v0.1.0-alpha.10',
-                'releasedAt' => '2026-12-23T00:00:00Z',
-                'isSecurityUpdate' => false,
+                'release_url' => 'https://github.com/ConvoyPanel/anchor/releases/tag/v0.1.0-alpha.10',
+                'released_at' => '2026-12-23T00:00:00Z',
+                'is_security_update' => false,
             ])
-            ->and($nodes['no-anchor'])->pveVersion->toBeNull()->agentUpdate->toBeNull();
+            ->and($nodes['no-anchor'])->pve_version->toBeNull()->agent_update->toBeNull();
 
         Http::assertNothingSent();
     });
@@ -327,7 +327,7 @@ describe('the nodes list', function () {
     it('filters to the nodes with an update', function (string $filter, array $names) {
         $response = $this->actingAs($this->admin)->getJson("/api/admin/nodes?filter[updates]={$filter}")->assertOk();
 
-        expect(collect($response->json('data'))->pluck('displayName')->sort()->values()->all())->toBe($names);
+        expect(collect($response->json('data'))->pluck('display_name')->sort()->values()->all())->toBe($names);
     })->with([
         'anchor' => ['anchor', ['insecure-anchor', 'old-anchor']],
         'anchor for security' => ['anchor_security', ['insecure-anchor']],

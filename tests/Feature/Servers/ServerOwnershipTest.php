@@ -23,7 +23,7 @@ it('changes the owner and records it once', function () {
     $this->actingAs(admin())
         ->patchJson($this->endpoint, ['user_id' => $this->newOwner->id])
         ->assertSuccessful()
-        ->assertJsonPath('data.userId', $this->newOwner->id);
+        ->assertJsonPath('data.user_id', $this->newOwner->id);
 
     $this->server->refresh();
 
@@ -80,7 +80,7 @@ it('shuts the previous owner out and lets the new one in', function () {
     $this->actingAs($this->newOwner)
         ->getJson("/api/client/servers/{$this->server->uuid}")
         ->assertSuccessful()
-        ->assertJsonPath('data.isOwner', true);
+        ->assertJsonPath('data.is_owner', true);
 });
 
 it('starts the new owner\'s activity feed at the change', function () {

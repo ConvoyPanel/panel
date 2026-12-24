@@ -45,9 +45,9 @@ class AddressBlockController
             ->allowedSorts(
                 'id',
                 AllowedSort::custom('name', new SortsAddressBlocks),
-                AllowedSort::custom('baseIp', new SortsAddressBlocks),
+                AllowedSort::custom('base_ip', new SortsAddressBlocks),
                 AllowedSort::custom('units', new SortsAddressBlocks),
-                AllowedSort::custom('inUse', new SortsAddressBlocks),
+                AllowedSort::custom('in_use', new SortsAddressBlocks),
             )
             ->allowedFilters(
                 AllowedFilter::custom('*', new FiltersAddressBlockWildcard),

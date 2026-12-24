@@ -217,13 +217,13 @@ it('shows and sets the range for a node\'s whole cluster', function () {
         ->putJson("/api/admin/nodes/{$node->id}/vmids", ['range_start' => 10000, 'range_end' => 19999])
         ->assertOk()
         ->assertJsonPath('data.scope', 'cluster')
-        ->assertJsonPath('data.clusterName', 'east')
-        ->assertJsonPath('data.rangeStart', 10000);
+        ->assertJsonPath('data.cluster_name', 'east')
+        ->assertJsonPath('data.range_start', 10000);
 
     $this->actingAs(admin())
         ->getJson("/api/admin/nodes/{$sibling->id}/vmids")
         ->assertOk()
-        ->assertJsonPath('data.rangeEnd', 19999);
+        ->assertJsonPath('data.range_end', 19999);
 });
 
 it('clears the range', function () {
@@ -234,7 +234,7 @@ it('clears the range', function () {
         ->putJson("/api/admin/nodes/{$node->id}/vmids", ['range_start' => null, 'range_end' => null])
         ->assertOk()
         ->assertJsonPath('data.scope', 'node')
-        ->assertJsonPath('data.rangeStart', null);
+        ->assertJsonPath('data.range_start', null);
 });
 
 it('refuses a range Proxmox can\'t use or that ends before it starts', function (array $range, string $field) {

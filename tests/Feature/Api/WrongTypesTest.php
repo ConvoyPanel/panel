@@ -167,5 +167,5 @@ it('keeps a page to at least one item and at most the list\'s limit', function (
     $this->withToken($this->token)
         ->getJson("/api/application/users?per_page={$perPage}")
         ->assertOk()
-        ->assertJsonPath('pagination.perPage', $expected);
+        ->assertJsonPath('pagination.per_page', $expected);
 })->with([['-1', 1], ['0', 1], ['1000', 100], ['', 50], ['7', 7]]);

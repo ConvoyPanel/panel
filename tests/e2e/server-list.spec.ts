@@ -1,5 +1,6 @@
 import { Page, devices, expect, test } from '@playwright/test'
 
+import { readJson } from './support/api'
 import { LIMITS_SERVER, storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
@@ -14,7 +15,7 @@ test('a server that is installing turns Running by itself', async ({
         url => url.pathname === '/api/admin/servers',
         async route => {
             const response = await route.fetch()
-            const body = await response.json()
+            const body = await readJson(response)
 
             await route.fulfill({
                 response,
@@ -50,7 +51,7 @@ const withAddresses = (page: Page, ...lists: object[][]) =>
             if (route.request().method() !== 'GET') return route.fallback()
 
             const response = await route.fetch()
-            const body = await response.json()
+            const body = await readJson(response)
             const [server] = body.data
 
             await route.fulfill({
@@ -209,7 +210,7 @@ test.describe('as the owner', () => {
             url => url.pathname === '/api/client/servers',
             async route => {
                 const response = await route.fetch()
-                const body = await response.json()
+                const body = await readJson(response)
                 const data = body.data.map((server: { name: string }) => ({
                     ...server,
                     ...(server.name === LIMITS_SERVER && {

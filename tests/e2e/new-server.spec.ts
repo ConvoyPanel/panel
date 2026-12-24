@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test'
 
-import { api, findUser } from './support/api'
+import { api, findUser, readJson } from './support/api'
 import { giveImagesABuild } from './support/images'
 import { BUILD_NODE, UPLOAD_IMAGE, storageState, users } from './support/users'
 
@@ -116,7 +116,7 @@ test('a node’s tags make way for its name', async ({ page }) => {
         url => url.pathname === '/api/admin/nodes',
         async route => {
             const response = await route.fetch()
-            const body = await response.json()
+            const body = await readJson(response)
             const data = body.data.map((node: { displayName: string }) =>
                 node.displayName === BUILD_NODE
                     ? {
@@ -166,7 +166,7 @@ test('a node with addresses on several VLANs asks for one', async ({
 
     const nodes = await page.request.get('/api/admin/nodes')
     const placement = {
-        nodeId: (await nodes.json()).data[0].id,
+        nodeId: (await readJson(nodes)).data[0].id,
         storageId: null,
         network: null,
         networks: [network(null, 0), network(10, 198), network(20, 12)],
@@ -348,7 +348,7 @@ const fillDialog = async (page: Page, name: string) => {
     // The seeded nodes have no addresses to give away.
     const nodes = await page.request.get('/api/admin/nodes')
     const placement = {
-        nodeId: (await nodes.json()).data[0].id,
+        nodeId: (await readJson(nodes)).data[0].id,
         storageId: null,
         network: null,
         networks: [],
@@ -454,7 +454,7 @@ test.describe('a created server', () => {
                 }
 
                 const response = await route.fetch()
-                const body = await response.json()
+                const body = await readJson(response)
 
                 return route.fulfill({
                     response,
@@ -523,7 +523,7 @@ test('a preset can be duplicated', async ({ page }) => {
         },
     })
     expect(response.ok(), await response.text()).toBe(true)
-    const { uuid } = (await response.json()).data
+    const { uuid } = (await readJson(response)).data
     await page.reload()
 
     await page.getByRole('button', { name: `Actions for ${name}` }).click()

@@ -81,7 +81,7 @@ it('stores normalized network restrictions when creating a token', function () {
         'name' => 'deploy-bot',
         'allowed_networks' => [' 198.51.100.10 ', '2001:db8::/48', '198.51.100.10'],
     ])->assertSuccessful()
-        ->assertJsonPath('data.allowedNetworks', ['198.51.100.10', '2001:db8::/48']);
+        ->assertJsonPath('data.allowed_networks', ['198.51.100.10', '2001:db8::/48']);
 
     expect(PersonalAccessToken::query()->latest('id')->firstOrFail()->allowed_networks)
         ->toBe(['198.51.100.10', '2001:db8::/48']);
@@ -115,7 +115,7 @@ it('applies edited restrictions immediately and can clear them', function () {
     $this->actingAs($admin)->withSession(confirmedSession())->putJson("/api/admin/tokens/{$token->id}", [
         'allowed_networks' => ['203.0.113.0/24'],
     ])->assertOk()
-        ->assertJsonPath('data.allowedNetworks', ['203.0.113.0/24']);
+        ->assertJsonPath('data.allowed_networks', ['203.0.113.0/24']);
 
     // The next request must resolve the bearer token, not the admin session used for the edit.
     Auth::guard('web')->logout();
@@ -126,7 +126,7 @@ it('applies edited restrictions immediately and can clear them', function () {
     $this->actingAs($admin)->withSession(confirmedSession())->putJson("/api/admin/tokens/{$token->id}", [
         'allowed_networks' => [],
     ])->assertOk()
-        ->assertJsonPath('data.allowedNetworks', []);
+        ->assertJsonPath('data.allowed_networks', []);
 
     Auth::guard('web')->logout();
     Auth::forgetGuards();

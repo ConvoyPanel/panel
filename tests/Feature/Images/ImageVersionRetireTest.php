@@ -44,7 +44,7 @@ it('retires and restores a version with only the flag', function () {
     $this->actingAs(admin())
         ->putJson($url, ['is_active' => false])
         ->assertOk()
-        ->assertJsonPath('data.isActive', false);
+        ->assertJsonPath('data.is_active', false);
 
     expect($version->fresh()->is_active)->toBeFalse()
         ->and($definition->latestVersion())->toBeNull();
@@ -52,7 +52,7 @@ it('retires and restores a version with only the flag', function () {
     $this->actingAs(admin())
         ->putJson($url, ['is_active' => true])
         ->assertOk()
-        ->assertJsonPath('data.isActive', true);
+        ->assertJsonPath('data.is_active', true);
 
     expect($definition->latestVersion()?->is($version))->toBeTrue();
 });

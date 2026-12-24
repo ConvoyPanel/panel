@@ -3,6 +3,7 @@
 use Illuminate\Contracts\Support\Arrayable;
 use Spatie\LaravelData\Casts\DateTimeInterfaceCast;
 use Spatie\LaravelData\Casts\EnumCast;
+use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 use Spatie\LaravelData\Normalizers\ArrayableNormalizer;
 use Spatie\LaravelData\Normalizers\ArrayNormalizer;
 use Spatie\LaravelData\Normalizers\JsonNormalizer;
@@ -148,10 +149,13 @@ return [
      * A data object can map the names of its properties when transforming (output) or when
      * creating (input). By default, the package will not map any names. You can set a
      * global strategy here, or override it on a specific data object.
+     *
+     * The API is snake_case and PHP is camelCase. What the panel stores for itself keeps the
+     * names it has in PHP: see App\Support\StoredData.
      */
     'name_mapping_strategy' => [
         'input' => null,
-        'output' => null,
+        'output' => SnakeCaseMapper::class,
     ],
 
     /*

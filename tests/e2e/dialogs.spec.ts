@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test'
 
-import { api } from './support/api'
+import { api, readJson } from './support/api'
 import {
     LIMITS_SERVER,
     PASSWORD,
@@ -180,7 +180,7 @@ test('a graph says its lowest and highest value', async ({ page }) => {
     const found = await api(page).get(
         `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
     )
-    const [{ uuid }] = (await found.json()).data
+    const [{ uuid }] = (await readJson(found)).data
     const now = Date.now()
     await page.route(
         url => url.pathname === `/api/client/servers/${uuid}/statistics`,

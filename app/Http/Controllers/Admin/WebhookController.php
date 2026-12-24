@@ -40,9 +40,9 @@ class WebhookController
                 SortsByExpression::text('url', 'webhooks.url'),
                 SortsByExpression::text('description', 'webhooks.description'),
                 // Enabled first.
-                SortsByExpression::named('isEnabled', 'not webhooks.is_enabled'),
+                SortsByExpression::named('is_enabled', 'not webhooks.is_enabled'),
                 SortsByExpression::named(
-                    'latestDelivery',
+                    'latest_delivery',
                     '(select max(created_at) from webhook_deliveries where webhook_deliveries.webhook_id = webhooks.id)',
                 ),
             ])
