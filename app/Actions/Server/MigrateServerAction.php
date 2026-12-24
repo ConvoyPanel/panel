@@ -39,6 +39,7 @@ use App\Services\Nodes\NodeQuorumService;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Node\ProxmoxAllocationClient;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
 use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\MigrationNetworkService;
@@ -237,7 +238,7 @@ class MigrateServerAction
                 return [$deployment, fn () => Bus::chain(Arr::flatten([
                     $this->onStartUnlessOver($deployment),
                     $this->jobsFor($deployment, $target, $destination, $reserved, $released),
-                    $this->onComplete($deployment),
+                    $this->onMoved($deployment),
                 ]))
                     ->catch($this->onClusterFail($deployment, $reserved))
                     ->dispatch()];
@@ -260,7 +261,7 @@ class MigrateServerAction
             return [$deployment, fn () => Bus::chain(Arr::flatten([
                 $this->onStartUnlessOver($deployment),
                 $this->anchorJobsFor($deployment, $transfer, $candidate->disposition, $interface, $reserved, $released, $storage, $wasRunning),
-                $this->onComplete($deployment),
+                $this->onMoved($deployment),
             ]))
                 ->catch($this->onAnchorFail(
                     $deployment,
@@ -599,6 +600,16 @@ class MigrateServerAction
             ->update(['status' => DeploymentStatus::RUNNING, 'started_at' => now()]);
     }
 
+    /** Reads the power state too: the last one is from before the move, when the server was shut down for it. */
+    private function onMoved(Deployment $deployment): callable
+    {
+        return function () use ($deployment) {
+            $deployment->complete();
+
+            rescue(fn () => app(ProxmoxServerClient::class)->setServer($deployment->server()->firstOrFail())->getState(), report: false);
+        };
+    }
+
     /** A move that was canceled leaves nothing to look into, so the server doesn't count as failed. */
     private function onFailOrCancel(Deployment $deployment): callable
     {
@@ -662,7 +673,7 @@ class MigrateServerAction
         int $storageId,
     ): callable {
         $fail = $this->onFailOrCancel($deployment);
-        $complete = $this->onComplete($deployment);
+        $complete = $this->onMoved($deployment);
 
         return function (Throwable $exception) use (
             $fail,

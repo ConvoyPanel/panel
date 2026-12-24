@@ -4,6 +4,7 @@ use App\Actions\Server\MigrateServerAction;
 use App\Enums\Network\AddressState;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\MigrationDisposition;
+use App\Enums\Server\PowerState;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Models\Address;
 use App\Models\AddressBlock;
@@ -15,6 +16,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
+use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ServerMigrationService;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
@@ -202,7 +204,9 @@ it('keeps the addresses on a bridge of another name and connects the server to i
     expect($this->server->fresh()->network_interface_id)->toBe($uplink->id)
         ->and($this->held->fresh()->server_id)->toBe($this->server->id)
         ->and($writes->contains(fn (Request $request) => str_contains($request['net0'] ?? '', 'bridge=vmbr7')))->toBeTrue()
-        ->and($writes->contains(fn (Request $request) => isset($request['ipconfig0'])))->toBeFalse();
+        ->and($writes->contains(fn (Request $request) => isset($request['ipconfig0'])))->toBeFalse()
+        // Lists show it running at once, not what it was during the move.
+        ->and(app(GuestStateCache::class)->stateFor($this->server->fresh()))->toBe(PowerState::RUNNING);
 });
 
 it('gives new addresses from the network that was picked, once that is confirmed', function () {
