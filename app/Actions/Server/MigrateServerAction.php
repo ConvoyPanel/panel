@@ -53,6 +53,7 @@ use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerMigrationService;
 use App\Services\Servers\UnfinishedMigrationService;
 use App\Services\Servers\VmidAllocator;
+use App\Support\FailureReason;
 use App\Support\Jobs\DeploymentPulse;
 use App\Traits\Actions\ManagesDeploymentLifecycle;
 use Illuminate\Database\ConnectionInterface;
@@ -340,18 +341,13 @@ class MigrateServerAction
                     return [$vmid, $storage];
                 }
             }
-        } catch (NoUniqueVmidException $exception) {
+        } catch (NoUniqueVmidException|NextVMIDRetrievalException $exception) {
             throw new MigrationRefusedException($exception->getMessage());
-        } catch (NextVMIDRetrievalException $exception) {
-            throw new MigrationRefusedException(__(":target didn't answer when asked for a free VMID: :reason", [
-                'target' => $target->display_name,
-                'reason' => $exception->getPrevious()?->getMessage() ?? $exception->getMessage(),
-            ]));
         } catch (RequestException|ConnectionException $exception) {
             throw new MigrationRefusedException(__("Couldn't read what is on \":storage\" on :target: :reason", [
                 'storage' => $storage->name,
                 'target' => $target->display_name,
-                'reason' => $exception->getMessage(),
+                'reason' => FailureReason::ofCall($exception),
             ]));
         }
 

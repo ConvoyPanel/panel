@@ -569,7 +569,8 @@ Paths such as `/servers/{server}` in this section are below `/api/application/v1
   The Relays page didn't count the nodes that use the default relay, which can't be deleted while they do. Moving a
   block's gateway left the new one free to hand out. A server that found no free address didn't say which pools were
   full. The dashboard counts addresses as IPAM does. Errors under `/api/anchor` were an HTML page, so `anchor enroll`
-  couldn't print them.
+  couldn't print them. For a node that doesn't answer, the Import page and a refused migration showed the raw
+  connection error.
 - **Smaller fixes for servers.** Unsuspending an account started a server that was being migrated, and the VM that a
   failed install or deletion had left. When no node has room for a new server, the error says what each one lacks.
   Deleting a server during its first install could leave a VM on the node. An administrator couldn't change the hostname

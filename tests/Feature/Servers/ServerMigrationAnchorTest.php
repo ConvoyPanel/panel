@@ -990,7 +990,7 @@ it('refuses before stopping the guest when the destination cannot answer for its
     expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
         ->and(anchorCallSequence())->not->toContain('export');
 })->with([
-    'VMIDs' => ['cluster/nextid', "pve2 didn't answer when asked for a free VMID"],
+    'VMIDs' => ['cluster/nextid', "Proxmox on pve2 didn't say which VMIDs are free. Check Proxmox on the node."],
     'storage' => ['storage/local-lvm/content', 'Couldn\'t read what is on "local-lvm" on pve2'],
 ]);
 

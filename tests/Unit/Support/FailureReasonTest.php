@@ -1,12 +1,29 @@
 <?php
 
 use App\Enums\Server\FailureCause;
+use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Support\FailureReason;
+use GuzzleHttp\Psr7\Response as Psr7Response;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 
 /*
  * What a failure message becomes before anyone sees it, from the messages the
  * alpha.4 QA saw on real nodes.
  */
+
+it('says that a node did not answer, and not how', function (Throwable $exception) {
+    expect(FailureReason::ofCall($exception))->toBe("Convoy couldn't reach the node.");
+})->with([
+    'no connection' => fn () => new ConnectionException('cURL error 7: Failed to connect to pve.example.com port 2115'),
+    'Proxmox does not answer Anchor' => fn () => new RequestException(new Response(new Psr7Response(595))),
+]);
+
+it('keeps what a node answered', function () {
+    expect(FailureReason::ofCall(new AnchorRequestException('Anchor on pve2 refused the request: no space left')))
+        ->toBe('Anchor on pve2 refused the request: no space left');
+});
 
 describe('cleaning', function () {
     it('unwraps a Proxmox error to its message', function () {
