@@ -19,6 +19,7 @@ use App\Services\Admin\BackgroundJobs;
 use App\Services\Admin\OverviewService;
 use App\Services\Admin\PanelHealthService;
 use App\Services\Nodes\NodeResourceSnapshotCache;
+use App\Settings\MailSettings;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
@@ -399,4 +400,34 @@ describe('background jobs', function () {
         $event->run(app());
         Queue::assertPushedOn(null, RecordWorkerRunJob::class);
     });
+});
+
+it('checks the setup steps off one by one until none is left', function () {
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]));
+    $setup = fn () => $this->getJson('/api/admin/overview')->assertOk()->json('data.setup');
+
+    expect(array_filter($setup()))->toBe([]);
+
+    $node = Node::factory()->create();
+    AddressBlock::factory()->create();
+    expect(array_keys(array_filter($setup())))->toBe(['hasNode', 'hasAddresses']);
+
+    $this->postJson('/api/admin/settings/mail/skip')->assertNoContent();
+    expect(array_keys(array_filter($setup())))->toBe(['hasNode', 'hasAddresses', 'isMailSkipped']);
+
+    // Created or imported, a server shows that the steps before it are done.
+    $server = Server::factory()->for($node)->create();
+    expect($setup())->toBeNull();
+
+    $settings = app(MailSettings::class);
+    $settings->is_skipped = false;
+    $settings->save();
+    expect(array_keys(array_filter($setup(), fn (bool $done) => ! $done)))->toBe(['hasMail', 'isMailSkipped']);
+
+    $settings->host = 'smtp.example.com';
+    $settings->save();
+    expect($setup())->toBeNull();
+
+    $server->delete();
+    expect($setup())->not->toBeNull();
 });

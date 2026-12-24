@@ -77,6 +77,17 @@ class MailSettingsController
         return $this->present($settings, $configurator);
     }
 
+    /** Takes "Set up mail" off the dashboard's setup steps. */
+    public function skip(MailSettings $settings)
+    {
+        $settings->is_skipped = true;
+        $settings->save();
+
+        Audit::record(AuditEvent::ADMIN_SETTINGS_MAIL_UPDATED, properties: ['skipped' => true]);
+
+        return response()->noContent();
+    }
+
     /**
      * Send a test message using the submitted (not necessarily saved) settings.
      */

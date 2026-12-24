@@ -59,6 +59,9 @@ class MailSettings extends Settings
 
     public string $from_name = '';
 
+    // The admin goes without mail, so the setup steps on the dashboard don't ask for it.
+    public bool $is_skipped = false;
+
     /**
      * The host is the load-bearing field — without one there is nothing to connect to, so a
      * partially filled form is treated as unset rather than as a broken configuration.

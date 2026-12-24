@@ -756,6 +756,10 @@ Route::prefix('/settings')->group(function () {
         '/mail/test',
         [Admin\Settings\MailSettingsController::class, 'test'],
     );
+    Route::post(
+        '/mail/skip',
+        [Admin\Settings\MailSettingsController::class, 'skip'],
+    );
 
     Route::get(
         '/oauth',

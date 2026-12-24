@@ -40,5 +40,7 @@ class OverviewData extends Data
         public ?PanelHealthData $panel = null,
         /** Set while the scheduler or the queue worker isn't running. */
         public ?BackgroundJobsData $backgroundJobs = null,
+        /** The first steps on a new panel, until they're all done. */
+        public ?SetupData $setup = null,
     ) {}
 }

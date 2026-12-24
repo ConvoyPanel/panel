@@ -182,6 +182,8 @@ const mailUpdateRoute =
     MailSettingsController.update['/api/admin/settings/mail']
 const mailTestRoute =
     MailSettingsController.test['/api/admin/settings/mail/test']
+const mailSkipRoute =
+    MailSettingsController.skip['/api/admin/settings/mail/skip']
 
 /**
  * Blank host means "not set here", handing delivery back to MAIL_* in the
@@ -277,6 +279,11 @@ export const updateMailSettings = async ({
             body: mailBody(payload, includePassword),
         })
     ).data
+
+/** Goes without mail, so the dashboard's setup steps stop asking for it. */
+export const skipMail = async (): Promise<void> => {
+    await apiFetch(mailSkipRoute())
+}
 
 /**
  * Sends through the submitted form rather than what is stored, so credentials can

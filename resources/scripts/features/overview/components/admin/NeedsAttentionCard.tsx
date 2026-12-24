@@ -18,7 +18,6 @@ import {
     IconClockPause,
     IconDatabase,
     IconDatabaseOff,
-    IconDisc,
     IconKey,
     IconLockOpen,
     IconNetwork,
@@ -26,7 +25,6 @@ import {
     IconRouteOff,
     IconServer2,
     IconShieldOff,
-    IconUserPlus,
     IconWebhook,
 } from '@tabler/icons-react'
 import type { LinkProps } from '@tanstack/react-router'
@@ -699,83 +697,13 @@ const updateItem = (
     }
 }
 
-/** What a fresh install (no servers yet) still has to set up. */
-const deriveSetup = (
-    data: OverviewData,
-    updates: AttentionItem[]
-): AttentionItem[] => {
-    const { nodes } = data.summary
-
-    return [
-        ...outageItems(data),
-        ...(data.panel ? panelItems(data.panel) : []),
-        {
-            id: 'setup-node',
-            tone: 'info',
-            icon: IconServer2,
-            title: nodes > 0 ? t`Add another node` : t`Add a node`,
-            detail: plural(nodes, {
-                one: '# node enrolled.',
-                other: '# nodes enrolled.',
-            }),
-            action: {
-                label: t`Add node`,
-                permission: 'nodes.manage',
-                link: { to: '/admin/nodes/create' },
-            },
-        },
-        ...(data.addresses.pools === 0
-            ? [
-                  {
-                      id: 'setup-ip',
-                      tone: 'info',
-                      icon: IconNetwork,
-                      title: t`Create an IP pool`,
-                      action: {
-                          label: t`View`,
-                          permission: 'address-block-groups.read',
-                          link: { to: '/admin/ipam' },
-                      },
-                  } satisfies AttentionItem,
-              ]
-            : []),
-        ...(data.isos.total === 0
-            ? [
-                  {
-                      id: 'setup-iso',
-                      tone: 'info',
-                      icon: IconDisc,
-                      title: t`Upload an ISO`,
-                      action: {
-                          label: t`View`,
-                          permission: 'isos.read',
-                          link: { to: '/admin/isos' },
-                      },
-                  } satisfies AttentionItem,
-              ]
-            : []),
-        {
-            id: 'setup-team',
-            tone: 'info',
-            icon: IconUserPlus,
-            title: t`Invite your team`,
-            action: {
-                label: t`View`,
-                permission: 'users.read',
-                link: { to: '/admin/users' },
-            },
-        },
-        ...updates.filter(item => item.id === 'update-panel'),
-    ]
-}
-
 interface Props {
     data: OverviewData
-    /** A fresh install gets its setup steps instead of alerts. */
-    isFresh: boolean
+    /** While the setup steps are shown, "All clear" has nothing to say. */
+    hideWhenClear?: boolean
 }
 
-const NeedsAttentionCard = ({ data, isFresh }: Props) => {
+const NeedsAttentionCard = ({ data, hideWhenClear }: Props) => {
     const notices = useUpdateNotices()
     const { mutate: dismiss } = useDismissUpdateNotice()
     const [showAll, setShowAll] = useState(false)
@@ -804,23 +732,24 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
         })
     }
 
-    const current = isFresh
-        ? deriveSetup(data, updates)
-        : deriveAttention(data, updates)
+    const current = deriveAttention(data, updates)
     const items = useRowTransition(
         current,
         current.map(item => item.id),
         list
     )
-    const title = isFresh ? t`Finish setup` : t`Needs attention`
     const visible = items.slice(0, MAX_VISIBLE)
     const shown = num(MAX_VISIBLE)
     const total = num(items.length)
 
+    if (hideWhenClear && items.length === 0) return null
+
     return (
         <Card ref={list} tabIndex={-1} className={'outline-none'}>
             <CardHeader>
-                <CardTitle>{title}</CardTitle>
+                <CardTitle>
+                    <Trans>Needs attention</Trans>
+                </CardTitle>
                 {items.length > 0 && (
                     <CardAction>{num(items.length)}</CardAction>
                 )}
@@ -866,7 +795,9 @@ const NeedsAttentionCard = ({ data, isFresh }: Props) => {
                     className={'flex w-full flex-col sm:max-w-md'}
                 >
                     <SheetHeader>
-                        <SheetTitle>{title}</SheetTitle>
+                        <SheetTitle>
+                            <Trans>Needs attention</Trans>
+                        </SheetTitle>
                     </SheetHeader>
                     <div
                         className={
