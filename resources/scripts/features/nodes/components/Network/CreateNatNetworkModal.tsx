@@ -1,4 +1,7 @@
-import { PortForwardingFields } from '@/features/nodes/components/Network/NetworkInterfaceFields.tsx'
+import {
+    PortForwardingFields,
+    ServersReachEachOtherField,
+} from '@/features/nodes/components/Network/NetworkInterfaceFields.tsx'
 import {
     createNatNetwork,
     forwardingValues,
@@ -38,6 +41,7 @@ const emptyValues = {
     name: '',
     cidr: '',
     description: '',
+    serversReachEachOther: false,
     ...forwardingValues(),
 }
 
@@ -88,7 +92,9 @@ const CreateNatNetworkModal = () => {
             changeOpen(false)
             toast.add({ title: t`NAT network created`, type: 'success' })
         } catch (e) {
-            setFormError(form, e, t`Couldn’t create the NAT network.`)
+            setFormError(form, e, t`Couldn’t create the NAT network.`, {
+                is_isolated: 'serversReachEachOther',
+            })
         }
     }
 
@@ -145,6 +151,7 @@ const CreateNatNetworkModal = () => {
                                     name={'description'}
                                     label={t`Description`}
                                 />
+                                <ServersReachEachOtherField />
                                 <PortForwardingFields />
                                 {warnings?.rerunsCommands && (
                                     <p

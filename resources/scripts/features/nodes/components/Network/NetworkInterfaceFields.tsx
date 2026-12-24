@@ -69,6 +69,30 @@ export const PortForwardingFields = () => {
 }
 
 /**
+ * Whether a NAT network's servers reach each other. `existing` is for a
+ * network that has servers, which keep what they started with.
+ */
+export const ServersReachEachOtherField = ({
+    existing = false,
+}: {
+    existing?: boolean
+}) => {
+    const { t } = useLingui()
+
+    return (
+        <CheckboxForm
+            name={'serversReachEachOther'}
+            label={t`Servers can reach each other`}
+            description={
+                existing
+                    ? t`Over their private addresses on this network, whoever owns them. A change takes effect on a server when it’s next restarted in Convoy.`
+                    : t`Over their private addresses on this network, whoever owns them.`
+            }
+        />
+    )
+}
+
+/**
  * The fields adding and editing a network interface share. The default tag
  * only means something on a VLAN-aware bridge, so it appears once the bridge
  * is one.
@@ -80,12 +104,15 @@ const NetworkInterfaceFields = ({
     fromNode = false,
     allowedVlanTags = null,
     placement = false,
+    managedNat = false,
 }: {
     fromNode?: boolean
     /** The tags Proxmox lets through the bridge, when it lists it. */
     allowedVlanTags?: string | null
     /** Offer keeping the bridge out of automatic placement. Edit only. */
     placement?: boolean
+    /** A NAT network made in Convoy. */
+    managedNat?: boolean
 }) => {
     const { t } = useLingui()
     const { watch } = useFormContext()
@@ -132,6 +159,7 @@ const NetworkInterfaceFields = ({
                     description={t`Off, the panel doesn’t pick this bridge for a new server. It can still be chosen by hand.`}
                 />
             )}
+            {managedNat && <ServersReachEachOtherField existing />}
             <PortForwardingFields />
         </FieldGroup>
     )
