@@ -893,6 +893,37 @@ it('keeps the guest VMID when the destination has it free', function () {
         ->and(ServerMigrationTransfer::firstOrFail()->destination_vmid)->toBe(150);
 });
 
+it('gives the copy another VMID when a storage both nodes use has disks of that number', function () {
+    fakeAnchorMigration([
+        'https://anchor-pve2.example.com/api/v1/pve/*/cluster/nextid*' => Http::response(['data' => 150], 200),
+        'https://anchor-pve2.example.com/api/v1/pve/*/storage/local-lvm/content*' => fn (Request $request) => Http::response([
+            // The server's own disk, seen through the other node.
+            'data' => (int) $request['vmid'] === 150 ? [['volid' => 'local-lvm:150/vm-150-disk-0.qcow2', 'vmid' => 150]] : [],
+        ], 200),
+    ]);
+
+    $this->action->execute($this->server, $this->target, false);
+
+    expect($this->server->fresh()->vmid)->toBe(151);
+});
+
+it('refuses before stopping the guest when the destination cannot answer for its VMIDs or storage', function (string $url, string $reason) {
+    fakeAnchorMigration([
+        "https://anchor-pve2.example.com/api/v1/pve/*/{$url}*" => Http::response(['message' => 'cluster not ready - no quorum?'], 500),
+    ] + [
+        'https://anchor-pve2.example.com/api/v1/pve/*/cluster/nextid*' => Http::response(['data' => 150], 200),
+    ]);
+
+    expect(fn () => $this->action->execute($this->server, $this->target, false))
+        ->toThrow(MigrationRefusedException::class, $reason);
+
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
+        ->and(anchorCallSequence())->not->toContain('export');
+})->with([
+    'VMIDs' => ['cluster/nextid', "pve2 didn't answer when asked for a free VMID"],
+    'storage' => ['storage/local-lvm/content', 'Couldn\'t read what is on "local-lvm" on pve2'],
+]);
+
 it('keeps polling through a phase it has never seen', function () {
     // `dumping` is the agent's long phase and was added after this panel's
     // enum. An unknown status has to read as "still working": treating it as a

@@ -118,6 +118,28 @@ class ProxmoxStorageClient extends ProxmoxClient
             ->all();
     }
 
+    /**
+     * Whether STORAGE holds a disk that belongs to VMID, whatever node the guest is on: nodes
+     * outside one cluster can share a storage and number their guests alike.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function hasDisksOf(string $storage, int $vmid): bool
+    {
+        $response = $this->getHttpClientWithParams([
+            'storage' => $storage,
+        ])
+            ->get('/api2/json/nodes/{node}/storage/{storage}/content', [
+                'content' => StorageContentType::KVM->toProxmoxString(),
+                'vmid' => $vmid,
+            ])
+            ->json();
+
+        return collect(Arr::wrap($this->getData($response)))
+            ->contains(fn ($volume) => is_array($volume) && (int) ($volume['vmid'] ?? 0) === $vmid);
+    }
+
     public function deleteFile(StorageContentType $contentType, string $storage, string $fileName)
     {
         $response = $this->getHttpClientWithParams([

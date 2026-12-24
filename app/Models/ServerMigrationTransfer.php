@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\ServerFlagReason;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -76,6 +78,18 @@ class ServerMigrationTransfer extends Model
             'source_destroyed_at' => 'datetime',
             'rolled_back_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Transfers whose server isn't on the destination yet and may still get
+     * there, so the destination VMID is spoken for.
+     *
+     * @param  Builder<ServerMigrationTransfer>  $query
+     */
+    public function scopeUnfinished(Builder $query): void
+    {
+        $query->whereNull('rolled_back_at')->whereHas('deployment', fn (Builder $deployment) => $deployment
+            ->whereIn('status', [DeploymentStatus::PENDING, DeploymentStatus::RUNNING]));
     }
 
     /** How many dumps this transfer is allowed before it gives up. */

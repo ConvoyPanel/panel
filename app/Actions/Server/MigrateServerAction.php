@@ -11,6 +11,7 @@ use App\Enums\Server\MigrationTransport;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\NextVMIDRetrievalException;
+use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\NoUniqueVmidException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\CommitServerMigrationJob;
@@ -33,11 +34,14 @@ use App\Models\ServerMigrationTransfer;
 use App\Models\Storage;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Node\ProxmoxAllocationClient;
+use App\Services\Proxmox\Node\ProxmoxStorageClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerMigrationService;
+use App\Services\Servers\VmidAllocator;
 use App\Traits\Actions\ManagesDeploymentLifecycle;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
 use Throwable;
@@ -72,12 +76,17 @@ class MigrateServerAction
 {
     use ManagesDeploymentLifecycle;
 
+    /** How many VMIDs to try for one the destination storage has no disks of. */
+    private const MAX_VMID_ATTEMPTS = 25;
+
     public function __construct(
         private ServerMigrationService $migration,
         private ConnectionInterface $connection,
         private ProxmoxAllocationClient $allocation,
         private ServerCreationService $creation,
         private ProvisioningService $provisioning,
+        private ProxmoxStorageClient $storages,
+        private VmidAllocator $vmids,
     ) {}
 
     /**
@@ -158,6 +167,10 @@ class MigrateServerAction
             $anchor,
             $placement,
         ) {
+            if ($placement !== null) {
+                $this->claimVmid($target, $placement[0]);
+            }
+
             $deployment = $server->deployments()->create([
                 'type' => DeploymentType::MIGRATE,
                 'status' => DeploymentStatus::PENDING,
@@ -232,6 +245,10 @@ class MigrateServerAction
      * and the source still holds the guest's own until the copy is verified,
      * so the copy gets the next free VMID in the cluster's scope.
      *
+     * Two nodes can also share a storage, where a disk is named for its
+     * guest's VMID whichever node that guest is on. A VMID with disks there is
+     * skipped: the restore would stop on the first name it finds taken.
+     *
      * @return array{int, Storage}
      *
      * @throws MigrationRefusedException
@@ -247,14 +264,56 @@ class MigrateServerAction
         try {
             $keepsVmid = ! $this->migration->sharesCluster($server->node, $target)
                 && Server::isUniqueVmId($target, $server->vmid)
-                && $this->allocation->setNode($target)->isVMIDAvailable($server->vmid);
+                && $this->allocation->setNode($target)->isVMIDAvailable($server->vmid)
+                && ! $this->storages->setNode($target)->hasDisksOf($storage->name, $server->vmid);
 
-            $vmid = $keepsVmid ? $server->vmid : $this->creation->generateUniqueVmId($target);
-        } catch (NextVMIDRetrievalException|NoUniqueVmidException $exception) {
-            throw new MigrationRefusedException(__(':target could not give this guest a VMID to land on.', ['target' => $target->name]));
+            if ($keepsVmid) {
+                return [$server->vmid, $storage];
+            }
+
+            for ($attempt = 0; $attempt < self::MAX_VMID_ATTEMPTS; $attempt++) {
+                $vmid = $this->creation->generateUniqueVmId($target);
+
+                if (! $this->storages->setNode($target)->hasDisksOf($storage->name, $vmid)) {
+                    return [$vmid, $storage];
+                }
+            }
+        } catch (NoUniqueVmidException $exception) {
+            throw new MigrationRefusedException($exception->getMessage());
+        } catch (NextVMIDRetrievalException $exception) {
+            throw new MigrationRefusedException(__(":target didn't answer when asked for a free VMID: :reason", [
+                'target' => $target->name,
+                'reason' => $exception->getPrevious()?->getMessage() ?? $exception->getMessage(),
+            ]));
+        } catch (RequestException|ConnectionException $exception) {
+            throw new MigrationRefusedException(__("Couldn't read what is on \":storage\" on :target: :reason", [
+                'storage' => $storage->name,
+                'target' => $target->name,
+                'reason' => $exception->getMessage(),
+            ]));
         }
 
-        return [$vmid, $storage];
+        throw new MigrationRefusedException(__(
+            '":storage" on :target already has disks for every VMID Convoy tried. Set a VMID range that no other node on that storage uses in the node\'s settings.',
+            ['storage' => $storage->name, 'target' => $target->name],
+        ));
+    }
+
+    /**
+     * Takes the destination VMID out of the numbers handed to new servers, for
+     * as long as the transaction this runs in and then through the transfer's
+     * own row. The allocator's counter alone doesn't cover a VMID the guest
+     * keeps, and a server created meanwhile was given the same one.
+     *
+     * @throws MigrationRefusedException
+     */
+    private function claimVmid(Node $target, int $vmid): void
+    {
+        try {
+            $this->vmids->claim($target, $vmid);
+        } catch (NoUniqueVmidException) {
+            throw new MigrationRefusedException(__('Another server was just given VMID :vmid on :target. Try again.', ['vmid' => $vmid, 'target' => $target->name]));
+        }
     }
 
     /**
