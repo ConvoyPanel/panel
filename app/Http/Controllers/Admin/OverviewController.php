@@ -6,8 +6,8 @@ use App\Data\Admin\Overview\OverviewData;
 use App\Services\Admin\BackgroundJobs;
 use App\Services\Admin\OverviewService;
 use App\Services\Admin\PanelHealthService;
-use App\Services\Nodes\MissedStartService;
 use App\Services\Admin\SetupProgress;
+use App\Services\Nodes\MissedStartService;
 use Illuminate\Http\Request;
 
 class OverviewController
