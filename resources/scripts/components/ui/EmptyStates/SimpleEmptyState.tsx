@@ -13,6 +13,7 @@ import {
     EmptyTitle,
 } from '@/components/ui/Empty'
 import { EmptyArt, type IsoSceneName } from '@/components/ui/Illustrations'
+import { Heading } from '@/components/ui/Typography'
 
 interface Props extends ComponentProps<'div'> {
     /**
@@ -54,8 +55,8 @@ interface Props extends ComponentProps<'div'> {
     /**
      * The whole page is this empty state (Empty board): it fills the content
      * area and centers in it. Leave the `Heading` and the toolbar out when
-     * you pass it: the page's name is an `h1` only a screen reader meets, and
-     * the message comes under it.
+     * you pass it: the page's name comes with it, as an `h1` that shows on a
+     * phone, where there are no breadcrumbs, and is for screen readers above.
      */
     page?: boolean
     /**
@@ -66,10 +67,22 @@ interface Props extends ComponentProps<'div'> {
     headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
 }
 
+/**
+ * Where a page's heading is, on a phone. The breadcrumbs name the page above
+ * that, so there it's for screen readers.
+ */
 const PageName = () => {
     const [name] = usePageNames()
 
-    return name ? <h1 className={'sr-only'}>{name}</h1> : null
+    return name ? (
+        <Heading
+            className={
+                'max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:text-left md:sr-only'
+            }
+        >
+            {name}
+        </Heading>
+    ) : null
 }
 
 /**
@@ -93,11 +106,12 @@ const SimpleEmptyState = ({
             // bottom margin and the column's 24px and 32px padding. The space
             // under the content lifts it above the middle, to where the Empty
             // board puts it.
-            page && 'min-h-[calc(100svh-7.25rem)] py-0 pb-[90px]',
+            page && 'relative min-h-[calc(100svh-7.25rem)] py-0 pb-[90px]',
             className
         )}
         {...props}
     >
+        {page && <PageName />}
         {illustration !== 'none' ? (
             <EmptyMedia>
                 <EmptyArt name={illustration} />
@@ -110,7 +124,6 @@ const SimpleEmptyState = ({
             )
         )}
         <EmptyHeader>
-            {page && <PageName />}
             <EmptyTitle as={headingLevel ? `h${headingLevel}` : 'div'}>
                 {title}
             </EmptyTitle>

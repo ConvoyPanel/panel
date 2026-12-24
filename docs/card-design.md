@@ -257,8 +257,8 @@ ink.
 </Card>
 ```
 
-No page title above an empty page; the empty state's heading is the message, and the
-page's own name is an `h1` that only a screen reader meets. The art is
+No page title above an empty page; the empty state's heading is the message. The page's
+own name is an `h1` for screen readers, which shows on a phone, where there are no breadcrumbs. The art is
 only for empty states, never beside live data. `CollectionErrorState` is the same shape
 with the `alert` scene and a Retry button.
 
