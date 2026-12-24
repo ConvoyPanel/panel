@@ -359,11 +359,9 @@ test.describe('as an admin', () => {
         }
 
         await expect(notice).toContainText(
-            /VM 162 on .*us-west.* \(running\) has this server's UUID\. Check that it's the current one/
+            /VM 161 is no longer on .*us-east.*\. VM 162 on .*us-west.* \(running\) has this server's UUID\. Check that it's the current one/
         )
-        await expect(notice).toContainText(
-            'Deleting this server deletes its backups too.'
-        )
+        await expect(notice).not.toContainText('Restore a backup, or')
         await expect(importLink).toHaveAttribute('href', /guest=2(:|%3A)162/)
         await expectOtherWays()
 
@@ -386,6 +384,19 @@ test.describe('as an admin', () => {
         await expectOtherWays()
         await expect(importLink).toHaveCount(0)
         await expect(notice).not.toContainText('UUID')
+
+        // What happens to its backups is for the dialog to say.
+        await notice.getByRole('button', { name: 'Delete server' }).click()
+        const dialog = page.getByRole('dialog')
+        await expect(dialog).toContainText(
+            'Otherwise its backups are deleted too.'
+        )
+        await dialog
+            .getByRole('checkbox', { name: 'Keep the VM on Proxmox' })
+            .click()
+        await expect(dialog).toContainText(
+            'Its backups stay on their storage, but Convoy no longer lists them.'
+        )
         await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
 

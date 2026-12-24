@@ -143,3 +143,23 @@ export const nameGuestLocations = (
             return t`VM ${vmid} on ${node}`
         })
     )
+
+/** That a server's VM is gone, and which other ones have its UUID. */
+export const describeMissingGuest = (
+    server: Pick<Server, 'flagProperties' | 'guestLocations'>
+): string => {
+    const locations = server.guestLocations
+
+    if (locations.length === 0) {
+        return describeServerFlag('guest_missing', server.flagProperties)
+    }
+
+    const vmid = text(server.flagProperties, 'vmid')
+    const node = text(server.flagProperties, 'node')
+    const vms = nameGuestLocations(locations)
+
+    return plural(locations.length, {
+        one: `VM ${vmid} is no longer on ${node}. ${vms} has this server's UUID. Check that it's the current one before you import it.`,
+        other: `VM ${vmid} is no longer on ${node}. ${vms} have this server's UUID. Check which one is current before you import it.`,
+    })
+}

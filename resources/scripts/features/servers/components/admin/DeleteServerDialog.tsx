@@ -4,7 +4,12 @@ import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { CardContent, CardDetail } from '@/components/ui/Card'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { Field, FieldContent, FieldLabel } from '@/components/ui/Field'
+import {
+    Field,
+    FieldContent,
+    FieldDescription,
+    FieldLabel,
+} from '@/components/ui/Field'
 import { Input } from '@/components/ui/Input'
 import { technicalInput } from '@/components/ui/Input/technical.ts'
 import { Label } from '@/components/ui/Label'
@@ -137,6 +142,11 @@ const DeleteServerDialog = ({
                                     >
                                         <Trans>Keep the VM on Proxmox</Trans>
                                     </FieldLabel>
+                                    <FieldDescription>
+                                        {noPurge
+                                            ? t`Its backups stay on their storage, but Convoy no longer lists them.`
+                                            : t`Otherwise its backups are deleted too.`}
+                                    </FieldDescription>
                                 </FieldContent>
                             </Field>
                         )}

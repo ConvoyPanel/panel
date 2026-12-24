@@ -1,12 +1,8 @@
 import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
-import {
-    describeServerFlag,
-    nameGuestLocations,
-} from '@/features/servers/flag-copy.ts'
+import { describeMissingGuest } from '@/features/servers/flag-copy.ts'
 import ImportGuestLink from '@/features/servers/import/components/ImportGuestLink.tsx'
 import type { Server } from '@/types/server.ts'
-import { plural } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { Link, useNavigate } from '@tanstack/react-router'
 
@@ -34,36 +30,13 @@ const GuestMissingNotice = ({ server }: { server: Server }) => {
         onDeleted: () => void navigate({ to: '/admin/servers' }),
     })
     const guests = server.guestLocations
-    const vms = nameGuestLocations(guests)
 
     return (
         <Alert variant={'destructive'}>
             <AlertTitle>
                 <Trans>This server's VM is gone</Trans>
             </AlertTitle>
-            <AlertDescription>
-                <p>
-                    {describeServerFlag('guest_missing', server.flagProperties)}
-                </p>
-                {guests.length > 0 && (
-                    <>
-                        <p>
-                            {plural(guests.length, {
-                                one: `${vms} has this server's UUID. Check that it's the current one before you import it.`,
-                                other: `${vms} have this server's UUID. Check which one is current before you import it.`,
-                            })}
-                        </p>
-                        <p>
-                            <Trans>
-                                Deleting this server deletes its backups too.
-                                With "Keep the VM on Proxmox" ticked, they stay
-                                on their storage, but Convoy no longer lists
-                                them.
-                            </Trans>
-                        </p>
-                    </>
-                )}
-            </AlertDescription>
+            <AlertDescription>{describeMissingGuest(server)}</AlertDescription>
             <AlertAction>
                 {guests.length > 0 && canManage && (
                     <ImportGuestLink guests={guests} />
