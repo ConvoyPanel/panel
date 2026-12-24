@@ -56,6 +56,36 @@ function addressIndexUrl(AddressBlock $block): string
         ."/address-blocks/{$block->id}/addresses";
 }
 
+it('answers a change with the counts, and leaves them out where nothing is counted', function () {
+    $this->actingAs($this->admin);
+    $url = blockIndexUrl($this->group)."/{$this->block->id}";
+
+    $this->putJson($url, [
+        'base_ip' => '192.0.2.0', 'gateway' => '192.0.2.1', 'version' => 'ipv4', 'prefix_length_from' => 24, 'prefix_length_to' => 32,
+        'name' => 'Public',
+    ])->assertOk()->assertJsonPath('data.capacity.assigned_count', 4);
+    $this->putJson("/api/admin/address-block-groups/{$this->group->id}", ['name' => 'Public'])
+        ->assertOk()
+        ->assertJsonPath('data.address_blocks_count', 1)
+        ->assertJsonPath('data.capacity.assigned_count', 4);
+
+    // The block inside an address.
+    $this->getJson('/api/admin/address-block-groups/addresses?filter[ip]=192.0.2.10')
+        ->assertOk()
+        ->assertJsonPath('data.0.address_block.id', $this->block->id)
+        ->assertJsonMissingPath('data.0.address_block.capacity');
+});
+
+it('counts a node’s servers for the node, and not inside its server', function () {
+    $server = Server::query()->sole();
+
+    $this->actingAs($this->admin)->getJson("/api/admin/nodes/{$server->node_id}")->assertJsonPath('data.servers_count', 1);
+    $this->getJson("/api/admin/servers/{$server->uuid}")
+        ->assertOk()
+        ->assertJsonPath('data.node.id', $server->node_id)
+        ->assertJsonMissingPath('data.node.servers_count');
+});
+
 it('reports a block’s capacity split by state', function () {
     $response = $this->actingAs($this->admin)
         ->getJson(blockIndexUrl($this->group))

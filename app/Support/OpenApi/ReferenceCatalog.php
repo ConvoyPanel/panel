@@ -109,7 +109,7 @@ final class ReferenceCatalog
         'POST /users/{user}/generate-sso-token' => ['Create a sign-in link', 'A link that signs the user in once, within a minute by default. Send their browser to it. `redirect` is the page it opens, such as `/servers/<uuid>`.'],
         'POST /users/{user}/invite' => ['Send a user a new invite'],
         'DELETE /users/{user}/invite' => ['Withdraw a user\'s invite'],
-        'POST /users/{user}/suspend' => ['Suspend a user and their servers', '`failed_servers` lists the servers whose node couldn\'t be told. Those are still running.'],
+        'POST /users/{user}/suspend' => ['Suspend a user and their servers', '`reason` is shown to the owner on each server. `failed_servers` lists the servers whose node couldn\'t be told. Those are still running.'],
         'POST /users/{user}/unsuspend' => ['Unsuspend a user and their servers', '`failed_servers` lists the servers whose node couldn\'t be told. Those are still stopped.'],
         'DELETE /users/{user}/sessions' => ['Sign a user out everywhere'],
         'DELETE /users/{user}/sessions/{session_record}' => ['Sign a user out of one browser'],
@@ -242,7 +242,7 @@ final class ReferenceCatalog
         'ServerData.is_owner' => 'Whether the account that asked owns the server.',
         'ServerData.permissions' => 'What the account that asked can do on the server.',
         'ServerData.image' => 'The image it was last installed from. Null when Convoy doesn\'t know, as for an imported server.',
-        'BackupEloquentData.size' => 'Bytes. On a Proxmox Backup Server, the full size of the server\'s disks.',
+        'BackupEloquentData.size' => 'Bytes the archive takes. On a Proxmox Backup Server, the full size of the server\'s disks.',
         'BackupEloquentData.added_size' => 'Bytes the backup added to a Proxmox Backup Server, which count toward the limit instead of `size`. Null when Convoy doesn\'t know.',
         'BackupEloquentData.is_left_behind' => 'The backup stayed on another node when the server moved. It can\'t be restored from there, only deleted.',
         'BackupEloquentData.left_on_node' => 'The node of a backup that was left behind. Null for any other backup, and in the client API.',
@@ -365,6 +365,14 @@ final class ReferenceCatalog
         'StoreFirewallRuleRequest.digest' => 'The `digest` you last read. The change is refused when the rules changed since.',
         'StoreISORequest.path' => 'The `path` that `POST /isos/uploads` answered with.',
         'RegistryTemplateData.built_at' => 'When this build was made.',
+    ];
+
+    /** Fields that are an object with keys of the caller's own, where a rule only says `array`. */
+    public const MAPS = [
+        'ImageDefinitionRequest.hardware',
+        'ImageVersionRequest.disks.options',
+        'ReinstallServerRequest.provisioner_fields',
+        'StoreServerRequest.provisioner_fields',
     ];
 
     /**

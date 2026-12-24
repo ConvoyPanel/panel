@@ -183,6 +183,51 @@ it('describes what the client API answers', function () {
     ]);
 });
 
+it('describes what is read from the node', function (string $api, string $prefix) {
+    fakeProxmox([
+        '*/config' => Http::response(serverConfigFixture(['vmid' => $this->server->vmid])),
+        '*/status/current' => Http::response(['data' => serverStateFixture()]),
+        '*/agent/get-fsinfo' => Http::response(['data' => ['result' => [
+            ['name' => 'sda1', 'mountpoint' => '/', 'type' => 'ext4', 'used-bytes' => 1024, 'total-bytes' => 4096, 'disk' => []],
+        ]]]),
+        '*/firewall/options' => Http::response(['data' => ['enable' => 1, 'policy_in' => 'ACCEPT', 'policy_out' => 'ACCEPT']]),
+        '*/firewall/rules' => Http::response(['data' => [
+            ['pos' => 0, 'type' => 'in', 'action' => 'ACCEPT', 'enable' => 1, 'proto' => 'tcp', 'dport' => '22', 'digest' => 'abc'],
+        ]]),
+        '*/firewall/refs' => Http::response(['data' => [['type' => 'ipset', 'name' => 'office', 'ref' => '+office', 'comment' => 'Office']]]),
+        '*/cluster/firewall/macros' => Http::response(['data' => [['macro' => 'SSH', 'descr' => 'Secure Shell traffic']]]),
+        '*/firewall/log*' => Http::response(['data' => [['n' => 1, 't' => '100 6 tap100i0-IN 24/Dec/2026:12:00:00 +0000 DROP: IN=fwbr100i0']]]),
+        '*/rrddata*' => Http::response(['data' => [['time' => 1766577600, 'cpu' => 0.1, 'maxcpu' => 2, 'mem' => 1024, 'maxmem' => 2048, 'netin' => 1.5, 'netout' => 2, 'diskread' => 0, 'diskwrite' => 0]]]),
+    ]);
+    $server = "/servers/{$this->server->uuid}";
+    $token = $api === 'default' ? $this->token : app(CreateAccountTokenService::class)->handle($this->owner, 'mine');
+    $paths = collect([
+        'state', 'resources', 'statistics', 'deployment', 'firewall/options', 'firewall/rules', 'firewall/refs', 'firewall/macros', 'firewall/log',
+        'settings/reinstall', 'settings/network', 'settings/auth', 'settings/hardware/storage', 'settings/hardware/serial-console',
+        'settings/hardware/display-console', 'settings/hardware/isos', 'settings/hardware/media',
+        ...($api === 'default' ? ['settings/hardware', 'migration'] : ['host-keys']),
+    ])->mapWithKeys(fn (string $path) => ["/servers/{server}/{$path}" => "{$server}/{$path}".($path === 'statistics' ? '?from=hour' : '')]);
+
+    $this->withToken($token->plainTextToken);
+    expectDocumented($api, $prefix, $paths->all());
+})->with([
+    'application' => ['default', '/api/application/v1'],
+    'client' => ['client', '/api/client/v1'],
+]);
+
+it('describes a field with keys of its own as an object', function () {
+    $schemas = OpenApiDocument::for()->spec['components']['schemas'];
+
+    expect([
+        $schemas['ImageDefinitionRequest']['properties']['hardware'],
+        $schemas['ImageVersionRequest']['properties']['disks']['items']['properties']['options'],
+        $schemas['StoreServerRequest']['properties']['provisioner_fields'],
+        $schemas['ReinstallServerRequest']['properties']['provisioner_fields'],
+    ])->each(fn ($schema) => $schema
+        ->type->toContain('object')
+        ->additionalProperties->toBe(['type' => 'string']));
+});
+
 it('answers what the reference says when something is created', function () {
     $document = OpenApiDocument::for();
     $this->withToken($this->token->plainTextToken);

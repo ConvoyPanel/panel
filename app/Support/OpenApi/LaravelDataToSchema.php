@@ -19,6 +19,7 @@ use Dedoc\Scramble\Support\Type\KeyedArrayType;
 use Dedoc\Scramble\Support\Type\ObjectType;
 use Dedoc\Scramble\Support\Type\Type;
 use Dedoc\Scramble\Support\Type\Union;
+use Illuminate\Support\Enumerable;
 use Illuminate\Support\Str;
 use ReflectionClass;
 use ReflectionNamedType;
@@ -177,7 +178,7 @@ class LaravelDataToSchema extends TypeToSchemaExtension
             $name === 'float' => new OpenApi\NumberType,
             $name === 'string' => new OpenApi\StringType,
             $name === 'bool' => new OpenApi\BooleanType,
-            $name === 'array', is_a($name, DataCollection::class, true) => $this->listSchema($property),
+            $name === 'array', is_a($name, Enumerable::class, true), is_a($name, DataCollection::class, true) => $this->listSchema($property),
             is_a($name, DateTimeInterface::class, true) => (new OpenApi\StringType)->format('date-time'),
             class_exists($name) || enum_exists($name) => $this->openApiTransformer->transform(new ObjectType($name)),
             default => new OpenApi\MixedType,

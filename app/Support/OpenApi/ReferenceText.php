@@ -132,6 +132,16 @@ final class ReferenceText
         }
     }
 
+    /** A list as its rule reads to Scramble, which is an object with keys of the caller's own. */
+    private static function asMap(mixed $property): ObjectType
+    {
+        $type = $property instanceof Schema ? $property->type : $property;
+        $map = (new ObjectType)->additionalProperties(new StringType);
+        $map->description = $type->description;
+
+        return $map->nullable($type->nullable);
+    }
+
     /** @param  ?string  $at  The schema and the property in it, for one that has a name. */
     private function describe(mixed $node, ?string $at, bool $isItem = false): void
     {
@@ -161,6 +171,10 @@ final class ReferenceText
 
         if ($type instanceof ObjectType) {
             foreach ($type->properties as $name => $property) {
+                if ($at !== null && in_array("{$at}.{$name}", ReferenceCatalog::MAPS, true)) {
+                    $type->properties[$name] = $property = self::asMap($property);
+                }
+
                 $this->describe($property, $at === null ? null : "{$at}.{$name}");
             }
 

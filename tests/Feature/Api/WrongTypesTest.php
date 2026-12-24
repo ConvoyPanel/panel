@@ -4,6 +4,7 @@ use App\Enums\Server\ServerPermission;
 use App\Models\ImageUpload;
 use App\Models\ServerPreset;
 use App\Models\User;
+use App\Services\Api\CreateAccountTokenService;
 use App\Services\Api\CreateApplicationTokenService;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Arr;
@@ -169,3 +170,12 @@ it('keeps a page to at least one item and at most the list\'s limit', function (
         ->assertOk()
         ->assertJsonPath('pagination.per_page', $expected);
 })->with([['-1', 1], ['0', 1], ['1000', 100], ['', 50], ['7', 7]]);
+
+it('gives a server\'s backups and activity as many a page as any other list', function (string $list) {
+    [$owner, , $server] = createServerModel();
+
+    $this->withToken(app(CreateAccountTokenService::class)->handle($owner, 'mine')->plainTextToken)
+        ->getJson("/api/client/v1/servers/{$server->uuid}/{$list}")
+        ->assertOk()
+        ->assertJsonPath('pagination.per_page', 50);
+})->with(['backups', 'audit-logs']);

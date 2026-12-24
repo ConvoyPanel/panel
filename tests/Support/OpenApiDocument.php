@@ -77,7 +77,8 @@ final class OpenApiDocument
     public function resolve(array $schema): array
     {
         while (isset($schema['$ref'])) {
-            $schema = data_get($this->spec, str_replace('/', '.', substr($schema['$ref'], 2)));
+            // Of two schemas with one name, the names have dots in them.
+            $schema = data_get($this->spec, explode('/', substr($schema['$ref'], 2)));
         }
 
         return $schema;
