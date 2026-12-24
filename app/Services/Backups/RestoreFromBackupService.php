@@ -39,6 +39,7 @@ use App\Services\Servers\FirewallSnapshotService;
 use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\Power\ServerShutdown;
 use App\Services\Servers\SendServerPowerCommand;
+use App\Services\Servers\UnfinishedMigrationService;
 use App\Support\Backups\BackupContents;
 use App\Support\Backups\RestorePlan;
 use Carbon\CarbonImmutable;
@@ -468,6 +469,15 @@ class RestoreFromBackupService
             throw RefusedException::conflict(
                 'server_busy',
                 __("This server is busy or suspended, so a backup can't be restored right now."),
+            );
+        }
+
+        // The backup would make a second VM on the node the server left, and the one with its data
+        // would be forgotten on the other.
+        if (UnfinishedMigrationService::isSwitchPending($server)) {
+            throw RefusedException::conflict(
+                'migration_unfinished',
+                __("This server's last migration isn't finished, so a backup can't be restored right now."),
             );
         }
     }

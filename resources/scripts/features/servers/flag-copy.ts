@@ -115,7 +115,7 @@ export const describePendingNetwork = (
  * finished, or null when nothing of that stops it. Matches what the API refuses.
  */
 export const describeMigrationBlock = (
-    server: Pick<Server, 'flagReason' | 'isNetworkPending'>
+    server: Pick<Server, 'flagReason' | 'isNetworkPending' | 'isSwitchPending'>
 ): string | null => {
     if (
         server.flagReason !== null &&
@@ -124,7 +124,7 @@ export const describeMigrationBlock = (
         return t`Resolve the flag on this server first.`
     }
 
-    return server.isNetworkPending
+    return server.isNetworkPending || server.isSwitchPending
         ? t`This server's last migration isn't finished. Try its remaining steps again first.`
         : null
 }

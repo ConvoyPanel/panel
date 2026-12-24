@@ -101,6 +101,8 @@ export interface Server {
     isGuestUnrecognized: boolean
     /** Its VM still has the network of the node it was moved from, so it can't be started. */
     isNetworkPending: boolean
+    /** Its last migration got the VM to another node, but not the server. */
+    isSwitchPending: boolean
     /** The node it goes to when its turn comes. Null for non-admin viewers too. */
     waitsToMoveTo: string | null
     /** The guest's live power state per the last poll, or null for "we cannot say". */

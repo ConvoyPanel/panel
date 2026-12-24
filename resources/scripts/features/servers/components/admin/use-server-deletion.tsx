@@ -30,7 +30,11 @@ const useServerDeletion = ({ onDeleted }: Options = {}) => {
     const dialog = (
         <DeleteServerDialog
             server={
-                pending && { name: pending.name, owner: pending.owner?.name }
+                pending && {
+                    name: pending.name,
+                    owner: pending.owner?.name,
+                    isSwitchPending: pending.isSwitchPending,
+                }
             }
             allowKeep
             isPending={remove.isPending}

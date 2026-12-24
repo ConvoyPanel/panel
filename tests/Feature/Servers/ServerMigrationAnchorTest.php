@@ -32,6 +32,7 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AuditLog;
+use App\Models\Backup;
 use App\Models\Cluster;
 use App\Models\DeploymentStep;
 use App\Models\NetworkInterface;
@@ -42,6 +43,7 @@ use App\Models\ServerMigrationTransfer;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Anchor\AnchorMigrationClient;
+use App\Services\Nodes\ServerPlacementService;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
 use App\Services\Servers\CutOffExportService;
@@ -1779,6 +1781,14 @@ it('gives up on a move it could not finish either, and frees what was reserved',
     $this->actingAs(admin())->deleteJson("{$path}/migration/failure")->assertConflict()->assertJsonPath('code', 'migration_unfinished');
     $this->postJson("{$path}/power", ['command' => 'start'])->assertConflict()->assertJsonPath('code', 'network_pending');
     $this->getJson("{$path}/migration")->assertConflict()->assertJsonPath('code', 'network_pending');
+
+    // Its VM isn't gone, and a backup would make a second one.
+    $this->getJson($path)->assertOk()->assertJsonPath('data.is_switch_pending', true);
+    app(ServerPlacementService::class)->settleMissingGuests($this->source, null, collect());
+    expect($this->server->fresh()->flag_reason)->toBeNull();
+    $backup = Backup::factory()->create(['server_id' => $this->server->id]);
+    $this->postJson("/api/client/v1/servers/{$this->server->uuid}/backups/{$backup->uuid}/restore")
+        ->assertConflict()->assertJsonPath('code', 'migration_unfinished');
 
     // Tried again, it takes another address.
     Server::flushEventListeners();

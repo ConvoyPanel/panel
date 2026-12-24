@@ -81,12 +81,6 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
         .filter(step => step.status === DeploymentStatus.Failed)
         .at(-1)
     const node = isolate(server.node?.displayName ?? '')
-    // Convoy still has the server on the node it left, so there is nothing to
-    // dismiss: the API refuses that too.
-    const isSwitchPending =
-        deployment.isResumable &&
-        step?.name === 'rebind-network' &&
-        !server.isNetworkPending
     const when = deployment.completedAt
         ? formatDistanceToNowStrict(deployment.completedAt, { addSuffix: true })
         : null
@@ -111,7 +105,7 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
                 {isMigration && server.isNetworkPending && (
                     <p>{describePendingNetwork(server)}</p>
                 )}
-                {isSwitchPending && (
+                {server.isSwitchPending && (
                     <p>
                         <Trans>
                             The VM is on the new node already, but Convoy
@@ -180,7 +174,9 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
                     {deployment.isResumable && (
                         <ResumeMigrationButton uuid={server.uuid} />
                     )}
-                    {!isSwitchPending && (
+                    {/* Convoy still has the server on the node it left, so there is
+                        nothing to dismiss: the API refuses that too. */}
+                    {!server.isSwitchPending && (
                         <Button
                             variant={'outline'}
                             size={'sm'}

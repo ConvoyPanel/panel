@@ -24,6 +24,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\PortForwardService;
 use App\Services\Servers\ServerAddressChangeService;
+use App\Services\Servers\UnfinishedMigrationService;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
@@ -192,6 +193,15 @@ class ServerPlacementService
 
         foreach ($servers as $server) {
             $server->setRelation('node', $node);
+
+            // Its VM is on the node it was moved to, and the failed migration says so.
+            if (UnfinishedMigrationService::isSwitchPending($server)) {
+                if ($server->flag_reason === ServerFlagReason::GUEST_MISSING) {
+                    $server->clearFlag();
+                }
+
+                continue;
+            }
 
             if ($present->has($server->vmid) !== ($server->flag_reason === ServerFlagReason::GUEST_MISSING)) {
                 continue;

@@ -5,6 +5,9 @@ import { LIMITS_SERVER, storageState } from './support/users'
 
 test.use({ storageState: storageState('superadmin') })
 
+// The page still asks for its data when a test ends.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
+
 /** Opens the seeded server's admin page with some fields of it changed. */
 const openServer = async (page: Page, patch: Record<string, unknown>) => {
     await page.route(
@@ -206,7 +209,10 @@ test('a migration that failed on the new node can go on, also once dismissed', a
     const retry = page.getByRole('button', { name: 'Try again' })
     const dismiss = page.getByRole('button', { name: 'Dismiss' })
 
-    await expect(page.getByText('Migration failed')).toBeVisible()
+    // Besides the badge.
+    await expect(
+        page.getByRole('alert').getByText('Migration failed')
+    ).toBeVisible()
     await expect(page.getByText("The node didn't answer.")).toBeVisible()
     await expect(missing).toHaveCount(1)
     await expect(retry).toHaveCount(1)
@@ -243,10 +249,23 @@ test('a migration that failed at its end says what is missing', async ({
 
     // Convoy has it on the old node, so there is nothing to go back to.
     await page.unrouteAll({ behavior: 'ignoreErrors' })
-    await openFailedMigration(page, 'rebind-network', {})
+    await openFailedMigration(page, 'rebind-network', { isSwitchPending: true })
     await expect(
         page.getByText(/^The VM is on the new node already, but Convoy/)
     ).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Dismiss' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Migrate' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+    )
+
+    // Its only VM is on the other one.
+    await page.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await expect(
+        page
+            .getByRole('dialog')
+            .getByText(/also deletes its VM on the node it was being moved to/)
+    ).toBeVisible()
 })

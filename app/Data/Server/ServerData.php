@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ConnectAddressService;
 use App\Services\Servers\OveragePenaltyResolver;
+use App\Services\Servers\UnfinishedMigrationService;
 use App\Support\Api\Area;
 use App\Support\Viewer;
 use Carbon\CarbonImmutable;
@@ -99,6 +100,11 @@ class ServerData extends Data
         public bool $isGuestUnrecognized,
         /** Whether its VM still has the network of the node it was moved from. It can't be started until the new one is written. */
         public bool $isNetworkPending,
+        /**
+         * Whether its last migration got the VM to another node, but not the server. Nothing but
+         * finishing that migration helps, and deleting the server deletes the VM there.
+         */
+        public bool $isSwitchPending,
         public ServerLimitsData $limits,
         /** Bytes. */
         public int $bandwidthUsage,
@@ -215,6 +221,7 @@ class ServerData extends Data
             isGuestMissing: $isGuestMissing,
             isGuestUnrecognized: $isGuestUnrecognized,
             isNetworkPending: $server->isNetworkPending(),
+            isSwitchPending: UnfinishedMigrationService::isSwitchPending($server),
             limits: ServerLimitsData::fromModel($server),
             bandwidthUsage: (int) ($server->bandwidth_usage ?? 0),
             hasBackupStorage: $server->node->hasBackupStorage(),

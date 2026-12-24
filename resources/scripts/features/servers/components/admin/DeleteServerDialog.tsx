@@ -25,7 +25,12 @@ export interface DeleteServerOptions {
 }
 
 interface Props {
-    server: { name: string; owner?: string | null } | null
+    server: {
+        name: string
+        owner?: string | null
+        /** Its last migration left the VM on another node than the server. */
+        isSwitchPending?: boolean
+    } | null
     onOpenChange: (open: boolean) => void
     onConfirm: (options: DeleteServerOptions) => void
     isPending: boolean
@@ -94,7 +99,9 @@ const DeleteServerDialog = ({
                     <ResponsiveDialogDescription>
                         {noPurge
                             ? t`Deleting this server removes it from Convoy. The VM and its disks stay on the Proxmox node.`
-                            : t`Deleting this server destroys it and everything on its disks. This can’t be undone.`}
+                            : server?.isSwitchPending
+                              ? t`Deleting this server also deletes its VM on the node it was being moved to, with everything on its disks. This can’t be undone.`
+                              : t`Deleting this server destroys it and everything on its disks. This can’t be undone.`}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
 
