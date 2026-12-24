@@ -1918,7 +1918,7 @@ describe('a move whose new node stops answering after the old VM is gone', funct
 
         $this->actingAs($this->server->user)
             ->postJson("/api/client/v1/servers/{$this->server->uuid}/power", ['command' => 'start'])
-            ->assertStatus(409)->assertJsonPath('message', $refused);
+            ->assertStatus(409)->assertJsonPath('message', "This server can't be started right now. Contact your provider.");
         expect($this->starts)->toBe(0);
 
         $this->actingAs(admin())->postJson("{$this->path}/migration/resume")->assertCreated()->assertJsonPath('data.id', $deployment->id);
