@@ -82,7 +82,7 @@ test.describe('as an admin', () => {
                 .getByRole('row', { name: /web-01/ })
         ).toBeVisible()
         await expect(
-            page.getByText('Not answering, so not compared: pve-02')
+            page.getByText(/^Not answering, so not compared: .*pve-02/)
         ).toBeVisible()
         await expect(
             page
