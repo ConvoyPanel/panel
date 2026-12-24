@@ -24,6 +24,7 @@ import {
 import AuthDialog from '@/components/ui/Dialog/AuthDialog.tsx'
 import { Form } from '@/components/ui/Form'
 import { InputForm } from '@/components/ui/Forms'
+import NewPasswordForm from '@/components/ui/Password/NewPasswordForm.tsx'
 import { toast } from '@/components/ui/Toast'
 
 interface Props {
@@ -115,11 +116,11 @@ const PasswordCard = ({ uuid }: Props) => {
                     onSubmit={form.handleSubmit(submit)}
                 >
                     <CardContent className={'flex-1 space-y-2'}>
-                        <InputForm
+                        <NewPasswordForm
                             name={'password'}
                             label={t`New password`}
-                            type={'password'}
-                            autoComplete={'new-password'}
+                            use={'server'}
+                            confirmationName={'passwordConfirmation'}
                             description={
                                 account === null
                                     ? t`For the image’s default user, such as debian or ubuntu.`

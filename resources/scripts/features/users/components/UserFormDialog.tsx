@@ -34,6 +34,7 @@ import { Button } from '@/components/ui/Button'
 import ConfirmWithAuthDialog from '@/components/ui/Dialog/ConfirmWithAuthDialog.tsx'
 import { Form, FormButton } from '@/components/ui/Form'
 import { InputForm, SelectForm } from '@/components/ui/Forms'
+import NewPasswordForm from '@/components/ui/Password/NewPasswordForm.tsx'
 import PasswordStrengthIndicator from '@/components/ui/Password/PasswordStrengthIndicator.tsx'
 import {
     ResponsiveDialog,
@@ -263,11 +264,10 @@ const UserFormDialog = ({
                                     label={t`External ID`}
                                     autoComplete={'off'}
                                 />
-                                <InputForm
+                                <NewPasswordForm
                                     name={'password'}
                                     label={t`Password`}
-                                    type={'password'}
-                                    autoComplete={'new-password'}
+                                    use={'account'}
                                     description={
                                         current
                                             ? cannotChangeOwnRole
