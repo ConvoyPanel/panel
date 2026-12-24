@@ -5,7 +5,9 @@ namespace App\Jobs\Middleware;
 use App\Models\DeploymentStep;
 use App\Support\Jobs\TransientFailure;
 use App\Traits\Jobs\FailsWithStep;
+use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
@@ -42,7 +44,12 @@ class GiveUpOnFailure
             $since = Cache::get($key)['since'] ?? now()->getTimestamp();
 
             // The message outlives the attempt for {@see lastFailure()}.
-            Cache::put($key, ['since' => $since, 'message' => $exception->getMessage()], now()->addDay());
+            Cache::put($key, [
+                'since' => $since,
+                'message' => $exception->getMessage(),
+                'minutes' => $this->minutes,
+                'unreachable' => self::isUnanswered($exception),
+            ], now()->addDay());
 
             if (! TransientFailure::is($exception) || now()->getTimestamp() - $since >= $this->minutes * 60) {
                 // Failed before it is thrown again: the worker reports it once
@@ -63,6 +70,32 @@ class GiveUpOnFailure
     public static function lastFailure(DeploymentStep $step): ?string
     {
         return Cache::get(self::key($step))['message'] ?? null;
+    }
+
+    /**
+     * Since when a node the step needs hasn't answered, and after how many
+     * minutes the step is given up. Null while the step works or fails for
+     * another reason.
+     *
+     * @return ?array{since: CarbonImmutable, minutes: int}
+     */
+    public static function waiting(DeploymentStep $step): ?array
+    {
+        $failure = Cache::get(self::key($step));
+
+        if (! ($failure['unreachable'] ?? false)) {
+            return null;
+        }
+
+        return [
+            'since' => CarbonImmutable::createFromTimestamp($failure['since']),
+            'minutes' => $failure['minutes'],
+        ];
+    }
+
+    private static function isUnanswered(Throwable $exception): bool
+    {
+        return $exception instanceof ConnectionException || $exception->getPrevious() instanceof ConnectionException;
     }
 
     private static function key(DeploymentStep $step): string

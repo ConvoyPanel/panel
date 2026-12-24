@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
@@ -51,7 +52,7 @@ class VerifyMigratedGuestJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(minutes: 10)];
     }
 
     /** PVE's own disk keys. `efidisk`/`tpmstate` are state, not data, but a

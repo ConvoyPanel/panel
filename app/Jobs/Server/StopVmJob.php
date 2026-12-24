@@ -8,6 +8,7 @@ use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
@@ -58,7 +59,7 @@ class StopVmJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(

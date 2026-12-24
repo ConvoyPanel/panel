@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
 use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
@@ -79,7 +80,7 @@ class DestroySourceGuestJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled];
+        return [new SkipIfBatchCancelled, new StopWithMigration];
     }
 
     public function __construct(

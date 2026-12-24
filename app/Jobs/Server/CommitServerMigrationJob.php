@@ -9,6 +9,7 @@ use App\Enums\Server\MigrationDisposition;
 use App\Exceptions\Proxmox\RequestException;
 use App\Facades\Audit;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\Address;
 use App\Models\DeploymentStep;
 use App\Models\FirewallPolicy;
@@ -60,7 +61,7 @@ class CommitServerMigrationJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(

@@ -211,7 +211,7 @@ class MigrateServerAction
 
             if (! $anchor) {
                 return [$deployment, fn () => Bus::chain(Arr::flatten([
-                    $this->onStart($deployment),
+                    $this->onStartUnlessOver($deployment),
                     $this->jobsFor($deployment, $target, $candidate->disposition, $interface, $reserved, $released, $wasRunning),
                     $this->onComplete($deployment),
                 ]))
@@ -234,7 +234,7 @@ class MigrateServerAction
             ]);
 
             return [$deployment, fn () => Bus::chain(Arr::flatten([
-                $this->onStart($deployment),
+                $this->onStartUnlessOver($deployment),
                 $this->anchorJobsFor($deployment, $transfer, $candidate->disposition, $interface, $reserved, $released, $storage, $wasRunning),
                 $this->onComplete($deployment),
             ]))
@@ -552,6 +552,26 @@ class MigrateServerAction
         return $jobs;
     }
 
+    /** The migration may have been undone before its first job got to run. */
+    private function onStartUnlessOver(Deployment $deployment): callable
+    {
+        return fn () => Deployment::query()
+            ->whereKey($deployment->id)
+            ->where('status', DeploymentStatus::PENDING)
+            ->update(['status' => DeploymentStatus::RUNNING, 'started_at' => now()]);
+    }
+
+    /** A move that was canceled leaves nothing to look into, so the server doesn't count as failed. */
+    private function onFailOrCancel(Deployment $deployment): callable
+    {
+        $fail = $this->onFail($deployment, ServerLifecycle::MIGRATION_FAILED);
+        $cancel = $this->onFail($deployment, ServerLifecycle::READY);
+
+        return fn (?Throwable $exception = null) => $deployment->refresh()->isCancelRequested()
+            ? $cancel($exception)
+            : $fail($exception);
+    }
+
     /**
      * What a failed `qm migrate` leaves behind: the reserved addresses go back
      * to their pool, and a guest the panel stopped for the move is started
@@ -561,7 +581,7 @@ class MigrateServerAction
      */
     private function onClusterFail(Deployment $deployment, array $reserved): callable
     {
-        $fail = $this->onFail($deployment, ServerLifecycle::MIGRATION_FAILED);
+        $fail = $this->onFailOrCancel($deployment);
 
         return function (Throwable $exception) use ($fail, $deployment, $reserved) {
             Address::releaseMigrationReservation($reserved);
@@ -603,7 +623,7 @@ class MigrateServerAction
         array $released,
         int $storageId,
     ): callable {
-        $fail = $this->onFail($deployment, ServerLifecycle::MIGRATION_FAILED);
+        $fail = $this->onFailOrCancel($deployment);
         $complete = $this->onComplete($deployment);
 
         return function (Throwable $exception) use (

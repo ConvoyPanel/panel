@@ -34,6 +34,8 @@ class DeploymentStepData extends Data
         public ?string $errorReason,
         /** Proxmox's or Anchor's own words, cleaned. Staff only. */
         public ?string $errorMessage,
+        /** Set while the step waits for a node that isn't answering. */
+        public ?StepWaitData $wait,
     ) {}
 
     public static function fromModel(DeploymentStep $step): self
@@ -62,6 +64,7 @@ class DeploymentStepData extends Data
             errorCode: $cause,
             errorReason: $cause === null ? null : FailureReason::sentence($cause, $step->name),
             errorMessage: self::viewerIsStaff() ? $message : null,
+            wait: StepWaitData::fromStep($step, self::viewerIsStaff()),
         );
     }
 

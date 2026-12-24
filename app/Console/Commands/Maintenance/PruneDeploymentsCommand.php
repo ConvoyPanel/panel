@@ -11,8 +11,7 @@ use App\Models\Address;
 use App\Models\Deployment;
 use App\Models\DeploymentStep;
 use App\Models\Server;
-use App\Models\ServerMigrationTransfer;
-use App\Services\Servers\AnchorMigrationRollbackService;
+use App\Services\Servers\LostMigrationService;
 use Illuminate\Console\Command;
 
 class PruneDeploymentsCommand extends Command
@@ -21,9 +20,9 @@ class PruneDeploymentsCommand extends Command
 
     protected $description = 'Mark stuck deployments as failed and prune old deployments.';
 
-    public function handle(AnchorMigrationRollbackService $rollback): void
+    public function handle(LostMigrationService $migrations): void
     {
-        $this->rollBackStuckMigrations($rollback);
+        $this->undoStuckMigrations($migrations);
         $this->markStuckDeploymentsAsFailed();
         $this->releaseLeakedAddresses();
         $this->pruneOldDeployments();
@@ -38,20 +37,17 @@ class PruneDeploymentsCommand extends Command
     }
 
     /**
-     * Undo a migration whose jobs are gone, such as after Redis lost its
-     * queue: its chain can't do it, and while the server is migrating it can't
-     * be deleted or moved. Deployments that never started count here too,
-     * because every other way out of that state is refused.
+     * {@see UndoLostMigrationsCommand} undoes a migration much sooner, once it
+     * has no job. This also ends one whose jobs only go around in circles, and
+     * frees a server that is migrating without a deployment.
      */
-    private function rollBackStuckMigrations(AnchorMigrationRollbackService $rollback): void
+    private function undoStuckMigrations(LostMigrationService $migrations): void
     {
         if (($stuckAge = $this->stuckAge()) === null) {
             return;
         }
 
-        $servers = Server::query()->where('lifecycle', ServerLifecycle::MIGRATING)->get();
-
-        foreach ($servers as $server) {
+        foreach (Server::query()->where('lifecycle', ServerLifecycle::MIGRATING)->get() as $server) {
             $deployment = $server->deployments()->where('type', DeploymentType::MIGRATE)->latest('id')->first();
 
             if ($deployment !== null && now()->subMinutes($stuckAge)->lt($deployment->started_at ?? $deployment->requested_at)) {
@@ -60,20 +56,7 @@ class PruneDeploymentsCommand extends Command
 
             $this->warn("Giving up on the migration of server {$server->uuid}.");
 
-            $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $deployment?->id);
-
-            if ($transfer?->isPastPointOfNoReturn() === false) {
-                $rollback->rollback($transfer);
-            } elseif ($transfer !== null && ! $transfer->isCommitted()) {
-                $transfer->flagSourceForReview();
-            }
-
-            // Its running steps are closed with the rest, below.
-            if ($deployment?->status === DeploymentStatus::PENDING) {
-                $deployment->update(['status' => DeploymentStatus::FAILED, 'completed_at' => now()]);
-            }
-
-            $server->update(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
+            $migrations->undo($server, $deployment);
         }
     }
 

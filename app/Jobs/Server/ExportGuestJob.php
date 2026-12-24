@@ -6,6 +6,7 @@ use App\Data\Anchor\AnchorJobData;
 use App\Enums\Anchor\AnchorJobStatus;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
@@ -51,7 +52,7 @@ class ExportGuestJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled, new GiveUpOnFailure(minutes: 10)];
+        return [new SkipIfBatchCancelled, new StopWithMigration, new GiveUpOnFailure(minutes: 10)];
     }
 
     public function __construct(

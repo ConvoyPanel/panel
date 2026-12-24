@@ -38,6 +38,14 @@ export interface DeploymentStep {
     errorReason: string | null
     /** Proxmox's or Anchor's own words. Only staff get them. */
     errorMessage: string | null
+    /** Set while the step waits for a node that isn't answering. */
+    wait: {
+        since: Date
+        /** Staff only, and null when it isn't known which node it is. */
+        node: string | null
+        /** After how many minutes the migration is undone; null if it won't be. */
+        undoneAfterMinutes: number | null
+    } | null
 }
 
 export interface Deployment {
@@ -52,6 +60,10 @@ export interface Deployment {
     shouldStartOnCompletion: boolean
     requestedAt: Date
     completedAt: Date | null
+    /** Whether an admin can still cancel it. Only a migration can be. */
+    isCancelable: boolean
+    /** It was canceled, and is being undone. */
+    isCanceling: boolean
     image?: ImageDefinition
     steps: DeploymentStep[]
 }

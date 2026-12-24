@@ -6,6 +6,7 @@ use App\Enums\Activity\TaskExitStatus;
 use App\Enums\Activity\TaskStatus;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\GiveUpOnFailure;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
 use App\Models\Node;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
@@ -49,6 +50,7 @@ class MigrateVmJob implements ShouldQueue
     {
         return [
             new SkipIfBatchCancelled,
+            new StopWithMigration,
             // Longer once Proxmox has the task: the guest may still be moving
             // while the panel can't see it.
             new GiveUpOnFailure(minutes: $this->step->task_upid === null ? 10 : 30),

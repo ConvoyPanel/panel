@@ -169,6 +169,9 @@ export const rawDataToDeployment = (
             errorCode: step.errorCode,
             errorReason: step.errorReason,
             errorMessage: step.errorMessage,
+            wait: step.wait
+                ? { ...step.wait, since: new Date(step.wait.since) }
+                : null,
         })
     )
 
@@ -184,6 +187,8 @@ export const rawDataToDeployment = (
         shouldStartOnCompletion: data.shouldStartOnCompletion,
         requestedAt: new Date(data.requestedAt),
         completedAt: data.completedAt ? new Date(data.completedAt) : null,
+        isCancelable: data.isCancelable ?? false,
+        isCanceling: data.isCanceling ?? false,
         image: imageData ? (imageData as ImageDefinition) : undefined,
         steps,
     }

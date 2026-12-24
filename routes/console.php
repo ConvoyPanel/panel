@@ -8,6 +8,7 @@ use App\Console\Commands\Maintenance\PruneDeploymentsCommand;
 use App\Console\Commands\Maintenance\PruneImageUploadsCommand;
 use App\Console\Commands\Maintenance\PruneOrphanedBackupsCommand;
 use App\Console\Commands\Maintenance\PruneUsersCommand;
+use App\Console\Commands\Maintenance\UndoLostMigrationsCommand;
 use App\Console\Commands\Node\CheckClusterFirewallsCommand;
 use App\Console\Commands\Node\CheckNodeVersionsCommand;
 use App\Console\Commands\Node\PollNodeStatusesCommand;
@@ -46,6 +47,10 @@ Schedule::command(PruneCommand::class, ['--model' => [WebhookDelivery::class]])-
 if (config('deployments.stuck_age') || config('deployments.retention_period')) {
     Schedule::command(PruneDeploymentsCommand::class)->hourly();
 }
+
+// A migration whose job was lost keeps the server's old VM stopped, so this doesn't wait for the
+// hourly command above.
+Schedule::command(UndoLostMigrationsCommand::class)->everyFiveMinutes()->withoutOverlapping(5);
 
 // Client backup schedules and admin backup policies. Every minute because a
 // schedule names a minute; the command only reads rows whose next run has come,

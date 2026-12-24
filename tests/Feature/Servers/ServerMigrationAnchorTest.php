@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Server\MigrateServerAction;
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\DeploymentStatus;
@@ -14,6 +15,7 @@ use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
+use App\Exceptions\Service\Server\MigrationCanceledException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\DestroySourceGuestJob;
 use App\Jobs\Server\ExportGuestJob;
@@ -23,6 +25,7 @@ use App\Jobs\Server\StopVmJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
+use App\Models\AuditLog;
 use App\Models\Cluster;
 use App\Models\DeploymentStep;
 use App\Models\NetworkInterface;
@@ -1745,4 +1748,31 @@ it('refuses a destination whose storage is over its limit for the disks', functi
         ->toThrow(MigrationRefusedException::class, 'has handed out all the disk its overallocation allows');
 
     Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/templates/exports'));
+});
+
+it('undoes the move when an admin cancels it, and leaves nothing marked as failed', function () {
+    fakeAnchorMigration([
+        '*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200),
+        // Canceled while the export runs.
+        '*/api/v1/templates/exports' => function () {
+            $this->actingAs(admin())
+                ->deleteJson("/api/admin/servers/{$this->server->uuid}/migration")
+                ->assertNoContent();
+
+            return Http::response(anchorJob('job-export', 'pending'), 202);
+        },
+    ]);
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+    } catch (MigrationCanceledException) {
+        // The sync queue throws what a worker would only record.
+    }
+
+    expect(anchorCallSequence())->toContain('start', 'discard')->not->toContain('install', 'destroy-source')
+        ->and($this->server->fresh())
+        ->lifecycle->toBe(ServerLifecycle::READY)
+        ->node_id->toBe($this->source->id)
+        ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::FAILED)
+        ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATION_CANCELED)->exists())->toBeTrue();
 });

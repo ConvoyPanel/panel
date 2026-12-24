@@ -3,6 +3,7 @@
 namespace App\Jobs\Server;
 
 use App\Exceptions\Service\Anchor\AnchorRequestException;
+use App\Jobs\Middleware\StopWithMigration;
 use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
@@ -49,7 +50,7 @@ class DiscardMigrationArtifactJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new SkipIfBatchCancelled];
+        return [new SkipIfBatchCancelled, new StopWithMigration];
     }
 
     public function __construct(
