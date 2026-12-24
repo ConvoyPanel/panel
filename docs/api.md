@@ -205,10 +205,17 @@ A subscription can also use a pattern ending in `*`: `server.*`, `admin.user.*`,
   "occurredAt": "2026-11-21T12:00:00Z",
   "data": {
     "server": { "id": 12, "uuid": "…", "externalId": "whmcs-42", "name": "web-1", "lifecycle": "ready", "…": "…" },
-    "deployment": { "id": 31, "type": "install", "status": "completed" }
+    "deployment": {
+      "id": 31, "type": "install", "status": "completed",
+      "failedStep": null, "errorCode": null, "errorMessage": null
+    }
   }
 }
 ```
+
+After a failed installation or migration, `failedStep`, `errorCode` and `errorMessage` say what went wrong, and
+`server.lifecycle` what the server is now. A rebuild that fails before it deletes the old system leaves the server
+`ready`.
 
 For an audit event, `data` is the audit entry, shaped as `GET /api/application/audit-logs` returns it, including the
 token that made the change. `id` is the delivery's ID. It stays the same when a delivery is retried or sent again, so

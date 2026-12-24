@@ -39,12 +39,19 @@ class WebhookServiceProvider extends ServiceProvider
                 return;
             }
 
+            $failedStep = $deployment->status === DeploymentStatus::FAILED
+                ? $deployment->steps()->where('status', DeploymentStatus::FAILED)->first()
+                : null;
+
             app(WebhookDispatcher::class)->dispatch($event, [
                 'server' => WebhookDispatcher::server($deployment->server),
                 'deployment' => [
                     'id' => $deployment->id,
                     'type' => $deployment->type->value,
                     'status' => $deployment->status->value,
+                    'failedStep' => $failedStep?->name,
+                    'errorCode' => $failedStep?->error_code,
+                    'errorMessage' => $failedStep?->error_message,
                 ],
             ]);
         });
