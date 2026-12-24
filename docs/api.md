@@ -55,7 +55,8 @@ curl https://panel.example.com/api/application/v1/servers \
   -H "Accept: application/json"
 ```
 
-Send a body as JSON, with `Content-Type: application/json`. Anything else is refused with 415.
+Send a body as JSON, with `Content-Type: application/json`. Anything else is refused with 415, except uploads, which say
+in the reference what they take.
 
 ### Your first token
 
@@ -75,6 +76,9 @@ container install, run it as `convoy artisan tokens:create ...`.
 | `--ability` | An ability such as `servers:write`. Repeat for more. Leave it out for full access. |
 | `--allow` | An IP address or CIDR the token can be used from. Repeat for more. Leave it out to allow any address. |
 | `--expires` | A date, or a relative time such as `+90 days`. Leave it out for a token that never expires. |
+
+`php artisan tokens:revoke terraform` revokes a token by its name. When several have the name, it lists them, and
+`--id=12` chooses one.
 
 ### Abilities
 
@@ -137,6 +141,10 @@ and `X-RateLimit-Remaining`, and a request over the limit gets 429 with `Retry-A
 An application token restricted to an IP allowlist has no limit. Set `API_RATE_LIMIT` to change the limit, or `0` to
 turn it off. The panel's own browser session isn't limited.
 
+A server can have two backups in ten minutes, whoever asks for them, an application token included. One more is refused
+with 429, the code `backup_rate_limited` and a `Retry-After`. Scheduled backups count, but are never refused for it.
+`BACKUP_THROTTLE_LIMIT` and `BACKUP_THROTTLE_PERIOD` change the limit.
+
 ## Lists
 
 Every answer has its content under `data`, and every name in it is in `snake_case`. A long list comes in pages, with
@@ -162,8 +170,9 @@ backups take.
   `filter[external_id][]=<value>`.
 - **Sorting** is `sort=name`, or `sort=-name` for the reverse. The reference lists each endpoint's.
 
-A filter without a value is refused, and so is a filter or sort the endpoint doesn't have, so a misspelled filter never
-returns the whole list. Lists that come in pages refuse any other parameter they don't know, too.
+A filter without a value is refused, and so is one with a value it can't have, such as `filter[user_id]=abc`, and a filter
+or sort the endpoint doesn't have. So a misspelled filter never returns the whole list, and an empty list means that
+nothing matches. Lists that come in pages refuse any other parameter they don't know, too.
 
 ## Units
 
@@ -174,9 +183,10 @@ returns the whole list. Lists that come in pages refuse any other parameter they
 - What a server may use has the same names everywhere, under `limits`: when you create a server, change its plan, save a
   preset or read a server.
 - `-1` is no limit for traffic and backups. `speed_limit` is `null` for no limit.
-- A backup's `size` is that of the server's disks. On a Proxmox Backup Server `added_size` is what the backup added, which
-  counts toward the limit instead. It's `null` on other storages, and when Proxmox didn't say. Then `size` counts.
-- Times are ISO 8601 in UTC, such as `2026-11-21T12:00:00Z`.
+- A backup's `size` is that of its archive, which is compressed and leaves out empty space. On a Proxmox Backup Server
+  it's the size of the server's disks, and `added_size` is what the backup added, which counts toward the limit instead.
+  `added_size` is `null` on other storages, and when Proxmox didn't say. Then `size` counts.
+- Times are ISO 8601 in UTC, such as `2026-11-21T12:00:00+00:00`.
 
 ## Retrying writes safely
 
@@ -298,10 +308,16 @@ The server's own `lifecycle` says whether it can be used:
 | `ready` | It can be used. |
 | `deferred_os_selection` | Its owner still has to choose an image. |
 | `installing`, `restoring_backup`, `migrating`, `deleting` | Work is in progress. |
-| `install_failed`, `deletion_failed` | An administrator has to look at it. `POST /servers/{server}/retry-installation` tries an installation again, and `DELETE /servers/{server}` a deletion. |
+| `install_failed`, `deletion_failed` | An administrator has to look at it. A rebuild (`POST /servers/{server}/settings/reinstall`) installs again, and `DELETE /servers/{server}` tries the deletion again. |
 | `migration_failed` | The server still works. |
 
+After a failed installation, `POST /servers/{server}/retry-installation` lets the owner choose an image again. It doesn't
+install anything itself, because the panel doesn't keep the password: the server goes back to `deferred_os_selection`.
+
 A suspended server keeps its `lifecycle` and has `suspended_at` set.
+
+`power_state` on a server is the last one the panel saw, up to a minute ago. After a power command or a suspension it
+follows within a few seconds. `GET /servers/{server}/state` asks the node.
 
 ## Changing a server
 
@@ -363,7 +379,7 @@ restart, or right after it while somebody has the server open in the panel.
 `POST /servers/{server}/settings/suspend` stops the server and keeps its owner out of it. `.../unsuspend` lifts that, and
 starts the server if it was running before. Both can be sent again without harm. If the node can't be reached, the call
 fails and the server stays as it was, so send it again later. To suspend a customer with all their servers, use
-`POST /users/{user}/suspend`.
+`POST /users/{user}/suspend`, which takes a `reason` too.
 
 Both fields of a suspension are optional. `reason` is shown to the owner and to your admins, such as "Invoice 1042 is
 unpaid." With `"send_email": true` the owner also gets an email with it. No email is sent otherwise.
@@ -535,8 +551,8 @@ attempts it took, the last response and, in `next_attempt_at`, when it's tried a
 that are waiting.
 
 The panel sends at most two deliveries to a webhook at the same time, and doesn't keep them in order. If the order
-matters, go by `occurred_at`, which has milliseconds, and by `id` for two of the same time. After three failed attempts in a row, the webhook's `failing_since` is set and the
-dashboard says so. The panel never disables a webhook itself.
+matters, go by `occurred_at`, which has milliseconds, and by `id` for two of the same time. After three failed attempts
+in a row, the webhook's `failing_since` is set and the dashboard says so. The panel never disables a webhook itself.
 
 To check that your endpoint works, send a `webhook.ping` with `POST /api/application/v1/webhooks/{webhook}/test`.
 Deliveries are kept for 30 days.
@@ -561,6 +577,7 @@ These are the ones most requests can get. The [reference](#reference) lists all 
 | --- | --- | --- |
 | 400 | `invalid_json` | The body isn't valid JSON. |
 | 401 | `unauthenticated` | The token is missing, revoked or expired. |
+| 403 | `application_token_required` | The application API got a personal access token. |
 | 403 | `token_ip_not_allowed` | The token can't be used from this address. |
 | 403 | `token_creator_blocked` | The administrator who created the token lost their access. |
 | 403 | `token_ability_missing` | The token doesn't have the ability for this endpoint. |
@@ -579,6 +596,7 @@ These are the ones most requests can get. The [reference](#reference) lists all 
 | 422 | `unknown_parameter` | The request has a field, sort or filter this endpoint doesn't take. `errors` names it. |
 | 422 | `idempotency_key_reused` | The key was used for a different request. |
 | 429 | `too_many_requests` | Try again after `Retry-After`. |
+| 429 | `backup_rate_limited` | The server had two backups in the last 10 minutes. See [Rate limits](#rate-limits). |
 | 502 | `node_error` | Proxmox refused what the panel asked for. |
 | 503 | `node_unreachable` | The node didn't answer. Try again later. |
 

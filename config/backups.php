@@ -5,9 +5,8 @@ return [
     // to 6 hours.  To disable this feature, set the value to `0`.
     'prune_age' => env('BACKUP_PRUNE_AGE', 360),
 
-    // Defines the backup creation throttle limits for users. In this default example, we allow
-    // a user to create two (successful or pending) backups per 10 minutes. Even if they delete
-    // a backup it will be included in the throttle count.
+    // How often a backup of a server can be asked for, in the panel and by API tokens: here two
+    // (successful or pending) in 10 minutes. One that was deleted counts too.
     //
     // Set the period to "0" to disable this throttle. The period is defined in seconds.
     'throttles' => [
