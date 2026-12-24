@@ -11,7 +11,7 @@ import { useLingui } from '@lingui/react/macro'
 import { type UseQueryOptions, useQuery } from '@tanstack/react-query'
 import byteSize from 'byte-size'
 import { format } from 'date-fns'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 
 import { formatDay, formatDayTime, formatMonth } from '@/lib/dates.ts'
 
@@ -149,6 +149,9 @@ export interface LiveUsage {
     netOut?: number | null
 }
 
+/** How much of a disk is used when it turns red, here and on Storage. */
+export const NEARLY_FULL = 0.9
+
 /** How often the state query polls, so how far apart live samples are. */
 const LIVE_STEP = 2_000
 
@@ -208,7 +211,7 @@ export const useLiveSamples = (
 
         const sample: LiveSample = {
             at: updatedAt,
-            cpu: live.cpuUsed * 100,
+            cpu: Math.min(live.cpuUsed * 100, 100),
             memory: live.memoryUsed,
             read: rate('diskRead'),
             write: rate('diskWrite'),
@@ -321,21 +324,31 @@ export const useServerUsage = ({
     })
     const resources = useQuery(queries.resources(uuid))
 
+    const createdAt = server?.createdAt
+    const isInstalled = !!server?.image
     const history = useMemo(() => {
         if (isLive) return liveHistory(liveSamples)
 
-        const points = statistics.data ?? []
+        // The lines start when the server was created: before that there was
+        // no VM, or another one with the same VMID. An imported server's VM
+        // is older than the server, so there only the empty time goes.
+        const points = (statistics.data ?? []).filter(
+            point =>
+                !createdAt ||
+                point.timestamp >= createdAt ||
+                (!isInstalled && (point.memoryUsed > 0 || point.cpuUsed > 0))
+        )
 
         return {
             timestamps: points.map(point => point.timestamp),
-            cpu: points.map(point => point.cpuUsed * 100),
+            cpu: points.map(point => Math.min(point.cpuUsed * 100, 100)),
             memory: points.map(point => point.memoryUsed),
             read: points.map(point => point.disk.read),
             write: points.map(point => point.disk.write),
             in: points.map(point => point.network.in),
             out: points.map(point => point.network.out),
         }
-    }, [isLive, liveSamples, statistics.data])
+    }, [isLive, liveSamples, statistics.data, createdAt, isInstalled])
 
     const series = useMemo(
         () => ({
@@ -395,7 +408,11 @@ export const useServerUsage = ({
 
     const unknown = liveUnknown ? '—' : undefined
 
-    const cpu = live ? formatPercent(live.cpuUsed * 100) : unknown
+    // The host's own work for the guest counts too, so Proxmox can report a
+    // little over 100% of its vCPUs.
+    const cpu = live
+        ? formatPercent(Math.min(live.cpuUsed * 100, 100))
+        : unknown
     const memory = live ? byteFigure(live.memoryUsed) : undefined
 
     const diskSize =
@@ -417,6 +434,11 @@ export const useServerUsage = ({
                 of: diskTotal ? t`of ${diskTotal}` : undefined,
             }
           : undefined
+
+    const isNearlyFull =
+        !!resources.data &&
+        resources.data.totalBytes > 0 &&
+        resources.data.usedBytes / resources.data.totalBytes >= NEARLY_FULL
 
     const bandwidth = server ? byteFigure(server.bandwidth.usage) : undefined
 
@@ -448,7 +470,13 @@ export const useServerUsage = ({
         {
             key: 'disk',
             label: t`Disk`,
-            value: disk?.figure.value,
+            value: isNearlyFull
+                ? createElement(
+                      'span',
+                      { className: 'text-destructive' },
+                      disk?.figure.value
+                  )
+                : disk?.figure.value,
             unit: disk?.figure.unit,
             capacity: disk?.of,
             color: 'var(--chart-disk)',
