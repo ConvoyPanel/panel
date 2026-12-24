@@ -10,5 +10,6 @@ export const Route = createFileRoute('/_app/admin/_dashboard/audit-log')({
     },
     staticData: {
         title: msg`Audit log`,
+        permission: 'audit-logs.read',
     },
 })

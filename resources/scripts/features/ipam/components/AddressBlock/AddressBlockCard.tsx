@@ -1,3 +1,5 @@
+import Can from '@/features/auth/components/Can.tsx'
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     addressNumber,
     addressStride,
@@ -147,6 +149,7 @@ const AddressBlockCard = ({
     onStateFilterChange,
 }: Props) => {
     const capacity = block ? addressCapacity(block.capacity) : null
+    const canManage = useAdminPermission('address-block-groups.manage')
     const [isAssigning, setIsAssigning] = useState(false)
     // Set by Reserve address, so its note is ready to type in. Picking squares leaves focus on the map.
     const [autoFocusNote, setAutoFocusNote] = useState(false)
@@ -295,33 +298,37 @@ const AddressBlockCard = ({
                                 'ml-auto flex flex-wrap items-center gap-2 max-sm:w-full'
                             }
                         >
-                            {only &&
-                                (only.state === 'available' ||
-                                    only.state === 'ungenerated') && (
-                                    <Button
-                                        variant={'outline'}
-                                        onClick={() => setIsAssigning(true)}
-                                    >
-                                        <Trans>Assign</Trans>
-                                    </Button>
-                                )}
-                            <AddressBulkActions
-                                selection={selection.map(unit => ({
-                                    id: unit.addressId,
-                                    ip: unit.ip,
-                                    kind: unit.state,
-                                }))}
-                                addressBlockGroupId={block.addressBlockGroupId}
-                                addressBlockId={block.id}
-                                mutate={async () => {
-                                    await mutate()
-                                    select([])
-                                }}
-                                map={{
-                                    autoFocusNote,
-                                    canDelete: !block.capacity.isSparse,
-                                }}
-                            />
+                            <Can permission={'address-block-groups.manage'}>
+                                {only &&
+                                    (only.state === 'available' ||
+                                        only.state === 'ungenerated') && (
+                                        <Button
+                                            variant={'outline'}
+                                            onClick={() => setIsAssigning(true)}
+                                        >
+                                            <Trans>Assign</Trans>
+                                        </Button>
+                                    )}
+                                <AddressBulkActions
+                                    selection={selection.map(unit => ({
+                                        id: unit.addressId,
+                                        ip: unit.ip,
+                                        kind: unit.state,
+                                    }))}
+                                    addressBlockGroupId={
+                                        block.addressBlockGroupId
+                                    }
+                                    addressBlockId={block.id}
+                                    mutate={async () => {
+                                        await mutate()
+                                        select([])
+                                    }}
+                                    map={{
+                                        autoFocusNote,
+                                        canDelete: !block.capacity.isSparse,
+                                    }}
+                                />
+                            </Can>
                             <Button
                                 variant={'ghost'}
                                 onClick={() => select([])}
@@ -337,7 +344,8 @@ const AddressBlockCard = ({
                             {!capacity
                                 ? ''
                                 : capacity.isSparse
-                                  ? t`Click a square, or drag across several, to choose your own.`
+                                  ? canManage &&
+                                    t`Click a square, or drag across several, to choose your own.`
                                   : capacity.ungenerated > 0
                                     ? t`${ungenerated} of ${total} not generated`
                                     : plural(
@@ -348,31 +356,34 @@ const AddressBlockCard = ({
                                           }
                                       )}
                         </span>
-                        <span
-                            className={
-                                'ml-auto flex flex-wrap items-center justify-end gap-2'
-                            }
-                        >
-                            <GenerateAddressesModal
-                                block={block}
-                                mutate={mutate}
-                            />
-                            <Button
-                                variant={'outline'}
-                                disabled={!map?.nextFree}
-                                onClick={() =>
-                                    map?.nextFree && reserveNext(map.nextFree)
+                        <Can permission={'address-block-groups.manage'}>
+                            <span
+                                className={
+                                    'ml-auto flex flex-wrap items-center justify-end gap-2'
                                 }
                             >
-                                <Trans>Reserve address</Trans>
-                            </Button>
-                            <Button
-                                disabled={!map}
-                                onClick={() => setIsAssigning(true)}
-                            >
-                                <Trans>Assign address</Trans>
-                            </Button>
-                        </span>
+                                <GenerateAddressesModal
+                                    block={block}
+                                    mutate={mutate}
+                                />
+                                <Button
+                                    variant={'outline'}
+                                    disabled={!map?.nextFree}
+                                    onClick={() =>
+                                        map?.nextFree &&
+                                        reserveNext(map.nextFree)
+                                    }
+                                >
+                                    <Trans>Reserve address</Trans>
+                                </Button>
+                                <Button
+                                    disabled={!map}
+                                    onClick={() => setIsAssigning(true)}
+                                >
+                                    <Trans>Assign address</Trans>
+                                </Button>
+                            </span>
+                        </Can>
                     </Fragment>
                 )}
             </CardFooter>

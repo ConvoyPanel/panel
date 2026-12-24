@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import {
     type ServerAddress,
     useMakePrimaryAddress,
@@ -163,15 +164,21 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
         {
             id: 'actions',
             size: 40,
-            cell: ({ row }) => <Actions>{renderActions(row.original)}</Actions>,
+            cell: ({ row }) => (
+                <Actions permission='servers.manage'>
+                    {renderActions(row.original)}
+                </Actions>
+            ),
         },
     ]
 
     const addButton = (
-        <Button onClick={() => setAddOpen(true)} disabled={!server}>
-            <IconPlus className='size-4' />
-            <Trans>Add addresses</Trans>
-        </Button>
+        <Can permission='servers.manage'>
+            <Button onClick={() => setAddOpen(true)} disabled={!server}>
+                <IconPlus className='size-4' />
+                <Trans>Add addresses</Trans>
+            </Button>
+        </Can>
     )
 
     return (
@@ -194,6 +201,7 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
                     <Card>
                         <CardContent>
                             <SimpleEmptyState
+                                permission='servers.manage'
                                 icon={IconNetworkOff}
                                 illustration={'network'}
                                 title={t`No IP addresses`}
@@ -229,7 +237,9 @@ const ServerAddressesPanel = ({ serverId }: Props) => {
                                 )}
                             </ItemContent>
                             <ItemActions>
-                                <Actions>{renderActions(address)}</Actions>
+                                <Actions permission='servers.manage'>
+                                    {renderActions(address)}
+                                </Actions>
                             </ItemActions>
                         </Item>
                     )

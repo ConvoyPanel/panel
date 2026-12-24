@@ -8,5 +8,6 @@ export const Route = createFileRoute('/_app/admin/_dashboard/roles')({
     loader: () => prefetch(roleQueries.list()),
     staticData: {
         title: msg`Roles`,
+        permission: 'users.read',
     },
 })

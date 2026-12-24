@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useAddressBlockGroup } from '@/features/ipam/api.ts'
 import AddressBlockTab from '@/features/ipam/components/AddressBlock/AddressBlockTab.tsx'
 import AttachedNodesTab from '@/features/ipam/components/AddressBlock/AttachedNodesTab.tsx'
@@ -49,12 +50,14 @@ const GroupBlocks = () => {
             <PageToolbar
                 actions={
                     group && (
-                        <Button
-                            variant={'outline'}
-                            onClick={() => openModal('edit', group)}
-                        >
-                            <Trans>Edit</Trans>
-                        </Button>
+                        <Can permission={'address-block-groups.manage'}>
+                            <Button
+                                variant={'outline'}
+                                onClick={() => openModal('edit', group)}
+                            >
+                                <Trans>Edit</Trans>
+                            </Button>
+                        </Can>
                     )
                 }
             />

@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import { ImageGroup, ImageIcon } from '@/types/image.ts'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ImageGroupController from '@/wayfinder/actions/App/Http/Controllers/Admin/Images/ImageGroupController'
@@ -52,7 +53,10 @@ export const imageGroupQueries = {
 }
 
 export const useImageGroups = (params: ImageGroupQueryParams) =>
-    useQuery(imageGroupQueries.list(params))
+    useQuery({
+        ...imageGroupQueries.list(params),
+        enabled: useAdminPermission('image-groups.read'),
+    })
 
 export const createImageGroup = async ({
     isAdminOnly,

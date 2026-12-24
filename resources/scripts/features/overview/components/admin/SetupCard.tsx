@@ -53,7 +53,7 @@ const stepsFor = (setup: SetupData): Step[] => [
         title: t`Add a node`,
         action: t`Add node`,
         link: { to: '/admin/nodes/create' },
-        permission: 'nodes.manage',
+        permission: 'anchors.manage',
         isDone: setup.hasNode,
     },
     {

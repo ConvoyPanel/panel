@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Hash;
  * Puts the database into the state the Playwright suite (`tests/e2e`) starts from.
  *
  * Run by the suite's global setup before every run, so it resets rather than
- * adds: the three accounts get their password, type and role back, guest
+ * adds: the accounts get their password, type and role back, guest
  * accounts are switched off, whatever a previous run imported or uploaded is
  * deleted, and the limits server's limits are switched off again and its usage reset to a value that isn't a whole MiB. The account details are mirrored in `tests/e2e/support/users.ts`.
  *
@@ -38,6 +38,13 @@ class E2eSeeder extends Seeder
     public const USER_EMAIL = 'user@e2e.test';
 
     public const GUEST_EMAIL = 'guest@e2e.test';
+
+    /** An account for each limited role the panel comes with. */
+    public const STAFF = [
+        'support@e2e.test' => 'Support',
+        'billing@e2e.test' => 'Billing',
+        'network@e2e.test' => 'Network',
+    ];
 
     /** Roles a run creates are named with this prefix, so the next run can find them. */
     public const ROLE_PREFIX = 'E2E ';
@@ -97,6 +104,13 @@ class E2eSeeder extends Seeder
             'type' => UserType::GUEST,
             'admin_role_id' => null,
         ]);
+
+        foreach (self::STAFF as $email => $role) {
+            $this->account($email, "E2E {$role}", [
+                'type' => UserType::STANDARD,
+                'admin_role_id' => AdminRole::query()->where('name', $role)->value('id'),
+            ]);
+        }
     }
 
     /**

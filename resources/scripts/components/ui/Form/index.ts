@@ -6,11 +6,13 @@ import FormErrors from './FormErrors'
 import FormItem from './FormItem'
 import FormLabel from './FormLabel'
 import FormMessage from './FormMessage'
+import { useFormAccess } from './form-access'
 import { FormField } from './form-field-provider'
 import { useShownField } from './shown-fields'
 import useFormField from './use-form-field'
 
 export {
+    useFormAccess,
     useFormField,
     useShownField,
     Form,

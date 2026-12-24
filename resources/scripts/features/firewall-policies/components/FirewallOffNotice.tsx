@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { isolate } from '@/utils/bidi.ts'
 import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
@@ -40,18 +41,20 @@ const FirewallOffNotice = ({ clusters }: { clusters: UnenforcedCluster[] }) => {
     return (
         <NoticeLine
             action={
-                <Button variant='outline' size='sm' asChild>
-                    {clusters.length === 1 ? (
-                        <Link
-                            to='/admin/nodes/$nodeId'
-                            params={{ nodeId: String(first.nodeId) }}
-                        >
-                            {t`Review`}
-                        </Link>
-                    ) : (
-                        <Link to='/admin/nodes'>{t`Review`}</Link>
-                    )}
-                </Button>
+                <Can permission='nodes.manage'>
+                    <Button variant='outline' size='sm' asChild>
+                        {clusters.length === 1 ? (
+                            <Link
+                                to='/admin/nodes/$nodeId'
+                                params={{ nodeId: String(first.nodeId) }}
+                            >
+                                {t`Review`}
+                            </Link>
+                        ) : (
+                            <Link to='/admin/nodes'>{t`Review`}</Link>
+                        )}
+                    </Button>
+                </Can>
             }
         >
             {where} {effect}

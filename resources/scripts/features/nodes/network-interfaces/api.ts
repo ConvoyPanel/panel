@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     NetworkInterface,
     NodeBridge,
@@ -326,7 +327,10 @@ export const useNetworkInterfaces = (id?: number | null) => {
     const { nodeId: routeNodeId } = useParams({ strict: false })
     const nodeId = id ?? Number(routeNodeId)
 
-    return useQuery(networkInterfaceQueries.list(nodeId))
+    return useQuery({
+        ...networkInterfaceQueries.list(nodeId),
+        enabled: useAdminPermission('nodes.read') && !!nodeId,
+    })
 }
 
 export const createNetworkInterface = async (

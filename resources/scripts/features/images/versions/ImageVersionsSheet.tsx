@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { imageDefinitionQueries } from '@/features/images/definitions/api.ts'
 import DiskUploadField from '@/features/images/uploads/DiskUploadField'
 import { UploadedDisk } from '@/features/images/uploads/api'
@@ -256,79 +257,84 @@ const ImageVersionsSheet = ({
                             </CardContent>
                         </Card>
 
-                        <div className={'flex flex-col gap-4'}>
-                            <p
-                                className={
-                                    'text-foreground text-sm font-medium'
-                                }
-                            >
-                                <Trans>New version</Trans>
-                            </p>
-                            <InputForm
-                                name={'version'}
-                                technical
-                                label={t`Version`}
-                                placeholder={'1.0.0'}
-                            />
-                            <CheckboxForm
-                                name={'isActive'}
-                                label={t`Use for new servers`}
-                                description={t`New servers and reinstalls get the highest version that isn’t retired. Leave this off to publish it retired.`}
-                            />
-
-                            {disks.map((disk, index) => (
-                                <DiskRow
-                                    key={index}
-                                    disk={disk}
-                                    errors={
-                                        form.formState.errors.disks?.[index]
-                                    }
-                                    onChange={values => patch(index, values)}
-                                    onUploaded={uploaded =>
-                                        adopt(index, uploaded)
-                                    }
-                                    onRemove={
-                                        disk.role === ImageDiskRole.SYSTEM
-                                            ? undefined
-                                            : () =>
-                                                  setDisks(current =>
-                                                      current.filter(
-                                                          (_, i) => i !== index
-                                                      )
-                                                  )
-                                    }
-                                />
-                            ))}
-
-                            {!disks.some(
-                                d => d.role === ImageDiskRole.EFIVARS
-                            ) && (
-                                <Button
-                                    type={'button'}
-                                    variant={'outline'}
-                                    size={'sm'}
-                                    className={'self-start'}
-                                    onClick={() =>
-                                        setDisks(current => [
-                                            ...current,
-                                            {
-                                                ...emptySystemDisk(),
-                                                slot: 'efidisk0',
-                                                role: ImageDiskRole.EFIVARS,
-                                            },
-                                        ])
+                        <Can permission='image-groups.manage'>
+                            <div className={'flex flex-col gap-4'}>
+                                <p
+                                    className={
+                                        'text-foreground text-sm font-medium'
                                     }
                                 >
-                                    <IconPlus className={'size-4'} />
-                                    <Trans>Add UEFI varstore</Trans>
-                                </Button>
-                            )}
-                        </div>
-                        <SheetFooter className={'mt-auto'}>
-                            <FormButton>
-                                <Trans>Publish version</Trans>
-                            </FormButton>
-                        </SheetFooter>
+                                    <Trans>New version</Trans>
+                                </p>
+                                <InputForm
+                                    name={'version'}
+                                    technical
+                                    label={t`Version`}
+                                    placeholder={'1.0.0'}
+                                />
+                                <CheckboxForm
+                                    name={'isActive'}
+                                    label={t`Use for new servers`}
+                                    description={t`New servers and reinstalls get the highest version that isn’t retired. Leave this off to publish it retired.`}
+                                />
+
+                                {disks.map((disk, index) => (
+                                    <DiskRow
+                                        key={index}
+                                        disk={disk}
+                                        errors={
+                                            form.formState.errors.disks?.[index]
+                                        }
+                                        onChange={values =>
+                                            patch(index, values)
+                                        }
+                                        onUploaded={uploaded =>
+                                            adopt(index, uploaded)
+                                        }
+                                        onRemove={
+                                            disk.role === ImageDiskRole.SYSTEM
+                                                ? undefined
+                                                : () =>
+                                                      setDisks(current =>
+                                                          current.filter(
+                                                              (_, i) =>
+                                                                  i !== index
+                                                          )
+                                                      )
+                                        }
+                                    />
+                                ))}
+
+                                {!disks.some(
+                                    d => d.role === ImageDiskRole.EFIVARS
+                                ) && (
+                                    <Button
+                                        type={'button'}
+                                        variant={'outline'}
+                                        size={'sm'}
+                                        className={'self-start'}
+                                        onClick={() =>
+                                            setDisks(current => [
+                                                ...current,
+                                                {
+                                                    ...emptySystemDisk(),
+                                                    slot: 'efidisk0',
+                                                    role: ImageDiskRole.EFIVARS,
+                                                },
+                                            ])
+                                        }
+                                    >
+                                        <IconPlus className={'size-4'} />
+                                        <Trans>Add UEFI varstore</Trans>
+                                    </Button>
+                                )}
+                            </div>
+                            <SheetFooter className={'mt-auto'}>
+                                <FormButton>
+                                    <Trans>Publish version</Trans>
+                                </FormButton>
+                            </SheetFooter>
+                        </Can>
                     </form>
                 </Form>
             </SheetContent>
@@ -432,7 +438,7 @@ const VersionRow = ({
                 </span>
             </div>
             {busy && <Spinner className={'size-4'} />}
-            <Actions name={label}>
+            <Actions name={label} permission={'image-groups.manage'}>
                 <DropdownMenuItem
                     disabled={busy}
                     onClick={async () => {

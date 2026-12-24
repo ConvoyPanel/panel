@@ -1,7 +1,7 @@
+import PageLink from '@/features/auth/components/PageLink.tsx'
 import { nodeGuestsQuery } from '@/features/nodes/guests.ts'
 import { Plural, Trans } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 
@@ -40,7 +40,7 @@ const MissingGuestsNotice = ({ nodeId }: { nodeId: number }) => {
                 <ul className={'mt-1.5 flex flex-wrap gap-x-4 gap-y-1'}>
                     {missing.slice(0, MAX_NAMED).map(server => (
                         <li key={server.serverId} className={'min-w-0'}>
-                            <Link
+                            <PageLink
                                 to={'/admin/servers/$serverId'}
                                 params={{ serverId: String(server.serverId) }}
                                 className={
@@ -48,7 +48,7 @@ const MissingGuestsNotice = ({ nodeId }: { nodeId: number }) => {
                                 }
                             >
                                 <bdi>{server.serverName}</bdi>
-                            </Link>{' '}
+                            </PageLink>{' '}
                             <span className={'tabular-nums'}>
                                 ({server.vmid})
                             </span>

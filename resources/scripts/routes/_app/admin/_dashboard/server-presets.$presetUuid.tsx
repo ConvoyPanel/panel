@@ -9,4 +9,5 @@ export const Route = createFileRoute(
     // No title: the parent contributes "Server presets" to the breadcrumb, and
     // the preset's name is on the page heading.
     loader: () => prefetch(serverPresetQueries.list()),
+    staticData: { permission: 'servers.manage' },
 })

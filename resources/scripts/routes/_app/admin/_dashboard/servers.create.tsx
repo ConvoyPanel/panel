@@ -5,6 +5,7 @@ import { z } from 'zod'
 export const Route = createFileRoute('/_app/admin/_dashboard/servers/create')({
     staticData: {
         title: msg`New server`,
+        permission: 'servers.manage',
     },
     // In the address, so the browser's Back goes to the previous step. The
     // form isn't, so a step that hasn't been reached falls back to the first.

@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useNodes } from '@/features/nodes/api.ts'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { Node } from '@/types/node.ts'
@@ -166,14 +167,19 @@ export const NodeList = ({
                         {nodes.length > 0 ? (
                             <Trans>No nodes found</Trans>
                         ) : (
-                            <Link
-                                to={'/admin/nodes/create'}
-                                className={
-                                    'text-foreground underline underline-offset-4'
-                                }
+                            <Can
+                                permission='anchors.manage'
+                                fallback={<Trans>No nodes</Trans>}
                             >
-                                <Trans>Add a node</Trans>
-                            </Link>
+                                <Link
+                                    to={'/admin/nodes/create'}
+                                    className={
+                                        'text-foreground underline underline-offset-4'
+                                    }
+                                >
+                                    <Trans>Add a node</Trans>
+                                </Link>
+                            </Can>
                         )}
                     </CommandEmpty>
                 )}

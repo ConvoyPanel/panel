@@ -1,3 +1,5 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
+import type { AdminPermission } from '@/features/roles/types.ts'
 import { usePageNames } from '@/hooks/use-title.ts'
 import { cn } from '@/utils'
 import { ComponentProps, ReactNode } from 'react'
@@ -53,6 +55,11 @@ interface Props extends ComponentProps<'div'> {
     /** 34px buttons, primary first. */
     action?: ReactNode
     /**
+     * What the next action needs. An admin's role without it gets the title
+     * alone, not a line about something it can't do.
+     */
+    permission?: AdminPermission
+    /**
      * The whole page is this empty state (Empty board): it fills the content
      * area and centers in it. For a list with no records use `ListPage`, which
      * keeps the title. Leave the `Heading` and the toolbar out when you pass
@@ -96,43 +103,50 @@ const SimpleEmptyState = ({
     title,
     description,
     action,
+    permission,
     page = false,
     headingLevel = page ? 2 : undefined,
     className,
     ...props
-}: Props) => (
-    <Empty
-        className={cn(
-            // The content area's height: the 52px top bar, the panel's 8px
-            // bottom margin and the column's 24px and 32px padding. The space
-            // under the content lifts it above the middle, to where the Empty
-            // board puts it.
-            page &&
-                'relative min-h-[calc(100svh-7.25rem-var(--app-bar)-var(--safe-bottom))] py-0 pb-[90px]',
-            className
-        )}
-        {...props}
-    >
-        {page && <PageName />}
-        {illustration !== 'none' ? (
-            <EmptyMedia>
-                <EmptyArt name={illustration} />
-            </EmptyMedia>
-        ) : (
-            Icon && (
-                <EmptyMedia variant={'icon'}>
-                    <Icon />
+}: Props) => {
+    const isAllowed = useAdminPermission(permission)
+
+    return (
+        <Empty
+            className={cn(
+                // The content area's height: the 52px top bar, the panel's 8px
+                // bottom margin and the column's 24px and 32px padding. The space
+                // under the content lifts it above the middle, to where the Empty
+                // board puts it.
+                page &&
+                    'relative min-h-[calc(100svh-7.25rem-var(--app-bar)-var(--safe-bottom))] py-0 pb-[90px]',
+                className
+            )}
+            {...props}
+        >
+            {page && <PageName />}
+            {illustration !== 'none' ? (
+                <EmptyMedia>
+                    <EmptyArt name={illustration} />
                 </EmptyMedia>
-            )
-        )}
-        <EmptyHeader>
-            <EmptyTitle as={headingLevel ? `h${headingLevel}` : 'div'}>
-                {title}
-            </EmptyTitle>
-            {description && <EmptyDescription>{description}</EmptyDescription>}
-        </EmptyHeader>
-        {action && <EmptyContent>{action}</EmptyContent>}
-    </Empty>
-)
+            ) : (
+                Icon && (
+                    <EmptyMedia variant={'icon'}>
+                        <Icon />
+                    </EmptyMedia>
+                )
+            )}
+            <EmptyHeader>
+                <EmptyTitle as={headingLevel ? `h${headingLevel}` : 'div'}>
+                    {title}
+                </EmptyTitle>
+                {isAllowed && description && (
+                    <EmptyDescription>{description}</EmptyDescription>
+                )}
+            </EmptyHeader>
+            {isAllowed && action && <EmptyContent>{action}</EmptyContent>}
+        </Empty>
+    )
+}
 
 export default SimpleEmptyState

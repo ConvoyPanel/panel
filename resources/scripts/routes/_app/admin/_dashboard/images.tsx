@@ -8,5 +8,6 @@ export const Route = createFileRoute('/_app/admin/_dashboard/images')({
     loader: () => prefetch(imageGroupQueries.list({})),
     staticData: {
         title: msg`Images`,
+        permission: 'image-groups.read',
     },
 })

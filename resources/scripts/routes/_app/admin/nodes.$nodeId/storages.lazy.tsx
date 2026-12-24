@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useNode } from '@/features/nodes/api.ts'
 import CreateStorageModal from '@/features/nodes/components/Storages/CreateStorageModal.tsx'
 import DeleteStorageModal from '@/features/nodes/components/Storages/DeleteStorageModal.tsx'
@@ -73,10 +74,12 @@ const NodeStorages = () => {
     } = useStorages(undefined, { refetchInterval: STORAGE_REFRESH })
 
     const addButton = (
-        <Button onClick={() => setAdding(true)}>
-            <IconPlus className={'size-4'} />
-            <Trans>Add storage</Trans>
-        </Button>
+        <Can permission='nodes.manage'>
+            <Button onClick={() => setAdding(true)}>
+                <IconPlus className={'size-4'} />
+                <Trans>Add storage</Trans>
+            </Button>
+        </Can>
     )
 
     const dialogs = (
@@ -94,6 +97,7 @@ const NodeStorages = () => {
             isLoading={!storages && !isError}
             empty={{
                 illustration: 'storage',
+                permission: 'nodes.manage',
                 title: t`No storages`,
                 description: t`Add a storage on this node.`,
                 action: addButton,
@@ -103,7 +107,9 @@ const NodeStorages = () => {
             <PageToolbar
                 actions={
                     <>
-                        <LoadBalancerSidebar />
+                        <Can permission='nodes.manage'>
+                            <LoadBalancerSidebar />
+                        </Can>
                         {addButton}
                     </>
                 }

@@ -248,7 +248,7 @@ const SignInSettingsPage = () => {
             {isLoading || !settings ? (
                 <Skeleton className={'rounded-tray h-96'} />
             ) : (
-                <Form {...form}>
+                <Form {...form} permission='settings.manage'>
                     <form
                         noValidate
                         className={'flex flex-col gap-5'}

@@ -1,3 +1,4 @@
+import AdminPortForwardController from '@/wayfinder/actions/App/Http/Controllers/Admin/Servers/PortForwardController'
 import PortForwardController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/PortForwardController'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
@@ -61,24 +62,37 @@ export const portForwardSchema = z.object({
 
 export type PortForwardInput = z.infer<typeof portForwardSchema>
 
-const getSettings = async (server: string): Promise<PortForwardSettings> =>
+/** Who is asking: the client API answers the server's owner and who runs it. */
+export type PortForwardSource = 'client' | 'admin'
+
+const getSettings = async (
+    server: string,
+    source: PortForwardSource
+): Promise<PortForwardSettings> =>
     (
         await apiFetch<DataResponse<PortForwardSettings>>(
-            PortForwardController.index(server)
+            source === 'admin'
+                ? AdminPortForwardController.index[
+                      '/api/admin/servers/{server}/port-forwards'
+                  ](server)
+                : PortForwardController.index(server)
         )
     ).data
 
 export const portForwardQueries = {
     all: (server: string) => ['servers', server, 'port-forwards'] as const,
-    settings: (server: string) =>
+    settings: (server: string, source: PortForwardSource = 'client') =>
         queryOptions({
             queryKey: portForwardQueries.all(server),
-            queryFn: () => getSettings(server),
+            queryFn: () => getSettings(server, source),
         }),
 }
 
-export const usePortForwards = (server: string, enabled = true) =>
-    useQuery({ ...portForwardQueries.settings(server), enabled })
+export const usePortForwards = (
+    server: string,
+    enabled = true,
+    source?: PortForwardSource
+) => useQuery({ ...portForwardQueries.settings(server, source), enabled })
 
 const body = (input: PortForwardInput) => ({
     protocol: input.protocol,

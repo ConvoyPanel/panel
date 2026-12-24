@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     describeCadence,
     formatRunTime,
@@ -123,6 +124,8 @@ interface Props {
 const PolicyTable = ({ policies, filter, onEdit, readOnly }: Props) => {
     const confirm = useConfirmationStore(state => state.confirm)
 
+    const canManage = useAdminPermission('servers.manage')
+
     const toggle = async (policy: BackupPolicy, isEnabled: boolean) => {
         try {
             await togglePolicy(policy.uuid, isEnabled)
@@ -181,7 +184,7 @@ const PolicyTable = ({ policies, filter, onEdit, readOnly }: Props) => {
             cell: policy => (
                 <span className='flex min-w-0 items-center gap-2.5'>
                     <ScheduleMark kind='policy' />
-                    {readOnly?.(policy) ? (
+                    {!canManage || readOnly?.(policy) ? (
                         <span className='text-foreground truncate font-medium'>
                             {policy.name}
                         </span>
@@ -239,6 +242,7 @@ const PolicyTable = ({ policies, filter, onEdit, readOnly }: Props) => {
                 readOnly?.(policy) ? null : (
                     <Switch
                         checked={policy.isEnabled}
+                        disabled={!canManage}
                         onCheckedChange={checked => toggle(policy, checked)}
                         aria-label={switchLabel(policy)}
                         className='align-middle'
@@ -258,7 +262,7 @@ const PolicyTable = ({ policies, filter, onEdit, readOnly }: Props) => {
                         <IconChevronRight className='size-[15px]' stroke={2} />
                     </Link>
                 ) : (
-                    <Actions>
+                    <Actions permission='servers.manage'>
                         <DropdownMenuItem onClick={() => onEdit(policy)}>
                             <Trans>Edit</Trans>
                         </DropdownMenuItem>

@@ -5,6 +5,7 @@ import { extraAddresses } from '@/features/servers/networking/extra-addresses.ts
 import {
     type PortForward,
     type PortForwardSettings,
+    type PortForwardSource,
     usePortForwards,
 } from '@/features/servers/port-forwards/api.ts'
 import type { Address } from '@/types/address.ts'
@@ -121,6 +122,8 @@ const workingForwards = (settings: PortForwardSettings | undefined) =>
 interface Props {
     server: Server | undefined
     addresses: Address[] | undefined
+    /** The admin API, for a role that reads servers and doesn't run them. */
+    source?: PortForwardSource
 }
 
 /**
@@ -128,10 +131,13 @@ interface Props {
  * on the right, and a copy button with an equal 8px inset (Main board). Behind
  * NAT the public address and port of each forward come first.
  */
-const AddressesCard = ({ server, addresses }: Props) => {
+const AddressesCard = ({ server, addresses, source = 'client' }: Props) => {
     const { data: settings, isLoading } = usePortForwards(
         server?.uuid ?? '',
-        !!server?.permissions.includes('firewall.read')
+        !!server &&
+            (source === 'admin' ||
+                server.permissions.includes('firewall.read')),
+        source
     )
     const forwards = workingForwards(settings)
     const moreForwards = forwards.length - FORWARDS_SHOWN

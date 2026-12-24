@@ -11,6 +11,7 @@ import {
     FormItem,
     FormLabel,
     FormMessage,
+    useFormAccess,
 } from '@/components/ui/Form'
 import { InputProps } from '@/components/ui/Input'
 import {
@@ -66,11 +67,13 @@ const LimitFieldRow = ({
     offValue = -1,
     className,
     fieldClassName,
-    disabled,
+    disabled: isOff = false,
     type = 'number',
     ...props
 }: RowProps) => {
     const { t } = useLingui()
+    const canEdit = useFormAccess()
+    const disabled = isOff || !canEdit
     const off = isOffValue(field.value, offValue)
     const inputRef = useRef<HTMLInputElement | null>(null)
     // The last value the limit had, so off and on again restores it.

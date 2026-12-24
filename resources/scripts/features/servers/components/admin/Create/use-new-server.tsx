@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { Trans } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -18,10 +19,12 @@ const useNewServer = () => {
 
     return {
         newServerButton: (
-            <Button onClick={() => setOpen(true)}>
-                <IconPlus className={'size-4'} />
-                <Trans>New server</Trans>
-            </Button>
+            <Can permission='servers.manage'>
+                <Button onClick={() => setOpen(true)}>
+                    <IconPlus className={'size-4'} />
+                    <Trans>New server</Trans>
+                </Button>
+            </Can>
         ),
         newServerDialog: (
             <ResponsiveDialog open={open} onOpenChange={setOpen}>

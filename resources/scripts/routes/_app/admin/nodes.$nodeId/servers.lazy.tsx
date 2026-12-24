@@ -68,9 +68,10 @@ const columns: ColumnDef<Server>[] = [
             skeletonWidth: '4rem',
         },
     },
-    actionsColumn<Server>(({ row }) => (
-        <ServerPowerActions server={row.original} />
-    )),
+    actionsColumn<Server>(
+        ({ row }) => <ServerPowerActions server={row.original} />,
+        { permission: 'servers.power' }
+    ),
 ]
 
 const NodeServers = () => {
@@ -98,6 +99,7 @@ const NodeServers = () => {
             isLoading={!data && !isError}
             empty={{
                 illustration: 'server',
+                permission: 'servers.manage',
                 title: t`No servers`,
                 description: t`Create a server on this node.`,
                 action: newServerButton,
@@ -142,7 +144,7 @@ const NodeServers = () => {
                                     <ServerStatus server={server} />
                                 </span>
                             </div>
-                            <Actions>
+                            <Actions permission='servers.power'>
                                 <ServerPowerActions server={server} />
                             </Actions>
                         </div>

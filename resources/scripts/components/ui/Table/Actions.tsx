@@ -1,3 +1,5 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
+import type { AdminPermission } from '@/features/roles/types.ts'
 import { useLingui } from '@lingui/react/macro'
 import { IconDots } from '@tabler/icons-react'
 import { CellContext, ColumnDef } from '@tanstack/react-table'
@@ -24,12 +26,22 @@ interface Props {
      * trigger is disabled and carries it as its tooltip and label.
      */
     disabledReason?: string
+    /** What the whole menu needs. An admin's role without it gets no menu. */
+    permission?: AdminPermission | AdminPermission[]
 }
 
-const Actions = ({ children, name: givenName, disabledReason }: Props) => {
+const Actions = ({
+    children,
+    name: givenName,
+    disabledReason,
+    permission,
+}: Props) => {
     const { t } = useLingui()
     const row = useRowName()
     const name = givenName ?? row
+    const isAllowed = useAdminPermission(permission)
+
+    if (!isAllowed) return null
 
     return (
         <DropdownMenu>
@@ -57,14 +69,22 @@ const Actions = ({ children, name: givenName, disabledReason }: Props) => {
 
 export const actionsColumn = <TData,>(
     children: (data: CellContext<TData, any>) => ReactNode,
-    /** Returns the reason this row's menu is closed, or undefined when it is open. */
-    disabledReason?: (data: CellContext<TData, any>) => string | undefined
+    {
+        disabledReason,
+        permission,
+    }: Pick<Props, 'permission'> & {
+        /** Returns the reason this row's menu is closed, or undefined when it is open. */
+        disabledReason?: (data: CellContext<TData, any>) => string | undefined
+    } = {}
 ): ColumnDef<TData> => {
     return {
         id: 'actions',
         cell: data => {
             return (
-                <Actions disabledReason={disabledReason?.(data)}>
+                <Actions
+                    permission={permission}
+                    disabledReason={disabledReason?.(data)}
+                >
                     {children(data)}
                 </Actions>
             )

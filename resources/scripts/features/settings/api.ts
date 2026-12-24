@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     BYTES_PER_MB,
     overagePenaltyFields,
@@ -335,7 +336,11 @@ export const mailSettingsQuery = () =>
         queryFn: getMailSettings,
     })
 
-export const useMailSettings = () => useQuery(mailSettingsQuery())
+export const useMailSettings = () =>
+    useQuery({
+        ...mailSettingsQuery(),
+        enabled: useAdminPermission('settings.read'),
+    })
 
 export const updateMailSettings = async ({
     payload,

@@ -1,4 +1,4 @@
-import useAdminPermission from '@/features/auth/use-admin-permission.ts'
+import Can from '@/features/auth/components/Can.tsx'
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import { describeMissingGuest } from '@/features/servers/flag-copy.ts'
 import ImportGuestLink from '@/features/servers/import/components/ImportGuestLink.tsx'
@@ -25,7 +25,6 @@ import { Button } from '@/components/ui/Button'
  */
 const GuestMissingNotice = ({ server }: { server: Server }) => {
     const navigate = useNavigate()
-    const canManage = useAdminPermission('servers.manage')
     const deletion = useServerDeletion({
         onDeleted: () => void navigate({ to: '/admin/servers' }),
     })
@@ -37,26 +36,26 @@ const GuestMissingNotice = ({ server }: { server: Server }) => {
                 <Trans>This server's VM is gone</Trans>
             </AlertTitle>
             <AlertDescription>{describeMissingGuest(server)}</AlertDescription>
-            <AlertAction>
-                {guests.length > 0 && canManage && (
-                    <ImportGuestLink guests={guests} />
-                )}
-                <Button variant={'outline'} size={'sm'} asChild>
-                    <Link
-                        to={'/servers/$serverUuid/backups'}
-                        params={{ serverUuid: server.uuid }}
+            <Can permission='servers.manage'>
+                <AlertAction>
+                    {guests.length > 0 && <ImportGuestLink guests={guests} />}
+                    <Button variant={'outline'} size={'sm'} asChild>
+                        <Link
+                            to={'/servers/$serverUuid/backups'}
+                            params={{ serverUuid: server.uuid }}
+                        >
+                            <Trans>Restore a backup</Trans>
+                        </Link>
+                    </Button>
+                    <Button
+                        variant={'outline'}
+                        size={'sm'}
+                        onClick={() => deletion.requestDelete(server)}
                     >
-                        <Trans>Restore a backup</Trans>
-                    </Link>
-                </Button>
-                <Button
-                    variant={'outline'}
-                    size={'sm'}
-                    onClick={() => deletion.requestDelete(server)}
-                >
-                    <Trans>Delete server</Trans>
-                </Button>
-            </AlertAction>
+                        <Trans>Delete server</Trans>
+                    </Button>
+                </AlertAction>
+            </Can>
             {deletion.dialog}
         </Alert>
     )

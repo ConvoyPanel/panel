@@ -35,5 +35,6 @@ export const canManageUser = (
 ) =>
     me !== undefined &&
     (me.isRootAdmin ||
-        (!user.isRootAdmin &&
+        (holdsPermission(me.adminPermissions, 'users.manage') &&
+            !user.isRootAdmin &&
             (user.adminRole === null || canAssignRole(me, user.adminRole))))

@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import {
     provisionerQueries,
     useDeleteProvisionerMutation,
@@ -78,15 +79,20 @@ const Provisioners = () => {
             sortBy: provisioner => provisioner.name,
             header: t`Name`,
             cell: provisioner => (
-                <button
-                    type={'button'}
-                    className={
-                        'text-foreground block max-w-[16rem] truncate text-left font-medium underline-offset-4 hover:underline'
-                    }
-                    onClick={() => edit(provisioner)}
+                <Can
+                    permission='image-groups.manage'
+                    fallback={<LongText>{provisioner.name}</LongText>}
                 >
-                    <LongText>{provisioner.name}</LongText>
-                </button>
+                    <button
+                        type={'button'}
+                        className={
+                            'text-foreground block max-w-[16rem] truncate text-left font-medium underline-offset-4 hover:underline'
+                        }
+                        onClick={() => edit(provisioner)}
+                    >
+                        <LongText>{provisioner.name}</LongText>
+                    </button>
+                </Can>
             ),
         },
         {
@@ -128,18 +134,23 @@ const Provisioners = () => {
                 const name = isolate(provisioner.name)
 
                 return (
-                    <button
-                        type={'button'}
-                        // Underlined at rest, so the count reads as the way in
-                        // to attaching it, not just a number.
-                        className={
-                            'text-foreground decoration-muted-foreground/50 hover:decoration-foreground underline underline-offset-4'
-                        }
-                        onClick={() => setImagesOf(provisioner)}
-                        aria-label={t`Images that run ${name}`}
+                    <Can
+                        permission='image-groups.manage'
+                        fallback={provisioner.imageCount}
                     >
-                        {provisioner.imageCount}
-                    </button>
+                        <button
+                            type={'button'}
+                            // Underlined at rest, so the count reads as the way in
+                            // to attaching it, not just a number.
+                            className={
+                                'text-foreground decoration-muted-foreground/50 hover:decoration-foreground underline underline-offset-4'
+                            }
+                            onClick={() => setImagesOf(provisioner)}
+                            aria-label={t`Images that run ${name}`}
+                        >
+                            {provisioner.imageCount}
+                        </button>
+                    </Can>
                 )
             },
         },
@@ -147,7 +158,7 @@ const Provisioners = () => {
             key: 'actions',
             align: 'right',
             cell: provisioner => (
-                <Actions>
+                <Actions permission='image-groups.manage'>
                     <DropdownMenuItem onClick={() => edit(provisioner)}>
                         <Trans>Edit</Trans>
                     </DropdownMenuItem>
@@ -167,10 +178,12 @@ const Provisioners = () => {
     ]
 
     const addButton = (
-        <Button onClick={() => setTarget({ mode: 'new' })}>
-            <IconPlus className={'size-4'} />
-            <Trans>Add provisioner</Trans>
-        </Button>
+        <Can permission='image-groups.manage'>
+            <Button onClick={() => setTarget({ mode: 'new' })}>
+                <IconPlus className={'size-4'} />
+                <Trans>Add provisioner</Trans>
+            </Button>
+        </Can>
     )
 
     const dialog = (
@@ -196,6 +209,7 @@ const Provisioners = () => {
                 title: t`No provisioners`,
                 description: t`Add a script, then attach it to an image.`,
                 action: addButton,
+                permission: 'image-groups.manage',
             }}
             dialogs={dialog}
         >

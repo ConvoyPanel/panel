@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useServer } from '@/features/servers/admin/api.ts'
 import AddServerDiskModal from '@/features/servers/components/admin/detail/AddServerDiskModal.tsx'
 import MoveServerDiskModal from '@/features/servers/components/admin/detail/MoveServerDiskModal.tsx'
@@ -155,15 +156,21 @@ const ServerDisksPanel = ({ serverId }: Props) => {
         {
             id: 'actions',
             size: 40,
-            cell: ({ row }) => <Actions>{renderActions(row.original)}</Actions>,
+            cell: ({ row }) => (
+                <Actions permission='servers.manage'>
+                    {renderActions(row.original)}
+                </Actions>
+            ),
         },
     ]
 
     const addButton = (
-        <Button onClick={() => setAddOpen(true)} disabled={!server}>
-            <IconPlus className='size-4' />
-            <Trans>Add disk</Trans>
-        </Button>
+        <Can permission='servers.manage'>
+            <Button onClick={() => setAddOpen(true)} disabled={!server}>
+                <IconPlus className='size-4' />
+                <Trans>Add disk</Trans>
+            </Button>
+        </Can>
     )
 
     return (
@@ -186,6 +193,7 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                     <Card>
                         <CardContent>
                             <SimpleEmptyState
+                                permission='servers.manage'
                                 icon={IconDatabaseOff}
                                 illustration={'storage'}
                                 title={t`No attached disks`}
@@ -227,7 +235,9 @@ const ServerDisksPanel = ({ serverId }: Props) => {
                                 </Badge>
                             </ItemContent>
                             <ItemActions>
-                                <Actions>{renderActions(disk)}</Actions>
+                                <Actions permission='servers.manage'>
+                                    {renderActions(disk)}
+                                </Actions>
                             </ItemActions>
                         </Item>
                     )

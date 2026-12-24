@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import {
     type MailSettingsForm,
     mailSettingsQuery,
@@ -190,7 +191,7 @@ const MailSettingsPage = () => {
             {isLoading ? (
                 <Skeleton className={'rounded-tray h-96'} />
             ) : (
-                <Form {...form}>
+                <Form {...form} permission='settings.manage'>
                     {/* One form across both trays: a single save, on the
                         page under them. The test send is the Sender tray's
                         own action and stays in its footer. */}
@@ -298,14 +299,16 @@ const MailSettingsPage = () => {
                                 </div>
                             </CardContent>
                             <CardFooter>
-                                <Button
-                                    type={'button'}
-                                    variant={'outline'}
-                                    loading={isTesting}
-                                    onClick={test}
-                                >
-                                    <Trans>Send test email</Trans>
-                                </Button>
+                                <Can permission='settings.manage'>
+                                    <Button
+                                        type={'button'}
+                                        variant={'outline'}
+                                        loading={isTesting}
+                                        onClick={test}
+                                    >
+                                        <Trans>Send test email</Trans>
+                                    </Button>
+                                </Can>
                             </CardFooter>
                         </Card>
 

@@ -182,6 +182,7 @@ const GuestStep = ({
             <Card>
                 <CardContent>
                     <SimpleEmptyState
+                        permission='anchors.manage'
                         illustration={'node'}
                         title={t`No nodes`}
                         description={t`Add the Proxmox host whose VMs you want to import.`}
@@ -335,7 +336,11 @@ const GuestStep = ({
                                 <span className={'text-foreground font-medium'}>
                                     {nodeName}
                                 </span>
-                                <span className={'text-muted-foreground'}>
+                                <span
+                                    className={
+                                        'text-muted-foreground min-w-0 wrap-anywhere'
+                                    }
+                                >
                                     <Trans>Guests not listed · {reason}</Trans>
                                 </span>
                             </span>

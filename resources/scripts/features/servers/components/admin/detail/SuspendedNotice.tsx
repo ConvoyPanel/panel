@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import {
     canSetSuspension,
     useUnsuspend,
@@ -26,16 +27,18 @@ const SuspendedNotice = ({ server }: { server: Server }) => {
     return (
         <NoticeLine
             action={
-                <Button
-                    variant={'outline'}
-                    size={'sm'}
-                    // A phone has it as a large button below.
-                    className={'max-sm:hidden'}
-                    disabled={isPending || !canSetSuspension(server)}
-                    onClick={() => unsuspend(server)}
-                >
-                    <Trans>Unsuspend</Trans>
-                </Button>
+                <Can permission='servers.manage'>
+                    <Button
+                        variant={'outline'}
+                        size={'sm'}
+                        // A phone has it as a large button below.
+                        className={'max-sm:hidden'}
+                        disabled={isPending || !canSetSuspension(server)}
+                        onClick={() => unsuspend(server)}
+                    >
+                        <Trans>Unsuspend</Trans>
+                    </Button>
+                </Can>
             }
         >
             {by ? (

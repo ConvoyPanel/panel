@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import {
     addressBlockGroupQueries,
     useAddressBlockGroups,
@@ -133,16 +134,19 @@ const IpamIndex = () => {
                 <AddressCapacityMeter capacity={row.original.capacity} />
             ),
         },
-        actionsColumn<AddressBlockGroup>(({ row }) =>
-            renderActions(row.original)
+        actionsColumn<AddressBlockGroup>(
+            ({ row }) => renderActions(row.original),
+            { permission: 'address-block-groups.manage' }
         ),
     ]
 
     const addButton = (
-        <Button onClick={() => setAdding(true)}>
-            <IconPlus className={'size-4'} />
-            <Trans>Add pool</Trans>
-        </Button>
+        <Can permission='address-block-groups.manage'>
+            <Button onClick={() => setAdding(true)}>
+                <IconPlus className={'size-4'} />
+                <Trans>Add pool</Trans>
+            </Button>
+        </Can>
     )
 
     return (
@@ -159,6 +163,7 @@ const IpamIndex = () => {
                 title: t`No pools`,
                 description: t`A pool holds the addresses your servers get. Add one, then its blocks.`,
                 action: addButton,
+                permission: 'address-block-groups.manage',
             }}
             dialogs={
                 <>
@@ -213,7 +218,9 @@ const IpamIndex = () => {
                                     capacity={group.capacity}
                                 />
                             </div>
-                            <Actions>{renderActions(group)}</Actions>
+                            <Actions permission='address-block-groups.manage'>
+                                {renderActions(group)}
+                            </Actions>
                         </div>
                     )
                 }}

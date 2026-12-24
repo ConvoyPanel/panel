@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import BlockAccessDialog from '@/features/nodes/components/Network/BlockAccessDialog.tsx'
 import CreateNatNetworkModal from '@/features/nodes/components/Network/CreateNatNetworkModal.tsx'
 import CreateNetworkModal from '@/features/nodes/components/Network/CreateNetworkModal.tsx'
@@ -24,10 +25,10 @@ import { PageToolbar } from '@/components/ui/PageToolbar'
 // A fragment, so the toolbar and the empty state wrap the two buttons onto
 // separate lines on a phone instead of pushing one off the edge.
 const NetworkActions = () => (
-    <>
+    <Can permission='nodes.manage'>
         <CreateNatNetworkModal />
         <CreateNetworkModal />
-    </>
+    </Can>
 )
 
 const BlockAccess = () => {
@@ -73,6 +74,7 @@ const NodeNetwork = () => {
             isLoading={!interfaces && !isError}
             empty={{
                 illustration: 'network',
+                permission: 'nodes.manage',
                 title: t`No network interfaces`,
                 description: t`Add a network interface on this node.`,
                 action: <NetworkActions />,

@@ -164,7 +164,7 @@ const ServerGeneralCard = ({ server }: { server: Server }) => {
                     <Trans>General</Trans>
                 </CardTitle>
             </CardHeader>
-            <Form {...form}>
+            <Form {...form} permission='servers.manage'>
                 <form noValidate onSubmit={form.handleSubmit(submit)}>
                     <CardContent
                         className={'grid grid-cols-1 gap-4 @md:grid-cols-2'}

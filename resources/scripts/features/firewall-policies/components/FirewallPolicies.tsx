@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useNode } from '@/features/nodes/api.ts'
 import { targetKind } from '@/features/policies/target.ts'
 import { useLingui } from '@lingui/react/macro'
@@ -32,17 +33,19 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
     const policies = data?.policies
 
     const addButton = (
-        <Button
-            onClick={() =>
-                setTarget(
-                    nodeId
-                        ? { mode: 'new', nodeTags: node?.tags ?? [] }
-                        : { mode: 'new' }
-                )
-            }
-        >
-            <IconPlus className='size-4' /> {t`New policy`}
-        </Button>
+        <Can permission='servers.manage'>
+            <Button
+                onClick={() =>
+                    setTarget(
+                        nodeId
+                            ? { mode: 'new', nodeTags: node?.tags ?? [] }
+                            : { mode: 'new' }
+                    )
+                }
+            >
+                <IconPlus className='size-4' /> {t`New policy`}
+            </Button>
+        </Can>
     )
 
     const dialog = (
@@ -54,6 +57,7 @@ const FirewallPolicies = ({ nodeId }: { nodeId?: number }) => {
             count={policies?.length}
             isLoading={!policies && !isError}
             empty={{
+                permission: 'servers.manage',
                 illustration: 'shield',
                 title: t`No firewall policies`,
                 description: nodeId

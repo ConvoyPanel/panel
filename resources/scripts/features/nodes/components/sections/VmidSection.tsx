@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import {
     type NodeVmids,
     useNodeVmids,
@@ -152,17 +153,19 @@ const VmidSection = ({ nodeId }: { nodeId: number }) => {
                 <CardTitle>
                     <Trans>VMIDs</Trans>
                 </CardTitle>
-                <CardAction>
-                    <Button
-                        type={'button'}
-                        variant={'outline'}
-                        size={'sm'}
-                        disabled={!vmids}
-                        onClick={() => setIsEditing(true)}
-                    >
-                        <Trans>Edit range</Trans>
-                    </Button>
-                </CardAction>
+                <Can permission='nodes.manage'>
+                    <CardAction>
+                        <Button
+                            type={'button'}
+                            variant={'outline'}
+                            size={'sm'}
+                            disabled={!vmids}
+                            onClick={() => setIsEditing(true)}
+                        >
+                            <Trans>Edit range</Trans>
+                        </Button>
+                    </CardAction>
+                </Can>
             </CardHeader>
             <CardContent variant={'rows'} as={'dl'}>
                 {vmids ? (

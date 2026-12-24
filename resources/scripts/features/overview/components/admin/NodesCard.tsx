@@ -1,3 +1,4 @@
+import PageLink from '@/features/auth/components/PageLink.tsx'
 import NodeMark from '@/features/nodes/components/NodeMark.tsx'
 import { isolate } from '@/utils/bidi.ts'
 import { plural, t } from '@lingui/core/macro'
@@ -103,7 +104,7 @@ const columns: CardTableColumn<NodeSummary>[] = [
                 <NodeMark />
                 {/* The status drops below a name it would otherwise squeeze out. */}
                 <span className={'flex min-w-0 flex-wrap items-center gap-x-2'}>
-                    <Link
+                    <PageLink
                         to={'/admin/nodes/$nodeId'}
                         params={{ nodeId: String(node.id) }}
                         className={
@@ -111,7 +112,7 @@ const columns: CardTableColumn<NodeSummary>[] = [
                         }
                     >
                         {node.displayName}
-                    </Link>
+                    </PageLink>
                     {/* Only a node in trouble carries a marker. One that
                     hasn't been checked lately has no figures either. */}
                     {node.status === 'unreachable' && (
@@ -203,6 +204,7 @@ const NodesCard = ({ nodes }: { nodes: NodeSummary[] }) => (
             stretch
             empty={
                 <SimpleEmptyState
+                    permission='anchors.manage'
                     illustration={'none'}
                     icon={IconServer2}
                     title={t`No nodes`}

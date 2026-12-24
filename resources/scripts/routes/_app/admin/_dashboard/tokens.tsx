@@ -12,5 +12,6 @@ export const Route = createFileRoute('/_app/admin/_dashboard/tokens')({
     },
     staticData: {
         title: msg`API tokens`,
+        permission: 'tokens.manage',
     },
 })

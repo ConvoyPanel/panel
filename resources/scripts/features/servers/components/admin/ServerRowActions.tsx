@@ -37,7 +37,7 @@ const ServerRowActions = ({
 
     return (
         <>
-            {(canPower || canManage) && (
+            {canPower && (
                 <>
                     <ServerPowerActions server={server} />
                     {(address || canManage) && <DropdownMenuSeparator />}

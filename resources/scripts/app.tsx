@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import '@/app.css'
+import type { AdminPermission } from '@/features/roles/types.ts'
 import trackPageViews from '@/features/telemetry/page-views.ts'
 import { ThemeProvider } from '@/providers/theme-provider.tsx'
 import '@fontsource/geist-sans/400.css'
@@ -57,6 +58,8 @@ declare module '@tanstack/react-router' {
 
     interface StaticDataRouteOption {
         title?: MessageDescriptor
+        /** What an admin page's data needs (`features/auth/page-access.ts`). */
+        permission?: AdminPermission
     }
 }
 

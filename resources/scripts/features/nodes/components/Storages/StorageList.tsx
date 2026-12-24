@@ -98,7 +98,7 @@ const StorageList = ({ storages }: Props) => {
             key: 'actions',
             align: 'right',
             cell: storage => (
-                <Actions>
+                <Actions permission='nodes.manage'>
                     <DropdownMenuItem
                         onClick={() => openModal('edit', storage)}
                     >

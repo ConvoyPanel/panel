@@ -1,3 +1,5 @@
+import Can from '@/features/auth/components/Can.tsx'
+import PageLink from '@/features/auth/components/PageLink.tsx'
 import {
     addressBlockGroupQueries,
     useAddressBlockGroup,
@@ -16,7 +18,6 @@ import { Node } from '@/types/node.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { IconPlus, IconServer } from '@tabler/icons-react'
-import { Link } from '@tanstack/react-router'
 import { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
 
@@ -41,7 +42,7 @@ const NodeName = ({ node }: { node: Node | undefined }) => (
             <IconServer className={'size-4'} stroke={1.75} />
         </span>
         {node && (
-            <Link
+            <PageLink
                 className={
                     'text-foreground truncate font-medium underline-offset-4 hover:underline'
                 }
@@ -49,7 +50,7 @@ const NodeName = ({ node }: { node: Node | undefined }) => (
                 params={{ nodeId: String(node.id) }}
             >
                 {node.displayName}
-            </Link>
+            </PageLink>
         )}
     </span>
 )
@@ -78,10 +79,12 @@ const AttachedNodesTab = () => {
     const isLocked = !!group?.natNetwork
 
     const attach = isLocked ? undefined : (
-        <Button onClick={() => setAttaching(true)}>
-            <IconPlus className={'size-4'} />
-            <Trans>Attach node</Trans>
-        </Button>
+        <Can permission='address-block-groups.manage'>
+            <Button onClick={() => setAttaching(true)}>
+                <IconPlus className={'size-4'} />
+                <Trans>Attach node</Trans>
+            </Button>
+        </Can>
     )
 
     const renderActions = (networkInterface: NetworkInterface) => (
@@ -145,8 +148,9 @@ const AttachedNodesTab = () => {
         ...(isLocked
             ? []
             : [
-                  actionsColumn<NetworkInterface>(({ row }) =>
-                      renderActions(row.original)
+                  actionsColumn<NetworkInterface>(
+                      ({ row }) => renderActions(row.original),
+                      { permission: 'address-block-groups.manage' }
                   ),
               ]),
     ]
@@ -191,7 +195,9 @@ const AttachedNodesTab = () => {
                                 </span>
                             </div>
                             {!isLocked && (
-                                <Actions>
+                                <Actions
+                                    permission={'address-block-groups.manage'}
+                                >
                                     {renderActions(networkInterface)}
                                 </Actions>
                             )}
@@ -205,6 +211,7 @@ const AttachedNodesTab = () => {
                         title={t`No nodes`}
                         description={t`Attach the nodes whose servers can use this group's addresses.`}
                         action={attach}
+                        permission={'address-block-groups.manage'}
                     />
                 }
                 {...tableProps}

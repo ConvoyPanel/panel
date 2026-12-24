@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import OveragePenaltyFields from '@/features/bandwidth/components/OveragePenaltyFields.tsx'
 import { overagePenaltyDefaults } from '@/features/bandwidth/overage-penalty.ts'
 import {
@@ -154,7 +155,7 @@ const NodeSettings = () => {
 
     return (
         <>
-            <Form {...form}>
+            <Form {...form} permission='nodes.manage'>
                 <form noValidate onSubmit={form.handleSubmit(submit as any)}>
                     {/* Capped so the fields keep a readable measure: AppLayout gives
                     the page up to 1600px, and a form stretched that far pulls
@@ -237,9 +238,11 @@ const NodeSettings = () => {
                                 </CardContent>
                             </Card>
 
-                            <DeleteSection
-                                onDelete={() => void confirmAndDelete(node)}
-                            />
+                            <Can permission='nodes.manage'>
+                                <DeleteSection
+                                    onDelete={() => void confirmAndDelete(node)}
+                                />
+                            </Can>
                         </div>
                     </div>
                 </form>

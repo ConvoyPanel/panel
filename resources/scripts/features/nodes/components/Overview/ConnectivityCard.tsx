@@ -1,5 +1,7 @@
 import { useRelays } from '@/features/anchors/api.ts'
 import CommandBlock from '@/features/anchors/components/CommandBlock.tsx'
+import Can from '@/features/auth/components/Can.tsx'
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     type ConnectivityPath,
     type ConnectivityRow,
@@ -537,6 +539,7 @@ const PathRow = ({
 }) => {
     const { i18n } = useLingui()
     const state = i18n._(states[row.state])
+    const canManage = useAdminPermission('nodes.manage')
 
     // The diagram shows a working path as a closed lock; the list only speaks
     // up when there is something to say.
@@ -589,17 +592,19 @@ const PathRow = ({
                         {row.reason}
                     </p>
                 )}
-                {row.canRetry && <RetryButton nodeId={nodeId} />}
+                {row.canRetry && canManage && <RetryButton nodeId={nodeId} />}
             </div>
-            <Button
-                variant={'ghost'}
-                size={'sm'}
-                type={'button'}
-                className={'-my-1'}
-                onClick={() => onEdit(editorFor[row.path])}
-            >
-                <Trans>Change</Trans>
-            </Button>
+            {canManage && (
+                <Button
+                    variant={'ghost'}
+                    size={'sm'}
+                    type={'button'}
+                    className={'-my-1'}
+                    onClick={() => onEdit(editorFor[row.path])}
+                >
+                    <Trans>Change</Trans>
+                </Button>
+            )}
         </CardRow>
     )
 }
@@ -837,19 +842,25 @@ const ConnectivityCard = ({
                                     </StatusDot>
                                     {/* The enrollment command is on the
                                         node's Settings page. */}
-                                    <Button
-                                        variant={'ghost'}
-                                        size={'sm'}
-                                        className={'-my-1'}
-                                        asChild
-                                    >
-                                        <Link
-                                            to={'/admin/nodes/$nodeId/settings'}
-                                            params={{ nodeId: String(nodeId) }}
+                                    <Can permission='nodes.manage'>
+                                        <Button
+                                            variant={'ghost'}
+                                            size={'sm'}
+                                            className={'-my-1'}
+                                            asChild
                                         >
-                                            <Trans>Install</Trans>
-                                        </Link>
-                                    </Button>
+                                            <Link
+                                                to={
+                                                    '/admin/nodes/$nodeId/settings'
+                                                }
+                                                params={{
+                                                    nodeId: String(nodeId),
+                                                }}
+                                            >
+                                                <Trans>Install</Trans>
+                                            </Link>
+                                        </Button>
+                                    </Can>
                                 </span>
                             </CardRow>
                         )}

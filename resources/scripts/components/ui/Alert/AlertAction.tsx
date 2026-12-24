@@ -12,7 +12,7 @@ const AlertAction = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
             ref={ref}
             data-slot={'alert-action'}
             className={cn(
-                'col-start-2 mt-2 flex flex-wrap items-center gap-2 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:-my-1 sm:self-center',
+                'col-start-2 mt-2 flex flex-wrap items-center gap-2 empty:hidden sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:-my-1 sm:self-center',
                 className
             )}
             {...props}

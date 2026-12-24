@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { useAddressBlockGroup } from '@/features/ipam/api.ts'
 import {
     addressBlockQueries,
@@ -84,10 +85,12 @@ const AddressBlockTab = () => {
     const isLocked = !!group?.natNetwork
 
     const create = isLocked ? undefined : (
-        <Button onClick={() => setAdding(true)}>
-            <IconPlus className={'size-4'} />
-            <Trans>Add block</Trans>
-        </Button>
+        <Can permission='address-block-groups.manage'>
+            <Button onClick={() => setAdding(true)}>
+                <IconPlus className={'size-4'} />
+                <Trans>Add block</Trans>
+            </Button>
+        </Can>
     )
 
     const renderActions = (block: AddressBlock) => (
@@ -178,7 +181,9 @@ const AddressBlockTab = () => {
                 <AddressCapacityMeter capacity={row.original.capacity} />
             ),
         },
-        actionsColumn<AddressBlock>(({ row }) => renderActions(row.original)),
+        actionsColumn<AddressBlock>(({ row }) => renderActions(row.original), {
+            permission: 'address-block-groups.manage',
+        }),
     ]
 
     return (
@@ -224,7 +229,9 @@ const AddressBlockTab = () => {
                                     capacity={block.capacity}
                                 />
                             </div>
-                            <Actions>{renderActions(block)}</Actions>
+                            <Actions permission={'address-block-groups.manage'}>
+                                {renderActions(block)}
+                            </Actions>
                         </div>
                     )
                 }}
@@ -235,6 +242,7 @@ const AddressBlockTab = () => {
                         title={t`No blocks`}
                         description={t`Servers get their addresses from this group's blocks.`}
                         action={create}
+                        permission={'address-block-groups.manage'}
                     />
                 }
                 {...tableProps}

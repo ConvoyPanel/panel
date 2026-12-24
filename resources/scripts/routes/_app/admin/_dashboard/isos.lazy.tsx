@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import {
     type ISO,
     deleteISO,
@@ -158,7 +159,7 @@ function IsoLibrary() {
             key: 'actions',
             align: 'right',
             cell: iso => (
-                <Actions>
+                <Actions permission='isos.manage'>
                     <DropdownMenuItem onClick={() => setEditing(iso)}>
                         <Trans>Edit</Trans>
                     </DropdownMenuItem>
@@ -182,10 +183,12 @@ function IsoLibrary() {
     ]
 
     const addButton = (
-        <Button onClick={() => setAdding(true)}>
-            <IconPlus className={'size-4'} />
-            <Trans>Add ISO</Trans>
-        </Button>
+        <Can permission='isos.manage'>
+            <Button onClick={() => setAdding(true)}>
+                <IconPlus className={'size-4'} />
+                <Trans>Add ISO</Trans>
+            </Button>
+        </Can>
     )
 
     return (
@@ -198,6 +201,7 @@ function IsoLibrary() {
                 title: t`No ISOs`,
                 description: t`Add an ISO to mount on servers.`,
                 action: addButton,
+                permission: 'isos.manage',
             }}
             dialogs={
                 <>

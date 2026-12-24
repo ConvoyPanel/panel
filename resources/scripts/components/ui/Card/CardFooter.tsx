@@ -27,7 +27,7 @@ const CardFooter = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
             className={cn(
                 'text-hint',
                 trayControls,
-                'text-muted-foreground flex min-w-0 flex-wrap items-center justify-between gap-2 pt-1 pr-4 pb-1 pl-4 tabular-nums',
+                'text-muted-foreground flex min-w-0 flex-wrap items-center justify-between gap-2 pt-1 pr-4 pb-1 pl-4 tabular-nums empty:hidden',
                 'has-[[data-slot=button]]:pr-2 [&>:first-child:not([data-slot=button])+*]:ml-auto [&>[data-slot=button]:first-child]:ml-auto',
                 className
             )}

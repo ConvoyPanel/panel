@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import BlockAccessDialog from '@/features/nodes/components/Network/BlockAccessDialog.tsx'
 import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
 import { NetworkInterface, NodeAccess } from '@/types/network-interface.ts'
@@ -28,15 +29,17 @@ const Notice = ({
     return (
         <NoticeLine
             action={
-                <Button variant={'outline'} size={'sm'} onClick={onOpen}>
-                    {isWaiting ? (
-                        <Trans>Show servers</Trans>
-                    ) : access.state === 'failed' ? (
-                        <Trans>Try again</Trans>
-                    ) : (
-                        <Trans>Block access</Trans>
-                    )}
-                </Button>
+                <Can permission='nodes.manage'>
+                    <Button variant={'outline'} size={'sm'} onClick={onOpen}>
+                        {isWaiting ? (
+                            <Trans>Show servers</Trans>
+                        ) : access.state === 'failed' ? (
+                            <Trans>Try again</Trans>
+                        ) : (
+                            <Trans>Block access</Trans>
+                        )}
+                    </Button>
+                </Can>
             }
         >
             {access.state === 'failed' ? (

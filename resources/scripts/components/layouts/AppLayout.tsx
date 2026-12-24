@@ -1,6 +1,7 @@
+import { openPages, usePageAccess } from '@/features/auth/page-access.ts'
 import RestoreNotice from '@/features/node-changes/components/RestoreNotice.tsx'
 import { useLocation } from '@tanstack/react-router'
-import { ReactNode, useMemo } from 'react'
+import type { ReactNode } from 'react'
 
 import { PAGE_FOOTER_ID } from '@/components/layouts/page-footer.ts'
 
@@ -14,7 +15,10 @@ import Sidebar from '@/components/ui/Navigation/Sidebar/Sidebar.tsx'
 import SkipLink from '@/components/ui/Navigation/SkipLink.tsx'
 
 interface Props {
-    /** A grouped `SidebarNav`, or a flat `Route[]` for simple screens. */
+    /**
+     * A grouped `SidebarNav`, or a flat `Route[]` for simple screens. Pages
+     * that the role can't open are left out.
+     */
     routes: SidebarNavInput
     children?: ReactNode
 }
@@ -28,7 +32,8 @@ interface Props {
  * so `position: sticky` and scroll restoration keep working.
  */
 const AppLayout = ({ routes, children }: Props) => {
-    const nav = useMemo(() => normalizeNav(routes), [routes])
+    const canOpen = usePageAccess()
+    const nav = openPages(normalizeNav(routes), canOpen)
     const isAdminArea = useLocation({
         select: ({ pathname }) => /^\/admin(\/|$)/.test(pathname),
     })

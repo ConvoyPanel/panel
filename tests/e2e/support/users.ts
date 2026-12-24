@@ -5,6 +5,10 @@ export const users = {
     superadmin: 'admin@e2e.test',
     user: 'user@e2e.test',
     guest: 'guest@e2e.test',
+    // The limited roles the panel comes with.
+    support: 'support@e2e.test',
+    billing: 'billing@e2e.test',
+    network: 'network@e2e.test',
 } as const
 
 export type Account = keyof typeof users

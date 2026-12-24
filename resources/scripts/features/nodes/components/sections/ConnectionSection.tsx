@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import TestConnectionButton from '@/features/nodes/components/TestConnectionButton.tsx'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
@@ -99,7 +100,9 @@ const ConnectionSection = ({
                 />
             </CardContent>
 
-            <TestConnectionButton nodeId={nodeId} />
+            <Can permission='nodes.manage'>
+                <TestConnectionButton nodeId={nodeId} />
+            </Can>
         </Card>
     )
 }

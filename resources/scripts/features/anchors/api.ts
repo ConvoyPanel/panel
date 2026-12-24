@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     type QueryBuilderParams,
     withQueryBuilderParams,
@@ -162,7 +163,10 @@ export const relayQueries = {
 }
 
 export const useRelays = (params: RelayQueryParams = {}) =>
-    useQuery(relayQueries.list(params))
+    useQuery({
+        ...relayQueries.list(params),
+        enabled: useAdminPermission('anchors.read'),
+    })
 
 const relayPayload = (data: z.infer<typeof relaySchema>) => ({
     name: data.name,

@@ -1,3 +1,4 @@
+import Can from '@/features/auth/components/Can.tsx'
 import { nodeQueries, useEnableClusterFirewall } from '@/features/nodes/api.ts'
 import type { Node } from '@/types/node.ts'
 import { getApiErrorReason } from '@/utils/http.ts'
@@ -72,9 +73,15 @@ const FirewallNotice = ({ node }: { node: Node }) => {
     }
 
     const review = (
-        <Button variant={'outline'} size={'sm'} onClick={() => setOpen(true)}>
-            <Trans>Review</Trans>
-        </Button>
+        <Can permission='nodes.manage'>
+            <Button
+                variant={'outline'}
+                size={'sm'}
+                onClick={() => setOpen(true)}
+            >
+                <Trans>Review</Trans>
+            </Button>
+        </Can>
     )
 
     return (

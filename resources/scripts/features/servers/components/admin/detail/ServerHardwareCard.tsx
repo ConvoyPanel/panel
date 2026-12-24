@@ -138,7 +138,7 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
                     <Skeleton className={'h-32'} />
                 </CardContent>
             ) : (
-                <Form {...form}>
+                <Form {...form} permission='servers.manage'>
                     <form noValidate onSubmit={form.handleSubmit(submit)}>
                         <CardContent className={'space-y-4'}>
                             <FormField

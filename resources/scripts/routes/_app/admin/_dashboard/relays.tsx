@@ -8,5 +8,6 @@ export const Route = createFileRoute('/_app/admin/_dashboard/relays')({
     loader: () => prefetch(relayQueries.list({ perPage: 100 })),
     staticData: {
         title: msg`Relays`,
+        permission: 'anchors.read',
     },
 })

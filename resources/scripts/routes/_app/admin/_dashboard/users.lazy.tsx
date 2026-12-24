@@ -1,4 +1,5 @@
 import { useUser as useCurrentUser } from '@/features/auth/api.ts'
+import Can from '@/features/auth/components/Can.tsx'
 import { useUsers, userQueries } from '@/features/users/api.ts'
 import UserFormDialog from '@/features/users/components/UserFormDialog.tsx'
 import useUserDeletion from '@/features/users/hooks/use-user-deletion.ts'
@@ -209,10 +210,12 @@ const UsersIndex = () => {
     ]
 
     const addButton = (
-        <Button onClick={() => setEditing('new')}>
-            <IconPlus className={'size-4'} />
-            <Trans>Add user</Trans>
-        </Button>
+        <Can permission='users.manage'>
+            <Button onClick={() => setEditing('new')}>
+                <IconPlus className={'size-4'} />
+                <Trans>Add user</Trans>
+            </Button>
+        </Can>
     )
 
     const dialog = (
@@ -238,6 +241,7 @@ const UsersIndex = () => {
                 title: t`No users`,
                 description: t`Add a user to give them access to the panel.`,
                 action: addButton,
+                permission: 'users.manage',
             }}
             dialogs={dialog}
         >
