@@ -20,8 +20,8 @@ interface Props {
  *
  * On a page with a `PageToolbar` it is a child of the toolbar, level with the
  * buttons. On others it goes under the heading, and in a dialog above the
- * fields. Several go in a `NoticeList`. Long text wraps early, so the action
- * stays beside it.
+ * fields. Several go in a `NoticeList`. From `sm` up long text wraps early, so
+ * the action stays beside it.
  */
 const NoticeLine = ({ action, className, children }: Props) => (
     <div
@@ -34,11 +34,7 @@ const NoticeLine = ({ action, className, children }: Props) => (
     >
         <span className={'flex min-w-0 items-start gap-[7px]'}>
             <NoticeDot className={'mt-[6.5px]'} />
-            <span
-                className={
-                    'min-w-0 tabular-nums max-sm:text-balance sm:max-w-lg sm:text-pretty'
-                }
-            >
+            <span className={'min-w-0 text-pretty tabular-nums sm:max-w-lg'}>
                 {children}
             </span>
         </span>
