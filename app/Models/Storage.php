@@ -179,6 +179,30 @@ class Storage extends Model
     }
 
     /**
+     * Whether the node could use the storage at the last poll. Proxmox leaves a storage that is
+     * turned off out of its list, so one that wasn't read while the node was is off.
+     */
+    public function isUsableOn(Node $node): bool
+    {
+        /** @var ?StorageToNode $link */
+        $link = $this->observedLinks()->firstWhere('node_id', $node->id);
+
+        return $link?->offline_since === null
+            && ($link?->discovered_at === null
+                || self::isCurrent($link->discovered_at)
+                || ! self::isCurrent($node->last_seen_at?->toImmutable()));
+    }
+
+    /** Whether the storage had that much room at the last poll, or nobody can say. */
+    public function hasRecordedRoom(Node $node, int $bytes): bool
+    {
+        $recorded = $this->recordedCapacity($node);
+
+        return ! self::isCurrent($recorded['at'])
+            || $bytes < $recorded['total'] - $recorded['used'] - (int) $this->settingsOn($node)['reserved_bytes'];
+    }
+
+    /**
      * The limits and placement setting that apply to this storage on a node:
      * the node's own when it has them, the storage's otherwise.
      *

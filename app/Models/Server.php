@@ -394,6 +394,34 @@ class Server extends Model
     }
 
     /**
+     * Where the server's next backup goes: the first storage in the node's order that works and
+     * has room for one like the last. The first of all when none does, so that the backup says
+     * what's wrong with it.
+     */
+    public function backupStorage(): ?Storage
+    {
+        $storages = $this->node->backupStorages()->load('nodes');
+
+        return $storages->first(fn (Storage $storage) => $storage->isUsableOn($this->node)
+            && $storage->hasRecordedRoom($this->node, $this->expectedBackupSize($storage)))
+            ?? $storages->first();
+    }
+
+    /** What the server's last backup took on this kind of storage. A backup server only adds what changed. */
+    private function expectedBackupSize(Storage $storage): int
+    {
+        $isFile = $storage->compressesBackups();
+
+        return (int) $this->backups()
+            ->successful()
+            ->whereHas('storage', fn (Builder $storages) => $isFile
+                ? $storages->where(fn (Builder $type) => $type->whereNull('pve_type')->orWhere('pve_type', '!=', 'pbs'))
+                : $storages->where('pve_type', 'pbs'))
+            ->latest('completed_at')
+            ->value($isFile ? 'size' : 'added_size');
+    }
+
+    /**
      * @return HasMany<BackupSchedule, $this>
      */
     public function backupSchedules(): HasMany

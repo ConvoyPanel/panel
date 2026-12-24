@@ -177,8 +177,8 @@ const LoadBalancerSidebar = () => {
                     </SheetTitle>
                     <SheetDescription>
                         <Trans>
-                            Backups go to the top storage first. Drag to
-                            reorder.
+                            Backups go to the first storage that works and has
+                            room. Drag to reorder.
                         </Trans>
                     </SheetDescription>
                 </SheetHeader>

@@ -40,7 +40,7 @@ class BackupCreationService
 
             $this->assertAllowed($limits, $throttle);
 
-            $storage = $server->node->backupStorage();
+            $storage = $server->backupStorage();
             if (is_null($storage)) {
                 throw RefusedException::conflict('no_backup_storage', __('No backup-capable storage is configured for this node.'));
             }

@@ -29,7 +29,7 @@ class ScheduledBackupService
 
     public function run(Server $server, ScheduledBackupSource $source, CarbonImmutable $scheduledFor): ?Backup
     {
-        $storage = $server->node->backupStorage();
+        $storage = $server->backupStorage();
 
         // Nothing to record a failure against: a backup row needs a storage.
         if ($storage === null) {
