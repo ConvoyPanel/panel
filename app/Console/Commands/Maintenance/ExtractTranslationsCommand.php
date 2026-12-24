@@ -21,9 +21,15 @@ class ExtractTranslationsCommand extends Command
 
     private const FUNCTIONS = ['__', 'trans', 'trans_choice'];
 
+    /** What the framework passes through the translator itself and the API answers with. */
+    private const FRAMEWORK_MESSAGES = [
+        '(and :count more error)',
+        '(and :count more errors)',
+    ];
+
     public function handle(): int
     {
-        $messages = [];
+        $messages = self::FRAMEWORK_MESSAGES;
 
         foreach (Finder::create()->files()->in(app_path())->name('*.php') as $file) {
             array_push($messages, ...$this->messagesIn($file->getContents(), $file->getRelativePathname()));

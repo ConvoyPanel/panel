@@ -19,6 +19,8 @@ use App\Models\Server;
 use App\Support\Api\AccountTokenAbilities;
 use App\Support\Locales;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -27,6 +29,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withProviders()
@@ -137,6 +140,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // provisioning routes above.
         $middleware->web(append: SetLocale::class);
         $middleware->api(append: SetLocale::class.':'.Locales::SOURCE);
+        // Ahead of the route bindings, whose "Not found" is translated too.
+        $middleware->appendToPriorityList(AuthenticatesRequests::class, SetLocale::class);
 
         // Outermost in the web group: it has to swap the session driver before StartSession
         // runs, and strip cookies after everything else has added them.
@@ -152,6 +157,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (AuthenticationException $e, Request $request) {
             return $request->is('api/*')
                 ? response()->json(['message' => $e->getMessage()], 401)
+                : null;
+        });
+
+        // A record that doesn't exist. The framework's own message names the model's class.
+        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
+            return $request->expectsJson() && $e->getPrevious() instanceof ModelNotFoundException
+                ? response()->json(['message' => __('Not found')], Response::HTTP_NOT_FOUND)
                 : null;
         });
 

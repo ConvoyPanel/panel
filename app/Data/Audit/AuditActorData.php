@@ -30,14 +30,14 @@ class AuditActorData extends Data
     public static function forViewer(AuditLog $log, ?User $viewer, bool $viewerIsAdmin): self
     {
         if ($log->actor_type === null) {
-            return new self(AuditActorType::UNKNOWN, 'Unknown', null);
+            return new self(AuditActorType::UNKNOWN, __('Unknown'), null);
         }
 
         if ($log->actor instanceof SystemActor || $log->actor_type === SystemActor::class) {
-            return new self(AuditActorType::SYSTEM, 'System', $log->actor_id);
+            return new self(AuditActorType::SYSTEM, __('System'), $log->actor_id);
         }
 
-        $label = $log->actor_label ?? 'Unknown';
+        $label = $log->actor_label ?? __('Unknown');
         $actor = $log->actor;
 
         // Masking applies only to *other people's* admin actions seen by a non-admin. Viewers
