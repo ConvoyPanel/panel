@@ -28,6 +28,7 @@ use App\Jobs\Server\RestartSourceGuestJob;
 use App\Jobs\Server\StartMigratedGuestJob;
 use App\Jobs\Server\StopVmJob;
 use App\Jobs\Server\VerifyMigratedGuestJob;
+use App\Jobs\Server\WritePendingNetworkJob;
 use App\Models\Address;
 use App\Models\Deployment;
 use App\Models\DeploymentStep;
@@ -720,11 +721,17 @@ class MigrateServerAction
         }
 
         $jobs = array_filter(
-            $transfer !== null ? $this->anchorRest($transfer, $steps) : $this->clusterRest($deployment, $steps),
-            fn (CommitServerMigrationJob|StartMigratedGuestJob $job) => $job->step->status !== DeploymentStatus::COMPLETED,
+            match (true) {
+                UnfinishedMigrationService::isNetworkPending($deployment) => $this->networkRest($steps),
+                $transfer !== null => $this->anchorRest($transfer, $steps),
+                default => $this->clusterRest($deployment, $steps),
+            },
+            fn (CommitServerMigrationJob|WritePendingNetworkJob|StartMigratedGuestJob $job) => $job->step->status !== DeploymentStatus::COMPLETED,
         );
 
         foreach ($jobs as $job) {
+            // Or it would read how the last start ended instead of sending another.
+            $job->step->update(['task_upid' => null]);
             $job->step->reopen();
         }
 
@@ -752,6 +759,24 @@ class MigrateServerAction
         if ($transfer->server->flag_reason !== ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED) {
             $transfer->flagSourceForReview();
         }
+    }
+
+    /**
+     * What is left for a server that has moved and whose guest has the network of the node it left.
+     * It stays on the node it is on now, because in a cluster Proxmox may have moved it again.
+     *
+     * @param  Collection<string, DeploymentStep>  $steps
+     * @return array<int, object>
+     */
+    private function networkRest(Collection $steps): array
+    {
+        $jobs = [new WritePendingNetworkJob($steps->get('rebind-network'))];
+
+        if ($steps->has('start-vm')) {
+            $jobs[] = new StartMigratedGuestJob($steps->get('start-vm'));
+        }
+
+        return $jobs;
     }
 
     /**

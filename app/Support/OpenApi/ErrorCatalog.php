@@ -147,7 +147,7 @@ final class ErrorCatalog
         'migration_past_cancel' => [409, 'The migration is too far along to cancel.'],
         'no_running_migration' => [409, 'No migration is running.'],
         'no_failed_migration' => [409, 'The server has no failed migration.'],
-        'migration_unfinished' => [409, "The server's VM is on its new node already, and Convoy couldn't switch the server over to it. Resume the migration instead."],
+        'migration_unfinished' => [409, "The server's VM is on its new node already, and Convoy couldn't switch the server over to it. Resume the migration first."],
         'nothing_to_resume' => [409, 'The server has no failed migration with steps left to try again.'],
         'node_not_accepting_servers' => [409, "The node isn't taking new servers."],
         'disk_being_moved' => [409, "One of the server's disks is being moved."],

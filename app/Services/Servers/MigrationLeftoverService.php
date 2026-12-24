@@ -4,23 +4,21 @@ namespace App\Services\Servers;
 
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
-use App\Enums\Server\PowerState;
-use App\Enums\Server\UncheckedGuest;
-use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Anchor\AnchorRequestException;
+use App\Exceptions\Service\Server\UnrecognizedLeftoverException;
+use App\Jobs\Server\RemoveLeftoverGuestJob;
+use App\Models\Deployment;
 use App\Models\DeploymentStep;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
-use App\Services\Proxmox\ProxmoxTaskWatcher;
-use App\Services\Proxmox\Server\ProxmoxMigrationClient;
-use App\Traits\HandlesProxmoxErrors;
+use App\Support\Jobs\TransientFailure;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
-use RuntimeException;
+use Illuminate\Support\Facades\Log;
 
 /**
  * What the migrations of a server that is being deleted left on nodes it isn't on: exports, the
@@ -30,23 +28,22 @@ use RuntimeException;
  * Undoing a migration removes its copy too ({@see AnchorMigrationRollbackService}), but tries for
  * a day at most, and nothing knows of the copy anymore once the server is gone.
  *
+ * The deletion doesn't wait for a node that is away and may have nothing: a job goes on without
+ * it ({@see RemoveLeftoverGuestJob}). It does for the one that has the server's only VM.
+ *
  * Every method can be repeated, and has to be until it says that nothing is left.
  */
 class MigrationLeftoverService
 {
-    use HandlesProxmoxErrors;
-
-    /** Anchor deletes an export after a day, and forgets the job that made it. */
+    /** Anchor deletes an export after a day or when it restarts, and forgets the job that made it. */
     private const EXPORT_HOURS = 25;
 
-    /** How long a VM that nothing says the owner of may still be one that Anchor is removing. */
-    private const REMOVAL_MINUTES = 10;
+    /** How long a deletion waits for a VM that nothing says the owner of. Anchor may be removing it. */
+    private const REMOVAL_MINUTES = 2;
 
     public function __construct(
         private AnchorMigrationClient $anchor,
-        private ProxmoxMigrationClient $guests,
-        private ProxmoxTaskWatcher $tasks,
-        private GuestIdentityService $identity,
+        private LeftoverGuestService $guests,
     ) {}
 
     /**
@@ -62,26 +59,44 @@ class MigrationLeftoverService
                 continue;
             }
 
-            $artifact = $transfer->artifact;
-
-            // With a checksum it was finished and has been deleted since. Without one, nobody saw how it
-            // ended.
-            if ($artifact === null && $transfer->sha256 === null) {
-                $job = $this->unlessGone(fn () => $this->anchor->exportStatus($transfer->sourceNode, $transfer->export_job_id));
-
-                if ($job?->status->isTerminal() === false) {
-                    $this->unlessGone(fn () => $this->anchor->cancelExport($transfer->sourceNode, $transfer->export_job_id));
-
+            try {
+                if (! $this->removeExport($transfer)) {
                     return false;
                 }
+            } catch (AnchorRequestException $e) {
+                // Only an export on the server's own node keeps its VM locked. Anchor deletes the
+                // others by itself.
+                if ($this->isOwn($server, $transfer->source_node_id, $transfer->source_vmid)) {
+                    throw $e;
+                }
+            }
+        }
 
-                $artifact = $job?->artifact;
+        return true;
+    }
+
+    /** @throws AnchorRequestException */
+    private function removeExport(ServerMigrationTransfer $transfer): bool
+    {
+        $artifact = $transfer->artifact;
+
+        // With a checksum it was finished and has been deleted since. Without one, nobody saw how it
+        // ended.
+        if ($artifact === null && $transfer->sha256 === null) {
+            $job = $this->unlessGone(fn () => $this->anchor->exportStatus($transfer->sourceNode, $transfer->export_job_id));
+
+            if ($job?->status->isTerminal() === false) {
+                $this->unlessGone(fn () => $this->anchor->cancelExport($transfer->sourceNode, $transfer->export_job_id));
+
+                return false;
             }
 
-            if ($artifact !== null) {
-                $this->unlessGone(fn () => $this->anchor->discard($transfer->sourceNode, $artifact));
-                $transfer->update(['artifact' => null, 'export_job_id' => null]);
-            }
+            $artifact = $job?->artifact;
+        }
+
+        if ($artifact !== null) {
+            $this->unlessGone(fn () => $this->anchor->discard($transfer->sourceNode, $artifact));
+            $transfer->update(['artifact' => null, 'export_job_id' => null]);
         }
 
         return true;
@@ -99,8 +114,18 @@ class MigrationLeftoverService
     public function removeGuests(Server $server, DeploymentStep $step): bool
     {
         foreach ($this->transfers($server) as $transfer) {
-            if (! $this->removeCopy($server, $transfer, $step)) {
-                return false;
+            if ($this->hasCopy($server, $transfer)) {
+                $isGone = $this->removeGuest(
+                    $server, $transfer->destinationNode, $transfer->destination_vmid, $step,
+                    isOnlyVm: $this->isSwitchPending($server, $transfer),
+                    installJobId: $transfer->install_job_id,
+                );
+
+                if (! $isGone) {
+                    return false;
+                }
+
+                $transfer->update(['install_job_id' => null]);
             }
 
             // Deleting it was asked for, and it never said that it was gone.
@@ -116,56 +141,98 @@ class MigrationLeftoverService
         }
 
         // In a cluster a VMID is one VM, so `qm migrate` left none if it was on the server's own node.
-        $node = $step->task_upid === null ? $this->clusterDestination($server) : null;
+        $deployment = $step->task_upid === null ? $this->lastClusterMove($server) : null;
 
-        return $node === null || $this->removeGuest($server, $node, $server->vmid, $step);
+        return $deployment === null || $this->removeGuest(
+            $server, Node::findOrFail($deployment->context['move']['node_id']), $server->vmid, $step,
+            isOnlyVm: UnfinishedMigrationService::isPastPointOfNoReturn($deployment),
+        );
     }
 
     /**
-     * The nodes that something may be left on, for saying which one doesn't answer.
+     * The nodes besides its own that a deletion of the server waits for, for saying which one
+     * doesn't answer.
      *
      * @return Collection<int, Node>
      */
-    public function nodes(Server $server): Collection
+    public function neededNodes(Server $server): Collection
     {
+        $move = $this->lastClusterMove($server);
+
         return $this->transfers($server)
             ->toBase()
-            ->flatMap(fn (ServerMigrationTransfer $transfer) => [$transfer->sourceNode, $transfer->destinationNode])
-            ->push($this->clusterDestination($server))
+            ->filter(fn (ServerMigrationTransfer $transfer) => $this->isSwitchPending($server, $transfer) && $this->hasCopy($server, $transfer))
+            ->map(fn (ServerMigrationTransfer $transfer) => $transfer->destinationNode)
+            ->when(
+                $move !== null && UnfinishedMigrationService::isPastPointOfNoReturn($move),
+                fn (Collection $nodes) => $nodes->push(Node::find($move->context['move']['node_id'])),
+            )
             ->filter()
-            ->unique('id')
             ->values();
     }
 
-    /** What the restore on the destination made of the server's VM, or is still making. */
-    private function removeCopy(Server $server, ServerMigrationTransfer $transfer, DeploymentStep $step): bool
+    /** Whether a restore made a VM on the destination that isn't the server's now, and wasn't until a later move. */
+    private function hasCopy(Server $server, ServerMigrationTransfer $transfer): bool
     {
-        // Nothing was restored, or it is the server's VM now or was until a later move.
-        if ($transfer->install_job_id === null
-            || $transfer->deployment->status === DeploymentStatus::COMPLETED
-            || $this->isOwn($server, $transfer->destination_node_id, $transfer->destination_vmid)) {
-            return true;
-        }
+        return $transfer->install_job_id !== null
+            && $transfer->deployment->status !== DeploymentStatus::COMPLETED
+            && ! $this->isOwn($server, $transfer->destination_node_id, $transfer->destination_vmid);
+    }
 
-        if (! $this->endInstall($transfer)
-            || ! $this->removeGuest($server, $transfer->destinationNode, $transfer->destination_vmid, $step)) {
-            return false;
-        }
-
-        return $transfer->update(['install_job_id' => null]);
+    /** Whether Convoy still has the server where that migration has deleted its VM. */
+    private function isSwitchPending(Server $server, ServerMigrationTransfer $transfer): bool
+    {
+        return $transfer->isPastPointOfNoReturn()
+            && $this->isOwn($server, $transfer->source_node_id, $transfer->source_vmid);
     }
 
     /**
-     * Whether the restore on the destination is over, so that nothing makes a VM there anymore.
-     * Cancels one that isn't.
+     * Whether the VM there is gone, isn't the server's, or is left to a job.
+     *
+     * @param  bool  $isOnlyVm  Whether it is the one the server has, so that the server can't go before it.
+     *
+     * @throws AnchorRequestException
+     * @throws ConnectionException
+     * @throws RequestException
+     */
+    private function removeGuest(Server $server, Node $node, int $vmid, DeploymentStep $step, bool $isOnlyVm = false, ?string $installJobId = null): bool
+    {
+        try {
+            return ($installJobId === null || $this->endInstall($node, $installJobId))
+                && $this->guests->remove($server, $node, $vmid, stops: true);
+        } catch (AnchorRequestException|ConnectionException|RequestException|UnrecognizedLeftoverException $e) {
+            if ($e instanceof UnrecognizedLeftoverException && now()->subMinutes(self::REMOVAL_MINUTES)->lt($step->started_at)) {
+                return false;
+            }
+
+            // Proxmox answers 500 when it refuses to delete the VM, and why is for whoever deletes the
+            // server.
+            if ($isOnlyVm || ($e instanceof RequestException && $e->response->status() === 500 && ! TransientFailure::is($e))) {
+                throw $e instanceof ConnectionException
+                    ? new ConnectionException("The VM that a migration left on {$node->name}, VMID {$vmid}, couldn't be deleted: {$e->getMessage()}", previous: $e)
+                    : $e;
+            }
+
+            Log::warning("Couldn't delete the VM that a migration left on another node together with its server. A job tries it again.", [
+                'server' => $server->id,
+                'node' => $node->name,
+                'vmid' => $vmid,
+                'error' => $e->getMessage(),
+            ]);
+
+            RemoveLeftoverGuestJob::dispatch($server->id, (string) $server->smbios_uuid, $node->id, $vmid, $installJobId);
+
+            return true;
+        }
+    }
+
+    /**
+     * Whether a restore is over, so that nothing makes a VM there anymore. Cancels one that isn't.
      *
      * @throws AnchorRequestException
      */
-    public function endInstall(ServerMigrationTransfer $transfer): bool
+    public function endInstall(Node $node, string $jobId): bool
     {
-        $node = $transfer->destinationNode;
-        $jobId = (string) $transfer->install_job_id;
-
         if ($this->unlessGone(fn () => $this->anchor->installStatus($node, $jobId))?->status->isTerminal() !== false) {
             return true;
         }
@@ -175,107 +242,18 @@ class MigrationLeftoverService
         return false;
     }
 
-    /**
-     * Whether the VM there is gone, or isn't the server's.
-     *
-     * @throws ConnectionException
-     * @throws RequestException
-     */
-    private function removeGuest(Server $server, Node $node, int $vmid, DeploymentStep $step): bool
-    {
-        try {
-            $owner = $this->identity->identify($server, $node, $vmid);
-
-            if ($owner === VmidOwner::NO_GUEST || $owner === VmidOwner::ANOTHER_GUEST) {
-                return true;
-            }
-
-            if ($owner === VmidOwner::UNKNOWN) {
-                if (now()->subMinutes(self::REMOVAL_MINUTES)->lt($step->started_at)) {
-                    return false;
-                }
-
-                throw new RuntimeException(sprintf(
-                    "VMID %d on %s has a VM that Convoy can't tell apart from someone else's.", $vmid, $node->name,
-                ));
-            }
-
-            $deletion = $step->deployment;
-            $key = "{$node->id}-{$vmid}";
-            $upid = $deletion->context['leftovers'][$key] ?? null;
-
-            if ($upid === null) {
-                $client = $this->guests->unchecked(UncheckedGuest::MIGRATION_COPY);
-
-                if ($this->isRunning($node, $vmid)) {
-                    $reason = $this->await($node, $client->stopGuest($node, $vmid));
-
-                    if ($reason !== null) {
-                        throw new RuntimeException("Proxmox couldn't stop VMID {$vmid} on {$node->name}, which a migration left there: {$reason}");
-                    }
-
-                    // Proxmox doesn't delete one that runs.
-                    if ($this->isRunning($node, $vmid)) {
-                        return false;
-                    }
-                }
-
-                $upid = $client->destroyGuest($node, $vmid);
-                // Large disks can take longer than this waits, and a second request would fail.
-                $deletion->forceFill(['context' => array_replace_recursive($deletion->context ?? [], ['leftovers' => [$key => $upid]])])->save();
-            }
-
-            $reason = $this->await($node, $upid);
-
-            if ($this->identity->identify($server, $node, $vmid) === VmidOwner::NO_GUEST) {
-                return true;
-            }
-
-            if ($reason !== null) {
-                throw new RuntimeException("Proxmox couldn't delete VMID {$vmid} on {$node->name}, which a migration left there: {$reason}");
-            }
-
-            return false;
-        } catch (RequestException $e) {
-            // Undoing the migration was at it at the same time.
-            if ($this->isNonexistentVMError($e)) {
-                return true;
-            }
-
-            throw $e;
-        } catch (ConnectionException $e) {
-            throw new ConnectionException("The VM that a migration left on {$node->name}, VMID {$vmid}, couldn't be deleted: {$e->getMessage()}", previous: $e);
-        }
-    }
-
-    /**
-     * @phpstan-impure
-     *
-     * @throws ConnectionException
-     * @throws RequestException
-     */
-    private function isRunning(Node $node, int $vmid): bool
-    {
-        return ($this->guests->getGuestStatus($node, $vmid)['status'] ?? null) === PowerState::RUNNING->value;
-    }
-
-    /** Why the task failed, or null when it didn't or still runs. */
-    private function await(Node $node, ?string $upid): ?string
-    {
-        $task = $upid === null ? null : $this->tasks->await($node, $upid, seconds: 10);
-
-        return $task === null ? null : $this->tasks->failureReason($task);
-    }
-
-    /** Where `qm migrate` was moving the server's VM when its last migration failed. */
-    private function clusterDestination(Server $server): ?Node
+    /** The server's last migration if that was a `qm migrate` that failed on the way to another node. */
+    private function lastClusterMove(Server $server): ?Deployment
     {
         $deployment = $server->deployments()->where('type', DeploymentType::MIGRATE)->latest('id')->first();
         $nodeId = $deployment?->context['move']['node_id'] ?? null;
 
-        return $nodeId === null || $deployment->status === DeploymentStatus::COMPLETED || $nodeId === $server->node_id
-            ? null
-            : Node::find($nodeId);
+        return $nodeId === null
+            || $deployment->status === DeploymentStatus::COMPLETED
+            || $nodeId === $server->node_id
+            || Node::whereKey($nodeId)->doesntExist()
+                ? null
+                : $deployment;
     }
 
     /** @return EloquentCollection<int, ServerMigrationTransfer> */

@@ -61,7 +61,7 @@ class StopVmJob implements ShouldQueue
     /** How long an install that was deleted meanwhile gets to end its guest's creation. */
     private const CREATION_SECONDS = 1800;
 
-    /** How long a step of that install can take that was already running. */
+    /** How long after the deletion a step of that install can still be at it. */
     private const INSTALL_STEP_SECONDS = 180;
 
     /**
@@ -209,7 +209,10 @@ class StopVmJob implements ShouldQueue
      */
     private function isInstallStillWorking(Server $server): bool
     {
-        if ($this->step->deployment->type !== DeploymentType::DELETE) {
+        // An attempt at such a step looks for a deletion before it asks the node for anything, so
+        // only one from before the deletion counts, however often the step was tried until then.
+        if ($this->step->deployment->type !== DeploymentType::DELETE
+            || now()->subSeconds(self::INSTALL_STEP_SECONDS)->isAfter($this->step->deployment->requested_at)) {
             return false;
         }
 
@@ -220,7 +223,7 @@ class StopVmJob implements ShouldQueue
             ->where('name', '!=', 'fetch-image')
             ->where('status', DeploymentStatus::RUNNING)
             ->whereNull('task_upid')
-            ->where('started_at', '>', now()->subSeconds(self::INSTALL_STEP_SECONDS))
+            ->where('started_at', '>', now()->subDay())
             ->exists();
     }
 }

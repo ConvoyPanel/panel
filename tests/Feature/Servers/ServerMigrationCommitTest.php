@@ -10,6 +10,7 @@ use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\MigrationTransport;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Node\SyncPortForwardsJob;
 use App\Jobs\Server\CommitServerMigrationJob;
@@ -29,6 +30,7 @@ use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\Servers\ServerMigrationService;
+use App\Services\Servers\UnfinishedMigrationService;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Http\Client\Request;
@@ -517,6 +519,14 @@ it('keeps a server usable after a failed migration, and lets an admin dismiss it
     expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
 
     $this->deleteJson("/api/admin/servers/{$this->server->uuid}/migration/failure")->assertStatus(409);
+});
+
+it('does not dismiss a failure whose last steps somebody has just tried again', function () {
+    $this->server->update(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
+    Server::query()->whereKey($this->server->id)->update(['lifecycle' => ServerLifecycle::MIGRATING]);
+
+    expect(fn () => app(UnfinishedMigrationService::class)->dismiss($this->server))->toThrow(RefusedException::class)
+        ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATING);
 });
 
 it('releases addresses left reserved by a migration that is over, and only those', function () {

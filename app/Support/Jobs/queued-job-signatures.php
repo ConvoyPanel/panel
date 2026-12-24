@@ -207,6 +207,13 @@ return [
         ['name' => 'serverId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'upid', 'type' => '?string', 'optional' => true, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Server\\RemoveLeftoverGuestJob' => [
+        ['name' => 'serverId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'smbiosUuid', 'type' => 'string', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'vmid', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+        ['name' => 'installJobId', 'type' => '?string', 'optional' => true, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Server\\RemoveMigrationCopyJob' => [
         ['name' => 'transferId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
@@ -263,6 +270,9 @@ return [
     'App\\Jobs\\Server\\VerifyMigratedGuestJob' => [
         ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],
         ['name' => 'transferId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
+    'App\\Jobs\\Server\\WritePendingNetworkJob' => [
+        ['name' => 'step', 'type' => 'App\\Models\\DeploymentStep', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
     'App\\Jobs\\Telemetry\\EraseTelemetryJob' => [
         ['name' => 'installation', 'type' => 'string', 'optional' => false, 'promoted' => true, 'variadic' => false],

@@ -34,7 +34,7 @@ use function now;
  * guest at the server's VMID, which is left alone.
  *
  * With the server goes what its migrations left on other nodes, or nothing would
- * know of it anymore.
+ * know of it anymore. See {@see MigrationLeftoverService}.
  */
 class DeleteVmJob implements ShouldQueue
 {

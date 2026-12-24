@@ -6,6 +6,7 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\ServerFirewallService;
 use App\Services\Servers\ServerNetworkService;
 use Illuminate\Bus\Queueable;
@@ -17,6 +18,9 @@ use Illuminate\Queue\SerializesModels;
 
 /**
  * Brings an imported guest in line with the server Convoy recorded for it.
+ *
+ * A copy of another server's VM gets a UUID of its own first, so that the two can't be mistaken
+ * for each other.
  *
  * Removes the NICs past `net0` (and their `ipconfigN`), then runs the usual
  * network sync: `ipconfig0` is rewritten from the addresses the server holds,
@@ -57,7 +61,10 @@ class FinishGuestImportJob implements ShouldQueue
         ProxmoxConfigClient $config,
         ServerNetworkService $network,
         ServerFirewallService $firewall,
+        GuestIdentityService $identity,
     ): void {
+        $identity->separate($this->server);
+
         if ($this->removeInterfaces !== []) {
             $raw = $config->setServer($this->server)->getRawConfig();
 

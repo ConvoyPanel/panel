@@ -18,7 +18,9 @@ use App\Models\AddressBlock;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\GuestImportService;
+use App\Services\Servers\LeftoverGuestService;
 use App\Services\Servers\ServerCreationService;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Arr;
@@ -40,13 +42,15 @@ use function now;
  * sync) is FinishGuestImportJob's, after the transaction commits.
  *
  * The server takes over the guest's SMBIOS UUID, which is what Convoy tells its
- * guest from another one at the same VMID by (see GuestIdentityService).
+ * guest from another one at the same VMID by (see GuestIdentityService). A copy
+ * of another server's VM gets one of its own when the import is finished.
  */
 class ImportGuestAction
 {
     public function __construct(
         private GuestImportService $import,
         private ServerCreationService $creation,
+        private LeftoverGuestService $leftovers,
         private ConnectionInterface $connection,
     ) {}
 
@@ -68,6 +72,19 @@ class ImportGuestAction
      * @throws ValidationException
      */
     public function execute(Node $node, int $vmid, array $input): array
+    {
+        return $this->leftovers->keepDuring($node, $vmid, fn () => $this->import($node, $vmid, $input));
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{server: Server, removedAddresses: array<int, string>, removedInterfaces: array<int, string>}
+     *
+     * @throws GuestImportRefusedException
+     * @throws GuestImportStaleException
+     * @throws ValidationException
+     */
+    private function import(Node $node, int $vmid, array $input): array
     {
         $preview = $this->import->preview($node, $vmid);
 
@@ -153,7 +170,8 @@ class ImportGuestAction
 
     /**
      * The guest's UUID, unless another server has it: a guest restored from another one's backup
-     * can still have that one's.
+     * can still have that one's, and so has a copy that a migration left. The job that finishes
+     * the import gives it another one ({@see GuestIdentityService::separate()}).
      */
     private function identityOf(GuestImportPreviewData $preview): ?string
     {
