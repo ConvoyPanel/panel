@@ -23,11 +23,15 @@ class SecondFactorChallengeController
     public function show(Request $request)
     {
         $user = $this->challengedUser($request);
+        $canUsePasskey = $user->passkeys()->usable()->exists();
 
         return response()->json([
             'authenticator' => $user->hasEnabledTwoFactorAuthentication(),
-            'passkey' => $user->passkeys()->exists(),
+            'passkey' => $canUsePasskey,
             'recovery' => filled($user->two_factor_recovery_codes),
+            // Since the panel moved, the browser finds none of this account's passkeys and can't
+            // say why.
+            'old_passkey_address' => $canUsePasskey ? null : $user->passkeys()->latest('id')->first()?->formerAddress(),
         ]);
     }
 
@@ -35,7 +39,7 @@ class SecondFactorChallengeController
     {
         $user = $this->challengedUser($request);
 
-        if (! $user->passkeys()->exists()) {
+        if (! $user->passkeys()->usable()->exists()) {
             throw new InvalidPasskeyException;
         }
 

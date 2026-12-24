@@ -69,6 +69,8 @@ RUNNING_JOBS=0           # what counting the reserved jobs says, one word per ca
 DUMP=$'CREATE TABLE users ();\n--\n-- PostgreSQL database dump complete\n--\n\n\\unrestrict x'
 KEY="c2VlZA==" NEXT_KEY=""
 KEY_ERROR=""             # why the key can't be read
+RUNNING_URL=https://panel.example.com # what the running panel was started with
+STRANDED=""              # what it says of accounts whose passkeys a move breaks
 CERTIFICATE=1            # whether the panel answers with a trusted certificate
 
 # image NAME ID VERSION: an image on this machine, with an empty NAME for one
@@ -233,6 +235,7 @@ fake_exec() {
         *"JOB "*) printf '%s' "$JOBS" ;;
         *"Queue::size"*) echo "$QUEUE_SIZE" ;;
         *config/app.php) printf "    'version' => '%s',\n" "$(cat "$FAKE/images/$(cat "$FAKE/image/web")")" ;;
+        *users:check-passkeys*) [[ "$STRANDED" != none ]] || return 1; printf '%s' "$STRANDED" ;;
         *psql*) fake_psql "$@" ;;
     esac
 }
@@ -287,6 +290,7 @@ docker() {
                 "{{.State.Status}}") if [[ -e "$FAKE/lost/$service" ]]; then echo exited; else state "$service"; fi ;;
                 "{{.State.Status}} "*) printf '%s %s %s\n' "$(state "$service")" "$(cat "$FAKE/restarts-$service" 2>/dev/null || echo "$RESTARTS")" "$(cat "$FAKE/health-$service" 2>/dev/null || echo "$HEALTH")" ;;
                 *Mounts*) echo convoy_anchor-data ;;
+                *Config.Env*) printf 'PATH=/bin\nAPP_URL=%s\n' "$RUNNING_URL" ;;
                 *HostPort*) [[ "$service" != web ]] || echo "80 443 443 " ;;
             esac ;;
     esac

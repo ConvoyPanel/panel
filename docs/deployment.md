@@ -137,8 +137,11 @@ and restarts Anchor.
 Some things belong to the old address and don't move by themselves:
 
 - Passkeys. Browsers offer one only at the domain it was made at, so everyone adds
-  a new one. Someone who signs in with nothing else, or uses one as the second
-  factor, needs `convoy reset-access <email> --disable-2fa`.
+  a new one. Until then they sign in with their password and, unless they have an
+  authenticator app, a recovery code. `convoy up` says how many accounts that is
+  before it moves the panel. For someone without a recovery code, an administrator
+  turns two-factor off on the user's Security page. For an administrator, use
+  `convoy reset-access <email> --keep-password --disable-2fa`.
 - Single sign-on. Add the new callback URL at each provider.
 - The From address in Settings → Mail, and the panel URL in Settings → Anchor if
   you entered one there.

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Actions\Auth\DisableAuthenticator;
+use App\Actions\Auth\TurnOffSecondFactor;
 use App\Data\User\ApiKeyData;
 use App\Data\User\OAuthConnectionData;
 use App\Data\User\PasskeyData;
@@ -49,7 +49,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class UserCredentialController
 {
     public function __construct(
-        private DisableAuthenticator $disableAuthenticator,
         private SessionRevocationService $revocation,
     ) {}
 
@@ -220,18 +219,20 @@ class UserCredentialController
     }
 
     /**
-     * Turn off the account's authenticator app — the lockout-recovery path, for the person who
-     * lost the phone and cannot get far enough into the panel to fix it themselves.
-     *
-     * Reuses {@see DisableAuthenticator} rather than clearing the columns here, so an account that
-     * still has a passkey keeps its recovery codes, and so the audit entry comes from the same
-     * Fortify event every other two-factor change does.
+     * Leaves the account with only its password, for somebody who lost the phone, or whose passkeys
+     * belong to an address the panel no longer has.
      */
-    public function destroyTwoFactor(Request $request, User $user)
+    public function destroyTwoFactor(Request $request, User $user, TurnOffSecondFactor $turnOff)
     {
         $this->denySelf($request, $user);
 
-        ($this->disableAuthenticator)($user);
+        foreach ($turnOff($user) as $passkey) {
+            Audit::record(
+                AuditEvent::ACCOUNT_PASSKEY_DELETED,
+                subject: $user,
+                properties: ['name' => $passkey->name],
+            );
+        }
 
         return response()->noContent();
     }

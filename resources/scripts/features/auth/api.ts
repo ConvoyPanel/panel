@@ -36,6 +36,8 @@ export interface SecondFactorMethods {
     authenticator: boolean
     passkey: boolean
     recovery: boolean
+    /** Set when every passkey was made at an address the panel no longer has. */
+    oldPasskeyAddress: string | null
 }
 
 export const getUser = async () => {

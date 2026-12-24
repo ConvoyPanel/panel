@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands\User;
 
-use App\Actions\Auth\DisableAuthenticator;
+use App\Actions\Auth\TurnOffSecondFactor;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\User\UserType;
 use App\Facades\Audit;
@@ -35,7 +35,7 @@ class ResetAccessCommand extends Command
 
     public function handle(
         SessionRevocationService $sessions,
-        DisableAuthenticator $disableAuthenticator,
+        TurnOffSecondFactor $turnOffSecondFactor,
         UserInviteService $invites,
     ): int {
         $email = mb_strtolower(trim((string) $this->argument('email')));
@@ -57,7 +57,7 @@ class ResetAccessCommand extends Command
         $password = $this->option('keep-password') ? null : TemporaryPassword::generate();
         $previousRole = $user->adminRole?->name;
 
-        DB::transaction(function () use ($user, $password, $disableAuthenticator, $invites, $previousRole) {
+        DB::transaction(function () use ($user, $password, $turnOffSecondFactor, $invites, $previousRole) {
             $changed = ['via' => 'cli'];
 
             if ($password !== null) {
@@ -75,9 +75,7 @@ class ResetAccessCommand extends Command
             }
 
             if ($this->option('disable-2fa')) {
-                $user->passkeys()->delete();
-                $disableAuthenticator($user);
-                $user->forceFill(['two_factor_recovery_codes' => null])->save();
+                $turnOffSecondFactor($user);
 
                 $changed['two_factor_disabled'] = true;
             }

@@ -164,6 +164,25 @@ it('disables an account two-factor authenticator', function () {
     )->toBeTrue();
 });
 
+it('turns two-factor off for an account whose passkeys no longer work', function () {
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $target = User::factory()->create(['two_factor_recovery_codes' => encrypt(json_encode(['code-one']))]);
+    $passkey = passkeyFor($target);
+
+    $this->actingAs($admin)
+        ->deleteJson("/api/admin/users/{$target->id}/two-factor")
+        ->assertNoContent();
+
+    expect(Passkey::query()->whereKey($passkey->id)->exists())->toBeFalse()
+        ->and($target->fresh()->hasEnabledSecondFactor())->toBeFalse()
+        ->and($target->fresh()->two_factor_recovery_codes)->toBeNull()
+        ->and(AuditLog::query()
+            ->where('event', '=', AuditEvent::ACCOUNT_PASSKEY_DELETED)
+            ->where('subject_id', '=', $target->id)
+            ->where('properties->name', 'yubikey')
+            ->exists())->toBeTrue();
+});
+
 it('keeps non-admins out', function () {
     $user = User::factory()->create(['is_root_admin' => false]);
     $target = User::factory()->create();

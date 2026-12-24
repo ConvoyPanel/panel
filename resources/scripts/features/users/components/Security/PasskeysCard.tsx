@@ -58,7 +58,10 @@ const PasskeysCard = ({ userId }: Props) => {
 
                     return t`Added ${date}`
                 },
-                ({ lastUsedAt }) => {
+                ({ lastUsedAt, formerAddress }) => {
+                    if (formerAddress) {
+                        return t`Works only on ${formerAddress}, the panel's old address`
+                    }
                     if (!lastUsedAt) return t`Never used`
 
                     const when = formatDistanceToNow(lastUsedAt, {
