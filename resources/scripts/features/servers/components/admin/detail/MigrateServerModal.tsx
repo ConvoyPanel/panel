@@ -16,6 +16,7 @@ import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconArrowRight,
+    IconDisc,
     IconExclamationCircle,
     IconServer2,
 } from '@tabler/icons-react'
@@ -343,6 +344,23 @@ const MigrateServerModal = ({ server }: Props) => {
                             ))}
                         </RadioGroup>
                     )}
+
+                    {candidate &&
+                        candidate.disposition !== 'blocked' &&
+                        plan?.transportsEjectingMedia.includes(
+                            candidate.transport
+                        ) && (
+                            <Alert>
+                                <IconDisc className={'size-4'} />
+                                <AlertDescription>
+                                    <Trans>
+                                        The mounted ISO is ejected before the
+                                        move. It stays in the library, so it can
+                                        be mounted again afterwards.
+                                    </Trans>
+                                </AlertDescription>
+                            </Alert>
+                        )}
 
                     {reallocates && previewing && (
                         <Skeleton className={'h-24 w-full'} />

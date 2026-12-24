@@ -46,6 +46,9 @@ const unwrap = <T>(value: unknown): T[] => {
 const toPlan = (raw: any): MigrationPlan => ({
     ...raw,
     localResources: unwrap<string>(raw.localResources),
+    transportsEjectingMedia: unwrap<MigrationTransport>(
+        raw.transportsEjectingMedia
+    ),
     candidates: unwrap<MigrationCandidate>(raw.candidates),
 })
 

@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Services\Anchor\AnchorMigrationClient;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
+use App\Services\Servers\MediaEjectService;
 use App\Services\Servers\MigrationOnbootService;
 use App\Services\Servers\ServerMigrationService;
 use App\Support\Anchor\AnchorMigrationProtocol;
@@ -217,6 +218,7 @@ function fakeAnchorMigration(array $overrides = [], array $config = []): void
         ]], 200),
 
         '*/cluster/status' => Http::response(['data' => []], 200),
+        '*/pending' => Http::response(['data' => []], 200),
 
         // Anchor, source side.
         '*/api/v1/templates/exports' => Http::response(anchorJob('job-export', 'pending'), 202),
@@ -996,13 +998,13 @@ it('keeps polling through a phase it has never seen', function () {
     $job = new ExportGuestJob($step, $transfer->id);
     $client = app(AnchorMigrationClient::class);
 
-    $job->handle($client, app(MigrationOnbootService::class));
+    $job->handle($client, app(MigrationOnbootService::class), app(MediaEjectService::class));
     expect($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($client, app(MigrationOnbootService::class));
+    $job->handle($client, app(MigrationOnbootService::class), app(MediaEjectService::class));
     expect($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($client, app(MigrationOnbootService::class));
+    $job->handle($client, app(MigrationOnbootService::class), app(MediaEjectService::class));
 
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
         ->and($polls)->toBe(3)
@@ -1426,6 +1428,28 @@ it("refuses a move when the destination couldn't download from the source", func
     $this->action->execute($this->server->fresh(), $this->target->fresh(), false);
 })->throws(MigrationRefusedException::class, "pve2 couldn't copy the server from pve1: pve1.example.com served a certificate Convoy doesn't trust");
 
+it('ejects a mounted ISO before the copy, and says so before that', function () {
+    fakeAnchorMigration(['*/pending' => Http::response(['data' => [
+        ['key' => 'scsi0', 'value' => 'local-lvm:vm-150-disk-0,size=32G'],
+        ['key' => 'ide2', 'value' => 'local-lvm:vm-150-cloudinit,media=cdrom'],
+        // Unmounted on the running guest: gone from /config, still in the drive.
+        ['key' => 'ide0', 'value' => 'local:iso/alpine.iso,media=cdrom,size=60M', 'delete' => 1],
+        ['key' => 'ide1', 'value' => 'none,media=cdrom'],
+    ]], 200)]);
+
+    expect($this->service->plan($this->server)->transportsEjectingMedia)->toBe([MigrationTransport::Anchor]);
+
+    $this->action->execute($this->server, $this->target, false);
+
+    $requests = collect(Http::recorded())->map(fn (array $pair) => $pair[0])->values();
+    $eject = $requests->search(fn (Request $request) => $request->method() === 'PUT'
+        && str_ends_with($request->url(), '/qemu/150/config')
+        && $request->data() === ['ide0' => 'none,media=cdrom']);
+
+    expect($eject)->not->toBeFalse()
+        ->and($eject)->toBeLessThan($requests->search(fn (Request $request) => str_contains($request->url(), '/templates/exports')));
+});
+
 it('gives up the copy when the source was started after it was made', function () {
     fakeAnchorMigration([
         'https://anchor-pve1.example.com/api/v1/pve/*/status/current*' => Http::response(['data' => [
@@ -1636,10 +1660,10 @@ it('exports again when Anchor restarted and lost the export', function () {
     [$step, $transfer] = exportStep($this);
     $job = new ExportGuestJob($step, $transfer->id);
 
-    $job->handle(app(AnchorMigrationClient::class), app(MigrationOnbootService::class));
+    $job->handle(app(AnchorMigrationClient::class), app(MigrationOnbootService::class), app(MediaEjectService::class));
     expect($step->fresh()->task_upid)->toBeNull();
 
-    $job->handle(app(AnchorMigrationClient::class), app(MigrationOnbootService::class));
+    $job->handle(app(AnchorMigrationClient::class), app(MigrationOnbootService::class), app(MediaEjectService::class));
 
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
         ->and($transfer->fresh()->export_attempts)->toBe(2);

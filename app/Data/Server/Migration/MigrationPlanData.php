@@ -2,6 +2,7 @@
 
 namespace App\Data\Server\Migration;
 
+use App\Enums\Server\MigrationTransport;
 use Spatie\LaravelData\Data;
 
 /**
@@ -21,6 +22,12 @@ class MigrationPlanData extends Data
          * @var array<int, string>
          */
         public readonly array $localResources,
+        /**
+         * The ways to move the server that eject the ISO mounted on it.
+         *
+         * @var list<MigrationTransport>
+         */
+        public readonly array $transportsEjectingMedia,
         /** @var array<int, MigrationCandidateData> one per node and transport */
         public readonly array $candidates,
         /**

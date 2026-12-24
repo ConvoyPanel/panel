@@ -6,6 +6,7 @@ use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\MigrationDisposition;
+use App\Enums\Server\MigrationTransport;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Server\MigrationRefusedException;
@@ -28,6 +29,7 @@ use App\Models\Storage;
 use App\Models\User;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Servers\PortForwardService;
+use App\Services\Servers\ServerMigrationService;
 use App\Services\Servers\ServerNetworkService;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
@@ -175,6 +177,35 @@ it('stops and restarts a running guest whose addresses cannot follow', function 
         CallQueuedClosure::class,
     ]);
 });
+
+it('ejects an ISO only the old node has before it asks Proxmox to move the guest', function (bool $isShared) {
+    fakeProxmox([
+        '*/qemu/*/migrate*' => fn (Request $request) => $request->method() === 'POST'
+            ? Http::response(['data' => 'dummy-upid'])
+            : Http::response(migratePreconditions(['local_disks' => $isShared ? [] : [
+                ['volid' => 'local:iso/alpine.iso', 'cdrom' => 1, 'size' => 1024],
+            ]])),
+        '*/pending' => Http::response(['data' => [['key' => 'ide0', 'value' => 'local:iso/alpine.iso,media=cdrom']]]),
+    ]);
+    preservingDestination($this->target, $this->pool);
+
+    expect(app(ServerMigrationService::class)->plan($this->server)->transportsEjectingMedia)
+        ->toBe($isShared ? [MigrationTransport::Anchor] : [MigrationTransport::Anchor, MigrationTransport::Cluster]);
+
+    $deployment = $this->action->execute($this->server, $this->target, false);
+    $step = $deployment->steps()->where('name', 'migrate-vm')->firstOrFail();
+
+    app()->call([new MigrateVmJob($step, $this->target->id, true), 'handle']);
+
+    $writes = collect(Http::recorded())
+        ->map(fn (array $pair) => $pair[0])
+        ->filter(fn (Request $request) => $request->method() !== 'GET')
+        ->map(fn (Request $request) => $request->method().' '.Str::afterLast($request->url(), '/'))
+        ->values();
+
+    expect($writes->all())->toBe($isShared ? ['POST migrate'] : ['PUT config', 'POST migrate'])
+        ->and($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+})->with(['on local storage' => [false], 'on shared storage' => [true]]);
 
 it('commits the rebind only once the guest has landed', function () {
     fakeMigrationPreflight();

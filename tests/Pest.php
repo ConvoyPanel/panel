@@ -354,6 +354,7 @@ function answeringNode(): array
         '*/cluster/status' => fn () => Http::response(['data' => [
             ['type' => 'cluster', 'name' => 'prod', 'nodes' => 2, 'quorate' => 1],
         ]]),
+        '*/pending' => fn () => Http::response(['data' => []]),
         // Any other method is a write, which the catch-all answers.
         '*/config' => fn (Request $request) => $request->method() === 'GET'
             ? Http::response(['data' => []])

@@ -75,6 +75,7 @@ class ServerMigrationService
         private ConnectionInterface $connection,
         private StorageCapacityService $capacity,
         private NodeReachability $answering,
+        private MediaEjectService $media,
     ) {}
 
     /**
@@ -101,6 +102,7 @@ class ServerMigrationService
                 sourceNodeName: $source->name,
                 isRunning: false,
                 localResources: [],
+                transportsEjectingMedia: [],
                 candidates: [],
                 emptyReason: __('No other node is registered in Convoy.'),
             );
@@ -124,9 +126,26 @@ class ServerMigrationService
             sourceNodeName: $source->name,
             isRunning: $preconditions->isRunning,
             localResources: $preconditions->localResources,
+            transportsEjectingMedia: $this->transportsEjectingMedia($server, $preconditions),
             candidates: $candidates->all(),
             emptyReason: null,
         );
+    }
+
+    /**
+     * An Anchor copy leaves every mounted ISO behind. `qm migrate` keeps one
+     * on a storage that both nodes share.
+     *
+     * @return list<MigrationTransport>
+     */
+    private function transportsEjectingMedia(Server $server, MigrationPreconditionData $preconditions): array
+    {
+        $mounted = $this->media->mounted($server);
+
+        return array_values(array_filter([
+            $mounted !== [] ? MigrationTransport::Anchor : null,
+            array_intersect($mounted, $preconditions->localMedia()) !== [] ? MigrationTransport::Cluster : null,
+        ]));
     }
 
     /**
