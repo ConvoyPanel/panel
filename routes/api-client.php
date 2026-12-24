@@ -168,6 +168,7 @@ Route::prefix('/servers/{server}')->middleware(
     Route::get('/addresses', Client\Servers\AddressController::class);
 
     Route::get('/statistics', Client\Servers\StatisticController::class);
+    Route::get('/bandwidth', Client\Servers\BandwidthController::class);
     Route::get('/resources', Client\Servers\ResourceController::class);
     Route::get('/host-keys', Client\Servers\HostKeyController::class)
         ->name('servers.show.host-keys');

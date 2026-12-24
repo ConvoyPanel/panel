@@ -25,6 +25,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\Attributes\WithoutRelations;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -124,7 +125,7 @@ class MonitorBackupRestorationJob implements ShouldQueue
         if ($plan !== null) {
             try {
                 $guest->revert($this->server, $plan);
-                $step->deployment->update(['context' => null]);
+                $step->deployment->update(['context' => Arr::only($step->deployment->context ?? [], 'backup')]);
             } catch (Throwable $e) {
                 // Kept on the deployment, so the next restore can still find
                 // the disks and the firewall rules.
@@ -135,6 +136,8 @@ class MonitorBackupRestorationJob implements ShouldQueue
         }
 
         DB::transaction(function () use ($step, $failure, $lifecycle) {
+            $this->server->update(['lifecycle' => $lifecycle]);
+
             if ($step !== null) {
                 $failure === null ? $step->markCompleted() : $step->markFailed($failure);
 
@@ -143,8 +146,6 @@ class MonitorBackupRestorationJob implements ShouldQueue
                     'completed_at' => now(),
                 ]);
             }
-
-            $this->server->update(['lifecycle' => $lifecycle]);
         });
 
         if ($failure !== null) {

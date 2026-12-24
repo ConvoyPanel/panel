@@ -74,13 +74,13 @@ class ApplyRestoredSettingsJob implements ShouldQueue
         );
 
         DB::transaction(function () use ($server) {
+            $server->update(['lifecycle' => ServerLifecycle::READY]);
             $this->deployment->update([
                 'status' => DeploymentStatus::COMPLETED,
                 'completed_at' => now(),
                 // The firewall rules in it are on the guest again.
                 'context' => null,
             ]);
-            $server->update(['lifecycle' => ServerLifecycle::READY]);
 
             if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE) {
                 $server->clearFlag();
@@ -91,12 +91,12 @@ class ApplyRestoredSettingsJob implements ShouldQueue
     public function failed(?Throwable $exception): void
     {
         DB::transaction(function () use ($exception) {
-            $this->step()->markFailed($exception);
-            $this->deployment->update(['status' => DeploymentStatus::FAILED, 'completed_at' => now()]);
-
             $server = $this->deployment->server;
             $server->raiseFlag(ServerFlagReason::RESTORE_INCOMPLETE, []);
             $server->update(['lifecycle' => ServerLifecycle::READY]);
+
+            $this->step()->markFailed($exception);
+            $this->deployment->update(['status' => DeploymentStatus::FAILED, 'completed_at' => now()]);
         });
     }
 

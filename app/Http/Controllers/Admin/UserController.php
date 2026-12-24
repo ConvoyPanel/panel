@@ -20,6 +20,7 @@ use App\Models\Sorts\SortsByExpression;
 use App\Models\User;
 use App\Notifications\UserInvited;
 use App\Services\Auth\SessionRevocationService;
+use App\Services\Auth\StaffSession;
 use App\Services\Mail\MailConfigurator;
 use App\Services\Users\UserDeletionService;
 use App\Services\Users\UserInviteService;
@@ -231,9 +232,11 @@ class UserController
 
             // Their API tokens were minted while they held the old role, and Sanctum abilities
             // are checked against the token rather than re-derived from the account. Revoking
-            // them is what keeps a narrowed role from lingering on a credential.
+            // them is what keeps a narrowed role from lingering on a credential. The same goes for
+            // the accounts they are in with "Sign in as".
             if ($roleChanged && $user->admin_role_id !== null) {
                 $user->tokens()->delete();
+                $this->sessions->endStaffSessions($user);
             }
 
             $user->update([
@@ -382,7 +385,7 @@ class UserController
         ]);
     }
 
-    public function getSSOToken(CreateSignInLinkRequest $request, User $user)
+    public function getSSOToken(CreateSignInLinkRequest $request, User $user, StaffSession $staffSession)
     {
         // A guest is not a customer of the provider, so there is no billing session for this link
         // to land in. Minting one would put an operator inside an account that exists only because
@@ -395,6 +398,8 @@ class UserController
             throw RefusedException::badRequest('account_suspended', __('A suspended account cannot be signed in to.'));
         }
 
+        $admin = $request->user();
+
         // A single-use, expiring Laravel signed URL — the integration redirects the browser
         // straight to it. The `nonce` is consumed on first use (see Auth\SsoController) so a
         // captured link cannot be replayed within its short lifetime.
@@ -406,7 +411,7 @@ class UserController
                 'nonce' => Str::random(40),
                 'redirect' => $request->validated('redirect'),
                 // From "Sign in as". A link the integration asks for is the customer's own way in.
-                'admin' => $request->user() instanceof User ? $request->user()->id : null,
+                'admin' => $admin instanceof User ? ($staffSession->staff($admin) ?? $admin)->id : null,
             ]),
         );
 

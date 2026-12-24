@@ -20,6 +20,8 @@ import {
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
+import { leaveTo } from '@/lib/overlay-back.ts'
+
 import { Button } from '@/components/ui/Button'
 import {
     Card,
@@ -42,7 +44,7 @@ const ICONS: Record<string, Icon> = {
 
 /** Leaves for the provider. Linking is a full-page redirect flow. */
 const startLink = (providerId: string) => {
-    window.location.href = oauthRedirectUrl(providerId)
+    void leaveTo(oauthRedirectUrl(providerId))
 }
 
 const OAuthConnectionsCard = () => {

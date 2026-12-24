@@ -11,6 +11,8 @@ export interface Session {
     deviceKind: DeviceKind
     lastActiveAt: Date
     isCurrent: boolean
+    /** Staff in this account. Its owner isn't told on which device or where. */
+    isStaff: boolean
 }
 
 type DeviceKind = 'phone' | 'tablet' | 'computer'
@@ -56,16 +58,19 @@ export const describeDevice = (
     return { label: os ? t`${browser} on ${os}` : browser, kind }
 }
 
-const rawDataToSession = (data: App.Data.User.SessionRecordData): Session => {
+export const rawDataToSession = (
+    data: App.Data.User.SessionRecordData
+): Session => {
     const { label, kind } = describeDevice(data.userAgent)
 
     return {
         id: data.id,
         ipAddress: data.ipAddress,
-        device: label,
+        device: data.isStaff && !data.userAgent ? t`Staff` : label,
         deviceKind: kind,
         lastActiveAt: new Date(data.lastActiveAt),
         isCurrent: data.isCurrent,
+        isStaff: data.isStaff,
     }
 }
 

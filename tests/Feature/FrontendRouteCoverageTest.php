@@ -32,6 +32,11 @@ const ROUTES_WITHOUT_A_CALLER = [
     'Admin\ServerPresetController@show' => 'the preset list carries it',
     'Admin\WebhookDeliveryController@show' => 'the delivery list carries it',
 
+    // For billing systems. No screen shows the months before this one.
+    'Admin\ServerBandwidthController@index' => 'Application API',
+    'Admin\ServerBandwidthController@show' => 'Application API',
+    'Client\Servers\BandwidthController@__invoke' => 'Client API',
+
     // A failed install is started again with its form, which sends a password along.
     'Client\Servers\ServerController@retryInstallation' => 'the install form does it',
 

@@ -34,6 +34,8 @@ let removal: Promise<void> | null = null
 let removed: (() => void) | null = null
 let timer: number | undefined
 let scheduled = false
+/** Set from when the browser is told to open another document. */
+let leaving = false
 /** The browser's scroll handling on the page's own entry. */
 let scrolling: ScrollRestoration = 'auto'
 
@@ -83,7 +85,7 @@ const sync = () => {
     scheduled = false
     window.clearTimeout(timer)
 
-    if (!router || removal) return
+    if (!router || removal || leaving) return
 
     // The router may have put a page on top of our entries.
     depth = depthOf(window.history.state)
@@ -180,6 +182,18 @@ const onPopState = (event: PopStateEvent) => {
     timer = window.setTimeout(sync, REMOVE_AFTER_MS)
 }
 
+/**
+ * Opens another document: a sign-in link, or an OAuth provider. Use it instead
+ * of `window.location` wherever a dialog may be on screen. The dialog closes
+ * while the browser waits for the answer, and taking its entry away then would
+ * call the navigation off.
+ */
+export const leaveTo = async (url: string) => {
+    await removeAll()
+    leaving = true
+    window.location.assign(url)
+}
+
 /** Call once with the router, right after it is created. */
 export const installOverlayBack = (instance: AnyRouter) => {
     router = instance
@@ -208,6 +222,11 @@ export const installOverlayBack = (instance: AnyRouter) => {
         }
     }
 
+    // Back to this page as it was left, from the browser's memory.
+    window.addEventListener('pageshow', () => {
+        leaving = false
+        schedule()
+    })
     history.subscribe(schedule)
     // A page reloaded with a dialog open starts without the dialog.
     schedule()

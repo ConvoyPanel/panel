@@ -16,6 +16,8 @@ export interface AuditEntry {
     /** How many entries this line stands for, in a list that shows a batch as one. */
     batchSize: number | null
     actor: App.Data.Audit.AuditActorData
+    /** The account staff were in when they did it. Only admins are told. */
+    actedAs: App.Data.Audit.AuditActedAsData | null
     token: App.Data.Audit.AuditTokenData | null
     subject: App.Data.Audit.AuditSubjectData | null
     properties: Record<string, unknown>

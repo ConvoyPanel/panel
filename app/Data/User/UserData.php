@@ -8,6 +8,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\User\UserType;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\Auth\StaffSession;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
@@ -78,6 +79,11 @@ class UserData extends Data
          * panel default. Filled by {@see self::forSelf()} alone.
          */
         public string|Optional|null $locale = new Optional,
+        /**
+         * Whether somebody of the staff is in this account with "Sign in as". Filled by
+         * {@see self::forSelf()} alone.
+         */
+        public bool|Optional $isStaffSession = new Optional,
     ) {}
 
     public static function fromModel(User $user): self
@@ -119,6 +125,7 @@ class UserData extends Data
         $base->accountCapabilities = $capabilities;
         $base->adminPermissions = $user->adminPermissions();
         $base->locale = $user->locale;
+        $base->isStaffSession = app(StaffSession::class)->staff($user) !== null;
 
         return $base;
     }

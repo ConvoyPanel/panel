@@ -2,13 +2,13 @@
 
 Everything the panel does goes through its JSON API, so it can be run without a browser. There are two APIs:
 
-|            | Application API                                       | Client API                                          |
-| ---------- | ----------------------------------------------------- | --------------------------------------------------- |
-| Base path  | `/api/application`                                    | `/api/client`                                       |
-| For        | Billing systems, provisioning, infrastructure as code | One user's own servers: a CLI, a customer's scripts |
-| Token      | Application token, owned by the panel                 | Personal access token, owned by a user              |
-| Created in | Admin → Tokens, or `php artisan tokens:create`        | Account → API keys                                  |
-| Reference  | `/api/docs`                                           | `/api/docs/client`                                  |
+| | Application API | Client API |
+| --- | --- | --- |
+| Base path | `/api/application` | `/api/client` |
+| For | Billing systems, provisioning, infrastructure as code | One user's own servers: a CLI, a customer's scripts |
+| Token | Application token, owned by the panel | Personal access token, owned by a user |
+| Created in | Admin → Tokens, or `php artisan tokens:create` | Account → API keys |
+| Reference | `/api/docs` | `/api/docs/client` |
 
 The application API is the admin area's own API, so anything an administrator can do in the panel, an application
 token can do too, including the per-server operations from the client area (rebuilds, backups, firewall, credentials,
@@ -67,12 +67,12 @@ php artisan tokens:create --name=terraform --plain
 `--plain` prints only the token, so it can be captured: `TOKEN=$(php artisan tokens:create --name=ci --plain)`. In the
 container install, run it as `convoy artisan tokens:create ...`.
 
-| Option      |                                                                                                       |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| `--name`    | Required. What the token is called in the panel.                                                      |
-| `--ability` | An ability such as `servers:write`. Repeat for more. Leave it out for full access.                    |
-| `--allow`   | An IP address or CIDR the token can be used from. Repeat for more. Leave it out to allow any address. |
-| `--expires` | A date, or a relative time such as `+90 days`. Leave it out for a token that never expires.           |
+| Option | |
+| --- | --- |
+| `--name` | Required. What the token is called in the panel. |
+| `--ability` | An ability such as `servers:write`. Repeat for more. Leave it out for full access. |
+| `--allow` | An IP address or CIDR the token can be used from. Repeat for more. Leave it out to allow any address. |
+| `--expires` | A date, or a relative time such as `+90 days`. Leave it out for a token that never expires. |
 
 ### Abilities
 
@@ -137,14 +137,8 @@ A long list comes in pages, as `items` and `pagination`:
 
 ```json
 {
-    "items": [],
-    "pagination": {
-        "total": 132,
-        "count": 50,
-        "perPage": 50,
-        "currentPage": 1,
-        "totalPages": 3
-    }
+  "items": [],
+  "pagination": { "total": 132, "count": 50, "perPage": 50, "currentPage": 1, "totalPages": 3 }
 }
 ```
 
@@ -217,18 +211,11 @@ those servers the tag:
 
 ```json
 {
-    "name": "No outbound mail",
-    "applies_to_all_nodes": false,
-    "server_tags": ["nomail"],
-    "clients_can_disable": false,
-    "rules": [
-        {
-            "direction": "out",
-            "action": "DROP",
-            "protocol": "tcp",
-            "destination_port": "25,465,587"
-        }
-    ]
+  "name": "No outbound mail",
+  "applies_to_all_nodes": false,
+  "server_tags": ["nomail"],
+  "clients_can_disable": false,
+  "rules": [{ "direction": "out", "action": "DROP", "protocol": "tcp", "destination_port": "25,465,587" }]
 }
 ```
 
@@ -262,8 +249,8 @@ Administrator on Windows. An image that sets none gives them to its distribution
 built server, `username` in `GET /servers/{server}/settings/auth` is that account.
 
 A create returns once the server is saved. The OS installs in the background. To follow it, poll
-`GET /api/application/servers/{server}/deployment`, or subscribe a webhook to `server.installation.completed` and
-`server.installation.failed`.
+`GET /api/application/servers/{server}/deployment`, or subscribe a webhook to `server.ready` and
+`server.install_failed`.
 
 ## Following an installation
 
@@ -273,13 +260,13 @@ was ever installed, such as on a server that waits for its owner to choose an im
 
 The server's own `lifecycle` says whether it can be used:
 
-| `lifecycle`                                               |                                                                                                                                                         |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ready`                                                   | It can be used.                                                                                                                                         |
-| `deferred_os_selection`                                   | Its owner still has to choose an image.                                                                                                                 |
-| `installing`, `restoring_backup`, `migrating`, `deleting` | Work is in progress.                                                                                                                                    |
-| `install_failed`, `deletion_failed`                       | An administrator has to look at it. `POST /servers/{server}/retry-installation` tries an installation again, and `DELETE /servers/{server}` a deletion. |
-| `migration_failed`                                        | The server still works.                                                                                                                                 |
+| `lifecycle` | |
+| --- | --- |
+| `ready` | It can be used. |
+| `deferred_os_selection` | Its owner still has to choose an image. |
+| `installing`, `restoring_backup`, `migrating`, `deleting` | Work is in progress. |
+| `install_failed`, `deletion_failed` | An administrator has to look at it. `POST /servers/{server}/retry-installation` tries an installation again, and `DELETE /servers/{server}` a deletion. |
+| `migration_failed` | The server still works. |
 
 A suspended server keeps its `lifecycle` and has `suspendedAt` set.
 
@@ -296,20 +283,20 @@ A suspended server keeps its `lifecycle` and has `suspendedAt` set.
 - **Rebuild:** `POST /servers/{server}/settings/reinstall` erases every disk of the server, extra disks included, and
   installs an image. It answers 202 with the disks in `erasedDisks`. `GET` on the same path lists them beforehand:
 
-    ```json
-    {
-        "data": {
-            "erasedDisks": [
-                { "size": 10737418240, "isPrimary": true },
-                { "size": 21474836480, "isPrimary": false }
-            ]
-        }
+  ```json
+  {
+    "data": {
+      "erasedDisks": [
+        { "size": 10737418240, "isPrimary": true },
+        { "size": 21474836480, "isPrimary": false }
+      ]
     }
-    ```
+  }
+  ```
 
-    The old system keeps running until the node has the image. Until then `isCancelable` is `true` in
-    `GET /servers/{server}/deployment`, and `DELETE` on the same path cancels the rebuild. The server is `ready` again and
-    keeps its old system. The rebuild ends as `failed`, with `canceled` as the `errorCode` of its step.
+  The old system keeps running until the node has the image. Until then `isCancelable` is `true` in
+  `GET /servers/{server}/deployment`, and `DELETE` on the same path cancels the rebuild. The server is `ready` again and
+  keeps its old system. The rebuild ends as `failed`, with `canceled` as the `errorCode` of its step.
 
 ## Power commands
 
@@ -320,8 +307,8 @@ The next command is accepted once the one before has ended. Until then it's refu
 send it again after a second.
 
 `shutdown` and `restart` ask the operating system and give it five minutes. Meanwhile every other command is refused,
-except the two that cut the power: `kill` turns the server off, and `reset` turns it off and
-starts it again. Changes to the virtual machine, such as its boot order, are refused with `server_locked`.
+except the two that cut the power: `kill` turns the server off, and `reset` turns it off and starts it again. Changes to
+the virtual machine, such as its boot order, are refused with `server_locked`.
 
 After five minutes `lastPowerAction` has `ok: false` and `timedOut: true`, and the server may still be running. Nothing
 is forced. A server that was told to restart is started again if it shuts down within the next hour, unless another
@@ -338,11 +325,27 @@ fails and the server stays as it was, so send it again later. To suspend a custo
 `deleting` until then, and afterward the server answers 404. If the deletion fails, it's `deletion_failed`. A user can
 only be deleted once they have no servers.
 
-## Traffic
+## Bandwidth
 
-Each server in `GET /servers` has `bandwidthUsage`, `bandwidthLimit` and `bandwidthResetDay`. The usage is what was used
-since the quota last started over, which happens on that day of the month. Earlier months aren't kept, so read the usage
-before the reset if you bill for it.
+A server's usage counts what it sent and received since its reset day, `bandwidthResetDay`. On that day the month's
+total is kept and the usage starts over. All numbers are in bytes, and a `limit` of -1 is unlimited.
+
+- `GET /servers/bandwidth` lists every server with its external ID, what it used so far this month (`current`) and in
+  the last month that ended (`previous`). One call a day is enough to bill for traffic.
+- `GET /servers/{server}/bandwidth` has one server's `current` month and its `past` ones. Months are kept for two years,
+  and deleted with the server. `server.deleted` still carries the last one.
+- The `bandwidth.reset` [webhook](#webhooks) has the total as soon as a month ends.
+
+```json
+{
+  "id": 12, "uuid": "…", "externalId": "service-42", "name": "web-1", "userId": 7,
+  "current": { "usage": 81604378624, "limit": 1099511627776, "from": "2026-12-14T00:05:01+00:00", "to": "2027-01-14T00:00:00+00:00" },
+  "previous": { "usage": 912680550400, "limit": 1099511627776, "from": "2026-11-14T00:05:00+00:00", "to": "2026-12-14T00:05:01+00:00" }
+}
+```
+
+A server's first month starts when it's created, and one whose reset day was changed can be shorter or longer. `from`
+and `to` say what a total covers. The client API has `GET /servers/{server}/bandwidth` too, for a customer's own servers.
 
 ## Signing a customer in
 
@@ -353,6 +356,9 @@ the page it opens, such as `{"redirect": "/servers/<uuid>"}`, and has to be a pa
 A link that was used, has expired or isn't valid leads to the sign-in page, which says so. If the user is already signed
 in to the same account in that browser, it opens the page anyway.
 
+The customer is signed in as themselves. "Sign in as" in the admin area is different: the audit log says which staff
+member was in the account, in `actor`, and whose it was, in `actedAs`.
+
 ## Webhooks
 
 A webhook is a URL the panel POSTs events to. Create webhooks under Admin → Webhooks, or with
@@ -360,51 +366,67 @@ A webhook is a URL the panel POSTs events to. Create webhooks under Admin → We
 
 ### Events
 
-A webhook can subscribe to any of these:
+These are the ones an integration usually needs. Each carries the server and its owner with their external IDs:
 
-- **Audit events.** Everything the audit log records, under its audit name: `admin.server.created`,
-  `server.backup.created`, `auth.login.succeeded` and so on. `GET /api/application/webhooks/events` lists them all.
-- **Results of background work.** These don't appear in the audit log because nobody performed them:
-    - `server.installation.completed` and `server.installation.failed`, for installs, rebuilds and imports
-    - `server.migration.completed` and `server.migration.failed`
-    - `server.backup.completed` and `server.backup.failed`
+| Event | Sent when | Also carries |
+| --- | --- | --- |
+| `server.created` | A server exists in the panel. Its install starts next. | |
+| `server.ready` | An install, rebuild or import finished. | `deployment` |
+| `server.install_failed` | An install, rebuild or import failed. | `deployment` |
+| `server.updated` | Its name, hostname, owner, external ID, tags or limits changed. | `changed`, a list of fields |
+| `server.addresses_changed` | A move changed its addresses or public ports. | `addresses`, `ports` |
+| `server.suspended` | It was suspended, alone or with its owner's account. | |
+| `server.unsuspended` | Its suspension was lifted. | |
+| `server.moved` | It runs on another node now, after a migration or because Proxmox moved it. | `node` |
+| `server.move_failed` | A migration failed. | `node`, the one it's on, and `deployment` |
+| `server.deleted` | It was deleted from the panel. | `bandwidth`, what it used since its last reset |
+| `server.delete_failed` | Its deletion failed, and it still exists. | `deployment` |
+| `bandwidth.warning` | It used 80% of its bandwidth. Once per month. | `bandwidth`, this month so far |
+| `bandwidth.exceeded` | It used all of its bandwidth. Once per month. | `bandwidth`, this month so far |
+| `bandwidth.reset` | Its month ended and its usage starts over. | `bandwidth`, with the month's total |
+| `backup.completed` | A backup finished. | `backup` |
+| `backup.failed` | A backup failed. | `backup` |
+| `backup.restored` | A backup was restored. | `backup`, `deployment` |
+| `backup.restore_failed` | A backup couldn't be restored. | `backup`, `deployment` |
+| `node.unreachable` | A node stopped answering. | `node`, no server or owner |
+| `node.recovered` | It answers again. | `node`, no server or owner |
 
-A subscription can also use a pattern ending in `*`: `server.*`, `admin.user.*`, or `*` for everything.
+A webhook can also subscribe to everything the audit log records, under its audit name: `admin.server.created`,
+`server.backup.created`, `auth.login.succeeded` and so on. `GET /api/application/webhooks/events` lists every event.
+
+A subscription can be a pattern ending in `*`: `server.*`, `admin.user.*`, or `*` for everything. A pattern can match
+two events for the same thing. `*` sends both `server.created` and `admin.server.created`, for example, so handle one of
+them.
+
+`server.installation.completed`, `server.installation.failed`, `server.migration.completed`, `server.migration.failed`,
+`server.backup.completed` and `server.backup.failed` are the earlier names of `server.ready`, `server.install_failed`,
+`server.moved`, `server.move_failed`, `backup.completed` and `backup.failed`. They're still sent, without the owner.
 
 ### Payload
 
 ```json
 {
-    "id": "9a1c0e4e-8d0c-4b8e-9d55-0f3c2b1a7e21",
-    "event": "server.installation.completed",
-    "occurredAt": "2026-11-21T12:00:00Z",
-    "data": {
-        "server": {
-            "id": 12,
-            "uuid": "…",
-            "externalId": "whmcs-42",
-            "name": "web-1",
-            "lifecycle": "ready",
-            "…": "…"
-        },
-        "deployment": {
-            "id": 31,
-            "type": "install",
-            "status": "completed",
-            "failedStep": null,
-            "errorCode": null,
-            "errorMessage": null
-        }
+  "id": "9a1c0e4e-8d0c-4b8e-9d55-0f3c2b1a7e21",
+  "event": "server.ready",
+  "occurredAt": "2026-11-21T12:00:00Z",
+  "data": {
+    "server": { "id": 12, "uuid": "…", "externalId": "whmcs-42", "name": "web-1", "lifecycle": "ready", "…": "…" },
+    "user": { "id": 7, "uuid": "…", "externalId": "client-9", "name": "Wanda Weber", "email": "wanda@example.com" },
+    "deployment": {
+      "id": 31, "type": "install", "status": "completed",
+      "failedStep": null, "errorCode": null, "errorMessage": null
     }
+  }
 }
 ```
 
-After a failed installation or migration, `failedStep`, `errorCode` and `errorMessage` say what went wrong, and
+After a failure, `failedStep`, `errorCode` and `errorMessage` say what went wrong, and
 `server.lifecycle` what the server is now. A rebuild that fails before it deletes the old system leaves the server
 `ready`. One that was canceled ends the same way, with `canceled` as its `errorCode`.
 
 For an audit event, `data` is the audit entry, shaped as `GET /api/application/audit-logs` returns it, including the
-token that made the change. `id` is the delivery's ID. It stays the same when a delivery is retried or sent again, so
+token that made the change. An entry about a server also has the `server` and `user` above, and one about an account the
+`user`. `id` is the delivery's ID. It stays the same when a delivery is retried or sent again, so
 use it to ignore duplicates.
 
 ### Verifying a delivery
@@ -412,10 +434,10 @@ use it to ignore duplicates.
 Every delivery is signed with the webhook's secret, which you get once, when you create the webhook or rotate its
 secret. The headers are:
 
-| Header             |                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------- |
-| `Convoy-Event`     | The event name.                                                                             |
-| `Convoy-Delivery`  | The delivery ID, the same as `id` in the body.                                              |
+| Header | |
+| --- | --- |
+| `Convoy-Event` | The event name. |
+| `Convoy-Delivery` | The delivery ID, the same as `id` in the body. |
 | `Convoy-Signature` | `t=<unix time>,v1=<signature>`, with a second `v1` for 24 hours after the secret is rotated |
 
 The signature is the hex HMAC-SHA256 of `<t>.<raw request body>`, keyed with the secret. To check a delivery,
@@ -470,29 +492,29 @@ Errors are JSON with a `message`. Validation errors (422) add `errors`, keyed by
 tell apart also carry a `code`, which stays the same between releases. `message` is for people and can change. These are
 the ones most requests can get. A few endpoints have more, such as `relay_in_use`, which name what is in the way.
 
-| Status | `code`                        |                                                                                                      |
-| ------ | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 400    | `invalid_json`                | The body isn't valid JSON.                                                                           |
-| 400    |                               | A sort or filter this list doesn't have. The message names the ones it has.                          |
-| 401    |                               | The token is missing, revoked or expired.                                                            |
-| 403    | `token_ip_not_allowed`        | The token can't be used from this address.                                                           |
-| 403    | `token_creator_blocked`       | The administrator who created the token lost their access.                                           |
-| 403    |                               | The token doesn't have the ability for this endpoint.                                                |
-| 404    |                               | There's no such record.                                                                              |
-| 409    | `server_locked`               | Another task on the node has the server, such as a backup or a shutdown. Try again when it finishes. |
-| 409    | `guest_missing`               | The server has no virtual machine, because it isn't installed yet or was deleted in Proxmox.         |
-| 409    | `server_suspended`            | The server is suspended.                                                                             |
-| 409    | `power_action_in_progress`    | The last power command is still running. See [Power commands](#power-commands).                      |
-| 409    | `conflict`                    | Another request changed the same thing at the same time. Try again.                                  |
-| 409    | `idempotency_key_in_progress` | The first request with this key is still running. Try again after `Retry-After`.                     |
-| 409    | `server_busy`                 | The server is being installed, moved or deleted.                                                     |
-| 415    | `unsupported_media_type`      | The body isn't sent as JSON.                                                                         |
-| 422    | `unknown_parameter`           | The request has a field or parameter this endpoint doesn't take. `errors` names it.                  |
-| 422    | `idempotency_key_reused`      | The key was used for a different request.                                                            |
-| 422    |                               | A field isn't valid. `errors` has a message for each.                                                |
-| 429    |                               | Too many requests. Try again after `Retry-After`.                                                    |
-| 502    | `node_error`                  | Proxmox refused what the panel asked for.                                                            |
-| 503    | `node_unreachable`            | The node didn't answer. Try again later.                                                             |
+| Status | `code` | |
+| --- | --- | --- |
+| 400 | `invalid_json` | The body isn't valid JSON. |
+| 400 | | A sort or filter this list doesn't have. The message names the ones it has. |
+| 401 | | The token is missing, revoked or expired. |
+| 403 | `token_ip_not_allowed` | The token can't be used from this address. |
+| 403 | `token_creator_blocked` | The administrator who created the token lost their access. |
+| 403 | | The token doesn't have the ability for this endpoint. |
+| 404 | | There's no such record. |
+| 409 | `server_locked` | Another task on the node has the server, such as a backup or a shutdown. Try again when it finishes. |
+| 409 | `guest_missing` | The server has no virtual machine, because it isn't installed yet or was deleted in Proxmox. |
+| 409 | `server_suspended` | The server is suspended. |
+| 409 | `power_action_in_progress` | The last power command is still running. See [Power commands](#power-commands). |
+| 409 | `conflict` | Another request changed the same thing at the same time. Try again. |
+| 409 | `idempotency_key_in_progress` | The first request with this key is still running. Try again after `Retry-After`. |
+| 409 | `server_busy` | The server is being installed, moved or deleted. |
+| 415 | `unsupported_media_type` | The body isn't sent as JSON. |
+| 422 | `unknown_parameter` | The request has a field or parameter this endpoint doesn't take. `errors` names it. |
+| 422 | `idempotency_key_reused` | The key was used for a different request. |
+| 422 | | A field isn't valid. `errors` has a message for each. |
+| 429 | | Too many requests. Try again after `Retry-After`. |
+| 502 | `node_error` | Proxmox refused what the panel asked for. |
+| 503 | `node_unreachable` | The node didn't answer. Try again later. |
 
 Unknown fields and parameters are only refused for requests with a token.
 

@@ -5,6 +5,7 @@ import { useRouter } from '@tanstack/react-router'
 import { AxiosError } from 'axios'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { leaveTo } from '@/lib/overlay-back.ts'
 import { queryClient } from '@/lib/query-client.ts'
 import { onSessionDoubt } from '@/lib/session-check.ts'
 import { hasTypedText, watchTypedText } from '@/lib/typed-text.ts'
@@ -96,7 +97,7 @@ const SessionEnded = () => {
             if (!user) return
             // Someone else signed in: nothing on this page is theirs.
             if (known && user.id !== known.id) {
-                window.location.assign('/')
+                void leaveTo('/')
 
                 return
             }

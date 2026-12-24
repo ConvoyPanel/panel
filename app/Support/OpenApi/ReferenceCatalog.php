@@ -19,7 +19,7 @@ final class ReferenceCatalog
      */
     public const OPERATIONS = [
         // Servers.
-        'POST /servers' => ['Create a server', 'Answers once the server is saved. The operating system installs in the background: follow it with `GET /servers/{server}/deployment`, or with the `server.installation.completed` and `server.installation.failed` webhooks.'],
+        'POST /servers' => ['Create a server', 'Answers once the server is saved. The operating system installs in the background: follow it with `GET /servers/{server}/deployment`, or with the `server.ready` and `server.install_failed` webhooks.'],
         'PATCH /servers/{server}' => ['Update a server', 'Changes its name, hostname, owner, external ID or tags. Its size is changed with `PATCH /servers/{server}/settings/build`.'],
         'DELETE /servers/{server}' => ['Delete a server', 'Deletes the virtual machine and its disks in the background. With `no_purge`, only the record in Convoy is deleted and the virtual machine stays in Proxmox.'],
         'PATCH /servers/{server}/settings/build' => ['Change a server\'s size and limits', 'Only the fields you send change. CPU and memory apply when the server next starts. The disk can only grow.'],
@@ -36,6 +36,8 @@ final class ReferenceCatalog
         'POST /servers/{server}/power' => ['Send a power command', 'Answers before the command is done. `GET /servers/{server}/state` shows the result. While a `shutdown` or `restart` waits for the operating system, only `kill` and `reset` are accepted.'],
         'POST /servers/{server}/create-console-session' => ['Open a console session', 'Returns the address and the token a browser connects to the console with.'],
         'GET /servers/{server}/statistics' => ['Get a server\'s usage over time'],
+        'GET /servers/bandwidth' => ['List what every server used', 'This month and the last one that ended, for billing. `GET /servers/{server}/bandwidth` has the months before.'],
+        'GET /servers/{server}/bandwidth' => ['Get a server\'s bandwidth', 'This month, and the months that ended in the last two years. A month starts on the server\'s reset day.'],
         'GET /servers/{server}/resources' => ['Get a server\'s backup and address usage'],
         'GET /servers/{server}/host-keys' => ['List a server\'s SSH host keys'],
         'GET /servers/{server}/audit-logs' => ['List a server\'s activity'],
@@ -79,7 +81,7 @@ final class ReferenceCatalog
         'DELETE /servers/{server}/subusers/{subuser}' => ['Stop sharing a server with a user'],
 
         // Backups.
-        'POST /servers/{server}/backups' => ['Take a backup', 'It runs in the background. The `server.backup.completed` and `server.backup.failed` webhooks say how it went.'],
+        'POST /servers/{server}/backups' => ['Take a backup', 'It runs in the background. The `backup.completed` and `backup.failed` webhooks say how it went.'],
         'PATCH /servers/{server}/backups/{backup}' => ['Lock or unlock a backup'],
         'POST /servers/{server}/backups/{backup}/restore' => ['Restore a backup', 'Replaces the server\'s disks with the ones in the backup.'],
         'POST /servers/{server}/backups/apply-settings' => ['Apply a restored server\'s settings again', 'For the size, network and firewall settings that failed to apply after a restore.'],
@@ -196,7 +198,7 @@ final class ReferenceCatalog
         'GET /settings/telemetry/report' => ['Get the telemetry report as it would be sent now'],
         'GET /version' => ['Get the panel\'s version and whether there is a newer one'],
         'POST /version/check' => ['Check for a newer version now'],
-        'GET /webhooks/events' => ['List the events a webhook can subscribe to'],
+        'GET /webhooks/events' => ['List the events a webhook can subscribe to', 'The common ones come first. The API docs explain each.'],
         'POST /webhooks' => ['Create a webhook', 'The answer has the signing `secret`. It is shown once.'],
         'POST /webhooks/{webhook}/test' => ['Send a test delivery'],
         'POST /webhooks/{webhook}/deliveries/{delivery}/redeliver' => ['Send a delivery again', 'It keeps its ID, so a receiver that ignores duplicates may ignore it.'],
@@ -215,6 +217,9 @@ final class ReferenceCatalog
         'ServerData.cpu' => 'Cores.',
         'ServerData.memory' => 'Bytes.',
         'ServerData.disk' => 'Bytes. The size of the system disk.',
+        'BandwidthUsageData.usage' => 'Bytes, in and out together.',
+        'BandwidthUsageData.limit' => 'Bytes a month. -1 is no limit. For a month that ended, what it was at the end.',
+        'BandwidthUsageData.to' => 'When the month ended or, for the current one, will end.',
         'ServerData.bandwidthUsage' => 'Bytes used since the quota last started over.',
         'ServerData.bandwidthLimit' => 'Bytes a month. -1 is no limit.',
         'ServerData.backupCountLimit' => 'How many backups the server can keep. -1 is no limit, 0 is none.',
@@ -350,7 +355,7 @@ final class ReferenceCatalog
         'since' => 'From this time on, in ISO 8601.',
         'until' => 'Up to this time, in ISO 8601.',
         'batch' => 'Only the entries one request made.',
-        'actor_id' => 'Only what this user did.',
+        'actor_id' => 'Only what this user did, and what staff did in their account after "Sign in as".',
         'api_token_id' => 'Only what this API token did.',
         'subject_id' => 'Only what was done to this record. Use it with `subject_type`.',
         'subject_type' => 'Only what was done to this kind of record, such as `server` or `user`.',

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\SessionRecord;
 use App\Models\User;
+use App\Services\Auth\StaffSession;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,6 +23,8 @@ class RecordSessionActivity
 {
     /** Don't rewrite a session row more than once per this many seconds. */
     private const THROTTLE_SECONDS = 60;
+
+    public function __construct(private StaffSession $staffSession) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -61,13 +64,20 @@ class RecordSessionActivity
         }
 
         $now = Carbon::now();
+        $staff = $this->staffSession->staff($user);
 
         $record->forceFill([
             'user_id' => $user->getAuthIdentifier(),
+            'staff_id' => $staff?->id,
             'ip_address' => $request->ip(),
             'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
             'last_active_at' => $now,
         ])->save();
+
+        // Staff looking at an account isn't its owner being there.
+        if ($staff !== null) {
+            return $response;
+        }
 
         // Through the base query builder so `updated_at` stays what it means: the account was
         // edited. The same throttle applies across sessions, so a second tab adds no write.

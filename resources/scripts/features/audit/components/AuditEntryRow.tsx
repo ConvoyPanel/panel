@@ -5,6 +5,7 @@ import { describeAuditEvent } from '@/features/audit/event-copy.ts'
 import { subjectTypeLabel } from '@/features/audit/value-labels.ts'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react'
+import { Trans as Translate } from '@lingui/react/macro'
 import {
     IconKey,
     IconRobot,
@@ -112,23 +113,33 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
     )
 
     // A person acting on their own account ("signed in") would name
-    // themselves twice.
+    // themselves twice, and so would staff in somebody else's.
+    const account = entry.actedAs ?? entry.actor
     const subject =
         showSubject &&
         entry.subject &&
         !(
             entry.subject.id !== null &&
-            entry.subject.id === entry.actor.id &&
-            entry.subject.label === entry.actor.label
+            entry.subject.id === account.id &&
+            entry.subject.label === account.label
         )
             ? (entry.subject.label ??
               `${subjectTypeLabel(entry.subject.type)} #${entry.subject.id}`)
             : null
 
-    const actor = (
+    const actorName = (
         <span className='text-foreground font-medium'>
             <bdi>{entry.actor.label}</bdi>
         </span>
+    )
+
+    // "Anna Smith, as Wanda Weber," is who the sentence is about.
+    const actor = entry.actedAs ? (
+        <Translate>
+            {actorName}, as <bdi>{entry.actedAs.label}</bdi>,
+        </Translate>
+    ) : (
+        actorName
     )
 
     return (

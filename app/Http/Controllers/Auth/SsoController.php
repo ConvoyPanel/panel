@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Models\User;
 use App\Rules\PanelPath;
+use App\Services\Auth\StaffSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,8 +15,7 @@ use Illuminate\Support\Str;
 
 class SsoController
 {
-    /** The request attribute holding the id of the admin who is signing in as the user, if one is. */
-    public const string ADMIN_ATTRIBUTE = 'sso_admin_id';
+    public function __construct(private StaffSession $staffSession) {}
 
     /**
      * Consume a signed SSO deep link and start a web session for the target user.
@@ -56,15 +56,23 @@ class SsoController
             return $this->refuse('account_suspended');
         }
 
+        // In the link when staff made it for themselves, with "Sign in as".
+        $staff = User::query()->whereKeyNot($user->id)->find($request->integer('admin'));
+        $signedIn = Auth::user();
+        // From one account they are in to the next leads back to their own as well.
+        $isOwnBrowser = $staff !== null && $signedIn instanceof User
+            && ($this->staffSession->returnTo($signedIn) ?? $signedIn)->is($staff);
+
         // Whoever is signed in on this browser (usually the admin who minted the link) is signed
-        // out first, so nothing of their session carries over into the user's.
+        // out first, so nothing of their session carries over into the user's but who they are.
         if (Auth::check()) {
             Auth::logout();
         }
         $request->session()->invalidate();
 
-        // The sign-in is recorded with who it really was (see AuditAuthenticationSubscriber).
-        $request->attributes->set(self::ADMIN_ATTRIBUTE, $request->integer('admin') ?: null);
+        if ($staff !== null) {
+            $this->staffSession->begin($request, $staff->refresh(), $user, $isOwnBrowser);
+        }
 
         Auth::loginUsingId($user->id);
 

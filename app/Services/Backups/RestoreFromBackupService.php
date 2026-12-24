@@ -108,7 +108,11 @@ class RestoreFromBackupService
                 'type' => DeploymentType::RESTORE,
                 'status' => DeploymentStatus::RUNNING,
                 'should_start_on_completion' => false,
-                'context' => ['restore' => $plan->toArray(), 'after_failed_install' => $hasFailedInstall],
+                'context' => [
+                    'restore' => $plan->toArray(),
+                    'after_failed_install' => $hasFailedInstall,
+                    'backup' => ['uuid' => $backup->uuid, 'name' => $backup->name],
+                ],
                 'requested_at' => now(),
                 'started_at' => now(),
             ]);

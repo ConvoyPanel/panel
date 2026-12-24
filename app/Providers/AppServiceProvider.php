@@ -23,6 +23,7 @@ use App\Support\Api\TokenRequest;
 use App\Support\Api\UnknownFields;
 use App\Support\Locales;
 use App\Support\PseudoTranslator;
+use Illuminate\Auth\Events\CurrentDeviceLogout;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Builder;
@@ -84,7 +85,7 @@ class AppServiceProvider extends ServiceProvider
         // Drop a session's metadata row and close its consoles when it logs out. The Logout event fires before the session
         // is invalidated, so the id is still the one that was recorded. The event carries no request,
         // so read the session off the current one via the helper.
-        Event::listen(Logout::class, function () {
+        Event::listen([Logout::class, CurrentDeviceLogout::class], function () {
             $session = session();
 
             if ($session->isStarted()) {

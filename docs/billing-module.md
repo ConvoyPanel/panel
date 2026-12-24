@@ -67,7 +67,7 @@ if ($status === 'completed') {
 }
 ```
 
-You can also subscribe a [webhook](api.md#webhooks) to `server.installation.completed` and `server.installation.failed`.
+You can also subscribe a [webhook](api.md#webhooks) to `server.ready` and `server.install_failed`.
 Both carry the server's `externalId`, which is your service ID.
 
 ## Suspend, change and delete

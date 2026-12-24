@@ -106,7 +106,8 @@ const SimpleEmptyState = ({
             // bottom margin and the column's 24px and 32px padding. The space
             // under the content lifts it above the middle, to where the Empty
             // board puts it.
-            page && 'relative min-h-[calc(100svh-7.25rem)] py-0 pb-[90px]',
+            page &&
+                'relative min-h-[calc(100svh-7.25rem-var(--app-bar))] py-0 pb-[90px]',
             className
         )}
         {...props}

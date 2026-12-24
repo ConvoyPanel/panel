@@ -2,58 +2,50 @@
 
 namespace App\Providers;
 
+use App\Data\Server\Bandwidth\BandwidthUsageData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Webhook\WebhookEvent;
 use App\Models\Backup;
 use App\Models\Deployment;
+use App\Models\Server;
 use App\Services\Webhooks\WebhookDispatcher;
 use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * The webhook events that are not audit entries: work that finishes after the request that
- * started it. See {@see WebhookEvents::lifecycle()}.
+ * The webhook events that don't come from the audit log: a server that was made, changed or
+ * deleted, whoever did it, and work that finishes after the request that started it.
  */
 class WebhookServiceProvider extends ServiceProvider
 {
+    /** What `server.updated` is sent for. The rest of the row has an event of its own, or is the panel's. */
+    private const SERVER_SETTINGS = [
+        'name', 'description', 'hostname', 'external_id', 'user_id', 'tags',
+        'cpu', 'memory', 'disk', 'bandwidth_limit', 'backup_count_limit', 'backup_size_limit',
+        'speed_limit', 'overage_penalty', 'bandwidth_reset_day', 'vlan_tag',
+    ];
+
     public function boot(): void
     {
+        Server::created(fn (Server $server) => $this->webhooks()->notify(WebhookEvent::SERVER_CREATED, $server));
+        Server::deleted(fn (Server $server) => $this->webhooks()->notify(WebhookEvent::SERVER_DELETED, $server, [
+            // Its months are gone with it.
+            'bandwidth' => [...BandwidthUsageData::current($server)->toArray(), 'to' => now()->toAtomString()],
+        ]));
+
+        Server::updated(function (Server $server) {
+            $changed = array_values(array_intersect(self::SERVER_SETTINGS, $server->getChangedAttributeNames()));
+
+            if ($changed !== []) {
+                $this->webhooks()->notify(WebhookEvent::SERVER_UPDATED, $server, ['changed' => $changed]);
+            }
+        });
+
         Deployment::updated(function (Deployment $deployment) {
-            if (! $deployment->wasChanged('status')) {
-                return;
+            if ($deployment->wasChanged('status') && $deployment->status->isTerminal()) {
+                $this->deploymentEnded($deployment);
             }
-
-            $event = match ([$deployment->type, $deployment->status]) {
-                [DeploymentType::INSTALL, DeploymentStatus::COMPLETED],
-                [DeploymentType::REINSTALL, DeploymentStatus::COMPLETED],
-                [DeploymentType::IMPORT, DeploymentStatus::COMPLETED] => WebhookEvents::SERVER_INSTALLATION_COMPLETED,
-                [DeploymentType::INSTALL, DeploymentStatus::FAILED],
-                [DeploymentType::REINSTALL, DeploymentStatus::FAILED],
-                [DeploymentType::IMPORT, DeploymentStatus::FAILED] => WebhookEvents::SERVER_INSTALLATION_FAILED,
-                [DeploymentType::MIGRATE, DeploymentStatus::COMPLETED] => WebhookEvents::SERVER_MIGRATION_COMPLETED,
-                [DeploymentType::MIGRATE, DeploymentStatus::FAILED] => WebhookEvents::SERVER_MIGRATION_FAILED,
-                default => null,
-            };
-
-            if ($event === null) {
-                return;
-            }
-
-            $failedStep = $deployment->status === DeploymentStatus::FAILED
-                ? $deployment->steps()->where('status', DeploymentStatus::FAILED)->first()
-                : null;
-
-            app(WebhookDispatcher::class)->dispatch($event, [
-                'server' => WebhookDispatcher::server($deployment->server),
-                'deployment' => [
-                    'id' => $deployment->id,
-                    'type' => $deployment->type->value,
-                    'status' => $deployment->status->value,
-                    'failedStep' => $failedStep?->name,
-                    'errorCode' => $failedStep?->error_code,
-                    'errorMessage' => $failedStep?->error_message,
-                ],
-            ]);
         });
 
         Backup::updated(function (Backup $backup) {
@@ -62,19 +54,75 @@ class WebhookServiceProvider extends ServiceProvider
                 return;
             }
 
-            app(WebhookDispatcher::class)->dispatch(
-                $backup->error_code === null ? WebhookEvents::SERVER_BACKUP_COMPLETED : WebhookEvents::SERVER_BACKUP_FAILED,
-                [
-                    'server' => WebhookDispatcher::server($backup->server),
-                    'backup' => [
-                        'uuid' => $backup->uuid,
-                        'name' => $backup->name,
-                        'size' => $backup->size,
-                        'errorCode' => $backup->error_code?->value,
-                        'errorMessage' => $backup->error_message,
-                    ],
-                ],
-            );
+            [$event, $former] = $backup->error_code === null
+                ? [WebhookEvent::BACKUP_COMPLETED, WebhookEvents::SERVER_BACKUP_COMPLETED]
+                : [WebhookEvent::BACKUP_FAILED, WebhookEvents::SERVER_BACKUP_FAILED];
+
+            $details = ['backup' => [
+                'uuid' => $backup->uuid,
+                'name' => $backup->name,
+                'size' => $backup->size,
+                'errorCode' => $backup->error_code?->value,
+                'errorMessage' => $backup->error_message,
+            ]];
+
+            $this->webhooks()->notify($event, $backup->server, $details);
+            $this->webhooks()->dispatch($former, ['server' => WebhookDispatcher::server($backup->server), ...$details]);
         });
+    }
+
+    private function deploymentEnded(Deployment $deployment): void
+    {
+        $isDone = $deployment->status === DeploymentStatus::COMPLETED;
+
+        [$event, $former] = match ($deployment->type) {
+            DeploymentType::INSTALL, DeploymentType::REINSTALL, DeploymentType::IMPORT => $isDone
+                ? [WebhookEvent::SERVER_READY, WebhookEvents::SERVER_INSTALLATION_COMPLETED]
+                : [WebhookEvent::SERVER_INSTALL_FAILED, WebhookEvents::SERVER_INSTALLATION_FAILED],
+            DeploymentType::MIGRATE => $isDone
+                ? [WebhookEvent::SERVER_MOVED, WebhookEvents::SERVER_MIGRATION_COMPLETED]
+                : [WebhookEvent::SERVER_MOVE_FAILED, WebhookEvents::SERVER_MIGRATION_FAILED],
+            DeploymentType::RESTORE => [
+                $isDone ? WebhookEvent::BACKUP_RESTORED : WebhookEvent::BACKUP_RESTORE_FAILED,
+                null,
+            ],
+            // The server is gone with its deployments when a deletion works, and says so itself.
+            DeploymentType::DELETE => [$isDone ? null : WebhookEvent::SERVER_DELETE_FAILED, null],
+        };
+
+        if ($event === null) {
+            return;
+        }
+
+        $server = $deployment->server;
+        $failedStep = $isDone ? null : $deployment->steps()->where('status', DeploymentStatus::FAILED)->first();
+
+        $details = ['deployment' => [
+            'id' => $deployment->id,
+            'type' => $deployment->type->value,
+            'status' => $deployment->status->value,
+            'failedStep' => $failedStep?->name,
+            'errorCode' => $failedStep?->error_code,
+            'errorMessage' => $failedStep?->error_message,
+        ]];
+
+        $this->webhooks()->notify($event, $server, [
+            ...$details,
+            ...match ($deployment->type) {
+                DeploymentType::MIGRATE => ['node' => WebhookDispatcher::node($server->node)],
+                // The update that ends a restore also clears the context.
+                DeploymentType::RESTORE => ['backup' => $deployment->getOriginal('context')['backup'] ?? null],
+                default => [],
+            },
+        ]);
+
+        if ($former !== null) {
+            $this->webhooks()->dispatch($former, ['server' => WebhookDispatcher::server($server), ...$details]);
+        }
+    }
+
+    private function webhooks(): WebhookDispatcher
+    {
+        return app(WebhookDispatcher::class);
     }
 }

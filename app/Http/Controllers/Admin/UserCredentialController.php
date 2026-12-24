@@ -176,7 +176,7 @@ class UserCredentialController
         }
 
         return SessionRecordData::collect(
-            $live->map(fn (SessionRecord $record) => SessionRecordData::fromModel($record, '')),
+            $live->map(fn (SessionRecord $record) => SessionRecordData::fromModel($record, '', forAdmin: true)),
             DataCollection::class,
         );
     }

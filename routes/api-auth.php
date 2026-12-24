@@ -84,6 +84,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy']);
+    Route::post('/return-to-own-account', Auth\ReturnToOwnAccountController::class);
 
     /* Confirmable Identity Routes */
     Route::prefix('/identity')->group(function () {

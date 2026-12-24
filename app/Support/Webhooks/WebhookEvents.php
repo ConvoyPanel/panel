@@ -3,15 +3,13 @@
 namespace App\Support\Webhooks;
 
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Webhook\WebhookEvent;
 use Illuminate\Support\Str;
 
 /**
- * What a webhook can subscribe to.
- *
- * Every audit event, under its audit name, so anything the audit log records an integration can
- * hear about. Plus the outcomes of work that finishes later, which the audit log does not record
- * because nobody did them: an install or a migration finishing, a backup landing. These are the
- * ones an integration most wants, since the request that started them only says "started".
+ * What a webhook can subscribe to: the short list in {@see WebhookEvent}, and
+ * every audit event under its audit name, so anything the audit log records an
+ * integration can hear about.
  *
  * A subscription is a list of names, or patterns ending in `*` (`server.*`, or `*` for all).
  */
@@ -32,8 +30,13 @@ final class WebhookEvents
     /** Sent by the test button, and only to the webhook being tested. */
     public const PING = 'webhook.ping';
 
-    /** @return list<string> */
-    public static function lifecycle(): array
+    /**
+     * Results of background work under the names they had before {@see WebhookEvent}, each of which
+     * has a new one there. Kept for the webhooks that use them.
+     *
+     * @return list<string>
+     */
+    public static function former(): array
     {
         return [
             self::SERVER_INSTALLATION_COMPLETED,
@@ -45,11 +48,12 @@ final class WebhookEvents
         ];
     }
 
-    /** @return list<string> Every event a webhook can subscribe to. */
+    /** @return list<string> Every event a webhook can subscribe to, the common ones first. */
     public static function all(): array
     {
         return [
-            ...self::lifecycle(),
+            ...array_column(WebhookEvent::cases(), 'value'),
+            ...self::former(),
             ...array_map(
                 fn (AuditEvent $event) => $event->value,
                 array_filter(AuditEvent::cases(), fn (AuditEvent $event) => ! $event->isRetired()),
@@ -64,11 +68,13 @@ final class WebhookEvents
             return true;
         }
 
+        $events = self::all();
+
         if (str_ends_with($entry, '*')) {
-            return collect(self::all())->contains(fn (string $event) => Str::is($entry, $event));
+            return collect($events)->contains(fn (string $event) => Str::is($entry, $event));
         }
 
-        return in_array($entry, self::all(), true);
+        return in_array($entry, $events, true);
     }
 
     /** @param  list<string>  $subscribed */

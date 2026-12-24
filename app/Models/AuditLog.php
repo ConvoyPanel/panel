@@ -25,6 +25,8 @@ use Illuminate\Support\Collection;
  * @property ?string $actor_type
  * @property ?string $actor_label
  * @property bool $is_staff_actor Whether the actor was staff when they acted
+ * @property ?int $acted_as_id The account staff were signed in to when they did it, see StaffSession
+ * @property ?string $acted_as_label
  * @property ?int $api_token_id
  * @property ?string $api_token_name
  * @property ?int $subject_id

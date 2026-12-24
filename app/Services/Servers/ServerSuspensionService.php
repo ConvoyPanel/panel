@@ -7,6 +7,7 @@ use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
+use App\Enums\Webhook\WebhookEvent;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\ReadGuestStateJob;
@@ -15,6 +16,7 @@ use App\Services\Nodes\NodeChangePause;
 use App\Services\Proxmox\Server\ProxmoxPowerClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\Power\ServerPowerLockService;
+use App\Services\Webhooks\WebhookDispatcher;
 use App\Traits\HandlesProxmoxErrors;
 use Exception;
 use Illuminate\Http\Client\ConnectionException;
@@ -30,6 +32,7 @@ class ServerSuspensionService
         private GuestIdentityService $identity,
         private ServerPowerLockService $powerLock,
         private NodeChangePause $pause,
+        private WebhookDispatcher $webhooks,
     ) {}
 
     /**
@@ -83,6 +86,11 @@ class ServerSuspensionService
         if ($isSuspending) {
             $this->consoles->forServer($server);
         }
+
+        $this->webhooks->notify(
+            $isSuspending ? WebhookEvent::SERVER_SUSPENDED : WebhookEvent::SERVER_UNSUSPENDED,
+            $server,
+        );
     }
 
     /**

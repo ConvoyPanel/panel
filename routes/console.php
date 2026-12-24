@@ -25,6 +25,7 @@ use App\Console\Commands\Server\UpdateUsagesCommand;
 use App\Jobs\Maintenance\RecordWorkerRunJob;
 use App\Jobs\Telemetry\SendTelemetryReportJob;
 use App\Models\AnchorEnrollmentKey;
+use App\Models\BandwidthPeriod;
 use App\Models\SessionRecord;
 use App\Models\WebhookDelivery;
 use App\Services\Admin\BackgroundJobs;
@@ -63,6 +64,9 @@ Schedule::command('sanctum:prune-expired', ['--hours' => 24])->daily();
 
 // Webhook deliveries are kept for WebhookDelivery::RETENTION_DAYS, then dropped.
 Schedule::command(PruneCommand::class, ['--model' => [WebhookDelivery::class]])->daily();
+
+// What servers used in finished months, after BandwidthPeriod::RETENTION_YEARS.
+Schedule::command(PruneCommand::class, ['--model' => [BandwidthPeriod::class]])->daily();
 
 // Every visit to Add node cuts an enrollment key. Those that let nothing in go a day after they end.
 Schedule::command(PruneCommand::class, ['--model' => [AnchorEnrollmentKey::class]])->daily();
