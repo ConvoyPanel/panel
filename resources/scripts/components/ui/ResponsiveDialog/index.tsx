@@ -143,9 +143,8 @@ const ResponsiveDialogClose = (
 }
 
 /**
- * `showCloseButton` and `placement` only mean something on desktop: a drawer
- * closes by its grabber and a swipe, and always rises from the bottom edge,
- * so both are dropped there.
+ * A drawer shows its close button only when it has no buttons at the bottom,
+ * and it always rises from the bottom edge, so `placement` is dropped there.
  */
 const ResponsiveDialogContent = ({
     showCloseButton,
@@ -167,7 +166,8 @@ const ResponsiveDialogContent = ({
     return (
         <Content
             {...props}
-            {...(isDesktop ? { showCloseButton, placement } : {})}
+            showCloseButton={showCloseButton}
+            {...(isDesktop ? { placement } : {})}
         >
             {children}
             <DiscardQuestion />
@@ -229,7 +229,13 @@ const ResponsiveDialogBody = ({ className, ...props }: SlotProps) => (
         // and needs the bottom inset too, or the last row sits flush against
         // the footer. On desktop the popup's own `p-5` and `gap-4` already do
         // this, hence md:pb-0.
-        className={cn('px-4 pb-4 md:px-0 md:pb-0', className)}
+        //
+        // In a drawer it scrolls, and an edge with more behind it fades.
+        // Browsers that can't tell the position would fade both all the time.
+        className={cn(
+            'max-md:supports-[animation-timeline:scroll()]:scroll-fade-y px-4 pb-4 md:px-0 md:pb-0',
+            className
+        )}
         {...props}
     />
 )

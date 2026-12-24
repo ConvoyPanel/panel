@@ -388,6 +388,8 @@ entered. Cancel and the X close at once. Either way the form is clean the next t
   `static`.
 - Rows that touch each other can't be widened, so they are drawn 44px there: menu, picker and
   sidebar rows, and the buttons under a drawer.
+- A drawer has no close button of its own while there are buttons at the bottom, and an X in
+  the corner when there are none.
 - A drawer follows the finger from anywhere in it. A mouse drags it by the strip at the top
   only, or nothing in it could be clicked but buttons and fields. What is itself dragged
   inside a drawer, such as a slider, needs `data-base-ui-swipe-ignore`, or the drawer moves

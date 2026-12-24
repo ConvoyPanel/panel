@@ -13,7 +13,9 @@ const { defaultBrowserType: _, ...phone } = devices['iPhone 13']
 
 test.use({ ...phone, storageState: storageState('superadmin') })
 
-const limitsServer = async (page: Page): Promise<{ id: number }> => {
+const limitsServer = async (
+    page: Page
+): Promise<{ id: number; uuid: string }> => {
     const response = await api(page).get(
         `/api/admin/servers?filter[name]=${encodeURIComponent(LIMITS_SERVER)}`
     )
@@ -43,6 +45,24 @@ test('Back closes a sheet and stays on the page', async ({ page }) => {
         .toBe(0)
     await page.goBack()
     await expect(page).toHaveURL(/\/admin\/roles/)
+})
+
+test('a sheet without buttons at the bottom has one in its corner', async ({
+    page,
+}) => {
+    await page.goto('/admin/users')
+    const { uuid } = await limitsServer(page)
+    await page.goto(`/servers/${uuid}`)
+    await page.getByRole('button', { name: 'Open console' }).tap()
+    const sheet = page.getByRole('dialog', { name: 'Open console' })
+    await sheet.getByRole('button', { name: 'Close' }).tap()
+    await expect(sheet).toBeHidden()
+
+    await page.goto('/admin/users')
+    await page.getByRole('button', { name: 'Add user' }).tap()
+    const form = page.getByRole('dialog', { name: 'Add user' })
+    await expect(form.getByRole('button', { name: 'Cancel' })).toBeVisible()
+    await expect(form.getByRole('button', { name: 'Close' })).toBeHidden()
 })
 
 test('Back asks before it closes a form with something typed in it', async ({

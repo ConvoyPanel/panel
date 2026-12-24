@@ -1,6 +1,8 @@
 import { cn } from '@/utils'
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer'
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { Trans } from '@lingui/react/macro'
+import { IconX } from '@tabler/icons-react'
 import { type ComponentProps, useLayoutEffect, useRef } from 'react'
 
 import {
@@ -26,8 +28,12 @@ const DrawerContent = ({
     className,
     children,
     ref,
+    showCloseButton = true,
     ...props
-}: ComponentProps<typeof DrawerPrimitive.Popup>) => {
+}: ComponentProps<typeof DrawerPrimitive.Popup> & {
+    /** In the corner, for a sheet without buttons at the bottom. */
+    showCloseButton?: boolean
+}) => {
     const popup = useRef<HTMLDivElement>(null)
     const mergedRef = useMergedRefs(ref, popup)
     const open = useRootOpen()
@@ -132,6 +138,20 @@ const DrawerContent = ({
                                 <HoldWhileClosing>{children}</HoldWhileClosing>
                             </OverSheetContext.Provider>
                         </DrawerPrimitive.Content>
+                        {showCloseButton && (
+                            <DrawerPrimitive.Close
+                                data-slot={'drawer-corner-close'}
+                                className={
+                                    // On the title's line, below the grabber.
+                                    'text-muted-foreground rounded-control focus-visible:shadow-focus short:top-6 absolute top-8 right-2.5 flex size-7 items-center justify-center outline-none group-has-data-[slot=drawer-footer]/drawer:hidden'
+                                }
+                            >
+                                <IconX className={'size-4'} />
+                                <span className={'sr-only'}>
+                                    <Trans>Close</Trans>
+                                </span>
+                            </DrawerPrimitive.Close>
+                        )}
                     </DrawerPrimitive.Popup>
                 </DrawerPrimitive.Viewport>
             </DrawerPrimitive.VirtualKeyboardProvider>
