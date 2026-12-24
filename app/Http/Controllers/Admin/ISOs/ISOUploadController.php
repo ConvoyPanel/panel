@@ -37,7 +37,9 @@ class ISOUploadController
 
         $disk = Filesystem::disk($this->resolver->diskName());
 
-        if (! $disk->exists($path)) {
+        // One that is in the library stays as it is. Anything else is written again, so an old
+        // upload isn't pruned while its ISO is being added.
+        if (! $disk->exists($path) || ISO::query()->where('path', $path)->doesntExist()) {
             $disk->putFileAs('', $upload, $path);
         }
 

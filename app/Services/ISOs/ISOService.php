@@ -7,6 +7,7 @@ use App\Models\ISO;
 use App\Models\Node;
 use App\Services\Images\ImageSourceResolver;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Storage as Filesystem;
 
 /**
@@ -60,6 +61,24 @@ class ISOService
         if (ISO::isUploadPath($path) && ISO::query()->where('path', $path)->doesntExist()) {
             Filesystem::disk($this->resolver->diskName())->delete($path);
         }
+    }
+
+    /**
+     * Deletes uploads nobody added to the library since `$before`. No screen lists them, so the
+     * panel would keep them until its disk was full.
+     */
+    public function pruneUploads(CarbonInterface $before): int
+    {
+        $disk = Filesystem::disk($this->resolver->diskName());
+
+        $stale = collect($disk->files())
+            ->filter(fn (string $path) => ISO::isUploadPath($path) && $disk->lastModified($path) < $before->getTimestamp());
+
+        $unused = $stale->diff(ISO::query()->whereIn('path', $stale)->pluck('path'));
+
+        $disk->delete($unused->all());
+
+        return $unused->count();
     }
 
     /**
