@@ -38,4 +38,12 @@ final class StorageBackends
     {
         return $type !== null && in_array($type, self::THIN, true);
     }
+
+    /**
+     * Whether a disk there is a file, which can be qcow2. The others only take raw.
+     */
+    public static function storesDisksAsFiles(?string $type): bool
+    {
+        return in_array($type, ['dir', 'nfs', 'cifs', 'glusterfs'], true);
+    }
 }

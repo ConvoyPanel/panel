@@ -78,7 +78,7 @@ it('adds a secondary disk and allocates it on Proxmox', function () {
 
     Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
         && $request->method() === 'POST'
-        && ($request['scsi0'] ?? null) === 'fast-nvme:50');
+        && ($request['scsi0'] ?? null) === 'fast-nvme:50,discard=on,ssd=1');
 });
 
 it('grows a secondary disk that is already on the VM', function () {

@@ -429,3 +429,15 @@ it('marks the cloud-init drive rather than calling it a CD-ROM', function () {
         ->assertJsonPath('data.devices.1.isCloudinitDrive', true)
         ->assertJsonPath('data.devices.1.mediaName', null);
 });
+
+it('marks the cloud-init drive on a directory storage too', function () {
+    fakeProxmox(['*/config' => Http::response(serverConfigFixture([
+        'ide0' => 'local:102/vm-102-cloudinit.qcow2,media=cdrom,size=4M',
+    ]))]);
+    [$user, , $server] = createServerModel();
+
+    $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/settings/hardware/storage")
+        ->assertOk()
+        ->assertJsonPath('data.devices.1.isCloudinitDrive', true)
+        ->assertJsonPath('data.devices.1.mediaName', null);
+});

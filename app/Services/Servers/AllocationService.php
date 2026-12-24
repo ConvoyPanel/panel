@@ -22,6 +22,7 @@ use App\Models\Server;
 use App\Models\ServerDisk;
 use App\Services\ISOs\ISOResidencyService;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Support\StorageBackends;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -209,7 +210,9 @@ class AllocationService
 
             // Allocation syntax takes whole GiB; sizes are kept GiB-aligned.
             $sizeGib = max(1, (int) ceil($disk->size / (1024 ** 3)));
-            $payload[$disk->interface] = "{$disk->storage->name}:{$sizeGib}";
+            // The system disk's settings: deleted space goes back to the storage.
+            $payload[$disk->interface] = "{$disk->storage->name}:{$sizeGib},discard=on,ssd=1"
+                .(StorageBackends::storesDisksAsFiles($disk->storage->pve_type) ? ',format=qcow2' : '');
         }
 
         if ($payload !== []) {

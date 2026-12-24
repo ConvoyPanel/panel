@@ -51,7 +51,8 @@ class StorageDeviceData extends Data
         // PVE writes an empty optical drive as `ide2: none,media=cdrom`, so
         // "none" is the absence of a volume rather than a volume named none.
         $volume = ($disk->volume === '' || $disk->volume === 'none') ? null : $disk->volume;
-        $isCloudinit = $volume !== null && str_ends_with($volume, '-cloudinit');
+        // `vm-102-cloudinit` on LVM or ZFS, `102/vm-102-cloudinit.qcow2` on a directory.
+        $isCloudinit = $volume !== null && preg_match('/-cloudinit(\.\w+)?$/', $volume) === 1;
 
         return new self(
             interface: $disk->interface->value,
