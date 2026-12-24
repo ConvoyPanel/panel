@@ -439,7 +439,7 @@ These are the ones an integration usually needs. Each carries the server and its
 | `bandwidth.exceeded` | It used all of its bandwidth. Once per month. | The same |
 | `bandwidth.reset` | Its month ended and its usage starts over. | `bandwidth`, with the month's total |
 | `backup.completed` | A backup finished. | `backup` |
-| `backup.failed` | A backup failed. | `backup` |
+| `backup.failed` | A backup failed, or a scheduled one couldn't start. | `backup` |
 | `backup.restored` | A backup was restored. | `backup`, `deployment` |
 | `backup.restore_failed` | A backup couldn't be restored. | `backup`, `deployment` |
 | `node.unreachable` | A node stopped answering. | `node`, `code` and `message`, no server or owner |
@@ -474,10 +474,10 @@ them.
 }
 ```
 
-After a failure, `failed_step`, `error_code` and `error_message` say what went wrong, and
-`server.lifecycle` what the server is now. A rebuild that fails before it deletes the old system leaves the server
-`ready`. A migration that was canceled has
-`canceled` as its `error_code`.
+After a failure, `failed_step`, `error_code` and `error_message` say what went wrong, as in
+`GET /servers/{server}/deployment`, and `server.lifecycle` what the server is now. A rebuild that fails before it deletes
+the old system leaves the server `ready`. A migration that was canceled has `canceled` as its `error_code`. A `backup`
+that failed has its own `error_code` and `error_message`.
 
 For an audit event, `data` is the audit entry, shaped as `GET /api/application/v1/audit-logs` returns it, including the
 token that made the change. An entry about a server also has the `server` and `user` above, and one about an account the

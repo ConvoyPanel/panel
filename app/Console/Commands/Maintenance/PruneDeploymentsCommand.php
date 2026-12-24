@@ -116,15 +116,6 @@ class PruneDeploymentsCommand extends Command
                     ))
                     ->each(fn (Deployment $deployment) => $deployment->fail());
 
-                // Mark the other deployments as failed
-                Deployment::query()
-                    ->whereIn('id', $deploymentIds)
-                    ->where('status', DeploymentStatus::RUNNING)
-                    ->update([
-                        'status' => DeploymentStatus::FAILED,
-                        'completed_at' => now(),
-                    ]);
-
                 // Once Proxmox was asked for the restore the guest may have the
                 // backup's network, and must not start until it has its own.
                 Server::query()
@@ -143,13 +134,19 @@ class PruneDeploymentsCommand extends Command
                     ->get()
                     ->each(fn (Server $server) => $server->raiseFlag(ServerFlagReason::RESTORE_INCOMPLETE, []));
 
-                // A restore that never reported back has failed like any
-                // other, and the server is ready to be restored again.
-                Server::query()
-                    ->whereIn('id', $serverIds)
-                    ->where('lifecycle', ServerLifecycle::RESTORING_BACKUP)
+                // A restore that never reported back has failed like any other, and the server is
+                // ready to be restored again. Each by itself, for its webhook.
+                $deployments
+                    ->filter(fn (Deployment $deployment) => $deployment->server->lifecycle === ServerLifecycle::RESTORING_BACKUP)
+                    ->each(fn (Deployment $deployment) => $deployment->fail(ServerLifecycle::READY));
+
+                // Mark the other deployments as failed
+                Deployment::query()
+                    ->whereIn('id', $deploymentIds)
+                    ->where('status', DeploymentStatus::RUNNING)
                     ->update([
-                        'lifecycle' => ServerLifecycle::READY,
+                        'status' => DeploymentStatus::FAILED,
+                        'completed_at' => now(),
                     ]);
             });
         } else {

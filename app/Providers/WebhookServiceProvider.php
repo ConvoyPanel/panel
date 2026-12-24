@@ -11,6 +11,7 @@ use App\Models\Backup;
 use App\Models\Deployment;
 use App\Models\Server;
 use App\Services\Webhooks\WebhookDispatcher;
+use App\Support\Jobs\FailingJobs;
 use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Support\ServiceProvider;
 
@@ -26,6 +27,11 @@ class WebhookServiceProvider extends ServiceProvider
         'cpu', 'memory', 'disk', 'bandwidth_limit', 'backup_count_limit', 'backup_size_limit',
         'speed_limit', 'overage_penalty', 'bandwidth_reset_day', 'vlan_tag',
     ];
+
+    public function register(): void
+    {
+        $this->app->singleton(FailingJobs::class);
+    }
 
     public function boot(): void
     {
@@ -43,38 +49,62 @@ class WebhookServiceProvider extends ServiceProvider
             }
         });
 
-        Deployment::updated(function (Deployment $deployment) {
+        $jobs = $this->app->make(FailingJobs::class);
+        $jobs->listen();
+
+        Deployment::updated(function (Deployment $deployment) use ($jobs) {
             if ($deployment->wasChanged('status') && $deployment->status->isTerminal()) {
-                $this->deploymentEnded($deployment);
+                // The update that ends a restore can clear the context too.
+                $backup = $deployment->getOriginal('context')['backup'] ?? null;
+
+                $jobs->whenExplained(fn () => $this->deploymentEnded($deployment->id, $backup));
             }
         });
 
+        // A backup is finished once, when completed_at is first set; error_code says how.
         Backup::updated(function (Backup $backup) {
-            // A backup is finished once, when completed_at is first set; error_code says how.
-            if (! $backup->wasChanged('completed_at') || $backup->getOriginal('completed_at') !== null) {
-                return;
+            if ($backup->wasChanged('completed_at') && $backup->getOriginal('completed_at') === null) {
+                $this->backupEnded($backup);
             }
+        });
 
-            [$event, $former] = $backup->error_code === null
-                ? [WebhookEvent::BACKUP_COMPLETED, WebhookEvents::SERVER_BACKUP_COMPLETED]
-                : [WebhookEvent::BACKUP_FAILED, WebhookEvents::SERVER_BACKUP_FAILED];
-
-            $details = ['backup' => [
-                'uuid' => $backup->uuid,
-                'name' => $backup->name,
-                'size' => $backup->size,
-                'added_size' => $backup->added_size,
-                'error_code' => $backup->error_code?->value,
-                'error_message' => $backup->error_message,
-            ]];
-
-            $this->webhooks()->notify($event, $backup->server, $details);
-            $this->webhooks()->dispatch($former, ['server' => WebhookDispatcher::server($backup->server), ...$details]);
+        // A scheduled backup that couldn't start. One that was found on a storage isn't news.
+        Backup::created(function (Backup $backup) {
+            if ($backup->completed_at !== null && $backup->error_code !== null) {
+                $this->backupEnded($backup);
+            }
         });
     }
 
-    private function deploymentEnded(Deployment $deployment): void
+    private function backupEnded(Backup $backup): void
     {
+        [$event, $former] = $backup->error_code === null
+            ? [WebhookEvent::BACKUP_COMPLETED, WebhookEvents::SERVER_BACKUP_COMPLETED]
+            : [WebhookEvent::BACKUP_FAILED, WebhookEvents::SERVER_BACKUP_FAILED];
+
+        $details = ['backup' => [
+            'uuid' => $backup->uuid,
+            'name' => $backup->name,
+            'size' => $backup->size,
+            'added_size' => $backup->added_size,
+            'error_code' => $backup->error_code?->value,
+            'error_message' => $backup->error_message,
+        ]];
+
+        $this->webhooks()->notify($event, $backup->server, $details);
+        $this->webhooks()->dispatch($former, ['server' => WebhookDispatcher::server($backup->server), ...$details]);
+    }
+
+    /** @param  ?array{uuid?: ?string, name?: ?string}  $backup  the one that was restored */
+    private function deploymentEnded(int $id, ?array $backup): void
+    {
+        // Read again: this can run after the update, and the server may have changed with it.
+        $deployment = Deployment::query()->with('server')->find($id);
+
+        if ($deployment === null || ! $deployment->status->isTerminal()) {
+            return;
+        }
+
         $isDone = $deployment->status === DeploymentStatus::COMPLETED;
 
         [$event, $former] = match (true) {
@@ -88,7 +118,8 @@ class WebhookServiceProvider extends ServiceProvider
         }
 
         $server = $deployment->server;
-        $failedStep = $isDone ? null : $deployment->steps()->where('status', DeploymentStatus::FAILED)->first();
+        // The last one. A move goes on after it couldn't delete the old VM, and can still fail.
+        $failedStep = $isDone ? null : $deployment->steps()->where('status', DeploymentStatus::FAILED)->get()->last();
 
         $details = ['deployment' => [
             'id' => $deployment->id,
@@ -103,7 +134,8 @@ class WebhookServiceProvider extends ServiceProvider
             ...$details,
             ...match ($deployment->type) {
                 DeploymentType::MIGRATE => ['node' => WebhookDispatcher::node($server->node)],
-                DeploymentType::RESTORE => ['backup' => self::restoredBackup($deployment)],
+                // Without the panel's own ID of it.
+                DeploymentType::RESTORE => ['backup' => $backup === null ? null : ['uuid' => $backup['uuid'] ?? null, 'name' => $backup['name'] ?? null]],
                 default => [],
             },
         ]);
@@ -130,19 +162,6 @@ class WebhookServiceProvider extends ServiceProvider
             // The server is gone with its deployments when a deletion works, and says so itself.
             DeploymentType::DELETE => [$isDone ? null : WebhookEvent::SERVER_DELETE_FAILED, null],
         };
-    }
-
-    /**
-     * Which backup was restored, without the panel's own ID of it.
-     *
-     * @return ?array{uuid: ?string, name: ?string}
-     */
-    private static function restoredBackup(Deployment $deployment): ?array
-    {
-        // The update that ends a restore can clear the context too.
-        $backup = $deployment->getOriginal('context')['backup'] ?? null;
-
-        return $backup === null ? null : ['uuid' => $backup['uuid'] ?? null, 'name' => $backup['name'] ?? null];
     }
 
     private function webhooks(): WebhookDispatcher

@@ -39,6 +39,8 @@ use App\Models\ServerDisk;
 use App\Models\ServerMigrationTransfer;
 use App\Models\Storage;
 use App\Models\User;
+use App\Models\Webhook;
+use App\Models\WebhookDelivery;
 use App\Services\Anchor\AnchorMigrationClient;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
@@ -1736,6 +1738,7 @@ it('connects the guest to its bridge when that failed the first time', function 
 });
 
 it('gives up on a move it could not finish either, and frees what was reserved', function () {
+    Webhook::create(['url' => 'https://hooks.example.test', 'events' => ['server.move_failed'], 'secret' => Webhook::generateSecret()]);
     fakeAnchorMigration();
     $free = anotherNetwork($this);
     Server::updating(fn (Server $server) => $server->isDirty('node_id') ? throw new RuntimeException('The database went away.') : null);
@@ -1744,7 +1747,10 @@ it('gives up on a move it could not finish either, and frees what was reserved',
 
     expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATION_FAILED)
         ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::FAILED)
-        ->and($free->fresh()->state)->toBe(AddressState::Available);
+        ->and($free->fresh()->state)->toBe(AddressState::Available)
+        ->and(WebhookDelivery::query()->sole()->payload['data']['deployment'])
+        ->failed_step->toBe('rebind-network')
+        ->error_message->toBe('The database went away.');
 });
 
 /*
@@ -2233,6 +2239,7 @@ it('refuses a destination whose storage is over its limit for the disks', functi
 });
 
 it('undoes the move when an admin cancels it, and leaves nothing marked as failed', function () {
+    Webhook::create(['url' => 'https://hooks.example.test', 'events' => ['server.move_failed'], 'secret' => Webhook::generateSecret()]);
     fakeAnchorMigration([
         '*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200),
         // Canceled while the export runs.
@@ -2256,7 +2263,10 @@ it('undoes the move when an admin cancels it, and leaves nothing marked as faile
         ->lifecycle->toBe(ServerLifecycle::READY)
         ->node_id->toBe($this->source->id)
         ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::FAILED)
-        ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATION_CANCELED)->exists())->toBeTrue();
+        ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATION_CANCELED)->exists())->toBeTrue()
+        ->and(WebhookDelivery::query()->sole()->payload['data'])
+        ->deployment->error_code->toBe('canceled')
+        ->server->lifecycle->toBe('ready');
 });
 
 describe('room for the copy', function () {

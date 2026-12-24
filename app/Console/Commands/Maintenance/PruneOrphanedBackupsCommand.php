@@ -57,13 +57,16 @@ class PruneOrphanedBackupsCommand extends Command
 
         $this->warn("Marking {$count} backups that have not been marked as completed in the last {$since} minutes as failed.");
 
-        // Bulk update bypasses model casts, so store the enum's raw value.
-        // One that has finished since keeps its result.
-        Backup::query()->whereKey($orphaned->modelKeys())->whereNull('completed_at')->update([
-            'error_code' => BackupErrorCode::TIMEOUT->value,
-            'error_message' => 'Backup did not complete in time and was marked as failed.',
-            'completed_at' => now(),
-        ]);
+        // One that has finished since keeps its result. Each by itself, for its webhook.
+        Backup::query()
+            ->whereKey($orphaned->modelKeys())
+            ->whereNull('completed_at')
+            ->get()
+            ->each(fn (Backup $backup) => $backup->update([
+                'error_code' => BackupErrorCode::TIMEOUT,
+                'error_message' => 'Backup did not complete in time and was marked as failed.',
+                'completed_at' => now(),
+            ]));
     }
 
     /**

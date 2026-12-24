@@ -18,6 +18,7 @@ use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Support\Jobs\DeploymentPulse;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Ends a migration whose jobs are gone, such as after Redis lost its queue.
@@ -63,9 +64,14 @@ class LostMigrationService
             $this->restartStoppedGuest($server, $deployment);
         }
 
-        if ($deployment !== null) {
+        // The server first: what listens for the deployment, such as a webhook, reports it too.
+        DB::transaction(function () use ($server, $deployment) {
+            $server->update([
+                'lifecycle' => $deployment?->isCancelRequested() ? ServerLifecycle::READY : ServerLifecycle::MIGRATION_FAILED,
+            ]);
+
             DeploymentStep::query()
-                ->where('deployment_id', $deployment->id)
+                ->where('deployment_id', $deployment?->id)
                 ->where('status', DeploymentStatus::RUNNING)
                 ->update([
                     'status' => DeploymentStatus::FAILED,
@@ -73,12 +79,8 @@ class LostMigrationService
                     'error_code' => FailureCause::Timeout->value,
                     'error_message' => 'Deployment timed out.',
                 ]);
-            $deployment->update(['status' => DeploymentStatus::FAILED, 'completed_at' => now()]);
-        }
-
-        $server->update([
-            'lifecycle' => $deployment?->isCancelRequested() ? ServerLifecycle::READY : ServerLifecycle::MIGRATION_FAILED,
-        ]);
+            $deployment?->update(['status' => DeploymentStatus::FAILED, 'completed_at' => now()]);
+        });
 
         Address::releaseMigrationReservation(Address::query()->leakedByMigration()->pluck('id')->all());
     }
