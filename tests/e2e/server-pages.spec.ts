@@ -527,9 +527,9 @@ test.describe('on a phone', () => {
             .getByRole('button', { name: 'Restart' })
             .tap()
         // Asked again at once, not at the next look two seconds later.
-        await expect(main.getByText('Restarting')).toBeVisible({
-            timeout: 1_500,
-        })
+        await expect(
+            main.getByText('Restarting').filter({ visible: true })
+        ).toBeVisible({ timeout: 1_500 })
 
         await main.getByRole('button', { name: 'More actions' }).tap()
         await expect(
