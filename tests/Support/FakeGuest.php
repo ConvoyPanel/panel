@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Support\ByteUnit;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -232,6 +233,17 @@ class FakeGuest
             array_unshift($this->firewall['rules'], $request->data());
         } elseif ($request->method() === 'DELETE') {
             array_splice($this->firewall['rules'], (int) $position, 1);
+        } elseif ($request->method() === 'PUT' && isset($request['moveto'])) {
+            // `moveto` counts the slots before the rule is taken out.
+            $to = (int) $request['moveto'];
+            $moved = array_splice($this->firewall['rules'], (int) $position, 1);
+            array_splice($this->firewall['rules'], $to > $position ? $to - 1 : $to, 0, $moved);
+        } elseif ($request->method() === 'PUT') {
+            $cleared = array_flip(array_filter(explode(',', $request['delete'] ?? '')));
+            $this->firewall['rules'][$position] = Arr::except(
+                [...array_diff_key($this->firewall['rules'][$position], $cleared), ...$request->data()],
+                ['delete', 'digest'],
+            );
         }
 
         return null;

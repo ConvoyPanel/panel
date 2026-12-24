@@ -16,16 +16,22 @@ use App\Exceptions\Proxmox\RequestException;
 use App\Models\Server;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Services\Proxmox\Server\ProxmoxFirewallClient;
+use Closure;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
 
 class ServerFirewallService
 {
     public function __construct(
         private ProxmoxFirewallClient $firewallClient,
+        private FirewallPolicyService $policies,
+        private FirewallRulesetLock $lock,
     ) {}
 
     /**
@@ -89,55 +95,109 @@ class ServerFirewallService
     }
 
     /**
+     * Puts a rule into the ruleset at $position, or at the end.
+     *
+     * Proxmox ignores `pos` on create and always inserts at the top of the
+     * ruleset -- verified against the live API, where a create sent with
+     * `pos: 1` still landed at index 0 and pushed the existing rule down.
+     *
+     * The first matching rule wins, so at the top it would override every rule
+     * and firewall policy already in the list. It is therefore created switched
+     * off and marked, moved to its place, and only then switched on. One that
+     * doesn't get that far is removed, here or by the next change or sync.
+     *
      * @throws RequestException
      */
     public function createRule(Server $server, FirewallRuleData $rule, ?int $position = null): void
     {
-        $this->firewallClient->setServer($server);
+        $this->change($server, function (array $rules) use ($rule, $position) {
+            // Never above the firewall policies: a rule there would be matched
+            // before them and could undo them.
+            $position = min(
+                max($position ?? count($rules), FirewallPolicyService::firstClientPosition($rules)),
+                count($rules),
+            );
+            $payload = $rule->toPayload();
 
-        $rules = $this->firewallClient->getRawRules();
-        $pinned = $this->pinnedCount($rules);
+            if ($position === 0) {
+                $this->reportRefusedFields(fn () => $this->firewallClient->createRule($payload));
 
-        // Never above the firewall policies: a rule there would be matched
-        // before them and could undo them.
-        $desiredPosition = max($position ?? count($rules), $pinned);
+                return;
+            }
 
-        /*
-         * Proxmox ignores `pos` on create and always inserts at the top of the
-         * ruleset -- verified against the live API, where a create sent with
-         * `pos: 1` still landed at index 0 and pushed the existing rule down.
-         *
-         * That default is actively dangerous here: the first matching rule
-         * wins, so a newly added "allow" would silently override every deny
-         * rule already in the list. The rule is therefore moved into the
-         * position the caller asked for straight after it is created.
-         */
-        $this->reportRefusedFields(fn () => $this->firewallClient->createRule($rule->toPayload()));
+            $this->reportRefusedFields(fn () => $this->firewallClient->createRule([
+                ...$payload,
+                'enable' => 0,
+                'comment' => FirewallPolicyService::UNFINISHED,
+            ]));
 
-        if ($desiredPosition > 0) {
-            $this->firewallClient->moveRule(0, $this->toInsertIndex(0, $desiredPosition));
-        }
+            try {
+                $this->firewallClient->moveRule(0, $this->toInsertIndex(0, $position));
+                $this->firewallClient->updateRule($position, isset($payload['comment'])
+                    ? $payload
+                    : [...$payload, 'delete' => 'comment']);
+            } catch (Throwable $e) {
+                $this->removeUnfinishedRules();
+
+                throw $e;
+            }
+        });
     }
 
     /**
-     * How many `GROUP` rows sit at the top of a ruleset: the firewall policies
-     * Convoy pinned there, which the client's rules always go below.
+     * Makes one change to the ruleset, with no other running for the server.
+     * $change gets the rules as they are.
      *
-     * @param  list<array<string, mixed>>  $rules  as {@see ProxmoxFirewallClient::getRawRules()} returns them
+     * A ruleset with rules above a policy is put right first when the change
+     * doesn't name a position the caller read, and afterwards when it does.
+     *
+     * @param  Closure(list<array<string, mixed>>): void  $change
+     *
+     * @throws RequestException
      */
-    private function pinnedCount(array $rules): int
+    private function change(Server $server, Closure $change, bool $namesPosition = false): void
     {
-        $count = 0;
+        $this->lock->run($server, function () use ($server, $change, $namesPosition) {
+            $rules = $this->firewallClient->setServer($server)->getRawRules();
+            $broken = FirewallPolicyService::needsRepair($rules);
 
-        foreach ($rules as $rule) {
-            if (($rule['type'] ?? null) !== 'group') {
-                break;
+            if ($broken && ! $namesPosition && $this->repair($server)) {
+                $rules = $this->firewallClient->getRawRules();
             }
 
-            $count++;
-        }
+            $change($rules);
 
-        return $count;
+            if ($broken && $namesPosition) {
+                $this->repair($server);
+            }
+        });
+    }
+
+    /** A failure is only logged: the change stays below the policies without it. */
+    private function repair(Server $server): bool
+    {
+        try {
+            $this->policies->pin($server);
+
+            return true;
+        } catch (RequestException|ConnectionException $e) {
+            Log::warning("Couldn't put the firewall policies back at the top of server {$server->id}", ['error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    private function removeUnfinishedRules(): void
+    {
+        try {
+            foreach (array_reverse($this->firewallClient->getRawRules()) as $rule) {
+                if (FirewallPolicyService::isUnfinished($rule)) {
+                    $this->firewallClient->deleteRule((int) $rule['pos']);
+                }
+            }
+        } catch (RequestException|ConnectionException) {
+            // It's switched off, and the next change or sync removes it.
+        }
     }
 
     /**
@@ -169,24 +229,24 @@ class ServerFirewallService
         FirewallRuleData $rule,
         ?string $digest = null,
     ): void {
-        $this->firewallClient->setServer($server);
+        $this->change($server, function (array $rules) use ($position, $rule, $digest) {
+            $existing = $this->findRule($rules, $position);
+            $payload = $rule->toPayload();
+            $cleared = $rule->clearedKeysAgainst($existing);
 
-        $existing = $this->findRule($server, $position);
-        $payload = $rule->toPayload();
-        $cleared = $rule->clearedKeysAgainst($existing);
+            if ($cleared !== []) {
+                $payload['delete'] = implode(',', $cleared);
+            }
 
-        if ($cleared !== []) {
-            $payload['delete'] = implode(',', $cleared);
-        }
+            if ($digest !== null) {
+                $payload['digest'] = $digest;
+            }
 
-        if ($digest !== null) {
-            $payload['digest'] = $digest;
-        }
-
-        $this->guardAgainstStaleWrite(
-            fn () => $this->reportRefusedFields(fn () => $this->firewallClient->updateRule($position, $payload)),
-            $digest,
-        );
+            $this->guardAgainstStaleWrite(
+                fn () => $this->reportRefusedFields(fn () => $this->firewallClient->updateRule($position, $payload)),
+                $digest,
+            );
+        }, namesPosition: true);
     }
 
     /**
@@ -222,23 +282,23 @@ class ServerFirewallService
         int $newPosition,
         ?string $digest = null,
     ): void {
-        // Proves the rule exists before asking Proxmox to move it, so a stale
-        // index fails as a 404 rather than silently reordering something else.
-        $this->findRule($server, $position);
+        $this->change($server, function (array $rules) use ($position, $newPosition, $digest) {
+            // Proves the rule exists before asking Proxmox to move it, so a stale
+            // index fails as a 404 rather than silently reordering something else.
+            $this->findRule($rules, $position);
 
-        $this->firewallClient->setServer($server);
+            // As with a new rule, nothing moves above the firewall policies.
+            $newPosition = max($newPosition, FirewallPolicyService::firstClientPosition($rules));
 
-        // As with a new rule, nothing moves above the firewall policies.
-        $newPosition = max($newPosition, $this->pinnedCount($this->firewallClient->getRawRules()));
-
-        $this->guardAgainstStaleWrite(
-            fn () => $this->firewallClient->moveRule(
-                $position,
-                $this->toInsertIndex($position, $newPosition),
+            $this->guardAgainstStaleWrite(
+                fn () => $this->firewallClient->moveRule(
+                    $position,
+                    $this->toInsertIndex($position, $newPosition),
+                    $digest,
+                ),
                 $digest,
-            ),
-            $digest,
-        );
+            );
+        }, namesPosition: true);
     }
 
     /**
@@ -246,14 +306,14 @@ class ServerFirewallService
      */
     public function deleteRule(Server $server, int $position, ?string $digest = null): void
     {
-        $this->findRule($server, $position);
+        $this->change($server, function (array $rules) use ($position, $digest) {
+            $this->findRule($rules, $position);
 
-        $this->firewallClient->setServer($server);
-
-        $this->guardAgainstStaleWrite(
-            fn () => $this->firewallClient->deleteRule($position, $digest),
-            $digest,
-        );
+            $this->guardAgainstStaleWrite(
+                fn () => $this->firewallClient->deleteRule($position, $digest),
+                $digest,
+            );
+        }, namesPosition: true);
     }
 
     /**
@@ -386,17 +446,20 @@ class ServerFirewallService
     }
 
     /**
-     * @throws RequestException
+     * The client's rule at a position. A `GROUP` row isn't theirs, so it counts as missing.
+     *
+     * @param  list<array<string, mixed>>  $rules
      */
-    private function findRule(Server $server, int $position): FirewallRuleData
+    private function findRule(array $rules, int $position): FirewallRuleData
     {
-        $rule = $this->getRules($server)->firstWhere('position', $position);
+        $rule = collect($rules)->first(fn (array $rule) => (int) ($rule['pos'] ?? -1) === $position
+            && ProxmoxFirewallClient::isClientRule($rule));
 
-        if (! $rule instanceof FirewallRuleData) {
+        if ($rule === null) {
             throw new NotFoundHttpException(__('Firewall rule not found'));
         }
 
-        return $rule;
+        return FirewallRuleData::fromRaw($rule);
     }
 
     /**

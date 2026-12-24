@@ -20,7 +20,10 @@ class FirewallSnapshotService
     /** The keys Proxmox adds to a rule or its options when it lists them, and refuses back. */
     private const READ_ONLY = ['pos', 'digest', 'ipversion'];
 
-    public function __construct(private ProxmoxFirewallClient $client) {}
+    public function __construct(
+        private ProxmoxFirewallClient $client,
+        private FirewallRulesetLock $lock,
+    ) {}
 
     /**
      * @return array{rules: list<array<string, mixed>>, aliases: list<array<string, mixed>>, options: array<string, mixed>}
@@ -51,6 +54,17 @@ class FirewallSnapshotService
      * @throws ConnectionException
      */
     public function restore(Server $server, array $snapshot): void
+    {
+        $this->lock->run($server, fn () => $this->write($server, $snapshot));
+    }
+
+    /**
+     * @param  array{rules: list<array<string, mixed>>, aliases: list<array<string, mixed>>, options: array<string, mixed>}  $snapshot
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function write(Server $server, array $snapshot): void
     {
         // Compared without regard to key order: the snapshot has been through JSON.
         $current = $this->capture($server);
