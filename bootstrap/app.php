@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\HasCustomerMessage;
 use App\Exceptions\HasErrorCode;
 use App\Exceptions\HasErrorDetails;
 use App\Exceptions\Http\Api\UnknownParameterException;
@@ -30,6 +31,7 @@ use App\Support\Api\AccountTokenAbilities;
 use App\Support\Api\Area;
 use App\Support\Api\ErrorCode;
 use App\Support\Locales;
+use App\Support\Viewer;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -245,7 +247,7 @@ return Application::configure(basePath: dirname(__DIR__))
             $details = $e instanceof HasErrorDetails ? $e->errorDetails() : null;
 
             return response()->json([
-                'message' => $e->getMessage(),
+                'message' => $e instanceof HasCustomerMessage && ! Viewer::isStaff() ? $e->customerMessage() : $e->getMessage(),
                 'code' => $e->errorCode(),
                 ...($details === null ? [] : ['details' => $details->toArray()]),
             ], $status, $headers);

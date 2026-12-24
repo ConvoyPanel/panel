@@ -19,6 +19,7 @@ use App\Settings\OAuthSettings;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\PanelKey;
 use App\Support\Outbound\HostResolver;
+use App\Support\Outbound\RedirectFollower;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\QueueServiceProvider;
@@ -549,6 +550,25 @@ function fakeDns(array $records = []): void
         public function resolve(string $host): array
         {
             return $this->records[$host] ?? ['93.184.216.34'];
+        }
+    });
+}
+
+/**
+ * Where links redirect to: the one listed for a link, and nowhere for any other. A test of the
+ * redirects themselves fakes the answers and calls `app()->forgetInstance(RedirectFollower::class)`.
+ *
+ * @param  array<string, string>  $links
+ */
+function fakeRedirects(array $links = []): void
+{
+    app()->instance(RedirectFollower::class, new class($links) extends RedirectFollower
+    {
+        public function __construct(private array $links) {}
+
+        public function follow(string $url): string
+        {
+            return $this->links[$url] ?? $url;
         }
     });
 }

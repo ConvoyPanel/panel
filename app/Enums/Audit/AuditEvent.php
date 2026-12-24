@@ -446,6 +446,22 @@ enum AuditEvent: string
         };
     }
 
+    /**
+     * The properties of a client-visible event that only staff are told: the node and the storages,
+     * for the same reason as above.
+     *
+     * @return list<string>
+     */
+    public function staffProperties(): array
+    {
+        return match ($this) {
+            self::ADMIN_SERVER_CREATED => ['node'],
+            self::ADMIN_SERVER_DISK_CREATED => ['storage_id'],
+            self::ADMIN_SERVER_DISK_MOVED => ['from', 'to'],
+            default => [],
+        };
+    }
+
     /** Every event that the pruner must never delete. */
     public static function retainedForever(): array
     {

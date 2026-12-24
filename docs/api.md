@@ -82,6 +82,10 @@ A token can be limited to some resources, each with `read` or `write`: `servers:
 or `*` for everything. `write` includes `read`. The resource is the first part of the path after the API's base path,
 so `servers:write` covers `/api/application/v1/servers/{server}/backups`.
 
+Some requests act on another resource too, and take its ability as well: deleting a node with its servers, or a storage
+with its backups, takes `servers:write`. Some answers leave out what belongs to a resource the token can't read. The
+reference says where.
+
 An application token without full access can give out an admin role, or change, suspend, delete, invite or sign in
 as an account that holds one, only when its abilities cover everything the role can do. For each permission in the
 role, it needs `write` on every resource the permission covers, or `read` for a read permission: `nodes.manage` takes
@@ -336,6 +340,8 @@ send it again after a second.
 `shutdown` and `restart` ask the operating system and give it five minutes. Meanwhile every other command is refused,
 except the two that cut the power: `kill` turns the server off, and `reset` turns it off and starts it again. Changes to
 the virtual machine, such as its boot order, are refused with `server_locked`.
+
+If a command fails, `last_power_action` has `ok: false`, and its `error_reason` says why.
 
 After five minutes `last_power_action` has `ok: false` and `timed_out: true`, and the server may still be running. Nothing
 is forced. A server that was told to restart is started again if it shuts down within the next hour, unless another

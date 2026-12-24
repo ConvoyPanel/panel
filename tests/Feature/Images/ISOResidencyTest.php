@@ -55,6 +55,17 @@ it('fetches an ISO the node has never seen', function () {
         ->and($sent['checksum-algorithm'])->toBe('sha256');
 });
 
+it('gives the node what the link ends at', function () {
+    [, $node] = createServerModel();
+    isoStorageOn($node);
+    fakeRedirects(['https://example.invalid/latest' => 'https://cdn.example.invalid/debian-13.iso?signature=abc']);
+    fakeISOContent([]);
+
+    app(ISOResidencyService::class)->ensureResident($node, ISO::factory()->create(['url' => 'https://example.invalid/latest']));
+
+    Http::assertSent(fn ($request) => ($request->data()['url'] ?? null) === 'https://cdn.example.invalid/debian-13.iso?signature=abc');
+});
+
 it('does nothing when the node already has the file', function () {
     [, $node] = createServerModel();
     $storage = isoStorageOn($node);

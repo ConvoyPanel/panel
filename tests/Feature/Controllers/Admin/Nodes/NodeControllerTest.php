@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\Admin\AdminPermission;
+use App\Enums\Api\ApiKeyType;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Network\AddressState;
 use App\Enums\Server\DeploymentStatus;
@@ -427,6 +429,41 @@ describe('forcing a node deletion', function () {
 
         $nodeLog = AuditLog::where('event', AuditEvent::ADMIN_NODE_DELETED->value)->sole();
         expect($nodeLog->properties)->toMatchArray(['forced' => true, 'servers_deleted' => 1]);
+    });
+
+    it('takes the permission to delete servers, but not for a node without any', function () {
+        $server = Server::factory()->for($this->node)->for($this->user)->create();
+        $empty = Node::factory()->create();
+        $network = operator([AdminPermission::NODES_MANAGE]);
+
+        $this->actingAs($network)
+            ->deleteJson("/api/admin/nodes/{$this->node->id}", ['force' => true])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'permission_missing');
+        expect($server->fresh())->not->toBeNull();
+
+        $this->deleteJson("/api/admin/nodes/{$empty->id}", ['force' => true])->assertNoContent();
+
+        $this->actingAs(operator([AdminPermission::NODES_MANAGE, AdminPermission::SERVERS_MANAGE]))
+            ->deleteJson("/api/admin/nodes/{$this->node->id}", ['force' => true])
+            ->assertNoContent();
+        expect($server->fresh())->toBeNull();
+    });
+
+    it('takes the ability to write servers from a token', function () {
+        Server::factory()->for($this->node)->for($this->user)->create();
+        $delete = function (array $abilities) {
+            $this->app['auth']->forgetGuards();
+            $token = admin()->createToken('ci', ApiKeyType::APPLICATION, $abilities)->plainTextToken;
+
+            return $this->withToken($token)->deleteJson("/api/application/v1/nodes/{$this->node->id}", ['force' => true]);
+        };
+
+        $delete(['nodes:write', 'servers:read'])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'token_ability_missing')
+            ->assertJsonPath('message', 'This token is missing the required ability: servers:write.');
+        $delete(['nodes:write', 'servers:write'])->assertNoContent();
     });
 
     it('drops finished migrations of servers that moved off the node', function () {

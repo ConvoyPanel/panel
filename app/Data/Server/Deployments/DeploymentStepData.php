@@ -6,11 +6,9 @@ use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\FailureCause;
 use App\Enums\Server\ProgressMode;
 use App\Models\DeploymentStep;
-use App\Models\SystemActor;
-use App\Models\User;
 use App\Support\FailureReason;
+use App\Support\Viewer;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Auth;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
@@ -63,19 +61,8 @@ class DeploymentStepData extends Data
                 : null,
             errorCode: $cause,
             errorReason: $cause === null ? null : FailureReason::sentence($cause, $step->name, hasStarted: $step->task_upid !== null || isset($step->deployment->context['restore_requested_at'])),
-            errorMessage: self::viewerIsStaff() ? $message : null,
-            wait: StepWaitData::fromStep($step, self::viewerIsStaff()),
+            errorMessage: Viewer::isStaff() ? $message : null,
+            wait: StepWaitData::fromStep($step, Viewer::isStaff()),
         );
-    }
-
-    /** An admin, or an application token, which is the panel's own credential. */
-    private static function viewerIsStaff(): bool
-    {
-        // An application token authenticates as the SystemActor, not the User
-        // that the typed user() implies (see AdminAuthenticate).
-        /** @var User|SystemActor|null $viewer */
-        $viewer = Auth::user();
-
-        return $viewer instanceof SystemActor || ($viewer instanceof User && $viewer->isAdmin());
     }
 }

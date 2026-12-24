@@ -18,6 +18,27 @@ function revealStaffIdentity(bool $reveal): void
     $settings->save();
 }
 
+it('leaves nodes and storages out of what a customer sees', function () {
+    [$user, , $server] = createServerModel();
+    $record = fn (AuditEvent $event, array $properties) => Audit::record($event, subject: $server, properties: $properties);
+    $record(AuditEvent::ADMIN_SERVER_CREATED, ['name' => 'web', 'node' => 'fra-1']);
+    $record(AuditEvent::ADMIN_SERVER_DISK_CREATED, ['size' => 10, 'storage_id' => 4]);
+    $record(AuditEvent::ADMIN_SERVER_DISK_MOVED, ['disk' => 'scsi1', 'from' => 'local-lvm', 'to' => 'ceph']);
+    // Sizes, which the owner may know.
+    $record(AuditEvent::ADMIN_SERVER_DISK_UPDATED, ['from' => 10, 'to' => 20]);
+
+    $properties = fn (User $viewer) => collect($this->actingAs($viewer)
+        ->getJson("/api/client/v1/servers/{$server->uuid}/audit-logs")->assertOk()->json('data'))
+        ->pluck('properties', 'event')->all();
+
+    expect($properties($user))->toEqual([
+        'admin.server.created' => ['name' => 'web'],
+        'admin.server.disk-created' => ['size' => 10],
+        'admin.server.disk-moved' => ['disk' => 'scsi1'],
+        'admin.server.disk-updated' => ['from' => 10, 'to' => 20],
+    ])->and($properties(admin())['admin.server.disk-moved'])->toEqual(['disk' => 'scsi1', 'from' => 'local-lvm', 'to' => 'ceph']);
+});
+
 it('returns the audit feed for a server the caller owns', function () {
     [$user, , $server] = createServerModel();
     recordFor($server, AuditEvent::SERVER_POWER_SENT, $user);

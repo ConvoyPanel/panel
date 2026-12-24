@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Services\Nodes\GuestStateCache;
+use App\Services\Servers\ServerOwnershipService;
 use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -66,21 +67,46 @@ it('hands the settings of a failed install back, but not the password', function
         ->and((string) DB::table('deployments')->value('context'))->not->toContain('Correct-Horse')->not->toContain('ssh-ed25519');
 });
 
-it('shows the settings only to people who may install', function () {
-    installOf($this->server, [
+it('shows the settings only to people who may install, and the values only to who filled them in', function () {
+    $colleague = subuser($this->server, [ServerPermission::SETTINGS_REINSTALL]);
+    $deployment = installOf($this->server, [
         'status' => DeploymentStatus::FAILED,
-        'context' => new InstallSettingsData(null, [], ['license_key' => 'AAAA-BBBB'])->toContext(),
+        'context' => new InstallSettingsData(null, [], ['license_key' => 'AAAA-BBBB'])->toContext($this->owner),
     ]);
     $this->server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
     $fields = fn (User $user) => $this->actingAs($user)->getJson("{$this->url}/deployment")->assertOk()->json('data.settings.provisioner_fields');
 
     expect($fields($this->owner))->toBe(['license_key' => 'AAAA-BBBB'])
         ->and($fields(subuser($this->server, [ServerPermission::POWER_START])))->toBeNull()
-        ->and($fields(subuser($this->server, [ServerPermission::SETTINGS_REINSTALL])))->toBe(['license_key' => 'AAAA-BBBB']);
+        ->and($fields($colleague))->toBe(['license_key' => null]);
+
+    $deployment->update(['context' => new InstallSettingsData(null, [], ['license_key' => 'CCCC'])->toContext($colleague)]);
+    expect($fields($colleague))->toBe(['license_key' => 'CCCC'])
+        ->and($fields($this->owner))->toBe(['license_key' => null]);
+});
+
+it('gives a new owner nothing of what the previous one filled in', function () {
+    $deployment = installOf($this->server, [
+        'status' => DeploymentStatus::FAILED,
+        'context' => [
+            ...new InstallSettingsData(null, ['ssh-ed25519 AAAA me@laptop'], ['license_key' => 'AAAA-BBBB'])->toContext($this->owner),
+            'other' => 'kept',
+        ],
+    ]);
+    $this->server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
+    $newOwner = User::factory()->create();
+
+    app(ServerOwnershipService::class)->transfer($this->server, $newOwner);
+
+    $this->actingAs($newOwner)->getJson("{$this->url}/deployment")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'failed')
+        ->assertJsonPath('data.settings', null);
+    expect($deployment->fresh()->context)->toBe(['other' => 'kept']);
 });
 
 it('forgets the settings and applies the speed limit once the install succeeds', function () {
-    $deployment = installOf($this->server, ['context' => new InstallSettingsData(null, [], ['license_key' => 'AAAA'])->toContext()]);
+    $deployment = installOf($this->server, ['context' => new InstallSettingsData(null, [], ['license_key' => 'AAAA'])->toContext($this->owner)]);
 
     app()->call([new CompleteDeploymentJob($deployment), 'handle']);
 

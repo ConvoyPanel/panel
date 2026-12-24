@@ -1,3 +1,4 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import { Plural, Trans } from '@lingui/react/macro'
 import { type FormEvent, useEffect, useState } from 'react'
 
@@ -8,6 +9,7 @@ import { Field, FieldContent, FieldLabel } from '@/components/ui/Field'
 import { Input } from '@/components/ui/Input'
 import { technicalInput } from '@/components/ui/Input/technical.ts'
 import { Label } from '@/components/ui/Label'
+import { NoticeLine } from '@/components/ui/Notice'
 import {
     ResponsiveDialog,
     ResponsiveDialogBody,
@@ -32,7 +34,8 @@ interface Props {
  * Proxmox was reinstalled, the admin can delete it with its servers anyway:
  * that removes them from Convoy only, and leaves Convoy's records and whatever
  * is on the host free to disagree. So it is opt-in, lists what can go wrong,
- * and asks for the node's name, as deleting a server does.
+ * and asks for the node's name, as deleting a server does. It takes the
+ * permission that deleting the servers takes.
  */
 const ForceDeleteNodeDialog = ({
     node,
@@ -40,6 +43,7 @@ const ForceDeleteNodeDialog = ({
     onConfirm,
     isPending,
 }: Props) => {
+    const canDeleteServers = useAdminPermission('servers.manage')
     const [force, setForce] = useState(false)
     const [typedName, setTypedName] = useState('')
     const open = node !== null
@@ -85,22 +89,31 @@ const ForceDeleteNodeDialog = ({
 
                 <form noValidate onSubmit={submit} className={'contents'}>
                     <ResponsiveDialogBody className={'flex flex-col gap-4'}>
-                        <Field orientation={'horizontal'}>
-                            <Checkbox
-                                id={'force-delete-node'}
-                                checked={force}
-                                onCheckedChange={value => setForce(!!value)}
-                            />
-                            <FieldContent>
-                                <FieldLabel htmlFor={'force-delete-node'}>
-                                    <Plural
-                                        value={count}
-                                        one='Delete the node and its # server from Convoy anyway'
-                                        other='Delete the node and its # servers from Convoy anyway'
-                                    />
-                                </FieldLabel>
-                            </FieldContent>
-                        </Field>
+                        {canDeleteServers ? (
+                            <Field orientation={'horizontal'}>
+                                <Checkbox
+                                    id={'force-delete-node'}
+                                    checked={force}
+                                    onCheckedChange={value => setForce(!!value)}
+                                />
+                                <FieldContent>
+                                    <FieldLabel htmlFor={'force-delete-node'}>
+                                        <Plural
+                                            value={count}
+                                            one='Delete the node and its # server from Convoy anyway'
+                                            other='Delete the node and its # servers from Convoy anyway'
+                                        />
+                                    </FieldLabel>
+                                </FieldContent>
+                            </Field>
+                        ) : (
+                            <NoticeLine>
+                                <Trans>
+                                    Your role can't delete servers, so it can't
+                                    delete this node with them.
+                                </Trans>
+                            </NoticeLine>
+                        )}
 
                         {force && (
                             <>

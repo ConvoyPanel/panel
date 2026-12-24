@@ -201,6 +201,7 @@ const PowerActionToast = ({ uuid, state, canForce, onForce }: Props) => {
                 title: i18n._(failureLabel[result.command]),
                 description:
                     result.exitStatus?.slice(0, MAX_DETAIL) ??
+                    result.errorReason ??
                     t`It shut down and didn't start again.`,
                 timeout: 8000,
                 type: 'error',

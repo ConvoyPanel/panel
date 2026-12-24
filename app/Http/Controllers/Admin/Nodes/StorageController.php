@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Nodes;
 use App\Data\Cluster\StorageResourceData;
 use App\Data\Node\Storage\StorageData;
 use App\Data\Storage\StorageEloquentData;
+use App\Enums\Admin\AdminPermission;
 use App\Enums\Audit\AuditEvent;
 use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\RequestException;
@@ -21,6 +22,7 @@ use App\Models\StorageToNode;
 use App\Services\Backups\BackupStorageConfigService;
 use App\Services\Nodes\ClusterIdentityService;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
+use App\Support\Admin\AdminPermissions;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -223,7 +225,7 @@ class StorageController extends Controller
 
     /**
      * With `delete_backups`, a storage goes together with the backups on it. They only leave Convoy,
-     * their files aren't touched.
+     * their files aren't touched. That takes the permission that deleting them one by one takes.
      */
     public function destroy(Request $request, Node $node, Storage $storage)
     {
@@ -268,6 +270,10 @@ class StorageController extends Controller
                 ':count backup is on this storage and would be removed from Convoy too. Send `delete_backups` to confirm.|:count backups are on this storage and would be removed from Convoy too. Send `delete_backups` to confirm.',
                 $backups,
             ));
+        }
+
+        if ($backups > 0) {
+            AdminPermissions::require($request, AdminPermission::SERVERS_MANAGE);
         }
 
         if ($detachedOnly) {

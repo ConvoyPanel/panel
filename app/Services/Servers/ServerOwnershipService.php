@@ -2,6 +2,7 @@
 
 namespace App\Services\Servers;
 
+use App\Data\Server\Deployments\InstallSettingsData;
 use App\Enums\Audit\AuditEvent;
 use App\Facades\Audit;
 use App\Models\Server;
@@ -12,7 +13,7 @@ use Illuminate\Database\ConnectionInterface;
  * Hands a server to another account.
  *
  * The owner is one column, but other things depend on who it is: the people it is shared with,
- * and where the owner's activity feed starts. Changing the column anywhere but here leaves those
+ * what the owner filled in for an install, and where the owner's activity feed starts. Changing the column anywhere but here leaves those
  * behind.
  *
  * Nothing on the guest changes. Passwords and SSH keys the previous owner set on the server
@@ -48,6 +49,9 @@ class ServerOwnershipService
             // The new owner didn't share this server with anybody, and can't be expected to
             // review a list someone else made. A grant the new owner held goes too: they own it now.
             $revoked = $this->subusers->revokeAll($server);
+
+            // What was filled in for an install that failed can hold the previous owner's licenses.
+            InstallSettingsData::forget($server);
 
             Audit::record(
                 AuditEvent::ADMIN_SERVER_OWNER_CHANGED,

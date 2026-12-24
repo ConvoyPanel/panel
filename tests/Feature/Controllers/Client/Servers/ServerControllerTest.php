@@ -271,6 +271,14 @@ it('still refuses the session when a stale Anchor cannot be reached either', fun
         "/api/client/v1/servers/{$server->uuid}/create-console-session",
         ['type' => 'novnc'],
     )->assertConflict()
+        ->assertJsonPath('code', 'anchor_unavailable')
+        ->assertJsonPath('message', "The console isn't available right now. Try again later.");
+
+    // Only staff are told the node's name.
+    $this->actingAs(admin())->postJson(
+        "/api/client/v1/servers/{$server->uuid}/create-console-session",
+        ['type' => 'novnc'],
+    )->assertConflict()
         ->assertJsonPath('message', "Anchor {$node->display_name} is not online with a compatible protocol version.");
 });
 

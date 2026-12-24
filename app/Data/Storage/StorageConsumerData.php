@@ -26,7 +26,10 @@ class StorageConsumerData extends Data
         public string $name,
         /** Bytes. */
         public int $size,
-        /** Who to ask before deleting it, where that is a person. */
+        /**
+         * Who to ask before deleting it: the email of a server's owner, for a viewer who may see
+         * accounts, or the server of a backup.
+         */
         public ?string $owner,
         /** Context the row needs to be actionable: a vmid, a server name, a date. */
         public ?string $detail,

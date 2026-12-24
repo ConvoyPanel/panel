@@ -122,3 +122,49 @@ test('a node stops taking new servers from its page, and is deleted in its setti
     await page.getByRole('button', { name: 'Take new servers' }).click()
     await expect(badge).toHaveCount(0)
 })
+
+test('a role that cannot delete servers is not offered to delete them with their node or storage', async ({
+    page,
+}) => {
+    const nodes = await getData<{ id: number; displayName: string }[]>(
+        page,
+        '/api/admin/nodes?per_page=100'
+    )
+    const { id } = nodes.find(node => node.displayName === 'E2E Node')!
+    const change = (
+        url: string,
+        apply: (data: Record<string, unknown>) => void
+    ) =>
+        page.route(url, async route => {
+            const response = await route.fetch()
+            const body = await response.json()
+            apply(body.data)
+            await route.fulfill({ response, json: body })
+        })
+    await change('**/api/client/v1/user', data => {
+        data.admin_permissions = ['nodes.read', 'nodes.manage']
+    })
+    await change(`**/api/admin/nodes/${id}`, data => {
+        data.servers_count = 2
+    })
+    await change('**/api/admin/storages/*/consumers', data => {
+        data.restorable_backups = 3
+        data.restorable_backup_servers = 1
+    })
+
+    await page.goto(`/admin/nodes/${id}/settings`)
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText("Your role can't delete servers")
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    await page.goto(`/admin/nodes/${id}/storages`)
+    await page.getByRole('button', { name: 'Actions' }).first().click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await expect(dialog).toContainText("Your role can't delete backups")
+    await expect(dialog.getByRole('textbox')).toHaveCount(0)
+    await expect(
+        dialog.getByRole('button', { name: 'Delete storage' })
+    ).toBeDisabled()
+})

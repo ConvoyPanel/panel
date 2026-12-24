@@ -40,7 +40,8 @@ class OverviewData extends Data
         /** Set while the scheduler or the queue worker isn't running. */
         public ?BackgroundJobsData $backgroundJobs = null,
         /**
-         * Servers that ran before their node restarted and are off now, by node. Not cached.
+         * Servers that ran before their node restarted and are off now, by node. Not cached, and
+         * empty for a viewer who may not see servers.
          *
          * @var DataCollection<int, NodeMissedStartsData> $missedStarts
          */

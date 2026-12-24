@@ -78,7 +78,7 @@ class AnchorSessionService
                 throw RefusedException::conflict(
                     'relay_outdated',
                     __("Relay :anchor_name is too old to reach this node's agent. Update Anchor on the relay.", ['anchor_name' => $relay->anchorName()]),
-                );
+                )->forCustomers($this->unavailable());
             }
 
             $token = $this->issue(
@@ -162,7 +162,7 @@ class AnchorSessionService
         return $anchor->anchorWebsocketUrl() ?? throw RefusedException::conflict(
             'anchor_address_missing',
             __('Anchor :anchor_name has no address for the panel to reach it on.', ['anchor_name' => $anchor->anchorName()]),
-        );
+        )->forCustomers($this->unavailable());
     }
 
     private function ensureCompatible(Node|Relay $anchor): void
@@ -183,7 +183,13 @@ class AnchorSessionService
             throw RefusedException::conflict(
                 'anchor_unavailable',
                 __('Anchor :anchor_name is not online with a compatible protocol version.', ['anchor_name' => $anchor->anchorName()]),
-            );
+            )->forCustomers($this->unavailable());
         }
+    }
+
+    /** A customer can't do anything about an Anchor, and isn't told the names of nodes and relays. */
+    private function unavailable(): string
+    {
+        return __("The console isn't available right now. Try again later.");
     }
 }

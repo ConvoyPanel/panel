@@ -101,9 +101,11 @@ export interface Backup {
     /** Its file was deleted outside Convoy, so it can't be restored. */
     isMissing: boolean
     /**
-     * The node it stayed on when the server moved. It can't be restored from
-     * there, only deleted.
+     * It stayed on another node when the server moved. It can't be restored
+     * from there, only deleted.
      */
+    isLeftBehind: boolean
+    /** That node, for staff. */
     leftOnNode: string | null
     /** Of a VM Convoy doesn't know as the server's. Only an administrator can restore it. */
     isUnrecognized: boolean

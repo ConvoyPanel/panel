@@ -36,7 +36,10 @@ class ServerBreakdownData extends Data
          * not a lifecycle slice.
          */
         public int $flagged,
-        /** The one server behind `$failed` or `$flagged`. Null when it's none or several. */
+        /**
+         * The one server behind `$failed` or `$flagged`. Null when it's none or several, or when the
+         * viewer may not see servers.
+         */
         public ?ServerReferenceData $onlyFailed,
         public ?ServerReferenceData $onlyFlagged,
         /** How many of the flagged ones have no VM on their node anymore. */

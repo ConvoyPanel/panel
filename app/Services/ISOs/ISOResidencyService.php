@@ -6,6 +6,9 @@ use App\Data\Helpers\ChecksumData;
 use App\Enums\Helpers\ChecksumAlgorithm;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Exceptions\Http\RefusedException;
+use App\Exceptions\Outbound\BadRedirectException;
+use App\Exceptions\Outbound\BlockedDestinationException;
+use App\Exceptions\Outbound\UnresolvedHostException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Models\ISO;
 use App\Models\Node;
@@ -13,6 +16,7 @@ use App\Models\Storage;
 use App\Services\Images\ImageSourceResolver;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
+use App\Support\Outbound\RedirectFollower;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Storage as Filesystem;
 
@@ -41,6 +45,7 @@ class ISOResidencyService
         private ProxmoxStorageClient $client,
         private ImageSourceResolver $resolver,
         private ProxmoxTaskWatcher $tasks,
+        private RedirectFollower $redirects,
     ) {}
 
     /**
@@ -68,6 +73,8 @@ class ISOResidencyService
             return null;
         }
 
+        $link = $this->urlFor($iso);
+
         // Proxmox doesn't download over a file it has.
         $this->removeBrokenCopy($node, $iso);
 
@@ -75,7 +82,7 @@ class ISOResidencyService
             contentType: StorageContentType::ISO,
             storage: $this->storageFor($node)->name,
             fileName: $iso->file_name,
-            link: $this->urlFor($iso),
+            link: $link,
             checksumData: filled($iso->sha256)
                 ? new ChecksumData(checksum: $iso->sha256, algorithm: ChecksumAlgorithm::SHA256)
                 : null,
@@ -138,15 +145,15 @@ class ISOResidencyService
     }
 
     /**
-     * A link the operator gave us, or a signed one for a file we host.
+     * What a link the operator gave us ends at, or a signed one for a file we host.
      */
     private function urlFor(ISO $iso): string
     {
         if (! $iso->isHosted()) {
-            return $iso->url ?? throw RefusedException::conflict(
+            return $this->finalUrl($iso->url ?? throw RefusedException::conflict(
                 'iso_source_missing',
                 __('This ISO has neither a URL nor an uploaded file.'),
-            );
+            ));
         }
 
         return Filesystem::disk($this->resolver->diskName())->temporaryUrl(
@@ -155,11 +162,21 @@ class ISOResidencyService
         );
     }
 
+    private function finalUrl(string $url): string
+    {
+        try {
+            return $this->redirects->follow($url);
+        } catch (BadRedirectException|BlockedDestinationException|UnresolvedHostException $e) {
+            throw RefusedException::conflict('iso_link_refused', __("The ISO's link can't be used: :reason", ['reason' => $e->getMessage()]), $e)
+                ->forCustomers(__("This ISO can't be copied to the server's node."));
+        }
+    }
+
     private function storageFor(Node $node): Storage
     {
         return $node->isoStorage() ?? throw RefusedException::conflict(
             'no_iso_storage',
             __('No storage on :node accepts ISOs.', ['node' => $node->name]),
-        );
+        )->forCustomers(__("The server's node has no storage for ISOs."));
     }
 }

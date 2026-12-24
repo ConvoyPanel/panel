@@ -29,5 +29,7 @@ abstract class TestCase extends BaseTestCase
         // No test looks a name up in DNS: every one has a public address unless fakeDns() says
         // otherwise.
         fakeDns();
+        // Nor asks where a link leads.
+        fakeRedirects();
     }
 }

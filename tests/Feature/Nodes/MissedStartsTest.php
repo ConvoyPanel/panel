@@ -2,6 +2,8 @@
 
 use App\Data\Cluster\NodeResourceData;
 use App\Data\Cluster\ServerResourceData;
+use App\Enums\Admin\AdminPermission;
+use App\Enums\Api\ApiKeyType;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\MissedStartCause;
@@ -284,4 +286,28 @@ it('is in the dashboard\'s answer, uncached', function () {
     expect($overview())->toHaveCount(1)
         ->and($overview()[0])->toMatchArray(['node_id' => $this->node->id, 'node_name' => 'us-west'])
         ->and($overview()[0]['servers'][0])->toMatchArray(['uuid' => $this->db->uuid, 'name' => 'db', 'cause' => 'unknown', 'storage' => null]);
+});
+
+it('names servers on the dashboard only for someone who may see servers', function () {
+    restartNode();
+    $this->db->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
+    $overview = function (array $abilities) {
+        $this->app['auth']->forgetGuards();
+        $token = admin()->createToken('monitoring', ApiKeyType::APPLICATION, $abilities)->plainTextToken;
+
+        return $this->withToken($token)->getJson('/api/application/v1/overview')->assertOk()->json('data');
+    };
+
+    expect($overview(['overview:read']))
+        ->missed_starts->toBe([])
+        ->servers->toMatchArray(['failed' => 1, 'only_failed' => null])
+        ->and($overview(['overview:read', 'servers:read'])['servers']['only_failed']['name'])->toBe('db');
+
+    $this->db->update(['lifecycle' => ServerLifecycle::READY]);
+    expect($overview(['overview:read', 'servers:read'])['missed_starts'])->toHaveCount(1);
+
+    $this->flushHeaders();
+    $this->actingAs(operator([AdminPermission::OVERVIEW_READ]))->getJson('/api/admin/overview')
+        ->assertOk()
+        ->assertJsonPath('data.missed_starts', []);
 });

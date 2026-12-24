@@ -156,6 +156,10 @@ it('says why a server did not come back from a forced restart', function () {
 
     ($this->state)()->assertJsonPath('data.pending_power_action', null)
         ->assertJsonPath('data.last_power_action.ok', false)
+        ->assertJsonPath('data.last_power_action.exit_status', null)
+        ->assertJsonPath('data.last_power_action.error_reason', 'The node reported an error.');
+    // Proxmox's own words name the storage, so they are for staff.
+    $this->actingAs(admin())->getJson("{$this->url}/state")
         ->assertJsonPath('data.last_power_action.exit_status', "storage 'nas' is not online");
     ($this->finish)()->assertNotReleased();
     expect($this->calls)->toHaveCount(4);

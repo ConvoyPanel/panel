@@ -32,7 +32,7 @@ const isFinished = (backup: Backup) =>
     backup.errorCode === null && backup.completedAt !== null
 
 const isRestorable = (backup: Backup) =>
-    isFinished(backup) && !backup.isMissing && backup.leftOnNode === null
+    isFinished(backup) && !backup.isMissing && !backup.isLeftBehind
 
 /**
  * Restore and Delete for a row of the Backups tab, each behind its own

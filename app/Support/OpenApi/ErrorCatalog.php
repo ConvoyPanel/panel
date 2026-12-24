@@ -73,6 +73,7 @@ final class ErrorCatalog
         'server_disks_busy' => [409, "The server's disks are being changed or moved."],
         'iso_already_mounted' => [409, 'The ISO is mounted.'],
         'iso_already_unmounted' => [409, "The ISO isn't mounted."],
+        'iso_link_refused' => [409, "The ISO's link leads to a private address, or can't be followed."],
         'iso_source_missing' => [409, 'The ISO has no link and no uploaded file.'],
         'no_iso_storage' => [409, 'The node has no storage for ISOs.'],
         'no_available_disk_interface' => [409, 'The server has no free slot for another disk.'],

@@ -83,18 +83,21 @@ class DeploymentData extends Data
                     DataCollection::class,
                 ),
             ),
-            settings: $deployment->status === DeploymentStatus::FAILED && self::viewerCanInstall($deployment)
-                ? InstallSettingsData::fromDeployment($deployment)
-                : null,
+            settings: self::settingsFor($deployment),
             backupName: $deployment->context['backup']['name'] ?? null,
         );
     }
 
-    private static function viewerCanInstall(Deployment $deployment): bool
+    /** Only for a failed install, and somebody who may start it again. */
+    private static function settingsFor(Deployment $deployment): ?InstallSettingsData
     {
         /** @var User|SystemActor|null $viewer */
         $viewer = Auth::user();
 
-        return $viewer instanceof User && $viewer->can('reinstall', $deployment->server);
+        return $deployment->status === DeploymentStatus::FAILED
+            && $viewer instanceof User
+            && $viewer->can('reinstall', $deployment->server)
+                ? InstallSettingsData::fromDeployment($deployment, $viewer)
+                : null;
     }
 }

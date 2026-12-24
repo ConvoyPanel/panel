@@ -13,8 +13,8 @@ import type {
     NetworkInterface,
     PaginatedNetworkInterfaces,
 } from '@/types/network-interface.ts'
-import type { PaginatedServers } from '@/types/server'
 import {
+    type PaginatedResult,
     type QueryBuilderParams,
     withQueryBuilderParams,
 } from '@/utils/http.ts'
@@ -27,7 +27,6 @@ import { z } from 'zod'
 import { type DataResponse, type PaginatedResponse, apiFetch } from '@/lib/api'
 import { queryClient } from '@/lib/query-client.ts'
 import { rawDataToAddressBlockGroup } from '@/lib/transformers/address-block-group.ts'
-import { rawDataToServer } from '@/lib/transformers/server.ts'
 
 export type AddressBlockGroupQueryParams = QueryBuilderParams<
     '*' | 'name' | 'description' | 'node_id'
@@ -143,12 +142,18 @@ const getAttachedNodes = async (
     return { items: res.data, pagination: res.pagination }
 }
 
+/** Without `servers.read`, the API gives the id, uuid and name alone. */
+export type CompatibleServer = Pick<
+    App.Data.Server.ServerData,
+    'id' | 'uuid' | 'name'
+> & { node?: { displayName: string } }
+
 export const getCompatibleServers = async (
     addressBlockGroupId: number,
     params: CompatibleServerQueryParams,
     include?: ServerInclude[]
-): Promise<PaginatedServers> => {
-    const res = await apiFetch<PaginatedResponse<unknown>>(
+): Promise<PaginatedResult<CompatibleServer>> => {
+    const res = await apiFetch<PaginatedResponse<CompatibleServer>>(
         compatibleServersRoute(addressBlockGroupId),
         {
             params: {
@@ -158,10 +163,7 @@ export const getCompatibleServers = async (
         }
     )
 
-    return {
-        items: res.data.map(rawDataToServer),
-        pagination: res.pagination,
-    }
+    return { items: res.data, pagination: res.pagination }
 }
 
 export const addressBlockGroupQueries = {

@@ -4,6 +4,7 @@ namespace App\Rules;
 
 use App\Models\ImageDefinition;
 use App\Models\Node;
+use App\Support\Viewer;
 use Closure;
 use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -52,7 +53,7 @@ class ImageIsAvailable implements DataAwareRule, ValidationRule
         $node = Node::find($nodeId);
 
         if ($node && is_null($node->importStorage())) {
-            $fail($node->importStorageProblem());
+            $fail(Viewer::isStaff() ? $node->importStorageProblem() : __("The server's node can't install this image right now."));
         }
     }
 }
