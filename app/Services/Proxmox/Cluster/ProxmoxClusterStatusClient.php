@@ -35,16 +35,18 @@ class ProxmoxClusterStatusClient extends ProxmoxClient
             ->json();
 
         $clusterName = null;
+        $isQuorate = null;
         $memberNames = [];
 
         foreach ($this->getData($response) as $row) {
-            match (Arr::get($row, 'type')) {
-                'cluster' => $clusterName = Arr::get($row, 'name'),
-                'node' => $memberNames[] = (string) Arr::get($row, 'name'),
-                default => null,
-            };
+            if (Arr::get($row, 'type') === 'cluster') {
+                $clusterName = Arr::get($row, 'name');
+                $isQuorate = Arr::has($row, 'quorate') ? (bool) (int) Arr::get($row, 'quorate') : null;
+            } elseif (Arr::get($row, 'type') === 'node') {
+                $memberNames[] = (string) Arr::get($row, 'name');
+            }
         }
 
-        return new ClusterStatusData($clusterName, $memberNames);
+        return new ClusterStatusData($clusterName, $memberNames, $isQuorate);
     }
 }

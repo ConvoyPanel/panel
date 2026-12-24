@@ -3,13 +3,16 @@
 namespace App\Enums\Server;
 
 /**
- * Whose guest is at a server's VMID when Proxmox says there already is one.
+ * Whose guest is at a server's VMID.
  */
 enum VmidOwner
 {
     case THIS_SERVER;
     case ANOTHER_GUEST;
 
-    /** Proxmox couldn't be asked, or the guest shares the server's name but not its identity. */
+    /** The node has no VM with that VMID. */
+    case NO_GUEST;
+
+    /** The guest has something in common with the server, but its UUID doesn't settle it. */
     case UNKNOWN;
 }
