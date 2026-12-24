@@ -1,0 +1,157 @@
+<?php
+
+use App\Enums\Server\DeploymentStatus;
+use App\Models\Address;
+use App\Models\AddressBlock;
+use App\Models\Deployment;
+use App\Models\NetworkInterface;
+use App\Models\Node;
+use App\Models\Server;
+use App\Models\Storage;
+use App\Models\User;
+use App\Services\Api\CreateApplicationTokenService;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+
+require_once __DIR__.'/../../../docs/examples/convoy-billing.php';
+
+/*
+ * The module people copy from the docs, run against the API it was written for.
+ */
+
+/** @param  list<array{int, array<string, string>, ?array}>  $before  Answers to give before the panel's own. */
+function billingModule(string $token, array $before = []): ConvoyBilling
+{
+    return new class($token, $before) extends ConvoyBilling
+    {
+        /** @var list<int> */
+        public array $waited = [];
+
+        public function __construct(private string $bearer, private array $before)
+        {
+            parent::__construct('https://panel.example.test', $bearer);
+        }
+
+        protected function send(string $method, string $path, ?array $body, string $key): array
+        {
+            if ($answer = array_shift($this->before)) {
+                return $answer;
+            }
+
+            $response = test()->withToken($this->bearer)
+                ->withHeaders($method === 'GET' ? [] : ['Idempotency-Key' => $key])
+                ->json($method, "/api/application{$path}", $body ?? []);
+
+            return [
+                $response->status(),
+                array_map(fn (array $values) => (string) $values[0], $response->headers->all()),
+                json_decode((string) $response->getContent(), true),
+            ];
+        }
+
+        protected function wait(int $seconds): void
+        {
+            $this->waited[] = $seconds;
+        }
+    };
+}
+
+beforeEach(function () {
+    Http::fake([
+        '*/api2/json/cluster/nextid*' => Http::response(['data' => 12345]),
+        '*/api2/json/cluster/resources*' => Http::response(['data' => []]),
+        '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),
+        '*/status/current' => Http::response(['data' => ['status' => 'stopped', 'cpu' => 0, 'maxmem' => 1, 'mem' => 0, 'uptime' => 0]]),
+        '*/firewall/*' => Http::response(['data' => []]),
+        '*/config*' => Http::response(serverConfigFixture(['ciuser' => 'debian'])),
+        '*' => Http::response(['data' => 'dummy-upid']),
+    ]);
+    Bus::fake();
+    Sleep::fake();
+
+    $this->token = app(CreateApplicationTokenService::class)->handle(
+        User::factory()->create(['is_root_admin' => true]),
+        'billing',
+        ['servers:*', 'users:*'],
+    )->plainTextToken;
+
+    $node = Node::factory()->create(['tags' => ['fra']]);
+    $node->storages()->attach(Storage::factory()->create());
+    $interface = NetworkInterface::factory()->for($node)->create();
+    $block = AddressBlock::factory()->create(['base_ip' => '203.0.113.0', 'gateway' => '203.0.113.1', 'prefix_length_from' => 24, 'prefix_length_to' => 32]);
+    $block->addressBlockGroup->networkInterfaces()->attach($interface);
+    Address::factory()->for($block, 'addressBlock')->create(['ip' => '203.0.113.50']);
+
+    $this->plan = [
+        'cores' => 2,
+        'memory_gib' => 4,
+        'disk_gib' => 80,
+        'traffic_tb' => 20,
+        'backups' => 3,
+        'node_tags' => ['fra'],
+        'image' => installableImage()->uuid,
+    ];
+});
+
+it('takes a service from order to cancellation', function () {
+    $convoy = billingModule($this->token);
+
+    $user = $convoy->customer('customer-7', 'Ada Lovelace', 'ada@customer.test', $invite);
+    expect($invite)->toContain('/auth/')
+        ->and($convoy->customer('customer-7', 'Ada Lovelace', 'ada@customer.test')['id'])->toBe($user['id'])
+        ->and($convoy->signInLink($user['id'], '/account'))->toContain('redirect=');
+
+    $server = $convoy->create('service-42', $user['id'], 'web-1.example.com', $this->plan, 'Correct-Horse-9');
+    expect($convoy->create('service-42', $user['id'], 'web-1.example.com', $this->plan, 'Correct-Horse-9')['uuid'])->toBe($server['uuid'])
+        ->and(Server::query()->sole()->only(['cpu', 'memory', 'disk', 'bandwidth_limit']))
+        ->toBe(['cpu' => 2, 'memory' => 4 * 1024 ** 3, 'disk' => 80 * 1024 ** 3, 'bandwidth_limit' => 20 * 1000 ** 4])
+        ->and($convoy->installation($server['uuid']))->toBeNull();
+
+    Server::query()->update(['lifecycle' => 'ready', 'bandwidth_usage' => 512]);
+    Deployment::query()->update(['status' => DeploymentStatus::COMPLETED]);
+
+    expect($convoy->installation($server['uuid']))->toBe('completed')
+        ->and($convoy->access($server['uuid']))->toBe(['addresses' => ['203.0.113.50'], 'username' => 'debian'])
+        ->and(iterator_to_array($convoy->usage()))->toBe(['service-42' => ['used' => 512, 'limit' => 20 * 1000 ** 4]]);
+
+    $convoy->suspend($server['uuid']);
+    expect($convoy->server('service-42')['suspendedAt'])->not->toBeNull();
+    $convoy->unsuspend($server['uuid']);
+    expect($convoy->server('service-42')['suspendedAt'])->toBeNull();
+
+    $convoy->changePlan($server['uuid'], [...$this->plan, 'cores' => 4, 'traffic_tb' => null], 'invoice-1093');
+    expect($convoy->server('service-42'))->cpu->toBe(4)->bandwidthLimit->toBe(-1);
+
+    expect($convoy->terminate('service-42'))->toBeFalse()
+        ->and($convoy->server('service-42')['lifecycle'])->toBe('deleting')
+        // Asked again while the deletion runs, it waits instead of sending another.
+        ->and($convoy->terminate('service-42'))->toBeFalse();
+
+    Server::query()->delete();
+    expect($convoy->terminate('service-42'))->toBeTrue();
+});
+
+it('links an account the panel already has, unless it is another customer\'s', function () {
+    $existing = User::factory()->create(['email' => 'ada@customer.test']);
+    $convoy = billingModule($this->token);
+
+    expect($convoy->customer('customer-7', 'Ada', 'Ada@customer.test')['id'])->toBe($existing->id)
+        ->and($existing->fresh()->external_id)->toBe('customer-7')
+        ->and(fn () => $convoy->customer('customer-8', 'Ada', 'ada@customer.test'))->toThrow(ConvoyError::class);
+});
+
+it('tries again when the panel says to, and says why it gave up', function () {
+    $user = User::factory()->create(['external_id' => 'customer-7']);
+    $busy = [409, [], ['message' => 'Busy.', 'code' => 'server_locked']];
+
+    $convoy = billingModule($this->token, [[0, [], null], [429, ['retry-after' => '7'], null], $busy]);
+    expect($convoy->customer('customer-7', 'Ada', $user->email)['id'])->toBe($user->id)
+        ->and($convoy->waited)->toBe([2, 7, 8]);
+
+    expect(fn () => billingModule($this->token, array_fill(0, 5, $busy))->server('service-42'))
+        ->toThrow(fn (ConvoyError $error) => expect($error->error)->toBe('server_locked')->and($error->status)->toBe(409));
+
+    expect(fn () => billingModule($this->token)->create('service-42', $user->id, 'web-1.example.com', $this->plan, 'weak'))
+        ->toThrow(fn (ConvoyError $error) => expect($error->fields)->toHaveKey('account_password'));
+});

@@ -14,21 +14,34 @@ The application API is the admin area's own API, so anything an administrator ca
 token can do too, including the per-server operations from the client area (rebuilds, backups, firewall, credentials,
 consoles). It serves those on the same paths as the client API, under `/api/application/servers/{server}/...`.
 
+[Write a billing module](billing-module.md) has a working example that creates, suspends, resizes and deletes servers.
+
 ## Reference
 
 `/api/docs` and `/api/docs/client` are generated from the code, so they match the running panel. Any signed-in
-account can read them. To publish them without signing in, set `API_DOCS_PUBLIC=true`.
-
-The raw OpenAPI documents are at `/api/docs/application.json` and `/api/docs/client.json`. To write them to a file
-instead:
+account can read them. The OpenAPI documents behind them are at `/api/docs/application.json` and
+`/api/docs/client.json`, which also take an API token of either kind:
 
 ```bash
-php artisan scramble:export
-php artisan scramble:export --api=client
+curl https://panel.example.com/api/docs/application.json -H "Authorization: Bearer $CONVOY_TOKEN" > convoy.json
 ```
+
+To publish the reference and the documents without signing in, set `API_DOCS_PUBLIC=true`.
+
+On the panel's host, the same documents come from:
+
+```bash
+php artisan scramble:export --stdout > convoy.json
+php artisan scramble:export --api=client --stdout > convoy-client.json
+```
+
+In the container install, run them as `convoy artisan scramble:export ...`.
 
 The panel builds the reference when it's requested, which takes a few seconds. Run `php artisan scramble:cache`
 after an upgrade to build it once ahead of time.
+
+A few endpoints only work in a signed-in browser, such as the ones that create application tokens. They answer a token
+with 403, and the reference leaves them out.
 
 ## Authentication
 
@@ -39,6 +52,8 @@ curl https://panel.example.com/api/application/servers \
   -H "Authorization: Bearer $CONVOY_TOKEN" \
   -H "Accept: application/json"
 ```
+
+Send a body as JSON, with `Content-Type: application/json`. Anything else is refused with 415.
 
 ### Your first token
 
@@ -70,6 +85,9 @@ as an account that holds one, only when its abilities cover everything the role 
 role, it needs `write` on every resource the permission covers, or `read` for a read permission: `nodes.manage` takes
 `nodes:write`, `storages:write` and `clusters:write`. Only a token with full access can make a Superadmin, act on a
 Superadmin's account, give out a role with `tokens.manage`, or create and edit roles.
+
+A module that sells servers needs `servers:*` and `users:*`. To offer a choice of presets, images or locations in your
+order form, add `server-presets:read`, `image-groups:read` and `nodes:read` (for `GET /nodes/tags`).
 
 A personal access token's only resource is `servers`. Any personal access token can call `GET /api/client/user`, to
 look up who it belongs to.
@@ -113,6 +131,36 @@ and `X-RateLimit-Remaining`, and a request over the limit gets 429 with `Retry-A
 An application token restricted to an IP allowlist has no limit. Set `API_RATE_LIMIT` to change the limit, or `0` to
 turn it off. The panel's own browser session isn't limited.
 
+## Lists
+
+A long list comes in pages, as `items` and `pagination`:
+
+```json
+{
+  "items": [],
+  "pagination": { "total": 132, "count": 50, "perPage": 50, "currentPage": 1, "totalPages": 3 }
+}
+```
+
+`page` starts at 1. `per_page` is 50 unless you send it, and 100 at most. A list that is always short, such as a
+server's addresses, comes whole as `data`.
+
+- **Filters** are `filter[<name>]=<value>`. The reference lists each endpoint's. `filter[name]` and other text filters
+  find entries that contain the value, while `filter[external_id]` and IDs have to match exactly. `filter[*]` searches
+  several fields at once: for servers, the name, hostname, IP addresses, UUID, VMID and the owner's name and email.
+- **Sorting** is `sort=name`, or `sort=-name` for the reverse.
+
+A filter without a value, a filter or sort the list doesn't have and any other unknown parameter are refused, so a
+misspelled filter never returns the whole list.
+
+## Units
+
+- Sizes (`memory`, `disk`, `bandwidth_limit`, `bandwidthUsage` and so on) are in bytes. 1 GiB is `1073741824`.
+- A disk's size is a whole number of GiB.
+- `cpu` is a number of cores, and `speed_limit` is in bytes a second.
+- `-1` is no limit for traffic and backups. `speed_limit` is `null` for no limit.
+- Times are ISO 8601 in UTC, such as `2026-11-21T12:00:00Z`.
+
 ## Retrying writes safely
 
 Send an `Idempotency-Key` header with any write, using a value that's unique to that operation, such as your order ID
@@ -125,6 +173,10 @@ response instead of doing the work twice. Replayed responses have `Idempotent-Re
 - Reusing a key for a different request (another path or body) returns 422 with the code `idempotency_key_reused`.
 - If the first request is still running, a retry gets 409 with the code `idempotency_key_in_progress`. Wait for the
   time in `Retry-After`, then try again.
+- A kept response isn't checked against what happened since. If you create a server for order 42, delete it, and create
+  it again with the same key within 24 hours, you get the deleted server back. Use a new key for each attempt that is
+  meant to do the work again, such as `order-42-create-2`.
+- Sign-in links are never replayed, because each works once.
 
 ## External IDs
 
@@ -177,6 +229,62 @@ built server, `username` in `GET /servers/{server}/settings/auth` is that accoun
 A create returns once the server is saved. The OS installs in the background. To follow it, poll
 `GET /api/application/servers/{server}/deployment`, or subscribe a webhook to `server.installation.completed` and
 `server.installation.failed`.
+
+## Following an installation
+
+`GET /api/application/servers/{server}/deployment` returns the server's latest installation, rebuild or restore. Its
+`status` starts as `pending` or `running` and ends as `completed` or `failed`. It answers 204 with no body when nothing
+was ever installed, such as on a server that waits for its owner to choose an image.
+
+The server's own `lifecycle` says whether it can be used:
+
+| `lifecycle` | |
+| --- | --- |
+| `ready` | It can be used. |
+| `deferred_os_selection` | Its owner still has to choose an image. |
+| `installing`, `restoring_backup`, `migrating`, `deleting` | Work is in progress. |
+| `install_failed`, `deletion_failed` | An administrator has to look at it. `POST /servers/{server}/retry-installation` tries an installation again, and `DELETE /servers/{server}` a deletion. |
+| `migration_failed` | The server still works. |
+
+A suspended server keeps its `lifecycle` and has `suspendedAt` set.
+
+## Changing a server
+
+- **Plan:** `PATCH /servers/{server}/settings/build` takes `cpu`, `memory`, `disk`, `bandwidth_limit`, `speed_limit`,
+  `backup_count_limit` and `backup_size_limit`. Send only what changes. CPU and memory apply when the server next
+  starts, and the disk can only grow.
+- **Name, hostname, owner, external ID and tags:** `PATCH /servers/{server}`.
+- **Password:** `PUT /servers/{server}/settings/auth` with `{"type": "password", "password": "..."}`. It needs at least
+  8 characters from a US keyboard, with an uppercase letter, a lowercase letter, a number and a symbol. `isApplied` in
+  the answer says whether the server already has it. If not, it applies when the server next starts. That is always so
+  on Linux, while a running Windows server gets it at once if its guest agent answers.
+- **Rebuild:** `POST /servers/{server}/settings/reinstall` erases the system disk and installs an image.
+
+## Suspending and deleting servers
+
+`POST /servers/{server}/settings/suspend` stops the server and keeps its owner out of it. `.../unsuspend` lifts that, and
+starts the server if it was running before. Both can be sent again without harm. If the node can't be reached, the call
+fails and the server stays as it was, so send it again later. To suspend a customer with all their servers, use
+`POST /users/{user}/suspend`.
+
+`DELETE /servers/{server}` deletes the virtual machine and its disks in the background. The server's `lifecycle` is
+`deleting` until then, and afterward the server answers 404. If the deletion fails, it's `deletion_failed`. A user can
+only be deleted once they have no servers.
+
+## Traffic
+
+Each server in `GET /servers` has `bandwidthUsage`, `bandwidthLimit` and `bandwidthResetDay`. The usage is what was used
+since the quota last started over, which happens on that day of the month. Earlier months aren't kept, so read the usage
+before the reset if you bill for it.
+
+## Signing a customer in
+
+`POST /users/{user}/generate-sso-token` returns a `link` that signs the user in. Send their browser to it. It works once,
+within a minute ([`SSO_LINK_TTL`](configuration.md#sso-deep-links-optional)), so create one for each click. `redirect` is
+the page it opens, such as `{"redirect": "/servers/<uuid>"}`, and has to be a path on the panel.
+
+A link that was used, has expired or isn't valid leads to the sign-in page, which says so. If the user is already signed
+in to the same account in that browser, it opens the page anyway.
 
 ## Webhooks
 
@@ -274,4 +382,33 @@ Deliveries are kept for 30 days.
 ## Errors
 
 Errors are JSON with a `message`. Validation errors (422) add `errors`, keyed by field. Errors a client might need to
-tell apart also carry a stable `code`, such as `token_ip_not_allowed` or `idempotency_key_reused`.
+tell apart also carry a `code`, which stays the same between releases. `message` is for people and can change.
+
+| Status | `code` | |
+| --- | --- | --- |
+| 400 | `invalid_json` | The body isn't valid JSON. |
+| 400 | | A sort or filter this list doesn't have. The message names the ones it has. |
+| 401 | | The token is missing, revoked or expired. |
+| 403 | `token_ip_not_allowed` | The token can't be used from this address. |
+| 403 | `token_creator_blocked` | The administrator who created the token lost their access. |
+| 403 | | The token doesn't have the ability for this endpoint. |
+| 404 | | There's no such record. |
+| 409 | `server_locked` | Another task on the node has the server, such as a backup. Try again when it finishes. |
+| 409 | `guest_missing` | The server has no virtual machine, because it isn't installed yet or was deleted in Proxmox. |
+| 409 | `server_suspended` | The server is suspended. |
+| 409 | `power_action_in_progress` | The last power command is still running. |
+| 409 | `conflict` | Another request changed the same thing at the same time. Try again. |
+| 409 | `idempotency_key_in_progress` | The first request with this key is still running. Try again after `Retry-After`. |
+| 409 | | The server is being installed, moved or deleted. |
+| 415 | `unsupported_media_type` | The body isn't sent as JSON. |
+| 422 | `unknown_parameter` | The request has a field or parameter this endpoint doesn't take. `errors` names it. |
+| 422 | `idempotency_key_reused` | The key was used for a different request. |
+| 422 | | A field isn't valid. `errors` has a message for each. |
+| 429 | | Too many requests. Try again after `Retry-After`. |
+| 502 | `node_error` | Proxmox refused what the panel asked for. |
+| 503 | `node_unreachable` | The node didn't answer. Try again later. |
+
+Unknown fields and parameters are only refused for requests with a token.
+
+Try 429, 502, 503 and the 409s above that say so again, waiting longer each time. Send the same `Idempotency-Key`, so a
+request that did go through isn't done twice.
