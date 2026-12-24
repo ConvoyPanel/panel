@@ -5,6 +5,7 @@ namespace App\Enums\Server;
 use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Service\Server\MigrationCanceledException;
+use App\Exceptions\Service\Server\ServerStillRunningException;
 use App\Support\FailureReason;
 use Illuminate\Http\Client\ConnectionException;
 use Throwable;
@@ -28,6 +29,7 @@ enum FailureCause: string
     case GuestNotRecognized = 'guest_not_recognized';
     case NodeUnreachable = 'node_unreachable';
     case NoQuorum = 'no_quorum';
+    case StillRunning = 'still_running';
     case Timeout = 'timeout';
     case Canceled = 'canceled';
     case Other = 'other';
@@ -75,6 +77,7 @@ enum FailureCause: string
         return match (true) {
             $exception instanceof GuestIdentityException && $exception->owner !== VmidOwner::NO_GUEST => self::GuestNotRecognized,
             $exception instanceof NoQuorumException => self::NoQuorum,
+            $exception instanceof ServerStillRunningException => self::StillRunning,
             $exception instanceof ConnectionException => self::NodeUnreachable,
             $exception instanceof MigrationCanceledException => self::Canceled,
             default => self::classify($message),
@@ -103,6 +106,7 @@ enum FailureCause: string
             self::GuestNotRecognized => __("Convoy didn't recognize the virtual machine on the node as this server's, so it left it alone."),
             self::NodeUnreachable => __("Convoy couldn't reach the server's node."),
             self::NoQuorum => __("The node can't change servers right now, because too many other nodes of its cluster are offline."),
+            self::StillRunning => (new ServerStillRunningException)->getMessage(),
             self::Timeout => __("The node didn't finish in time."),
             self::Canceled => __('It was canceled.'),
             self::Other => __('The node reported an error.'),

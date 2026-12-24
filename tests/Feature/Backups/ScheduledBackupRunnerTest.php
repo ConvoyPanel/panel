@@ -240,6 +240,28 @@ describe('one server run', function () {
             ->and($schedule->backups()->whereNull('completed_at')->count())->toBe(1);
     });
 
+    it('keeps its oldest backup when a newer one still uses the space', function () {
+        $this->server->update(['backup_size_limit' => 10 * 1024 ** 3]);
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 2]);
+        foreach (['05' => 9, '06' => 1] as $day => $added) {
+            Backup::factory()->for($this->server)->create([
+                'storage_id' => $this->server->storage_id,
+                'backup_schedule_id' => $schedule->id,
+                'trigger' => 'schedule',
+                'is_locked' => false,
+                'file_name' => "vm/100/2026-12-{$day}T03:00:00Z",
+                'size' => 40 * 1024 ** 3,
+                'added_size' => $added * 1024 ** 3,
+                'completed_at' => "2026-12-{$day} 03:05",
+            ]);
+        }
+
+        runScheduledJob(new RunScheduledBackupJob($this->server, BackupTrigger::SCHEDULE, $schedule->id, CarbonImmutable::now()));
+
+        expect($schedule->backups()->whereNull('error_code')->count())->toBe(2)
+            ->and($schedule->backups()->whereNotNull('error_code')->sole()->error_code)->toBe(BackupErrorCode::LIMIT_REACHED);
+    });
+
     it('records a refusal when the slots at the limit are not its own', function () {
         $this->server->update(['backup_count_limit' => 1]);
         Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id]);

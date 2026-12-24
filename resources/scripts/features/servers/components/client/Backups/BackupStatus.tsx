@@ -14,6 +14,7 @@ const ERROR_LABELS: Record<BackupErrorCode, MessageDescriptor | null> = {
     [BackupErrorCode.LimitReached]: msg`Backup limit reached`,
     [BackupErrorCode.ArchiveMissing]: msg`No file on the storage`,
     [BackupErrorCode.NamespaceShared]: msg`Refused by the backup server`,
+    [BackupErrorCode.StorageUnreachable]: msg`Couldn’t reach the storage`,
     [BackupErrorCode.Other]: null,
 }
 
@@ -31,6 +32,14 @@ export const failureReason = (backup: Backup) => {
         )
     }
 
+    // Names the storage, and what the node was told.
+    if (
+        backup.errorCode === BackupErrorCode.StorageUnreachable &&
+        backup.errorMessage !== null
+    ) {
+        return backup.errorMessage
+    }
+
     const label = ERROR_LABELS[backup.errorCode]
 
     return label ? i18n._(label) : backup.errorMessage
@@ -39,8 +48,8 @@ export const failureReason = (backup: Backup) => {
 /**
  * Where a backup stands, from its error code and completion time: a failure
  * is a pill with its reason, a backup still being written a blue dot and
- * its percent once vzdump reports one, a finished one a quiet Ready
- * (Backups board).
+ * its percent once vzdump reports one, a finished one a quiet Ready, or the
+ * node it is on when the server moved away from it (Backups board).
  */
 const BackupStatus = ({
     backup,
@@ -61,7 +70,8 @@ const BackupStatus = ({
                 </Badge>
                 {reason && (
                     <span
-                        className='text-hint text-muted-foreground truncate'
+                        // A long reason would push the columns after it out of the table.
+                        className='text-hint text-muted-foreground max-w-52 truncate 2xl:max-w-md'
                         title={[...new Set([reason, backup.errorMessage])]
                             .filter(Boolean)
                             .join('\n')}
@@ -114,6 +124,38 @@ const BackupStatus = ({
                 title={t`Its file was deleted outside Convoy.`}
             >
                 <Trans>Missing</Trans>
+            </StatusDot>
+        )
+    }
+
+    if (backup.leftOnNode !== null) {
+        const node = backup.leftOnNode
+
+        return (
+            <StatusDot
+                tone='neutral'
+                className='text-muted-foreground min-w-0'
+                title={t`It stayed on ${node} when the server moved, so it can't be restored. It can be deleted.`}
+            >
+                <span className='truncate'>
+                    <Trans>
+                        On <bdi>{node}</bdi>
+                    </Trans>
+                </span>
+            </StatusDot>
+        )
+    }
+
+    if (backup.isUnrecognized) {
+        return (
+            <StatusDot
+                tone='warning'
+                className='text-muted-foreground min-w-0'
+                title={t`It isn't of the VM this server has now. An administrator can check it and restore it.`}
+            >
+                <span className='truncate'>
+                    <Trans>Not recognized</Trans>
+                </span>
             </StatusDot>
         )
     }

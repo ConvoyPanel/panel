@@ -16,9 +16,10 @@ import { describeMigrationBlock } from '@/features/servers/flag-copy.ts'
 import { formatBytes } from '@/features/servers/storage/api.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
+import { isolate } from '@/utils/bidi.ts'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
-import { msg, t } from '@lingui/core/macro'
+import { msg, plural, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
     IconArrowRight,
@@ -113,6 +114,16 @@ const transportLabels: Record<MigrationTransport, MessageDescriptor> = {
 }
 
 const NOWHERE: MigrationPlacement = { storageId: null, networkId: null }
+
+/** The backups the picked node can't read, such as those on a disk of this one. */
+const backupsLeftBehind = (count: number, nodeName: string) => {
+    const node = isolate(nodeName)
+
+    return plural(count, {
+        one: `# backup stays on ${node}. It can't be restored after the move, only deleted.`,
+        other: `# backups stay on ${node}. They can't be restored after the move, only deleted.`,
+    })
+}
 
 /**
  * Picks a destination node and says what it does to the server before anything
@@ -322,6 +333,15 @@ const MigrateServerModal = ({ server }: Props) => {
                     )}
 
                     {space?.warning && <NoticeLine>{space.warning}</NoticeLine>}
+
+                    {plan && row && row.backupsLeftBehind > 0 && (
+                        <NoticeLine>
+                            {backupsLeftBehind(
+                                row.backupsLeftBehind,
+                                plan.sourceNodeName
+                            )}
+                        </NoticeLine>
+                    )}
 
                     {row &&
                         plan?.transportsEjectingMedia.includes(

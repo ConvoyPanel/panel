@@ -68,6 +68,10 @@ const STEP_MAPPINGS: Record<
     'stop-vm': { label: msg`Stopping VM`, failed: msg`Stopping VM failed` },
     'delete-vm': { label: msg`Deleting VM`, failed: msg`Deleting VM failed` },
     'start-vm': { label: msg`Starting VM`, failed: msg`Starting VM failed` },
+    'shut-down-vm': {
+        label: msg`Shutting down server`,
+        failed: msg`Shutting down server failed`,
+    },
     'restore-backup': {
         label: msg`Restoring backup`,
         failed: msg`Restoring backup failed`,

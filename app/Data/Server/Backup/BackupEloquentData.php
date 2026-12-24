@@ -30,10 +30,16 @@ class BackupEloquentData extends Data
         public ?string $errorMessage,
         public ?string $fileName,
         public ?int $size,
+        // Bytes it added to a backup server, which the storage limit then counts instead.
+        public ?int $addedSize,
         // Percent written so far, while it runs.
         public ?int $progress,
         // Its archive was deleted outside Convoy, so it can't be restored.
         public bool $isMissing,
+        // The node it stayed on when the server moved. It can't be restored from there, only deleted.
+        public ?string $leftOnNode,
+        // Convoy doesn't know the VM in it as the server's, so only an administrator can restore it.
+        public bool $isUnrecognized,
         public ?CarbonImmutable $completedAt,
         public CarbonImmutable $createdAt,
     ) {}
@@ -62,8 +68,12 @@ class BackupEloquentData extends Data
                 : null,
             fileName: $backup->file_name,
             size: $backup->getRawOriginal('size') !== null ? (int) $backup->size : null,
-            progress: $backup->progress,
+            addedSize: $backup->added_size,
+            // The last percent it was at is no use once it has ended.
+            progress: $backup->completed_at === null ? $backup->progress : null,
             isMissing: $backup->missing_since !== null,
+            leftOnNode: $backup->leftOnNode()?->display_name,
+            isUnrecognized: $backup->isOfUnknownGuest(),
             completedAt: $backup->completed_at
                 ? CarbonImmutable::parse($backup->completed_at)
                 : null,

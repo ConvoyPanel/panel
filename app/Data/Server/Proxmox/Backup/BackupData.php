@@ -68,12 +68,18 @@ class BackupData extends Data
         return Str::before($this->volumeId, ':');
     }
 
+    /** Whether it is on a backup server, which keeps data that several backups have in common once. */
+    public function isDeduplicated(): bool
+    {
+        return str_starts_with($this->format, 'pbs-');
+    }
+
     /**
      * Whether the archive is whole. A backup server lists a snapshot that is still being written,
      * or that broke off, without a size, which Proxmox reports as one byte.
      */
     public function isComplete(): bool
     {
-        return ! str_starts_with($this->format, 'pbs-') || $this->size > 1;
+        return ! $this->isDeduplicated() || $this->size > 1;
     }
 }

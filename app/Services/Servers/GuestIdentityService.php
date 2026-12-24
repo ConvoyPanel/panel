@@ -71,7 +71,7 @@ class GuestIdentityService
         $uuid = self::uuidIn($config);
 
         if ($uuid !== null && $server->smbios_uuid !== null) {
-            if ($uuid === Str::lower($server->smbios_uuid) || $this->hasBackupsConfig($server)) {
+            if ($uuid === Str::lower($server->smbios_uuid) || ($this->hasBackupsConfig($server) && $server->hasHadGuest($uuid))) {
                 return VmidOwner::THIS_SERVER;
             }
 
@@ -339,7 +339,7 @@ class GuestIdentityService
 
     /**
      * A guest that was just restored has the UUID it had when the backup was taken, until the
-     * server's settings are written back. It was compared before the restore.
+     * server's settings are written back. The restore made sure that the server knows that one.
      */
     private function hasBackupsConfig(Server $server): bool
     {

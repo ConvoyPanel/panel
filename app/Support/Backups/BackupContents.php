@@ -26,19 +26,12 @@ final readonly class BackupContents
 
     public static function fromConfig(string $config): self
     {
-        $values = [];
+        $values = self::valuesOf($config);
         $archived = [];
 
-        foreach (preg_split('/\R/', $config) ?: [] as $line) {
-            // Snapshots follow the current config, each under its own header.
-            if (str_starts_with($line, '[')) {
-                break;
-            }
-
+        foreach (self::linesOf($config) as $line) {
             if (preg_match('/^#qmdump#map:([^:]+):[^:]*:([^:]*):/', $line, $matches) === 1) {
                 $archived[$matches[1]] = $matches[2];
-            } elseif (preg_match('/^([a-z]+\d*):\s*(.+)$/', $line, $matches) === 1) {
-                $values[$matches[1]] = $matches[2];
             }
         }
 
@@ -57,6 +50,44 @@ final readonly class BackupContents
         }
 
         return new self($disks, self::bootSlotOf($values, $disks));
+    }
+
+    /**
+     * The settings in an archive's config.
+     *
+     * @return array<string, string>
+     */
+    public static function valuesOf(string $config): array
+    {
+        $values = [];
+
+        foreach (self::linesOf($config) as $line) {
+            if (preg_match('/^([a-z]+\d*):\s*(.+)$/', $line, $matches) === 1) {
+                $values[$matches[1]] = $matches[2];
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Snapshots follow the current config, each under its own header.
+     *
+     * @return list<string>
+     */
+    private static function linesOf(string $config): array
+    {
+        $lines = [];
+
+        foreach (preg_split('/\R/', $config) ?: [] as $line) {
+            if (str_starts_with($line, '[')) {
+                break;
+            }
+
+            $lines[] = $line;
+        }
+
+        return $lines;
     }
 
     /**

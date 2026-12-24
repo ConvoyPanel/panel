@@ -118,7 +118,14 @@ class FetchImageJob implements ShouldQueue
                     return;
                 }
 
-                $this->fail(new ImageDownloadFailedException($reason));
+                $disks = $version->diskSet();
+
+                $this->fail(new ImageDownloadFailedException($tasks->wrongDownload(
+                    $node,
+                    $this->step->task_upid,
+                    // The watched task can be the one of either disk when there are two.
+                    $disks->count() === 1 ? $disks->first()->size : null,
+                ) ?? $reason));
 
                 return;
             }

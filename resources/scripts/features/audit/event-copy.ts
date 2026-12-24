@@ -354,7 +354,7 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
         detail: p => names(p, 'nameservers'),
     },
     'server.media.mounted': { sentence: msg`${actor} mounted an ISO` },
-    'server.media.unmounted': { sentence: msg`${actor} unmounted an ISO` },
+    'server.media.unmounted': { sentence: msg`${actor} ejected an ISO` },
     'server.addresses.changed': {
         sentence: msg`The server’s addresses changed in a move`,
         detail: newAddresses,
@@ -558,7 +558,26 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     },
     'admin.node.storage-created': { sentence: msg`${actor} added a storage` },
     'admin.node.storage-updated': { sentence: msg`${actor} updated a storage` },
-    'admin.node.storage-deleted': { sentence: msg`${actor} removed a storage` },
+    'admin.node.storage-deleted': {
+        sentence: msg`${actor} removed a storage`,
+        detail: p => {
+            const backups = Number(p.backups)
+
+            return (
+                [
+                    pick(p, 'name'),
+                    backups > 0
+                        ? plural(backups, {
+                              one: 'with # backup',
+                              other: 'with # backups',
+                          })
+                        : null,
+                ]
+                    .filter(Boolean)
+                    .join(', ') || null
+            )
+        },
+    },
     'admin.node-changes.resumed': {
         sentence: msg`${actor} let Convoy change nodes again after a restore`,
         detail: () => null,

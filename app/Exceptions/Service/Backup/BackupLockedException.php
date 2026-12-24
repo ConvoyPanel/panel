@@ -3,9 +3,9 @@
 namespace App\Exceptions\Service\Backup;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
-class BackupLockedException extends BadRequestHttpException implements HasErrorCode
+class BackupLockedException extends ConflictHttpException implements HasErrorCode
 {
     public function __construct()
     {

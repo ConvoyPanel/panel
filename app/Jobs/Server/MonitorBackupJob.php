@@ -12,8 +12,10 @@ use App\Jobs\Backup\PruneScheduledBackupsJob;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Models\Backup;
 use App\Services\Backups\BackupArchiveService;
+use App\Services\Backups\BackupIdentityService;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Support\Backups\AddedSize;
 use App\Support\Backups\BackupLocation;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -66,7 +68,7 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
         return [new ExpiringWithoutOverlapping((string) $this->backup->id, $this->timeout)];
     }
 
-    public function handle(ProxmoxActivityClient $client, ProxmoxTaskWatcher $tasks, BackupArchiveService $archives): void
+    public function handle(ProxmoxActivityClient $client, ProxmoxTaskWatcher $tasks, BackupArchiveService $archives, BackupIdentityService $identity): void
     {
         $task = $client->setServer($this->backup->server)->getStatus($this->upid);
 
@@ -112,12 +114,16 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
         $this->backup->update([
             'file_name' => $archive->filename,
             'size' => $archive->size,
+            'added_size' => $archive->isDeduplicated() ? AddedSize::fromLog($logs, $archive->size) : null,
             'completed_at' => Carbon::now(),
         ]);
 
+        // The hourly check tries both of these again.
+        $location = new BackupLocation($this->backup->server->node, $archive);
+        rescue(fn () => $identity->record($this->backup, $location));
+
         if ($this->backup->is_locked) {
-            // The hourly check tries again.
-            rescue(fn () => $archives->setProtected(new BackupLocation($this->backup->server->node, $archive), true));
+            rescue(fn () => $archives->setProtected($location, true));
         }
 
         if ($this->backup->trigger !== BackupTrigger::MANUAL) {
@@ -127,16 +133,20 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
 
     private function recordFailure(string $message, bool $isMissing): void
     {
+        $code = $isMissing ? BackupErrorCode::ARCHIVE_MISSING : BackupErrorCode::classify($message);
+
         $this->backup->update([
-            'error_code' => $isMissing ? BackupErrorCode::ARCHIVE_MISSING : BackupErrorCode::classify($message),
-            'error_message' => $message,
+            'error_code' => $code,
+            'error_message' => $code === BackupErrorCode::STORAGE_UNREACHABLE
+                ? "Couldn't reach {$this->backup->storage->name} from {$this->backup->server->node->display_name}: {$message}"
+                : $message,
             'completed_at' => Carbon::now(),
         ]);
     }
 
     /**
-     * What Proxmox lists for the backup, which is also the only place its size is: a backup
-     * server's log doesn't give it.
+     * What Proxmox lists for the backup, which is also the only place its full size is: a backup
+     * server's log only says how much was added.
      *
      * @throws RequestException
      * @throws ConnectionException

@@ -68,7 +68,7 @@ interface Props {
     /**
      * Why the quota forbids another backup. Set, the trigger goes inert and
      * says so on hover rather than opening a form the API will refuse — the
-     * refusal is a 400, which setFormError cannot map onto a field, so it
+     * refusal is a 409, which setFormError cannot map onto a field, so it
      * only ever surfaced as a toast after the user had filled the form in.
      */
     blockedReason?: string

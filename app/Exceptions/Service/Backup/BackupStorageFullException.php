@@ -4,9 +4,9 @@ namespace App\Exceptions\Service\Backup;
 
 use App\Exceptions\HasErrorCode;
 use Illuminate\Support\Number;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
-class BackupStorageFullException extends BadRequestHttpException implements HasErrorCode
+class BackupStorageFullException extends ConflictHttpException implements HasErrorCode
 {
     public function __construct(int $sizeLimit)
     {

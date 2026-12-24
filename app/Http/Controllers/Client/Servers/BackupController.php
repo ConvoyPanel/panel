@@ -34,7 +34,7 @@ class BackupController
 
     public function index(Request $request, Server $server)
     {
-        $backups = QueryBuilder::for(Backup::query()->with(['schedule:id,name', 'policy:id,name']))
+        $backups = QueryBuilder::for(Backup::query()->with(['schedule:id,name', 'policy:id,name', 'storage.nodes', 'node']))
             ->where('backups.server_id', $server->id)
             ->allowedFilters(['name'])
             ->defaultSort('-created_at')
@@ -45,11 +45,16 @@ class BackupController
                 // A failed or unfinished backup has no file to measure.
                 SortsByExpression::named(
                     'size',
-                    'case when backups.error_code is null and backups.completed_at is not null then backups.size end',
+                    'case when backups.error_code is null and backups.completed_at is not null then '.Backup::COUNTED_SIZE.' end',
                 ),
                 SortsByExpression::named('createdAt', 'backups.created_at'),
             ])
             ->paginate(PerPage::from($request, 20, 50));
+
+        // One server and node, so that whether the node can read each backup is asked once.
+        foreach ($backups->items() as $backup) {
+            $backup->setRelation('server', $server);
+        }
 
         // Both quota figures span every non-failed backup, not just the current
         // page, so they are aggregated separately from the paginator.
@@ -57,7 +62,7 @@ class BackupController
             ...PaginationMeta::paginate($backups, BackupEloquentData::class),
             'backupCount' => $server->backups()->nonFailed()->count(),
             'backupSize' => $server->nonFailedBackupSize(),
-            'canCompress' => $server->node->backupStorage()?->compressesBackups() ?? true,
+            'canCompress' => $server->backupStorage()?->compressesBackups() ?? true,
         ];
     }
 
@@ -95,12 +100,24 @@ class BackupController
 
     public function restore(RestoreBackupRequest $request, Server $server, Backup $backup)
     {
-        $this->restoreFromBackupService->handle($server, $backup);
+        $isConfirmed = $request->canConfirmGuest() && $request->boolean('confirm_guest');
+
+        $this->restoreFromBackupService->handle(
+            $server,
+            $backup,
+            canConfirm: $request->canConfirmGuest(),
+            isConfirmed: $isConfirmed,
+            shutsDown: $request->boolean('shut_down'),
+        );
 
         Audit::record(
             AuditEvent::SERVER_BACKUP_RESTORED,
             subject: $server,
-            properties: ['backup' => $backup->name, 'backup_uuid' => $backup->uuid],
+            properties: [
+                'backup' => $backup->name,
+                'backup_uuid' => $backup->uuid,
+                ...($isConfirmed ? ['confirmed_guest' => $backup->guest_uuid] : []),
+            ],
         );
 
         return response()->noContent();

@@ -28,6 +28,7 @@ import {
     WEEKDAYS,
     ordinal,
     shortWeekday,
+    toLocalTime,
 } from '../cadence.ts'
 
 const daysOfMonth = () =>
@@ -48,6 +49,23 @@ export const CadenceFields = () => {
         name: 'frequency',
     }) as BackupFrequency
 
+    const local = toLocalTime(String(useWatch({ control, name: 'time' }) ?? ''))
+
+    const localTime = () => {
+        if (!local) return undefined
+
+        const { time, dayShift } = local
+        // Which day it is only matters where the schedule names one.
+        if (frequency !== 'daily' && dayShift === 1) {
+            return t`${time} your time, the next day`
+        }
+        if (frequency !== 'daily' && dayShift === -1) {
+            return t`${time} your time, the day before`
+        }
+
+        return t`${time} your time`
+    }
+
     const time = (
         <InputForm
             name={'time'}
@@ -56,6 +74,7 @@ export const CadenceFields = () => {
             inputMode={'numeric'}
             autoComplete={'off'}
             placeholder={'03:00'}
+            description={localTime()}
             className={'tabular-nums'}
         />
     )

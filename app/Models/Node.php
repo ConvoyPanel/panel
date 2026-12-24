@@ -19,6 +19,7 @@ use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use App\Support\NodeTags;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -630,15 +631,22 @@ class Node extends Model
     }
 
     /**
-     * A storage on this node capable of holding backups.
+     * The storages of this node that can hold backups, in the order the operator put them.
+     *
+     * @return Collection<int, Storage>
      */
-    public function backupStorage(): ?Storage
+    public function backupStorages(): Collection
     {
-        return $this->storages()->stores(StorageContentType::BACKUPS)->first();
+        return $this->storages()
+            ->stores(StorageContentType::BACKUPS)
+            ->orderByRaw('storage_to_node.backup_order is null')
+            ->orderBy('storage_to_node.backup_order')
+            ->orderBy('storages.id')
+            ->get();
     }
 
     /**
-     * Whether a backup could be stored at all. Cheaper than backupStorage() when
+     * Whether a backup could be stored at all. Cheaper than backupStorages() when
      * the caller only needs to know that one exists -- the client uses it to
      * disable the create action up front instead of failing the request.
      *

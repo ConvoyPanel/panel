@@ -23,5 +23,9 @@ class StorageConsumersData extends Data
         /** @var DataCollection<int, StorageConsumerData> */
         #[Unwrapped]
         public DataCollection $backups,
+        /** How many of them can be restored, and are lost to Convoy with the storage. */
+        public int $restorableBackups,
+        /** How many servers those are of. */
+        public int $restorableBackupServers,
     ) {}
 }

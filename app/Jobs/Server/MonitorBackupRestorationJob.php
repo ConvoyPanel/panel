@@ -7,6 +7,8 @@ use App\Enums\Activity\TaskStatus;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\FailureCause;
+use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerLifecycle;
 use App\Facades\Audit;
@@ -18,6 +20,7 @@ use App\Models\SystemActor;
 use App\Services\Backups\RestoredGuestService;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Services\Servers\SendServerPowerCommand;
 use App\Support\Backups\RestorePlan;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -74,8 +77,12 @@ class MonitorBackupRestorationJob implements ShouldQueue
         return [new ExpiringWithoutOverlapping((string) $this->server->id, $this->timeout)];
     }
 
-    public function handle(ProxmoxActivityClient $client, ProvisioningService $provisioning, RestoredGuestService $guest): void
-    {
+    public function handle(
+        ProxmoxActivityClient $client,
+        ProvisioningService $provisioning,
+        RestoredGuestService $guest,
+        SendServerPowerCommand $power,
+    ): void {
         $task = $client->setServer($this->server)->getStatus($this->upid);
 
         if ($task->status === TaskStatus::RUNNING) {
@@ -125,14 +132,14 @@ class MonitorBackupRestorationJob implements ShouldQueue
         if ($plan !== null) {
             try {
                 $guest->revert($this->server, $plan);
-                $step->deployment->update(['context' => Arr::only($step->deployment->context ?? [], 'backup')]);
+                $step->deployment->update(['context' => Arr::only($step->deployment->context ?? [], ['backup'])]);
             } catch (Throwable $e) {
                 // Kept on the deployment, so the next restore can still find
                 // the disks and the firewall rules.
                 report($e);
             }
 
-            $this->skipSettings($step);
+            $this->skipRest($step);
         }
 
         DB::transaction(function () use ($step, $failure, $lifecycle) {
@@ -161,6 +168,12 @@ class MonitorBackupRestorationJob implements ShouldQueue
                 ]),
                 actor: SystemActor::instance(),
             );
+
+            // It was shut down for a restore that Proxmox refused before it changed anything.
+            if ($step?->deployment->should_start_on_completion
+                && FailureCause::tryFrom((string) $step->fresh()?->error_code)?->stopsRestoreBeforeDisks()) {
+                rescue(fn () => $power->handle($this->server, PowerCommand::START));
+            }
         }
     }
 
@@ -211,11 +224,11 @@ class MonitorBackupRestorationJob implements ShouldQueue
         ]);
     }
 
-    /** The step that never runs because the restore before it failed. */
-    private function skipSettings(DeploymentStep $step): void
+    /** The steps that never run because the restore before them failed. */
+    private function skipRest(DeploymentStep $step): void
     {
         $step->deployment->steps()
-            ->where('name', 'apply-settings')
+            ->whereIn('name', ['apply-settings', 'start-vm'])
             ->where('status', DeploymentStatus::PENDING)
             ->delete();
     }

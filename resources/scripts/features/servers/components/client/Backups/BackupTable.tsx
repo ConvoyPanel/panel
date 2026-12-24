@@ -70,6 +70,21 @@ const hasFile = (backup: Backup) =>
     backup.completedAt !== null &&
     !backup.isMissing
 
+const BackupSize = ({ backup }: { backup: Backup }) => {
+    const fullSize = formatBytes(backup.size)
+
+    return (
+        <span
+            className='whitespace-nowrap tabular-nums'
+            title={
+                backup.addedSize === null ? undefined : t`Full size ${fullSize}`
+            }
+        >
+            {formatBytes(backup.addedSize ?? backup.size)}
+        </span>
+    )
+}
+
 // The board's columns plus each cell's 16px of padding, summing to the tray's
 // 1120px so they land where the board puts them (Server backups board). With a
 // row menu, Created gives up the menu's 40px.
@@ -119,8 +134,8 @@ const columns: ColumnDef<Backup>[] = [
         meta: { skeletonWidth: '3rem' },
         cell: ({ row }) =>
             hasFile(row.original) ? (
-                <span className='text-muted-foreground whitespace-nowrap tabular-nums'>
-                    {formatBytes(row.original.size)}
+                <span className='text-muted-foreground'>
+                    <BackupSize backup={row.original} />
                 </span>
             ) : null,
     },
@@ -210,11 +225,7 @@ const MobileRow = ({ backup }: { backup: Backup }) => {
                             {scheduleLabel(backup)}
                         </span>
                     )}
-                    {hasFile(backup) && (
-                        <span className='tabular-nums'>
-                            {formatBytes(backup.size)}
-                        </span>
-                    )}
+                    {hasFile(backup) && <BackupSize backup={backup} />}
                     <time
                         dateTime={backup.createdAt.toISOString()}
                         className='tabular-nums'

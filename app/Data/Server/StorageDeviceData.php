@@ -26,8 +26,8 @@ class StorageDeviceData extends Data
         /** The backing volume, e.g. `local-lvm:vm-104-disk-0`. Null on an empty drive. */
         public ?string $volume,
         /**
-         * For an optical drive with an image in it, the image's file name --
-         * the one thing about a cdrom a user recognizes. Null when empty.
+         * For an optical drive with an image in it, the library's name for the
+         * image, or its file name when the library doesn't have it. Null when empty.
          */
         public ?string $mediaName,
         /**

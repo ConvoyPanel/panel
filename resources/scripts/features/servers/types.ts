@@ -68,6 +68,8 @@ export interface Deployment {
     steps: DeploymentStep[]
     /** What a failed install was started with, for someone who may start it again. */
     settings: App.Data.Server.Deployments.InstallSettingsData | null
+    /** What a restore restored. */
+    backupName: string | null
 }
 
 export interface Backup {
@@ -87,11 +89,24 @@ export interface Backup {
     // internals), so treat it as optional even on a failed backup.
     errorMessage: string | null
     fileName: string
+    /** All of the server's disks, which is what a restore writes. */
     size: number
+    /**
+     * What it added to a Proxmox Backup Server, which counts toward the storage
+     * limit. Null on another storage, or when Proxmox didn't say.
+     */
+    addedSize: number | null
     /** Percent written so far, while it runs. Null before the first report. */
     progress: number | null
     /** Its file was deleted outside Convoy, so it can't be restored. */
     isMissing: boolean
+    /**
+     * The node it stayed on when the server moved. It can't be restored from
+     * there, only deleted.
+     */
+    leftOnNode: string | null
+    /** Of a VM Convoy doesn't know as the server's. Only an administrator can restore it. */
+    isUnrecognized: boolean
     completedAt: Date | null
     createdAt: Date
 }
@@ -104,6 +119,7 @@ export enum BackupErrorCode {
     LimitReached = 'limit_reached',
     ArchiveMissing = 'archive_missing',
     NamespaceShared = 'namespace_shared',
+    StorageUnreachable = 'storage_unreachable',
     Other = 'other',
 }
 

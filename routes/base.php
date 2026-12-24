@@ -14,5 +14,9 @@ Route::get('/avatars/{path}', Base\AvatarController::class)
 Route::get('/', [Base\IndexController::class, 'index'])->name('index')
     ->fallback();
 
+// A fallback, so that it's matched last. A cached route table, which every container has, otherwise
+// puts it before the routes that packages and the framework add. Files are never answered with a
+// page: a node would save it as the disk image or ISO it asked for.
 Route::get('/{any}', [Base\IndexController::class, 'index'])
-    ->where('any', '^(?!(\/)?(api|authorize)).+');
+    ->where('any', '^(?!(\/)?(api|authorize|storage\/)).+')
+    ->fallback();

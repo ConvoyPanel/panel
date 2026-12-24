@@ -185,7 +185,7 @@ it('records which backup server a storage points to, and that Proxmox deletes ba
     $this->actingAs(User::factory()->create(['is_root_admin' => true]));
     $row = fn (Storage $storage) => collect($this->getJson('/api/admin/storages')->json('data'))->firstWhere('id', $storage->id);
 
-    expect($this->storage->fresh()->pbs_target)->toBe('pbs.example.com:8007/main')
+    expect($this->storage->fresh()->remote_target)->toBe('pbs.example.com:8007/main')
         ->and($row($this->storage))
         ->sameDatastoreOn->toBe([$other->display_name])
         ->retention->toBe('keep-last=3');
@@ -195,4 +195,32 @@ it('records which backup server a storage points to, and that Proxmox deletes ba
 
     expect($row($this->storage)['sameDatastoreOn'])->toBe([])
         ->and($row($theirs)['retention'])->toBeNull();
+});
+
+it('gives two storages of one network share the same target', function (array $config, ?string $target) {
+    Http::fake([
+        '*/api2/json/storage/pbs' => Http::response(['data' => ['storage' => 'pbs', ...$config]]),
+        '*/content?content=backup*' => Http::response(['data' => []]),
+    ]);
+
+    app()->call([new CheckBackupArchivesJob($this->storage->id), 'handle']);
+
+    expect($this->storage->fresh()->remote_target)->toBe($target);
+})->with([
+    'NFS' => [['type' => 'nfs', 'server' => 'NAS.example.com', 'export' => '/srv/backups/', 'path' => '/mnt/pve/nas'], 'nfs:/nas.example.com/srv/backups'],
+    'NFS, another folder of it' => [['type' => 'nfs', 'server' => 'nas.example.com', 'export' => '/srv/backups', 'subdir' => '/west'], 'nfs:/nas.example.com/srv/backups/west'],
+    'SMB' => [['type' => 'cifs', 'server' => 'nas.example.com', 'share' => 'backups'], 'cifs:/nas.example.com/backups'],
+    'a local disk' => [['type' => 'dir', 'path' => '/var/lib/vz'], null],
+]);
+
+it('corrects which node a backup is on, on a storage that each node has for itself', function () {
+    $other = Node::factory()->create();
+    $this->storage->update(['name' => 'local', 'pve_type' => 'dir', 'is_pve_shared' => false]);
+    $other->storages()->attach($this->storage);
+    $backup = finishedBackup(['node_id' => $this->node->id]);
+
+    checkArchives([$this->node->name => [], $other->name => [['name' => $backup->file_name]]]);
+
+    expect($backup->fresh())->node_id->toBe($other->id)->missing_since->toBeNull()
+        ->and($backup->fresh()->leftOnNode()?->id)->toBe($other->id);
 });

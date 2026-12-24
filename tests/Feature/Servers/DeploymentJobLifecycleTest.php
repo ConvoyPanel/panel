@@ -576,6 +576,18 @@ describe('a finished image download whose file is missing', function () {
         ($this->run)();
     });
 
+    it('says what the node got instead of the image', function () {
+        fakeProxmox([
+            '*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => "checksum mismatch: got 'a' != expect 'b'"])),
+            '*/tasks/*/log*' => Http::response(['data' => [['n' => 1, 't' => 'Length: 2954 (2.9K) [text/html]']]]),
+        ]);
+        $this->queueJob->shouldReceive('fail')->once()->with(Mockery::on(
+            fn (Throwable $e) => $e->getMessage() === "The node couldn't download the image: Got a web page of 2,954 bytes instead of the file.",
+        ));
+
+        ($this->run)();
+    });
+
     it('gives a download that succeeded a moment for the image\'s other disk, then fails', function () {
         fakeProxmox();
         $this->queueJob->shouldReceive('release')->once();

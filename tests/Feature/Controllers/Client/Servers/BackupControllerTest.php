@@ -333,6 +333,18 @@ describe('index quota totals', function () {
     });
 });
 
+it('says how far a backup is only while it runs', function (?string $completedAt, ?int $progress) {
+    [$user, , $server] = createServerModel();
+    Backup::factory()->for($server)->create(['completed_at' => $completedAt, 'progress' => 83]);
+
+    $this->actingAs($user)->getJson("/api/client/servers/{$server->uuid}/backups")
+        ->assertOk()
+        ->assertJsonPath('items.0.progress', $progress);
+})->with([
+    'running' => [null, 83],
+    'finished' => ['2026-12-24 03:00:00', null],
+]);
+
 describe('limits', function () {
     $store = fn () => test()->actingAs(test()->user)->postJson(
         '/api/client/servers/'.test()->server->uuid.'/backups',
@@ -348,10 +360,22 @@ describe('limits', function () {
         $this->server->update(['backup_size_limit' => 10 * 1024 ** 3]);
         Backup::factory()->for($this->server)->create(['size' => 10 * 1024 ** 3]);
 
-        $store()->assertBadRequest()->assertJsonPath('code', 'backup_storage_full');
+        $store()->assertConflict()->assertJsonPath('code', 'backup_storage_full');
 
         Http::assertNothingSent();
     });
+
+    it('refuses a backup at the limit of backups', function (int $limit, string $message) use ($store) {
+        $this->server->update(['backup_count_limit' => $limit]);
+        Backup::factory()->count($limit)->for($this->server)->create(['created_at' => now()->subDay()]);
+
+        $store()->assertConflict()
+            ->assertJsonPath('code', 'too_many_backups')
+            ->assertJsonPath('message', $message);
+    })->with([
+        [1, 'Cannot create a new backup, this server has reached its limit of 1 backup.'],
+        [2, 'Cannot create a new backup, this server has reached its limit of 2 backups.'],
+    ]);
 
     it('allows one while there is room, and without a limit', function () use ($store) {
         Backup::factory()->for($this->server)->create(['size' => 9 * 1024 ** 3, 'created_at' => now()->subDay()]);
@@ -393,7 +417,7 @@ describe('locking', function () {
     });
 
     it('unlocks a locked backup, which can then be deleted', function () {
-        $this->actingAs($this->user)->deleteJson($this->url)->assertBadRequest();
+        $this->actingAs($this->user)->deleteJson($this->url)->assertConflict()->assertJsonPath('code', 'backup_locked');
 
         $this->patchJson($this->url, ['is_locked' => false])
             ->assertOk()

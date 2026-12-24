@@ -197,7 +197,7 @@ const BACKEND_HINTS: Record<string, MessageDescriptor> = {
     iscsidirect: msg`Raw LUNs from a SAN, used without LVM on top.`,
     cephfs: msg`Ceph filesystem, shared across the cluster. Holds ISOs and backups too.`,
     rbd: msg`Ceph block storage, shared across the cluster. Disk images only.`,
-    pbs: msg`A Proxmox Backup Server. Backups only, deduplicated, so it stores far less than the backups add up to.`,
+    pbs: msg`A Proxmox Backup Server. Backups only. Data that several backups have in common is stored once.`,
     esxi: msg`An ESXi datastore, for importing existing VMs.`,
 }
 

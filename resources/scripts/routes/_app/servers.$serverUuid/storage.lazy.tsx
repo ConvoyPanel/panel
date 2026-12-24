@@ -1,4 +1,3 @@
-import AttachedMediaCard from '@/features/servers/storage/components/AttachedMediaCard.tsx'
 import DevicesCard from '@/features/servers/storage/components/DevicesCard.tsx'
 import StorageUsageCard from '@/features/servers/storage/components/StorageUsageCard.tsx'
 import { t } from '@lingui/core/macro'
@@ -13,10 +12,7 @@ export const Route = createLazyFileRoute('/_app/servers/$serverUuid/storage')({
     meta: () => [{ title: t`Storage` }],
 })
 
-/**
- * What storage this server has, how full it is, and what it boots from — in
- * that order, because the last two are both facts about the first.
- */
+/** The server's disks and drives, what it boots from, and how full it is. */
 function ServerStorage() {
     const { serverUuid } = Route.useParams()
 
@@ -26,10 +22,7 @@ function ServerStorage() {
                 <Trans>Storage</Trans>
             </Heading>
             <DevicesCard uuid={serverUuid} />
-            <div className={'grid grid-cols-1 gap-2 @md:grid-cols-2 @md:gap-4'}>
-                <StorageUsageCard uuid={serverUuid} />
-                <AttachedMediaCard uuid={serverUuid} />
-            </div>
+            <StorageUsageCard uuid={serverUuid} />
         </>
     )
 }

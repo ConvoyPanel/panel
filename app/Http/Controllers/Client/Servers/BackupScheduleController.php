@@ -30,7 +30,7 @@ class BackupScheduleController
                 // -1 is "no limit", the same as on the server itself.
                 'limit' => $server->backup_count_limit,
                 'committed' => $schedules->committed(),
-                'canCompress' => $server->node->backupStorage()?->compressesBackups() ?? true,
+                'canCompress' => $server->backupStorage()?->compressesBackups() ?? true,
                 'canManage' => $request->user()->can('manageBackupSchedules', $server),
             ],
         ];

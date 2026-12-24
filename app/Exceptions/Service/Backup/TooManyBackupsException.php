@@ -3,15 +3,16 @@
 namespace App\Exceptions\Service\Backup;
 
 use App\Exceptions\HasErrorCode;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
-class TooManyBackupsException extends BadRequestHttpException implements HasErrorCode
+class TooManyBackupsException extends ConflictHttpException implements HasErrorCode
 {
     public function __construct(int $backupLimit)
     {
-        parent::__construct(
-            __('Cannot create a new backup, this server has reached its limit of :backup_limit backups.', ['backup_limit' => $backupLimit]),
-        );
+        parent::__construct(trans_choice(
+            'Cannot create a new backup, this server has reached its limit of :count backup.|Cannot create a new backup, this server has reached its limit of :count backups.',
+            $backupLimit,
+        ));
     }
 
     public function errorCode(): string

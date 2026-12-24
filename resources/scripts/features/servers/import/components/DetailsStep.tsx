@@ -1,3 +1,4 @@
+import BackupStorageLimit from '@/features/servers/components/admin/BackupStorageLimit.tsx'
 import UserPicker from '@/features/servers/components/admin/Create/pickers/UserPicker.tsx'
 import ServerTagsField from '@/features/servers/components/admin/detail/ServerTagsField.tsx'
 import { formatBytes } from '@/features/servers/storage/api.ts'
@@ -150,13 +151,7 @@ const DetailsStep = ({ preview }: { preview: ImportPreview }) => {
                         offLabel={t`Unlimited`}
                         inputMode={'numeric'}
                     />
-                    <LimitField
-                        name={'backupSize'}
-                        label={t`Backup storage`}
-                        suffix={'GiB'}
-                        offLabel={t`Unlimited`}
-                        inputMode={'decimal'}
-                    />
+                    <BackupStorageLimit name={'backupSize'} />
                 </CardContent>
             </Card>
             <Card>

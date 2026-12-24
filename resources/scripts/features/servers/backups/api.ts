@@ -239,10 +239,19 @@ export const createBackup = async (
 /** Overwrites the server's disks with the backup. The server must be stopped. */
 export const restoreBackup = async (
     serverUuid: string,
-    backupUuid: string
+    backupUuid: string,
+    {
+        confirmGuest = false,
+        shutDown = false,
+    }: {
+        confirmGuest?: boolean
+        /** Shut a running server down first, and start it again afterwards. */
+        shutDown?: boolean
+    } = {}
 ): Promise<void> => {
     await apiFetch(
-        BackupController.restore({ server: serverUuid, backup: backupUuid })
+        BackupController.restore({ server: serverUuid, backup: backupUuid }),
+        { body: { confirm_guest: confirmGuest, shut_down: shutDown } }
     )
 }
 

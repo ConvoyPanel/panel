@@ -208,7 +208,10 @@ export const updateBackupOrder = async (
 
 export const deleteStorage = async (
     nodeId: number,
-    storageId: number
+    storageId: number,
+    { deleteBackups = false }: { deleteBackups?: boolean } = {}
 ): Promise<void> => {
-    await apiFetch(destroyRoute({ node: nodeId, storage: storageId }))
+    await apiFetch(destroyRoute({ node: nodeId, storage: storageId }), {
+        body: deleteBackups ? { delete_backups: true } : undefined,
+    })
 }

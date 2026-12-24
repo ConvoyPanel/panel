@@ -118,6 +118,31 @@ it('tells that another node uses the namespace, from what a backup server says',
     'different users' => ['backup owner check failed (qa4@pbs != qa3@pbs)'],
 ]);
 
+it('says that the storage couldn\'t be reached, and which one, to an administrator', function (array $lines, string $exitStatus) {
+    fakeBackupTask('stopped', $lines, $exitStatus);
+
+    app()->call([(new MonitorBackupJob($this->backup, 'UPID:node:1'))->withFakeQueueInteractions(), 'handle']);
+
+    $server = $this->backup->server;
+    expect($this->backup->fresh())
+        ->error_code->toBe(BackupErrorCode::STORAGE_UNREACHABLE)
+        ->error_message->toStartWith("Couldn't reach {$this->backup->storage->name} from {$server->node->display_name}: ");
+
+    $this->actingAs($server->user)->getJson("/api/client/servers/{$server->uuid}/backups")
+        ->assertJsonPath('items.0.errorCode', 'storage_unreachable')
+        ->assertJsonPath('items.0.errorMessage', null);
+})->with([
+    'a backup server that\'s down' => [
+        ['INFO: starting new backup job: vzdump 100 --storage pbs-test'],
+        "could not activate storage 'pbs-test': pbs-test: error fetching datastores - 500 Can't connect to 10.0.0.9:8007 (Connection timed out)",
+    ],
+    'one that went down before the upload' => [
+        ['ERROR: VM 100 qmp command \'backup\' failed - backup connect failed: error trying to connect: tcp connect error: deadline has elapsed'],
+        'job errors',
+    ],
+    'a network share that\'s down' => [[], "could not activate storage 'share': storage 'share' is not online"],
+]);
+
 it('finds the error line past the first hundred lines of a long log', function () {
     $lines = ["INFO: creating vzdump archive '/mnt/dump/vzdump-qemu-100-2026_12_17-03_00_00.vma.zst'"];
     foreach (range(0, 150) as $i) {
@@ -186,6 +211,35 @@ describe('the archive', function () {
         'a Proxmox Backup Server' => "INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'",
         'a storage plugin' => "INFO: creating Example Vault archive '".PBS_ARCHIVE."'",
     ]);
+
+    it('records what a backup added to a backup server', function () {
+        fakeBackupTask('stopped', [
+            "INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'",
+            'INFO: backup was done incrementally, reused 31.90 GiB (99%)',
+            'INFO: transferred 96.00 MiB in 2 seconds (48.0 MiB/s)',
+        ], archives: [archive(PBS_ARCHIVE)]);
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh())
+            ->size->toBe(32 * 1024 ** 3)
+            ->added_size->toBe((int) ceil(96.005 * 1024 ** 2))
+            ->and($this->backup->server->nonFailedBackupSize())->toBe((int) ceil(96.005 * 1024 ** 2));
+    });
+
+    it('counts the full size when the log does not say what was added, or it is a file', function (string $name) {
+        fakeBackupTask('stopped', [
+            str_contains($name, '/')
+                ? "INFO: creating Proxmox Backup Server archive '{$name}'"
+                : "INFO: creating vzdump archive '/mnt/dump/{$name}'",
+            ...(str_contains($name, '/') ? [] : ['INFO: backup is sparse: 30.00 GiB (93%) total zero data', 'INFO: transferred 32.00 GiB in 40 seconds (819.2 MiB/s)']),
+        ], archives: [archive($name)]);
+
+        monitor($this->backup);
+
+        expect($this->backup->fresh()->added_size)->toBeNull()
+            ->and($this->backup->server->nonFailedBackupSize())->toBe(32 * 1024 ** 3);
+    })->with([PBS_ARCHIVE, FILE_ARCHIVE]);
 
     it('counts a backup that ended with warnings', function () {
         fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], 'WARNINGS: 1', [archive(PBS_ARCHIVE)]);

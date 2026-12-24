@@ -11,6 +11,8 @@ use App\Models\Node;
 use App\Models\Storage;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxBackupClient;
+use App\Services\Servers\GuestIdentityService;
+use App\Support\Backups\BackupContents;
 use App\Support\Backups\BackupLocation;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
@@ -270,10 +272,9 @@ class BackupArchiveService
      */
     public function identify(Node $node, Backup $backup, Collection $archives): ?BackupData
     {
-        $uuid = $backup->server->smbios_uuid;
         $candidates = $this->candidates($backup, $archives);
 
-        if ($uuid === null || $candidates->count() !== 1) {
+        if ($backup->server->smbios_uuid === null || $candidates->count() !== 1) {
             return null;
         }
 
@@ -289,7 +290,9 @@ class BackupArchiveService
             return null;
         }
 
-        return str_contains(strtolower($config), 'uuid='.strtolower($uuid)) ? $candidates->first() : null;
+        $uuid = GuestIdentityService::uuidIn(BackupContents::valuesOf($config));
+
+        return $uuid !== null && $backup->server->hasHadGuest($uuid) ? $candidates->first() : null;
     }
 
     /**

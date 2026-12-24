@@ -47,6 +47,11 @@ class FakeGuest
     /** Whether the node has the guest. A restore makes one. */
     public bool $exists = true;
 
+    public bool $isRunning = false;
+
+    /** Whether the guest does what it's asked to when it is asked to shut down. */
+    public bool $shutsDown = true;
+
     /** Calls to refuse, as `METHOD path-suffix` => message. @var array<string, string> */
     public array $refuse = [];
 
@@ -102,9 +107,19 @@ class FakeGuest
         }
 
         $data = match (true) {
-            str_ends_with($path, '/status/current') => json_decode((string) file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json')), true)['data'],
+            str_ends_with($path, '/status/current') => [
+                ...json_decode((string) file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json')), true)['data'],
+                'status' => $this->isRunning ? 'running' : 'stopped',
+            ],
+            str_ends_with($path, '/status/shutdown') => $this->power(! $this->shutsDown, 'shutdown'),
+            str_ends_with($path, '/status/stop') => $this->power(false, 'stop'),
+            str_ends_with($path, '/status/start') => $this->power(true, 'start'),
             str_ends_with($path, '/vzdump/extractconfig') => $this->archivedConfig(),
-            (bool) preg_match('#/tasks/[^/]+/status$#', $path) => taskStatusFixture(['exitstatus' => str_contains(rawurldecode($path), ':restore:') ? $this->restoreExit : 'OK'])['data'],
+            (bool) preg_match('#/tasks/[^/]+/status$#', $path) => taskStatusFixture(match (true) {
+                str_contains(rawurldecode($path), ':restore:') => ['exitstatus' => $this->restoreExit],
+                str_contains(rawurldecode($path), ':shutdown:') && $this->isRunning => ['status' => 'running', 'exitstatus' => null],
+                default => ['exitstatus' => 'OK'],
+            })['data'],
             (bool) preg_match('#/tasks/[^/]+/log$#', $path) => [],
             (bool) preg_match('#/qemu$#', $path) => $this->restore(),
             (bool) preg_match('#/nodes/[^/]+/storage$#', $path) => [self::storage($this->free)],
@@ -151,6 +166,13 @@ class FakeGuest
         }
 
         return implode("\n", $lines)."\n";
+    }
+
+    private function power(bool $isRunning, string $task): string
+    {
+        $this->isRunning = $isRunning;
+
+        return "UPID:node:{$task}:1";
     }
 
     private function restore(): string

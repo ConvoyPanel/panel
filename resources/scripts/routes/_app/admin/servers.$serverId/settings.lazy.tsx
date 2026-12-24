@@ -11,6 +11,7 @@ import {
     updateServerBuild,
     useServer,
 } from '@/features/servers/admin/api.ts'
+import BackupStorageLimit from '@/features/servers/components/admin/BackupStorageLimit.tsx'
 import ServerGeneralCard from '@/features/servers/components/admin/detail/ServerGeneralCard.tsx'
 import ServerHardwareCard from '@/features/servers/components/admin/detail/ServerHardwareCard.tsx'
 import ServerNetworkFields from '@/features/servers/components/admin/detail/ServerNetworkFields.tsx'
@@ -257,14 +258,7 @@ const ServerBuildSettings = () => {
                                     offLabel={t`Unlimited`}
                                     min={0}
                                 />
-                                <LimitField
-                                    name={'backupSizeLimit'}
-                                    label={t`Backup storage`}
-                                    suffix={'GiB'}
-                                    offLabel={t`Unlimited`}
-                                    min={0}
-                                    step={'any'}
-                                />
+                                <BackupStorageLimit name={'backupSizeLimit'} />
                             </CardContent>
                         </Card>
 

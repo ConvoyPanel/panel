@@ -1,14 +1,11 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import {
     backupQueries,
     deleteBackup,
     restoreBackup,
     setBackupLock,
 } from '@/features/servers/backups/api.ts'
-import {
-    sendPowerCommand,
-    serverQueries,
-    useServer,
-} from '@/features/servers/detail/api.ts'
+import { serverQueries, useServer } from '@/features/servers/detail/api.ts'
 import type { Backup } from '@/features/servers/types.ts'
 import { isolate } from '@/utils/bidi.ts'
 import {
@@ -30,31 +27,8 @@ import { toast } from '@/components/ui/Toast'
 const isFinished = (backup: Backup) =>
     backup.errorCode === null && backup.completedAt !== null
 
-const isRestorable = (backup: Backup) => isFinished(backup) && !backup.isMissing
-
-/** How long a shutdown gets before the restore is given up. */
-const SHUTDOWN_LIMIT_MS = 5 * 60_000
-
-/** Shuts the server down and waits until it is off. False when it stays up. */
-const shutDown = async (serverUuid: string): Promise<boolean> => {
-    await sendPowerCommand(serverUuid, 'shutdown')
-
-    const deadline = Date.now() + SHUTDOWN_LIMIT_MS
-    while (Date.now() < deadline) {
-        const state = await queryClient
-            .fetchQuery({ ...serverQueries.state(serverUuid), staleTime: 0 })
-            .catch(() => undefined)
-
-        if (state && !state.pendingPowerAction) {
-            if (state.powerState === 'stopped') return true
-            if (state.lastPowerAction?.ok === false) return false
-        }
-
-        await new Promise(resolve => setTimeout(resolve, 2_000))
-    }
-
-    return false
-}
+const isRestorable = (backup: Backup) =>
+    isFinished(backup) && !backup.isMissing && backup.leftOnNode === null
 
 /**
  * Restore and Delete for a row of the Backups tab, each behind its own
@@ -74,6 +48,7 @@ const useBackupActions = () => {
         serverUuid: string
     }
     const { data: server } = useServer()
+    const canConfirmGuest = useAdminPermission('servers.manage')
 
     const refresh = () =>
         queryClient.invalidateQueries({
@@ -128,8 +103,27 @@ const useBackupActions = () => {
         const backupName = isolate(backup.name)
         const createdAt = format(backup.createdAt, 'PPp')
 
+        // Why the API doesn't recognize the VM in it as the server's, which an
+        // administrator can settle.
+        const doubt: { reason?: string } = {}
+
+        const shutDown = !isGone && !stopped
+
         const restore = {
-            action: () => restoreBackup(serverUuid, backup.uuid),
+            action: async () => {
+                try {
+                    await restoreBackup(serverUuid, backup.uuid, { shutDown })
+                } catch (e) {
+                    if (
+                        !canConfirmGuest ||
+                        getApiErrorCode(e) !== 'backup_not_recognized'
+                    ) {
+                        throw e
+                    }
+
+                    doubt.reason = getApiErrorReason(e)
+                }
+            },
             actionError: t`Couldn't restore the backup`,
         }
 
@@ -145,14 +139,21 @@ const useBackupActions = () => {
                 : stopped || canShutDown
                   ? {
                         title: t`Restore ${serverName} from ${backupName}?`,
-                        description: t`Everything on the server's disks is replaced with this backup from ${createdAt}. Anything saved since then is lost, and the server's password and SSH keys go back to what they were then. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`,
-                        confirmText: stopped
-                            ? t`Restore`
-                            : t`Shut down and restore`,
+                        description: (
+                            <>
+                                {t`Everything on the server's disks is replaced with this backup from ${createdAt}. Anything saved since then is lost, and the server's password and SSH keys go back to what they were then. Disks added after this backup are kept and not changed. The current plan, network and firewall rules stay as they are.`}
+                                {shutDown && (
+                                    <span className={'mt-3 block'}>
+                                        {t`${serverName} shuts down for the restore and starts again afterwards.`}
+                                    </span>
+                                )}
+                            </>
+                        ),
+                        confirmText: shutDown
+                            ? t`Shut down and restore`
+                            : t`Restore`,
                         confirmButton: { variant: 'destructive' },
-                        // Shutting down first can take minutes, so that
-                        // happens after the dialog.
-                        ...(stopped && restore),
+                        ...restore,
                     }
                   : {
                         title: t`Shut down ${serverName} first`,
@@ -169,40 +170,25 @@ const useBackupActions = () => {
 
         if (!confirmed) return
 
-        if (!isGone && !stopped) {
-            const id = `restore:${serverUuid}`
-            toast.add({
-                id,
-                title: t`Shutting down ${serverName} to restore it…`,
-                type: 'loading',
-            })
-            const isOff = await shutDown(serverUuid).catch(() => false)
-            toast.close(id)
-
-            if (!isOff) {
-                toast.add({
-                    title: t`${serverName} didn't shut down`,
-                    description: t`Nothing was restored. Shut it down or stop it, then restore again.`,
-                    type: 'error',
-                })
-
-                return
-            }
-
-            try {
-                await restore.action()
-            } catch (e) {
-                toast.add({
-                    title: restore.actionError,
-                    description: getApiErrorReason(e),
-                    type: 'error',
-                })
-
-                return
-            }
+        if (
+            doubt.reason &&
+            !(await confirm({
+                title: t`Was this ${serverName}'s VM?`,
+                description: doubt.reason,
+                confirmText: t`Restore`,
+                confirmButton: { variant: 'destructive' },
+                placement: 'center',
+                action: () =>
+                    restoreBackup(serverUuid, backup.uuid, {
+                        confirmGuest: true,
+                        shutDown,
+                    }),
+                actionError: restore.actionError,
+            }))
+        ) {
+            return
         }
 
-        toast.add({ title: t`Restoring from ${backupName}`, type: 'success' })
         // The server is now restoring, which the layout shows in place of its
         // tabs.
         await queryClient.invalidateQueries({
@@ -229,7 +215,9 @@ const useBackupActions = () => {
                       title: t`Delete ${name}?`,
                       description: backup.isMissing
                           ? t`Its file was already deleted outside Convoy. This takes it off the list.`
-                          : t`Deleting this backup removes its file from the backup storage. This can't be undone.`,
+                          : backup.addedSize === null
+                            ? t`Deleting this backup removes its file from the backup storage. This can't be undone.`
+                            : t`This can't be undone. Data that newer backups still use stays, so it can free less than its size.`,
                       confirmText: t`Delete`,
                       confirmButton: { variant: 'destructive' },
                       action: () => deleteBackup(serverUuid, backup.uuid),
@@ -247,9 +235,13 @@ const useBackupActions = () => {
         <>
             {canRestore && (
                 <DropdownMenuItem
-                    // A failed or missing backup has nothing to restore, and
-                    // one still being written isn't whole yet.
-                    disabled={!isRestorable(backup)}
+                    // A failed or missing backup has nothing to restore, one
+                    // still being written isn't whole yet, and one that stayed
+                    // on another node can't be read from here.
+                    disabled={
+                        !isRestorable(backup) ||
+                        (backup.isUnrecognized && !canConfirmGuest)
+                    }
                     onClick={() => confirmRestore(backup)}
                 >
                     <Trans>Restore</Trans>

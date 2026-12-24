@@ -36,6 +36,19 @@ const toRow = (raw: RawScheduleRow): ScheduleRow => ({
     lastRunAt: raw.lastRunAt ? new Date(raw.lastRunAt) : null,
 })
 
+const untilNextRun = (rows: ScheduleRow[] = []): number | false => {
+    const next = rows.flatMap(row =>
+        row.isEnabled && row.nextRunAt ? [row.nextRunAt.getTime()] : []
+    )
+    if (next.length === 0) return false
+
+    // Schedules start within the minute. One that is late is asked about every
+    // half minute, and none is waited for longer than an hour at once.
+    const wait = Math.min(...next) - Date.now() + 15_000
+
+    return Math.min(Math.max(wait, 30_000), 3_600_000)
+}
+
 export const scheduleQueries = {
     all: (serverUuid: string) =>
         ['server', serverKey(serverUuid), 'backup-schedules'] as const,
@@ -51,6 +64,8 @@ export const scheduleQueries = {
 
                 return { rows: res.data.map(toRow), ...res.meta }
             },
+            // Again once the next of them has started, which moves its next run.
+            refetchInterval: query => untilNextRun(query.state.data?.rows),
         }),
 }
 

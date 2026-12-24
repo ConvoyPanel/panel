@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Server;
 
+use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\ISOAlreadyMountedException;
 use App\Exceptions\Service\Server\Allocation\NoAvailableDiskInterfaceException;
@@ -88,15 +89,26 @@ class MountCopiedISOJob implements ShouldQueue
         }
 
         if ($reason !== null) {
+            $reason = $tasks->wrongDownload(
+                $this->server->node,
+                $this->upid,
+                $this->iso->isHosted() ? $this->iso->size : null,
+            ) ?? $reason;
             $pending->fail($this->server, $this->iso, $reason);
 
             return;
         }
 
         try {
-            $media->insert($this->server, $this->iso);
+            $pending->find($this->server, $this->iso)['restarts'] ?? false
+                ? $media->restartFrom($this->server, $this->iso)
+                : $media->insert($this->server, $this->iso);
         } catch (ISOAlreadyMountedException) {
             // By somebody else, meanwhile.
+        } catch (PowerActionInProgressException) {
+            $this->release(self::POLL_SECONDS);
+
+            return;
         }
 
         $pending->forget($this->server, $this->iso);

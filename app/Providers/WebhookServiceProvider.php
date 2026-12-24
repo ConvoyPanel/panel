@@ -62,6 +62,7 @@ class WebhookServiceProvider extends ServiceProvider
                 'uuid' => $backup->uuid,
                 'name' => $backup->name,
                 'size' => $backup->size,
+                'addedSize' => $backup->added_size,
                 'errorCode' => $backup->error_code?->value,
                 'errorMessage' => $backup->error_message,
             ]];
@@ -110,8 +111,7 @@ class WebhookServiceProvider extends ServiceProvider
             ...$details,
             ...match ($deployment->type) {
                 DeploymentType::MIGRATE => ['node' => WebhookDispatcher::node($server->node)],
-                // The update that ends a restore also clears the context.
-                DeploymentType::RESTORE => ['backup' => $deployment->getOriginal('context')['backup'] ?? null],
+                DeploymentType::RESTORE => ['backup' => self::restoredBackup($deployment)],
                 default => [],
             },
         ]);
@@ -119,6 +119,19 @@ class WebhookServiceProvider extends ServiceProvider
         if ($former !== null) {
             $this->webhooks()->dispatch($former, ['server' => WebhookDispatcher::server($server), ...$details]);
         }
+    }
+
+    /**
+     * Which backup was restored, without the panel's own ID of it.
+     *
+     * @return ?array{uuid: ?string, name: ?string}
+     */
+    private static function restoredBackup(Deployment $deployment): ?array
+    {
+        // The update that ends a restore can clear the context too.
+        $backup = $deployment->getOriginal('context')['backup'] ?? null;
+
+        return $backup === null ? null : ['uuid' => $backup['uuid'] ?? null, 'name' => $backup['name'] ?? null];
     }
 
     private function webhooks(): WebhookDispatcher

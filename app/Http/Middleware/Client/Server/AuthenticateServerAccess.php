@@ -38,6 +38,9 @@ class AuthenticateServerAccess
         'client.servers.show.backups.restore',
     ];
 
+    /** A server that shuts down for a restore can be forced off. Starting it is refused. */
+    public const EXCEPT_RESTORING = ['client.servers.show.power'];
+
     /**
      * Handle an incoming request.
      */
@@ -68,11 +71,17 @@ class AuthenticateServerAccess
         // check silently opens the API up to one of the two conditions.
         if (($server->isSuspended() || ! $server->isReady())
             && ! $request->routeIs(self::EXCEPT)
-            && ! ($this->canRestore($server) && $request->routeIs(self::EXCEPT_INSTALL_FAILED))) {
+            && ! ($this->canRestore($server) && $request->routeIs(self::EXCEPT_INSTALL_FAILED))
+            && ! ($this->isRestoring($server) && $request->routeIs(self::EXCEPT_RESTORING))) {
             throw new ServerUnavailableException($server);
         }
 
         return $next($request);
+    }
+
+    private function isRestoring(Server $server): bool
+    {
+        return $server->lifecycle === ServerLifecycle::RESTORING_BACKUP && ! $server->isSuspended();
     }
 
     private function canRestore(Server $server): bool

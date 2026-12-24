@@ -1,5 +1,6 @@
 import { useNodeTags, useTaggedNodeCount } from '@/features/nodes/api.ts'
 import { useNetworkInterfaces } from '@/features/nodes/network-interfaces/api.ts'
+import BackupStorageLimit from '@/features/servers/components/admin/BackupStorageLimit.tsx'
 import ImagePicker from '@/features/servers/components/admin/Create/pickers/ImagePicker.tsx'
 import NetworkInterfacePicker from '@/features/servers/components/admin/Create/pickers/NetworkInterfacePicker.tsx'
 import NodePicker from '@/features/servers/components/admin/Create/pickers/NodePicker.tsx'
@@ -320,13 +321,7 @@ const Limits = () => {
                     offLabel={t`Unlimited`}
                     inputMode={'numeric'}
                 />
-                <LimitField
-                    name={'backupSize'}
-                    label={t`Backup storage`}
-                    suffix={'GiB'}
-                    offLabel={t`Unlimited`}
-                    inputMode={'decimal'}
-                />
+                <BackupStorageLimit name={'backupSize'} />
             </CardContent>
         </Card>
     )

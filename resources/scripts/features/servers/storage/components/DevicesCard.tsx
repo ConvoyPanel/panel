@@ -1,6 +1,10 @@
 import { useServer } from '@/features/servers/detail/api.ts'
+import { useMountedMedia } from '@/features/servers/media/api.ts'
+import useMediaActions from '@/features/servers/media/use-media-actions.tsx'
 import {
     type ServerStorage,
+    type StorageDevice,
+    deviceKind,
     hasBootableDevice,
     orderDevices,
     storageQueries,
@@ -12,7 +16,6 @@ import DeviceRow, {
     deviceRowId,
 } from '@/features/servers/storage/components/DeviceRow.tsx'
 import useDragAccessibility from '@/hooks/use-drag-accessibility.ts'
-import { cn } from '@/utils'
 import { getApiErrorMessage } from '@/utils/http.ts'
 import {
     type CollisionDetection,
@@ -34,12 +37,14 @@ import {
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconDatabase } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { Alert, AlertDescription } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import {
     Card,
+    CardAction,
     CardContent,
     CardFooter,
     CardHeader,
@@ -56,7 +61,6 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-    foldedRows,
 } from '@/components/ui/Table'
 import { toast } from '@/components/ui/Toast'
 
@@ -102,6 +106,8 @@ const DevicesCard = ({ uuid }: Props) => {
     // Reinstalling opens this page too, without the right to change the order.
     const { data: server } = useServer(uuid)
     const canEdit = server?.permissions.includes('settings.boot-order') ?? false
+    const { eject, ejecting, canEject } = useMediaActions(uuid)
+    const { data: media } = useMountedMedia(uuid, { enabled: canEject })
 
     const [draft, setDraft] = useState<Draft | null>(null)
     const [dragging, setDragging] = useState<{
@@ -205,6 +211,39 @@ const DevicesCard = ({ uuid }: Props) => {
 
     const rows = orderDevices(devices, order)
 
+    const hasMedium = (device: StorageDevice) =>
+        deviceKind(device) === 'cdrom' && device.mediaName !== null
+
+    const noteFor = (device: StorageDevice, rank: number | null) => {
+        if (!hasMedium(device)) return undefined
+
+        const waits = media?.some(
+            ({ drive, state }) =>
+                drive === device.interface && state === 'at_restart'
+        )
+        if (waits) return t`Mounted at the next restart`
+
+        return rank === 1 ? t`Starts first until you eject it` : undefined
+    }
+
+    // A mounted ISO is a device here, so this is where it comes out.
+    const ejectButton = (device: StorageDevice) =>
+        canEject &&
+        hasMedium(device) && (
+            <Button
+                variant={'outline'}
+                size={'sm'}
+                loading={
+                    !!ejecting &&
+                    'drive' in ejecting &&
+                    ejecting.drive === device.interface
+                }
+                onClick={() => eject({ drive: device.interface })}
+            >
+                <Trans>Eject</Trans>
+            </Button>
+        )
+
     const activeDevice = dragging.active
         ? devices.find(device => device.interface === dragging.active)
         : undefined
@@ -228,15 +267,29 @@ const DevicesCard = ({ uuid }: Props) => {
                 <CardTitle>
                     <Trans>Devices</Trans>
                 </CardTitle>
+                {canEject && (
+                    <CardAction>
+                        <Button variant={'outline'} size={'sm'} asChild>
+                            <Link
+                                to={'/servers/$serverUuid/iso-library'}
+                                params={{ serverUuid: uuid }}
+                            >
+                                <Trans>Browse ISO library</Trans>
+                            </Link>
+                        </Button>
+                    </CardAction>
+                )}
             </CardHeader>
 
-            <CardContent className={'flex-1 px-0'}>
+            <CardContent variant={'flush'} className={'overflow-hidden'}>
                 {isError && !data ? (
-                    <div className={'px-4'}>
+                    <div className={'p-4'}>
                         <CollectionErrorState error={error} onRetry={refetch} />
                     </div>
                 ) : isLoading ? (
-                    <Skeleton className={'mx-4 h-40'} />
+                    <div className={'p-4'}>
+                        <Skeleton className={'h-40'} />
+                    </div>
                 ) : rows.length === 0 ? (
                     <SimpleEmptyState
                         icon={IconDatabase}
@@ -249,7 +302,7 @@ const DevicesCard = ({ uuid }: Props) => {
                         {order.length === 0 && (
                             <Alert
                                 variant={'destructive'}
-                                className={'mx-4 w-auto'}
+                                className={'mx-4 mt-4 w-auto'}
                             >
                                 <IconAlertTriangle className={'size-4'} />
                                 <AlertDescription>
@@ -265,7 +318,7 @@ const DevicesCard = ({ uuid }: Props) => {
                         {isBootless && (
                             <Alert
                                 variant={'destructive'}
-                                className={'mx-4 w-auto'}
+                                className={'mx-4 mt-4 w-auto'}
                             >
                                 <IconAlertTriangle className={'size-4'} />
                                 <AlertDescription>
@@ -280,7 +333,7 @@ const DevicesCard = ({ uuid }: Props) => {
                         )}
 
                         {hasConflict && (
-                            <Alert className={'mx-4 w-auto'}>
+                            <Alert className={'mx-4 mt-4 w-auto'}>
                                 <IconAlertTriangle className={'size-4'} />
                                 <AlertDescription>
                                     <Trans>
@@ -334,7 +387,7 @@ const DevicesCard = ({ uuid }: Props) => {
                             }
                             onDragEnd={onDragEnd}
                         >
-                            <Table className={foldedRows}>
+                            <Table>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead className={'w-9 pl-4'}>
@@ -342,27 +395,33 @@ const DevicesCard = ({ uuid }: Props) => {
                                                 <Trans>Reorder</Trans>
                                             </span>
                                         </TableHead>
-                                        <TableHead className={'w-8'}>
+                                        <TableHead
+                                            className={'w-8 max-sm:hidden'}
+                                        >
                                             #
                                         </TableHead>
                                         <TableHead className={'w-12'}>
                                             <Trans>Boot</Trans>
                                         </TableHead>
-                                        <TableHead className={'w-44'}>
+                                        <TableHead className={'w-60'}>
                                             <Trans>Device</Trans>
                                         </TableHead>
-                                        <TableHead>
+                                        <TableHead className={'max-sm:hidden'}>
                                             <Trans>Backing</Trans>
                                         </TableHead>
                                         <TableHead
-                                            className={'w-24 text-right'}
+                                            className={
+                                                'w-24 text-right max-sm:hidden'
+                                            }
                                         >
                                             <Trans>Size</Trans>
                                         </TableHead>
-                                        <TableHead className={'w-56'}>
+                                        <TableHead
+                                            className={'w-56 max-sm:hidden'}
+                                        >
                                             <Trans>Options</Trans>
                                         </TableHead>
-                                        <TableHead className={'w-12'}>
+                                        <TableHead className={'w-20'}>
                                             <span className={'sr-only'}>
                                                 <Trans>Actions</Trans>
                                             </span>
@@ -394,6 +453,11 @@ const DevicesCard = ({ uuid }: Props) => {
                                                     device.interface
                                                 )
 
+                                            const rank =
+                                                position === -1
+                                                    ? null
+                                                    : position + 1
+
                                             const at = order.indexOf(
                                                 device.interface
                                             )
@@ -404,10 +468,11 @@ const DevicesCard = ({ uuid }: Props) => {
                                                 <DeviceRow
                                                     key={device.interface}
                                                     device={device}
-                                                    rank={
-                                                        position === -1
-                                                            ? null
-                                                            : position + 1
+                                                    rank={rank}
+                                                    note={noteFor(device, rank)}
+                                                    action={
+                                                        ejectButton(device) ||
+                                                        undefined
                                                     }
                                                     isMutating={
                                                         isPending || !canEdit
@@ -445,10 +510,9 @@ const DevicesCard = ({ uuid }: Props) => {
                             <DragOverlay>
                                 {activeDevice && (
                                     <table
-                                        className={cn(
-                                            'bg-card ring-foreground/10 [table-layout:fixed] cursor-grabbing overflow-hidden rounded-lg text-sm shadow-lg ring-1',
-                                            foldedRows
-                                        )}
+                                        className={
+                                            'bg-card ring-foreground/10 [table-layout:fixed] cursor-grabbing overflow-hidden rounded-lg text-sm shadow-lg ring-1'
+                                        }
                                     >
                                         <colgroup>
                                             {dragging.columns.map(
@@ -463,6 +527,16 @@ const DevicesCard = ({ uuid }: Props) => {
                                         <tbody>
                                             <DeviceRowOverlay
                                                 device={activeDevice}
+                                                note={noteFor(
+                                                    activeDevice,
+                                                    previewOrder.indexOf(
+                                                        activeDevice.interface
+                                                    ) + 1
+                                                )}
+                                                action={
+                                                    ejectButton(activeDevice) ||
+                                                    undefined
+                                                }
                                                 rank={
                                                     previewOrder.indexOf(
                                                         activeDevice.interface

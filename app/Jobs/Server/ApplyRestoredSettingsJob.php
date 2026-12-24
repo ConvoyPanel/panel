@@ -3,6 +3,7 @@
 namespace App\Jobs\Server;
 
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\PowerCommand;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
@@ -19,6 +20,8 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\Attributes\WithoutRelations;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -69,23 +72,37 @@ class ApplyRestoredSettingsJob implements ShouldQueue
             return;
         }
 
-        $this->step()->run(
-            fn () => $guest->finish($server, RestorePlan::fromArray($this->deployment->context['restore'])),
-        );
+        // Without the plan this ran before, and was lost before it got to the start.
+        if (isset($this->deployment->context['restore'])) {
+            $this->step()->run(
+                fn () => $guest->finish($server, RestorePlan::fromArray($this->deployment->context['restore'])),
+            );
 
-        DB::transaction(function () use ($server) {
-            $server->update(['lifecycle' => ServerLifecycle::READY]);
-            $this->deployment->update([
-                'status' => DeploymentStatus::COMPLETED,
-                'completed_at' => now(),
+            DB::transaction(function () use ($server) {
                 // The firewall rules in it are on the guest again.
-                'context' => null,
-            ]);
+                $this->deployment->update(['context' => Arr::only($this->deployment->context, ['backup'])]);
 
-            if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE) {
-                $server->clearFlag();
-            }
-        });
+                if ($server->flag_reason === ServerFlagReason::RESTORE_INCOMPLETE) {
+                    $server->clearFlag();
+                }
+            });
+        }
+
+        $start = $this->deployment->steps()->where('name', 'start-vm')->first();
+
+        if ($start === null) {
+            $this->deployment->complete();
+
+            return;
+        }
+
+        // It was running before the restore. One that doesn't start is restored all the same.
+        $deployment = $this->deployment;
+
+        Bus::chain([
+            new SendPowerCommandJob($start, PowerCommand::START),
+            new CompleteDeploymentJob($deployment),
+        ])->catch(fn () => $deployment->complete())->dispatch();
     }
 
     public function failed(?Throwable $exception): void

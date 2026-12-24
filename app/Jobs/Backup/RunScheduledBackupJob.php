@@ -134,7 +134,7 @@ class RunScheduledBackupJob implements ShouldQueue
 
     private function giveUp(ScheduledBackupSource $source): void
     {
-        $storage = $this->server->node->backupStorage();
+        $storage = $this->server->backupStorage();
         if ($storage === null) {
             return;
         }
