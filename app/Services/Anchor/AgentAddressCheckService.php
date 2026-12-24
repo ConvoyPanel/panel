@@ -23,7 +23,7 @@ use Illuminate\Support\Str;
 class AgentAddressCheckService
 {
     /**
-     * Per try. Two addresses with two trust stores each stay far inside the
+     * Per try. Three addresses with two trust stores each stay far inside the
      * 90 seconds `anchor enroll` waits for the reply.
      */
     public const TIMEOUT_SECONDS = 3;

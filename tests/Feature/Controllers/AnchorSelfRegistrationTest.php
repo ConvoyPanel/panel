@@ -234,6 +234,20 @@ it('keeps the hostname when it answers with a public certificate', function () {
         ->and($node->status)->toBe(NodeStatus::UNKNOWN);
 });
 
+it('tries the name with a domain before the hostname', function () {
+    agentAnswers(fn (string $host) => $host === 'pve-07.fra.example.com' ? 'ok' : 'dns');
+
+    $this->postJson('/api/anchor/enroll', [
+        'token' => issueKey(),
+        'mode' => 'agent',
+        'report' => hostReport(['hostname' => 'pve-07', 'fqdn' => 'pve-07.fra.example.com']),
+    ])->assertOk()->assertJsonPath('reachability.address', 'pve-07.fra.example.com');
+
+    expect($GLOBALS['agentTries'])->toBe([['pve-07.fra.example.com', false]])
+        ->and(Node::sole()->fqdn)->toBe('pve-07.fra.example.com')
+        ->and(Node::sole()->display_name)->toBe('pve-07');
+});
+
 it('verifies TLS with the cluster CA when the system trust store rejects the host', function () {
     agentAnswers(fn (string $host, bool|string $verify) => $verify === true ? 'tls' : 'ok');
 

@@ -21,7 +21,7 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  *
  * Which address reaches the node is settled before the panel replies:
  * `anchor enroll` answers on port 2115 while it waits, and
- * {@see AgentAddressCheckService} tries the reported hostname and then the
+ * {@see AgentAddressCheckService} tries the reported names and then the
  * address the request came from. A node no address reached is kept at the
  * latter and marked unreachable with what each address said, and the status
  * poll goes on trying it.
@@ -223,9 +223,10 @@ class AnchorSelfRegistrationService
     }
 
     /**
-     * The addresses that might reach the agent, best first: the hostname the
-     * machine reported, then the address its request came from, which is last
-     * whenever the machine reported one.
+     * The addresses that might reach the agent, best first: the names the
+     * machine reported, the one with a domain before its hostname, then the
+     * address its request came from, which is last whenever the machine
+     * reported a name.
      *
      * @param  array<string, mixed>  $report
      * @return non-empty-list<string>
@@ -233,6 +234,7 @@ class AnchorSelfRegistrationService
     private function addresses(array $report): array
     {
         $addresses = array_values(array_unique(array_filter([
+            Arr::get($report, 'fqdn'),
             Arr::get($report, 'hostname'),
             Arr::get($report, 'observed_source_ip'),
         ], fn ($value) => is_string($value) && $value !== '')));
