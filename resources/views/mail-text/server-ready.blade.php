@@ -5,7 +5,7 @@
 
 {!! __('Open in Convoy') !!}: {!! $link !!}
 
-{!! __("Don't have the password? Set a new one on the server's Security page.") !!}
+{!! __('Don\'t have the password? Set a new one on the server\'s Security page.') !!}
 
 @if ($ipv4)
 {!! __('IPv4 address') !!}: {!! $ipv4 !!}
