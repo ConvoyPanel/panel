@@ -12,5 +12,7 @@ class NodeGuestsData extends Data
      */
     public function __construct(
         public array $missing,
+        /** VMs on the node that no server is for. */
+        public int $unmanagedCount,
     ) {}
 }

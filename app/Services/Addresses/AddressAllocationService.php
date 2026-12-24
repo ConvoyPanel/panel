@@ -9,11 +9,15 @@ use App\Exceptions\Service\Address\InsufficientAddressesException;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\NetworkInterface;
+use App\Services\Nodes\UnmanagedGuestService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class AddressAllocationService
 {
+    public function __construct(private UnmanagedGuestService $unmanagedGuests) {}
+
     /**
      * A block's lowest unit with no row, as `cand`. The unit after another starts one past its last
      * address, rather than a stride away: the 2^64 between two /64s is past what Postgres can add. See {@see mintFromSparseBlock()} for how it's
@@ -107,10 +111,12 @@ class AddressAllocationService
 
         // 1. Reclaim existing available rows across every block of this version. Reserved rows
         //    (network/broadcast/gateway or held-out IPs) are excluded — that's the auto-exclusion.
+        //    So is an address a VM outside the panel uses, which looks free in the table.
         $result = Address::query()
             ->with('addressBlock')
             ->whereIn('address_block_id', $blocks->pluck('id')->all())
             ->where('state', AddressState::Available)
+            ->where(fn (Builder $query) => $blocks->each(fn (AddressBlock $block) => $this->withoutUnmanagedUnits($query, $block)))
             // ip is an inet column, so this orders numerically and is served without a sort by the
             // partial index addresses_available_by_block_ip_idx.
             ->orderBy('ip')
@@ -199,12 +205,28 @@ class AddressAllocationService
         return Address::with('addressBlock')->findMany($mintedIds);
     }
 
+    /** @param  Builder<Address>  $query */
+    private function withoutUnmanagedUnits(Builder $query, AddressBlock $block): void
+    {
+        $units = $this->unmanagedGuests->unitsUsedIn($block);
+
+        if ($units !== []) {
+            $query->whereNot(fn (Builder $taken) => $taken
+                ->where('address_block_id', $block->id)
+                ->whereRaw('host(network(set_masklen(ip, ?)))::inet = ANY (?::inet[])', [
+                    $block->prefix_length_to,
+                    '{'.implode(',', $units).'}',
+                ]));
+        }
+    }
+
     /** @return list<int|string|null> */
     private function freeUnitBindings(AddressBlock $block): array
     {
         $prefix = $block->prefix_length_to;
         $lastUnit = $block->unitContaining($block->lastAllocatableAddress());
-        $reserved = '{'.implode(',', $block->systemReservedAddresses()).'}';
+        // Both kinds are skipped, and so is the row an address in use outside the panel would get.
+        $reserved = '{'.implode(',', [...$block->systemReservedAddresses(), ...$this->unmanagedGuests->unitsUsedIn($block)]).'}';
 
         return [
             $block->firstAllocatableAddress(),
@@ -227,12 +249,21 @@ class AddressAllocationService
                 SELECT host(ip) FROM (
                     SELECT ip FROM cand
                     UNION ALL
-                    (SELECT ip FROM addresses WHERE address_block_id = ? AND state = ? ORDER BY ip LIMIT 1)
+                    (
+                        SELECT ip FROM addresses
+                        WHERE address_block_id = ? AND state = ?
+                          AND NOT (host(network(set_masklen(ip, ?)))::inet = ANY (?::inet[]))
+                        ORDER BY ip LIMIT 1
+                    )
                 ) free
                 ORDER BY ip
                 LIMIT 1
                 SQL,
-            [...$this->freeUnitBindings($block), $block->id, AddressState::Available->value],
+            [
+                ...$this->freeUnitBindings($block),
+                $block->id, AddressState::Available->value, $block->prefix_length_to,
+                '{'.implode(',', $this->unmanagedGuests->unitsUsedIn($block)).'}',
+            ],
         );
     }
 

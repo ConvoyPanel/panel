@@ -55,6 +55,9 @@ return [
     'App\\Jobs\\Node\\RefreshNodeVersionJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],
+    'App\\Jobs\\Node\\ScanUnmanagedGuestsJob' => [
+        ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
+    ],
     'App\\Jobs\\Node\\SyncPortForwardsJob' => [
         ['name' => 'nodeId', 'type' => 'int', 'optional' => false, 'promoted' => true, 'variadic' => false],
     ],

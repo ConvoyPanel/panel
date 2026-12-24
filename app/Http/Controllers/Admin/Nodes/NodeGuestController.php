@@ -7,6 +7,7 @@ use App\Data\Node\NodeGuestsData;
 use App\Enums\Server\ServerFlagReason;
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\UnmanagedGuest;
 
 class NodeGuestController
 {
@@ -21,6 +22,7 @@ class NodeGuestController
                 ->map(fn (Server $server) => new MissingGuestData($server->id, $server->name, $server->vmid))
                 ->values()
                 ->all(),
+            unmanagedCount: UnmanagedGuest::query()->where('node_id', $node->id)->count(),
         );
     }
 }

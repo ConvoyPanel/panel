@@ -59,6 +59,7 @@ class NodeStatusPollService
         private SuspensionEnforcer $suspensions,
         private BridgeSyncService $bridges,
         private NodeReachability $reachability,
+        private UnmanagedGuestService $unmanagedGuests,
     ) {}
 
     public function handle(Node $node): NodeStatus
@@ -104,6 +105,9 @@ class NodeStatusPollService
         $this->serverPlacement->reconcile($cluster, $resources->servers);
         $this->serverPlacement->settleMigrationSources($node, $resources->servers);
         $this->serverPlacement->settleMissingGuests($node, $cluster, $resources->servers);
+
+        // After the placement too: a server that followed its VM here is no longer without one.
+        $this->unmanagedGuests->record($node, $cluster, $resources->servers);
 
         // After the placement is settled, so it stops the suspended server's own guest.
         $this->suspensions->handle($node, $resources->servers);

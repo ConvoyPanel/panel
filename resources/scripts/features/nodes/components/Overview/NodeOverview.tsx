@@ -11,13 +11,15 @@ import ConnectivityCard from '@/features/nodes/components/Overview/ConnectivityC
 import FirewallNotice from '@/features/nodes/components/Overview/FirewallNotice.tsx'
 import MissingGuestsNotice from '@/features/nodes/components/Overview/MissingGuestsNotice.tsx'
 import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
+import { nodeGuestsQuery } from '@/features/nodes/guests.ts'
 import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
 import { cn } from '@/utils'
 import { getApiErrorCode } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useNavigate } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
 import byteSize from 'byte-size'
 import { ReactNode, useState } from 'react'
 
@@ -340,6 +342,27 @@ const SystemRows = ({
     )
 }
 
+/** Left out when every VM on the node is in Convoy, which is the usual case. */
+const UnmanagedGuestsRow = ({ nodeId }: { nodeId: number }) => {
+    const { data } = useQuery(nodeGuestsQuery(nodeId))
+
+    if (!data?.unmanagedCount) {
+        return null
+    }
+
+    return (
+        <SystemRow label={t`VMs not in Convoy`}>
+            {data.unmanagedCount}{' '}
+            <Link
+                to={'/admin/servers/import'}
+                className={'ml-1 underline underline-offset-2'}
+            >
+                <Trans>Import</Trans>
+            </Link>
+        </SystemRow>
+    )
+}
+
 /**
  * The cluster identity flag, inside the card it is about: System holds the
  * node's cluster. While it stands, storage adoption and placement checks for
@@ -612,6 +635,7 @@ const NodeOverview = ({ nodeId }: NodeOverviewProps) => {
                                         node={node}
                                         status={liveStatus}
                                     />
+                                    <UnmanagedGuestsRow nodeId={node.id} />
                                 </dl>
                             </CardContent>
                         ) : (

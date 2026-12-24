@@ -15,7 +15,11 @@ export const nodeGuestsQuery = (nodeId: number) =>
         queryKey: [...nodeQueries.details(), nodeId, 'guests'] as const,
         queryFn: async (): Promise<NodeGuests> => {
             const { data } = await apiFetch<
-                DataResponse<{ missing: { data: NodeGuests['missing'] } }>
+                DataResponse<
+                    Omit<NodeGuests, 'missing'> & {
+                        missing: { data: NodeGuests['missing'] }
+                    }
+                >
             >(guestsRoute(nodeId))
 
             return { ...data, missing: data.missing.data }

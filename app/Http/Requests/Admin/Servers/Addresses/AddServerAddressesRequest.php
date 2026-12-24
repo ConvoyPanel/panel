@@ -7,11 +7,12 @@ use App\Http\Requests\BaseApiRequest;
 use App\Models\Address;
 use App\Models\Server;
 use App\Services\Addresses\AddressReachabilityService;
+use App\Services\Nodes\UnmanagedGuestService;
 use Closure;
 
 class AddServerAddressesRequest extends BaseApiRequest
 {
-    public function rules(AddressReachabilityService $reachability): array
+    public function rules(AddressReachabilityService $reachability, UnmanagedGuestService $unmanagedGuests): array
     {
         $server = $this->parameter('server', Server::class);
 
@@ -20,7 +21,7 @@ class AddServerAddressesRequest extends BaseApiRequest
             'address_ids.*' => [
                 'integer',
                 'distinct',
-                function (string $attribute, mixed $value, Closure $fail) use ($server, $reachability) {
+                function (string $attribute, mixed $value, Closure $fail) use ($server, $reachability, $unmanagedGuests) {
                     $address = Address::with('addressBlock')->find($value);
 
                     if ($address === null) {
@@ -43,6 +44,8 @@ class AddServerAddressesRequest extends BaseApiRequest
                         $fail($server->network_interface_id !== null
                             ? __(":ip isn't in a pool on this server's network interface.", ['ip' => $address->ip])
                             : __(":ip isn't in a pool on this server's node.", ['ip' => $address->ip]));
+                    } elseif (($guest = $unmanagedGuests->userOf($address)) !== null) {
+                        $fail($guest->addressRefusal($address));
                     }
                 },
             ],
