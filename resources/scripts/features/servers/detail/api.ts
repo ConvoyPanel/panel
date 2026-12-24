@@ -407,7 +407,3 @@ export const renameServer = async (
 ): Promise<void> => {
     await apiFetch(SettingsController.rename(uuid), { body: data })
 }
-
-export const retryInstallation = async (uuid: string): Promise<void> => {
-    await apiFetch(ServerController.retryInstallation(uuid))
-}

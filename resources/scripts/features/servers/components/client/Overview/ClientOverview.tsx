@@ -80,8 +80,7 @@ const Specifications = ({ server }: { server: Server | undefined }) => {
                     ? t`Unmetered`
                     : formatBytes(server.bandwidth.limit),
         },
-        // Set at creation and on every rebuild, so it is already the new
-        // image while a reinstall runs.
+        // What is on the disk: a rebuild changes it when it replaces the VM.
         ...(server.image
             ? [{ id: 'image', label: t`Image`, value: server.image.name }]
             : []),
