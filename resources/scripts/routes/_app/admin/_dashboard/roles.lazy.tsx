@@ -14,6 +14,7 @@ import {
 } from '@/features/roles/types.ts'
 import useUrlSort from '@/hooks/use-url-sort.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { listSeparator } from '@/utils/list.ts'
 import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
@@ -79,8 +80,12 @@ const Roles = () => {
             toast.add({ title: t`Role deleted`, type: 'success' })
             await queryClient.invalidateQueries({ queryKey: roleQueries.all() })
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't delete the role`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't delete the role`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     // Delete is always offered and the dialog is where it is refused, with the reason attached --

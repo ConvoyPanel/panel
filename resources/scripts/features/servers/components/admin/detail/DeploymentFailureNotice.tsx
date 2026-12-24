@@ -7,7 +7,7 @@ import { stepFailedLabel } from '@/features/servers/components/client/Status/Dep
 import StepFailure from '@/features/servers/components/client/Status/StepFailure.tsx'
 import { DeploymentStatus, DeploymentType } from '@/features/servers/types'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
-import { getApiErrorMessage } from '@/utils/http.ts'
+import { getApiErrorMessage, getApiErrorReason } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -110,9 +110,10 @@ const DeploymentFailureNotice = ({ server }: { server: Server }) => {
                         loading={dismissal.isPending}
                         onClick={() =>
                             dismissal.mutate(server.uuid, {
-                                onError: () =>
+                                onError: e =>
                                     toast.add({
                                         title: t`Couldn't dismiss the failure`,
+                                        description: getApiErrorReason(e),
                                         type: 'error',
                                     }),
                             })

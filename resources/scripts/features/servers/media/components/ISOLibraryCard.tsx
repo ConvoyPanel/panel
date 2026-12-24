@@ -5,6 +5,7 @@ import {
     unmountMedia,
     useMedia,
 } from '@/features/servers/media/api.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDisc } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -55,6 +56,7 @@ const ISOLibraryCard = ({ uuid }: Props) => {
                 title: iso.mounted
                     ? t`Couldn't unmount the ISO`
                     : t`Couldn't mount the ISO`,
+                description: getApiErrorReason(_),
                 type: 'error',
             }),
     })

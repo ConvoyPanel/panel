@@ -1,5 +1,6 @@
 import { nodeQueries, useEnableClusterFirewall } from '@/features/nodes/api.ts'
 import type { Node } from '@/types/node.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 
@@ -154,9 +155,10 @@ const FirewallNotice = ({ node }: { node: Node }) => {
                             onClick={() =>
                                 enable.mutate(clusterId, {
                                     onSuccess: () => setOpen(false),
-                                    onError: () =>
+                                    onError: e =>
                                         toast.add({
                                             title: t`Couldn't turn on the firewall`,
+                                            description: getApiErrorReason(e),
                                             type: 'error',
                                         }),
                                 })

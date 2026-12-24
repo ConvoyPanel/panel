@@ -6,6 +6,7 @@ import {
     useSessions,
 } from '@/features/account/sessions/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconDeviceLaptop } from '@tabler/icons-react'
@@ -87,8 +88,12 @@ const SessionListCard = () => {
             mutate(list => list?.filter(s => s.id !== session.id))
             toast.add({ title: t`Session revoked`, type: 'success' })
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't revoke the session`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't revoke the session`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     const { mutateAsync: revokeOthers } = useMutation({
@@ -97,9 +102,10 @@ const SessionListCard = () => {
             mutate(list => list?.filter(s => s.isCurrent))
             toast.add({ title: t`Other sessions revoked`, type: 'success' })
         },
-        onError: () =>
+        onError: e =>
             toast.add({
                 title: t`Couldn't revoke the other sessions`,
+                description: getApiErrorReason(e),
                 type: 'error',
             }),
     })

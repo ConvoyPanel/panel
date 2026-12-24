@@ -15,6 +15,7 @@ import {
 import { Server } from '@/types/server'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { IconAlertTriangle, IconChevronRight } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -286,6 +287,7 @@ const InstallingServer = ({ server }: InstallingServerProps) => {
         } catch (error) {
             toast.add({
                 title: t`Couldn't retry the installation`,
+                description: getApiErrorReason(error),
                 type: 'error',
             })
         }

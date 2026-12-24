@@ -7,6 +7,7 @@ import {
 import { type Webhook, webhookName } from '@/features/webhooks/types.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -49,8 +50,12 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
             toast.add({ title: t`Test sent`, type: 'success' })
             void refresh(webhook)
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't send the test`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't send the test`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     const { mutate: rotate } = useMutation({
@@ -59,9 +64,10 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
             setSecret(rotated ?? null)
             void refresh(webhook)
         },
-        onError: () =>
+        onError: e =>
             toast.add({
                 title: t`Couldn't rotate the secret`,
+                description: getApiErrorReason(e),
                 type: 'error',
             }),
     })
@@ -76,8 +82,12 @@ const useWebhookActions = ({ onDeleted }: Options = {}) => {
             toast.add({ title: t`Webhook deleted`, type: 'success' })
             onDeleted?.()
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't delete the webhook`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't delete the webhook`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     const confirmRotate = async (webhook: Webhook) => {

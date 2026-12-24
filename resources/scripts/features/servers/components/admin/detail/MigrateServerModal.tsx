@@ -11,6 +11,7 @@ import {
 } from '@/features/servers/admin/migration.ts'
 import useAsyncFunction from '@/hooks/use-async-function.ts'
 import { type Server, ServerLifecycle } from '@/types/server.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -197,6 +198,7 @@ const MigrateServerModal = ({ server }: Props) => {
         data: plan,
         isPending,
         isError,
+        error,
     } = useMigrationPlan(open ? server.uuid : null)
 
     const candidate = plan?.candidates.find(row => candidateKey(row) === picked)
@@ -297,11 +299,10 @@ const MigrateServerModal = ({ server }: Props) => {
                         <Alert variant={'destructive'}>
                             <IconExclamationCircle className={'size-4'} />
                             <AlertDescription>
-                                <Trans>
-                                    Proxmox could not be asked where this server
-                                    can go. Check the node is reachable and try
-                                    again.
-                                </Trans>
+                                {getApiErrorMessage(
+                                    error,
+                                    t`Couldn't ask Proxmox where this server can go. Check that its node is reachable, then try again.`
+                                )}
                             </AlertDescription>
                         </Alert>
                     )}

@@ -13,7 +13,7 @@ import { connectionErrorCopy } from '@/features/nodes/connection-errors.ts'
 import useNodeDeletion from '@/features/nodes/hooks/use-node-deletion.tsx'
 import type { Node, NodeStatus as NodeStatusData } from '@/types/node.ts'
 import { cn } from '@/utils'
-import { getApiErrorCode } from '@/utils/http.ts'
+import { getApiErrorCode, getApiErrorReason } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useNavigate } from '@tanstack/react-router'
@@ -374,9 +374,10 @@ const ClusterFlagNotice = ({ node }: { node: Node }) => {
                                     title: t`Members confirmed`,
                                     type: 'success',
                                 }),
-                            onError: () =>
+                            onError: e =>
                                 toast.add({
                                     title: t`Couldn't confirm the members`,
+                                    description: getApiErrorReason(e),
                                     type: 'error',
                                 }),
                         })

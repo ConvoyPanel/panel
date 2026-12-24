@@ -14,6 +14,7 @@ import {
     RegistryTemplate,
 } from '@/types/image.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconCheck, IconRefresh } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -122,8 +123,12 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                 type: 'success',
             })
         },
-        onError: () => {
-            toast.add({ title: t`Couldn’t import the image.`, type: 'error' })
+        onError: e => {
+            toast.add({
+                title: t`Couldn’t import the image.`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            })
         },
     })
 
@@ -148,9 +153,10 @@ const ImageCatalogSheet = ({ open, onOpenChange }: Props) => {
                         loading={refreshing}
                         onClick={() =>
                             refresh(undefined, {
-                                onError: () =>
+                                onError: e =>
                                     toast.add({
                                         title: t`Couldn’t refresh the catalog.`,
+                                        description: getApiErrorReason(e),
                                         type: 'error',
                                     }),
                             })

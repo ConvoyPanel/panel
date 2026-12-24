@@ -15,7 +15,7 @@ import {
 } from '@/features/servers/detail/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
 import { Server, ServerLifecycle } from '@/types/server'
-import { handleFormErrors } from '@/utils/http'
+import { getApiErrorReason, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
@@ -131,6 +131,7 @@ const OSSelectionForm = ({ server }: OSSelectionFormProps) => {
 
             toast.add({
                 title: t`Couldn't start the installation.`,
+                description: getApiErrorReason(e),
                 type: 'error',
             })
         },

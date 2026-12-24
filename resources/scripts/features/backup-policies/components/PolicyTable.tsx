@@ -6,6 +6,7 @@ import ScheduleMark from '@/features/backup-schedules/components/ScheduleMark.ts
 import AppliesTo from '@/features/policies/components/AppliesTo.tsx'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { IconChevronRight, IconLock } from '@tabler/icons-react'
@@ -127,11 +128,12 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         try {
             await updatePolicy(policy.uuid, { is_enabled: isEnabled })
             await refreshPolicies()
-        } catch {
+        } catch (e) {
             toast.add({
                 title: isEnabled
                     ? t`Couldn’t resume the policy.`
                     : t`Couldn’t pause the policy.`,
+                description: getApiErrorReason(e),
                 type: 'error',
             })
         } finally {
@@ -160,8 +162,12 @@ const PolicyTable = ({ policies, onEdit, readOnly }: Props) => {
             await deletePolicy(policy.uuid)
             await refreshPolicies()
             toast.add({ title: t`Policy deleted`, type: 'success' })
-        } catch {
-            toast.add({ title: t`Couldn’t delete the policy.`, type: 'error' })
+        } catch (e) {
+            toast.add({
+                title: t`Couldn’t delete the policy.`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            })
         }
     }
 

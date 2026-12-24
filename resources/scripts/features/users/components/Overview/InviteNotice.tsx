@@ -8,6 +8,7 @@ import InviteLinkDialog from '@/features/users/components/InviteLinkDialog.tsx'
 import useCanManageUser from '@/features/users/hooks/use-can-manage-user.ts'
 import type { AdminUserDetail } from '@/types/admin/user.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'
@@ -47,8 +48,12 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
             setSent(invite)
             await refresh()
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't send the invite`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't send the invite`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     const revoke = useMutation({
@@ -57,8 +62,12 @@ const InviteNotice = ({ user }: { user: AdminUserDetail }) => {
             toast.add({ title: t`Invite revoked`, type: 'success' })
             await refresh()
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't revoke the invite`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't revoke the invite`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     if (!user.inviteExpiresAt && !sent) return null

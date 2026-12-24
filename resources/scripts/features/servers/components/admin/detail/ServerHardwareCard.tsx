@@ -8,7 +8,7 @@ import {
 import { isUsable } from '@/features/servers/lifecycle.ts'
 import { Server } from '@/types/server.ts'
 import { keepEdits, pickDirty } from '@/utils/forms.ts'
-import { handleFormErrors } from '@/utils/http.ts'
+import { getApiErrorReason, handleFormErrors } from '@/utils/http.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
@@ -100,6 +100,7 @@ const ServerHardwareCard = ({ server }: { server: Server }) => {
             ) {
                 toast.add({
                     title: t`Couldn't save the hardware settings`,
+                    description: getApiErrorReason(error),
                     type: 'error',
                 })
             }

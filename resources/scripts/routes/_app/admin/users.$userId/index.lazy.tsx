@@ -14,6 +14,7 @@ import UserFormDialog from '@/features/users/components/UserFormDialog.tsx'
 import useUserDeletion from '@/features/users/hooks/use-user-deletion.ts'
 import { canManageUser } from '@/features/users/reach.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { listSeparator } from '@/utils/list.ts'
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -118,11 +119,12 @@ const UserOverview = () => {
                 title: suspending ? t`User suspended` : t`User unsuspended`,
                 type: 'success',
             })
-        } catch {
+        } catch (e) {
             toast.add({
                 title: suspending
                     ? t`Couldn't suspend the user`
                     : t`Couldn't unsuspend the user`,
+                description: getApiErrorReason(e),
                 type: 'error',
             })
         }
@@ -141,8 +143,12 @@ const UserOverview = () => {
 
         try {
             window.location.assign(await getSignInLink(user.id))
-        } catch {
-            toast.add({ title: t`Couldn't sign in as the user`, type: 'error' })
+        } catch (e) {
+            toast.add({
+                title: t`Couldn't sign in as the user`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            })
         }
     }
 

@@ -20,6 +20,7 @@ import {
 } from '@/features/webhooks/types.ts'
 import useDataTable from '@/hooks/use-data-table.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { IconDots, IconSend } from '@tabler/icons-react'
@@ -163,8 +164,12 @@ const WebhookDetail = () => {
             void mutateWebhook()
             void mutateLists()
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't redeliver`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't redeliver`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     // The events this webhook can have received, so the filter offers only

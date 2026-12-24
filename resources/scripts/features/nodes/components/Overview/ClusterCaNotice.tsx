@@ -1,5 +1,6 @@
 import { useApproveClusterCa } from '@/features/nodes/api.ts'
 import type { Node } from '@/types/node.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { type ReactNode, useState } from 'react'
 
@@ -145,9 +146,10 @@ const ClusterCaNotice = ({ node }: { node: Node }) => {
                                             type: 'success',
                                         })
                                     },
-                                    onError: () =>
+                                    onError: e =>
                                         toast.add({
                                             title: t`Couldn't approve the new CA`,
+                                            description: getApiErrorReason(e),
                                             type: 'error',
                                         }),
                                 })

@@ -10,6 +10,7 @@ import ProvisionerImagesDialog from '@/features/provisioners/components/Provisio
 import type { Provisioner } from '@/features/provisioners/types.ts'
 import useUrlSort from '@/hooks/use-url-sort.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconPlus } from '@tabler/icons-react'
@@ -76,9 +77,10 @@ const Provisioners = () => {
                     queryKey: provisionerQueries.all(),
                 })
             },
-            onError: () =>
+            onError: e =>
                 toast.add({
                     title: t`Couldn’t delete the provisioner.`,
+                    description: getApiErrorReason(e),
                     type: 'error',
                 }),
         })

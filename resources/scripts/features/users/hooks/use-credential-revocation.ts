@@ -1,5 +1,6 @@
 import { userQueries } from '@/features/users/api.ts'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 
@@ -55,7 +56,12 @@ const useCredentialRevocation = <T extends { id: number }>({
             // The detail payload carries these as counts, and the header is on the same screen.
             void queryClient.invalidateQueries({ queryKey: userQueries.all() })
         },
-        onError: () => toast.add({ title: errorTitle, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: errorTitle,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     return async (item: T) => {

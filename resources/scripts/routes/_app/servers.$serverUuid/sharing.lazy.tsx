@@ -7,6 +7,7 @@ import EditSubuserDialog from '@/features/subusers/components/EditSubuserDialog.
 import ShareServerDialog from '@/features/subusers/components/ShareServerDialog.tsx'
 import { type Subuser, permissionLabels } from '@/features/subusers/types.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { listSeparator } from '@/utils/list.ts'
 import { i18n } from '@lingui/core'
 import { plural, t } from '@lingui/core/macro'
@@ -70,8 +71,12 @@ const Sharing = () => {
                 queryKey: subuserQueries.all(serverUuid),
             })
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't remove access`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't remove access`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     const confirmAndRemove = async (subuser: Subuser) => {

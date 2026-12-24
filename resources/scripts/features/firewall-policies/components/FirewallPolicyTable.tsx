@@ -1,6 +1,7 @@
 import AppliesTo from '@/features/policies/components/AppliesTo.tsx'
 import { cn } from '@/utils'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import {
@@ -148,11 +149,12 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
         try {
             await updateFirewallPolicy(policy.uuid, { is_enabled: isEnabled })
             await refreshFirewallPolicies()
-        } catch {
+        } catch (e) {
             toast.add({
                 title: isEnabled
                     ? t`Couldn’t resume the policy.`
                     : t`Couldn’t pause the policy.`,
+                description: getApiErrorReason(e),
                 type: 'error',
             })
         } finally {
@@ -181,8 +183,12 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
             await deleteFirewallPolicy(policy.uuid)
             await refreshFirewallPolicies()
             toast.add({ title: t`Policy deleted`, type: 'success' })
-        } catch {
-            toast.add({ title: t`Couldn’t delete the policy.`, type: 'error' })
+        } catch (e) {
+            toast.add({
+                title: t`Couldn’t delete the policy.`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            })
         }
     }
 

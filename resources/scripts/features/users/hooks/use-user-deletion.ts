@@ -2,6 +2,7 @@ import { useUser as useCurrentUser } from '@/features/auth/api.ts'
 import { deleteUser, userQueries } from '@/features/users/api.ts'
 import type { AdminUser } from '@/types/admin/user.ts'
 import { isolate } from '@/utils/bidi.ts'
+import { getApiErrorReason } from '@/utils/http.ts'
 import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
@@ -39,8 +40,12 @@ const useUserDeletion = ({ onDeleted }: Options = {}) => {
             await queryClient.invalidateQueries({ queryKey: userQueries.all() })
             onDeleted?.()
         },
-        onError: () =>
-            toast.add({ title: t`Couldn't delete the user`, type: 'error' }),
+        onError: e =>
+            toast.add({
+                title: t`Couldn't delete the user`,
+                description: getApiErrorReason(e),
+                type: 'error',
+            }),
     })
 
     const confirmAndDelete = async (user: AdminUser) => {
