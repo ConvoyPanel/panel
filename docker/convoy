@@ -338,6 +338,45 @@ die_if_ports_taken() {
     die "the panel can't start because another program is using port $(join_and "${taken[@]}"). Stop that program and keep it from starting at boot, for example with 'systemctl disable --now apache2', then run 'convoy up'.$after"
 }
 
+# Cuts the bytes a full disk left in Redis's append-only file out of it. The
+# same script as in compose.yml's redis service, which runs it at every start,
+# for an install whose compose.yml doesn't have it. tests/cli/redis.sh compares
+# the two.
+redis_repair_script() {
+    cat <<'SH'
+cd /data/appendonlydir 2>/dev/null && [ -f appendonly.aof.manifest ] && for try in 1 2 3 4 5 6 7 8 9 10; do
+  report=$(redis-check-aof appendonly.aof.manifest 2>&1) && break
+  file=$(echo "$report" | sed -nE 's/^AOF analyzed: filename=([^,]+\.incr\.aof), .*/\1/p' | tail -n 1)
+  start=$(echo "$report" | sed -nE 's/^AOF analyzed: .* ok_up_to=([0-9]+),.*/\1/p' | tail -n 1)
+  [ -n "$file" ] && [ -n "$start" ] || break
+  left=$(($(stat -c %s "$file") - start))
+  hole=$(tail -c "$left" "$file" | tr '\n\000' '\001\n' | LC_ALL=C awk -v left="$left" '
+    NR > 1 && /^\*[0-9]+\r\001/ { found = 1; exit }
+    { at += length($0) + 1 }
+    END { if (found || at == left) print at }')
+  [ -n "$hole" ] || break
+  echo "Cutting $hole damaged bytes, left by a full disk, out of $file at byte $start."
+  (umask 077; { head -c "$start" "$file" && tail -c "$((left - hole))" "$file"; } > "$file.new") || { echo "There's no room for a repaired copy of $file."; break; }
+  chown "$(stat -c %u:%g "$file")" "$file.new" && mv "$file.new" "$file" || break
+done
+SH
+}
+
+# True when Redis is down because it can't load its append-only file.
+redis_cannot_load() {
+    has_service redis || return 1
+    [[ "$(compose logs --no-log-prefix --no-color --tail 30 redis 2>/dev/null)" == *"Bad file format reading the append only file"* ]]
+}
+
+# Repairs that file with Redis stopped. Fails when it still can't be loaded.
+repair_redis() {
+    info "Repairing Redis's data, which a full disk damaged"
+    compose stop redis >/dev/null 2>&1 || true
+    compose run --rm -T --no-deps --entrypoint sh redis -c "$(redis_repair_script)" </dev/null >&2 || return 1
+    compose run --rm -T --no-deps --entrypoint sh redis \
+        -c 'cd /data/appendonlydir && redis-check-aof appendonly.aof.manifest' </dev/null >/dev/null 2>&1
+}
+
 # Starting such a container again doesn't give it its ports back, so it's
 # removed and Compose creates a new one. Everything it keeps is in volumes.
 drop_unpublished_web() {
