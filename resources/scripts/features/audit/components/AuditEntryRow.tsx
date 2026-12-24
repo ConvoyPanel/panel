@@ -1,4 +1,5 @@
 import type { AuditEntry } from '@/features/audit/api.ts'
+import AuditSubjectLink from '@/features/audit/components/AuditSubjectLink.tsx'
 import { describeAuditEvent } from '@/features/audit/event-copy.ts'
 import { subjectTypeLabel } from '@/features/audit/value-labels.ts'
 import { t } from '@lingui/core/macro'
@@ -172,7 +173,9 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                         </TooltipProvider>,
                         subject && (
                             <span key='subject' className='truncate'>
-                                <bdi>{subject}</bdi>
+                                <AuditSubjectLink subject={entry.subject!}>
+                                    <bdi>{subject}</bdi>
+                                </AuditSubjectLink>
                             </span>
                         ),
                         // Every application token acts as System, so the token

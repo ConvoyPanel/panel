@@ -32,6 +32,7 @@ export const api = (page: Page) => ({
     get: (url: string) => call(page, 'GET', url),
     post: (url: string, data?: unknown) => call(page, 'POST', url, data),
     put: (url: string, data?: unknown) => call(page, 'PUT', url, data),
+    patch: (url: string, data?: unknown) => call(page, 'PATCH', url, data),
     delete: (url: string) => call(page, 'DELETE', url),
 })
 

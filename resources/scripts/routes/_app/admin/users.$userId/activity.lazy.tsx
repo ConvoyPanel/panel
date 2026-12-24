@@ -1,5 +1,6 @@
 import { adminAuditQueries } from '@/features/audit/api.ts'
 import AuditFeed from '@/features/audit/components/AuditFeed.tsx'
+import { USER_SUBJECT_TYPE } from '@/features/audit/subject-types.ts'
 import usePagination from '@/hooks/use-pagination.ts'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -24,9 +25,6 @@ const VIEWS = [
     { value: 'by', label: msg`By this user` },
     { value: 'to', label: msg`To this account` },
 ] as const
-
-/** The morph value Eloquent stores for a User subject: no morph map is registered. */
-const USER_SUBJECT_TYPE = 'App\\Models\\User'
 
 const UserActivity = () => {
     const { t, i18n } = useLingui()

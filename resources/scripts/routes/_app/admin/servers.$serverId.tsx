@@ -1,9 +1,11 @@
+import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { preloadServer, useServer } from '@/features/servers/admin/api.ts'
 import useTitle from '@/hooks/use-title.ts'
 import { processAxiosError, requireNumericIds } from '@/utils/http.ts'
 import { msg } from '@lingui/core/macro'
 import {
+    IconActivity,
     IconAdjustmentsHorizontal,
     IconArrowUpRight,
     IconDatabase,
@@ -20,6 +22,7 @@ import { SidebarNav } from '@/components/ui/Navigation/Navigation.types.ts'
 const ServerLayout = () => {
     const { serverId } = Route.useParams()
     const { data: server } = useServer(Number(serverId))
+    const canReadLog = useAdminPermission('audit-logs.read')
     useTitle(server?.name)
 
     const nav: SidebarNav = {
@@ -46,6 +49,15 @@ const ServerLayout = () => {
                             exact: true,
                         },
                     },
+                    ...(canReadLog
+                        ? [
+                              {
+                                  icon: IconActivity,
+                                  label: msg`Activity`,
+                                  path: `/admin/servers/${serverId}/activity`,
+                              },
+                          ]
+                        : []),
                 ],
             },
             {
