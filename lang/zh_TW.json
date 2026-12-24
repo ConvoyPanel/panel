@@ -172,6 +172,7 @@
     "Convoy couldn't read which VM this backup is of, so it wasn't restored. An administrator can see why when they restore it.": "Convoy 無法讀取此備份屬於哪一台 VM，因此未還原。管理員在還原此備份時可以看到原因。",
     "Convoy couldn't read which VM this backup is of, so it wasn't restored: :reason": "Convoy 無法讀取此備份屬於哪一台 VM，因此未還原：:reason",
     "Convoy didn't recognize the virtual machine on the node as this server's, so it left it alone.": "Convoy 無法確認節點上的虛擬機器屬於此伺服器，因此未對其進行任何操作。",
+    "Convoy didn't start the move.": "Convoy 未開始遷移。",
     "Convoy doesn't know the VM in this backup: :guest. The server's VM has the UUID :uuid. If it was this server's VM before, for example before a rebuild, you can restore it. If it wasn't, the server's owner could read another VM's disks.": "Convoy 不認得此備份中的 VM：:guest。此伺服器的 VM UUID 為 :uuid。如果它以前是此伺服器的 VM（例如在重建之前），您可以還原。如果不是，伺服器的擁有者可能會讀取到另一台 VM 的磁碟。",
     "Convoy knows of no network on :node to put this server on. Add one on its Network page.": "在 :node 上，Convoy 沒有可供此伺服器使用的網路。請在該節點的「網路」頁面新增。",
     "Convoy needs JavaScript. Turn it on, or allow it for this page, and reload.": "Convoy 需要 JavaScript。請將其開啟，或允許此頁面使用，然後重新載入。",

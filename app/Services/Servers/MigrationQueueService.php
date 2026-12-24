@@ -9,6 +9,8 @@ use App\Enums\Server\DeploymentType;
 use App\Exceptions\Http\Node\NodeChangesPausedException;
 use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\AgentUnavailableException;
+use App\Exceptions\Service\Server\MigrationRefusedException;
+use App\Exceptions\Service\Server\ServerFlaggedException;
 use App\Facades\Audit;
 use App\Jobs\Server\StartQueuedMigrationsJob;
 use App\Models\Node;
@@ -210,7 +212,9 @@ class MigrationQueueService
                 ]);
                 $deployment->addSteps([['name' => 'migrate-vm', 'status' => DeploymentStatus::PENDING]])
                     ->first()
-                    ->markFailed($exception);
+                    ->markFailed($exception instanceof RefusedException || $exception instanceof ServerFlaggedException
+                        ? new MigrationRefusedException($exception->getMessage())
+                        : $exception);
                 $deployment->fail();
             }
 

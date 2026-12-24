@@ -5,6 +5,7 @@ namespace App\Enums\Server;
 use App\Exceptions\Http\Node\NoQuorumException;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Service\Server\MigrationCanceledException;
+use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Exceptions\Service\Server\ServerStillRunningException;
 use App\Support\FailureReason;
 use Illuminate\Http\Client\ConnectionException;
@@ -32,6 +33,8 @@ enum FailureCause: string
     case StillRunning = 'still_running';
     case Timeout = 'timeout';
     case Canceled = 'canceled';
+    /** Convoy didn't start it, for the reason in the message. No node reported anything. */
+    case Refused = 'refused';
     case Other = 'other';
 
     /**
@@ -80,6 +83,7 @@ enum FailureCause: string
             $exception instanceof ServerStillRunningException => self::StillRunning,
             $exception instanceof ConnectionException => self::NodeUnreachable,
             $exception instanceof MigrationCanceledException => self::Canceled,
+            $exception instanceof MigrationRefusedException => self::Refused,
             default => self::classify($message),
         };
     }
@@ -109,6 +113,7 @@ enum FailureCause: string
             self::StillRunning => (new ServerStillRunningException)->getMessage(),
             self::Timeout => __("The node didn't finish in time."),
             self::Canceled => __('It was canceled.'),
+            self::Refused => __("Convoy didn't start the move."),
             self::Other => __('The node reported an error.'),
         };
     }

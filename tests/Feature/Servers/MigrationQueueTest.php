@@ -2,6 +2,7 @@
 
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Server\StartQueuedMigrationsJob;
 use App\Models\AuditLog;
@@ -99,10 +100,9 @@ it('says in the servers list what waits to move, and records who asked for it', 
         ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATED)->sole()->actor_id)->toBe($this->admin->id);
 });
 
-it('records why a server could not move at its turn and goes on', function () {
+it('records why a server could not move at its turn and goes on', function (Closure $change, string $reason) {
     ($this->add)();
-    // Would get no network there.
-    $this->servers[0]->update(['network_interface_id' => $this->source->networkInterfaces()->create(['name' => 'vmbr9'])->id]);
+    $change($this->servers[0], $this->source);
 
     ($this->advance)();
 
@@ -110,10 +110,20 @@ it('records why a server could not move at its turn and goes on', function () {
     expect($web->lifecycle)->toBe(ServerLifecycle::MIGRATION_FAILED)
         ->and($web->deployments()->sole())
         ->status->toBe(DeploymentStatus::FAILED)
-        ->steps->first()->error_message->toContain('Convoy knows of no network on pve2')
+        ->steps->first()->error_code->toBe('refused')
+        ->steps->first()->error_message->toContain($reason)
         ->and(($this->moving)())->toBe(['mail'])
         ->and(QueuedMigration::query()->where('server_id', $web->id)->exists())->toBeFalse();
-});
+})->with([
+    'no network for it there' => [
+        fn (Server $server, Node $source) => $server->update(['network_interface_id' => $source->networkInterfaces()->create(['name' => 'vmbr9'])->id]),
+        'Convoy knows of no network on pve2',
+    ],
+    'flagged meanwhile' => [
+        fn (Server $server) => $server->forceFill(['flag_reason' => ServerFlagReason::IDENTITY_MISMATCH, 'flagged_at' => now()])->save(),
+        'is flagged',
+    ],
+]);
 
 it('lets a busy server wait and takes the next one', function () {
     ($this->add)();

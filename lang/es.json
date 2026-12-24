@@ -172,6 +172,7 @@
     "Convoy couldn't read which VM this backup is of, so it wasn't restored. An administrator can see why when they restore it.": "Convoy no pudo leer de qué VM es esta copia, así que no se restauró. Un administrador puede ver el motivo al restaurarla.",
     "Convoy couldn't read which VM this backup is of, so it wasn't restored: :reason": "Convoy no pudo leer de qué VM es esta copia, así que no se restauró: :reason",
     "Convoy didn't recognize the virtual machine on the node as this server's, so it left it alone.": "Convoy no reconoció la máquina virtual del nodo como la de este servidor, así que no la tocó.",
+    "Convoy didn't start the move.": "Convoy no inició el traslado.",
     "Convoy doesn't know the VM in this backup: :guest. The server's VM has the UUID :uuid. If it was this server's VM before, for example before a rebuild, you can restore it. If it wasn't, the server's owner could read another VM's disks.": "Convoy no conoce la VM de esta copia: :guest. UUID de la VM del servidor: :uuid. Si antes era la VM de este servidor, por ejemplo antes de una reconstrucción, puedes restaurarla. Si no lo era, el propietario del servidor podría leer los discos de otra VM.",
     "Convoy knows of no network on :node to put this server on. Add one on its Network page.": "Convoy no conoce ninguna red en :node para este servidor. Añade una en su página Red.",
     "Convoy needs JavaScript. Turn it on, or allow it for this page, and reload.": "Convoy necesita JavaScript. Actívalo o permítelo para esta página y vuelve a cargarla.",
