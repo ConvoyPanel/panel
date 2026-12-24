@@ -75,7 +75,7 @@ class NodeStatusPollService
         // Which scope this node is in, resolved (and, when the host says it
         // moved, re-homed) before anything storage-shaped is written: both
         // steps below read the node's scope back out of the database.
-        $cluster = $this->clusterIdentity->resolve($node);
+        $cluster = $this->clusterIdentity->resolve($node, $storages);
 
         // Each guest row names the node it is actually on right now -- the
         // authoritative answer after an HA recovery or migration, which no

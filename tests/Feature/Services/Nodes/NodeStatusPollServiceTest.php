@@ -6,6 +6,7 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
+use App\Models\Backup;
 use App\Models\Cluster;
 use App\Models\NetworkInterface;
 use App\Models\Node;
@@ -1208,6 +1209,42 @@ it('keeps the local storages of a node that leaves its cluster', function () {
         ->and($disk->refresh()->storage_id)->toBe($own->id)
         ->and($theirs->refresh()->storage_id)->toBe($local->id)
         ->and($peer->storages()->count())->toBe(2);
+});
+
+it('keeps a shared storage a node still reaches after it leaves its cluster, with its backups', function () {
+    $cluster = Cluster::factory()->create(['name' => 'prod', 'fingerprint' => 'FF:AA', 'member_names' => [$this->node->name, 'pve-2']]);
+    $peer = Node::factory()->create(['name' => 'pve-2', 'cluster_id' => $cluster->id]);
+    $this->node->forceFill(['cluster_id' => $cluster->id])->save();
+
+    $make = fn (string $name) => Storage::factory()->create(['name' => $name, 'cluster_id' => $cluster->id, 'is_pve_shared' => true]);
+    [$nas, $pbs, $ceph] = [$make('nas'), $make('pbs'), $make('ceph-vm')];
+
+    foreach ([$this->node, $peer] as $node) {
+        $node->storages()->attach([$nas->id, $pbs->id, $ceph->id]);
+    }
+
+    $mine = Server::factory()->create(['node_id' => $this->node->id]);
+    $theirs = Server::factory()->create(['node_id' => $peer->id]);
+    $myBackup = Backup::factory()->for($mine)->create(['storage_id' => $nas->id]);
+    $theirBackup = Backup::factory()->for($theirs)->create(['storage_id' => $nas->id]);
+
+    // No cluster row any more. The share is mounted, the backup server doesn't answer, and the
+    // pool isn't in the node's config.
+    Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
+        nodes: [nodeResourceRow($this->node->name)],
+        storages: [
+            storageRow('nas', $this->node->name, shared: true, pluginType: 'nfs', content: 'backup'),
+            storageRow('pbs', $this->node->name, status: 'unknown', shared: true, pluginType: 'pbs', content: 'backup'),
+        ],
+    )], 200)]);
+    $this->service->handle($this->node);
+
+    $own = $this->node->refresh()->storages()->sole();
+
+    expect($own)->id->not->toBe($nas->id)->name->toBe('nas')->cluster_id->toBe($this->node->cluster_id)
+        ->and($myBackup->refresh()->storage_id)->toBe($own->id)
+        ->and($theirBackup->refresh()->storage_id)->toBe($nas->id)
+        ->and($peer->storages()->count())->toBe(3);
 });
 
 it('keeps a joining node its own limits for a local storage, and counts only its own servers against them', function () {
