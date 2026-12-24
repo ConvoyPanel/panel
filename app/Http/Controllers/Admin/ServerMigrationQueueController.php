@@ -53,6 +53,10 @@ class ServerMigrationQueueController
             ->sortBy(fn (Server $server) => array_search($server->uuid, $uuids, true))
             ->values();
 
+        if ($servers->isEmpty()) {
+            throw ValidationException::withMessages(['node_id' => __('The servers are already on :node.', ['node' => $target->display_name])]);
+        }
+
         $user = $request->user();
 
         $this->queue->add(

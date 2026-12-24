@@ -184,6 +184,19 @@ it('leaves out servers that are on the node already, and one that moves by hand'
     expect(QueuedMigration::query()->sole()->server_id)->toBe($this->servers[0]->id);
 });
 
+it('refuses the node the servers are on', function () {
+    ($this->add)(['node_id' => $this->source->id])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['node_id' => 'The servers are already on pve1.']);
+
+    $this->postJson("/api/admin/servers/{$this->servers[0]->uuid}/migration", ['node_id' => $this->source->id])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['node_id' => 'The server is already on this node.']);
+
+    expect(QueuedMigration::count())->toBe(0)
+        ->and($this->servers[0]->deployments()->count())->toBe(0);
+});
+
 it('refuses a node that takes no servers, and a storage it does not have', function () {
     $other = Storage::factory()->create();
     ($this->add)(['storage_id' => $other->id])->assertJsonValidationErrorFor('storage_id');

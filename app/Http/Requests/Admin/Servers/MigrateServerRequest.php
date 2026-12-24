@@ -4,6 +4,8 @@ namespace App\Http\Requests\Admin\Servers;
 
 use App\Enums\Server\MigrationTransport;
 use App\Http\Requests\BaseApiRequest;
+use App\Models\Server;
+use Closure;
 use Illuminate\Validation\Rule;
 
 class MigrateServerRequest extends BaseApiRequest
@@ -11,7 +13,11 @@ class MigrateServerRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'node_id' => 'required|integer|exists:nodes,id',
+            'node_id' => ['required', 'integer', 'exists:nodes,id', function (string $attribute, mixed $value, Closure $fail) {
+                if ((int) $value === $this->parameter('server', Server::class)->node_id) {
+                    $fail(__('The server is already on this node.'));
+                }
+            }],
             /*
              * The operator saying, in as many words, that the guest's IP is
              * about to change. Ignored for a preserving migration, and refused
