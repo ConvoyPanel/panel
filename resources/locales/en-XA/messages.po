@@ -10372,6 +10372,7 @@ msgstr ""
 
 #: resources/scripts/features/ipam/components/AddressBlock/AttachedNodesTab.tsx
 #: resources/scripts/features/overview/components/admin/NodesCard.tsx
+#: resources/scripts/features/servers/components/admin/Create/pickers/NodePicker.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "No nodes"
@@ -15599,6 +15600,10 @@ msgid "This rule will stop being enforced immediately."
 msgstr ""
 
 #: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
+msgid "This server can't be restarted right now. Contact your provider."
+msgstr ""
+
+#: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "This server can't be started right now. Contact your provider."
 msgstr ""
@@ -16040,6 +16045,7 @@ msgstr ""
 #: resources/scripts/features/servers/components/client/Overview/ServerHeading.tsx
 #: resources/scripts/features/servers/components/PowerStateBadge.tsx
 #: resources/scripts/features/servers/components/ServerStatusDot.tsx
+#: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/isos.lazy.tsx
 msgid "Unknown"
 msgstr ""
@@ -17030,6 +17036,10 @@ msgstr ""
 
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 msgid "Your role can't delete servers, so it can't delete this node with them."
+msgstr ""
+
+#: resources/scripts/routes/_app/admin.tsx
+msgid "Your role doesn’t include this page"
 msgstr ""
 
 #: resources/scripts/features/account/components/AvatarCropDialog.tsx

@@ -10372,6 +10372,7 @@ msgstr "Ningún nodo usa este pool. Asocia antes uno en la página Nodos del poo
 
 #: resources/scripts/features/ipam/components/AddressBlock/AttachedNodesTab.tsx
 #: resources/scripts/features/overview/components/admin/NodesCard.tsx
+#: resources/scripts/features/servers/components/admin/Create/pickers/NodePicker.tsx
 #: resources/scripts/features/servers/import/components/GuestStep.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/nodes.index.lazy.tsx
 msgid "No nodes"
@@ -15599,6 +15600,10 @@ msgid "This rule will stop being enforced immediately."
 msgstr "Esta regla dejará de aplicarse de inmediato."
 
 #: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
+msgid "This server can't be restarted right now. Contact your provider."
+msgstr "Este servidor no se puede reiniciar en este momento. Contacta con tu proveedor."
+
+#: resources/scripts/features/servers/components/notices/ServerNoticeLines.tsx
 #: resources/scripts/features/servers/console/ConsoleView.tsx
 msgid "This server can't be started right now. Contact your provider."
 msgstr "Este servidor no se puede iniciar en este momento. Contacta con tu proveedor."
@@ -16040,6 +16045,7 @@ msgstr "desconocido"
 #: resources/scripts/features/servers/components/client/Overview/ServerHeading.tsx
 #: resources/scripts/features/servers/components/PowerStateBadge.tsx
 #: resources/scripts/features/servers/components/ServerStatusDot.tsx
+#: resources/scripts/features/servers/media/components/ISOLibraryList.tsx
 #: resources/scripts/routes/_app/admin/_dashboard/isos.lazy.tsx
 msgid "Unknown"
 msgstr "Desconocido"
@@ -17031,6 +17037,10 @@ msgstr "Tu rol no puede eliminar copias de seguridad, así que tampoco puede eli
 #: resources/scripts/features/nodes/components/Delete/ForceDeleteNodeDialog.tsx
 msgid "Your role can't delete servers, so it can't delete this node with them."
 msgstr "Tu rol no puede eliminar servidores, así que no puede eliminar este nodo con ellos."
+
+#: resources/scripts/routes/_app/admin.tsx
+msgid "Your role doesn’t include this page"
+msgstr "Tu rol no incluye esta página"
 
 #: resources/scripts/features/account/components/AvatarCropDialog.tsx
 msgid "Zoom"
