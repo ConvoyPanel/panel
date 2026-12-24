@@ -122,6 +122,7 @@ const MoveServerDiskModal = ({
                             <StoragePicker
                                 nodeId={nodeId}
                                 requiredContentTypes={['storesKvm']}
+                                bytes={disk?.size}
                             />
                         </ResponsiveDialogBody>
                         <ResponsiveDialogFooter className={'mt-4'}>
