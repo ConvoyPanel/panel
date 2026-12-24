@@ -22,6 +22,7 @@ use App\Enums\Server\DeploymentType;
 use App\Enums\Server\MediaMountState;
 use App\Facades\Audit;
 use App\Http\Requests\Client\Servers\Settings\MediaRequest;
+use App\Http\Requests\Client\Servers\Settings\MountMediaRequest;
 use App\Http\Requests\Client\Servers\Settings\ReinstallServerRequest;
 use App\Http\Requests\Client\Servers\Settings\RenameServerRequest;
 use App\Http\Requests\Client\Servers\Settings\UpdateAuthSettingsRequest;
@@ -178,11 +179,13 @@ class SettingsController
         // Both halves come out of one config read. Asking the service for disks
         // and boot order separately would issue the same PVE request twice.
         $config = $this->allocationService->getConfig($server);
+        $devices = $config->disks->values()->map(fn (DiskData $disk) => StorageDeviceData::fromDisk($disk));
+        $names = ISO::namesOf($devices->pluck('mediaName')->filter());
 
         return new ServerStorageData(
-            devices: $config->disks
-                ->values()
-                ->map(fn (DiskData $disk) => StorageDeviceData::fromDisk($disk)),
+            devices: $devices->each(function (StorageDeviceData $device) use ($names) {
+                $device->mediaName = $names[$device->mediaName] ?? $device->mediaName;
+            }),
             bootOrder: $config->bootOrder
                 ->map(fn (DiskData $disk) => $disk->interface->value)
                 ->values()
@@ -257,6 +260,7 @@ class SettingsController
                     default => MediaMountState::FAILED,
                 },
                 $isAdmin ? $pending['error'] ?? null : null,
+                isRestartPending: $pending !== null && $pending['error'] === null && ($pending['restarts'] ?? false),
             )->toArray();
         })->all();
     }
@@ -289,11 +293,11 @@ class SettingsController
      * binding is recorded in RouteScopingTest.
      */
 
-    public function mountMedia(MediaRequest $request, Server $server, ISO $iso)
+    public function mountMedia(MountMediaRequest $request, Server $server, ISO $iso)
     {
         // The node may never have seen this ISO. Fetching it is part of
         // mounting rather than something an admin has to arrange in advance.
-        $state = $this->mediaService->mount($server, $iso);
+        $state = $this->mediaService->mount($server, $iso, $request->boolean('restart'));
 
         Audit::record(
             AuditEvent::SERVER_MEDIA_MOUNTED,

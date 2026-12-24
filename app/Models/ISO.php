@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -54,6 +55,17 @@ class ISO extends Model
     public function getRouteKeyName(): string
     {
         return 'uuid';
+    }
+
+    /**
+     * The library's names for files on a node, keyed by file.
+     *
+     * @param  Collection<int, string>  $files
+     * @return Collection<string, string>
+     */
+    public static function namesOf(Collection $files): Collection
+    {
+        return $files->isEmpty() ? new Collection : static::query()->whereIn('file_name', $files)->pluck('name', 'file_name');
     }
 
     /** Where an uploaded ISO is stored: under its own hash, so the same disc twice is one file. */

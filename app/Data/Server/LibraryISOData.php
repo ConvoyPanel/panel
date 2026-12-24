@@ -18,11 +18,13 @@ class LibraryISOData extends Data
         public bool $mounted,
         /** Null when nobody has mounted it. */
         public ?MediaMountState $state,
+        /** The server restarts from it once it's copied. */
+        public bool $isRestartPending,
         /** Why the mount failed. Only for administrators, as it can name the link. */
         public ?string $error,
     ) {}
 
-    public static function fromModel(ISO $iso, ?MediaMountState $state, ?string $error = null): self
+    public static function fromModel(ISO $iso, ?MediaMountState $state, ?string $error = null, bool $isRestartPending = false): self
     {
         return new self(
             uuid: $iso->uuid,
@@ -31,6 +33,7 @@ class LibraryISOData extends Data
             isAdminOnly: $iso->is_admin_only,
             mounted: in_array($state, [MediaMountState::MOUNTED, MediaMountState::AT_RESTART], true),
             state: $state,
+            isRestartPending: $isRestartPending,
             error: $error,
         );
     }

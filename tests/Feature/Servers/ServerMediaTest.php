@@ -1,14 +1,20 @@
 <?php
 
+use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\PowerCommand;
+use App\Enums\Server\ServerPermission;
 use App\Jobs\Server\MountCopiedISOJob;
+use App\Models\AuditLog;
 use App\Models\ISO;
 use App\Models\Storage;
 use App\Models\User;
 use App\Services\ISOs\PendingMounts;
+use App\Services\Servers\Power\ServerPowerLockService;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 
 const DEBIAN = 'local:iso/debian-13.iso';
 
@@ -18,7 +24,10 @@ const DEBIAN = 'local:iso/debian-13.iso';
  */
 function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $size = 700 * 1048576, ?string $task = 'OK'): object
 {
-    $node = (object) ['rows' => $rows, 'files' => $files, 'size' => $size, 'task' => $task, 'writes' => []];
+    $node = (object) [
+        'rows' => $rows, 'files' => $files, 'size' => $size, 'task' => $task, 'writes' => [],
+        'power' => 'running', 'commands' => [],
+    ];
 
     Http::fake([
         '*/pending' => fn () => Http::response(['data' => collect($node->rows)
@@ -49,6 +58,18 @@ function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $siz
         },
         '*/storage/*/content*' => fn ($request) => Http::response(['data' => $request->method() === 'DELETE' ? null
             : array_map(fn (string $file) => ['volid' => "local:iso/$file", 'size' => $node->size], $node->files)]),
+        '*/status/current' => fn () => Http::response(['data' => [
+            'status' => $node->power, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0, 'uptime' => 60,
+        ]]),
+        '*/status/*' => function ($request) use ($node) {
+            if ($request->method() !== 'POST') {
+                return null;
+            }
+
+            $node->commands[] = basename($request->url());
+
+            return Http::response(['data' => 'UPID:power']);
+        },
         '*/download-url' => Http::response(['data' => 'UPID:download']),
         '*/tasks/*/status' => fn () => Http::response(['data' => [
             'upid' => 'UPID:download', 'type' => 'download', 'id' => '', 'user' => 'root@pam', 'node' => 'pve',
@@ -103,6 +124,115 @@ it('empties the drive when it ejects, and mounts the next ISO in there', functio
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertStatus(400)->assertJsonPath('code', 'iso_already_mounted');
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/unmount")->assertNoContent();
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/unmount")->assertStatus(400)->assertJsonPath('code', 'iso_already_unmounted');
+});
+
+describe('mount and restart', function () {
+    beforeEach(function () {
+        Sleep::fake();
+        $this->mount = fn (array $payload = ['restart' => true]) => $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount", $payload);
+        $this->disk = ['scsi0' => ['value' => 'local-lvm:vm-1-disk-0,size=8G']];
+    });
+
+    it('starts the server from the ISO until that is ejected', function (string $power, string $command) {
+        $node = fakeDrives([...$this->disk, 'ide2' => ['value' => 'none,media=cdrom'], 'boot' => ['value' => 'order=scsi0;net0;ide2']]);
+        $node->power = $power;
+
+        ($this->mount)()->assertOk()->assertJsonPath('data.state', 'mounted');
+
+        expect($node->writes)->toBe([
+            ['ide2' => DEBIAN.',media=cdrom', 'digest' => 'abc'],
+            ['boot' => 'order=ide2;scsi0;net0'],
+        ])->and($node->commands)->toBe([$command])
+            ->and(AuditLog::query()->pluck('event')->all())->toBe([AuditEvent::SERVER_POWER_SENT, AuditEvent::SERVER_MEDIA_MOUNTED]);
+
+        $this->postJson("{$this->base}/isos/{$this->iso->uuid}/unmount")->assertNoContent();
+
+        expect(array_slice($node->writes, 2))->toBe([['boot' => 'order=scsi0;net0;ide2'], ['ide2' => 'none,media=cdrom']]);
+    })->with([
+        'a running one' => ['running', 'reboot'],
+        'one that is off' => ['stopped', 'start'],
+    ]);
+
+    it('starts from the ISO when the server has no boot order', function () {
+        $node = fakeDrives([...$this->disk, 'boot' => ['value' => 'legacy=c']]);
+
+        ($this->mount)()->assertOk();
+
+        expect($node->writes[1])->toBe(['boot' => 'order=ide0;sata0;scsi0']);
+    });
+
+    it('only mounts the ISO without it', function () {
+        $node = fakeDrives([...$this->disk, 'boot' => ['value' => 'order=scsi0']]);
+
+        ($this->mount)([])->assertOk();
+
+        expect($node->writes)->toHaveCount(1)->and($node->commands)->toBe([]);
+    });
+
+    it('restarts from an ISO that is already mounted', function () {
+        $node = fakeDrives([...$this->disk, 'ide2' => ['value' => DEBIAN.',media=cdrom'], 'boot' => ['value' => 'order=scsi0;ide2']]);
+
+        ($this->mount)()->assertOk();
+
+        expect($node->writes)->toBe([['boot' => 'order=ide2;scsi0']])->and($node->commands)->toBe(['reboot']);
+    });
+
+    it('takes a drive the server never got out of the boot order', function () {
+        $node = fakeDrives([...$this->disk, 'ide0' => ['pending' => DEBIAN.',media=cdrom'], 'boot' => ['value' => 'order=ide0;scsi0']]);
+
+        $this->deleteJson("{$this->base}/media/ide0")->assertNoContent();
+
+        expect($node->writes)->toBe([['boot' => 'order=scsi0'], ['delete' => 'ide0']]);
+    });
+
+    it('waits for the node to copy the ISO, and for another power action to end', function () {
+        $node = fakeDrives([...$this->disk, 'boot' => ['value' => 'order=scsi0']], files: [], task: null);
+
+        ($this->mount)()->assertAccepted()->assertJsonPath('data.state', 'copying');
+        $this->getJson("{$this->base}/isos")->assertJsonPath('0.isRestartPending', true);
+
+        $node->files = ['debian-13.iso'];
+        $node->task = 'OK';
+        app(ServerPowerLockService::class)->acquire($this->server, PowerCommand::SHUTDOWN);
+        ($this->runCopyJob)();
+        expect($node->commands)->toBe([]);
+
+        Cache::forget(app(ServerPowerLockService::class)->key($this->server));
+        ($this->runCopyJob)();
+
+        expect($node->commands)->toBe(['reboot'])
+            ->and($node->rows['boot'])->toBe(['value' => 'order=ide0;scsi0']);
+        $this->getJson("{$this->base}/isos")->assertJsonPath('0.isRestartPending', false)->assertJsonPath('0.mounted', true);
+    });
+
+    it('mounts nothing while another power action runs', function () {
+        $node = fakeDrives($this->disk);
+        app(ServerPowerLockService::class)->acquire($this->server, PowerCommand::SHUTDOWN);
+
+        ($this->mount)()->assertConflict();
+
+        expect($node->writes)->toBe([]);
+    });
+
+    it('takes the permission to restart and to start', function (array $permissions, int $status) {
+        fakeDrives($this->disk);
+        $this->actingAs(subuser($this->server, [ServerPermission::SETTINGS_MEDIA, ...$permissions]));
+
+        ($this->mount)()->assertStatus($status);
+    })->with([
+        [[], 403],
+        [[ServerPermission::POWER_RESTART], 403],
+        [[ServerPermission::POWER_RESTART, ServerPermission::POWER_START], 200],
+    ]);
+});
+
+it('names a mounted ISO on the Storage page as the library does', function () {
+    fakeDrives(['ide0' => ['value' => 'local:iso/gone.iso,media=cdrom,size=68M'], 'ide2' => ['value' => DEBIAN.',media=cdrom']]);
+
+    $devices = collect($this->getJson("{$this->base}/storage")->assertOk()->json('data.devices'))->keyBy('interface');
+
+    expect($devices['ide0']['mediaName'])->toBe('gone.iso')
+        ->and($devices['ide2']['mediaName'])->toBe('Debian 13');
 });
 
 it('takes back a drive the server never got', function () {

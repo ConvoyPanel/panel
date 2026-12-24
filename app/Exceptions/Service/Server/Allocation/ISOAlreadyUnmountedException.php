@@ -9,7 +9,7 @@ class ISOAlreadyUnmountedException extends BadRequestHttpException implements Ha
 {
     public function __construct()
     {
-        parent::__construct(__('The requested ISO is already unmounted.'));
+        parent::__construct(__("This ISO isn't mounted."));
     }
 
     public function errorCode(): string

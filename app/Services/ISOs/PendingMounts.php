@@ -19,9 +19,10 @@ class PendingMounts
 
     private const FAILED_MINUTES = 30;
 
-    public function wait(Server $server, ISO $iso): void
+    /** @param  bool  $restarts  whether the server restarts from the ISO once it's there */
+    public function wait(Server $server, ISO $iso, bool $restarts = false): void
     {
-        Cache::put($this->key($server, $iso), ['error' => null], now()->addHours(self::HOURS));
+        Cache::put($this->key($server, $iso), ['error' => null, 'restarts' => $restarts], now()->addHours(self::HOURS));
     }
 
     public function isWaiting(Server $server, ISO $iso): bool
@@ -41,7 +42,7 @@ class PendingMounts
         Cache::forget($this->key($server, $iso));
     }
 
-    /** @return ?array{error: ?string} null when nothing waits, `error` when it won't come any more */
+    /** @return ?array{error: ?string, restarts?: bool} null when nothing waits, `error` when it won't come any more */
     public function find(Server $server, ISO $iso): ?array
     {
         return Cache::get($this->key($server, $iso));

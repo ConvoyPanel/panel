@@ -4,21 +4,30 @@ namespace App\Services\Servers;
 
 use App\Data\Server\MountedMediaData;
 use App\Data\Server\Proxmox\Config\DiskData;
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\Disk\DiskMediaType;
 use App\Enums\Server\MediaMountState;
+use App\Enums\Server\PowerCommand;
+use App\Enums\Server\PowerState;
+use App\Exceptions\Http\Server\PowerActionInProgressException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\Allocation\ISOAlreadyMountedException;
 use App\Exceptions\Service\Server\Allocation\ISOAlreadyUnmountedException;
 use App\Exceptions\Service\Server\Allocation\NoAvailableDiskInterfaceException;
+use App\Facades\Audit;
 use App\Jobs\Server\MountCopiedISOJob;
 use App\Models\ISO;
 use App\Models\Server;
+use App\Models\SystemActor;
 use App\Services\ISOs\ISOResidencyService;
 use App\Services\ISOs\PendingMounts;
 use App\Services\Proxmox\ProxmoxTaskWatcher;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\Power\ServerPowerLockService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * The ISOs in a server's CD drives.
@@ -36,6 +45,9 @@ class ServerMediaService
         private ISOResidencyService $residency,
         private PendingMounts $pending,
         private ProxmoxTaskWatcher $tasks,
+        private ProxmoxServerClient $client,
+        private SendServerPowerCommand $power,
+        private ServerPowerLockService $powerLock,
     ) {}
 
     /**
@@ -61,22 +73,29 @@ class ServerMediaService
             ->filter()
             ->values();
 
-        $names = ISO::query()->whereIn('file_name', $mounted->pluck('name'))->pluck('name', 'file_name');
+        $names = ISO::namesOf($mounted->pluck('name'));
 
         return $mounted->each(fn (MountedMediaData $media) => $media->name = $names[$media->name] ?? $media->name);
     }
 
     /**
-     * Mounts the ISO, once the node has it.
+     * Mounts the ISO, once the node has it, and restarts the server from it if asked to.
      *
      * @throws ConnectionException
      * @throws ISOAlreadyMountedException
      * @throws NoAvailableDiskInterfaceException
+     * @throws PowerActionInProgressException
      * @throws RequestException
      */
-    public function mount(Server $server, ISO $iso): MediaMountState
+    public function mount(Server $server, ISO $iso, bool $restarts = false): MediaMountState
     {
+        if ($restarts && $this->powerLock->pending($server) !== null) {
+            throw new PowerActionInProgressException;
+        }
+
         if ($this->pending->isWaiting($server, $iso)) {
+            $this->pending->wait($server, $iso, $restarts);
+
             return MediaMountState::COPYING;
         }
 
@@ -85,15 +104,54 @@ class ServerMediaService
         if ($upid === null) {
             $this->pending->forget($server, $iso);
 
-            return $this->insert($server, $iso);
+            return $restarts ? $this->restartFrom($server, $iso) : $this->insert($server, $iso);
         }
 
-        $this->pending->wait($server, $iso);
+        $this->pending->wait($server, $iso, $restarts);
 
         MountCopiedISOJob::dispatch($server, $iso, $server->node_id, $upid)
             ->delay(now()->addSeconds(MountCopiedISOJob::POLL_SECONDS));
 
         return MediaMountState::COPYING;
+    }
+
+    /**
+     * Restarts the server from an ISO the node has, or starts it if it's off. It starts from the
+     * ISO every time until that is ejected.
+     *
+     * @throws ConnectionException
+     * @throws NoAvailableDiskInterfaceException
+     * @throws PowerActionInProgressException
+     * @throws RequestException
+     */
+    public function restartFrom(Server $server, ISO $iso): MediaMountState
+    {
+        try {
+            $this->insert($server, $iso);
+        } catch (ISOAlreadyMountedException) {
+            // Then it only has to start from it.
+        }
+
+        $slot = $this->holding($this->drives($server), $this->residency->volume($server->node, $iso))->keys()->first();
+        $config = $this->config->setServer($server)->getRawConfig();
+        $others = $this->bootOrder($config) ?: $this->disks($config);
+
+        $this->setBootOrder($server, [$slot, ...array_diff($others, [$slot])]);
+
+        $isOff = $this->client->setServer($server)->getState()->powerState === PowerState::STOPPED;
+        $command = $isOff ? PowerCommand::START : PowerCommand::RESTART;
+
+        $this->power->handle($server, $command);
+        $this->powerLock->attachEntry($server, Audit::record(
+            AuditEvent::SERVER_POWER_SENT,
+            subject: $server,
+            properties: ['command' => $command->value],
+            // In the queue, once the node had downloaded the ISO.
+            actor: Auth::check() ? null : SystemActor::instance(),
+        ));
+
+        // A restart gives a running server the drives it didn't have.
+        return MediaMountState::MOUNTED;
     }
 
     /**
@@ -169,6 +227,8 @@ class ServerMediaService
     {
         $media = $this->mounted($server)->firstWhere('drive', $slot) ?? throw new ISOAlreadyUnmountedException;
 
+        $this->startFromOthers($server, $slot, isDriveKept: $media->state !== MediaMountState::AT_RESTART);
+
         if ($media->state === MediaMountState::AT_RESTART) {
             // The server doesn't have the drive yet, so it can be taken back altogether.
             $this->config->setServer($server)->update(['delete' => $slot]);
@@ -177,6 +237,52 @@ class ServerMediaService
         }
 
         return $media->name;
+    }
+
+    /**
+     * The server started from the drive while the ISO was in it. Empty, it goes last, where Proxmox
+     * puts a new one. A drive that goes away can't stay in the order at all.
+     */
+    private function startFromOthers(Server $server, string $slot, bool $isDriveKept): void
+    {
+        $order = $this->bootOrder($this->config->setServer($server)->getRawConfig());
+        $others = array_values(array_diff($order, [$slot]));
+
+        if ($others === [] || ($isDriveKept ? $order[0] !== $slot : ! in_array($slot, $order, true))) {
+            return;
+        }
+
+        $this->setBootOrder($server, $isDriveKept ? [...$others, $slot] : $others);
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     * @return list<string> network cards included, which a server can start from too
+     */
+    private function bootOrder(array $config): array
+    {
+        return preg_match('/order=([^,]+)/', (string) ($config['boot'] ?? ''), $matches) === 1 ? explode(';', $matches[1]) : [];
+    }
+
+    /**
+     * What Proxmox starts from without an order.
+     *
+     * @param  array<string, mixed>  $config
+     * @return list<string>
+     */
+    private function disks(array $config): array
+    {
+        return array_values(array_filter(
+            array_keys($config),
+            fn (string $key) => preg_match('/^(ide|sata|scsi|virtio)\d+$/', $key) === 1
+                && ! str_contains((string) $config[$key], 'media=cdrom'),
+        ));
+    }
+
+    /** @param  list<string>  $slots */
+    private function setBootOrder(Server $server, array $slots): void
+    {
+        $this->config->setServer($server)->update(['boot' => 'order='.implode(';', $slots)]);
     }
 
     /**
