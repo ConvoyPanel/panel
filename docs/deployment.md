@@ -616,6 +616,18 @@ at boot (`systemctl disable --now apache2`), then run `convoy up`.
 **Everything looks fine but nothing happens when I act on a server.** The worker
 is down. `convoy horizon` tells you; `convoy logs worker` tells you why.
 
+**A server stays busy although nothing happens on its node.** Its background job
+was lost, such as when Redis lost its data or the panel was restored from a
+backup. A migration is undone after about 15 minutes, or at once with **Cancel
+migration** on the server's page. For any other operation, give up on what has
+been running for more than an hour:
+
+```bash
+convoy artisan maintenance:prune-deployments --stuck-age=60
+```
+
+Convoy does this by itself after 24 hours (`DEPLOYMENT_STUCK_AGE`).
+
 **Status indicators are stale.** The scheduler is down. `convoy logs
 scheduler` should show `nodes:poll` and `anchors:poll` running each minute.
 
