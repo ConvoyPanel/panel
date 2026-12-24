@@ -57,6 +57,16 @@ class CommitServerMigrationJob implements ShouldQueue
         failed as private failStep;
     }
 
+    /**
+     * Declared here so that a job queued by an older version of the panel has it.
+     *
+     * @var array<int, int> the storages of disks `qm migrate` put on another one, by id
+     */
+    public array $storageMap = [];
+
+    /** The same. Whether the network is a bridge of another name, which the guest has to be connected to. */
+    public bool $changesBridge = false;
+
     /** Past the window below, so that decides when to stop and keeps the reason. */
     public function retryUntil(): Carbon
     {
@@ -91,11 +101,12 @@ class CommitServerMigrationJob implements ShouldQueue
         public ?int $destinationVmid = null,
         /** The destination's storage row, for the same reason. */
         public ?int $destinationStorageId = null,
-        /** @var array<int, int> the storages of disks `qm migrate` put on another one, by id */
-        public array $storageMap = [],
-        /** Whether that network is a bridge of another name, which the guest has to be connected to. */
-        public bool $changesBridge = false,
-    ) {}
+        array $storageMap = [],
+        bool $changesBridge = false,
+    ) {
+        $this->storageMap = $storageMap;
+        $this->changesBridge = $changesBridge;
+    }
 
     /**
      * @throws RequestException
@@ -262,14 +273,16 @@ class CommitServerMigrationJob implements ShouldQueue
     }
 
     /**
-     * A failed rebind leaves the guest on the destination and the row on the
-     * source, which the placement reconciler resolves within a poll. The
-     * reservation must not outlive the attempt, though, or those addresses are
-     * held out of the pool by a migration that is over.
+     * The reservation must not outlive the migration, or those addresses are
+     * held out of the pool for nothing. The chain's catch has run by now, and
+     * a migration it left running is being finished with them
+     * ({@see FinishMigrationJob}).
      */
     public function failed(?\Throwable $exception): void
     {
-        Address::releaseMigrationReservation($this->reservedAddressIds);
+        if ($this->step->deployment()->firstOrFail()->status->isTerminal()) {
+            Address::releaseMigrationReservation($this->reservedAddressIds);
+        }
 
         $this->failStep($exception);
     }

@@ -159,7 +159,7 @@ if the scheduler is running.
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `APP_AUDIT_PRUNE_DAYS` | `90` | Days of audit log to keep. Security events (authentication, credential and token changes) are exempt and kept forever. |
-| `BACKUP_PRUNE_AGE` | `360` | Minutes after which a server backup that hasn't finished is marked as failed. `0` turns this off. |
+| `BACKUP_PRUNE_AGE` | `360` | Minutes after which a server backup that hasn't finished is marked as failed, unless Proxmox is still making it. `0` turns this off. |
 | `DEPLOYMENT_RETENTION_PERIOD` | `90` | Days of deployment records to keep. |
 | `DEPLOYMENT_STUCK_AGE` | `1440` | Minutes after which an in-progress deployment is treated as stuck. |
 | `PROVISIONER_TIMEOUT_MINUTES` | `60` | Minutes a server's provisioner scripts have to report back once it is started. After that the panel removes their snippet from the node. A later report is still recorded. |

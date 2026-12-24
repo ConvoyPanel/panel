@@ -50,6 +50,7 @@ final class ErrorCatalog
         // Servers
         'server_not_found' => [404, "There's no such server, or the account has no access to it."],
         'server_busy' => [409, 'The server is being installed, moved or deleted.'],
+        'server_migrating' => [409, 'The server is migrating.'],
         'server_locked' => [409, 'Another task on the node has the server, such as a backup or a shutdown. Try again when it finishes.'],
         'server_suspended' => [409, 'The server is suspended.'],
         'server_flagged' => [409, 'The server has a problem an administrator has to resolve first.'],
@@ -137,7 +138,6 @@ final class ErrorCatalog
         'disk_resize_failed' => [503, "Proxmox couldn't resize the disk."],
         'no_settings_to_apply' => [409, 'No restore is waiting for its settings.'],
         'guest_already_recognized' => [409, "The panel recognizes the server's virtual machine."],
-        'server_migrating' => [409, 'The server is migrating.'],
         'next_vmid_retrieval_failed' => [503, "The panel couldn't get a free VMID from Proxmox."],
 
         // Migrations and imports

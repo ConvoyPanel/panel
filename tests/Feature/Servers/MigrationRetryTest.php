@@ -77,6 +77,12 @@ it('retries a node that is out of reach for ten minutes, counted from the last a
     $this->job->assertFailedWith($down);
 });
 
+it('follows a move for a day, which is what terabytes take', function () {
+    $this->freezeTime();
+
+    expect($this->job->retryUntil()->equalTo(now()->addDay()))->toBeTrue();
+});
+
 it('waits between attempts', function () {
     expect($this->job->backoff())->toBe([5, 15, 30]);
 });
@@ -123,6 +129,16 @@ it('starts the guest again after a failed migration, once its node answers', fun
     app()->call([new RestartSourceGuestJob($this->deployment->id, $this->server->node_id), 'handle']);
 
     Http::assertSent(fn ($request) => str_ends_with($request->url(), '/status/start'));
+});
+
+it('has a server that was suspended during the move start once that is lifted', function () {
+    fakePowerState('stopped');
+    // It was off by then, for the move.
+    $this->server->update(['suspended_at' => now(), 'is_started_on_unsuspend' => false]);
+
+    app()->call([new RestartSourceGuestJob($this->deployment->id, $this->server->node_id), 'handle']);
+
+    expect($this->server->fresh()->is_started_on_unsuspend)->toBeTrue();
 });
 
 it('leaves the guest alone when something happened to the server since', function (Closure $change) {

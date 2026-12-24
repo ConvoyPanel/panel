@@ -13,6 +13,7 @@ use App\Models\Storage;
 use App\Models\User;
 use App\Services\Nodes\NodeChangePause;
 use App\Services\Servers\MigrationQueueService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
@@ -125,6 +126,23 @@ it('lets a busy server wait and takes the next one', function () {
     ($this->finish)();
     ($this->advance)();
     expect(($this->moving)())->toBe(['web']);
+});
+
+it('lets a server wait that got busy while the nodes were asked', function () {
+    ($this->add)();
+    $web = $this->servers[0];
+    Server::retrieved(function (Server $server) use ($web) {
+        // Between the look at the queue and the start of the move.
+        if ($server->is($web) && DB::transactionLevel() > 1) {
+            $server->lifecycle = ServerLifecycle::RESTORING_BACKUP;
+        }
+    });
+
+    ($this->advance)();
+
+    expect($web->deployments()->count())->toBe(0)
+        ->and(QueuedMigration::query()->waiting()->where('server_id', $web->id)->exists())->toBeTrue()
+        ->and(($this->moving)())->toBe(['mail']);
 });
 
 it('waits for a node that is cut off from its cluster', function () {

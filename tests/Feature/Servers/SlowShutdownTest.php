@@ -4,6 +4,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\PowerCommand;
+use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\ServerPermission;
 use App\Exceptions\Service\Server\ServerStillRunningException;
 use App\Jobs\Server\FinishPowerActionJob;
@@ -259,6 +260,23 @@ it('does not start a suspended server again', function () {
     ($this->finish)()->assertNotReleased();
 
     expect($this->calls)->toBe(['reboot']);
+});
+
+it('waits for the end of a move before it starts a server again', function () {
+    ($this->send)('restart');
+    $this->travel(303)->seconds();
+    $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
+    ($this->finish)();
+    $this->guest = ['status' => 'stopped', 'uptime' => 0];
+    $this->server->update(['lifecycle' => ServerLifecycle::MIGRATING]);
+
+    ($this->finish)()->assertReleased();
+    expect($this->calls)->toBe(['reboot']);
+
+    $this->server->update(['lifecycle' => ServerLifecycle::READY]);
+
+    ($this->finish)();
+    expect($this->calls)->toBe(['reboot', 'start']);
 });
 
 it('stops waiting for the guest of a server that is suspended', function () {

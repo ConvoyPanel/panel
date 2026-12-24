@@ -2,6 +2,7 @@
 
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\PowerCommand;
+use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\ServerPermission;
 use App\Jobs\Server\MountCopiedISOJob;
 use App\Models\AuditLog;
@@ -278,6 +279,26 @@ it('copies an ISO to the node first, and mounts it when that is done', function 
     expect($node->writes)->toBe([['ide0' => DEBIAN.',media=cdrom', 'digest' => 'abc']]);
     $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.state', 'at_restart');
 });
+
+it('waits with the ISO while something else is done to the server', function (ServerLifecycle $busy) {
+    $node = fakeDrives(files: [], task: null);
+    $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount", ['restart' => true])->assertAccepted();
+    $node->files = ['debian-13.iso'];
+    $node->task = 'OK';
+    $this->server->update(['lifecycle' => $busy]);
+
+    ($this->runCopyJob)();
+
+    expect($node->writes)->toBe([])
+        ->and($node->commands)->toBe([])
+        ->and(app(PendingMounts::class)->isWaiting($this->server, $this->iso))->toBeTrue();
+
+    $this->server->update(['lifecycle' => ServerLifecycle::READY]);
+    ($this->runCopyJob)();
+
+    expect($node->commands)->toBe(['reboot'])
+        ->and(app(PendingMounts::class)->isWaiting($this->server, $this->iso))->toBeFalse();
+})->with([ServerLifecycle::MIGRATING, ServerLifecycle::RESTORING_BACKUP, ServerLifecycle::INSTALLING]);
 
 it('has the node copy an ISO once for two servers', function () {
     fakeDrives(files: [], task: null);

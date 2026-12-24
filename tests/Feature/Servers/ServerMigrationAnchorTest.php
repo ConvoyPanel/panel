@@ -21,6 +21,7 @@ use App\Exceptions\Service\Server\MigrationCanceledException;
 use App\Exceptions\Service\Server\MigrationRefusedException;
 use App\Jobs\Server\DestroySourceGuestJob;
 use App\Jobs\Server\ExportGuestJob;
+use App\Jobs\Server\FinishMigrationJob;
 use App\Jobs\Server\InstallMigratedGuestJob;
 use App\Jobs\Server\RemoveMigrationCopyJob;
 use App\Jobs\Server\RestartSourceGuestJob;
@@ -56,6 +57,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Laravel\SerializableClosure\SerializableClosure;
 
 /**
  * The Anchor transport, end to end and in every way it can fail.
@@ -1644,6 +1646,240 @@ it('finishes the move from the catch when the queue gives up on the delete', fun
         ->flag_reason->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
 
     expect(ServerMigrationTransfer::firstOrFail()->rolled_back_at)->toBeNull();
+});
+
+/** A target whose only bridge fronts another network, with one free address on it. */
+function anotherNetwork(object $test): Address
+{
+    $pool = AddressBlockGroup::factory()->create(['name' => 'Rack B /24']);
+    $block = AddressBlock::factory()->for($pool, 'addressBlockGroup')->create([
+        'base_ip' => '198.51.100.0', 'gateway' => '198.51.100.1', 'prefix_length_from' => 24, 'prefix_length_to' => 32,
+    ]);
+    $test->targetBridge->update(['name' => 'vmbr1']);
+    $test->targetBridge->addressBlockGroups()->sync([$pool->id]);
+
+    return Address::factory()->for($block)->create(['ip' => '198.51.100.20', 'server_id' => null]);
+}
+
+it('finishes the move on the destination when the row could not be moved there', function () {
+    fakeAnchorMigration([
+        '*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200),
+        '*/firewall/ipset*' => Http::response(['data' => []]),
+    ]);
+    $free = anotherNetwork($this);
+    Queue::fake([FinishMigrationJob::class]);
+
+    $failed = false;
+    Server::updating(function (Server $server) use (&$failed) {
+        if (! $failed && $server->isDirty('node_id')) {
+            $failed = true;
+
+            throw new RuntimeException('The database went away.');
+        }
+    });
+
+    expect(fn () => $this->action->execute($this->server, $this->target, true))->toThrow('The database went away.');
+
+    // The old VM is gone, so the move goes on and keeps what it reserved.
+    $deployment = $this->server->deployments()->sole();
+    $rebind = $deployment->steps()->where('name', 'rebind-network')->sole();
+    expect($this->server->fresh())->node_id->toBe($this->source->id)->lifecycle->toBe(ServerLifecycle::MIGRATING)
+        ->and($rebind->status)->toBe(DeploymentStatus::FAILED)
+        ->and($free->fresh()->state)->toBe(AddressState::Reserved);
+    Queue::assertPushed(FinishMigrationJob::class, fn (FinishMigrationJob $job) => $job->delay !== null);
+
+    app()->call([new FinishMigrationJob(ServerMigrationTransfer::sole()->id), 'handle']);
+
+    expect($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->vmid->toBe(900)
+        ->network_interface_id->toBe($this->targetBridge->id)
+        ->primary_ipv4_address_id->toBe($free->id)
+        ->lifecycle->toBe(ServerLifecycle::READY)
+        ->flag_reason->toBeNull()
+        ->and($free->fresh())->state->toBe(AddressState::Assigned)->server_id->toBe($this->server->id)
+        ->and($this->held->fresh())->state->toBe(AddressState::Available)->server_id->toBeNull()
+        ->and($rebind->fresh())->status->toBe(DeploymentStatus::COMPLETED)->error_message->toBeNull()
+        ->and($deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+        ->and(array_count_values(anchorCallSequence())['start'])->toBe(1);
+});
+
+it('connects the guest to its bridge when that failed the first time', function () {
+    $writes = [];
+    fakeAnchorMigration(['https://anchor-pve2.example.com/api/v1/pve/*/qemu/900/config*' => function (Request $request) use (&$writes) {
+        if ($request->method() === 'GET') {
+            return Http::response(guestConfig(['scsi0' => 'local-lvm:vm-150-disk-0,size=32G', 'net0' => 'virtio=BC:24:11:00:00:01,bridge=vmbr0,firewall=1']));
+        }
+
+        // The row is on the destination by now, so only the guest is behind.
+        if (isset($request->data()['net0'])) {
+            $writes[] = $request->data()['net0'];
+        }
+
+        return count($writes) === 1
+            ? Http::response(['errors' => ['net0' => 'invalid format']], 400)
+            : Http::response(['data' => null]);
+    }]);
+    $this->targetBridge->update(['name' => 'vmbr1']);
+
+    try {
+        $this->action->execute($this->server, $this->target, false);
+    } catch (RequestException) {
+    }
+
+    expect($writes)->toHaveCount(2)
+        ->and($writes[1])->toContain('bridge=vmbr1')
+        ->and($this->server->fresh())
+        ->node_id->toBe($this->target->id)
+        ->lifecycle->toBe(ServerLifecycle::READY)
+        ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::COMPLETED);
+});
+
+it('gives up on a move it could not finish either, and frees what was reserved', function () {
+    fakeAnchorMigration();
+    $free = anotherNetwork($this);
+    Server::updating(fn (Server $server) => $server->isDirty('node_id') ? throw new RuntimeException('The database went away.') : null);
+
+    expect(fn () => $this->action->execute($this->server, $this->target, true))->toThrow('The database went away.');
+
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATION_FAILED)
+        ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::FAILED)
+        ->and($free->fresh()->state)->toBe(AddressState::Available);
+});
+
+/*
+ * Upgrading doesn't empty the queue, so the chain of the version before goes on
+ * in this one. The fixture has a move of each kind and the restart after one,
+ * serialized by the code of v6.0.0-alpha.8, with these IDs.
+ */
+describe('a move that the version before queued', function () {
+    beforeEach(function () {
+        $this->queued = function (string $kind, array $steps, ?Closure $prepare = null): object {
+            $payload = json_decode(file_get_contents(base_path('tests/Fixtures/Jobs/migrations-v6.0.0-alpha.8.json')), true)[$kind];
+
+            $this->targetBridge->delete();
+            $this->targetBridge = NetworkInterface::forceCreate(['id' => 800012, 'node_id' => $this->target->id, 'name' => 'vmbr0']);
+            $this->targetBridge->addressBlockGroups()->attach($this->pool->id);
+
+            $this->server->update(['lifecycle' => ServerLifecycle::MIGRATING]);
+            $this->deployment = $this->server->deployments()->forceCreate([
+                'id' => 800001,
+                'server_id' => $this->server->id,
+                'type' => DeploymentType::MIGRATE,
+                'status' => DeploymentStatus::PENDING,
+                'should_start_on_completion' => false,
+                'requested_at' => now(),
+            ]);
+
+            foreach ($steps as $index => $name) {
+                $this->deployment->steps()->forceCreate([
+                    'id' => 800001 + $index,
+                    'deployment_id' => 800001,
+                    'name' => $name,
+                    'sequence' => $index + 1,
+                    'status' => DeploymentStatus::PENDING,
+                    'progress_mode' => ProgressMode::INDETERMINATE,
+                ]);
+            }
+
+            $prepare?->__invoke();
+
+            // Closures are signed with the APP_KEY.
+            SerializableClosure::setSecretKey(str_repeat('k', 32));
+            $job = unserialize(strtr($payload, $kind === 'restart' ? ['i:800011;' => "i:{$this->source->id};"] : []));
+
+            if ($kind !== 'restart') {
+                $job->chained = array_map(fn (string $next) => strtr($next, ['i:800011;' => "i:{$this->target->id};"]), $job->chained);
+            }
+
+            return $job;
+        };
+        $this->queuedCopy = function (): object {
+            $this->destinationStorage->delete();
+            $this->destinationStorage = Storage::factory()->create([
+                'id' => 800013, 'name' => 'local-lvm', 'cluster_id' => $this->destinationCluster->id,
+            ]);
+            $this->target->storages()->attach($this->destinationStorage);
+
+            return ($this->queued)('anchor', [
+                'stop-vm', 'export-guest', 'install-guest', 'verify-guest', 'discard-artifact', 'destroy-source', 'rebind-network', 'start-vm',
+            ], fn () => ServerMigrationTransfer::forceCreate([
+                'id' => 800001,
+                'deployment_id' => 800001,
+                'server_id' => $this->server->id,
+                'source_node_id' => $this->source->id,
+                'destination_node_id' => $this->target->id,
+                'source_vmid' => 150,
+                'destination_vmid' => 900,
+                'destination_storage' => 'local-lvm',
+                'was_running' => true,
+            ]));
+        };
+    });
+
+    it('is finished when Anchor copies the server', function () {
+        fakeAnchorMigration();
+
+        dispatch(($this->queuedCopy)());
+
+        expect($this->deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+            ->and($this->deployment->steps()->pluck('status')->unique()->all())->toBe([DeploymentStatus::COMPLETED])
+            ->and($this->server->fresh())
+            ->node_id->toBe($this->target->id)
+            ->vmid->toBe(900)
+            ->storage_id->toBe(800013)
+            ->network_interface_id->toBe(800012)
+            ->lifecycle->toBe(ServerLifecycle::READY);
+    });
+
+    it('is finished when Proxmox moves the server', function () {
+        fakeAnchorMigration(['*/qemu/*/migrate*' => fn (Request $request) => Http::response(
+            $request->method() === 'GET' ? migratePreconditions() : ['data' => 'UPID:migrate'],
+        )]);
+        joinSourceCluster($this);
+
+        dispatch(($this->queued)('cluster', ['stop-vm', 'migrate-vm', 'rebind-network', 'start-vm']));
+
+        expect($this->deployment->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
+            ->and($this->deployment->steps()->pluck('status')->unique()->all())->toBe([DeploymentStatus::COMPLETED])
+            ->and($this->server->fresh())
+            ->node_id->toBe($this->target->id)
+            ->vmid->toBe(150)
+            ->network_interface_id->toBe(800012)
+            ->lifecycle->toBe(ServerLifecycle::READY);
+    });
+
+    // Its catch is code of that version, which calls into this one.
+    it('is finished from its own catch when the queue gives up on the delete', function () {
+        fakeAnchorMigration();
+        $job = ($this->queuedCopy)();
+        $died = false;
+        ServerMigrationTransfer::updated(function (ServerMigrationTransfer $transfer) use (&$died) {
+            if (! $died && $transfer->wasChanged('source_destroy_requested_at')) {
+                $died = true;
+
+                throw new RuntimeException('The worker was killed.');
+            }
+        });
+
+        expect(fn () => dispatch($job))->toThrow('The worker was killed.');
+
+        expect($this->server->fresh())
+            ->node_id->toBe($this->target->id)
+            ->vmid->toBe(900)
+            ->lifecycle->toBe(ServerLifecycle::READY)
+            ->flag_reason->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
+    });
+
+    it('has its server started again when it was undone', function () {
+        fakeAnchorMigration();
+        $job = ($this->queued)('restart', []);
+        $this->deployment->fail();
+
+        dispatch($job);
+
+        expect(anchorCallSequence())->toContain('start');
+    });
 });
 
 it('undoes nothing once the source has been asked to delete its copy', function () {

@@ -4,14 +4,19 @@ use App\Data\Server\Deployments\DeploymentData;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
+use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\ProgressMode;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Service\Server\MigrationCanceledException;
 use App\Jobs\Middleware\GiveUpOnFailure;
 use App\Jobs\Middleware\StopWithMigration;
+use App\Jobs\Server\CommitServerMigrationJob;
 use App\Jobs\Server\ExportGuestJob;
+use App\Jobs\Server\FinishMigrationJob;
 use App\Jobs\Server\MigrateVmJob;
 use App\Jobs\Server\RestartSourceGuestJob;
+use App\Jobs\Server\StartMigratedGuestJob;
 use App\Jobs\Server\StopVmJob;
 use App\Jobs\Server\UndoLostMigrationJob;
 use App\Models\Node;
@@ -22,6 +27,7 @@ use App\Services\Servers\LostMigrationService;
 use App\Support\Jobs\DeploymentPulse;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Queue\CallQueuedClosure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -178,6 +184,47 @@ it('undoes a migration that has no job anymore, once it is sure', function () {
     expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATION_FAILED)
         ->and($this->deployment->fresh()->status)->toBe(DeploymentStatus::FAILED);
     Queue::assertPushed(RestartSourceGuestJob::class);
+});
+
+it('finishes a lost migration on its destination when the old VM may be gone', function () {
+    $destroy = ($this->step)('destroy-source');
+    ($this->step)('rebind-network', ['status' => DeploymentStatus::PENDING]);
+    $start = ($this->step)('start-vm', ['status' => DeploymentStatus::PENDING]);
+    $transfer = ($this->transfer)([
+        'disposition' => MigrationDisposition::Preserve,
+        'verified_at' => now(),
+        'source_destroy_requested_at' => now(),
+    ]);
+
+    // Also once it counts as stuck, which marks other deployments as failed.
+    $this->travel(2)->days();
+    $this->artisan('maintenance:prune-deployments')->assertSuccessful();
+
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATING)
+        ->and($this->deployment->fresh()->status)->toBe(DeploymentStatus::RUNNING);
+    Queue::assertPushed(FinishMigrationJob::class, 1);
+    Queue::assertNotPushed(RestartSourceGuestJob::class);
+
+    app()->call([new FinishMigrationJob($transfer->id), 'handle']);
+
+    expect($destroy->fresh())
+        ->status->toBe(DeploymentStatus::FAILED)
+        ->error_message->toContain("Couldn't confirm that {$this->server->node->name} deleted VMID {$this->server->vmid}")
+        ->and($this->server->fresh()->flag_reason)->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
+    Queue::assertPushedWithChain(CommitServerMigrationJob::class, [StartMigratedGuestJob::class, CallQueuedClosure::class]);
+
+    // Not a second time while that runs.
+    Cache::lock('laravel_unique_job:'.FinishMigrationJob::class.":{$transfer->id}")->forceRelease();
+    app(LostMigrationService::class)->undo($this->server->fresh(), $this->deployment->fresh());
+    Queue::assertPushed(FinishMigrationJob::class, 1);
+
+    // Lost again after the server was moved over: only the start is left.
+    Queue::fake();
+    $this->deployment->steps()->where('name', 'rebind-network')->update(['status' => DeploymentStatus::COMPLETED]);
+    $start->update(['status' => DeploymentStatus::RUNNING]);
+    app()->call([new FinishMigrationJob($transfer->id), 'handle']);
+    Queue::assertNotPushed(CommitServerMigrationJob::class);
+    Queue::assertPushedWithChain(StartMigratedGuestJob::class, [CallQueuedClosure::class]);
 });
 
 it('waits for a migration Proxmox still runs, and restarts a guest that was stopped for one that failed', function () {

@@ -68,7 +68,7 @@ class DeploymentStep extends Model
     }
 
     /**
-     * The only three ways a step's status may change. Each is a guarded
+     * The only ways a step's status may change. Each is a guarded
      * transition — an illegal or repeated call is a silent no-op, never a
      * corruption — so a job cannot flip a failed step to completed, a retry
      * cannot reset the clock, and a late write cannot un-finish a step.
@@ -133,6 +133,25 @@ class DeploymentStep extends Model
             'status' => DeploymentStatus::FAILED,
             'completed_at' => now(),
             'error_code' => FailureCause::Canceled->value,
+        ]);
+    }
+
+    /**
+     * Back to pending, so that a new job can run a step whose own one is over.
+     * It keeps its task: one Proxmox was asked for isn't asked for again.
+     */
+    public function reopen(): void
+    {
+        if ($this->status === DeploymentStatus::COMPLETED) {
+            return;
+        }
+
+        $this->update([
+            'status' => DeploymentStatus::PENDING,
+            'started_at' => null,
+            'completed_at' => null,
+            'error_code' => null,
+            'error_message' => null,
         ]);
     }
 

@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Support\ByteUnit;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
@@ -52,6 +53,15 @@ class FakeGuest
     /** Whether the guest does what it's asked to when it is asked to shut down. */
     public bool $shutsDown = true;
 
+    /** Whether Proxmox starts a restore though its answer never arrives. Null when it answers. */
+    public ?bool $startsUnanswered = null;
+
+    /** Whether the node answers nothing at all. */
+    public bool $isAway = false;
+
+    /** The restores Proxmox started, as it lists them. @var list<array<string, mixed>> */
+    public array $tasks = [];
+
     /** Calls to refuse, as `METHOD path-suffix` => message. @var array<string, string> */
     public array $refuse = [];
 
@@ -86,6 +96,10 @@ class FakeGuest
         $path = (string) parse_url($request->url(), PHP_URL_PATH);
         $call = $request->method().' '.$path;
 
+        if ($this->isAway) {
+            throw new ConnectionException('cURL error 7: Failed to connect');
+        }
+
         foreach ($this->refuse as $match => $message) {
             [$method, $suffix] = explode(' ', $match, 2);
 
@@ -100,6 +114,14 @@ class FakeGuest
 
         if ($request->method() !== 'GET') {
             $this->calls[] = $request->method().' '.Str::afterLast(preg_replace('#/qemu/\d+#', '/guest', $path), '/guest/');
+        }
+
+        if ($this->startsUnanswered !== null && $request->method() === 'POST' && str_ends_with($path, '/qemu')) {
+            if ($this->startsUnanswered) {
+                $this->restore();
+            }
+
+            throw new ConnectionException('cURL error 28: Operation timed out after 15001 milliseconds with 0 bytes received');
         }
 
         if (preg_match('#/storage/[^/]+/content$#', $path) === 1) {
@@ -121,6 +143,7 @@ class FakeGuest
                 default => ['exitstatus' => 'OK'],
             })['data'],
             (bool) preg_match('#/tasks/[^/]+/log$#', $path) => [],
+            str_ends_with($path, '/tasks') => $this->tasks,
             (bool) preg_match('#/qemu$#', $path) => $this->restore(),
             (bool) preg_match('#/nodes/[^/]+/storage$#', $path) => [self::storage($this->free)],
             str_ends_with($path, '/config') => $request->method() === 'GET' ? [...$this->config, 'digest' => 'abc'] : $this->configure($request->data()),
@@ -196,7 +219,13 @@ class FakeGuest
 
         $this->firewall = $this->backupFirewall;
 
-        return 'UPID:node:restore:'.++$this->restores;
+        $upid = 'UPID:node:restore:'.++$this->restores;
+        $this->tasks[] = [
+            'upid' => $upid, 'node' => 'node', 'pid' => 1, 'pstart' => 1, 'starttime' => now()->timestamp,
+            'type' => 'qmrestore', 'id' => '100', 'user' => 'root@pam', 'status' => 'running',
+        ];
+
+        return $upid;
     }
 
     /** @param  array<string, mixed>  $payload */

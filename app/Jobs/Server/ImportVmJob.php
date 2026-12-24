@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Server;
 
+use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Server\GuestCreationFailedException;
@@ -24,6 +25,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\SkipIfBatchCancelled;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -76,6 +78,13 @@ class ImportVmJob implements ShouldQueue
      */
     public function handle(ServerBuildService $service, ImageResidencyService $residency, VmidAllocator $vmids, ProxmoxTaskWatcher $tasks): void
     {
+        if (! $this->isStillWanted()) {
+            // Not a failure, and nothing for the steps after this one to do.
+            $this->chained = [];
+
+            return;
+        }
+
         $this->residency = $residency;
 
         $deployment = $this->step->deployment;
@@ -128,6 +137,28 @@ class ImportVmJob implements ShouldQueue
         }
 
         $this->step->markCompleted();
+    }
+
+    /**
+     * Whether the server is still being installed. It can be deleted while its image downloads, and
+     * a deletion that found no guest to delete would leave the one created here behind.
+     *
+     * Checked and recorded under the lock that a deletion takes: it either comes first and is seen
+     * here, or finds that this step has started and looks for the guest.
+     */
+    private function isStillWanted(): bool
+    {
+        return DB::transaction(function () {
+            $server = Server::query()->lockForUpdate()->find($this->step->deployment->server_id);
+
+            if ($server?->lifecycle !== ServerLifecycle::INSTALLING) {
+                return false;
+            }
+
+            $this->step->markRunning();
+
+            return true;
+        });
     }
 
     /**

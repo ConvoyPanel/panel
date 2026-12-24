@@ -7,6 +7,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Exceptions\Http\Node\NodeChangesPausedException;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Facades\Audit;
 use App\Jobs\Server\StartQueuedMigrationsJob;
@@ -160,8 +161,10 @@ class MigrationQueueService
         } catch (NodeChangesPausedException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
-            // A node that just went away. It counts as down after the next try.
-            $isPassing = $exception instanceof ConnectionException && ! $exception instanceof AgentUnavailableException;
+            // A node that just went away, which counts as down after the next
+            // try, or something that was started on the server meanwhile.
+            $isPassing = $exception instanceof ConnectionException && ! $exception instanceof AgentUnavailableException
+                || $exception instanceof RefusedException && in_array($exception->errorCode(), ['server_busy', 'disk_being_moved'], true);
 
             if (! $isPassing) {
                 report($exception);

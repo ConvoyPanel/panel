@@ -4,6 +4,7 @@ use App\Enums\Server\Backup\BackupErrorCode;
 use App\Enums\Server\Backup\BackupTrigger;
 use App\Jobs\Backup\PruneScheduledBackupsJob;
 use App\Jobs\Backup\RunScheduledBackupJob;
+use App\Jobs\Backup\WaitUntilBackupIsDeletedJob;
 use App\Jobs\Server\MonitorBackupJob;
 use App\Models\Backup;
 use App\Models\BackupPolicy;
@@ -11,9 +12,11 @@ use App\Models\BackupPolicyOverride;
 use App\Models\BackupSchedule;
 use App\Services\Backups\BackupRetentionService;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -38,6 +41,25 @@ beforeEach(function () {
 });
 
 afterEach(fn () => CarbonImmutable::setTestNow());
+
+function deletionsSent(): int
+{
+    return Http::recorded(fn (Request $request) => $request->method() === 'DELETE')->count();
+}
+
+/** A good backup of a schedule from that night. */
+function scheduledBackup(BackupSchedule $schedule, string $day, array $attributes = []): Backup
+{
+    return Backup::factory()->for($schedule->server)->create([
+        'storage_id' => $schedule->server->storage_id,
+        'backup_schedule_id' => $schedule->id,
+        'trigger' => 'schedule',
+        'is_locked' => false,
+        'file_name' => "vzdump-qemu-100-{$day}.vma.zst",
+        'completed_at' => "{$day} 03:05",
+        ...$attributes,
+    ]);
+}
 
 /** Run one queued RunScheduledBackupJob in-process, the way a worker would. */
 function runScheduledJob(RunScheduledBackupJob $job): void
@@ -240,6 +262,118 @@ describe('one server run', function () {
             ->and($schedule->backups()->whereNull('completed_at')->count())->toBe(1);
     });
 
+    describe('when Proxmox takes long to delete the oldest backup', function () {
+        beforeEach(function () {
+            Sleep::fake();
+            $this->deletion = ['status' => 'running', 'exitstatus' => null];
+            Http::swap(new Factory);
+            fakeProxmox(['*/tasks/*/status' => fn () => Http::response(taskStatusFixture($this->deletion))]);
+
+            $this->server->update(['backup_count_limit' => 2]);
+            $this->schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 2]);
+            [$this->oldest, $this->newer] = [scheduledBackup($this->schedule, '2026-12-05'), scheduledBackup($this->schedule, '2026-12-06')];
+
+            $this->run = function () {
+                $job = (new RunScheduledBackupJob($this->server, BackupTrigger::SCHEDULE, $this->schedule->id, CarbonImmutable::now()))
+                    ->withFakeQueueInteractions();
+                runScheduledJob($job);
+
+                return $job;
+            };
+            $this->followDeletion = function () {
+                $job = Queue::pushed(WaitUntilBackupIsDeletedJob::class)->sole()->withFakeQueueInteractions();
+                app()->call([$job, 'handle']);
+
+                return $job;
+            };
+
+            ($this->run)()->assertReleased(RunScheduledBackupJob::WAIT_SECONDS);
+        });
+
+        afterEach(fn () => Sleep::fake(false));
+
+        it('waits for that, and then makes the new one', function () {
+            // Still at it a minute later, and not asked again.
+            ($this->run)()->assertReleased(RunScheduledBackupJob::WAIT_SECONDS);
+            expect(deletionsSent())->toBe(1)
+                ->and($this->schedule->backups()->count())->toBe(2);
+
+            $this->deletion = ['exitstatus' => 'OK'];
+            ($this->followDeletion)();
+            ($this->run)()->assertNotReleased();
+
+            expect($this->oldest->fresh())->toBeNull()
+                ->and($this->schedule->backups()->failed()->pluck('error_message')->all())->toBe([])
+                ->and($this->schedule->backups()->running()->count())->toBe(1);
+        });
+
+        it('says that the server is at its limit when Proxmox refuses in the end', function () {
+            $this->deletion = ['exitstatus' => 'cannot remove protected snapshot'];
+            $job = ($this->followDeletion)();
+            $job->failed($job->job->failedWith);
+
+            ($this->run)()->assertNotReleased();
+
+            expect(deletionsSent())->toBe(1)
+                ->and($this->oldest->fresh())->not->toBeNull()
+                ->and($this->schedule->backups()->failed()->sole()->error_code)->toBe(BackupErrorCode::LIMIT_REACHED);
+        });
+
+        it('does not wait for a deletion that would not make room', function () {
+            $this->server->update(['backup_count_limit' => 1]);
+
+            ($this->run)()->assertNotReleased();
+
+            expect($this->schedule->backups()->failed()->sole()->error_code)->toBe(BackupErrorCode::LIMIT_REACHED);
+        });
+    });
+
+    describe('when the oldest backup is the only good one', function () {
+        beforeEach(function () {
+            $this->schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 1]);
+            $this->only = scheduledBackup($this->schedule, '2026-12-06', ['size' => 9 * 1024 ** 3]);
+            $this->run = fn () => runScheduledJob(new RunScheduledBackupJob($this->server, BackupTrigger::SCHEDULE, $this->schedule->id, CarbonImmutable::now()));
+        });
+
+        it('keeps it until the new one has succeeded', function (array $limits) {
+            $this->server->update($limits);
+
+            ($this->run)();
+
+            $new = $this->schedule->backups()->running()->sole();
+            expect($this->only->fresh())->not->toBeNull();
+
+            $new->update(['completed_at' => now(), 'size' => 9 * 1024 ** 3]);
+            app(BackupRetentionService::class)->prune($new);
+
+            expect($this->schedule->backups()->pluck('id')->all())->toBe([$new->id]);
+        })->with([
+            'at the count limit' => [['backup_count_limit' => 1]],
+            'at the storage limit' => [['backup_size_limit' => 8 * 1024 ** 3]],
+        ]);
+
+        it('still has it when the new one fails, and tries again the next time', function () {
+            $this->server->update(['backup_count_limit' => 1]);
+
+            ($this->run)();
+            $this->schedule->backups()->running()->sole()->update(['completed_at' => now(), 'error_code' => BackupErrorCode::STORAGE_EXCEEDED]);
+            ($this->run)();
+
+            expect($this->only->fresh())->not->toBeNull()
+                ->and($this->schedule->backups()->running()->count())->toBe(1);
+        });
+
+        it('goes no more than one over the limit', function () {
+            $this->server->update(['backup_count_limit' => 1]);
+            Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id]);
+
+            ($this->run)();
+
+            expect($this->only->fresh())->not->toBeNull()
+                ->and($this->schedule->backups()->failed()->sole()->error_code)->toBe(BackupErrorCode::LIMIT_REACHED);
+        });
+    });
+
     it('keeps its oldest backup when a newer one still uses the space', function () {
         $this->server->update(['backup_size_limit' => 10 * 1024 ** 3]);
         $schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 2]);
@@ -331,6 +465,37 @@ describe('retention', function () {
 
         expect(Backup::query()->pluck('id')->sort()->values()->all())
             ->toBe(collect([$locked->id, $middle->id, $newest->id, $manual->id])->sort()->values()->all());
+    });
+
+    it('deletes the archive of a failed backup along with its record', function (bool $isRefused) {
+        Http::swap(new Factory);
+        fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => $isRefused ? 'cannot remove protected snapshot' : 'OK']))]);
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 2]);
+        // From before a backup that took too long was put right once it succeeded.
+        $late = scheduledBackup($schedule, '2026-12-05', ['error_code' => BackupErrorCode::TIMEOUT]);
+        $failed = scheduledBackup($schedule, '2026-12-04', ['error_code' => BackupErrorCode::OTHER, 'file_name' => null]);
+
+        app(BackupRetentionService::class)->prune(scheduledBackup($schedule, '2026-12-06'));
+
+        expect(deletionsSent())->toBe(1)
+            ->and($late->fresh() === null)->toBe(! $isRefused)
+            ->and($failed->fresh())->toBeNull();
+    })->with(['deleted' => false, 'refused' => true]);
+
+    it('looks for the archive of a backup that nobody saw end', function () {
+        $schedule = BackupSchedule::factory()->for($this->server)->create(['keep' => 2]);
+        $archive = ['volid' => $this->server->storage->name.':backup/vzdump-qemu-100-2026_12_05-03_00_05.vma.zst', 'format' => 'vma.zst', 'size' => 1024, 'ctime' => CarbonImmutable::parse('2026-12-05 03:00:05')->timestamp, 'vmid' => $this->server->vmid];
+        Http::swap(new Factory);
+        fakeProxmox([
+            '*/content?*' => Http::response(['data' => [$archive]]),
+            '*/vzdump/extractconfig*' => Http::response(['data' => "smbios1: uuid={$this->server->smbios_uuid}\nscsi0: local:vm-100-disk-0,size=10G\n"]),
+        ]);
+        $lost = scheduledBackup($schedule, '2026-12-05', ['error_code' => BackupErrorCode::TIMEOUT, 'file_name' => null]);
+        $lost->forceFill(['task_upid' => 'UPID:node:backup', 'created_at' => '2026-12-05 03:00:00'])->save();
+
+        app(BackupRetentionService::class)->prune(scheduledBackup($schedule, '2026-12-06'));
+
+        expect(deletionsSent())->toBe(1)->and($lost->fresh())->toBeNull();
     });
 
     it('uses the client keep count on a changed policy', function () {

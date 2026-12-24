@@ -31,7 +31,8 @@ use Ramsey\Uuid\Uuid;
  * Waits while another backup of the server is still going. Proxmox locks the
  * guest for the length of a backup, so a second one started now would fail,
  * and two schedules sharing a minute is ordinary (a panel-wide policy and a
- * node policy at 03:00, say).
+ * node policy at 03:00, say). It waits the same way for an older backup that
+ * has to go first and takes a while to delete.
  */
 class RunScheduledBackupJob implements ShouldQueue
 {
@@ -98,7 +99,11 @@ class RunScheduledBackupJob implements ShouldQueue
             return;
         }
 
-        $service->run($server, $source, $this->scheduledFor);
+        // A deletion ends within minutes, one way or the other, so this has no limit of its own.
+        // Giving up here would leave the server without the backup that was deleted for this one.
+        if (! $service->run($server, $source, $this->scheduledFor)) {
+            $this->release(self::WAIT_SECONDS);
+        }
     }
 
     /**

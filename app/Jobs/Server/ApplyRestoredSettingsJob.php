@@ -8,12 +8,14 @@ use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\SkipWhileNodeChangesPaused;
 use App\Models\Deployment;
 use App\Models\DeploymentStep;
 use App\Services\Backups\RestoredGuestService;
 use App\Support\Backups\RestorePlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Client\ConnectionException;
@@ -33,13 +35,16 @@ use Throwable;
  * restore has failed, though the backup's data is on the server. It is flagged and can't be
  * started, because the guest still has the backup's network settings.
  */
-class ApplyRestoredSettingsJob implements ShouldQueue
+class ApplyRestoredSettingsJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $timeout = 150;
 
     public int $maxExceptions = 7;
+
+    /** As long as it may run. */
+    public int $uniqueFor = 3600;
 
     /** @var list<int> */
     public array $backoff = [10, 30, 60, 120, 240, 300];
@@ -49,6 +54,11 @@ class ApplyRestoredSettingsJob implements ShouldQueue
         public Deployment $deployment,
     ) {}
 
+    public function uniqueId(): string
+    {
+        return (string) $this->deployment->id;
+    }
+
     public function retryUntil(): CarbonImmutable
     {
         return CarbonImmutable::now()->addHour();
@@ -56,7 +66,7 @@ class ApplyRestoredSettingsJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new ExpiringWithoutOverlapping((string) $this->deployment->server_id, $this->timeout)];
+        return [new SkipWhileNodeChangesPaused, new ExpiringWithoutOverlapping((string) $this->deployment->server_id, $this->timeout)];
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Enums\Server\DeploymentType;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\MigrationTransport;
 use App\Enums\Server\ProgressMode;
+use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\NextVMIDRetrievalException;
 use App\Exceptions\Proxmox\RequestException;
@@ -20,6 +21,7 @@ use App\Jobs\Server\CommitServerMigrationJob;
 use App\Jobs\Server\DestroySourceGuestJob;
 use App\Jobs\Server\DiscardMigrationArtifactJob;
 use App\Jobs\Server\ExportGuestJob;
+use App\Jobs\Server\FinishMigrationJob;
 use App\Jobs\Server\InstallMigratedGuestJob;
 use App\Jobs\Server\MigrateVmJob;
 use App\Jobs\Server\RestartSourceGuestJob;
@@ -47,11 +49,13 @@ use App\Services\Servers\MigrationSpaceService;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerMigrationService;
 use App\Services\Servers\VmidAllocator;
+use App\Support\Jobs\DeploymentPulse;
 use App\Traits\Actions\ManagesDeploymentLifecycle;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
+use RuntimeException;
 use Throwable;
 
 use function now;
@@ -217,6 +221,10 @@ class MigrateServerAction
             $anchor,
             $placement,
         ) {
+            // Asking both nodes took a while, and somebody may have started a
+            // restore or a rebuild since.
+            $this->migration->assertMovable(Server::query()->lockForUpdate()->findOrFail($server->id));
+
             if ($placement !== null) {
                 $this->claimVmid($target, $placement[0]);
             }
@@ -255,6 +263,8 @@ class MigrateServerAction
                 'source_vmid' => $server->vmid,
                 'destination_vmid' => $vmid,
                 'destination_storage' => $storage->name,
+                'disposition' => $candidate->disposition,
+                'destination_interface_id' => $interface?->id,
                 'was_running' => $wasRunning,
             ]);
 
@@ -263,15 +273,7 @@ class MigrateServerAction
                 $this->anchorJobsFor($deployment, $transfer, $candidate->disposition, $interface, $reserved, $released, $storage, $wasRunning),
                 $this->onMoved($deployment),
             ]))
-                ->catch($this->onAnchorFail(
-                    $deployment,
-                    $transfer,
-                    $candidate->disposition,
-                    $interface?->id,
-                    $reserved,
-                    $released,
-                    $storage->id,
-                ))
+                ->catch($this->onAnchorFail($deployment, $transfer, $reserved))
                 ->dispatch()];
         });
 
@@ -550,8 +552,11 @@ class MigrateServerAction
 
     /**
      * What follows `destroy-source`: move the row onto the destination copy,
-     * then start it if the source was running. Built in one place because a
-     * failure past the point of no return runs these again, from the catch.
+     * then start it if the source was running. Built in one place because
+     * {@see self::finish()} runs these again.
+     *
+     * The catch of a chain that an older version of the panel queued calls
+     * this by its name, with these arguments.
      *
      * @param  array<int, int>  $reserved
      * @param  array<int, int>  $released
@@ -565,7 +570,7 @@ class MigrateServerAction
         MigrationDisposition $disposition,
         array $reserved,
         array $released,
-        int $storageId,
+        ?int $storageId,
     ): array {
         $jobs = [new CommitServerMigrationJob(
             $rebind,
@@ -586,9 +591,14 @@ class MigrateServerAction
         return $jobs;
     }
 
+    /**
+     * Also for a server whose row is on that node already: its guest may not
+     * have been connected yet, and the bridge it came from is forgotten.
+     */
     private static function changesBridge(Server $server, ?NetworkInterface $interface): bool
     {
-        return $interface !== null && $interface->name !== $server->networkInterface?->name;
+        return $interface !== null
+            && ($interface->node_id === $server->node_id || $interface->name !== $server->networkInterface?->name);
     }
 
     /** The migration may have been undone before its first job got to run. */
@@ -654,41 +664,17 @@ class MigrateServerAction
      *
      * Past it -- the source has been asked to delete its copy -- nothing is
      * undone, because the verified copy on the destination may be the only
-     * one left. {@see DestroySourceGuestJob} doesn't fail once it has sent the
-     * delete, so reaching this from there means the queue gave up on it. If
-     * the chain stopped before the server was moved onto the destination, the
-     * rest of the chain runs from here, and the server is flagged because
-     * nobody saw the source copy go.
+     * one left. What is left of the chain runs once more instead, whichever
+     * job it stopped at.
      *
      * @param  array<int, int>  $reserved
-     * @param  array<int, int>  $released
      */
-    private function onAnchorFail(
-        Deployment $deployment,
-        ServerMigrationTransfer $transfer,
-        MigrationDisposition $disposition,
-        ?int $interfaceId,
-        array $reserved,
-        array $released,
-        int $storageId,
-    ): callable {
+    private function onAnchorFail(Deployment $deployment, ServerMigrationTransfer $transfer, array $reserved): callable
+    {
         $fail = $this->onFailOrCancel($deployment);
-        $complete = $this->onMoved($deployment);
 
-        return function (Throwable $exception) use (
-            $fail,
-            $complete,
-            $deployment,
-            $transfer,
-            $disposition,
-            $interfaceId,
-            $reserved,
-            $released,
-            $storageId,
-        ) {
-            $transfer->refresh();
-
-            if (! $transfer->isPastPointOfNoReturn()) {
+        return function (Throwable $exception) use ($fail, $deployment, $transfer, $reserved) {
+            if (! $transfer->refresh()->isPastPointOfNoReturn()) {
                 app(AnchorMigrationRollbackService::class)->rollback($transfer, $reserved);
 
                 $fail($exception);
@@ -696,40 +682,75 @@ class MigrateServerAction
                 return;
             }
 
-            // Already settled: the forward chain below finished it, or an
-            // earlier run of this callback failed it.
+            // Already settled: an earlier run of this callback finished it.
             if ($deployment->refresh()->status->isTerminal()) {
                 return;
             }
 
-            $steps = $deployment->steps()->get()->keyBy('name');
-            $rebind = $steps->get('rebind-network');
+            FinishMigrationJob::dispatch($transfer->id)->delay(now()->addSeconds(FinishMigrationJob::DELAY_SECONDS));
+        };
+    }
 
-            if ($rebind?->status !== DeploymentStatus::PENDING) {
-                $fail($exception);
+    /**
+     * Runs what is left of an Anchor migration past the point of no return:
+     * moves the row onto the copy, if it isn't there yet, and starts it. What
+     * the chain was given is read back, because the chain may be lost.
+     *
+     * The server is flagged when nobody saw the source copy go.
+     */
+    public function finish(ServerMigrationTransfer $transfer): void
+    {
+        $deployment = $transfer->deployment;
 
-                return;
+        if ($deployment->status->isTerminal()) {
+            return;
+        }
+
+        $server = $transfer->server;
+        $steps = $deployment->steps()->get()->keyBy('name');
+        $destroy = $steps->get('destroy-source');
+
+        if ($transfer->isCommitted()) {
+            $destroy?->markCompleted();
+        } else {
+            // One that already ended without an answer says more about why.
+            if ($destroy?->status->isTerminal() === false) {
+                $destroy->markFailed(new RuntimeException($transfer->unconfirmedDelete()));
             }
 
-            if (! $transfer->isCommitted()) {
+            if ($server->flag_reason !== ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED) {
                 $transfer->flagSourceForReview();
             }
+        }
 
-            Bus::chain([
-                ...self::anchorForwardJobs(
-                    $transfer,
-                    $rebind,
-                    $steps->get('start-vm'),
-                    $interfaceId,
-                    $disposition,
-                    $reserved,
-                    $released,
-                    $storageId,
-                ),
-                $complete,
-            ])
-                ->catch($fail)
-                ->dispatch();
-        };
+        // The rebind assigns these and releases the old ones in one go, so
+        // with none left the server has its new addresses already.
+        $reserved = Address::query()
+            ->where('migration_deployment_id', $deployment->id)
+            ->where('state_reason', AddressStateReason::Migration)
+            ->pluck('id')
+            ->all();
+
+        $jobs = array_filter(self::anchorForwardJobs(
+            $transfer,
+            $steps->get('rebind-network'),
+            $steps->get('start-vm'),
+            $transfer->destination_interface_id,
+            $transfer->disposition,
+            $reserved,
+            $reserved === [] ? [] : $server->addresses()->pluck('id')->all(),
+            $transfer->destinationNode->storages()->where('storages.name', $transfer->destination_storage)->value('storages.id'),
+        ), fn (CommitServerMigrationJob|StartMigratedGuestJob $job) => $job->step->status !== DeploymentStatus::COMPLETED);
+
+        foreach ($jobs as $job) {
+            $job->step->reopen();
+        }
+
+        // The first job may have to wait for a worker, and this isn't lost until then.
+        DeploymentPulse::beat($deployment->id);
+
+        Bus::chain([...$jobs, $this->onMoved($deployment)])
+            ->catch($this->onFail($deployment, ServerLifecycle::MIGRATION_FAILED))
+            ->dispatch();
     }
 }

@@ -83,6 +83,8 @@ class PruneDeploymentsCommand extends Command
         // a started_at fall back to requested_at.
         $stuckDeploymentsQuery = Deployment::query()
             ->where('status', DeploymentStatus::RUNNING)
+            // Taken care of above. One that can't be undone goes on.
+            ->whereRelation('server', 'lifecycle', '!=', ServerLifecycle::MIGRATING)
             ->whereRaw('COALESCE(started_at, requested_at) <= ?', [$threshold]);
 
         $count = $stuckDeploymentsQuery->count();
@@ -123,16 +125,18 @@ class PruneDeploymentsCommand extends Command
                         'completed_at' => now(),
                     ]);
 
-                // One whose backup was restored but whose settings weren't
-                // applied has the backup's network, and must not start.
+                // Once Proxmox was asked for the restore the guest may have the
+                // backup's network, and must not start until it has its own.
                 Server::query()
                     ->whereIn('id', $serverIds)
                     ->where('lifecycle', ServerLifecycle::RESTORING_BACKUP)
                     ->whereHas('deployments', fn ($query) => $query
                         ->whereIn('id', $deploymentIds)
-                        ->whereHas('steps', fn ($steps) => $steps
-                            ->where('name', 'restore-backup')
-                            ->where('status', DeploymentStatus::COMPLETED))
+                        ->where(fn ($query) => $query
+                            ->whereNotNull('context->restore_requested_at')
+                            ->orWhereHas('steps', fn ($steps) => $steps
+                                ->where('name', 'restore-backup')
+                                ->whereNotNull('task_upid')))
                         ->whereHas('steps', fn ($steps) => $steps
                             ->where('name', 'apply-settings')
                             ->where('status', '!=', DeploymentStatus::COMPLETED)))

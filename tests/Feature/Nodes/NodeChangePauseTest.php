@@ -3,6 +3,9 @@
 use App\Enums\Admin\AdminPermission;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Node\NodeStatus;
+use App\Enums\Server\DeploymentStatus;
+use App\Enums\Server\DeploymentType;
+use App\Enums\Server\ProgressMode;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Http\Node\NodeChangesPausedException;
@@ -12,12 +15,17 @@ use App\Jobs\Node\PollNodeStatusJob;
 use App\Jobs\Node\ReconcileFirewallPoliciesJob;
 use App\Jobs\Node\ReconcileNodeAccessJob;
 use App\Jobs\Node\SyncPortForwardsJob;
+use App\Jobs\Server\ApplyRestoredSettingsJob;
 use App\Jobs\Server\CheckPendingChangesJob;
+use App\Jobs\Server\FindRestoreTaskJob;
 use App\Jobs\Server\FinishGuestImportJob;
+use App\Jobs\Server\MonitorBackupRestorationJob;
+use App\Jobs\Server\ShutDownForRestoreJob;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Jobs\Server\SyncServerProxmoxTagsJob;
 use App\Jobs\Server\SyncServerRateLimitJob;
 use App\Models\AuditLog;
+use App\Models\Deployment;
 use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Server;
@@ -197,6 +205,7 @@ it('skips the scheduled commands that change nodes, and runs the ones that look'
         'maintenance:prune-deployments',
         'maintenance:undo-lost-migrations',
         'maintenance:resume-lost-backups',
+        'maintenance:resume-lost-restores',
         'maintenance:prune-backups',
         'backups:run-schedules',
         'nodes:catch-up',
@@ -227,6 +236,34 @@ it('does the same for the jobs that take a server', function (string $job) {
 
     Http::assertNothingSent();
 })->with([SyncServerRateLimitJob::class, CheckPendingChangesJob::class]);
+
+it('leaves an unfinished restore as it is, which is taken on again after the pause', function (Closure $job) {
+    Http::fake();
+    $this->server->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
+    $deployment = $this->server->deployments()->create([
+        'type' => DeploymentType::RESTORE,
+        'status' => DeploymentStatus::RUNNING,
+        'should_start_on_completion' => true,
+        'context' => ['restore' => [], 'restore_requested_at' => now()->subDay()->getTimestamp()],
+        'requested_at' => now()->subDay(),
+        'started_at' => now()->subDay(),
+    ]);
+    $deployment->addSteps(array_map(
+        fn (string $name) => ['name' => $name, 'status' => DeploymentStatus::PENDING, 'progress_mode' => ProgressMode::INDETERMINATE],
+        ['shut-down-vm', 'restore-backup', 'apply-settings', 'start-vm'],
+    ));
+
+    dispatch_sync($job($deployment->fresh('steps')));
+
+    Http::assertNothingSent();
+    expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
+        ->and($deployment->fresh()->status)->toBe(DeploymentStatus::RUNNING);
+})->with([
+    'shutting down' => [fn (Deployment $deployment) => new ShutDownForRestoreJob($deployment->steps[0])],
+    'looking for it' => [fn (Deployment $deployment) => new FindRestoreTaskJob($deployment->steps[1])],
+    'restoring' => [fn (Deployment $deployment) => new MonitorBackupRestorationJob($deployment->server, 'UPID:restore')],
+    'applying the settings' => [fn (Deployment $deployment) => new ApplyRestoredSettingsJob($deployment)],
+]);
 
 it("doesn't stop a suspended server that runs until the pause ends", function () {
     Queue::fake();

@@ -8,6 +8,7 @@ use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\FailureCause;
 use App\Enums\Server\ServerLifecycle;
 use App\Exceptions\Proxmox\RequestException;
+use App\Jobs\Server\FinishMigrationJob;
 use App\Jobs\Server\RestartSourceGuestJob;
 use App\Models\Address;
 use App\Models\Deployment;
@@ -15,10 +16,11 @@ use App\Models\DeploymentStep;
 use App\Models\Server;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Proxmox\Server\ProxmoxActivityClient;
+use App\Support\Jobs\DeploymentPulse;
 use Illuminate\Http\Client\ConnectionException;
 
 /**
- * Undoes a migration whose jobs are gone, such as after Redis lost its queue.
+ * Ends a migration whose jobs are gone, such as after Redis lost its queue.
  * Its chain can't do it, and a server that is migrating can't be started,
  * deleted or moved.
  */
@@ -40,9 +42,22 @@ class LostMigrationService
         return $this->migrateTask($deployment) === TaskStatus::RUNNING;
     }
 
+    /** A migration that can't be undone anymore is finished on its destination. */
     public function undo(Server $server, ?Deployment $deployment): void
     {
         $transfer = ServerMigrationTransfer::firstWhere('deployment_id', $deployment?->id);
+
+        // Without a disposition, an older version of the panel started it and
+        // didn't write down what finishing it takes.
+        if ($transfer?->disposition !== null
+            && $transfer->isPastPointOfNoReturn()
+            && ! $deployment->status->isTerminal()) {
+            if (! DeploymentPulse::isBeating($deployment->id)) {
+                FinishMigrationJob::dispatch($transfer->id);
+            }
+
+            return;
+        }
 
         if ($transfer?->isPastPointOfNoReturn() === false) {
             $this->rollback->rollback($transfer);

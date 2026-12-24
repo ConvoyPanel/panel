@@ -2,6 +2,7 @@
 
 namespace App\Services\Backups;
 
+use App\Data\Server\Proxmox\Activity\TaskData;
 use App\Data\Server\Proxmox\Backup\BackupData;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Server\DeploymentStatus;
@@ -15,18 +16,22 @@ use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\VmidOwner;
 use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\GuestIdentityException;
+use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Exceptions\Service\Backup\BackupArchiveMissingException;
 use App\Exceptions\Service\Backup\BackupKeyMissingException;
 use App\Exceptions\Service\Backup\BackupStorageUnavailableException;
 use App\Facades\Audit;
 use App\Jobs\Server\ApplyRestoredSettingsJob;
+use App\Jobs\Server\FindRestoreTaskJob;
 use App\Jobs\Server\MonitorBackupRestorationJob;
 use App\Jobs\Server\ShutDownForRestoreJob;
 use App\Models\Backup;
 use App\Models\Deployment;
+use App\Models\DeploymentStep;
 use App\Models\Server;
 use App\Models\SystemActor;
+use App\Services\Proxmox\Server\ProxmoxActivityClient;
 use App\Services\Proxmox\Server\ProxmoxBackupClient;
 use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
@@ -36,6 +41,7 @@ use App\Services\Servers\Power\ServerShutdown;
 use App\Services\Servers\SendServerPowerCommand;
 use App\Support\Backups\BackupContents;
 use App\Support\Backups\RestorePlan;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
@@ -48,11 +54,18 @@ use Throwable;
  */
 class RestoreFromBackupService
 {
+    /** How long Proxmox may take to start a restore. After that one it doesn't list never began. */
+    private const START_SECONDS = 120;
+
+    /** How far a node's clock may be from the panel's when a restore is matched by its time. */
+    private const CLOCK_TOLERANCE_SECONDS = 120;
+
     public function __construct(
         private ConnectionInterface $connection,
         private ProxmoxServerClient $serverClient,
         private ProxmoxBackupClient $proxmoxClient,
         private ProxmoxConfigClient $configClient,
+        private ProxmoxActivityClient $activity,
         private BackupArchiveService $archives,
         private RestorePlanner $planner,
         private RestoredGuestService $guest,
@@ -154,7 +167,7 @@ class RestoreFromBackupService
                 return;
             }
 
-            $this->restore($deployment, $backup, $archive, $plan, $hasGuest);
+            $this->restore($deployment, $archive, $plan, $hasGuest);
         });
     }
 
@@ -183,21 +196,135 @@ class RestoreFromBackupService
 
         $plan = $this->plan($server, $backup, $contents, $guestConfig, $this->unfinished($server, $deployment));
 
-        $this->restore($deployment, $backup, $archive, $plan, hasGuest: true);
+        $this->restore($deployment, $archive, $plan, hasGuest: true);
+    }
+
+    /**
+     * Whether Proxmox was asked for the restore, so that it may be overwriting the server. From
+     * then on it is only followed: asking again would restore twice, and giving up would let the
+     * server start with the backup's network.
+     */
+    public function isRequested(Deployment $deployment): bool
+    {
+        return isset($deployment->context['restore_requested_at'])
+            || $deployment->steps()->where('name', 'restore-backup')->whereNotNull('task_upid')->exists();
+    }
+
+    /**
+     * Queues the job that takes a restore on from where it is. Each of them is unique, so this does
+     * nothing for a restore that still has its job.
+     */
+    public function follow(Deployment $deployment): void
+    {
+        $steps = $deployment->steps()->get()->keyBy('name');
+        $restore = $steps->get('restore-backup');
+
+        if ($restore === null) {
+            return;
+        }
+
+        if ($restore->status->isTerminal()) {
+            ApplyRestoredSettingsJob::dispatch($deployment)->afterCommit();
+        } elseif ($restore->task_upid !== null) {
+            MonitorBackupRestorationJob::dispatch($deployment->server, $restore->task_upid, $deployment->context['backup']['id'] ?? null)->afterCommit();
+        } elseif ($this->isRequested($deployment)) {
+            FindRestoreTaskJob::dispatch($restore)->afterCommit();
+        } elseif ($steps->has('shut-down-vm')) {
+            ShutDownForRestoreJob::dispatch($steps->get('shut-down-vm'))->afterCommit();
+        }
+    }
+
+    /**
+     * Finds out about a restore whose request wasn't answered. Proxmox may have accepted it all the
+     * same, and one it accepted overwrites the server.
+     *
+     * @return bool whether that is settled: the restore is followed, or it never started and was
+     *              given up
+     *
+     * @throws RequestException when the node can't say
+     * @throws ConnectionException when the node can't say
+     */
+    public function findTask(Deployment $deployment): bool
+    {
+        $server = $deployment->server;
+        $requestedAt = CarbonImmutable::createFromTimestamp($deployment->context['restore_requested_at']);
+        $known = DeploymentStep::query()
+            ->whereRelation('deployment', 'server_id', $server->id)
+            ->whereNotNull('task_upid')
+            ->pluck('task_upid');
+
+        $task = $this->activity->setServer($server)->getTasks(limitRows: 50, source: 'all')
+            ->filter(fn (TaskData $task) => $task->type === 'qmrestore'
+                && $task->targetId === (string) $server->vmid
+                && $task->startTime->greaterThanOrEqualTo($requestedAt->subSeconds(self::CLOCK_TOLERANCE_SECONDS))
+                && ! $known->contains($task->uniqueProcessId))
+            ->sortByDesc(fn (TaskData $task) => $task->startTime->getTimestamp())
+            ->first();
+
+        if ($task !== null) {
+            $deployment->steps()->where('name', 'restore-backup')->update(['task_upid' => $task->uniqueProcessId]);
+            $this->follow($deployment);
+
+            return true;
+        }
+
+        if ($requestedAt->greaterThan(now()->subSeconds(self::START_SECONDS))) {
+            return false;
+        }
+
+        $this->abandon(
+            $deployment,
+            new ConnectionException("Proxmox didn't answer when it was asked to restore the backup, and didn't start it."),
+            keepsPlan: ! $this->putDisksBack($deployment),
+        );
+
+        return true;
+    }
+
+    /**
+     * Puts the disks back that were taken off for a restore that never started.
+     *
+     * @return bool whether they are back on
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function putDisksBack(Deployment $deployment): bool
+    {
+        $plan = RestorePlan::fromArray($deployment->context['restore']);
+
+        try {
+            if ($plan->slotsToDetach() !== []) {
+                $this->guest->reattach($deployment->server, $plan);
+            }
+
+            return true;
+        } catch (Throwable $e) {
+            // Tried again once the node answers.
+            if ($this->isUnanswered($e)) {
+                throw $e;
+            }
+
+            report($e);
+
+            return false;
+        }
     }
 
     /**
      * A restore that was given up before Proxmox changed anything. A server that had already shut
      * down for it starts again.
+     *
+     * @param  bool  $keepsPlan  for the next restore, which then finds the disks that are still off
      */
-    public function abandon(Deployment $deployment, ?Throwable $exception): void
+    public function abandon(Deployment $deployment, ?Throwable $exception, bool $keepsPlan = false): void
     {
         $step = $deployment->steps()->where('status', '!=', DeploymentStatus::COMPLETED)->firstOrFail();
         $step->markFailed($exception);
 
         $deployment->steps()->where('status', DeploymentStatus::PENDING)->delete();
         $lifecycle = $deployment->lifecycleOnFailure();
-        $deployment->context = Arr::only($deployment->context ?? [], ['backup']);
+        $deployment->context = Arr::only($deployment->context ?? [], $keepsPlan ? ['backup', 'restore'] : ['backup']);
         $deployment->fail($lifecycle);
 
         Audit::record(
@@ -210,7 +337,7 @@ class RestoreFromBackupService
             actor: SystemActor::instance(),
         );
 
-        if ($step->name !== 'shut-down-vm') {
+        if ($step->name !== 'shut-down-vm' && $deployment->should_start_on_completion) {
             rescue(fn () => $this->power->handle($deployment->server, PowerCommand::START));
         }
     }
@@ -228,7 +355,7 @@ class RestoreFromBackupService
         return $firewall === null ? $plan : $plan->withFirewall($firewall);
     }
 
-    private function restore(Deployment $deployment, Backup $backup, BackupData $archive, RestorePlan $plan, bool $hasGuest): void
+    private function restore(Deployment $deployment, BackupData $archive, RestorePlan $plan, bool $hasGuest): void
     {
         $server = $deployment->server;
 
@@ -236,10 +363,55 @@ class RestoreFromBackupService
         $server->update(['host_keys' => null, 'host_keys_fetched_at' => null]);
         $deployment->update(['context' => [...$deployment->context, 'restore' => $plan->toArray()]]);
 
+        /** @var DeploymentStep $step */
         $step = $deployment->steps()->where('name', 'restore-backup')->firstOrFail();
-        $step->kickOnce(fn () => $hasGuest ? $this->start($server, $archive, $plan) : $this->startNew($server, $archive));
+        $step->markRunning();
+        $step->update(['task_upid' => $hasGuest ? $this->start($deployment, $archive, $plan) : $this->startNew($deployment, $archive)]);
 
-        MonitorBackupRestorationJob::dispatch($server, $step->task_upid, $backup->id)->afterCommit();
+        $this->follow($deployment);
+    }
+
+    /**
+     * Asks Proxmox to restore the archive.
+     *
+     * @return ?string its UPID, or null when no answer came, and {@see self::findTask()} has to find
+     *                 out whether it started
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function request(Deployment $deployment, BackupData $archive, bool $isReplacing): ?string
+    {
+        $context = $deployment->context;
+        // Kept before it is sent, so that a worker killed right after doesn't ask again.
+        $deployment->update(['context' => [...$context, 'restore_requested_at' => now()->getTimestamp()]]);
+
+        try {
+            return $this->proxmoxClient->setServer($deployment->server)->restore($archive->volumeId, $isReplacing);
+        } catch (Throwable $e) {
+            if ($this->isUnanswered($e)) {
+                report($e);
+
+                return null;
+            }
+
+            $deployment->update(['context' => $context]);
+
+            throw $e;
+        }
+    }
+
+    /** Whether a request may have reached Proxmox without its answer reaching the panel. */
+    private function isUnanswered(Throwable $e): bool
+    {
+        return match (true) {
+            // Never sent.
+            $e instanceof AgentUnavailableException => false,
+            $e instanceof ConnectionException => true,
+            // The panel's or Anchor's token was refused, and so was the request.
+            $e instanceof RequestException => $e->isUnanswered() && $e->response->status() !== 401,
+            default => false,
+        };
     }
 
     /**
@@ -361,15 +533,19 @@ class RestoreFromBackupService
      * Detaches what the restore would delete, then starts it. If it doesn't start, the disks go
      * straight back.
      *
+     * @return ?string see {@see self::request()}
+     *
      * @throws RequestException
      * @throws ConnectionException
      */
-    private function start(Server $server, BackupData $archive, RestorePlan $plan): string
+    private function start(Deployment $deployment, BackupData $archive, RestorePlan $plan): ?string
     {
+        $server = $deployment->server;
+
         try {
             $this->guest->detach($server, $plan);
 
-            return $this->proxmoxClient->setServer($server)->restore($archive->volumeId);
+            return $this->request($deployment, $archive, isReplacing: true);
         } catch (Throwable $e) {
             if ($plan->slotsToDetach() !== []) {
                 try {
@@ -386,19 +562,21 @@ class RestoreFromBackupService
     /**
      * Starts a restore for a server whose guest is gone.
      *
+     * @return ?string see {@see self::request()}
+     *
      * @throws RequestException
      * @throws ConnectionException
      */
-    private function startNew(Server $server, BackupData $archive): string
+    private function startNew(Deployment $deployment, BackupData $archive): ?string
     {
         try {
-            return $this->proxmoxClient->setServer($server)->restore($archive->volumeId, isReplacing: false);
+            return $this->request($deployment, $archive, isReplacing: false);
         } catch (RequestException $e) {
             // unable to restore VM 100 - VM 100 already exists on node 'pve'
             if (preg_match('/\b(?:VM|CT) \d+ already exists\b/', $e->getMessage()) === 1) {
                 throw RefusedException::conflict(
                     'vmid_in_use',
-                    __("Something else in Proxmox has this server's VM number (:vmid), so the backup wasn't restored. An administrator has to look at it.", ['vmid' => $server->vmid]),
+                    __("Something else in Proxmox has this server's VM number (:vmid), so the backup wasn't restored. An administrator has to look at it.", ['vmid' => $deployment->server->vmid]),
                 );
             }
 

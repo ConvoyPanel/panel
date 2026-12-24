@@ -593,17 +593,11 @@ class Server extends Model
     public function mayHaveGuest(): bool
     {
         return match ($this->lifecycle) {
-            // A UUID is recorded right before the first create is sent.
-            ServerLifecycle::DEFERRED_OS_SELECTION,
+            // One without a deployment waits for its first operating system.
+            ServerLifecycle::DEFERRED_OS_SELECTION => $this->hasStartedCreatingGuest(),
+            // One without a deployment was installed by 5.x, which kept no record of how far it got.
             ServerLifecycle::INSTALLING,
-            ServerLifecycle::INSTALL_FAILED => $this->smbios_uuid !== null
-                || $this->deployments()
-                    ->where(fn (Builder $query) => $query
-                        ->where('type', DeploymentType::IMPORT)
-                        ->orWhereHas('steps', fn (Builder $steps) => $steps
-                            ->where('name', '!=', 'fetch-image')
-                            ->whereNotNull('started_at')))
-                    ->exists(),
+            ServerLifecycle::INSTALL_FAILED => $this->hasStartedCreatingGuest() || $this->deployments()->doesntExist(),
             // Decided when the deletion was first asked for.
             ServerLifecycle::DELETING,
             ServerLifecycle::DELETION_FAILED => $this->deployments()
@@ -613,6 +607,19 @@ class Server extends Model
                 ?->steps()->where('name', 'delete-vm')->exists() ?? true,
             default => true,
         };
+    }
+
+    private function hasStartedCreatingGuest(): bool
+    {
+        // A UUID is recorded right before the first create is sent.
+        return $this->smbios_uuid !== null
+            || $this->deployments()
+                ->where(fn (Builder $query) => $query
+                    ->where('type', DeploymentType::IMPORT)
+                    ->orWhereHas('steps', fn (Builder $steps) => $steps
+                        ->where('name', '!=', 'fetch-image')
+                        ->whereNotNull('started_at')))
+                ->exists();
     }
 
     /**

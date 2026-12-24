@@ -8,6 +8,7 @@ use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\ServerPermission;
 use App\Jobs\Server\CompleteDeploymentJob;
 use App\Jobs\Server\DeleteVmJob;
+use App\Jobs\Server\ImportVmJob;
 use App\Jobs\Server\StopVmJob;
 use App\Jobs\Server\SyncServerProxmoxTagsJob;
 use App\Jobs\Server\SyncServerRateLimitJob;
@@ -129,14 +130,63 @@ it('offers no group without anything to install', function () {
     expect($names)->toBe([$image->group->name]);
 });
 
+/** Whether the queued jobs stop and delete a VM. */
+function deletesVm(): bool
+{
+    return collect(Queue::pushedJobs())->flatten(1)->pluck('job')
+        ->flatMap(fn (object $job) => [$job, ...array_map(unserialize(...), $job->chained ?? [])])
+        ->contains(fn (object $job) => $job instanceof StopVmJob || $job instanceof DeleteVmJob);
+}
+
 it('deletes a server that never had a VM without asking for one', function () {
     Http::fake();
 
     $this->actingAs(admin())->deleteJson("/api/admin/servers/{$this->server->uuid}")->assertSuccessful();
 
-    $jobs = collect(Queue::pushedJobs())->flatten(1)->pluck('job')
-        ->flatMap(fn (object $job) => [$job, ...array_map(unserialize(...), $job->chained ?? [])]);
-    expect($jobs->contains(fn (object $job) => $job instanceof StopVmJob || $job instanceof DeleteVmJob))->toBeFalse();
+    expect(deletesVm())->toBeFalse();
+});
+
+it('looks for a VM when an install from 5.x failed, which has no deployment', function () {
+    Http::fake();
+    $this->server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
+
+    $this->actingAs(admin())->deleteJson("/api/admin/servers/{$this->server->uuid}")->assertSuccessful();
+
+    expect(deletesVm())->toBeTrue();
+});
+
+it('creates no VM for a server that is deleted while its image downloads', function () {
+    Http::fake();
+    $this->server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
+    $step = installOf($this->server)->addSteps([
+        ['name' => 'fetch-image', 'status' => DeploymentStatus::RUNNING, 'started_at' => now()],
+        ['name' => 'import', 'status' => DeploymentStatus::PENDING],
+    ])[1];
+    $this->actingAs(admin())->deleteJson("/api/admin/servers/{$this->server->uuid}")->assertSuccessful();
+    expect(deletesVm())->toBeFalse();
+
+    // The download is done before the row is gone.
+    $job = (new ImportVmJob($step))->withFakeQueueInteractions();
+    $job->chained = ['the next step'];
+    app()->call([$job, 'handle']);
+
+    expect($job->chained)->toBe([]);
+    $job->assertNotFailed()->assertNotReleased();
+    Http::assertNothingSent();
+});
+
+it('has a deletion look for the VM once its creation has started', function () {
+    Http::fake(['*' => Http::response(['data' => null, 'message' => 'internal error'], 500)]);
+    $this->server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
+    $step = installOf($this->server, ['image_version_id' => installableImage()->versions()->sole()->id])
+        ->addSteps([['name' => 'import', 'status' => DeploymentStatus::PENDING]])[0];
+
+    // The node doesn't take the create, or does and says nothing.
+    expect(fn () => app()->call([(new ImportVmJob($step))->withFakeQueueInteractions(), 'handle']))->toThrow(Exception::class);
+
+    $this->actingAs(admin())->deleteJson("/api/admin/servers/{$this->server->uuid}")->assertSuccessful();
+
+    expect(deletesVm())->toBeTrue();
 });
 
 it('saves the hostname of a server that has no VM, and does not migrate it', function () {

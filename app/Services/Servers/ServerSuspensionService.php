@@ -8,6 +8,7 @@ use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Enums\Server\SuspensionAction;
 use App\Enums\Webhook\WebhookEvent;
+use App\Exceptions\Http\RefusedException;
 use App\Exceptions\Http\Server\GuestIdentityException;
 use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\ReadGuestStateJob;
@@ -147,6 +148,7 @@ class ServerSuspensionService
     }
 
     /**
+     * @throws RefusedException while the server is being moved
      * @throws RequestException
      * @throws ConnectionException
      */
@@ -157,6 +159,12 @@ class ServerSuspensionService
         // An install still going starts the guest itself.
         if ($isStarted === false || ! $server->isInstalled()) {
             return;
+        }
+
+        // Refused rather than skipped: the move may have found the server off, and then nothing
+        // starts it afterwards.
+        if ($server->lifecycle === ServerLifecycle::MIGRATING) {
+            throw RefusedException::conflict('server_migrating', __('This server is being migrated. Wait for the migration to finish before unsuspending it.'));
         }
 
         // A restored guest has the backup's network settings until its own are applied.
