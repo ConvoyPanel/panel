@@ -22,12 +22,6 @@ export const targetKind = (policy: PolicyTarget): PolicyTargetKind =>
           ? 'servers'
           : 'nodes'
 
-const rank: Record<PolicyTargetKind, number> = { servers: 0, nodes: 1, all: 2 }
-
-/** Tagged servers, then tagged nodes, then all: the order Proxmox checks them in. */
-export const narrowestFirst = <T extends PolicyTarget>(policies: T[]): T[] =>
-    [...policies].sort((a, b) => rank[targetKind(a)] - rank[targetKind(b)])
-
 const tagPattern = /^[a-z0-9][a-z0-9-]{0,62}$/
 
 /** What is wrong with a list of tags, or null. The API checks the same things. */

@@ -10,18 +10,20 @@ use Spatie\QueryBuilder\Sorts\Sort;
 
 /**
  * The share of a group's usable addresses in use, as its meter draws it: over the blocks small
- * enough to measure. A group with none has no share and goes last either way.
+ * enough to measure. A group with none, or with nothing generated in them, has no share and goes last
+ * either way.
  */
 class SortsAddressBlockGroupsByUse implements Sort
 {
     public function __invoke(Builder $query, bool $descending, string $property): void
     {
         $share = <<<'SQL'
-            (select sum(counts.in_use)::float
-                / nullif(sum(power(2, blocks.prefix_length_to - blocks.prefix_length_from)) - sum(counts.system), 0)
+            (select case when sum(counts.generated) > 0 then sum(counts.in_use)::float
+                / nullif(sum(power(2, blocks.prefix_length_to - blocks.prefix_length_from)) - sum(counts.system), 0) end
             from address_blocks as blocks
             cross join lateral (
                 select
+                    count(*) as generated,
                     count(*) filter (where state = ? or (state = ? and state_reason is distinct from ?)) as in_use,
                     count(*) filter (where state = ? and state_reason = ?) as system
                 from addresses

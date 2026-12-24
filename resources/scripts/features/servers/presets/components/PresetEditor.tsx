@@ -5,6 +5,7 @@ import NetworkInterfacePicker from '@/features/servers/components/admin/Create/p
 import NodePicker from '@/features/servers/components/admin/Create/pickers/NodePicker.tsx'
 import StoragePicker from '@/features/servers/components/admin/Create/pickers/StoragePicker.tsx'
 import VlanPicker from '@/features/servers/components/admin/Create/pickers/VlanPicker.tsx'
+import ServerTagsField from '@/features/servers/components/admin/detail/ServerTagsField.tsx'
 import {
     type PresetEditorValues,
     createServerPreset,
@@ -152,7 +153,7 @@ const Placement = () => {
                 {placement === 'tags' && (
                     <TagsForm
                         name={'nodeTags'}
-                        label={t`Tags`}
+                        label={t`Node tags`}
                         placeholder={'fra, nvme'}
                         suggestions={suggestions}
                         description={
@@ -526,6 +527,16 @@ const PresetEditor = ({ preset }: Props) => {
                                     name={'description'}
                                     label={t`Description`}
                                 />
+                            </CardContent>
+                        </Card>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>
+                                    <Trans>Server</Trans>
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <ServerTagsField />
                             </CardContent>
                         </Card>
                         <Placement />

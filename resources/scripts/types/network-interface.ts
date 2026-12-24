@@ -37,6 +37,8 @@ export interface NetworkInterface {
     isPlacementTarget: boolean
     /** Listed from a pool: the VLAN the pool is kept to here, or null for any. */
     poolVlanTag: number | null
+    /** Listed from a pool: the servers here that hold an address of the pool. */
+    poolServersCount: number | null
     /** Both null when port forwarding is off. */
     portForwardStart: number | null
     portForwardEnd: number | null

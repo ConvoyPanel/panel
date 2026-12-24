@@ -12,6 +12,7 @@ use App\Exceptions\Service\Server\GuestImportStaleException;
 use App\Facades\Audit;
 use App\Http\Requests\Admin\Servers\ImportGuestRequest;
 use App\Jobs\Server\FinishGuestImportJob;
+use App\Jobs\Server\SyncServerProxmoxTagsJob;
 use App\Models\Node;
 use App\Services\Servers\GuestImportService;
 use Illuminate\Validation\ValidationException;
@@ -48,6 +49,9 @@ class GuestImportController
         $server = $result['server'];
 
         FinishGuestImportJob::dispatch($server, $result['removedInterfaces']);
+        if ($server->tags !== []) {
+            SyncServerProxmoxTagsJob::dispatch($server->id);
+        }
 
         Audit::record(
             AuditEvent::ADMIN_SERVER_IMPORTED,

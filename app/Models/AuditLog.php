@@ -19,6 +19,7 @@ use Illuminate\Support\Collection;
  *
  * @property int $id
  * @property ?string $batch
+ * @property ?int $batch_size From {@see scopeCollapseBatches()}: how many entries the batch has.
  * @property AuditEvent $event
  * @property ?int $actor_id
  * @property ?string $actor_type
@@ -49,6 +50,7 @@ class AuditLog extends Model
             'properties' => 'collection',
             'created_at' => 'immutable_datetime',
             'is_staff_actor' => 'boolean',
+            'batch_size' => 'integer',
         ];
     }
 
@@ -75,6 +77,25 @@ class AuditLog extends Model
     public function apiToken(): BelongsTo
     {
         return $this->belongsTo(PersonalAccessToken::class, 'api_token_id');
+    }
+
+    /**
+     * Keeps one entry of each batch, the one that says most, with the size of the batch as
+     * `batch_size`.
+     */
+    public function scopeCollapseBatches(Builder $builder): Builder
+    {
+        return $builder
+            ->select('audit_logs.*')
+            ->selectRaw('CASE WHEN audit_logs.batch IS NULL THEN NULL ELSE (
+                SELECT COUNT(*) FROM audit_logs AS members WHERE members.batch = audit_logs.batch
+            ) END AS batch_size')
+            ->where(fn (Builder $query) => $query
+                ->whereNull('audit_logs.batch')
+                ->orWhereRaw('audit_logs.id IN (
+                    SELECT DISTINCT ON (batch) id FROM audit_logs WHERE batch IS NOT NULL
+                    ORDER BY batch, length(properties::text) DESC, id
+                )'));
     }
 
     public function scopeForEvent(Builder $builder, AuditEvent $event): Builder

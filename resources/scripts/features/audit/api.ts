@@ -13,6 +13,8 @@ export interface AuditEntry {
     id: number
     event: App.Enums.Audit.AuditEvent
     batch: string | null
+    /** How many entries this line stands for, in a list that shows a batch as one. */
+    batchSize: number | null
     actor: App.Data.Audit.AuditActorData
     token: App.Data.Audit.AuditTokenData | null
     subject: App.Data.Audit.AuditSubjectData | null
@@ -93,6 +95,7 @@ const adminAuditLogRoute = AdminAuditLogController['/api/admin/audit-logs']
 export const adminAuditQueries = {
     all: () => ['admin', 'audit-logs'] as const,
 
+    /** Entries recorded together are one line, unless the list is of one batch. */
     list: (params: AuditListParams = {}) =>
         queryOptions({
             queryKey: [...adminAuditQueries.all(), 'list', params] as const,
@@ -101,7 +104,12 @@ export const adminAuditQueries = {
                     await apiFetch<
                         PaginatedResponse<App.Data.Audit.AuditLogData>
                     >(adminAuditLogRoute(), {
-                        params: withQueryBuilderParams(params),
+                        params: {
+                            ...withQueryBuilderParams(params),
+                            ...(!params.filters?.batch && {
+                                collapse_batches: 1,
+                            }),
+                        },
                     })
                 ),
             placeholderData: keepPreviousData,

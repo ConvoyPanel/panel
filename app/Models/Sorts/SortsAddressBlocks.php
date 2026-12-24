@@ -32,11 +32,13 @@ class SortsAddressBlocks implements Sort
             'units' => $query->orderByRaw(
                 "address_blocks.prefix_length_to - address_blocks.prefix_length_from {$direction}",
             ),
-            // The share of usable addresses in use, as the meter draws it. An on-demand block has
-            // no share and goes last either way; ties fall back to the count in use.
+            // The share of usable addresses in use, as the meter draws it. An on-demand block and
+            // one with nothing generated have no share and go last either way; ties fall back to the
+            // count in use.
             'inUse' => $query
                 ->orderByRaw(
                     'case when address_blocks.prefix_length_to - address_blocks.prefix_length_from <= ? '
+                    .'and exists (select 1 from addresses where addresses.address_block_id = address_blocks.id) '
                     ."then {$this->inUse()}::float / nullif(power(2, address_blocks.prefix_length_to - address_blocks.prefix_length_from) - {$this->system()}, 0) "
                     ."end {$direction} nulls last",
                     [

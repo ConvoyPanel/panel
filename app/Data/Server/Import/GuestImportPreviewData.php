@@ -57,6 +57,12 @@ class GuestImportPreviewData extends Data
          * aren't in effect because its firewall is off. Importing turns it on.
          */
         public readonly bool $hasDormantFirewallRules,
+        /**
+         * The guest's tags in Proxmox that a server can have too, to offer on import.
+         *
+         * @var list<string>
+         */
+        public readonly array $tags,
         public readonly ?ImportBlockReason $blockReason,
         /** @var array<string, mixed>|null */
         public readonly ?array $blockProperties,

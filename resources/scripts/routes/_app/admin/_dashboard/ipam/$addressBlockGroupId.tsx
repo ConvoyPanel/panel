@@ -28,6 +28,6 @@ export const Route = createFileRoute(
         ),
     component: BlockGroupLayout,
     staticData: {
-        title: msg`Block group`,
+        title: msg`Pool`,
     },
 })

@@ -28,6 +28,7 @@ export const serverFormDefaults: ServerFormInput = {
     name: '',
     hostname: '',
     vmid: '',
+    tags: [],
     userId: '',
     nodeId: '',
     storageId: '',
@@ -294,7 +295,15 @@ export const steps: Step[] = [
     {
         id: 'owner',
         label: msg`Owner and placement`,
-        fields: ['userId', 'name', 'hostname', 'nodeId', 'storageId', 'vmid'],
+        fields: [
+            'userId',
+            'name',
+            'hostname',
+            'nodeId',
+            'storageId',
+            'vmid',
+            'tags',
+        ],
     },
     {
         id: 'size',
@@ -363,7 +372,8 @@ export const stepOfServerError = (key: string): number => {
             'node_tags',
             'storage_id',
             'vmid',
-        ].includes(key)
+            'tags',
+        ].includes(key.split('.')[0]!)
     ) {
         return 0
     }

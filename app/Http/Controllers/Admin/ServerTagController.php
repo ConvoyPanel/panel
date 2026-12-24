@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Requests\Admin\Servers\UpdateServerTagsRequest;
-use App\Models\Server;
 use App\Services\Servers\ServerTagService;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -32,9 +31,7 @@ class ServerTagController
 
     public function update(UpdateServerTagsRequest $request, ServerTagService $tags): Response
     {
-        DB::transaction(fn () => $request->servers()->each(
-            fn (Server $server) => $tags->set($server, $request->tagsFor($server)),
-        ));
+        $tags->change($request->validated('servers'), $request->validated('add', []), $request->validated('remove', []));
 
         return response()->noContent();
     }

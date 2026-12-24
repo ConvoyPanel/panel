@@ -435,6 +435,31 @@ const deriveAttention = (
 
     if (updates.anchor_security) items.push(updates.anchor_security)
 
+    data.unappliedPolicies.forEach(policy => {
+        const name = isolate(policy.name)
+        const names = new Intl.ListFormat(i18n.locale).format(
+            policy.nodes.map(node => isolate(node.name))
+        )
+        const error = policy.nodes.find(node => node.error)?.error
+
+        items.push({
+            id: `policy-unapplied-${policy.uuid}`,
+            tone: 'danger',
+            icon: IconShieldOff,
+            title: t`Firewall policy ${name} not applied on ${names}`,
+            detail:
+                error ??
+                plural(policy.nodes.length, {
+                    one: 'The node didn’t answer. Convoy tries again when it’s back.',
+                    other: 'The nodes didn’t answer. Convoy tries again when they’re back.',
+                }),
+            action: {
+                label: t`Review`,
+                link: { to: '/admin/policies/firewall' },
+            },
+        })
+    })
+
     nodes
         .filter(node => node.firewallEnforced === false)
         .forEach(node => {

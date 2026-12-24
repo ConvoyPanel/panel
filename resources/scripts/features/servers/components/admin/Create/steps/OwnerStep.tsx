@@ -1,3 +1,4 @@
+import ServerTagsField from '@/features/servers/components/admin/detail/ServerTagsField.tsx'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useWatch } from 'react-hook-form'
 
@@ -46,6 +47,7 @@ const OwnerStep = () => {
                             placeholder={t`Next free ID`}
                         />
                     </div>
+                    <ServerTagsField />
                 </CardContent>
             </Card>
             <Card>

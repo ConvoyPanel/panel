@@ -260,7 +260,10 @@ const ServerDetailOverview = ({ serverId }: Props) => {
                                 )}
                                 {server.tags.length > 0 && (
                                     <CardDetail label={t`Tags`}>
-                                        <TagList tags={server.tags} />
+                                        <TagList
+                                            tags={server.tags}
+                                            to='/admin/servers'
+                                        />
                                     </CardDetail>
                                 )}
                                 <CardDetail label={t`Created`}>

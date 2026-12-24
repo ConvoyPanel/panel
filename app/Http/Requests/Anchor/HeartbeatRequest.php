@@ -28,6 +28,16 @@ class HeartbeatRequest extends FormRequest
             'config.error' => ['nullable', 'array'],
             'config.error.revision' => ['required_with:config.error', 'string', 'max:64'],
             'config.error.message' => ['required_with:config.error', 'string', 'max:2000'],
+            // Sent by agents that were told to keep guests off the node.
+            'guest_networks' => ['sometimes', 'nullable', 'array'],
+            'guest_networks.revision' => ['nullable', 'string', 'max:64'],
+            'guest_networks.refused' => ['sometimes', 'array'],
+            'guest_networks.refused.*.bridge' => ['required', 'string'],
+            'guest_networks.refused.*.reason' => ['required', 'string'],
+            'guest_networks.allowed' => ['sometimes', 'array'],
+            'guest_networks.allowed.*.bridge' => ['required', 'string'],
+            'guest_networks.allowed.*.address' => ['required', 'string'],
+            'guest_networks.error' => ['nullable', 'string'],
             // Sent by agents that keep the cluster CA current. The CA itself
             // only when the last reply asked for it.
             'proxmox_ca_fingerprint' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31}$/'],

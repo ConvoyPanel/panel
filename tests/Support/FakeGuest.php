@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Support\ByteUnit;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -19,6 +20,9 @@ class FakeGuest
 
     /** @var array{rules: list<array<string, mixed>>, aliases: list<array<string, mixed>>, options: array<string, mixed>} */
     public array $firewall = ['rules' => [], 'aliases' => [], 'options' => []];
+
+    /** The cluster's security groups, by name. @var array<string, array{comment: string, rules: list<array<string, mixed>>}> */
+    public array $groups = [];
 
     /** Volumes Proxmox deleted. @var list<string> */
     public array $deleted = [];
@@ -98,6 +102,7 @@ class FakeGuest
             str_ends_with($path, '/firewall/options') => $request->method() === 'GET' ? [...$this->firewall['options'], 'digest' => 'abc'] : $this->setOptions($request->data()),
             (bool) preg_match('#/firewall/rules(?:/(\d+))?$#', $path, $rule) => $this->rules($request, isset($rule[1]) ? (int) $rule[1] : null),
             (bool) preg_match('#/firewall/aliases(?:/(.+))?$#', $path, $alias) => $this->aliases($request, $alias[1] ?? null),
+            (bool) preg_match('#/cluster/firewall/groups(?:/([^/]+))?(?:/(\d+))?$#', $path, $group) => $this->securityGroups($request, $group[1] ?? null, isset($group[2]) ? (int) $group[2] : null),
             str_contains($path, '/firewall/ipset') => $request->method() === 'GET' ? [] : null,
             default => null,
         };
@@ -232,6 +237,38 @@ class FakeGuest
             array_unshift($this->firewall['rules'], $request->data());
         } elseif ($request->method() === 'DELETE') {
             array_splice($this->firewall['rules'], (int) $position, 1);
+        } elseif ($request->method() === 'PUT' && isset($request['moveto'])) {
+            // `moveto` counts the slots before the rule is taken out.
+            $to = (int) $request['moveto'];
+            $moved = array_splice($this->firewall['rules'], (int) $position, 1);
+            array_splice($this->firewall['rules'], $to > $position ? $to - 1 : $to, 0, $moved);
+        } elseif ($request->method() === 'PUT') {
+            $cleared = array_flip(array_filter(explode(',', $request['delete'] ?? '')));
+            $this->firewall['rules'][$position] = Arr::except(
+                [...array_diff_key($this->firewall['rules'][$position], $cleared), ...$request->data()],
+                ['delete', 'digest'],
+            );
+        }
+
+        return null;
+    }
+
+    private function securityGroups(Request $request, ?string $name, ?int $position): ?array
+    {
+        if ($name === null && $request->method() === 'GET') {
+            return array_map(fn (string $name, array $group) => ['group' => $name, 'comment' => $group['comment']], array_keys($this->groups), $this->groups);
+        }
+
+        if ($name === null) {
+            $this->groups[$request['group']] = ['comment' => $request['comment'] ?? '', 'rules' => []];
+        } elseif ($request->method() === 'GET') {
+            return array_map(fn (array $rule, int $pos) => [...$rule, 'pos' => $pos], $this->groups[$name]['rules'], array_keys($this->groups[$name]['rules']));
+        } elseif ($request->method() === 'POST') {
+            array_unshift($this->groups[$name]['rules'], $request->data());
+        } elseif ($position !== null) {
+            array_splice($this->groups[$name]['rules'], $position, 1);
+        } else {
+            unset($this->groups[$name]);
         }
 
         return null;

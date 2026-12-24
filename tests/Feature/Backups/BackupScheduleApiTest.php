@@ -113,6 +113,18 @@ describe('client schedules', function () {
             ->assertJsonValidationErrors('keep');
     });
 
+    it('refuses part of a cadence instead of ignoring it', function (array $part) {
+        $schedule = BackupSchedule::factory()->for($this->server)->create();
+
+        $this->actingAs($this->owner)
+            ->putJson("{$this->base}/backup-schedules/{$schedule->uuid}", $part)
+            ->assertJsonValidationErrorFor('frequency');
+    })->with([
+        'a time' => [['time' => '04:00']],
+        'weekdays' => [['weekdays' => [1, 3]]],
+        'a day of the month' => [['day_of_month' => 5]],
+    ]);
+
     it('switches a schedule off and on from its row', function () {
         $schedule = BackupSchedule::factory()->for($this->server)->create();
 

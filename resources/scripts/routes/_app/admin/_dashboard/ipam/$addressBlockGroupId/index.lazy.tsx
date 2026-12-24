@@ -9,6 +9,7 @@ import useBlockGroupModalStore from '@/features/ipam/hooks/use-block-group-modal
 import { useOpenModal } from '@/hooks/create-modal-store.ts'
 import { Trans } from '@lingui/react/macro'
 import { createLazyFileRoute } from '@tanstack/react-router'
+import { parseAsStringLiteral, useQueryState } from 'nuqs'
 
 import { Button } from '@/components/ui/Button'
 import { PageToolbar } from '@/components/ui/PageToolbar'
@@ -23,6 +24,10 @@ const TabCount = ({ value }: { value: number | undefined }) =>
 const GroupBlocks = () => {
     const { data: group, refetch } = useAddressBlockGroup()
     const openModal = useOpenModal(useBlockGroupModalStore)
+    const [tab, setTab] = useQueryState(
+        'tab',
+        parseAsStringLiteral(['blocks', 'nodes']).withDefault('blocks')
+    )
 
     return (
         <>
@@ -54,13 +59,13 @@ const GroupBlocks = () => {
                 }
             />
             <AddressPoolCard group={group} />
-            <Tabs defaultValue={'addressBlocks'}>
+            <Tabs value={tab} onValueChange={value => setTab(value)}>
                 <TabsList>
-                    <TabsTrigger value={'addressBlocks'}>
+                    <TabsTrigger value={'blocks'}>
                         <Trans>Blocks</Trans>
                         <TabCount value={group?.addressBlocksCount} />
                     </TabsTrigger>
-                    <TabsTrigger value={'attachedNodes'}>
+                    <TabsTrigger value={'nodes'}>
                         <Trans>Nodes</Trans>
                         <TabCount value={group?.nodesCount} />
                     </TabsTrigger>
@@ -68,7 +73,7 @@ const GroupBlocks = () => {
                 <AddressBlockTab />
                 <AttachedNodesTab />
             </Tabs>
-            {/* Delete stays on the list of block groups: removing the group
+            {/* Delete stays on the list of pools: removing the pool
                 from the page that is about it would leave the reader on a
                 route that no longer resolves. */}
             <EditBlockGroupModal mutate={async () => void (await refetch())} />

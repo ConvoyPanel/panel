@@ -22,5 +22,7 @@ export const Route = createFileRoute('/_app/admin/_dashboard/nodes/')({
     // nuqs as a comma-separated list.
     validateSearch: z.object({
         updates: z.string().optional(),
+        // A tag can be all digits, which the router reads as a number.
+        tags: z.coerce.string().optional(),
     }),
 })

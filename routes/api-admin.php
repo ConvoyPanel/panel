@@ -105,6 +105,7 @@ Route::prefix('/nodes')->group(function () {
             Route::get('/', [Admin\Nodes\NetworkInterfaceController::class, 'index']);
             Route::get('/proxmox', [Admin\Nodes\NetworkInterfaceController::class, 'fetchFromProxmox']);
             Route::post('/', [Admin\Nodes\NetworkInterfaceController::class, 'store']);
+            Route::get('/nat', [Admin\Nodes\NetworkInterfaceController::class, 'natWarnings']);
             Route::post('/nat', [Admin\Nodes\NetworkInterfaceController::class, 'storeNat']);
             Route::put('/{network_interface}', [Admin\Nodes\NetworkInterfaceController::class, 'update']);
             Route::delete('/{network_interface}', [Admin\Nodes\NetworkInterfaceController::class, 'destroy']);

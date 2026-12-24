@@ -172,6 +172,7 @@ class GuestImportService
                 ->values()
                 ->all(),
             hasDormantFirewallRules: $this->firewall->hasDormantRules($stub, $config),
+            tags: ServerTagService::usableTags($config->tags),
             blockReason: $blockReason,
             blockProperties: $blockProperties,
         );

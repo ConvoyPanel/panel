@@ -4,6 +4,9 @@ namespace App\Http\Requests\Admin\AddressBlocks\Concerns;
 
 use App\Enums\Network\AddressVersion;
 use App\Models\AddressBlock;
+use App\Models\AddressBlockGroup;
+use App\Services\Addresses\BlockOverlapService;
+use App\Support\IpAddress;
 use Illuminate\Contracts\Validation\Validator;
 
 /**
@@ -13,6 +16,43 @@ use Illuminate\Contracts\Validation\Validator;
  */
 trait ValidatesBlockGeometry
 {
+    /**
+     * Writes the addresses the way the database hands them back, so an IPv6 typed out in full
+     * compares equal to the same address stored short, and the base as its network's first
+     * address: 203.0.113.7/24 is 203.0.113.0/24.
+     */
+    protected function normalizeBlockAddresses(): void
+    {
+        if ($this->has('base_ip')) {
+            $prefix = $this->input('prefix_length_from');
+
+            $this->merge(['base_ip' => IpAddress::network($this->input('base_ip'), is_numeric($prefix) ? (int) $prefix : null)]);
+        }
+
+        $this->merge(['gateway' => IpAddress::normalize($this->input('gateway'))]);
+    }
+
+    /** Refuses a range that another block in the pool, or on one of its nodes, already covers. */
+    protected function validateNoOverlap(Validator $validator, AddressBlockGroup $pool, ?AddressBlock $block = null): void
+    {
+        $validator->after(function (Validator $validator) use ($pool, $block): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $refusal = app(BlockOverlapService::class)->refusal(
+                $this->string('base_ip')->toString(),
+                $this->integer('prefix_length_from'),
+                $pool,
+                $block,
+            );
+
+            if ($refusal !== null) {
+                $validator->errors()->add('base_ip', $refusal);
+            }
+        });
+    }
+
     protected function validateBlockGeometry(Validator $validator, AddressVersion $version): void
     {
         $validator->after(function (Validator $validator) use ($version) {

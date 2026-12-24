@@ -3,6 +3,7 @@ import {
     targetShape,
     toTargetPayload,
 } from '@/features/policies/target.ts'
+import { addressProblem } from '@/utils/firewall-rule.ts'
 import FirewallPolicyController from '@/wayfinder/actions/App/Http/Controllers/Admin/FirewallPolicyController'
 import { t } from '@lingui/core/macro'
 import { queryOptions, useQuery } from '@tanstack/react-query'
@@ -48,6 +49,12 @@ interface IndexResponse extends DataResponse<RawPolicy[]> {
     unenforced: UnenforcedCluster[]
 }
 
+interface PolicyList {
+    /** In the order their rules are checked. */
+    policies: FirewallPolicy[]
+    unenforced: UnenforcedCluster[]
+}
+
 const toPolicy = (raw: RawPolicy): FirewallPolicy => ({
     ...raw,
     createdAt: new Date(raw.createdAt),
@@ -64,7 +71,7 @@ export const firewallPolicyQueries = {
                 'list',
                 nodeId ?? null,
             ] as const,
-            queryFn: async () => {
+            queryFn: async (): Promise<PolicyList> => {
                 const res = await apiFetch<IndexResponse>(indexRoute(), {
                     params: nodeId ? { 'filter[node]': nodeId } : {},
                 })
@@ -94,7 +101,11 @@ export const policyRuleSchema = z.object({
     address: z
         .string()
         .trim()
-        .max(512, { error: () => t`Must be at most 512 characters` }),
+        .max(512, { error: () => t`Must be at most 512 characters` })
+        .superRefine((value, ctx) => {
+            const message = addressProblem(value)
+            if (message) ctx.addIssue({ code: 'custom', message })
+        }),
     comment: z
         .string()
         .trim()
@@ -200,6 +211,36 @@ export const updateFirewallPolicy = async (
             })
         ).data
     )
+
+/** Pauses or resumes a policy, with its switch moving right away. */
+export const toggleFirewallPolicy = async (
+    uuid: string,
+    isEnabled: boolean
+) => {
+    const queryKey = [...firewallPolicyQueries.all(), 'list']
+    await queryClient.cancelQueries({ queryKey })
+    const previous = queryClient.getQueriesData<PolicyList>({ queryKey })
+
+    queryClient.setQueriesData<PolicyList>(
+        { queryKey },
+        list =>
+            list && {
+                ...list,
+                policies: list.policies.map(policy =>
+                    policy.uuid === uuid ? { ...policy, isEnabled } : policy
+                ),
+            }
+    )
+
+    try {
+        await updateFirewallPolicy(uuid, { is_enabled: isEnabled })
+    } catch (e) {
+        previous.forEach(([key, list]) => queryClient.setQueryData(key, list))
+        throw e
+    } finally {
+        void refreshFirewallPolicies()
+    }
+}
 
 export const deleteFirewallPolicy = (uuid: string) =>
     apiFetch<void>(destroyRoute(uuid))

@@ -11,7 +11,6 @@ import {
     IconShieldCheck,
 } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
 
 import useConfirmationStore from '@/components/ui/AlertDialog/use-confirmation-store.ts'
 import { Tag } from '@/components/ui/Badge'
@@ -29,7 +28,7 @@ import {
     deleteFirewallPolicy,
     describePolicyRule,
     refreshFirewallPolicies,
-    updateFirewallPolicy,
+    toggleFirewallPolicy,
 } from '../api.ts'
 
 const actionStyles = {
@@ -118,15 +117,47 @@ const Servers = ({ policy }: { policy: FirewallPolicy }) => {
         .filter(Boolean)
         .join(' · ')
 
+    const count = Math.max(0, policy.serverCount - skipped)
+
     return (
         <span className='whitespace-nowrap tabular-nums'>
-            {Math.max(0, policy.serverCount - skipped)}
+            {policy.serverTags.length > 0 ? (
+                <Link
+                    to='/admin/servers'
+                    search={{ tags: policy.serverTags.join(',') }}
+                    className='underline-offset-4 hover:underline'
+                >
+                    {count}
+                </Link>
+            ) : (
+                count
+            )}
             {detail && <span className='text-faint'> · {detail}</span>}
         </span>
     )
 }
 
+/** The nodes that couldn't be given the latest change, and why. */
+const Unapplied = ({ policy }: { policy: FirewallPolicy }) => {
+    const { t } = useLingui()
+
+    return policy.unappliedNodes.map(node => {
+        const name = isolate(node.name)
+
+        return (
+            <span key={node.id} className='text-warning-text text-xs'>
+                {policy.isEnabled
+                    ? t`Not applied on ${name}.`
+                    : t`Not turned off on ${name}.`}{' '}
+                {node.error ??
+                    t`The node didn’t answer. Convoy tries again when it’s back.`}
+            </span>
+        )
+    })
+}
+
 interface Props {
+    /** In the order their rules are checked. */
     policies: FirewallPolicy[]
     onEdit: (policy: FirewallPolicy) => void
     /**
@@ -140,14 +171,10 @@ interface Props {
 const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
     const { t } = useLingui()
     const confirm = useConfirmationStore(state => state.confirm)
-    const [pending, setPending] = useState<string | null>(null)
 
     const toggle = async (policy: FirewallPolicy, isEnabled: boolean) => {
-        setPending(policy.uuid)
-
         try {
-            await updateFirewallPolicy(policy.uuid, { is_enabled: isEnabled })
-            await refreshFirewallPolicies()
+            await toggleFirewallPolicy(policy.uuid, isEnabled)
         } catch {
             toast.add({
                 title: isEnabled
@@ -155,8 +182,6 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                     : t`Couldn’t pause the policy.`,
                 type: 'error',
             })
-        } finally {
-            setPending(null)
         }
     }
 
@@ -199,6 +224,17 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
     }
 
     const columns: CardTableColumn<FirewallPolicy>[] = [
+        ...(policies.length > 1
+            ? [
+                  {
+                      key: 'order',
+                      header: t`Order`,
+                      className: 'text-faint tabular-nums',
+                      cell: (policy: FirewallPolicy) =>
+                          policies.indexOf(policy) + 1,
+                  },
+              ]
+            : []),
         {
             key: 'name',
             header: t`Name`,
@@ -217,19 +253,22 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                     >
                         <IconShieldCheck stroke={1.75} />
                     </span>
-                    {readOnly?.(policy) ? (
-                        <span className='text-foreground truncate font-medium'>
-                            {policy.name}
-                        </span>
-                    ) : (
-                        <button
-                            type='button'
-                            className='text-foreground truncate text-left font-medium underline-offset-4 hover:underline'
-                            onClick={() => onEdit(policy)}
-                        >
-                            {policy.name}
-                        </button>
-                    )}
+                    <span className='flex min-w-0 flex-col whitespace-normal'>
+                        {readOnly?.(policy) ? (
+                            <span className='text-foreground truncate font-medium'>
+                                {policy.name}
+                            </span>
+                        ) : (
+                            <button
+                                type='button'
+                                className='text-foreground truncate text-left font-medium underline-offset-4 hover:underline'
+                                onClick={() => onEdit(policy)}
+                            >
+                                {policy.name}
+                            </button>
+                        )}
+                        <Unapplied policy={policy} />
+                    </span>
                 </span>
             ),
         },
@@ -259,7 +298,6 @@ const FirewallPolicyTable = ({ policies, onEdit, readOnly }: Props) => {
                 readOnly?.(policy) ? null : (
                     <Switch
                         checked={policy.isEnabled}
-                        disabled={pending === policy.uuid}
                         onCheckedChange={checked => toggle(policy, checked)}
                         aria-label={switchLabel(policy)}
                         className='align-middle'

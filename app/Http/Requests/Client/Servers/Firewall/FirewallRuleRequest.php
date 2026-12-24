@@ -6,9 +6,11 @@ use App\Data\Server\Proxmox\Firewall\FirewallRuleData;
 use App\Enums\Server\Firewall\FirewallLogLevel;
 use App\Enums\Server\Firewall\RuleAction;
 use App\Enums\Server\Firewall\RuleDirection;
+use App\Support\FirewallRuleSyntax;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\Validator;
 
 /**
  * Shared shape for creating and editing a firewall rule.
@@ -76,6 +78,24 @@ abstract class FirewallRuleRequest extends FormRequest
     {
         return [
             'comment.not_regex' => __('The comment must be on one line.'),
+        ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge(FirewallRuleSyntax::normalize($this->only([
+            'protocol', 'source_address', 'destination_address', 'source_port', 'destination_port',
+        ])));
+    }
+
+    public function after(): array
+    {
+        return [
+            function (Validator $validator) {
+                foreach (FirewallRuleSyntax::problems($this->all()) as $field => $problem) {
+                    $validator->errors()->add($field, $problem);
+                }
+            },
         ];
     }
 

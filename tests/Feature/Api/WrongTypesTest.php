@@ -126,17 +126,17 @@ it('refuses a wrong type on a server\'s own pages', function () {
 it('puts what Proxmox refuses in a firewall rule on its field', function () {
     Http::swap(new Factory);
     Http::fake(fn ($request) => $request->method() === 'POST'
-        ? Http::response(['data' => null, 'errors' => ['source' => "no such alias 'myalias'\n", 'dport' => "invalid port '65536'"]], 400)
+        ? Http::response(['data' => null, 'errors' => ['source' => "no such alias 'myalias'\n", 'dport' => "invalid port 'no-service'"]], 400)
         : Http::response(['data' => []]));
 
     $this->actingAs($this->owner)
         ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", [
             'direction' => 'in', 'action' => 'ACCEPT', 'enabled' => true, 'protocol' => 'tcp',
-            'source_address' => 'dc/myalias', 'destination_port' => '65536',
+            'source_address' => 'dc/myalias', 'destination_port' => 'no-service',
         ])
         ->assertJsonValidationErrors([
             'source_address' => "Proxmox didn't accept this value: no such alias 'myalias'.",
-            'destination_port' => "Proxmox didn't accept this value: invalid port '65536'.",
+            'destination_port' => "Proxmox didn't accept this value: invalid port 'no-service'.",
         ]);
 });
 

@@ -42,19 +42,19 @@ class UpdateAddressBlockRequest extends BaseApiRequest
                 $validator->errors()->add($changed, $refusal);
             }
         });
+
+        // Two blocks from before this was checked can still be renamed.
+        if (
+            ! IpAddress::same($this->input('base_ip'), $addressBlock->base_ip)
+            || $this->input('prefix_length_from') != $addressBlock->prefix_length_from
+        ) {
+            $this->validateNoOverlap($validator, $addressBlock->addressBlockGroup, $addressBlock);
+        }
     }
 
-    /**
-     * Writes the addresses the way the database hands them back, so an IPv6
-     * typed out in full compares equal to the same address stored short.
-     */
     protected function prepareForValidation(): void
     {
-        if ($this->has('base_ip')) {
-            $this->merge(['base_ip' => IpAddress::normalize($this->input('base_ip'))]);
-        }
-
-        $this->merge(['gateway' => IpAddress::normalize($this->input('gateway'))]);
+        $this->normalizeBlockAddresses();
     }
 
     public function rules(): array

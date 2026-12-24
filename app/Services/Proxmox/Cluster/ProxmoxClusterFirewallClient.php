@@ -66,12 +66,24 @@ class ProxmoxClusterFirewallClient extends ProxmoxClient
      */
     public function getGroups(): array
     {
+        return array_keys($this->getGroupComments());
+    }
+
+    /**
+     * Each security group's comment, by the group's name.
+     *
+     * @return array<string, string>
+     *
+     * @throws RequestException
+     */
+    public function getGroupComments(): array
+    {
         $response = $this->getHttpClient()->get('/api2/json/cluster/firewall/groups')->json();
 
-        return array_values(array_filter(array_map(
-            fn ($group) => is_array($group) ? ($group['group'] ?? null) : null,
-            $this->list($response),
-        )));
+        return collect($this->list($response))
+            ->filter(fn ($group) => is_array($group) && filled($group['group'] ?? null))
+            ->mapWithKeys(fn (array $group) => [(string) $group['group'] => (string) ($group['comment'] ?? '')])
+            ->all();
     }
 
     /**

@@ -23,6 +23,8 @@ class AuditLogData extends Data
         public int $id,
         public AuditEvent $event,
         public ?string $batch,
+        /** How many entries were recorded with it, where the list shows a batch as one line. */
+        public ?int $batchSize,
         public AuditActorData $actor,
         /** The API token the action came in over. Null for a browser session, or when hidden from the viewer. */
         public ?AuditTokenData $token,
@@ -68,6 +70,7 @@ class AuditLogData extends Data
             id: $model->id,
             event: $model->event,
             batch: $model->batch,
+            batchSize: $model->batch_size,
             actor: AuditActorData::forViewer($model, $viewer, $viewerIsAdmin),
             token: $canSeeOrigin ? AuditTokenData::fromLog($model) : null,
             subject: AuditSubjectData::fromModel($model),

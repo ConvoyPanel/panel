@@ -32,6 +32,7 @@ export const rawDataToNetworkInterface = (raw: any): NetworkInterface => ({
     publicAddress: raw.publicAddress ?? null,
     serversCount: raw.serversCount ?? 0,
     addressPoolsCount: raw.addressPoolsCount ?? 0,
+    poolServersCount: raw.poolServersCount ?? null,
     ipRanges: raw.ipRanges ?? [],
     vlans: (raw.vlans ?? []).map(rawDataToVlan),
     node: raw.node ?? undefined,

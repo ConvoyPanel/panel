@@ -216,6 +216,20 @@ class AddressBlockGroupController
             ->with(['node' => function ($query) {
                 $query->withCount('servers');
             }])
+            ->select('network_interfaces.*')
+            // One with no bridge on record counts for each bridge of its node.
+            ->selectSub(
+                Server::query()
+                    ->selectRaw('count(*)')
+                    ->where(fn (Builder $query) => $query
+                        ->whereColumn('servers.network_interface_id', 'network_interfaces.id')
+                        ->orWhere(fn (Builder $query) => $query
+                            ->whereNull('servers.network_interface_id')
+                            ->whereColumn('servers.node_id', 'network_interfaces.node_id')))
+                    ->whereHas('addresses.addressBlock', fn (Builder $query) => $query
+                        ->where('address_block_group_id', $addressBlockGroup->id)),
+                'pool_servers_count',
+            )
             ->defaultSort('-id')
             ->allowedSorts([
                 'id',

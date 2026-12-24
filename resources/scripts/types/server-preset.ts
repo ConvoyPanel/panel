@@ -17,6 +17,8 @@ export interface ServerPresetSettings {
      * is any node; null says nothing about placement.
      */
     nodeTags: string[] | null
+    /** The server's own tags. */
+    tags: string[] | null
     storageId: number | null
     cpu: number | null
     /** Mebibytes. */

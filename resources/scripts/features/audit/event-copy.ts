@@ -593,21 +593,21 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
 
     // IP address management
     'admin.address-block-group.created': {
-        sentence: msg`${actor} created an address pool`,
+        sentence: msg`${actor} created a pool`,
     },
     'admin.address-block-group.updated': {
-        sentence: msg`${actor} updated an address pool`,
+        sentence: msg`${actor} updated a pool`,
         detail: changedFields,
     },
     'admin.address-block-group.deleted': {
-        sentence: msg`${actor} deleted an address pool`,
+        sentence: msg`${actor} deleted a pool`,
     },
     'admin.address-block-group.node-attached': {
-        sentence: msg`${actor} attached a node to an address pool`,
+        sentence: msg`${actor} attached a node to a pool`,
         detail: () => null,
     },
     'admin.address-block-group.node-detached': {
-        sentence: msg`${actor} detached a node from an address pool`,
+        sentence: msg`${actor} detached a node from a pool`,
     },
     'admin.address-block.created': {
         sentence: msg`${actor} created an address block`,

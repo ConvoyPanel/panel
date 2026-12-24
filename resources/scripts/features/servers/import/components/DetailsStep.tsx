@@ -1,7 +1,11 @@
 import UserPicker from '@/features/servers/components/admin/Create/pickers/UserPicker.tsx'
+import ServerTagsField from '@/features/servers/components/admin/detail/ServerTagsField.tsx'
 import { formatBytes } from '@/features/servers/storage/api.ts'
+import { listSeparator } from '@/utils/list.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useFormContext, useWatch } from 'react-hook-form'
 
+import { Button } from '@/components/ui/Button'
 import {
     Card,
     CardAction,
@@ -13,6 +17,7 @@ import {
 import { InputForm, LimitField } from '@/components/ui/Forms'
 
 import type { ImportDisk, ImportPreview } from '../api'
+import type { ImportFormInput } from '../form'
 
 /** `scsi0 · local-zfs · 200 GiB · boot`, the boot mark in the muted color. */
 export const DiskLine = ({ disk }: { disk: ImportDisk }) => (
@@ -48,6 +53,44 @@ export const GuestResources = ({ preview }: { preview: ImportPreview }) => {
     )
 }
 
+/** Offers the tags the guest already has in Proxmox. */
+const GuestTags = ({ tags }: { tags: string[] }) => {
+    const { getValues, setValue } = useFormContext<ImportFormInput>()
+    const chosen = useWatch<ImportFormInput, 'tags'>({ name: 'tags' })
+    const left = tags.filter(tag => !chosen.includes(tag))
+    const names = left.join(listSeparator())
+
+    if (left.length === 0) return null
+
+    return (
+        <div
+            className={
+                'text-hint text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'
+            }
+        >
+            <span>
+                <Trans>
+                    Tags in Proxmox:{' '}
+                    <span className={'text-foreground'}>{names}</span>
+                </Trans>
+            </span>
+            <Button
+                type={'button'}
+                variant={'outline'}
+                size={'sm'}
+                onClick={() =>
+                    setValue('tags', [...getValues('tags'), ...left], {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                    })
+                }
+            >
+                <Trans>Add them</Trans>
+            </Button>
+        </div>
+    )
+}
+
 /** Step 2: who owns it, what it's called, and its limits. */
 const DetailsStep = ({ preview }: { preview: ImportPreview }) => {
     const { t } = useLingui()
@@ -74,6 +117,8 @@ const DetailsStep = ({ preview }: { preview: ImportPreview }) => {
                             autoComplete={'off'}
                         />
                     </div>
+                    <ServerTagsField />
+                    <GuestTags tags={preview.tags} />
                 </CardContent>
             </Card>
             <Card>

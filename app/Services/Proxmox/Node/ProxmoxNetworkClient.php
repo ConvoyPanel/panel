@@ -35,6 +35,25 @@ class ProxmoxNetworkClient extends ProxmoxClient
     }
 
     /**
+     * Whether an interface runs commands of the admin's own when it comes up.
+     * Proxmox lists the lines of `/etc/network/interfaces` it doesn't know as
+     * options.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function hasInterfaceCommands(): bool
+    {
+        $response = $this->getHttpClientWithParams()
+            ->get('/api2/json/nodes/{node}/network')
+            ->json();
+
+        return collect($this->getData($response))
+            ->flatMap(fn (array $raw) => [...($raw['options'] ?? []), ...($raw['options6'] ?? [])])
+            ->contains(fn (mixed $line) => is_string($line) && preg_match('/^\s*(pre-up|up|post-up)\s/', $line) === 1);
+    }
+
+    /**
      * The node's own resolvers, which Proxmox writes into a guest's cloud-init when the guest
      * names none of its own.
      *

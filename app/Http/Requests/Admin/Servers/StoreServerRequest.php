@@ -331,6 +331,7 @@ class StoreServerRequest extends BaseApiRequest
             'node_id' => $settings['node_id'] ?? null,
             // Only when the request names no node of its own: placesByTag() asks for both.
             'node_tags' => Arr::has($input, 'node_id') ? null : ($settings['node_tags'] ?? null),
+            'tags' => $settings['tags'] ?? null,
             'storage_id' => $settings['storage_id'] ?? null,
             'limits.cpu' => $settings['cpu'] ?? null,
             'limits.memory' => $bytes($settings['memory'] ?? null),

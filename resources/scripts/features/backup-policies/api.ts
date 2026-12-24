@@ -128,5 +128,29 @@ export const updatePolicy = async (
 
 export const deletePolicy = (uuid: string) => apiFetch<void>(destroyRoute(uuid))
 
+/** Pauses or resumes a policy, with its switch moving right away. */
+export const togglePolicy = async (uuid: string, isEnabled: boolean) => {
+    const queryKey = [...policyQueries.all(), 'list']
+    await queryClient.cancelQueries({ queryKey })
+    const previous = queryClient.getQueriesData<BackupPolicy[]>({ queryKey })
+
+    queryClient.setQueriesData<BackupPolicy[]>({ queryKey }, policies =>
+        policies?.map(policy =>
+            policy.uuid === uuid ? { ...policy, isEnabled } : policy
+        )
+    )
+
+    try {
+        await updatePolicy(uuid, { is_enabled: isEnabled })
+    } catch (e) {
+        previous.forEach(([key, policies]) =>
+            queryClient.setQueryData(key, policies)
+        )
+        throw e
+    } finally {
+        void refreshPolicies()
+    }
+}
+
 export const refreshPolicies = () =>
     queryClient.invalidateQueries({ queryKey: policyQueries.all() })

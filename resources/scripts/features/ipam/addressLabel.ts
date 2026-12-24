@@ -1,4 +1,5 @@
 import { AddressBlock } from '@/types/address-block.ts'
+import { t } from '@lingui/core/macro'
 
 type Geometry = Pick<
     AddressBlock,
@@ -59,6 +60,34 @@ export const shortAddress = (block: Geometry, ip: string): string => {
     const first = groups.findIndex(group => group !== '0')
 
     return `::${groups.slice(first === -1 ? groups.length - 1 : first).join(':')}`
+}
+
+/** Whether an address is in the block's range. */
+export const blockContains = (
+    block: Pick<Geometry, 'baseIp' | 'prefixLengthFrom'>,
+    ip: string
+): boolean => {
+    if (isIpv6(ip) !== isIpv6(block.baseIp)) return false
+
+    const hostBits = BigInt((isIpv6(ip) ? 128 : 32) - block.prefixLengthFrom)
+
+    return (
+        addressNumber(ip) >> hostBits ===
+        addressNumber(block.baseIp) >> hostBits
+    )
+}
+
+/** Which of the addresses the panel holds back this one is. */
+export const systemAddressLabel = (
+    block: Geometry & Pick<AddressBlock, 'gateway'>,
+    ip: string
+): string => {
+    // A block that hands out subnets only holds back the gateway's.
+    if (ip === block.gateway || addressStride(block) !== 1n) return t`Gateway`
+
+    return addressNumber(ip) === addressNumber(block.baseIp)
+        ? t`Network`
+        : t`Broadcast`
 }
 
 /** An address as it's written in full: with its prefix when the block hands out subnets. */

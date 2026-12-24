@@ -25,6 +25,7 @@ export const rawDataToAddress = (data: any): Address => ({
     addressBlock: data.addressBlock
         ? rawDataToAddressBlock(data.addressBlock)
         : undefined,
+    isPrimary: data.isPrimary,
 })
 
 export const rawDataToGeneratedAddressesResult = (

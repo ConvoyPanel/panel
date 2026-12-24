@@ -1,4 +1,5 @@
 import type { AuditEntry } from '@/features/audit/api.ts'
+import BatchEntries from '@/features/audit/components/BatchEntries.tsx'
 import { describeAuditEvent } from '@/features/audit/event-copy.ts'
 import { subjectTypeLabel } from '@/features/audit/value-labels.ts'
 import { t } from '@lingui/core/macro'
@@ -170,10 +171,20 @@ const AuditEntryRow = ({ entry, showSubject = false }: Props) => {
                                 </TooltipContent>
                             </Tooltip>
                         </TooltipProvider>,
-                        subject && (
-                            <span key='subject' className='truncate'>
-                                <bdi>{subject}</bdi>
-                            </span>
+                        entry.batchSize !== null && entry.batchSize > 1 ? (
+                            <BatchEntries
+                                key='batch'
+                                entry={{
+                                    ...entry,
+                                    batchSize: entry.batchSize,
+                                }}
+                            />
+                        ) : (
+                            subject && (
+                                <span key='subject' className='truncate'>
+                                    <bdi>{subject}</bdi>
+                                </span>
+                            )
                         ),
                         // Every application token acts as System, so the token
                         // is what tells one integration's changes from another's.

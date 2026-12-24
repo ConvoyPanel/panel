@@ -77,12 +77,12 @@ class AddressAllocationService
 
         // Only the pools serving the server's VLAN on this bridge, given its own tag.
         /** @var Collection<string, Collection<int, AddressBlock>> $blocksByVersion */
-        $blocksByVersion = $networkInterface->poolsServing($vlanTag)->with('addressBlocks')->get()
+        $blocksByVersion = $networkInterface->poolsServing($vlanTag)->with('addressBlocks.addressBlockGroup')->get()
             ->flatMap(fn ($group) => $group->addressBlocks)
             ->groupBy(fn (AddressBlock $block) => $block->version->value);
 
-        return $this->allocateForVersion($blocksByVersion, AddressVersion::IPv4, $requestedIpv4)
-            ->merge($this->allocateForVersion($blocksByVersion, AddressVersion::IPv6, $requestedIpv6))
+        return $this->allocateForVersion($networkInterface, $blocksByVersion, AddressVersion::IPv4, $requestedIpv4)
+            ->merge($this->allocateForVersion($networkInterface, $blocksByVersion, AddressVersion::IPv6, $requestedIpv6))
             ->values();
     }
 
@@ -92,7 +92,7 @@ class AddressAllocationService
      *
      * @throws InsufficientAddressesException
      */
-    private function allocateForVersion(Collection $blocksByVersion, AddressVersion $version, int $count): Collection
+    private function allocateForVersion(NetworkInterface $interface, Collection $blocksByVersion, AddressVersion $version, int $count): Collection
     {
         if ($count <= 0) {
             return new Collection;
@@ -102,7 +102,7 @@ class AddressAllocationService
         $blocks = $blocksByVersion->get($version->value) ?? new Collection;
 
         if ($blocks->isEmpty()) {
-            throw new InsufficientAddressesException;
+            throw InsufficientAddressesException::noPool($interface, $version);
         }
 
         // 1. Reclaim existing available rows across every block of this version. Reserved rows
@@ -134,7 +134,13 @@ class AddressAllocationService
         }
 
         if ($needed > 0) {
-            throw new InsufficientAddressesException;
+            throw InsufficientAddressesException::poolsFull(
+                $blocks->pluck('addressBlockGroup')->unique('id')->values(),
+                $blocks,
+                $version,
+                asked: $count,
+                free: $result->count(),
+            );
         }
 
         return $result;
@@ -234,6 +240,26 @@ class AddressAllocationService
                 SQL,
             [...$this->freeUnitBindings($block), $block->id, AddressState::Available->value],
         );
+    }
+
+    /**
+     * Holds back the block's gateway after it moved, and frees the address it had. Without it the
+     * new gateway stays free, and goes to the next server.
+     */
+    public function moveSystemReservations(AddressBlock $block): void
+    {
+        $system = $block->systemReservedAddresses();
+
+        $block->addresses()
+            ->where('state', AddressState::Reserved)
+            ->where('state_reason', AddressStateReason::System)
+            ->whereNotIn('ip', $system)
+            ->update(['state' => AddressState::Available, 'state_reason' => null]);
+
+        $block->addresses()
+            ->where('state', AddressState::Available)
+            ->whereIn('ip', $system)
+            ->update(['state' => AddressState::Reserved, 'state_reason' => AddressStateReason::System]);
     }
 
     /**

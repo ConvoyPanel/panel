@@ -10,6 +10,7 @@ use App\Enums\Server\ImportBlockReason;
 use App\Exceptions\Service\Server\GuestImportRefusedException;
 use App\Exceptions\Service\Server\GuestImportStaleException;
 use App\Jobs\Server\FinishGuestImportJob;
+use App\Jobs\Server\SyncServerProxmoxTagsJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
@@ -532,4 +533,22 @@ it('renames the adopted audit event, in the log and in webhook subscriptions', f
     expect(DB::table('audit_logs')->where('id', $log->id)->value('event'))->toBe('admin.server.imported')
         ->and(json_decode(DB::table('webhooks')->where('id', $webhook)->value('events'), true))
         ->toBe(['admin.server.imported', 'admin.server.created']);
+});
+
+it('offers the tags the guest has in Proxmox, and imports with the ones chosen', function () {
+    Bus::fake([FinishGuestImportJob::class, SyncServerProxmoxTagsJob::class]);
+    fakeImportReads([importGuest(101, 'pve1')], ['tags' => 'NoMail;db_2;web']);
+    $admin = User::factory()->create(['is_root_admin' => true]);
+    $url = "/api/admin/servers/import/guests/{$this->node->id}/101";
+
+    // db_2 has a character that Convoy's tags don't.
+    $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('data.tags', ['nomail', 'web']);
+    $this->actingAs($admin)->postJson($url, ($this->input)(['tags' => ['db_2']]))->assertJsonValidationErrorFor('tags.0');
+    $this->actingAs($admin)->postJson($url, ($this->input)(['tags' => ['Web ', 'managed']]))->assertCreated();
+
+    $server = Server::query()->where('vmid', 101)->sole();
+
+    expect($server->tags)->toBe(['managed', 'web'])
+        ->and($server->proxmox_tags_pending)->toBeTrue();
+    Bus::assertDispatched(SyncServerProxmoxTagsJob::class);
 });

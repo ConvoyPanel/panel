@@ -13,6 +13,8 @@ export interface AddressBlockGroup {
      * that network alone, and its blocks' ranges can't change.
      */
     natNetwork: NatNetworkRef | null
+    /** The networks of its blocks, as CIDRs: IPv4 first, then IPv6. */
+    ipRanges: string[]
     /** For servers whose first address comes from this pool. Null leaves it to the node. */
     nameservers: string[] | null
 }

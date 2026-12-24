@@ -14,6 +14,7 @@ use App\Services\Proxmox\Server\ProxmoxConfigClient;
 use App\Services\Servers\DiskResizeService;
 use App\Services\Servers\FirewallSnapshotService;
 use App\Services\Servers\ServerNetworkService;
+use App\Services\Servers\ServerTagService;
 use App\Services\Servers\VmSyncService;
 use App\Support\Backups\BackupContents;
 use App\Support\Backups\RestorePlan;
@@ -44,6 +45,7 @@ class RestoredGuestService
         private VmSyncService $vmSync,
         private ServerNetworkService $network,
         private ServerRateLimitsSyncService $rateLimits,
+        private ServerTagService $tags,
     ) {}
 
     /**
@@ -173,6 +175,7 @@ class RestoredGuestService
             $this->configClient->setServer($server)->update($server->hardware_overrides);
         }
 
+        $this->tags->reclaimTags($server);
         $this->vmSync->handle($server);
         $this->rateLimits->sync($server);
 

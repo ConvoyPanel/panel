@@ -20,7 +20,7 @@ trait ValidatesBackupCadence
      */
     protected function cadenceRules(bool $required): array
     {
-        $frequency = $required ? ['required'] : ['sometimes', 'required_with:time'];
+        $frequency = $required ? ['required'] : ['required_with:time,weekdays,day_of_month'];
         $time = $required ? ['required'] : ['required_with:frequency'];
 
         return [

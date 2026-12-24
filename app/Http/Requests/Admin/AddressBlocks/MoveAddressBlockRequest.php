@@ -7,6 +7,7 @@ use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\Server;
 use App\Services\Addresses\AddressReachabilityService;
+use App\Services\Addresses\BlockOverlapService;
 use App\Support\NameList;
 use Illuminate\Contracts\Validation\Validator;
 
@@ -42,6 +43,14 @@ class MoveAddressBlockRequest extends BaseApiRequest
 
             $refusal = $source->natPoolRefusal(__('Its block can’t move to another pool.'))
                 ?? $target->natPoolRefusal(__('It can’t take another block.'));
+
+            if ($refusal !== null) {
+                $validator->errors()->add('address_block_group_id', $refusal);
+
+                return;
+            }
+
+            $refusal = app(BlockOverlapService::class)->refusal($block->base_ip, $block->prefix_length_from, $target, $block);
 
             if ($refusal !== null) {
                 $validator->errors()->add('address_block_group_id', $refusal);

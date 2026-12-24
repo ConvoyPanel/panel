@@ -1,5 +1,6 @@
+import ExtraAddressesDialog from '@/features/servers/networking/components/ExtraAddressesDialog.tsx'
+import { extraAddresses } from '@/features/servers/networking/extra-addresses.ts'
 import type { Address } from '@/types/address.ts'
-import { AddressVersion } from '@/types/address.ts'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -7,6 +8,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import {
     Card,
     CardContent,
+    CardFooter,
     CardHeader,
     CardRow,
     CardTitle,
@@ -14,7 +16,7 @@ import {
 import { CopyButton } from '@/components/ui/CopyValue.tsx'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 
-type AddressKind = 'primary' | 'ipv4' | 'ipv6' | 'gateway'
+type AddressKind = 'primary' | 'extra' | 'gateway'
 
 interface AddressRow {
     ip: string
@@ -23,39 +25,30 @@ interface AddressRow {
 
 const kindLabels: Record<AddressKind, MessageDescriptor> = {
     primary: msg`Primary`,
-    ipv4: msg`IPv4`,
-    ipv6: msg`IPv6`,
+    extra: msg`Set up in the OS`,
     gateway: msg`Gateway`,
 }
 
 /** What the copy button says it copies. */
 const copyLabels: Record<AddressKind, MessageDescriptor> = {
     primary: msg`primary address`,
-    ipv4: msg`IPv4 address`,
-    ipv6: msg`IPv6 address`,
+    extra: msg`address`,
     gateway: msg`gateway address`,
 }
 
-/**
- * Each address with what it is, then the gateways. The API does not mark a
- * primary address, so "Primary" is only said when there is one IPv4 address
- * and it cannot be anything else.
- */
+/** The primary addresses, the others, then the gateways. */
 export const addressRows = (addresses: Address[]): AddressRow[] => {
-    const ipv4 = addresses.filter(a => a.version === AddressVersion.IPv4)
-    const ipv6 = addresses.filter(a => a.version === AddressVersion.IPv6)
     const gateways = [
         ...new Set(addresses.map(a => a.gateway).filter(Boolean)),
     ] as string[]
 
     return [
-        ...ipv4.map(
-            (a): AddressRow => ({
-                ip: a.ip,
-                kind: ipv4.length === 1 ? 'primary' : 'ipv4',
-            })
+        ...addresses
+            .filter(address => address.isPrimary)
+            .map(({ ip }): AddressRow => ({ ip, kind: 'primary' })),
+        ...extraAddresses(addresses).map(
+            ({ ip }): AddressRow => ({ ip, kind: 'extra' })
         ),
-        ...ipv6.map((a): AddressRow => ({ ip: a.ip, kind: 'ipv6' })),
         ...gateways.map((ip): AddressRow => ({ ip, kind: 'gateway' })),
     ]
 }
@@ -71,6 +64,7 @@ interface Props {
 const AddressesCard = ({ addresses }: Props) => {
     const { i18n } = useLingui()
     const rows = addresses ? addressRows(addresses) : undefined
+    const extra = extraAddresses(addresses ?? [])
 
     return (
         <Card>
@@ -115,6 +109,11 @@ const AddressesCard = ({ addresses }: Props) => {
                     ))
                 )}
             </CardContent>
+            {extra.length > 0 && (
+                <CardFooter>
+                    <ExtraAddressesDialog addresses={extra} />
+                </CardFooter>
+            )}
         </Card>
     )
 }

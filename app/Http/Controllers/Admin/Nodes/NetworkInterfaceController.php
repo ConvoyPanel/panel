@@ -16,6 +16,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Services\Nodes\BridgeSyncService;
 use App\Services\Nodes\NatNetworkService;
+use App\Services\Proxmox\Node\ProxmoxNetworkClient;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Spatie\LaravelData\DataCollection;
@@ -24,6 +25,7 @@ class NetworkInterfaceController
 {
     public function __construct(
         private BridgeSyncService $bridges,
+        private ProxmoxNetworkClient $network,
         private NatNetworkService $natNetworks,
     ) {}
 
@@ -32,6 +34,8 @@ class NetworkInterfaceController
         $interfaces = $node->networkInterfaces()
             ->withCount(['servers', 'addressBlockGroups'])
             ->with(['vlans', 'addressBlockGroups.addressBlocks'])
+            // The order placement considers them in.
+            ->orderBy('id')
             ->get();
 
         return NetworkInterfaceData::collect(
@@ -87,6 +91,15 @@ class NetworkInterfaceController
         );
 
         return $this->respondWith($interface);
+    }
+
+    /**
+     * What to know before creating a NAT network: applying it makes Proxmox
+     * reload the node's network, which runs its interfaces' commands again.
+     */
+    public function natWarnings(Node $node)
+    {
+        return ['data' => ['rerunsCommands' => $this->network->setNode($node)->hasInterfaceCommands()]];
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Data\Server\Proxmox\Network\LockedIpData;
 use App\Enums\Server\Firewall\RuleDirection;
 use App\Exceptions\Proxmox\RequestException;
 use App\Services\Proxmox\ProxmoxClient;
+use App\Services\Servers\FirewallPolicyService;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use IPLib\Factory;
@@ -87,18 +88,25 @@ class ProxmoxFirewallClient extends ProxmoxClient
      */
     public function getRules(): Collection
     {
-        // `group` rows point at a datacenter security group (a firewall policy,
-        // or one an operator made by hand) and are not the client's to edit,
-        // so they are left out. Every other rule keeps its real position.
-        $rules = array_filter(
-            $this->getRawRules(),
-            fn (array $rule) => RuleDirection::tryFrom($rule['type'] ?? '') !== null,
-        );
+        // Every rule kept has its real position.
+        $rules = array_filter($this->getRawRules(), self::isClientRule(...));
 
         return FirewallRuleData::collect(
             Arr::map(array_values($rules), fn (array $rule) => FirewallRuleData::fromRaw($rule)),
             Collection::class,
         );
+    }
+
+    /**
+     * Whether a rule is the client's to see and edit. `group` rows aren't:
+     * they point at a datacenter security group, a firewall policy or one an
+     * operator made by hand. Neither is a rule still being put in place.
+     *
+     * @param  array<string, mixed>  $rule
+     */
+    public static function isClientRule(array $rule): bool
+    {
+        return RuleDirection::tryFrom($rule['type'] ?? '') !== null && ! FirewallPolicyService::isUnfinished($rule);
     }
 
     /**

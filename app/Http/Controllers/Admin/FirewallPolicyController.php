@@ -34,8 +34,8 @@ class FirewallPolicyController
 
         $policies = FirewallPolicy::query()
             ->when($node, fn ($query, Node $node) => $query->coveringNode($node))
-            ->orderBy('name')
-            ->orderBy('id')
+            // The order they are checked in: the first rule that matches wins.
+            ->narrowestFirst()
             ->get();
 
         return [

@@ -166,7 +166,7 @@ class AddressController
 
             if (! $reachability->isReachable($address, $server->node)) {
                 throw ValidationException::withMessages([
-                    'server_id' => __("This address cannot be assigned to the server because the server's node does not have a network interface assigned to the address block group."),
+                    'server_id' => __("The address's pool isn't attached to the server's node."),
                 ]);
             }
 
@@ -318,7 +318,8 @@ class AddressController
             // Deleting an address out from under a running server breaks its networking. The
             // single-address route allows it deliberately (one address, one decision); doing it to
             // a whole selection is a different risk, so assigned addresses are left alone here.
-            'delete' => $address->state !== AddressState::Assigned,
+            // The network, broadcast and gateway stay too: the panel holds them back itself.
+            'delete' => $address->state !== AddressState::Assigned && ! $address->isSystemReserved(),
             default => false,
         });
 
@@ -381,6 +382,10 @@ class AddressController
 
     public function destroy(AddressBlockGroup $addressBlockGroup, AddressBlock $addressBlock, Address $address): Response
     {
+        if ($address->isSystemReserved()) {
+            throw new AddressReservedBySystemException;
+        }
+
         $this->connection->transaction(function () use ($address) {
             $ip = $address->ip;
 

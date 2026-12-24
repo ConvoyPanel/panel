@@ -139,7 +139,7 @@ const NodesIndex = () => {
     const { t } = useLingui()
     const { copy } = useClipboard()
     const { queryParams, tableProps } = useDataTable({
-        urlFilters: ['updates'],
+        urlFilters: ['updates', 'tags'],
     })
     const { data, isPlaceholderData, isError, refetch } = useNodes(queryParams)
     const { data: tags } = useNodeTags()

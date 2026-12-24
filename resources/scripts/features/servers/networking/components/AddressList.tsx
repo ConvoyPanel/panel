@@ -96,6 +96,26 @@ const AddressList = ({ addresses, filter = 'all' }: Props) => {
                 </CopyValue>
             ),
         },
+        ...(addresses.some(address => address.isPrimary === false)
+            ? [
+                  {
+                      key: 'primary',
+                      header: t`Setup`,
+                      cell: (address: Address) =>
+                          address.isPrimary ? (
+                              <Badge>{t`Primary`}</Badge>
+                          ) : (
+                              <span
+                                  className={
+                                      'text-muted-foreground whitespace-nowrap'
+                                  }
+                              >
+                                  {t`Set up in the OS`}
+                              </span>
+                          ),
+                  },
+              ]
+            : []),
         ...(showVersion
             ? [
                   {

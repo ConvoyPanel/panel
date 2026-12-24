@@ -3,9 +3,11 @@
 use App\Data\Server\ConsoleSessionData;
 use App\Enums\Server\ConsoleType;
 use App\Exceptions\Http\RefusedException;
+use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Services\Anchor\AnchorSessionService;
+use App\Services\Anchor\GuestNetworkSettings;
 use App\Services\Api\JWTService;
 use App\Services\Proxmox\ProxmoxClient;
 use App\Settings\AnchorSettings;
@@ -575,5 +577,43 @@ describe('default relay setting', function () {
             ->assertOk();
 
         expect(app(AnchorSettings::class)->panel_url)->toBe('https://panel.internal');
+    });
+});
+
+describe('keeping guests off the node', function () {
+    it('sends nothing unless a bridge is blocked and the agent can do it', function () {
+        $able = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY]);
+        $old = remoteConfigAgent();
+        NetworkInterface::create(['node_id' => $able->id, 'name' => 'vmbr1']);
+        NetworkInterface::create(['node_id' => $old->id, 'name' => 'vmbr1', 'is_node_blocked' => true]);
+
+        expect(heartbeat($able)->assertOk()->json())->not->toHaveKey('guest_networks')
+            ->and(heartbeat($old)->assertOk()->json())->not->toHaveKey('guest_networks');
+    });
+
+    it('sends the blocked bridges, and lifts them once none is left', function () {
+        $node = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY]);
+        NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr0']);
+        $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1', 'is_node_blocked' => true]);
+
+        $sent = heartbeat($node)->assertOk()->json('guest_networks');
+        expect($sent['networks'])->toBe([['bridge' => 'vmbr1', 'block_node' => true, 'block_tailscale' => false]]);
+
+        $interface->update(['is_node_blocked' => false]);
+        $report = [
+            'revision' => $sent['revision'],
+            'refused' => [['bridge' => 'vmbr1', 'reason' => 'the node\'s default route goes through it']],
+            'allowed' => [],
+            'error' => null,
+        ];
+
+        $lifted = heartbeat($node, ['guest_networks' => $report])->assertOk()->json('guest_networks');
+        expect($lifted['networks'])->toBe([])
+            ->and($lifted['revision'])->not->toBe($sent['revision'])
+            ->and($node->refresh()->agent_guest_networks)->toEqual($report);
+
+        // A new install knows of none, so there is nothing to lift.
+        expect(heartbeat($node)->assertOk()->json())->not->toHaveKey('guest_networks')
+            ->and($node->refresh()->agent_guest_networks)->toBeNull();
     });
 });

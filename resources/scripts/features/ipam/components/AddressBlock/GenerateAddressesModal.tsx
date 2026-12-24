@@ -28,8 +28,8 @@ interface Props {
 }
 
 /**
- * Generating a block's addresses. The result toast reports `remaining`, since
- * a large block is written one batch per run.
+ * Creates the addresses a block is missing. A new block has all of them, so
+ * this is for one from before that, or one whose addresses were deleted.
  */
 const GenerateAddressesModal = ({ block, mutate }: Props) => {
     const [open, setOpen] = useState(false)
@@ -50,15 +50,6 @@ const GenerateAddressesModal = ({ block, mutate }: Props) => {
                         other: 'Generated # addresses',
                     }
                 ),
-                description: result.isComplete
-                    ? undefined
-                    : plural(
-                          { count: result.remaining },
-                          {
-                              one: '# left. Generate again to continue.',
-                              other: '# left. Generate again to continue.',
-                          }
-                      ),
                 type: 'success',
             })
         },

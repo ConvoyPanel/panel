@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\Proxmox\RequestException;
 use App\Jobs\Server\SyncFirewallPolicyJob;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Models\Cluster;
@@ -9,10 +10,14 @@ use App\Models\Server;
 use App\Models\User;
 use App\Services\Servers\FirewallPolicyService;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
+use Tests\Support\FakeGuest;
 
 /**
  * Fakes a server's ruleset and the cluster's security groups.
@@ -194,6 +199,158 @@ describe('the client ruleset', function () {
     });
 });
 
+/** A guest that keeps its ruleset between calls, so what a change leaves behind can be read. */
+function guestWithRules(array $rules): FakeGuest
+{
+    $guest = new FakeGuest([], []);
+    $guest->firewall['rules'] = array_map(fn (array $rule) => Arr::except($rule, 'pos'), $rules);
+
+    return $guest->fake();
+}
+
+/** @return list<string> each rule's group or port, in order */
+function rulesetOf(FakeGuest $guest): array
+{
+    return array_map(fn (array $rule) => $rule['type'] === 'group' ? $rule['action'] : $rule['dport'], $guest->firewall['rules']);
+}
+
+describe('a rule above a policy', function () {
+    beforeEach(function () {
+        [$this->user, , $this->server] = createServerModel();
+        $this->policy = FirewallPolicy::factory()->create();
+        $this->group = $this->policy->groupName();
+        $this->allow = ['direction' => 'in', 'action' => 'ACCEPT', 'enabled' => true, 'protocol' => 'tcp', 'destination_port' => '9999', 'position' => 0];
+    });
+
+    it('goes back under it when another is added', function () {
+        $guest = guestWithRules([clientRule(0), clientRule(1), groupRow(2, $this->group), clientRule(3)]);
+
+        $this->actingAs($this->user)
+            ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", $this->allow)
+            ->assertNoContent();
+
+        expect(rulesetOf($guest))->toBe([$this->group, '9999', '1000', '1001', '1003']);
+    });
+
+    it('goes back under it when another is deleted', function () {
+        $guest = guestWithRules([clientRule(0), clientRule(1), groupRow(2, $this->group)]);
+
+        $this->actingAs($this->user)
+            ->deleteJson("/api/client/servers/{$this->server->uuid}/firewall/rules/1")
+            ->assertNoContent();
+
+        expect(rulesetOf($guest))->toBe([$this->group, '1000']);
+    });
+
+    it('goes back under it with the next sync', function () {
+        $guest = guestWithRules([clientRule(0), groupRow(1, $this->group)]);
+
+        app(FirewallPolicyService::class)->syncServer($this->server->fresh());
+
+        expect(rulesetOf($guest))->toBe([$this->group, '1000'])
+            // In place before the old row goes, so the policy never stops applying.
+            ->and(array_values(array_filter($guest->calls, fn (string $call) => str_contains($call, 'firewall/rules'))))
+            ->toBe(['POST firewall/rules', 'DELETE firewall/rules/2']);
+    });
+
+    it('is never joined by a new one, also while the policies can\'t be put back', function () {
+        $guest = guestWithRules([clientRule(0), groupRow(1, $this->group)]);
+        $guest->refuse = ['POST /cluster/firewall/groups' => 'no quorum'];
+
+        $this->actingAs($this->user)
+            ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", $this->allow)
+            ->assertNoContent();
+
+        expect(rulesetOf($guest))->toBe(['1000', $this->group, '9999']);
+    });
+
+    it('stays off until it is under it', function () {
+        $guest = guestWithRules([groupRow(0, $this->group)]);
+
+        $this->actingAs($this->user)
+            ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", [...$this->allow, 'comment' => 'Web'])
+            ->assertNoContent();
+
+        $writes = collect(Http::recorded())
+            ->map(fn (array $pair) => $pair[0])
+            ->filter(fn (Request $request) => $request->method() !== 'GET')
+            ->values();
+
+        expect($writes[0]['enable'])->toBe(0)
+            ->and($writes[1]['moveto'])->toBe(2)
+            ->and($writes[2]['enable'])->toBe(1)
+            ->and($guest->firewall['rules'][1])->toMatchArray(['dport' => '9999', 'enable' => 1, 'comment' => 'Web']);
+    });
+
+    it('is removed when Proxmox fails halfway', function () {
+        $guest = guestWithRules([groupRow(0, $this->group)]);
+        $guest->refuse = ['PUT /firewall/rules/0' => 'got timeout'];
+
+        $this->actingAs($this->user)
+            ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", $this->allow)
+            ->assertServerError();
+
+        expect(rulesetOf($guest))->toBe([$this->group]);
+    });
+
+    it('is removed by the next sync when the request that added it died', function () {
+        $guest = guestWithRules([
+            [...clientRule(0), 'enable' => 0, 'comment' => FirewallPolicyService::UNFINISHED],
+            groupRow(1, $this->group),
+            [...clientRule(2), 'enable' => 0, 'comment' => FirewallPolicyService::UNFINISHED],
+            // Switched off by the client, which is not the same.
+            [...clientRule(3), 'enable' => 0],
+        ]);
+
+        $this->actingAs($this->user)
+            ->getJson("/api/client/servers/{$this->server->uuid}/firewall/rules")
+            ->assertJsonCount(1, 'data');
+
+        app(FirewallPolicyService::class)->syncServer($this->server->fresh());
+
+        expect(rulesetOf($guest))->toBe([$this->group, '1003']);
+    });
+
+    it('waits for a change that is still running', function () {
+        $guest = guestWithRules([groupRow(0, $this->group)]);
+        Sleep::fake(syncWithCarbon: true);
+        Cache::lock("server:{$this->server->id}:firewall-rules", 300)->get();
+
+        $this->actingAs($this->user)
+            ->postJson("/api/client/servers/{$this->server->uuid}/firewall/rules", $this->allow)
+            ->assertConflict()
+            ->assertJsonPath('code', 'firewall_busy');
+
+        expect(rulesetOf($guest))->toBe([$this->group]);
+    });
+});
+
+it("leaves a policy's group as it was when Proxmox refuses one of the new rules", function () {
+    $policy = FirewallPolicy::factory()->create(['rules' => [
+        ['direction' => 'out', 'action' => 'DROP', 'protocol' => 'tcp', 'destination_port' => 'nonsense'],
+        ['direction' => 'out', 'action' => 'DROP', 'protocol' => 'tcp', 'destination_port' => '465'],
+    ]]);
+    $group = $policy->groupName();
+    $written = [];
+
+    Http::fake(function (Request $request) use ($group, &$written) {
+        if ($request->method() === 'GET') {
+            return Http::response(['data' => str_ends_with($request->url(), '/groups') ? [['group' => $group]] : [clientRule(0, 'out')]]);
+        }
+
+        $written[] = $request->method().' '.($request['dport'] ?? Str::afterLast($request->url(), '/'));
+
+        return ($request['dport'] ?? null) === 'nonsense'
+            ? Http::response(['errors' => ['dport' => 'invalid port']], 400)
+            : Http::response(['data' => null]);
+    });
+
+    expect(fn () => app(FirewallPolicyService::class)->syncGroup($policy, Node::factory()->create()))
+        ->toThrow(RequestException::class);
+
+    expect($written)->toBe(['POST 465', 'POST nonsense', 'DELETE 0']);
+});
+
 describe('the client policies list', function () {
     it('lists the policies covering the server, without exempt ones', function () {
         [$user, , $server] = createServerModel();
@@ -345,6 +502,29 @@ describe('the admin API', function () {
         Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/cluster/firewall/groups'));
     });
 
+    it('takes ports with spaces between them and refuses ones Proxmox would', function () {
+        $rule = ['direction' => 'out', 'action' => 'DROP', 'protocol' => 'tcp', 'destination_port' => '25, 465, 587'];
+
+        $this->actingAs(admin())
+            ->postJson('/api/admin/firewall-policies', policyBody(['applies_to_all_nodes' => true, 'rules' => [$rule]]))
+            ->assertCreated()
+            ->assertJsonPath('data.rules.0.destinationPort', '25,465,587');
+
+        $this->postJson('/api/admin/firewall-policies', policyBody(['rules' => [[...$rule, 'destination_port' => '25 465']]]))
+            ->assertJsonValidationErrors('rules.0.destination_port');
+    });
+
+    it('lists the policies in the order they are checked', function () {
+        $everywhere = FirewallPolicy::factory()->create(['name' => 'A']);
+        $second = FirewallPolicy::factory()->create(['name' => 'B']);
+        $nodes = FirewallPolicy::factory()->forTags(['fra'])->create(['name' => 'C']);
+        $servers = FirewallPolicy::factory()->forServerTags(['nomail'])->create(['name' => 'D']);
+
+        $this->actingAs(admin())
+            ->getJson('/api/admin/firewall-policies')
+            ->assertJsonPath('data.*.uuid', [$servers->uuid, $nodes->uuid, $everywhere->uuid, $second->uuid]);
+    });
+
     it('refuses a rule with a macro and a port', function () {
         $admin = User::factory()->create(['is_root_admin' => true]);
 
@@ -372,7 +552,7 @@ describe('the admin API', function () {
             ->assertNoContent();
 
         Queue::assertPushed(SyncFirewallPolicyJob::class, function (SyncFirewallPolicyJob $job) {
-            $job->handle(app(FirewallPolicyService::class));
+            app()->call([$job, 'handle']);
 
             return true;
         });

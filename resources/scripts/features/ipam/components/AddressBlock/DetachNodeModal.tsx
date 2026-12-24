@@ -6,6 +6,8 @@ import {
     PaginatedNetworkInterfaces,
 } from '@/types/network-interface.ts'
 import { Mutator } from '@/types/query.ts'
+import { getApiErrorMessage } from '@/utils/http.ts'
+import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '@/components/ui/Button'
@@ -59,13 +61,18 @@ const DetachNodeModal = ({
             toast.add({ title: t`Bridge detached`, type: 'success' })
             onOpenChange(false)
         } catch (e) {
-            toast.add({ title: t`Couldn't detach the bridge`, type: 'error' })
+            toast.add({
+                title: t`Couldn't detach the bridge`,
+                description: getApiErrorMessage(e, '') || undefined,
+                type: 'error',
+            })
             throw e
         }
     })
 
     const bridge = networkInterface?.name
     const node = networkInterface?.node?.displayName
+    const servers = networkInterface?.poolServersCount ?? 0
 
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
@@ -85,9 +92,17 @@ const DetachNodeModal = ({
                     <ResponsiveDialogDescription>
                         <Trans>
                             Servers on this bridge stop getting new addresses
-                            from this pool. Addresses already assigned stay
-                            assigned. The node's other bridges keep the pool.
+                            from this pool. The node's other bridges keep it.
                         </Trans>
+                        {servers > 0 && (
+                            <>
+                                {' '}
+                                {plural(servers, {
+                                    one: '# server here keeps its addresses from the pool.',
+                                    other: '# servers here keep their addresses from the pool.',
+                                })}
+                            </>
+                        )}
                     </ResponsiveDialogDescription>
                 </ResponsiveDialogHeader>
                 <ResponsiveDialogFooter>

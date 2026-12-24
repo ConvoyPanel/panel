@@ -1,9 +1,20 @@
 <?php
 
+use App\Jobs\Node\RefreshAnchorLivenessJob;
 use App\Models\Node;
 use App\Models\Relay;
 use App\Support\Anchor\AnchorProtocol;
+use App\Support\Jobs\JobQueue;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+
+/** Queue the probes and run them, as a worker would. */
+function pollAnchors(): void
+{
+    test()->artisan('anchors:poll')->assertSuccessful();
+
+    Queue::pushed(RefreshAnchorLivenessJob::class)->each(fn (RefreshAnchorLivenessJob $job) => app()->call([$job, 'handle']));
+}
 
 /** A node whose agent last reported in an hour ago. */
 function staleNode(string $host, array $attributes = []): Node
@@ -30,7 +41,7 @@ it('probes a node whose agent heartbeat has gone stale', function () {
         'capabilities' => ['console.qemu.vnc'],
     ])]);
 
-    $this->artisan('anchors:poll')->assertSuccessful();
+    pollAnchors();
 
     $node->refresh();
 
@@ -54,7 +65,7 @@ it('probes a relay too', function () {
         'capabilities' => ['console.relay'],
     ])]);
 
-    $this->artisan('anchors:poll')->assertSuccessful();
+    pollAnchors();
 
     expect($relay->refresh()->last_seen_at->isAfter(now()->subMinute()))->toBeTrue();
 });
@@ -66,7 +77,7 @@ it('leaves installations alone while their heartbeat is still fresh', function (
 
     Http::fake();
 
-    $this->artisan('anchors:poll')->assertSuccessful();
+    pollAnchors();
 
     Http::assertNothingSent();
 });
@@ -77,8 +88,18 @@ it('never probes a node with no agent installed on it', function () {
 
     Http::fake();
 
+    pollAnchors();
+
+    Http::assertNothingSent();
+});
+
+it('asks each installation in a job of its own, away from what people wait for', function () {
+    Relay::factory()->enrolled()->count(3)->create(['last_seen_at' => now()->subHour()]);
+
     $this->artisan('anchors:poll')->assertSuccessful();
 
+    Queue::assertPushedOn(JobQueue::SYNC, RefreshAnchorLivenessJob::class);
+    Queue::assertPushed(RefreshAnchorLivenessJob::class, 3);
     Http::assertNothingSent();
 });
 
@@ -102,7 +123,7 @@ it('keeps going when one installation cannot be reached', function () {
         ]),
     ]);
 
-    $this->artisan('anchors:poll')->assertSuccessful();
+    pollAnchors();
 
     expect($reachable->refresh()->last_seen_at->isAfter(now()->subMinute()))->toBeTrue()
         ->and($unreachable->refresh()->last_seen_at->isBefore(now()->subMinutes(30)))->toBeTrue();

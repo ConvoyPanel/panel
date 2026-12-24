@@ -14,6 +14,7 @@ import {
     useFirewallMacros,
     useFirewallRefs,
 } from '@/features/servers/firewall/api.ts'
+import ServiceField from '@/features/servers/firewall/components/ServiceField.tsx'
 import SourceField from '@/features/servers/firewall/components/SourceField.tsx'
 import {
     getApiErrorMessage,
@@ -23,7 +24,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type ReactElement, useEffect, useMemo } from 'react'
+import { type ReactElement, useEffect, useId, useMemo } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
 import { Button } from '@/components/ui/Button'
@@ -32,7 +33,7 @@ import {
     CollapsiblePanel,
     CollapsibleTrigger,
 } from '@/components/ui/Collapsible'
-import { FieldGroup } from '@/components/ui/Field'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/Field'
 import { Form, FormButton } from '@/components/ui/Form'
 import {
     InputForm,
@@ -52,11 +53,23 @@ import {
     ResponsiveDialogTitle,
     ResponsiveDialogTrigger,
 } from '@/components/ui/ResponsiveDialog'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/Select'
 import { Separator } from '@/components/ui/Separator'
 import { TabsTrigger } from '@/components/ui/Tabs'
 import { toast } from '@/components/ui/Toast'
 
 const ICMP_PROTOCOLS = ['icmp', 'icmpv6', 'ipv6-icmp']
+
+const LISTED_PROTOCOLS = ['tcp', 'udp', 'icmp']
+
+/** The protocol list's last choice, which shows a field to type one in. */
+const OTHER = 'other'
 
 interface Props {
     uuid: string
@@ -113,26 +126,34 @@ const RuleFormDialog = ({
         (values.protocol ?? '').trim().toLowerCase()
     )
     const isOutbound = values.direction === 'out'
+    const protocolId = useId()
 
-    const macroItems = useMemo<SelectFormItem[]>(
-        () => [
-            // The opening value, and a real answer rather than a placeholder:
-            // a rule that constrains only its source ("block everything from
-            // this address") is both valid and common.
-            { value: '', label: t`Any traffic` },
-            // Second, above the presets: it is the other general answer, not a
-            // footnote to the list. It is still not the *initial* value, which
-            // is what used to open the form in its most complex state.
-            { value: CUSTOM_MACRO, label: t`Custom protocol and port` },
-            ...(macros ?? []).map(item => ({
-                value: item.name,
-                label: item.description
-                    ? `${item.name}: ${item.description}`
-                    : item.name,
-            })),
-        ],
-        [macros]
-    )
+    const protocol = (values.protocol ?? '').trim().toLowerCase()
+    const protocolChoice = LISTED_PROTOCOLS.includes(protocol)
+        ? protocol
+        : OTHER
+
+    // A field that no longer shows doesn't keep what it had: the rule would be
+    // refused for it, or match less than the form says.
+    const pickService = (macro: string) => {
+        form.setValue('protocol', macro === CUSTOM_MACRO ? 'tcp' : '')
+        form.setValue('destinationPort', '')
+        form.setValue('icmpType', '')
+        form.clearErrors(['protocol', 'destinationPort', 'icmpType'])
+    }
+    const pickProtocol = (choice: string | null) => {
+        form.setValue('protocol', !choice || choice === OTHER ? '' : choice)
+        if (choice === 'icmp') form.setValue('destinationPort', '')
+        else form.setValue('icmpType', '')
+        form.clearErrors(['protocol', 'destinationPort', 'icmpType'])
+    }
+
+    const protocolItems: SelectFormItem[] = [
+        { value: 'tcp', label: 'TCP' },
+        { value: 'udp', label: 'UDP' },
+        { value: 'icmp', label: 'ICMP' },
+        { value: OTHER, label: t`Other` },
+    ]
 
     // Only the levels a rule realistically needs. The nine syslog severities are
     // a Proxmox implementation detail; a rule either records its matches or it
@@ -170,14 +191,15 @@ const RuleFormDialog = ({
         try {
             await submit(submitted)
         } catch (e) {
-            // Advanced can be folded away, and ICMP type only shows for an
-            // ICMP protocol, so a refusal there keeps the toast.
+            // Advanced can be folded away, so a refusal there keeps the toast.
             const shown = [
                 'action',
                 'macro',
                 'comment',
                 isOutbound ? 'destination_address' : 'source_address',
-                ...(isCustom ? ['protocol', 'destination_port'] : []),
+                ...(isCustom
+                    ? ['protocol', isIcmp ? 'icmp_type' : 'destination_port']
+                    : []),
             ]
             if (
                 !handleFormErrors(e, form.setError) ||
@@ -272,11 +294,9 @@ const RuleFormDialog = ({
                                         </TabsTrigger>
                                     </TabForm>
 
-                                    <SelectForm
-                                        name={'macro'}
-                                        label={t`Service`}
-                                        items={macroItems}
-                                        description={t`A preset fills in the protocol and ports. Choose Custom to set them yourself.`}
+                                    <ServiceField
+                                        macros={macros ?? []}
+                                        onPick={pickService}
                                     />
 
                                     {/* A macro already carries these, and the API
@@ -285,16 +305,64 @@ const RuleFormDialog = ({
                                         <div
                                             className={'grid grid-cols-2 gap-3'}
                                         >
-                                            <InputForm
-                                                name={'protocol'}
-                                                label={t`Protocol`}
-                                                placeholder={'tcp'}
-                                            />
-                                            <InputForm
-                                                name={'destinationPort'}
-                                                label={t`Port`}
-                                                placeholder={t`443 or 80:85`}
-                                            />
+                                            <Field>
+                                                <FieldLabel
+                                                    htmlFor={protocolId}
+                                                >
+                                                    <Trans>Protocol</Trans>
+                                                </FieldLabel>
+                                                <Select
+                                                    items={protocolItems}
+                                                    modal={false}
+                                                    value={protocolChoice}
+                                                    onValueChange={pickProtocol}
+                                                >
+                                                    <SelectTrigger
+                                                        id={protocolId}
+                                                        className={'w-full'}
+                                                    >
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {protocolItems.map(
+                                                            item => (
+                                                                <SelectItem
+                                                                    key={
+                                                                        item.value
+                                                                    }
+                                                                    value={
+                                                                        item.value
+                                                                    }
+                                                                >
+                                                                    {item.label}
+                                                                </SelectItem>
+                                                            )
+                                                        )}
+                                                    </SelectContent>
+                                                </Select>
+                                            </Field>
+                                            {/* Proxmox refuses a port on ICMP,
+                                                and a type on anything else. */}
+                                            {isIcmp ? (
+                                                <InputForm
+                                                    name={'icmpType'}
+                                                    label={t`ICMP type`}
+                                                    description={t`Such as echo-request. Leave blank for any.`}
+                                                />
+                                            ) : (
+                                                <InputForm
+                                                    name={'destinationPort'}
+                                                    label={t`Port`}
+                                                    description={t`Such as 443 or 80:85. Leave blank for any.`}
+                                                />
+                                            )}
+                                            {protocolChoice === OTHER && (
+                                                <InputForm
+                                                    name={'protocol'}
+                                                    label={t`Protocol name`}
+                                                    description={t`As Proxmox knows it, such as sctp or gre.`}
+                                                />
+                                            )}
                                         </div>
                                     )}
 
@@ -389,18 +457,6 @@ const RuleFormDialog = ({
                                                     label={t`Source port`}
                                                     placeholder={t`Any`}
                                                 />
-                                                {/* Proxmox rejects the rule outright
-                                                if this is set on a non-ICMP
-                                                protocol. */}
-                                                {isIcmp && (
-                                                    <InputForm
-                                                        name={'icmpType'}
-                                                        label={t`ICMP type`}
-                                                        placeholder={
-                                                            'echo-request'
-                                                        }
-                                                    />
-                                                )}
                                                 <InputForm
                                                     name={'interface'}
                                                     label={t`Network interface`}

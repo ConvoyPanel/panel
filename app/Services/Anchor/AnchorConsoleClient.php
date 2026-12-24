@@ -8,7 +8,6 @@ use App\Services\Api\JWTService;
 use App\Support\Anchor\AnchorConsoleProtocol;
 use App\Support\Anchor\AnchorProtocol;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -46,7 +45,7 @@ class AnchorConsoleClient
         )->toString();
 
         try {
-            $response = Http::withOptions($node->anchorHttpOptions())
+            $response = $node->anchorHttp()
                 ->timeout(AnchorConsoleProtocol::TIMEOUT_SECONDS)
                 ->acceptJson()
                 ->withToken($token)

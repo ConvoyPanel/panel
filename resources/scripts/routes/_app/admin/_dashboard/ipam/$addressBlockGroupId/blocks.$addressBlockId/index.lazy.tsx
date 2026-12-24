@@ -1,3 +1,4 @@
+import { systemAddressLabel } from '@/features/ipam/addressLabel.ts'
 import {
     addressQueries,
     unreserveAddress,
@@ -271,6 +272,11 @@ const BlockIndex = () => {
                         kind={addressStateKind(row.original)}
                         className={'text-muted-foreground'}
                     />
+                    {block && addressStateKind(row.original) === 'system' && (
+                        <span className={'text-hint text-faint'}>
+                            {systemAddressLabel(block, row.original.ip)}
+                        </span>
+                    )}
                     {row.original.note && (
                         <span className={'text-hint text-faint truncate'}>
                             {row.original.note}
@@ -368,7 +374,7 @@ const BlockIndex = () => {
                     toolbar
                     filterFields={[stateFilterField()]}
                     enableRowSelection
-                    bulkActions={addresses => (
+                    bulkActions={(addresses, clear) => (
                         <AddressBulkActions
                             selection={addresses.map(address => ({
                                 id: address.id,
@@ -378,6 +384,7 @@ const BlockIndex = () => {
                             addressBlockGroupId={groupId}
                             addressBlockId={blockId}
                             mutate={mutate}
+                            onDone={clear}
                         />
                     )}
                     emptyState={
@@ -422,6 +429,16 @@ const BlockIndex = () => {
                                         <AddressStateLabel
                                             kind={addressStateKind(address)}
                                         />
+                                        {block &&
+                                            addressStateKind(address) ===
+                                                'system' && (
+                                                <span>
+                                                    {systemAddressLabel(
+                                                        block,
+                                                        address.ip
+                                                    )}
+                                                </span>
+                                            )}
                                         {address.note && (
                                             <span className={'truncate'}>
                                                 {address.note}

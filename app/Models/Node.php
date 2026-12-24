@@ -10,6 +10,7 @@ use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
 use App\Enums\Node\Storage\StorageContentType;
 use App\Models\Concerns\AnchorInstallation;
+use App\Services\Nodes\NodeReachability;
 use App\Services\Proxmox\ProxmoxClient;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
@@ -18,7 +19,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Staudenmeir\EloquentHasManyDeep\HasManyDeep;
 use Staudenmeir\EloquentHasManyDeep\HasRelationships;
 
@@ -71,6 +74,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property array<string, mixed>|null $agent_reported_facts
  * @property string|null $agent_config_revision
  * @property array{revision: string, message: string}|null $agent_config_error
+ * @property array{revision: ?string, refused: list<array{bridge: string, reason: string}>, allowed: list<array{bridge: string, address: string}>, error: ?string}|null $agent_guest_networks What the agent says about the blocks it was sent.
  * @property string|null $pve_version
  * @property string|null $pve_update_version The newer Proxmox VE its repositories offer.
  * @property string|null $pve_kernel_update_version The newer kernel they offer.
@@ -164,6 +168,7 @@ class Node extends Model
             'tags' => 'array',
             'agent_reported_facts' => 'array',
             'agent_config_error' => 'array',
+            'agent_guest_networks' => 'array',
             'agent_panel_tls_mode' => PanelTlsMode::class,
             'memory' => 'integer',
             'is_accepting_servers' => 'boolean',
@@ -380,6 +385,19 @@ class Node extends Model
     }
 
     /**
+     * The client for every call the panel makes to this node, whether Anchor
+     * answers it or forwards it to Proxmox. {@see NodeReachability} refuses
+     * the call in a web request when the node isn't answering, with a
+     * NodeDownException.
+     */
+    public function anchorHttp(): PendingRequest
+    {
+        return Http::withOptions($this->anchorHttpOptions())
+            ->connectTimeout(config('convoy.guzzle.connect_timeout'))
+            ->withMiddleware(app(NodeReachability::class)->middleware($this));
+    }
+
+    /**
      * The cluster CA a relay or another node should trust when it connects to
      * this agent, or null when ordinary verification applies.
      *
@@ -474,6 +492,7 @@ class Node extends Model
                 'agent_config_revision' => $payload['config_revision'],
                 'agent_config_error' => $payload['config_error'] ?? null,
             ] : []),
+            ...(array_key_exists('guest_networks', $payload) ? ['agent_guest_networks' => $payload['guest_networks']] : []),
             ...(array_key_exists('panel_key', $payload) ? ['agent_panel_key' => $payload['panel_key']] : []),
             ...(array_key_exists('panel_tls_mode', $payload) ? [
                 'agent_panel_tls_mode' => $payload['panel_tls_mode'],

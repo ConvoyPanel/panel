@@ -137,8 +137,8 @@ function testCreateFirewallRule(
                 && $request['action'] === 'ACCEPT'
                 && $request['proto'] === 'tcp'
                 && $request['dport'] === '443'
-                // Sent as an integer, never a boolean.
-                && $request['enable'] === 1;
+                // Off until it's in place, and sent as an integer, never a boolean.
+                && $request['enable'] === 0;
         });
 
         // Proxmox always prepends, so the rule is moved to the end afterwards.
@@ -146,7 +146,11 @@ function testCreateFirewallRule(
         // -- and `moveto` counts slots BEFORE the move, hence 3.
         Http::assertSent(fn ($request) => $request->method() === 'PUT'
             && str_contains($request->url(), '/firewall/rules/0')
-            && $request['moveto'] === 3);
+            && ($request['moveto'] ?? null) === 3);
+        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+            && str_contains($request->url(), '/firewall/rules/2')
+            && ($request['enable'] ?? null) === 1
+            && $request['comment'] === 'Public web');
     };
 }
 

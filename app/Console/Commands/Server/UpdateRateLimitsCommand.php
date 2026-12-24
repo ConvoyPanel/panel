@@ -2,9 +2,11 @@
 
 namespace App\Console\Commands\Server;
 
+use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Jobs\Server\SyncServerRateLimitJob;
 use App\Models\Node;
 use App\Models\Server;
+use App\Support\Jobs\JobQueue;
 use Illuminate\Console\Command;
 use Illuminate\Console\View\Components\Task;
 use Illuminate\Support\Facades\Bus;
@@ -28,10 +30,13 @@ class UpdateRateLimitsCommand extends Command
     {
         $this->info('Queuing rate limit sync.');
 
-        Node::all()->each(function (Node $node) {
+        Node::all()->reject(SkipIfNodeIsDown::isDown(...))->each(function (Node $node) {
             (new Task($this->output))->render("Node {$node->fqdn}", function () use ($node) {
                 $jobs = $node->servers
+                    // One that waits for its OS gets its limit when it's built.
+                    ->filter(fn (Server $server) => $server->hasGuest())
                     ->map(fn (Server $server) => new SyncServerRateLimitJob($server))
+                    ->values()
                     ->all();
 
                 if ($jobs === []) {
@@ -43,6 +48,7 @@ class UpdateRateLimitsCommand extends Command
                 Bus::batch($jobs)
                     ->name("Sync rate limits for node #{$node->id}")
                     ->allowFailures()
+                    ->onQueue(JobQueue::SYNC)
                     ->dispatch();
 
                 return true;

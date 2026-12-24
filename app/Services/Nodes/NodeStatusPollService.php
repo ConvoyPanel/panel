@@ -8,6 +8,8 @@ use App\Data\Cluster\ServerResourceData;
 use App\Data\Cluster\StorageResourceData;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Enums\Node\NodeStatus;
+use App\Events\Node\NodeCameBack;
+use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
 use App\Models\Node;
 use App\Services\Proxmox\Cluster\ProxmoxResourceClient;
@@ -15,6 +17,8 @@ use App\Services\Servers\SuspensionEnforcer;
 use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Records whether Convoy can currently reach a node.
@@ -35,6 +39,11 @@ use Illuminate\Support\Collection;
  * the guest states come free, and a second endpoint would mean a second timeout
  * to sit through on a node that is down.
  *
+ * It is not enough on its own: pveproxy answers it by itself, and every call
+ * that changes a server goes on to pvedaemon. When a storage that hangs has
+ * taken all of pvedaemon's workers, only `/cluster/status`, which the poll
+ * reads next, shows it.
+ *
  * See docs/node-status-plan.md.
  */
 class NodeStatusPollService
@@ -49,9 +58,16 @@ class NodeStatusPollService
         private StorageLinkSyncService $storageLinkSync,
         private SuspensionEnforcer $suspensions,
         private BridgeSyncService $bridges,
+        private NodeReachability $reachability,
     ) {}
 
     public function handle(Node $node): NodeStatus
+    {
+        // The poll is what finds out that a node is back, so it always asks.
+        return $this->reachability->probe(fn () => $this->poll($node));
+    }
+
+    private function poll(Node $node): NodeStatus
     {
         try {
             $resources = $this->client->setNode($node)->getResourceSnapshot();
@@ -60,7 +76,7 @@ class NodeStatusPollService
             // than being forgotten here. Until it lapses it is still the last
             // thing we actually observed, and a single failed poll is not
             // evidence that anything changed state.
-            return $this->markUnreachable($node, $e->getMessage(), ConnectionErrorCode::fromException($e));
+            return $this->markUnreachable($node, $e, ConnectionErrorCode::fromException($e));
         }
 
         $this->guestStates->put($node, $this->mapGuestStates($node, $resources->servers));
@@ -75,7 +91,11 @@ class NodeStatusPollService
         // Which scope this node is in, resolved (and, when the host says it
         // moved, re-homed) before anything storage-shaped is written: both
         // steps below read the node's scope back out of the database.
-        $cluster = $this->clusterIdentity->resolve($node);
+        try {
+            $cluster = $this->clusterIdentity->resolve($node);
+        } catch (ConnectionException $e) {
+            return $this->markUnreachable($node, $e, ConnectionErrorCode::PROXMOX_UNREACHABLE);
+        }
 
         // Each guest row names the node it is actually on right now -- the
         // authoritative answer after an HA recovery or migration, which no
@@ -146,6 +166,8 @@ class NodeStatusPollService
 
     private function markOnline(Node $node): NodeStatus
     {
+        $wasUnreachable = $node->status === NodeStatus::UNREACHABLE;
+
         $node->forceFill([
             'status' => NodeStatus::ONLINE,
             'status_code' => null,
@@ -155,23 +177,46 @@ class NodeStatusPollService
             'consecutive_failures' => 0,
         ])->save();
 
+        $this->reachability->markUp($node);
+
+        if ($wasUnreachable) {
+            Log::info("Node {$node->name} is answering again.");
+
+            NodeCameBack::dispatch($node);
+        }
+
         return NodeStatus::ONLINE;
     }
 
-    private function markUnreachable(Node $node, string $message, ?ConnectionErrorCode $code = null): NodeStatus
+    private function markUnreachable(Node $node, Throwable $exception, ConnectionErrorCode $code): NodeStatus
     {
+        $wasUnreachable = $node->status === NodeStatus::UNREACHABLE;
+
         $node->forceFill([
             'status' => NodeStatus::UNREACHABLE,
             // Classified through the same vocabulary the connection test and
             // NodeUnreachableException use, so "why is this node unhappy" reads
             // identically wherever it surfaces.
-            'status_code' => $code ?? ConnectionErrorCode::classify($message),
-            'status_message' => $message,
+            'status_code' => $code,
+            'status_message' => $exception->getMessage(),
             'status_checked_at' => now(),
             // last_seen_at deliberately untouched: it records the last time the
             // node actually answered, which is what staleness is measured from.
             'consecutive_failures' => $node->consecutive_failures + 1,
         ])->save();
+
+        // Once, not for every poll and every job that finds it gone.
+        if (! $wasUnreachable) {
+            Log::warning("Node {$node->name} is unreachable: {$exception->getMessage()}");
+        }
+
+        // A connection that was made and never answered isn't counted by the
+        // calls themselves. Two polls in a row is more than one slow answer.
+        if ($exception instanceof ConnectionException
+            && ! $exception instanceof AgentUnavailableException
+            && $node->consecutive_failures >= NodeReachability::FAILED_CONNECTIONS) {
+            $this->reachability->markDown($node, $code, $exception->getMessage());
+        }
 
         return NodeStatus::UNREACHABLE;
     }

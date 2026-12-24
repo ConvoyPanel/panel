@@ -59,6 +59,7 @@ class ImportGuestAction
      *     digest: string,
      *     addresses: array<int, array{ip: string, decision: string, address_block_id?: ?int}>,
      *     remove_interfaces: array<int, string>,
+     *     tags?: list<string>,
      * }  $input
      * @return array{server: Server, removedAddresses: array<int, string>, removedInterfaces: array<int, string>}
      *
@@ -103,6 +104,8 @@ class ImportGuestAction
                 'hostname' => $input['hostname'],
                 'name' => $input['name'],
                 'description' => null,
+                'tags' => $input['tags'] ?? [],
+                'proxmox_tags_pending' => ($input['tags'] ?? []) !== [],
                 // Already built. Nothing is going to install it.
                 'lifecycle' => ServerLifecycle::READY,
                 'cpu' => $preview->cpuCount,

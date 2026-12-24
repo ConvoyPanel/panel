@@ -19,7 +19,7 @@ import {
     getCoreRowModel,
     useReactTable,
 } from '@tanstack/react-table'
-import { Fragment, useMemo, useRef } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
@@ -36,6 +36,7 @@ import {
     TableRow,
 } from '@/components/ui/Table'
 import { ariaSort } from '@/components/ui/Table/SortButton.tsx'
+import { toast } from '@/components/ui/Toast'
 
 import DataTableFilteredEmpty from './DataTableFilteredEmpty.tsx'
 import DataTablePagination from './DataTablePagination'
@@ -118,6 +119,7 @@ const DataTable = <TData,>({
     setColumnVisibility: _setColumnVisibility,
     enableRowSelection = false,
     bulkActions,
+    loadAllRows,
     isPlaceholderData: incomingIsPlaceholderData,
     isError = false,
     onRetry,
@@ -202,6 +204,10 @@ const DataTable = <TData,>({
                 | undefined,
         })
 
+    // The rows behind the selection, since the table only knows this page's.
+    const [picked, setPicked] = useState<Record<string, TData>>({})
+    const [isSelectingAll, setIsSelectingAll] = useState(false)
+
     const resolvedColumns = useMemo(
         () =>
             enableRowSelection
@@ -214,6 +220,20 @@ const DataTable = <TData,>({
     const pageCount = !Array.isArray(data)
         ? (data?.pagination.totalPages ?? -1)
         : -1
+
+    const onPage = Object.fromEntries(
+        resolvedData.map((row, i) => [rowId(row, i), row])
+    )
+    const onRowSelectionChange = (selection: RowSelectionState) => {
+        setPicked(
+            Object.fromEntries(
+                Object.keys(selection)
+                    .map(id => [id, onPage[id] ?? picked[id]] as const)
+                    .filter(([, row]) => row !== undefined)
+            )
+        )
+        setRowSelection(selection)
+    }
 
     const pagination: PaginationState = {
         pageIndex: page! - 1,
@@ -229,6 +249,17 @@ const DataTable = <TData,>({
         setPage(updatedPagination.pageIndex + 1)
         setPerPage(updatedPagination.pageSize)
     }
+
+    // A link or a reload can ask for a page the list no longer has.
+    const isPastEnd =
+        !!incomingData &&
+        !incomingIsPlaceholderData &&
+        !Array.isArray(incomingData) &&
+        incomingData.pagination.totalPages > 0 &&
+        page! > incomingData.pagination.totalPages
+    useEffect(() => {
+        if (isPastEnd) setPage(pageCount)
+    }, [isPastEnd])
 
     const table = useReactTable({
         ...props,
@@ -265,7 +296,10 @@ const DataTable = <TData,>({
         },
         getCoreRowModel: getCoreRowModel(),
         enableRowSelection,
-        onRowSelectionChange: asChangeFn(rowSelection ?? {}, setRowSelection),
+        onRowSelectionChange: asChangeFn(
+            rowSelection ?? {},
+            onRowSelectionChange
+        ),
         onSortingChange: asChangeFn(sorting ?? [], setSorting),
         onColumnFiltersChange: asChangeFn(
             columnFilters ?? [],
@@ -282,7 +316,13 @@ const DataTable = <TData,>({
         manualFiltering: true,
     })
 
-    const selectedRows = table.getSelectedRowModel().rows
+    const selectedRows = Object.entries(rowSelection ?? {}).flatMap(
+        ([id, isSelected]) => {
+            const row = onPage[id] ?? picked[id]
+
+            return isSelected && row !== undefined ? [row] : []
+        }
+    )
     const selectedCount = selectedRows.length
     const showBulkBar =
         enableRowSelection && !!bulkActions && selectedRows.length > 0
@@ -294,6 +334,34 @@ const DataTable = <TData,>({
     const clearFilters = () => {
         setQuery('')
         setColumnFilters([])
+    }
+
+    const selectAll = async () => {
+        const criteria = () => {
+            const { globalFilter, columnFilters } = table.getState()
+
+            return JSON.stringify([globalFilter, columnFilters])
+        }
+        const asked = criteria()
+
+        setIsSelectingAll(true)
+        try {
+            const all = await loadAllRows!()
+            // The filters moved on while it was reading.
+            if (asked !== criteria()) return
+
+            const byId = Object.fromEntries(
+                all.map((row, i) => [rowId(row, i), row])
+            )
+            setPicked(byId)
+            setRowSelection(
+                Object.fromEntries(Object.keys(byId).map(id => [id, true]))
+            )
+        } catch {
+            toast.add({ title: t`Couldn't select them all`, type: 'error' })
+        } finally {
+            setIsSelectingAll(false)
+        }
     }
 
     if (!data && isError) {
@@ -374,15 +442,27 @@ const DataTable = <TData,>({
                             showBulkBar && 'pointer-events-auto'
                         )}
                     >
-                        <span className='text-foreground mr-2 font-medium whitespace-nowrap tabular-nums'>
+                        <span className='text-foreground mr-2 flex flex-col items-start font-medium whitespace-nowrap tabular-nums'>
                             <Trans>{selectedCount} selected</Trans>
+                            {loadAllRows && selectedCount < total && (
+                                <button
+                                    type='button'
+                                    onClick={selectAll}
+                                    disabled={isSelectingAll}
+                                    className='text-hint text-muted-foreground hover:text-foreground font-normal underline underline-offset-4 disabled:opacity-50'
+                                >
+                                    <Trans>Select all {total}</Trans>
+                                </button>
+                            )}
                         </span>
                         <span
                             aria-hidden
                             className='bg-edge/70 mr-0.5 h-[18px] w-px shrink-0'
                         />
                         <div className='flex items-center gap-0.5'>
-                            {bulkActions(selectedRows.map(row => row.original))}
+                            {bulkActions(selectedRows, () =>
+                                table.resetRowSelection()
+                            )}
                         </div>
                         <Button
                             variant='ghost'

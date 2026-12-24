@@ -131,12 +131,13 @@ To send through Mailgun instead, leave the server on that page empty and set
 `MAIL_FROM_NAME` (and `MAILGUN_ENDPOINT`, default `api.mailgun.net`, for the EU
 region).
 
-## Queue dashboard
+## Queue
 
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `HORIZON_DOMAIN` | unset | Serve Horizon from a dedicated subdomain. |
 | `HORIZON_PATH` | `horizon` | Serve it from a different path. |
+| `HORIZON_MAX_PROCESSES` | by memory, 8 to 60 | Most queue workers at once, for all queues together. Each takes about 60 MB, and by default they may use a third of the machine's memory. A quarter of them run the scheduled syncs. |
 
 ## Settings cache
 

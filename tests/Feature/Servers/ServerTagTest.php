@@ -1,14 +1,18 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Node\NodeStatus;
 use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Server\SyncServerFirewallPoliciesJob;
 use App\Jobs\Server\SyncServerProxmoxTagsJob;
+use App\Jobs\Webhooks\SendBatchWebhooksJob;
 use App\Models\AuditLog;
 use App\Models\FirewallPolicy;
 use App\Models\Server;
+use App\Models\Webhook;
 use App\Services\Servers\ServerTagService;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
@@ -145,6 +149,69 @@ describe('several servers', function () {
         Queue::assertPushed(SyncServerProxmoxTagsJob::class, 1);
     });
 
+    it('counts a change another admin made since the servers were read', function () {
+        // As if their request had been waiting for the lock of ours.
+        DB::listen(function ($query) {
+            if (str_contains($query->sql, 'for update')) {
+                expect($query->sql)->toContain('"servers"');
+                $this->locked = true;
+            }
+        });
+
+        $this->actingAs(admin())
+            ->patchJson('/api/admin/servers/tags', ['servers' => [$this->server->uuid], 'add' => ['nomail']])
+            ->assertNoContent();
+        $this->patchJson('/api/admin/servers/tags', ['servers' => [$this->server->uuid], 'add' => ['vip']])
+            ->assertNoContent();
+
+        expect($this->locked ?? false)->toBeTrue()
+            ->and($this->server->fresh()->tags)->toBe(['nomail', 'vip']);
+    });
+
+    it('is one line in the audit log, with the servers behind it, and one webhook event each', function () {
+        $webhook = Webhook::create([
+            'url' => 'https://hooks.example.com/convoy',
+            'secret' => 'whsec_test',
+            'events' => [AuditEvent::ADMIN_SERVER_TAGS_UPDATED->value],
+            'is_enabled' => true,
+        ]);
+        $servers = [$this->server, sibling(), sibling(['tags' => ['old']])];
+        $admin = admin();
+
+        $this->actingAs($admin)
+            ->patchJson('/api/admin/servers/tags', [
+                'servers' => array_map(fn (Server $server) => $server->uuid, $servers),
+                'add' => ['nomail'],
+                'remove' => ['old'],
+            ])
+            ->assertNoContent();
+
+        $line = $this->getJson('/api/admin/audit-logs?collapse_batches=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.batchSize', 3)
+            ->assertJsonPath('items.0.actor.id', $admin->id)
+            // Of the server that changed most.
+            ->assertJsonPath('items.0.properties', ['added' => ['nomail'], 'removed' => ['old']])
+            ->json('items.0');
+
+        $this->getJson("/api/admin/audit-logs?filter[batch]={$line['batch']}")
+            ->assertJsonCount(3, 'items')
+            ->assertJsonPath('items.0.batchSize', null);
+        // Asked about one server, its own entry shows.
+        $this->getJson("/api/admin/audit-logs?collapse_batches=1&filter[subject_id]={$servers[1]->id}")
+            ->assertJsonCount(1, 'items');
+
+        expect($webhook->deliveries()->count())->toBe(0);
+        Queue::assertPushed(SendBatchWebhooksJob::class, function (SendBatchWebhooksJob $job) {
+            app()->call([$job, 'handle']);
+
+            return true;
+        });
+        expect($webhook->deliveries()->count())->toBe(3)
+            ->and($webhook->deliveries()->first()->payload['data']['subject']['type'])->toBe('server');
+    });
+
     it('changes nothing when one of the servers is gone', function () {
         $this->actingAs(admin())
             ->patchJson('/api/admin/servers/tags', [
@@ -192,6 +259,53 @@ it('lists the tags in use and filters servers by them', function () {
 });
 
 describe('the copy in Proxmox', function () {
+    it('is made again when the node is back or the guest was locked too long', function () {
+        $this->server->update(['lifecycle' => ServerLifecycle::READY]);
+        app(ServerTagService::class)->set($this->server, ['nomail']);
+        expect($this->server->fresh()->proxmox_tags_pending)->toBeTrue();
+
+        // Away: nothing is tried, and the copy stays noted.
+        $this->node->forceFill(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()])->save();
+        fakeGuestTags(null);
+        app()->call([new SyncServerProxmoxTagsJob($this->server->id), 'handle']);
+        Http::assertNothingSent();
+
+        $this->node->forceFill(['status' => NodeStatus::ONLINE])->save();
+        Queue::fake();
+        $this->artisan('nodes:catch-up')->assertSuccessful();
+        Queue::assertPushed(SyncServerProxmoxTagsJob::class, 1);
+
+        app()->call([new SyncServerProxmoxTagsJob($this->server->id), 'handle']);
+        expect($this->server->fresh()->proxmox_tags_pending)->toBeFalse();
+
+        Queue::fake();
+        $this->artisan('nodes:catch-up')->assertSuccessful();
+        Queue::assertNotPushed(SyncServerProxmoxTagsJob::class);
+    });
+
+    it('takes off the tags a restored backup brought back', function () {
+        $tags = app(ServerTagService::class);
+        $this->server->refresh();
+        $tags->set($this->server, ['late', 'nomail']);
+        $tags->set($this->server, ['nomail']);
+        // The guest as it was at the time of the backup.
+        fakeGuestTags('byhand;late;nomail');
+
+        $tags->reclaimTags($this->server->refresh());
+        $tags->syncToProxmox($this->server);
+
+        expect(tagWrites())->toBe([['tags' => 'byhand;nomail']])
+            ->and($this->server->fresh()->proxmox_tags)->toBe(['nomail']);
+    });
+
+    it('waits for a server that has no guest yet', function () {
+        $this->server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
+
+        app(ServerTagService::class)->set($this->server, ['nomail']);
+
+        Queue::assertNotPushed(SyncServerProxmoxTagsJob::class);
+    });
+
     it('adds the tags beside the ones already there', function () {
         $this->server->update(['tags' => ['nomail']]);
         fakeGuestTags('byhand');

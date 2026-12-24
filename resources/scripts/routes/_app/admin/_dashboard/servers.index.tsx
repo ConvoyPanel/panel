@@ -14,5 +14,7 @@ export const Route = createFileRoute('/_app/admin/_dashboard/servers/')({
     // nuqs as a comma-separated list of status tokens.
     validateSearch: z.object({
         status: z.string().optional(),
+        // A tag can be all digits, which the router reads as a number.
+        tags: z.coerce.string().optional(),
     }),
 })

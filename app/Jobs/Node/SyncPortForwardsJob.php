@@ -3,6 +3,7 @@
 namespace App\Jobs\Node;
 
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
+use App\Jobs\Middleware\SkipIfNodeIsDown;
 use App\Models\Node;
 use App\Services\Nodes\PortForwardSyncService;
 use DateTimeInterface;
@@ -42,7 +43,10 @@ class SyncPortForwardsJob implements ShouldQueue
     /** @return list<object> */
     public function middleware(): array
     {
-        return [new ExpiringWithoutOverlapping("port-forwards:{$this->nodeId}", $this->timeout)];
+        return [
+            new SkipIfNodeIsDown(Node::find($this->nodeId)),
+            new ExpiringWithoutOverlapping("port-forwards:{$this->nodeId}", $this->timeout),
+        ];
     }
 
     public function handle(PortForwardSyncService $service): void

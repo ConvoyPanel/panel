@@ -88,7 +88,8 @@ class PortForwardSyncService
         }
 
         $body = json_encode(['forwards' => $this->desiredFor($node)], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-        $hash = hash('sha256', $body);
+        // With when it enrolled: one enrolled again was often installed again, and has none of them.
+        $hash = hash('sha256', $body.$node->agent_enrolled_at?->getTimestamp());
         $key = "node:{$node->id}:port-forwards-applied";
 
         if (! $force && Cache::get($key) === $hash) {

@@ -11,6 +11,7 @@ import type {
 const rawDataToSettings = (raw: any): ServerPresetSettings => ({
     nodeId: raw?.nodeId ?? null,
     nodeTags: raw?.nodeTags ?? null,
+    tags: raw?.tags ?? null,
     storageId: raw?.storageId ?? null,
     cpu: raw?.cpu ?? null,
     memory: raw?.memory ?? null,

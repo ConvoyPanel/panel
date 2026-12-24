@@ -3,13 +3,16 @@
 namespace App\Services\Webhooks;
 
 use App\Data\Audit\AuditLogData;
+use App\Enums\Audit\AuditEvent;
 use App\Enums\Webhook\WebhookDeliveryStatus;
 use App\Jobs\Webhooks\DeliverWebhookJob;
+use App\Jobs\Webhooks\SendBatchWebhooksJob;
 use App\Models\AuditLog;
 use App\Models\Server;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Support\Webhooks\WebhookEvents;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -60,6 +63,19 @@ class WebhookDispatcher
         }
 
         $this->dispatch($log->event->value, AuditLogData::forStaff($log)->toArray());
+    }
+
+    /**
+     * The same for entries recorded together. Their deliveries are written by a job, because
+     * there can be hundreds for every webhook.
+     *
+     * @param  Closure(): list<int>  $ids  the entries, asked for only when a webhook wants them
+     */
+    public function auditBatchRecorded(AuditEvent $event, Closure $ids): void
+    {
+        if ($this->subscribers($event->value)->isNotEmpty()) {
+            SendBatchWebhooksJob::dispatch($ids())->afterCommit();
+        }
     }
 
     /**

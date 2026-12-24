@@ -9,6 +9,7 @@ use App\Http\Requests\BaseApiRequest;
 use App\Http\Requests\Concerns\ValidatesPolicyTarget;
 use App\Models\FirewallPolicy;
 use App\Rules\NoBidiControls;
+use App\Support\FirewallRuleSyntax;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
 
@@ -91,6 +92,10 @@ class FirewallPolicyRequest extends BaseApiRequest
                     if (filled($rule['icmp_type'] ?? null) && ! (is_string($rule['protocol'] ?? null) && in_array(strtolower($rule['protocol']), self::ICMP_PROTOCOLS, true))) {
                         $validator->errors()->add("rules.{$index}.icmp_type", __('An ICMP type needs the ICMP protocol.'));
                     }
+
+                    foreach (FirewallRuleSyntax::problems($rule) as $field => $problem) {
+                        $validator->errors()->add("rules.{$index}.{$field}", $problem);
+                    }
                 }
             },
         ];
@@ -113,6 +118,13 @@ class FirewallPolicyRequest extends BaseApiRequest
         parent::prepareForValidation();
 
         $this->normalizeTarget();
+
+        if (is_array($this->input('rules'))) {
+            $this->merge(['rules' => array_map(
+                fn ($rule) => is_array($rule) ? FirewallRuleSyntax::normalize($rule) : $rule,
+                $this->input('rules'),
+            )]);
+        }
     }
 
     /**

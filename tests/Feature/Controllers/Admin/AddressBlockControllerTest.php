@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Ipam\GenerateAddressesAction;
 use App\Enums\Audit\AuditEvent;
 use App\Enums\Network\AddressState;
 use App\Jobs\Server\BatchSyncNetworkSettingsJob;
@@ -7,6 +8,8 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use App\Models\AddressBlockGroup;
 use App\Models\AuditLog;
+use App\Models\NetworkInterface;
+use App\Models\Node;
 use Illuminate\Support\Facades\Bus;
 
 it('records only the fields an address block update changed', function () {
@@ -306,6 +309,134 @@ it('sorts blocks by each sortable column', function (string $sort, array $expect
     'block, descending' => ['-baseIp', ['sparse', 'full', 'empty', 'half']],
     'units' => ['units', ['full', 'half', 'empty', 'sparse']],
     'units, descending' => ['-units', ['sparse', 'empty', 'half', 'full']],
-    'in use' => ['inUse', ['empty', 'half', 'full', 'sparse']],
-    'in use, descending' => ['-inUse', ['full', 'half', 'empty', 'sparse']],
+    'in use' => ['inUse', ['half', 'full', 'empty', 'sparse']],
+    'in use, descending' => ['-inUse', ['full', 'half', 'sparse', 'empty']],
 ]);
+
+describe('a new block', function () {
+    beforeEach(function () {
+        $this->pool = AddressBlockGroup::factory()->create(['name' => 'public']);
+        $this->add = fn (array $overrides = [], ?AddressBlockGroup $pool = null) => $this->actingAs(admin())->postJson(
+            '/api/admin/address-block-groups/'.($pool ?? $this->pool)->id.'/address-blocks',
+            [
+                'name' => null,
+                'description' => null,
+                'version' => 'ipv4',
+                'base_ip' => '203.0.113.0',
+                'gateway' => '203.0.113.1',
+                'mac_address' => null,
+                'prefix_length_from' => 24,
+                'prefix_length_to' => 32,
+                ...$overrides,
+            ],
+        );
+        // Attaches a pool to a bridge of a node.
+        $this->attach = fn (AddressBlockGroup $pool, NetworkInterface $bridge, ?int $vlan = null) => $pool
+            ->networkInterfaces()->attach($bridge->id, ['vlan_tag' => $vlan]);
+    });
+
+    it('has all its addresses, with the network, gateway and broadcast held back', function () {
+        ($this->add)()
+            ->assertSuccessful()
+            ->assertJsonPath('data.capacity.generatedCount', 256)
+            ->assertJsonPath('data.capacity.systemCount', 3)
+            ->assertJsonPath('data.capacity.availableCount', 253);
+    });
+
+    it('has them all in one go however many there are', function () {
+        ($this->add)(['base_ip' => '10.200.0.0', 'gateway' => '10.200.0.1', 'prefix_length_from' => 16])
+            ->assertSuccessful()
+            ->assertJsonPath('data.capacity.generatedCount', 65536);
+    });
+
+    it('is stored by its network address', function () {
+        ($this->add)(['base_ip' => '203.0.113.7'])->assertJsonPath('data.baseIp', '203.0.113.0');
+    });
+
+    it('can have its gateway outside of it', function () {
+        ($this->add)(['gateway' => '198.51.100.1'])->assertSuccessful();
+    });
+
+    it('is refused where another block in the pool has its addresses', function (string $base, int $prefix) {
+        ($this->add)()->assertSuccessful();
+
+        ($this->add)(['base_ip' => $base, 'gateway' => null, 'prefix_length_from' => $prefix])
+            ->assertJsonValidationErrors(['base_ip' => "{$base}/{$prefix} overlaps 203.0.113.0/24, which is already in this pool."]);
+    })->with([
+        'the same' => ['203.0.113.0', 24],
+        'inside it' => ['203.0.113.128', 25],
+        'around it' => ['203.0.112.0', 23],
+    ]);
+
+    it('is refused where a pool on the same node has its addresses', function () {
+        $node = Node::factory()->create();
+        $other = AddressBlockGroup::factory()->create(['name' => 'other']);
+        ($this->attach)($this->pool, NetworkInterface::factory()->for($node)->create(['name' => 'vmbr0']));
+        ($this->attach)($other, NetworkInterface::factory()->for($node)->create(['name' => 'vmbr1']));
+        ($this->add)()->assertSuccessful();
+
+        ($this->add)(pool: $other)
+            ->assertJsonValidationErrors(['base_ip' => '203.0.113.0/24 overlaps 203.0.113.0/24 in the pool public, which is on the same node.']);
+
+        // On another node it's another network.
+        $elsewhere = AddressBlockGroup::factory()->create();
+        ($this->attach)($elsewhere, NetworkInterface::factory()->for(Node::factory())->create());
+        ($this->add)(pool: $elsewhere)->assertSuccessful();
+    });
+
+    it('can use a private range again on another VLAN of the node', function () {
+        $bridge = NetworkInterface::factory()->for(Node::factory())->create(['is_vlan_aware' => true]);
+        $vlan20 = AddressBlockGroup::factory()->create();
+        $untagged = AddressBlockGroup::factory()->create();
+        ($this->attach)($this->pool, $bridge, 10);
+        ($this->attach)($vlan20, $bridge, 20);
+        ($this->attach)($untagged, $bridge);
+        $private = ['base_ip' => '10.0.0.0', 'gateway' => '10.0.0.1'];
+
+        ($this->add)($private)->assertSuccessful();
+        ($this->add)($private, $vlan20)->assertSuccessful();
+        // This one serves VLAN 10 too.
+        ($this->add)($private, $untagged)->assertJsonValidationErrorFor('base_ip');
+    });
+
+    it('can\'t come to a node or a pool that has its addresses', function () {
+        $node = Node::factory()->create();
+        $other = AddressBlockGroup::factory()->create(['name' => 'other']);
+        $free = NetworkInterface::factory()->for($node)->create(['name' => 'vmbr1']);
+        ($this->attach)($this->pool, NetworkInterface::factory()->for($node)->create(['name' => 'vmbr0']));
+        ($this->add)()->assertSuccessful();
+        $blockId = ($this->add)(pool: $other)->assertSuccessful()->json('data.id');
+
+        $this->postJson("/api/admin/address-block-groups/{$other->id}/nodes", ['network_interface_id' => $free->id])
+            ->assertJsonValidationErrors(['network_interface_id' => '203.0.113.0/24 overlaps 203.0.113.0/24 in the pool public, which is on this node.']);
+        $this->postJson("/api/admin/address-block-groups/{$other->id}/address-blocks/{$blockId}/move", ['address_block_group_id' => $this->pool->id])
+            ->assertJsonValidationErrorFor('address_block_group_id');
+
+        // Attaching a pool again, to another VLAN say, is no overlap with itself.
+        $this->postJson("/api/admin/address-block-groups/{$this->pool->id}/nodes", ['network_interface_id' => $free->id])->assertCreated();
+    });
+});
+
+it('creates the addresses again when a block\'s range changes', function () {
+    $block = AddressBlock::factory()->for(AddressBlockGroup::factory())->create([
+        'base_ip' => '192.0.2.0', 'gateway' => null, 'prefix_length_from' => 24, 'prefix_length_to' => 32,
+    ]);
+    $url = "/api/admin/address-block-groups/{$block->address_block_group_id}/address-blocks/{$block->id}";
+
+    $this->actingAs(admin())->putJson($url, addressBlockPayload($block, ['prefix_length_from' => 28]))->assertOk();
+
+    expect($block->addresses()->count())->toBe(16);
+});
+
+it('holds the new gateway back when it moves, and frees the old one', function () {
+    $block = AddressBlock::factory()->for(AddressBlockGroup::factory())->create([
+        'base_ip' => '192.0.2.0', 'gateway' => '192.0.2.1', 'prefix_length_from' => 29, 'prefix_length_to' => 32,
+    ]);
+    app(GenerateAddressesAction::class)->execute($block);
+    $url = "/api/admin/address-block-groups/{$block->address_block_group_id}/address-blocks/{$block->id}";
+
+    $this->actingAs(admin())->putJson($url, addressBlockPayload($block, ['gateway' => '192.0.2.6']))->assertOk();
+
+    expect($block->addresses()->where('state', AddressState::Reserved)->orderBy('ip')->pluck('ip')->all())
+        ->toBe(['192.0.2.0', '192.0.2.6', '192.0.2.7']);
+});

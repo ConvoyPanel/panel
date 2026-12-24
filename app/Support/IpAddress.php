@@ -20,6 +20,16 @@ class IpAddress
         return IPFactory::parseAddressString($ip)?->toString() ?? $ip;
     }
 
+    /** The first address of the network $ip is in, or {@see normalize()} when that can't be told. */
+    public static function network(mixed $ip, ?int $prefix): mixed
+    {
+        $range = is_string($ip) && $prefix !== null && IPFactory::parseAddressString($ip) !== null
+            ? IPFactory::parseRangeString("{$ip}/{$prefix}")
+            : null;
+
+        return $range?->getStartAddress()->toString() ?? self::normalize($ip);
+    }
+
     /** Whether two values name the same address, however each is written. */
     public static function same(mixed $a, mixed $b): bool
     {

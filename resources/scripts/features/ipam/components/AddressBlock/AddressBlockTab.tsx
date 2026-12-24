@@ -170,7 +170,7 @@ const AddressBlockTab = () => {
     ]
 
     return (
-        <TabsContent value={'addressBlocks'}>
+        <TabsContent value={'blocks'}>
             <DataTable
                 data={data}
                 columns={columns}

@@ -21,6 +21,8 @@ use Illuminate\Support\Collection;
  * @property ?string $sdn_zone
  * @property bool $is_placement_target Whether automatic placement may pick it.
  * @property bool $is_missing A NAT network Convoy made that Proxmox no longer has.
+ * @property bool $is_node_blocked The node's Anchor keeps the servers on it off the node's own ports.
+ * @property bool $is_tailnet_blocked The same for the node's tailnet.
  * @property ?int $port_forward_start
  * @property ?int $port_forward_end
  * @property ?int $port_forward_limit
@@ -28,7 +30,7 @@ use Illuminate\Support\Collection;
  * @property ?int $servers_count
  * @property Collection<int, AddressBlockGroup> $addressBlockGroups
  * @property Collection<int, Server> $servers
- * @property-read ?Pivot $pivot Present when reached through AddressBlockGroup::networkInterfaces().
+ * @property-read (Pivot&object{vlan_tag: ?int})|null $pivot Present when reached through AddressBlockGroup::networkInterfaces().
  */
 class NetworkInterface extends Model
 {
@@ -55,6 +57,8 @@ class NetworkInterface extends Model
         'is_vlan_aware' => false,
         'is_placement_target' => true,
         'is_missing' => false,
+        'is_node_blocked' => false,
+        'is_tailnet_blocked' => false,
     ];
 
     public static array $validationRules = [
@@ -93,6 +97,8 @@ class NetworkInterface extends Model
             'is_vlan_aware' => 'boolean',
             'is_placement_target' => 'boolean',
             'is_missing' => 'boolean',
+            'is_node_blocked' => 'boolean',
+            'is_tailnet_blocked' => 'boolean',
             'vlan_tag' => 'integer',
             'port_forward_start' => 'integer',
             'port_forward_end' => 'integer',

@@ -8,6 +8,7 @@ use App\Console\Commands\Maintenance\PruneDeploymentsCommand;
 use App\Console\Commands\Maintenance\PruneImageUploadsCommand;
 use App\Console\Commands\Maintenance\PruneOrphanedBackupsCommand;
 use App\Console\Commands\Maintenance\PruneUsersCommand;
+use App\Console\Commands\Node\CatchUpNodesCommand;
 use App\Console\Commands\Node\CheckClusterFirewallsCommand;
 use App\Console\Commands\Node\CheckNodeVersionsCommand;
 use App\Console\Commands\Node\PollNodeStatusesCommand;
@@ -25,7 +26,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Console\PruneCommand;
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('queue:prune-batches')->daily();
+// A batch with a job that failed never counts as finished, so those go by age.
+Schedule::command('queue:prune-batches', ['--unfinished' => 72, '--cancelled' => 72])->daily();
 Schedule::command('queue:prune-failed')->daily();
 
 // Capture admin-overview metrics into VictoriaMetrics for dashboard deltas/sparklines. The command
@@ -82,6 +84,10 @@ Schedule::command(CheckClusterFirewallsCommand::class)->everyFifteenMinutes()->w
 // The VM UUID of servers from before it was recorded. Only those are looked at, so on most
 // installs this finds nothing to do.
 Schedule::command(RecordGuestIdentitiesCommand::class)->hourly()->withoutOverlapping(5);
+
+// Compares every node with the firewall policies and copies the server tags it misses. Changes
+// are sent as they are made; this catches the ones that failed and what was changed by hand.
+Schedule::command(CatchUpNodesCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);
 
 // Each node's Proxmox VE version and the updates its repositories have, for the nodes list.
 Schedule::command(CheckNodeVersionsCommand::class)->everyFifteenMinutes()->withoutOverlapping(5);

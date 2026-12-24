@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /**
@@ -104,6 +105,16 @@ class FirewallPolicy extends Model
     public function exemptServers(): BelongsToMany
     {
         return $this->servers()->wherePivot('is_exempt', true);
+    }
+
+    /**
+     * The nodes that don't have the latest version yet.
+     *
+     * @return HasMany<FirewallPolicySync, $this>
+     */
+    public function syncs(): HasMany
+    {
+        return $this->hasMany(FirewallPolicySync::class);
     }
 
     /**

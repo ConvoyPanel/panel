@@ -20,6 +20,7 @@ import type {
     ServerResources,
     ServerTimepointData,
 } from '@/types/server'
+import { chunk, settleInTurn } from '@/utils/batches.ts'
 import { type QueryBuilderParams, withQueryBuilderParams } from '@/utils/http'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerController'
 import ServerTagController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerTagController'
@@ -142,6 +143,12 @@ export const serverBuildSchema = refineOveragePenalty(
     })
 )
 
+export const tagsSchema = z.array(z.string()).superRefine((tags, ctx) => {
+    const message = tagsProblem(tags)
+
+    if (message) ctx.addIssue({ code: 'custom', message })
+})
+
 export const serverGeneralSchema = z.object({
     name: z
         .string()
@@ -159,11 +166,7 @@ export const serverGeneralSchema = z.object({
         .string()
         .trim()
         .max(191, { error: () => t`Must be at most 191 characters` }),
-    tags: z.array(z.string()).superRefine((tags, ctx) => {
-        const message = tagsProblem(tags)
-
-        if (message) ctx.addIssue({ code: 'custom', message })
-    }),
+    tags: tagsSchema,
 })
 
 /**
@@ -188,6 +191,7 @@ export const serverIdentityFields = {
         .min(1, { error: required })
         .max(191, { error: () => t`Must be at most 191 characters` }),
     userId: z.string({ error: required }).min(1, { error: required }),
+    tags: tagsSchema,
 }
 
 /**
@@ -353,6 +357,30 @@ export const getServers = async (
     }
 }
 
+/** Every server the list matches, whatever page it's on. */
+export const getAllServers = async (
+    params: ServerQueryParams
+): Promise<Server[]> => {
+    const read = (page: number) => getServers({ ...params, page, perPage: 100 })
+    const first = await read(1)
+    const rest = await settleInTurn(
+        Array.from(
+            { length: first.pagination.totalPages - 1 },
+            (_, i) => i + 2
+        ),
+        read,
+        4
+    )
+
+    return [
+        ...first.items,
+        ...rest.flatMap(result => {
+            if (result.status === 'rejected') throw result.reason
+            return result.value.items
+        }),
+    ]
+}
+
 export const getServer = async (id: number) =>
     rawDataToServer(
         (await apiFetch<DataResponse<unknown>>(showRoute(String(id)))).data
@@ -469,14 +497,27 @@ export const refreshServerTags = () =>
         refreshPolicies(),
     ])
 
-/** Adds tags to several servers and takes others off, leaving the rest. */
+interface TagChange {
+    servers: string[]
+    add: string[]
+    remove: string[]
+}
+
+/** The most servers the endpoint takes at once. */
+const MAX_TAGGED = 500
+
+/** Adds tags to servers and takes others off, leaving the rest of their tags. */
+export const updateServerTags = async ({ servers, add, remove }: TagChange) => {
+    for (const some of chunk(servers, MAX_TAGGED)) {
+        await apiFetch<void>(updateTagsRoute(), {
+            body: { servers: some, add, remove },
+        })
+    }
+}
+
 export const useUpdateServerTags = () =>
     useMutation({
-        mutationFn: (body: {
-            servers: string[]
-            add: string[]
-            remove: string[]
-        }) => apiFetch<void>(updateTagsRoute(), { body }),
+        mutationFn: updateServerTags,
         onSuccess: () =>
             Promise.all([
                 queryClient.invalidateQueries({
@@ -581,6 +622,7 @@ export const createServer = async ({
     storageId,
     userId,
     vmid,
+    tags,
     cpu,
     memory,
     disk,
@@ -613,6 +655,7 @@ export const createServer = async ({
                     storage_id: storageId ? Number(storageId) : undefined,
                     user_id: Number(userId),
                     vmid: vmid ? Number(vmid) : undefined,
+                    tags,
                     limits: {
                         cpu,
                         memory,
