@@ -4,6 +4,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 
+import { formatSince } from '@/lib/dates.ts'
 import { mapConnectionErrorType } from '@/lib/transformers/node.ts'
 
 import { StatusDot, type StatusTone } from '@/components/ui/Status'
@@ -14,7 +15,9 @@ import {
     TooltipTrigger,
 } from '@/components/ui/Tooltip'
 
-type Subject = Pick<Node, 'status'> & { statusCode: string | null }
+type Subject = Pick<Node, 'status' | 'statusCheckedAt'> & {
+    statusCode: string | null
+}
 
 /**
  * A node's reachability, as of the last time `nodes:poll` checked: live
@@ -47,7 +50,7 @@ const reasonFor = (node: Subject): string => {
     }
 
     if (node.status === 'unknown') {
-        return t`Convoy has not checked this node recently. Its scheduled status poll may not be running.`
+        return t`Convoy checks every node each minute, but hasn’t checked this one lately. Its background jobs may have stopped.`
     }
 
     return connectionErrorCopy(mapConnectionErrorType(node.statusCode ?? ''))
@@ -55,7 +58,12 @@ const reasonFor = (node: Subject): string => {
 }
 
 const NodeStatusIndicator = ({ node }: { node: Subject }) => {
-    const { i18n } = useLingui()
+    const { i18n, t } = useLingui()
+    // How old the last answer is, once it no longer counts.
+    const checked =
+        node.status === 'unknown' && node.statusCheckedAt
+            ? formatSince(new Date(node.statusCheckedAt))
+            : null
 
     // Provider lives here rather than at the app root, matching StorageUsageCard:
     // there is no global one to rely on.
@@ -68,6 +76,11 @@ const NodeStatusIndicator = ({ node }: { node: Subject }) => {
                         strong={node.status === 'unreachable'}
                     >
                         {i18n._(LABEL[node.status])}
+                        {checked && (
+                            <span className='text-hint text-faint'>
+                                {t`since ${checked}`}
+                            </span>
+                        )}
                     </StatusDot>
                 </TooltipTrigger>
                 <TooltipContent className='max-w-64'>

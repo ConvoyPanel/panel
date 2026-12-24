@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Spatie\QueryBuilder\Filters\Filter;
 
 /**
- * Nodes with an update: `filter[updates]=anchor`, `proxmox`, `kernel` or `qemu`,
- * or several for nodes with any of them.
+ * Nodes with an update: `filter[updates]=anchor`, `anchor_security`, `proxmox`,
+ * `kernel` or `qemu`, or several for nodes with any of them.
  *
  * @implements Filter<Node>
  */
@@ -37,9 +37,10 @@ class FiltersNodeUpdates implements Filter
     {
         match ($kind) {
             NodeUpdateKind::PROXMOX => $query->whereNotNull('pve_update_version'),
-            NodeUpdateKind::KERNEL => $query->whereNotNull('pve_kernel_update_version'),
+            NodeUpdateKind::KERNEL => $query->whereNotNull('pve_kernel_update_version')->orWhereNotNull('pve_kernel_pending_version'),
             NodeUpdateKind::QEMU => $query->whereNotNull('pve_qemu_update_version'),
             NodeUpdateKind::ANCHOR => $query->whereIn('agent_version', self::outdatedAnchorVersions()),
+            NodeUpdateKind::ANCHOR_SECURITY => $query->whereIn('agent_version', self::outdatedAnchorVersions(onlySecurity: true)),
         };
     }
 
@@ -49,7 +50,7 @@ class FiltersNodeUpdates implements Filter
      *
      * @return list<string>
      */
-    private static function outdatedAnchorVersions(): array
+    private static function outdatedAnchorVersions(bool $onlySecurity = false): array
     {
         $releases = app(AnchorReleaseService::class);
 
@@ -57,7 +58,11 @@ class FiltersNodeUpdates implements Filter
             ->whereNotNull('agent_version')
             ->distinct()
             ->pluck('agent_version')
-            ->filter(fn (string $version) => $releases->updateFor($version) !== null)
+            ->filter(function (string $version) use ($releases, $onlySecurity) {
+                $update = $releases->updateFor($version);
+
+                return $update !== null && ($update->isSecurityUpdate || ! $onlySecurity);
+            })
             ->values()
             ->all();
     }

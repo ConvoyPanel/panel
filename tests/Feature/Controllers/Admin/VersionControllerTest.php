@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Services\Anchor\AnchorReleaseService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -52,6 +53,17 @@ it('checks on demand', function () use ($release) {
     $this->actingAs($admin)->postJson('/api/admin/version/check')
         ->assertCreated()
         ->assertJsonPath('data.latestVersion', '4.7.0');
+});
+
+it('checks for a newer Anchor as well', function () {
+    Http::fake([
+        'api.github.com/repos/ConvoyPanel/panel/*' => Http::response([['tag_name' => 'v4.7.0']]),
+        'api.github.com/repos/ConvoyPanel/anchor/*' => Http::response([['tag_name' => 'v0.2.0']]),
+    ]);
+
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]))->postJson('/api/admin/version/check')->assertCreated();
+
+    expect(app(AnchorReleaseService::class)->updateFor('0.1.0')?->version)->toBe('0.2.0');
 });
 
 it('surfaces a failed on-demand check as unavailable', function () {

@@ -41,7 +41,7 @@ use Spatie\LaravelPasskeys\Models\Concerns\HasPasskeys;
  * @property ?AdminRole $adminRole
  * @property bool $is_root_admin
  * @property Carbon|null $last_active_at
- * @property array<string, string>|null $dismissed_update_notices The version each kind was dismissed for.
+ * @property array<string, string|list<int>>|null $dismissed_update_notices Written by UpdateNoticeService.
  *
  * @mixin Eloquent
  */

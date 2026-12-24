@@ -82,6 +82,11 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property string|null $pve_kernel_update_version The newer kernel they offer.
  * @property string|null $pve_qemu_update_version The newer QEMU they offer.
  * @property int|null $pve_updates_count Packages its repositories have updates for.
+ * @property string|null $pve_kernel_version The kernel it runs, such as `7.0.14-34`.
+ * @property string|null $pve_kernel_pending_version A newer one that is installed and waits for a restart.
+ * @property string|null $pve_qemu_version
+ * @property bool|null $pve_has_repository Whether it has a repository that gives it Proxmox updates.
+ * @property Carbon|null $pve_checked_at When all of this was read.
  * @property string|null $agent_panel_key The id of the panel key the agent has pinned.
  * @property PanelTlsMode|null $agent_panel_tls_mode
  * @property string|null $agent_panel_certificate_sha256
@@ -184,6 +189,8 @@ class Node extends Model
             'consecutive_failures' => 'integer',
             'agent_settings_resent' => 'integer',
             'pve_updates_count' => 'integer',
+            'pve_has_repository' => 'boolean',
+            'pve_checked_at' => 'datetime',
             'pending_tls_ca_at' => 'datetime',
         ];
     }

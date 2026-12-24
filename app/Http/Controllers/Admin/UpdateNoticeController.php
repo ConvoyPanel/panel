@@ -23,6 +23,7 @@ class UpdateNoticeController
             $request->user(),
             $request->enum('kind', UpdateNoticeKind::class),
             $request->string('version')->toString(),
+            array_map(intval(...), $request->array('nodes')),
         );
 
         return response()->noContent();

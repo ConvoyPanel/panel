@@ -60,15 +60,22 @@ export const useUpdateNotices = () => useQuery(updateQueries.notices())
 export const useDismissUpdateNotice = () => {
     const client = useQueryClient()
     const { queryKey } = updateQueries.notices()
+    const mutationKey = [...updateQueries.all(), 'dismiss']
 
     return useMutation({
-        mutationFn: ({ kind, version }: UpdateNotice) =>
-            apiFetch<void>(dismissRoute(), { body: { kind, version } }),
+        mutationKey,
+        mutationFn: ({ kind, version, nodes }: UpdateNotice) =>
+            apiFetch<void>(dismissRoute(), {
+                body: { kind, version, nodes: nodes.map(({ id }) => id) },
+            }),
         // The row goes on the click, and comes back if the panel refuses.
         onMutate: async notice => {
             await client.cancelQueries({ queryKey })
             client.setQueryData(queryKey, notices =>
-                notices?.filter(({ kind }) => kind !== notice.kind)
+                notices?.filter(
+                    ({ kind, version }) =>
+                        kind !== notice.kind || version !== notice.version
+                )
             )
         },
         onError: error =>
@@ -79,7 +86,12 @@ export const useDismissUpdateNotice = () => {
                 ),
                 type: 'error',
             }),
-        onSettled: () => client.invalidateQueries({ queryKey }),
+        // Not while another one is on its way, or its row would come back
+        // until that one has arrived too.
+        onSettled: () =>
+            client.isMutating({ mutationKey }) > 1
+                ? undefined
+                : client.invalidateQueries({ queryKey }),
     })
 }
 

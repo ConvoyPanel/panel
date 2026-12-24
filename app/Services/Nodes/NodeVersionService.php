@@ -9,8 +9,9 @@ use App\Services\Proxmox\Node\ProxmoxVersionClient;
 use Illuminate\Http\Client\ConnectionException;
 
 /**
- * Records which Proxmox VE a node runs and whether its own repositories offer
- * a newer one, or a newer kernel or QEMU.
+ * Records which Proxmox VE a node runs, whether its own repositories offer a
+ * newer one, or a newer kernel or QEMU, and what keeps it from using them: no
+ * repository, or a kernel that waits for a restart.
  *
  * Proxmox doesn't say which of its updates are for security, and has a few
  * waiting most of the time, so the panel names only these. The kernel and QEMU
@@ -58,24 +59,49 @@ class NodeVersionService
             ]);
         }
 
+        // Each on its own: a token may read one and not the other, and an
+        // older Proxmox VE has fewer of them.
+        $this->attempt(fn () => $this->recordUpdates($node));
+        $this->attempt(fn () => $this->recordInstalled($node));
+        $this->attempt(fn () => $node->forceFill(['pve_has_repository' => $this->client->hasRepository()]));
+
+        $node->forceFill(['pve_checked_at' => now()])->save();
+    }
+
+    private function recordUpdates(Node $node): void
+    {
+        $packages = $this->client->getPackageUpdates();
+
+        $node->forceFill([
+            'pve_update_version' => $packages->firstWhere('name', self::PVE_PACKAGE)?->newVersion,
+            // A host can have more than one series, and boots the newest.
+            'pve_kernel_update_version' => $packages
+                ->filter(fn (PackageUpdateData $package) => preg_match(self::KERNEL_PACKAGE, $package->name) === 1)
+                ->pluck('newVersion')
+                ->sort(version_compare(...))
+                ->last(),
+            'pve_qemu_update_version' => $packages->firstWhere('name', self::QEMU_PACKAGE)?->newVersion,
+            'pve_updates_count' => $packages->count(),
+        ]);
+    }
+
+    private function recordInstalled(Node $node): void
+    {
+        $installed = $this->client->getInstalledPackages();
+
+        $node->forceFill([
+            'pve_kernel_version' => $installed->kernelVersion,
+            'pve_kernel_pending_version' => $installed->pendingKernelVersion,
+            'pve_qemu_version' => $installed->qemuVersion,
+        ]);
+    }
+
+    private function attempt(callable $record): void
+    {
         try {
-            $packages = $this->client->getPackageUpdates();
-
-            $node->forceFill([
-                'pve_update_version' => $packages->firstWhere('name', self::PVE_PACKAGE)?->newVersion,
-                // A host can have more than one series, and boots the newest.
-                'pve_kernel_update_version' => $packages
-                    ->filter(fn (PackageUpdateData $package) => preg_match(self::KERNEL_PACKAGE, $package->name) === 1)
-                    ->pluck('newVersion')
-                    ->sort(version_compare(...))
-                    ->last(),
-                'pve_qemu_update_version' => $packages->firstWhere('name', self::QEMU_PACKAGE)?->newVersion,
-                'pve_updates_count' => $packages->count(),
-            ]);
+            $record();
         } catch (RequestException|ConnectionException) {
-            // A token without Sys.Modify reads the version and not the updates.
+            // What was recorded stays.
         }
-
-        $node->save();
     }
 }

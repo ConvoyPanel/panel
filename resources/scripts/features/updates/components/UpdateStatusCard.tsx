@@ -1,3 +1,4 @@
+import { nodeQueries } from '@/features/nodes/api.ts'
 import {
     checkForUpdates,
     updateQueries,
@@ -12,6 +13,8 @@ import { getApiErrorMessage } from '@/utils/http.ts'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconExternalLink } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
+
+import { queryClient } from '@/lib/query-client.ts'
 
 import { Badge } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button'
@@ -40,6 +43,13 @@ const UpdateStatusCard = () => {
         mutationFn: checkForUpdates,
         onSuccess: async checked => {
             await mutateStatus(() => checked)
+            // It looked up Anchor's releases as well.
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: updateQueries.notices().queryKey,
+                }),
+                queryClient.invalidateQueries({ queryKey: nodeQueries.all() }),
+            ])
         },
         onError: error => {
             toast.add({

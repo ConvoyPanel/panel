@@ -26,7 +26,7 @@ const CommandBlock = ({ command, label, className }: Props) => {
         >
             <code
                 className={
-                    'text-hint text-foreground min-w-0 flex-1 py-1 font-mono break-all whitespace-pre-wrap'
+                    'text-hint text-foreground min-w-0 flex-1 py-1 font-mono wrap-anywhere whitespace-pre-wrap'
                 }
             >
                 {command}

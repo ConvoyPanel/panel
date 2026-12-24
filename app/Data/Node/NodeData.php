@@ -110,7 +110,7 @@ class NodeData extends Data
         public ?string $agentPanelKeyCommand,
         /** Proxmox VE on this host, such as `9.2.2`. Null until Convoy has checked. */
         public ?string $pveVersion,
-        /** What this host's repositories offer of Proxmox VE, its kernel and QEMU. Null when nothing newer. */
+        /** What there is to do about this host's Proxmox VE, kernel and QEMU. Null when nothing. */
         public ?PveUpdateData $pveUpdate,
         public int $serversCount,
         /**

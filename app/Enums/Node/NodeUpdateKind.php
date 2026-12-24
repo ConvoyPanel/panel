@@ -6,6 +6,10 @@ namespace App\Enums\Node;
 enum NodeUpdateKind: string
 {
     case ANCHOR = 'anchor';
+
+    /** Anchor versions that don't check the panel's replies. */
+    case ANCHOR_SECURITY = 'anchor_security';
+
     case PROXMOX = 'proxmox';
     case KERNEL = 'kernel';
     case QEMU = 'qemu';
