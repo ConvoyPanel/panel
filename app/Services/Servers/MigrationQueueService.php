@@ -57,7 +57,7 @@ class MigrationQueueService
         ?User $requester,
     ): void {
         DB::transaction(function () use ($servers, $target, $storageId, $interfaceId, $acknowledged, $requester) {
-            QueuedMigration::query()->waiting()->whereIn('server_id', $servers->modelKeys())->delete();
+            QueuedMigration::query()->waiting()->whereIn('server_id', $servers->pluck('id'))->delete();
 
             $batch = (string) Str::uuid();
 

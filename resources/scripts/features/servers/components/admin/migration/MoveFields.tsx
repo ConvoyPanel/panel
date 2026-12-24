@@ -17,7 +17,8 @@ import {
 } from '@/components/ui/Select'
 
 interface Option {
-    id: number
+    /** Null for "Same as now". */
+    id: number | null
     name: string
     /** What it has free, beside the name where there is room. */
     free: string | null
@@ -31,7 +32,7 @@ interface PlaceSelectProps {
     placeholder: string
     options: Option[]
     value: number | null
-    onChange: (id: number) => void
+    onChange: (id: number | null) => void
 }
 
 const PlaceSelect = ({
@@ -45,7 +46,7 @@ const PlaceSelect = ({
         <FieldLabel>{label}</FieldLabel>
         <Select
             value={value}
-            onValueChange={id => onChange(Number(id))}
+            onValueChange={id => onChange(id as number | null)}
             items={options.map(({ id, name }) => ({ value: id, label: name }))}
         >
             <SelectTrigger className={'w-full'}>
@@ -75,7 +76,7 @@ const PlaceSelect = ({
             <SelectContent>
                 {options.map(option => (
                     <SelectItem
-                        key={option.id}
+                        key={option.id ?? 'same'}
                         value={option.id}
                         disabled={option.isRefused}
                     >
@@ -102,11 +103,16 @@ interface Props {
     /** Empty when the disks stay where they are. */
     storages: MigrationStorage[]
     storageId: number | null
-    onStorage: (id: number) => void
+    onStorage: (id: number | null) => void
     /** Empty for a server without a network. */
     networks: MigrationNetwork[]
     networkId: number | null
-    onNetwork: (id: number) => void
+    onNetwork: (id: number | null) => void
+    /**
+     * For several servers, which don't all have to go to one: each can also go
+     * to what has the name of its own.
+     */
+    isForSeveral?: boolean
 }
 
 /** Where the disks and the network card go on the picked node. */
@@ -117,8 +123,20 @@ const MoveFields = ({
     networks,
     networkId,
     onNetwork,
+    isForSeveral = false,
 }: Props) => {
     const { t } = useLingui()
+    const same: Option[] = isForSeveral
+        ? [
+              {
+                  id: null,
+                  name: t`Same as now`,
+                  free: null,
+                  detail: null,
+                  isRefused: false,
+              },
+          ]
+        : []
 
     const storageOptions = storages.map(({ id, name, freeBytes, refusal }) => {
         const size = freeBytes === null ? null : formatBytes(freeBytes, 0)
@@ -126,6 +144,15 @@ const MoveFields = ({
 
         return { id, name, free, detail: refusal ?? free, isRefused: !!refusal }
     })
+
+    // What a network does to the addresses depends on the server.
+    const effect = (keepsAddresses: boolean, free: string | null) => {
+        if (isForSeveral) return free
+
+        return keepsAddresses
+            ? t`Keeps its addresses`
+            : [t`Gets new addresses`, free].filter(Boolean).join(' · ')
+    }
 
     const networkOptions = networks.map(network => {
         const { id, name, keepsAddresses, freeAddresses, refusal } = network
@@ -143,13 +170,7 @@ const MoveFields = ({
             id,
             name,
             free: keepsAddresses ? null : free,
-            detail:
-                refusal ??
-                (keepsAddresses
-                    ? t`Keeps its addresses`
-                    : [t`Gets new addresses`, free]
-                          .filter(Boolean)
-                          .join(' · ')),
+            detail: refusal ?? effect(keepsAddresses, free),
             isRefused: !!refusal,
         }
     })
@@ -162,7 +183,7 @@ const MoveFields = ({
                 <PlaceSelect
                     label={t`Storage`}
                     placeholder={t`Choose a storage`}
-                    options={storageOptions}
+                    options={[...same, ...storageOptions]}
                     value={storageId}
                     onChange={onStorage}
                 />
@@ -171,7 +192,7 @@ const MoveFields = ({
                 <PlaceSelect
                     label={t`Network`}
                     placeholder={t`Choose a network`}
-                    options={networkOptions}
+                    options={[...same, ...networkOptions]}
                     value={networkId}
                     onChange={onNetwork}
                 />

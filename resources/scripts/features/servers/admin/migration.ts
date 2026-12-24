@@ -1,6 +1,9 @@
 import { serverQueries } from '@/features/servers/admin/api.ts'
+import { settleInTurn } from '@/utils/batches.ts'
 import ServerMigrationController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerMigrationController'
+import ServerMigrationQueueController from '@/wayfinder/actions/App/Http/Controllers/Admin/ServerMigrationQueueController'
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 
 import { type DataResponse, apiFetch } from '@/lib/api'
 import { queryClient } from '@/lib/query-client.ts'
@@ -32,6 +35,11 @@ const dismissFailureRoute =
     ]
 const migrateRoute =
     ServerMigrationController.store['/api/admin/servers/{server}/migration']
+
+const queueRoute =
+    ServerMigrationQueueController.store['/api/admin/servers/migrations']
+const leaveQueueRoute =
+    ServerMigrationQueueController.destroy['/api/admin/servers/migrations']
 
 /**
  * spatie/laravel-data wraps nested data collections in their own `data` key, so
@@ -156,6 +164,77 @@ export const useMigrationPreview = (
                 : undefined,
     })
 
+/** What a move does to one of several servers, or why the panel couldn't say. */
+export interface MigrationCheck {
+    preview?: MigrationPreview
+    error?: unknown
+    /** False while another storage or network is being checked. */
+    isCurrent: boolean
+}
+
+/** Each asks both nodes, so a long list of them goes a few at a time. */
+const CHECKS_AT_ONCE = 4
+
+/**
+ * What moving each of these servers to one node does to it. They come in one
+ * after another. The last answer stays until the next one is in, so the list
+ * doesn't jump when another storage is picked.
+ */
+export const useMigrationChecks = (
+    uuids: string[],
+    nodeId: number | null,
+    { storageId, networkId }: MigrationPlacement
+): Record<string, MigrationCheck> => {
+    const asked = JSON.stringify([uuids, nodeId, storageId, networkId])
+    const [answers, setAnswers] = useState<
+        Record<string, MigrationCheck & { nodeId: number; asked: string }>
+    >({})
+
+    useEffect(() => {
+        if (nodeId === null) return
+
+        let isWanted = true
+
+        void settleInTurn(
+            uuids,
+            async uuid => {
+                if (!isWanted) return
+
+                const answer = await getMigrationPreview(uuid, nodeId, null, {
+                    storageId,
+                    networkId,
+                }).then(
+                    preview => ({ preview }),
+                    (error: unknown) => ({ error })
+                )
+
+                if (!isWanted) return
+
+                setAnswers(known => ({
+                    ...known,
+                    [uuid]: { ...answer, nodeId, asked, isCurrent: true },
+                }))
+            },
+            CHECKS_AT_ONCE
+        )
+
+        return () => {
+            isWanted = false
+        }
+        // `asked` is all of them.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [asked])
+
+    return Object.fromEntries(
+        Object.entries(answers)
+            .filter(([, answer]) => answer.nodeId === nodeId)
+            .map(([uuid, answer]) => [
+                uuid,
+                { ...answer, isCurrent: answer.asked === asked },
+            ])
+    )
+}
+
 /**
  * A member of the server's cluster can be listed twice, once per transport, so
  * a row is picked by node and transport together.
@@ -179,6 +258,33 @@ export const migrateServer = async (
         },
     })
 }
+
+/** Moves servers to one node, one after another, in this order. */
+export const queueMigrations = async (
+    uuids: string[],
+    nodeId: number,
+    { storageId, networkId }: MigrationPlacement,
+    acknowledgeAddressChange: boolean
+): Promise<void> => {
+    await apiFetch(queueRoute(), {
+        body: {
+            node_id: nodeId,
+            servers: uuids,
+            storage_id: storageId,
+            network_interface_id: networkId,
+            acknowledge_address_change: acknowledgeAddressChange,
+        },
+    })
+}
+
+/** Takes a server that waits for its turn out of the queue. */
+export const useLeaveMigrationQueue = () =>
+    useMutation({
+        mutationFn: (uuid: string) =>
+            apiFetch(leaveQueueRoute(), { body: { servers: [uuid] } }),
+        onSettled: () =>
+            queryClient.invalidateQueries({ queryKey: serverQueries.all() }),
+    })
 
 /** Undoes a running migration. The server's page follows its progress. */
 export const useCancelMigration = () =>

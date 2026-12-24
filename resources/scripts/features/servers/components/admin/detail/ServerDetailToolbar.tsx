@@ -1,4 +1,5 @@
 import { useSetServerSuspension } from '@/features/servers/admin/api.ts'
+import { useLeaveMigrationQueue } from '@/features/servers/admin/migration.ts'
 import MigrateServerModal from '@/features/servers/components/admin/detail/MigrateServerModal.tsx'
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import PowerButtons, {
@@ -34,6 +35,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu'
+import { NoticeLine } from '@/components/ui/Notice'
 import { PageToolbar } from '@/components/ui/PageToolbar'
 import { toast } from '@/components/ui/Toast'
 
@@ -220,9 +222,45 @@ const ServerDetailToolbar = ({ server, state, unknown }: Props) => {
                         </DropdownMenu>
                     </>
                 }
-            />
+            >
+                {server.waitsToMoveTo && (
+                    <WaitingToMove server={server} to={server.waitsToMoveTo} />
+                )}
+            </PageToolbar>
             {deletion.dialog}
         </>
+    )
+}
+
+/** One of several servers that move one after another, before its turn. */
+const WaitingToMove = ({ server, to }: { server: Server; to: string }) => {
+    const leave = useLeaveMigrationQueue()
+    const node = isolate(to)
+
+    return (
+        <NoticeLine
+            action={
+                <Button
+                    variant={'outline'}
+                    size={'sm'}
+                    loading={leave.isPending}
+                    onClick={() =>
+                        leave.mutate(server.uuid, {
+                            onError: error =>
+                                toast.add({
+                                    title: t`Couldn’t cancel the move`,
+                                    description: getApiErrorReason(error),
+                                    type: 'error',
+                                }),
+                        })
+                    }
+                >
+                    <Trans>Cancel move</Trans>
+                </Button>
+            }
+        >
+            <Trans>Waiting for its turn to move to {node}.</Trans>
+        </NoticeLine>
     )
 }
 
