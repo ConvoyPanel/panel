@@ -86,6 +86,19 @@ final class AnchorMigrationProtocol
     public const INSTALL_CA_CAPABILITY = 'migration.install.ca';
 
     /**
+     * A destination given the cluster CA also accepts a public certificate for
+     * the name in the URL, so it can be sent the CA whichever the source serves.
+     */
+    public const INSTALL_PUBLIC_CERTIFICATE_CAPABILITY = 'migration.install.public_certificate';
+
+    /**
+     * An Anchor that was restarted during a restore removes the unfinished
+     * guest itself, which the Proxmox API can't: it is locked. Came with
+     * {@see SPACE_CAPABILITY} and isn't advertised on its own.
+     */
+    public const CLEANUP_CAPABILITY = self::SPACE_CAPABILITY;
+
+    /**
      * How long an artifact download token is good for.
      *
      * It has to outlive the transfer itself, because the destination holds one

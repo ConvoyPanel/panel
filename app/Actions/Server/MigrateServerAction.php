@@ -138,7 +138,7 @@ class MigrateServerAction
             }
 
             try {
-                $this->anchorClient->downloadCa($server->node);
+                $this->anchorClient->downloadCa($server->node, $target);
             } catch (AnchorRequestException $exception) {
                 throw new MigrationRefusedException(__(":target couldn't copy the server from :source: :reason", [
                     'target' => $target->name,

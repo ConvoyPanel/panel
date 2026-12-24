@@ -204,12 +204,16 @@ class AnchorMigrationClient
      * cluster's CA, or null for a certificate from a public one. Asked of the
      * source's agent, because Proxmox can have been given another certificate
      * since the node was enrolled, and the destination trusts only what it's
-     * told to.
+     * told to. One that takes either certificate gets the CA without asking.
      *
      * @throws AnchorRequestException when the source doesn't answer, or with a certificate that neither covers
      */
-    public function downloadCa(Node $source): ?string
+    public function downloadCa(Node $source, Node $destination): ?string
     {
+        if ($destination->anchorCan(AnchorMigrationProtocol::INSTALL_PUBLIC_CERTIFICATE_CAPABILITY)) {
+            return $source->agentUrlIsDerived() && filled($source->tls_ca) ? $source->tls_ca : null;
+        }
+
         $ca = $source->agentTrustedCa();
 
         if ($ca === null) {

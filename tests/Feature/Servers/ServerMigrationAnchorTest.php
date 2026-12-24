@@ -1389,10 +1389,14 @@ it('restores once more when Anchor restarted and lost the restore', function () 
     app()->call([$job, 'handle']);
     expect($step->fresh()->task_upid)->toBeNull();
 
-    // Not before Anchor has removed what the first restore left.
+    // An older Anchor doesn't remove what the first restore left, so there is nothing to wait for.
     $hasLeftover = true;
-    expect(fn () => app()->call([$job, 'handle']))
-        ->toThrow(AnchorRequestException::class, "hasn't removed the unfinished copy (VM 900) yet");
+    expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class, 'left an unfinished copy (VM 900)');
+
+    $transfer->destinationNode->forceFill(['agent_capabilities' => [
+        ...$transfer->destinationNode->agent_capabilities, AnchorMigrationProtocol::CLEANUP_CAPABILITY,
+    ]])->save();
+    expect(fn () => app()->call([$job, 'handle']))->toThrow(AnchorRequestException::class, 'left an unfinished copy (VM 900)');
 
     $hasLeftover = false;
     app()->call([$job, 'handle']);
@@ -1437,6 +1441,19 @@ it('has the destination trust the certificate the source serves now', function (
     expect(json_decode(base64_decode(strtr($claims, '-_', '+/')), true)['template']['ca'] ?? null)
         ->toBe($isPublic ? null : 'the cluster CA');
 })->with(['a public one' => [true], "the cluster's" => [false]]);
+
+it('sends the CA to a destination that takes a public certificate as well', function () {
+    sourceAtItsOwnAddress($this);
+    $client = app(AnchorMigrationClient::class);
+    $this->target->forceFill(['agent_capabilities' => [
+        ...$this->target->agent_capabilities, AnchorMigrationProtocol::INSTALL_PUBLIC_CERTIFICATE_CAPABILITY,
+    ]])->save();
+    Http::fake();
+
+    expect($client->downloadCa($this->source, $this->target))->toBe('the cluster CA')
+        ->and($client->downloadCa($this->source->forceFill(['agent_public_url' => 'https://pve1.example.net']), $this->target))->toBeNull();
+    Http::assertNothingSent();
+});
 
 it("refuses a move when the destination couldn't download from the source", function () {
     sourceAtItsOwnAddress($this);

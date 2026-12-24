@@ -13,6 +13,7 @@ use App\Models\DeploymentStep;
 use App\Models\ServerMigrationTransfer;
 use App\Services\Anchor\AnchorMigrationClient;
 use App\Services\Servers\GuestIdentityService;
+use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Traits\Jobs\FailsWithStep;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -74,15 +75,19 @@ class InstallMigratedGuestJob implements ShouldQueue
         }
 
         $this->step->kickOnce(function () use ($anchor, $identity, $transfer, $destination) {
-            // A restore refuses a VMID that is taken. The 503 has this asked
-            // again for as long as a node that doesn't answer.
+            // A restore refuses a VMID that is taken.
             if ($transfer->install_attempts > 0
                 && $identity->identify($transfer->server, $destination, $transfer->destination_vmid) !== VmidOwner::NO_GUEST) {
-                throw new AnchorRequestException(sprintf(
-                    "Anchor on %s was restarted while it copied the guest, and hasn't removed the unfinished copy (VM %d) yet.",
+                $reason = sprintf(
+                    'Anchor on %s was restarted while it copied the guest, and left an unfinished copy (VM %d).',
                     $destination->name,
                     $transfer->destination_vmid,
-                ), 503);
+                );
+
+                // The 503 has this asked again for as long as a node that doesn't answer.
+                throw $destination->anchorCan(AnchorMigrationProtocol::CLEANUP_CAPABILITY)
+                    ? new AnchorRequestException($reason, 503)
+                    : new RuntimeException($reason);
             }
 
             $job = $anchor->install(
@@ -96,7 +101,7 @@ class InstallMigratedGuestJob implements ShouldQueue
                 size: $transfer->size,
                 vmid: $transfer->destination_vmid,
                 storage: $transfer->destination_storage,
-                ca: $anchor->downloadCa($transfer->sourceNode),
+                ca: $anchor->downloadCa($transfer->sourceNode, $destination),
             );
 
             $transfer->forceFill([
