@@ -30,6 +30,7 @@ const ROUTES_WITHOUT_A_CALLER = [
     'Admin\ProvisionerController@show' => 'the provisioner list carries it',
     'Admin\RelayController@show' => 'the relay list carries it',
     'Admin\ServerPresetController@show' => 'the preset list carries it',
+    'Admin\WebhookDeliveryController@show' => 'the delivery list carries it',
 
     // Read through another response on the screens that show them.
     'Admin\Nodes\VlanController@index' => 'each network interface carries its VLANs',
