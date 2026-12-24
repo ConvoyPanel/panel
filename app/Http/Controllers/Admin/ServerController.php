@@ -249,11 +249,11 @@ class ServerController
 
         // A separate event from the client-side one: "staff power-cycled your server" and "you
         // power-cycled your server" read very differently in the owner's feed.
-        Audit::record(
+        $this->powerLock->attachEntry($server, Audit::record(
             AuditEvent::ADMIN_SERVER_POWER_SENT,
             subject: $server,
             properties: ['command' => $command->value],
-        );
+        ));
 
         return response()->noContent();
     }

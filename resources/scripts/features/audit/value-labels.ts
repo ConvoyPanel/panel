@@ -137,6 +137,16 @@ const valueLabels = {
         ssh_keys: msg`SSH keys`,
         password: msg`Password`,
     } satisfies Record<App.Enums.Server.AuthenticationType, MessageDescriptor>,
+    console: {
+        novnc: msg`display`,
+        xtermjs: msg`serial terminal`,
+    } satisfies Record<App.Enums.Server.ConsoleType, MessageDescriptor>,
+    /** What happens to traffic no rule matches. */
+    firewall: {
+        ACCEPT: msg`allowed`,
+        DROP: msg`dropped`,
+        REJECT: msg`rejected`,
+    } satisfies Record<App.Enums.Server.Firewall.FirewallPolicy, MessageDescriptor>,
     accountType: {
         standard: msg`Customer`,
         guest: msg`Guest`,
