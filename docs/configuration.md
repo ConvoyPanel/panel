@@ -165,7 +165,12 @@ Convoy backs up to it, restores and deletes there like on any other storage.
 
 - **One namespace per node or cluster.** Backups are filed under the VMID, and two nodes that aren't in one cluster can
   both have a VM 100. Give each its own namespace on the datastore, and set it in the storage's definition. The storage's
-  page warns when two of them use the same one. Convoy never restores or deletes the archive of another server.
+  page warns when two of them use the same one. Convoy never restores or deletes the archive of another server. In a
+  shared namespace a backup fails with "unable to acquire backup group lock" when both nodes back up the same VMID at
+  once, and with "backup owner check failed" when they sign in as different users.
+- **One user.** The backup server lists a user's own backups only, unless it may audit the datastore. After a change of
+  the storage's user or API token, Proxmox shows no backups made before it, and they can't be restored. Make the new one
+  their owner on the backup server.
 - **Encryption.** Proxmox keeps the key of an encrypted storage on the cluster it was made on. Keep a copy somewhere
   else. To restore on another node or cluster, add the storage there with the same key.
 - **Retention.** A storage with a retention rule in Proxmox deletes older backups after each new one, and so do prune

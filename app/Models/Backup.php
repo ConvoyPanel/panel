@@ -6,8 +6,10 @@ use App\Enums\Server\Backup\BackupErrorCode;
 use App\Enums\Server\Backup\BackupTrigger;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -62,6 +64,12 @@ class Backup extends Model
         'completed_at' => 'nullable|date',
         'missing_since' => 'nullable|date',
     ];
+
+    /** Proxmox's words can run longer than the column, and a failure that isn't saved never ends. */
+    protected function errorMessage(): Attribute
+    {
+        return Attribute::set(fn (?string $message) => $message === null ? null : Str::limit($message, 254, '…'));
+    }
 
     protected function casts(): array
     {

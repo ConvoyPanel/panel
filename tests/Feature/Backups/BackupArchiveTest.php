@@ -24,6 +24,10 @@ use Illuminate\Support\Sleep;
 
 const SNAPSHOT = 'vm/100/2026-12-17T03:00:05Z';
 
+/** The words of a real backup server (4.2) for what it refuses. */
+const PROTECTED_REFUSAL = 'proxmox-backup-client failed: Error: failed to delete snapshot - cannot remove protected snapshot';
+const GONE_REFUSAL = 'proxmox-backup-client failed: Error: failed to delete snapshot - removing backup snapshot "/srv/pbs/ns/one/vm/100/2026-12-17T03:00:05Z" failed - No such file or directory (os error 2)';
+
 const GUEST_UUID = '11fe2c20-4b5e-48b5-bc59-83a7ce139fbd';
 
 beforeEach(function () {
@@ -75,6 +79,8 @@ function fakeArchives(array $nodes, string $deleteExit = 'OK', string $config = 
                 return Http::response(['data' => null, 'message' => $archives], 500);
             }
 
+            $archives = isset($request['vmid']) ? array_filter($archives, fn (string $name) => str_starts_with($name, "vm/{$request['vmid']}/") || ! str_contains($name, '/')) : $archives;
+
             return Http::response(['data' => array_map(fn (string $name) => [
                 'volid' => "{$storage}:backup/{$name}",
                 'format' => 'pbs-vm',
@@ -82,7 +88,7 @@ function fakeArchives(array $nodes, string $deleteExit = 'OK', string $config = 
                 'ctime' => strtotime(str_replace('vm/100/', '', $name)) ?: 0,
                 'vmid' => 100,
                 ...in_array("{$storage}:backup/{$name}", $state->protected, true) ? ['protected' => 1] : [],
-            ], $archives)]);
+            ], array_values($archives))]);
         },
         '*/storage/*/content/*' => function (Request $request) use ($state, $deleteExit) {
             preg_match('#/nodes/([^/]+)/storage/([^/]+)/content/(.+)$#', $request->url(), $matches);
@@ -94,7 +100,7 @@ function fakeArchives(array $nodes, string $deleteExit = 'OK', string $config = 
                 return Http::response(['data' => null]);
             }
 
-            $deleteExit = in_array($volume, $state->protected, true) ? 'cannot remove protected snapshot' : $deleteExit;
+            $deleteExit = in_array($volume, $state->protected, true) ? PROTECTED_REFUSAL : $deleteExit;
             $state->deleted[] = "{$node} {$volume}";
 
             if ($deleteExit === 'OK') {
@@ -130,12 +136,12 @@ describe('deleting', function () {
     });
 
     it('keeps the backup when Proxmox refuses, and says why', function () {
-        fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], deleteExit: 'proxmox-backup-client failed: Error: cannot remove protected snapshot');
+        fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], deleteExit: PROTECTED_REFUSAL);
 
         $this->actingAs($this->user)->deleteJson($this->url)
             ->assertConflict()
             ->assertJsonPath('code', 'backup_deletion_refused')
-            ->assertJsonPath('message', "Proxmox didn't delete the backup: proxmox-backup-client failed: Error: cannot remove protected snapshot");
+            ->assertJsonPath('message', "Proxmox didn't delete the backup: ".PROTECTED_REFUSAL);
 
         expect($this->backup->fresh())->not->toBeNull()
             ->and(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_DELETED)->exists())->toBeFalse();
@@ -160,8 +166,33 @@ describe('deleting', function () {
 
         expect($state->deleted)->toBe([])->and($this->backup->fresh())->toBeNull();
     })->with([
-        'deleted outside Convoy' => [[]],
+        'deleted outside Convoy' => [['vm/200/2026-12-17T03:00:05Z']],
         'on a storage that no longer exists' => ["storage 'pbs' does not exist"],
+    ]);
+
+    it('takes it as deleted when it went first', function () {
+        // The list still had it, and somebody pruned it a moment later.
+        fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], deleteExit: GONE_REFUSAL);
+
+        $this->actingAs($this->user)->deleteJson($this->url)->assertNoContent();
+
+        expect($this->backup->fresh())->toBeNull();
+    });
+
+    it('asks for it by name when the backup server lists nothing', function (string $exit, bool $isGone) {
+        // What a server answers to a user who doesn't own the backups, and when there are none.
+        $state = fakeArchives([$this->node->name => ['pbs' => []]], deleteExit: $exit);
+
+        $response = $this->actingAs($this->user)->deleteJson($this->url);
+
+        $isGone
+            ? $response->assertNoContent()
+            : $response->assertConflict()->assertJsonPath('code', 'backup_deletion_refused');
+        expect($state->deleted)->toBe([$this->node->name.' pbs:backup/'.SNAPSHOT])
+            ->and($this->backup->fresh() === null)->toBe($isGone);
+    })->with([
+        'it was gone' => [GONE_REFUSAL, true],
+        "it's another user's" => ['proxmox-backup-client failed: Error: backup owner check failed (qa4@pbs != qa3@pbs)', false],
     ]);
 
     it('refuses while the storage cannot be read', function () {
@@ -297,7 +328,7 @@ describe('deleting with the server', function () {
     });
 
     it('fails with the reason when Proxmox refuses', function () {
-        fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], deleteExit: 'cannot remove protected snapshot');
+        fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], deleteExit: PROTECTED_REFUSAL);
 
         [$job, $batch] = (new DeleteBackupJob($this->backup))->withFakeBatch();
         app()->call([$job, 'handle']);
@@ -331,7 +362,40 @@ describe('deleting with the server', function () {
     });
 });
 
+describe('waiting for a deletion on a backup server that lists nothing', function () {
+    it('goes by the task', function (array $task, string $outcome) {
+        // Nothing listed is also what another user than the backups' owner sees.
+        fakeArchives([$this->node->name => ['pbs' => []]], overrides: [
+            '*/tasks/*/status' => Http::response(taskStatusFixture(['type' => 'imgdel', ...$task])),
+        ]);
+        $job = (new WaitUntilBackupIsDeletedJob($this->backup, 'UPID:delete', $this->node->id))->withFakeQueueInteractions();
+
+        app()->call([$job, 'handle']);
+
+        match ($outcome) {
+            'released' => $job->assertReleased(3),
+            'failed' => $job->assertFailedWith(BackupDeletionRefusedException::class),
+            default => $job->assertNotReleased()->assertNotFailed(),
+        };
+        expect($this->backup->fresh() === null)->toBe($outcome === 'deleted');
+    })->with([
+        'still running' => [['status' => 'running', 'exitstatus' => null], 'released'],
+        'deleted' => [['exitstatus' => 'OK'], 'deleted'],
+        'gone before' => [['exitstatus' => GONE_REFUSAL], 'deleted'],
+        'refused' => [['exitstatus' => PROTECTED_REFUSAL], 'failed'],
+    ]);
+});
+
 describe('restoring', function () {
+    it('does not call it gone when the backup server lists nothing', function () {
+        fakeArchives([$this->node->name => ['pbs' => []]]);
+
+        $this->actingAs($this->user)->postJson("{$this->url}/restore")
+            ->assertConflict()
+            ->assertJsonPath('code', 'backup_storage_unavailable')
+            ->assertJsonPath('message', fn (string $message) => str_starts_with($message, 'Proxmox lists no backups on pbs.'));
+    });
+
     it('names the snapshot by its whole path', function () {
         $state = fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT, 'vm/100/2026-12-17T03:00:04Z']]]);
 
@@ -364,7 +428,7 @@ describe('restoring', function () {
     it('says when it is on the node the server moved from, and when it is gone', function (bool $isThere, string $code) {
         $new = Node::factory()->create(['name' => 'new']);
         $this->server->update(['node_id' => $new->id]);
-        fakeArchives([$this->node->name => ['pbs' => $isThere ? [SNAPSHOT] : []]]);
+        fakeArchives([$this->node->name => ['pbs' => $isThere ? [SNAPSHOT] : ['vm/200/2026-12-17T03:00:05Z']]]);
 
         $this->actingAs($this->user)->postJson("{$this->url}/restore")
             ->assertConflict()
@@ -376,13 +440,14 @@ describe('restoring', function () {
         'gone' => [false, 'backup_missing'],
     ]);
 
-    it('says when the node does not have the key of an encrypted one', function () {
+    it('says when the node does not have the key of an encrypted one, before the server is shut down', function () {
         fakeArchives([], overrides: [
+            '*/status/current' => Http::response(file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetRunningServerStatusData.json'))),
             '*/content?content=backup*' => Http::response(['data' => [[
                 'volid' => 'pbs:backup/'.SNAPSHOT, 'format' => 'pbs-vm', 'size' => 32 * 1024 ** 3, 'ctime' => 1, 'vmid' => 100,
-                'encrypted' => '4d:2f:01',
+                'encrypted' => 'e3:34:f9:28:d2:b0:5f:bb',
             ]]]),
-            '*/vzdump/extractconfig*' => Http::response(['data' => null, 'message' => 'proxmox-backup-client failed: Error: missing key - manifest was created with key 4d:2f:01'], 500),
+            '*/vzdump/extractconfig*' => Http::response(['data' => null, 'message' => 'proxmox-backup-client failed: Error: missing key - manifest was created with key e3:34:f9:28:d2:b0:5f:bb'], 500),
         ]);
 
         $this->actingAs($this->user)->postJson("{$this->url}/restore")

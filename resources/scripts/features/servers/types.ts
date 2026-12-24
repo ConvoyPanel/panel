@@ -89,6 +89,7 @@ export enum BackupErrorCode {
     Timeout = 'timeout',
     LimitReached = 'limit_reached',
     ArchiveMissing = 'archive_missing',
+    NamespaceShared = 'namespace_shared',
     Other = 'other',
 }
 

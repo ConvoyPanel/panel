@@ -29,7 +29,7 @@ class BackupDeletionService
         // One that failed before Proxmox wrote anything has no archive.
         $location = $backup->file_name === null && $backup->error_code !== null
             ? null
-            : $this->archives->locate($backup);
+            : $this->archives->locateToDelete($backup);
 
         $upid = $location === null ? null : $this->archives->delete($backup, $location);
 

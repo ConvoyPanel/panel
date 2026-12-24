@@ -58,6 +58,10 @@ class RestoreFromBackupService
             );
         }
 
+        // Before the server has to be shut down, in case the archive is gone or its key is missing.
+        $archive = $this->archive($server, $backup);
+        $contents = $this->contents($server, $archive);
+
         $stateData = $this->serverClient->setServer($server)->getState();
         if ($stateData->powerState !== PowerState::STOPPED) {
             throw RefusedException::badRequest(
@@ -66,8 +70,6 @@ class RestoreFromBackupService
             );
         }
 
-        $archive = $this->archive($server, $backup);
-        $contents = $this->contents($server, $archive);
         $unfinished = $this->unfinished($server);
         $plan = $this->planner->plan(
             $server,
@@ -190,7 +192,8 @@ class RestoreFromBackupService
         try {
             $contents = BackupContents::fromConfig($this->proxmoxClient->setServer($server)->getArchivedConfig($archive->volumeId));
         } catch (RequestException $e) {
-            if ($archive->encrypted !== null && preg_match('/\bkey\b/i', $e->getMessage()) === 1) {
+            // missing key - manifest was created with key e3:34:f9:28:d2:b0:5f:bb
+            if (preg_match($archive->encrypted === null ? '/missing key/i' : '/\bkey\b/i', $e->getMessage()) === 1) {
                 throw new BackupKeyMissingException;
             }
 

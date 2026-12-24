@@ -97,6 +97,23 @@ it('marks nothing while a node that may have the archive does not answer', funct
     expect($backup->fresh()->missing_since)->toBeNull();
 });
 
+it('marks nothing when a backup server lists nothing', function () {
+    // As it does for another user than the one that made the backups.
+    $backup = finishedBackup();
+
+    checkArchives([$this->node->name => []]);
+
+    expect($backup->fresh()->missing_since)->toBeNull();
+});
+
+it('marks the backups of a backup server that is no longer in Proxmox', function () {
+    $backup = finishedBackup();
+
+    checkArchives([$this->node->name => "storage 'pbs' does not exist"]);
+
+    expect($backup->fresh()->missing_since)->not->toBeNull();
+});
+
 it('asks one node about a shared storage', function () {
     Node::factory()->create(['name' => 'other'])->storages()->attach($this->storage);
     finishedBackup();

@@ -15,6 +15,7 @@ use App\Support\Backups\BackupLocation;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * The archives behind the panel's backups: finds the one a backup stands for, and deletes it.
@@ -64,6 +65,12 @@ class BackupArchiveService
                 return new BackupLocation($node, $archive);
             }
 
+            if ($this->shouldBeListed($backup) && $this->listsNothing($node, $backup->storage, $archives)) {
+                $failure ??= BackupStorageUnavailableException::listsNothing($backup->storage->name);
+
+                continue;
+            }
+
             // Every node reads the same files on a shared storage.
             if ($backup->storage->is_pve_shared) {
                 return null;
@@ -71,10 +78,32 @@ class BackupArchiveService
         }
 
         if ($failure !== null) {
-            throw new BackupStorageUnavailableException($backup->storage->name, $failure);
+            throw $this->unavailable($backup, $failure);
         }
 
         return null;
+    }
+
+    /**
+     * The archive to delete. One on a backup server that lists nothing is asked for by its name,
+     * and the server then says whether it has it.
+     *
+     * @throws BackupStorageUnavailableException
+     */
+    public function locateToDelete(Backup $backup): ?BackupLocation
+    {
+        try {
+            return $this->locate($backup);
+        } catch (BackupStorageUnavailableException $e) {
+            if (! $e->listsNothing || $backup->file_name === null) {
+                throw $e;
+            }
+
+            return new BackupLocation(
+                $this->nodesOf($backup)->first(),
+                BackupData::named($backup->storage->name, $backup->file_name),
+            );
+        }
     }
 
     /**
@@ -116,10 +145,14 @@ class BackupArchiveService
             if ($archive !== null && ($isOwn || $archive->size === (int) $backup->size)) {
                 return new BackupLocation($node, $archive);
             }
+
+            if ($isOwn && $this->shouldBeListed($backup) && $this->listsNothing($node, $storage, $archives)) {
+                $failure = BackupStorageUnavailableException::listsNothing($storage->name);
+            }
         }
 
         if ($failure !== null) {
-            throw new BackupStorageUnavailableException($backup->storage->name, $failure);
+            throw $this->unavailable($backup, $failure);
         }
 
         return null;
@@ -160,7 +193,8 @@ class BackupArchiveService
     public function startDeletion(Backup $backup, BackupLocation $location): string
     {
         if ($backup->is_locked) {
-            $this->setProtected($location, false);
+            // When this is refused so is the deletion, which then says why.
+            rescue(fn () => $this->setProtected($location, false), report: false);
         }
 
         return $this->client->setNode($location->node)->delete($location->archive);
@@ -192,12 +226,30 @@ class BackupArchiveService
 
         $reason = $this->tasks->failureReason($task);
 
-        // Something else can have deleted it first, which fails the task just the same.
-        if ($reason !== null && $this->locate($backup) !== null) {
+        if ($reason !== null && ! $this->wasGone($backup, $reason)) {
             throw new BackupDeletionRefusedException($reason);
         }
 
         return null;
+    }
+
+    /**
+     * Whether a deletion failed because something else had deleted the archive first.
+     *
+     * @throws BackupStorageUnavailableException
+     */
+    public function wasGone(Backup $backup, string $reason): bool
+    {
+        // removing backup snapshot "…/vm/101/2026-12-24T05:06:41Z" failed - No such file or directory
+        if (preg_match('/removing backup snapshot .+ No such file or directory/i', $reason) === 1) {
+            return true;
+        }
+
+        try {
+            return $this->locate($backup) === null;
+        } catch (BackupStorageUnavailableException $e) {
+            return $e->listsNothing ? false : throw $e;
+        }
     }
 
     /**
@@ -306,6 +358,35 @@ class BackupArchiveService
         }
 
         return $archive;
+    }
+
+    /**
+     * Whether a backup server lists no backups at all, of any guest. It does that for a user who
+     * doesn't own them instead of refusing, so it says nothing about whether they are there.
+     *
+     * @param  Collection<int, BackupData>  $archives  what it listed for one guest
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function listsNothing(Node $node, Storage $storage, Collection $archives): bool
+    {
+        return $archives->isEmpty()
+            && $storage->pve_type === 'pbs'
+            && $this->archivesOn($node, $storage)->isEmpty();
+    }
+
+    /** One that failed or still runs has no archive to miss. */
+    private function shouldBeListed(Backup $backup): bool
+    {
+        return $backup->completed_at !== null && $backup->error_code === null;
+    }
+
+    private function unavailable(Backup $backup, Throwable $failure): BackupStorageUnavailableException
+    {
+        return $failure instanceof BackupStorageUnavailableException
+            ? $failure
+            : new BackupStorageUnavailableException($backup->storage->name, $failure);
     }
 
     /** Proxmox has no such storage on the node, as opposed to one it can't reach. */

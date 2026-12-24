@@ -41,6 +41,7 @@ class BackupArchiveCheckService
             ->whereNotNull('completed_at')
             ->with('server')
             ->chunkById(500, function (Collection $backups) use ($listings, $located, $isComplete) {
+                /** @var Collection<int, Backup> $backups */
                 foreach ($backups as $backup) {
                     $this->checkOne($backup, $listings, $located, $isComplete);
                 }
@@ -104,22 +105,28 @@ class BackupArchiveCheckService
      */
     private function listings(Storage $storage): Collection
     {
-        $listings = collect();
+        $listings = [];
 
         foreach ($storage->nodes()->orderBy('nodes.id')->get() as $node) {
             try {
-                $listing = ['node' => $node, 'archives' => $this->archives->archivesOn($node, $storage)];
+                $archives = $this->archives->archivesOn($node, $storage);
             } catch (RequestException|ConnectionException $e) {
-                $listing = $this->archives->isWithoutStorage($e) ? ['node' => $node, 'archives' => collect()] : null;
+                $listings[] = $this->archives->isWithoutStorage($e) ? ['node' => $node, 'archives' => new Collection] : null;
+
+                continue;
             }
 
-            if ($storage->is_pve_shared && $listing !== null && $listing['archives']->isNotEmpty()) {
-                return collect([$listing]);
+            if ($storage->is_pve_shared && $archives->isNotEmpty()) {
+                $listings = [['node' => $node, 'archives' => $archives]];
+
+                break;
             }
 
-            $listings->push($listing);
+            // A backup server also lists nothing for a user who doesn't own the backups.
+            $isUnclear = $storage->pve_type === 'pbs' && $archives->isEmpty();
+            $listings[] = $isUnclear ? null : ['node' => $node, 'archives' => $archives];
         }
 
-        return $listings;
+        return new Collection($listings);
     }
 }

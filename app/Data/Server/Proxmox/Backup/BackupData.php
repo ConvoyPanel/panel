@@ -49,6 +49,12 @@ class BackupData extends Data
         );
     }
 
+    /** An archive by its name alone, for a storage that doesn't list it. */
+    public static function named(string $storage, string $filename): self
+    {
+        return self::fromRaw(['volid' => "{$storage}:backup/{$filename}"]);
+    }
+
     /** The VMID in an archive's name, which a server keeps none of when it moves. */
     public static function vmidOf(string $filename): ?int
     {

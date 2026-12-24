@@ -44,7 +44,7 @@ class DeleteBackupJob implements ShouldQueue
      */
     public function handle(BackupArchiveService $archives): void
     {
-        $location = $archives->locate($this->backup);
+        $location = $archives->locateToDelete($this->backup);
 
         // Deleted outside Convoy, or on a storage that no longer exists.
         if ($location === null) {

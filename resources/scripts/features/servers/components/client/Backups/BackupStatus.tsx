@@ -13,12 +13,23 @@ const ERROR_LABELS: Record<BackupErrorCode, MessageDescriptor | null> = {
     [BackupErrorCode.Timeout]: msg`Timed out`,
     [BackupErrorCode.LimitReached]: msg`Backup limit reached`,
     [BackupErrorCode.ArchiveMissing]: msg`No file on the storage`,
+    [BackupErrorCode.NamespaceShared]: msg`Refused by the backup server`,
     [BackupErrorCode.Other]: null,
 }
 
 /** What went wrong, in words, or null when nothing more than "failed" is known. */
 export const failureReason = (backup: Backup) => {
     if (backup.errorCode === null) return null
+
+    // The message is only there for administrators, who can do something about it.
+    if (
+        backup.errorCode === BackupErrorCode.NamespaceShared &&
+        backup.errorMessage !== null
+    ) {
+        return i18n._(
+            msg`Another node uses this VMID in the backup server’s namespace. Give each node its own namespace.`
+        )
+    }
 
     const label = ERROR_LABELS[backup.errorCode]
 
@@ -51,7 +62,9 @@ const BackupStatus = ({
                 {reason && (
                     <span
                         className='text-hint text-muted-foreground truncate'
-                        title={backup.errorMessage ?? undefined}
+                        title={[...new Set([reason, backup.errorMessage])]
+                            .filter(Boolean)
+                            .join('\n')}
                     >
                         {reason}
                     </span>

@@ -96,6 +96,25 @@ it('leaves progress empty until vzdump writes a progress line', function () {
     expect($this->backup->fresh()->progress)->toBeNull();
 });
 
+it('tells that another node uses the namespace, from what a backup server says', function (string $error) {
+    fakeBackupTask('stopped', [
+        "INFO: creating Proxmox Backup Server archive 'vm/100/2026-12-24T05:06:01Z'",
+        "ERROR: VM 100 qmp command 'backup' failed - backup connect failed: command error: {$error}",
+        'INFO: aborting backup job',
+        "ERROR: Backup of VM 100 failed - VM 100 qmp command 'backup' failed - backup connect failed: command error: {$error}",
+    ], exitStatus: 'job errors');
+
+    app()->call([(new MonitorBackupJob($this->backup, 'UPID:node:1'))->withFakeQueueInteractions(), 'handle']);
+
+    expect($this->backup->fresh())
+        ->error_code->toBe(BackupErrorCode::NAMESPACE_SHARED)
+        ->completed_at->not->toBeNull()
+        ->and(mb_strlen($this->backup->fresh()->error_message))->toBeLessThanOrEqual(255);
+})->with([
+    'both at once, on a datastore with a long path' => ['unable to acquire backup group lock "/run/proxmox-backup/locks/a-datastore-with-a-long-name/shared/vm-100" while creating locked backup group "/mnt/datastore/a-datastore-with-a-long-name/ns/shared/vm/100"'],
+    'different users' => ['backup owner check failed (qa4@pbs != qa3@pbs)'],
+]);
+
 it('finds the error line past the first hundred lines of a long log', function () {
     $lines = ["INFO: creating vzdump archive '/mnt/dump/vzdump-qemu-100-2026_12_17-03_00_00.vma.zst'"];
     foreach (range(0, 150) as $i) {

@@ -59,14 +59,20 @@ class WaitUntilBackupIsDeletedJob implements ShouldQueue
         $node = $this->nodeId === null ? null : Node::query()->find($this->nodeId);
         $task = $node === null || $this->upid === null ? null : $tasks->finished($node, $this->upid);
 
-        if ($archives->locate($this->backup) === null) {
+        $reason = $task === null ? null : $tasks->failureReason($task);
+
+        $isGone = match (true) {
+            $task === null => $this->isUnlisted($archives),
+            $reason === null => true,
+            default => $archives->wasGone($this->backup, $reason),
+        };
+
+        if ($isGone) {
             BackupThrottle::remember($this->backup);
             $this->backup->delete();
 
             return;
         }
-
-        $reason = $task === null ? null : $tasks->failureReason($task);
 
         if ($reason !== null) {
             $this->fail(new BackupDeletionRefusedException($reason));
@@ -75,5 +81,20 @@ class WaitUntilBackupIsDeletedJob implements ShouldQueue
         }
 
         $this->release(3);
+    }
+
+    /**
+     * Whether the storage no longer lists it, all there is to go by without the task's answer.
+     *
+     * @throws BackupStorageUnavailableException
+     */
+    private function isUnlisted(BackupArchiveService $archives): bool
+    {
+        try {
+            return $archives->locate($this->backup) === null;
+        } catch (BackupStorageUnavailableException $e) {
+            // Nothing at all on the storage: the task has to tell.
+            return $e->listsNothing ? false : throw $e;
+        }
     }
 }
