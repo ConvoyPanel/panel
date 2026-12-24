@@ -41,7 +41,7 @@ export const useSendPowerCommand = (uuid: string) => {
     const queryClient = useQueryClient()
 
     return useMutation({
-        mutationFn: (command: PowerAction) =>
+        mutationFn: (command: PowerAction | 'reset') =>
             apiFetch(sendPowerCommandRoute(uuid), { body: { command } }),
         onSuccess: () =>
             queryClient.invalidateQueries({

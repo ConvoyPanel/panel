@@ -130,6 +130,7 @@ export interface PendingPowerAction {
         | 'resume'
         | 'suspend'
     requestedAt: string
+    waitedSeconds: number
 }
 
 export interface PowerActionResult {
@@ -140,6 +141,8 @@ export interface PowerActionResult {
     ok: boolean
     // Proxmox's raw task exit string on failure; "OK"/"WARNINGS" on success.
     exitStatus: string | null
+    // The guest was asked to shut down and hadn't after five minutes.
+    timedOut: boolean
 }
 
 export interface ServerStateData {

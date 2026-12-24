@@ -1,4 +1,5 @@
 import { powerConfirmation } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
+import { isWaitingCommand } from '@/features/servers/power-state.ts'
 import {
     type PowerAction,
     serverStateQueries,
@@ -41,7 +42,7 @@ const actions: Record<
     kill: {
         label: msg`Force off`,
         pending: msg`Stopping…`,
-        toastText: msg`Server queued to be killed`,
+        toastText: msg`Server queued to be forced off`,
     },
 }
 
@@ -68,7 +69,8 @@ const ServerPowerActions = ({ server }: Props) => {
         start: isStopped && !pending,
         restart: isRunning && !pending,
         shutdown: isRunning && !pending,
-        kill: isRunning && !pending,
+        // A shutdown can take minutes, and is the one thing this can cut short.
+        kill: isRunning && (!pending || isWaitingCommand(pending.command)),
     }
 
     const handlePowerAction = async (action: PowerAction) => {
