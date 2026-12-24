@@ -63,6 +63,25 @@ class ProxmoxActivityClient extends ProxmoxClient
     }
 
     /**
+     * The tasks of one type that the node lists as running, whichever guest they are about.
+     *
+     * @return Collection<int, TaskData>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getActiveNodeTasks(string $type): Collection
+    {
+        $response = $this->getHttpClientWithParams()
+            ->get('/api2/json/nodes/{node}/tasks', ['source' => 'active', 'typefilter' => $type])
+            ->json();
+
+        return collect($this->getData($response))->map(
+            fn (array $task) => TaskData::fromRaw($task)
+        );
+    }
+
+    /**
      * @throws RequestException
      * @throws ConnectionException
      */

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\OveragePenaltyCast;
 use App\Data\Server\OveragePenaltyData;
+use App\Data\Server\ServerAddressChangeData;
 use App\Enums\Network\AddressState;
 use App\Enums\Server\DeploymentType;
 use App\Enums\Server\ServerFlagReason;
@@ -60,6 +61,7 @@ use Illuminate\Support\Str;
  * @property ?int $vlan_tag
  * @property ?list<string> $host_keys The guest's SSH host keys as its agent last reported them, one `<algorithm> <base64>` line each.
  * @property ?CarbonImmutable $host_keys_fetched_at When they were read. Both are cleared when a rebuild or restore replaces the disk.
+ * @property ?ServerAddressChangeData $address_change The addresses and ports moves replaced, until its page's notice is dismissed.
  * @property Node $node
  * @property ?NetworkInterface $networkInterface
  * @property ?ImageDefinition $imageDefinition
@@ -145,6 +147,7 @@ class Server extends Model
             'backup_size_limit' => 'integer',
             'speed_limit' => 'integer',
             'overage_penalty' => OveragePenaltyCast::class,
+            'address_change' => ServerAddressChangeData::class,
             'bandwidth_reset_day' => 'integer',
             'bandwidth_period_started_at' => 'immutable_datetime',
             'vlan_tag' => 'integer',
@@ -401,6 +404,16 @@ class Server extends Model
     public function backupPolicyOverrides(): HasMany
     {
         return $this->hasMany(BackupPolicyOverride::class);
+    }
+
+    /**
+     * Its place among servers that move one after another.
+     *
+     * @return HasOne<QueuedMigration, $this>
+     */
+    public function queuedMigration(): HasOne
+    {
+        return $this->hasOne(QueuedMigration::class);
     }
 
     /**

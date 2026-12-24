@@ -89,6 +89,8 @@ export interface Server {
     isNodeUnreachable: boolean
     /** The node answers, but the server's VM isn't on it. */
     isGuestMissing: boolean
+    /** The node it goes to when its turn comes. Null for non-admin viewers too. */
+    waitsToMoveTo: string | null
     /** The guest's live power state per the last poll, or null for "we cannot say". */
     powerState: App.Enums.Server.PowerState | null
     cpu: number
@@ -109,6 +111,8 @@ export interface Server {
         overagePenalty: App.Data.Server.OveragePenaltyData | null
     }
     vlanTag: number | null
+    /** The addresses and ports moves replaced. Null once dismissed. */
+    addressChange: App.Data.Server.ServerAddressChangeData | null
     createdAt: Date
 }
 

@@ -384,7 +384,10 @@ const passing: ServerLifecycle[] = [
 export const listRefetchInterval = (
     servers: Pick<PaginatedServers, 'items'> | undefined
 ) =>
-    servers?.items.some(({ lifecycle }) => passing.includes(lifecycle))
+    servers?.items.some(
+        ({ lifecycle, waitsToMoveTo }) =>
+            waitsToMoveTo !== null || passing.includes(lifecycle)
+    )
         ? 5_000
         : 30_000
 
@@ -397,6 +400,13 @@ export const serverQueries = {
             queryFn: () => getServers(params),
             placeholderData: keepPreviousData,
             refetchInterval: ({ state }) => listRefetchInterval(state.data),
+        }),
+    onNode: (nodeId: number | undefined) =>
+        queryOptions({
+            queryKey: [...serverQueries.all(), 'on-node', nodeId] as const,
+            queryFn: () => getAllServers({ filters: { node_id: nodeId } }),
+            enabled: nodeId !== undefined,
+            staleTime: 0,
         }),
     details: () => [...serverQueries.all(), 'detail'] as const,
     detail: (id: number | null | undefined) =>

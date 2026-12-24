@@ -124,6 +124,15 @@ Any failure before step 7 rolls back by restarting the source guest and freeing
 the destination reservation. The source is untouched the entire time, so rollback
 is always available and never involves restoring anything.
 
+An Anchor that is killed during step 4 takes `vzdump` with it, which leaves the
+source guest with `lock: backup` and paused in `prelaunch`. Proxmox then says it
+runs and refuses to stop, export or migrate it. The panel gives Anchor a minute
+to clear that when it starts again, then does it itself: `startall` for the one
+VMID, which removes stale backup locks and is the only way an API token has to do
+that, and a stop. It leaves the lock alone while a backup runs on the node or
+another guest there has one. The export is asked for again only after that, and
+a rollback waits for it before it puts the guest back.
+
 The point of no return is the panel *asking* the source to destroy its guest in
 step 7, not the destroy finishing. A request that timed out may still have
 arrived, so from then on the migration only goes forward and the destination
@@ -147,7 +156,8 @@ migrate` stays the default. Three things differ from a move between clusters:
   Anchor refuses a VMID outside its own `qemu-server` directory, and the
   install goes to the destination's.
 - Storage definitions are cluster-wide, so the panel has one storage row per
-  name for the whole cluster and the server stays on it.
+  name for the whole cluster. The server stays on it unless another one is
+  picked for the move.
 
 ## What this does not do
 

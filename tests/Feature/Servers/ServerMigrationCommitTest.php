@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Server\MigrateServerAction;
+use App\Data\Server\Migration\PortChangeData;
 use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\DeploymentStatus;
@@ -29,13 +30,13 @@ use App\Models\Storage;
 use App\Models\User;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Servers\PortForwardService;
+use App\Services\Servers\ServerAddressChangeService;
 use App\Services\Servers\ServerMigrationService;
 use App\Services\Servers\ServerNetworkService;
 use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\CallQueuedClosure;
-use Illuminate\Queue\QueueServiceProvider;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -43,8 +44,8 @@ use Illuminate\Support\Str;
 
 beforeEach(function () {
     $this->cluster = Cluster::factory()->create();
-    $this->source = Node::factory()->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
-    $this->target = Node::factory()->create(['name' => 'pve2', 'cluster_id' => $this->cluster->id]);
+    $this->source = Node::factory()->create(['name' => 'pve1', 'display_name' => 'pve1', 'cluster_id' => $this->cluster->id]);
+    $this->target = Node::factory()->create(['name' => 'pve2', 'display_name' => 'pve2', 'cluster_id' => $this->cluster->id]);
 
     $this->pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $this->block = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')
@@ -216,7 +217,7 @@ it('commits the rebind only once the guest has landed', function () {
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
     (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
-        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
 
     expect($this->server->fresh())
         ->node_id->toBe($this->target->id)
@@ -235,7 +236,7 @@ it('gives a moved server the firewall policies of its new node, also when it kee
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
     (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
-        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
 
     Queue::assertPushed(SyncServerFirewallPoliciesJob::class, fn ($job) => $job->uniqueId() === (string) $this->server->id);
 });
@@ -259,7 +260,7 @@ it('swaps the addresses over on a reallocating commit', function () {
         MigrationDisposition::Reallocate,
         [$free->id],
         [$this->held->id],
-    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
+    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
 
     expect($free->fresh())
         ->server_id->toBe($this->server->id)
@@ -273,6 +274,13 @@ it('swaps the addresses over on a reallocating commit', function () {
     // The released address was the primary; a server cannot stay pointed at an
     // address it no longer holds.
     expect($this->server->fresh()->primary_ipv4_address_id)->not->toBe($this->held->id);
+
+    // The owner has DNS records to update, so its page says which address it was.
+    $change = $this->server->fresh()->address_change;
+    expect($change->addresses)->toHaveCount(1)
+        ->and($change->addresses[0]->from)->toBe($this->held->ip)
+        ->and($change->addresses[0]->to)->toBe($free->ip)
+        ->and($change->ports)->toBe([]);
 });
 
 it('keeps cloud-init from setting the guest up again when its addresses change', function (array $config, bool $isWritten) {
@@ -287,7 +295,7 @@ it('keeps cloud-init from setting the guest up again when its addresses change',
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
     (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Reallocate, [$free->id], [$this->held->id]))
-        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
 
     if (! $isWritten) {
         expect(ProvisioningRun::count())->toBe(0);
@@ -387,7 +395,7 @@ it('clears a flag a mid-flight poll left behind when it commits', function () {
         MigrationDisposition::Reallocate,
         [$free->id],
         [$this->held->id],
-    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
+    ))->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
 
     expect($this->server->fresh())
         ->flagged_at->toBeNull()
@@ -413,14 +421,6 @@ it('serves the plan and the preview over the admin API', function () {
         ->assertOk()
         ->assertJsonPath('data.preserved.data.0.ip', '192.0.2.10');
 });
-
-/** Run queued chains inline, so a failure reaches the chain's catch. */
-function runQueueInline(): void
-{
-    app()->register(QueueServiceProvider::class, true);
-    Queue::clearResolvedInstance('queue');
-    config()->set('queue.default', 'sync');
-}
 
 it('gives the addresses back and starts the guest again when Proxmox refuses the move', function () {
     runQueueInline();
@@ -563,8 +563,14 @@ it('gives a moved server a free public port when its own is out of range or take
         'name' => 'vmbr0',
         'port_forward_start' => 30000,
         'port_forward_end' => 30003,
+        'public_address' => '198.51.100.7',
     ]);
     $bridge->addressBlockGroups()->attach($this->pool->id);
+    $this->server->networkInterface->update([
+        'port_forward_start' => 20000,
+        'port_forward_end' => 40000,
+        'public_address' => '203.0.113.5',
+    ]);
 
     $neighbor = Server::factory()->create(['node_id' => $this->target->id, 'network_interface_id' => $bridge->id]);
     $neighbor->portForwards()->create(['protocol' => 'tcp', 'public_port' => 30001, 'private_port' => 22]);
@@ -581,13 +587,20 @@ it('gives a moved server a free public port when its own is out of range or take
     $step = $deployment->steps()->where('name', 'rebind-network')->firstOrFail();
 
     (new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve))
-        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class));
+        ->handle(app(ServerNetworkService::class), app(PortForwardService::class), app(ProvisioningService::class), app(ServerAddressChangeService::class));
 
     expect($outOfRange->fresh()->public_port)->toBe(30000)
         ->and($taken->fresh()->public_port)->toBe(30003)
         ->and($fits->fresh()->public_port)->toBe(30002)
         // Four ports, and the neighbor has one.
-        ->and($noRoom->fresh())->toBeNull();
+        ->and($noRoom->fresh())->toBeNull()
+        ->and(collect($this->server->fresh()->address_change->ports)->map(fn (PortChangeData $port) => [$port->privatePort, $port->from, $port->to])->all())
+        ->toBe([
+            [22, '203.0.113.5:20000', '198.51.100.7:30000'],
+            [80, '203.0.113.5:30001', '198.51.100.7:30003'],
+            [443, '203.0.113.5:30002', '198.51.100.7:30002'],
+            [25, '203.0.113.5:40000', null],
+        ]);
 
     foreach ([$this->source, $this->target] as $node) {
         Queue::assertPushed(SyncPortForwardsJob::class, fn (SyncPortForwardsJob $job) => (fn () => $this->nodeId)->call($job) === $node->id);

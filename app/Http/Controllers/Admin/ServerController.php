@@ -62,7 +62,7 @@ class ServerController
         $search = new FiltersServerWildcard;
 
         $servers = QueryBuilder::for(Server::query())
-            ->with(['addresses', 'networkInterface', 'portForwards', 'user', 'node', 'imageDefinition.group'])
+            ->with(['addresses', 'networkInterface', 'portForwards', 'user', 'node', 'imageDefinition.group', 'queuedMigration.node'])
             ->defaultSort('-id')
             // Named after the table's column ids, which is what it sends when a header is clicked.
             ->allowedSorts([
@@ -112,7 +112,8 @@ class ServerController
                                         'ready' => $inner->where('lifecycle', ServerLifecycle::READY)->whereNull('suspended_at'),
                                         'waiting' => $inner->where('lifecycle', ServerLifecycle::DEFERRED_OS_SELECTION),
                                         'restoring' => $inner->where('lifecycle', ServerLifecycle::RESTORING_BACKUP),
-                                        'installing', 'migrating', 'deleting' => $inner->where('lifecycle', $token),
+                                        'installing', 'deleting' => $inner->where('lifecycle', $token),
+                                        'migrating' => $inner->where('lifecycle', $token)->orWhereHas('queuedMigration'),
                                         // An unknown token matches nothing rather than widening the list.
                                         default => $inner->whereRaw('1 = 0'),
                                     };
@@ -131,7 +132,7 @@ class ServerController
 
     public function show(Request $request, Server $server)
     {
-        $server->load(['node', 'imageDefinition.group']);
+        $server->load(['node', 'imageDefinition.group', 'queuedMigration.node']);
 
         return ServerData::from($server);
     }

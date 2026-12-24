@@ -140,7 +140,8 @@ class StopVmJob implements ShouldQueue
             return;
         }
 
-        if ($state->powerState === PowerState::STOPPED) {
+        // One that is held paused still has its disks open.
+        if ($state->powerState === PowerState::STOPPED && ! $state->isHeldPaused) {
             $this->step->markCompleted();
 
             return;

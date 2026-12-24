@@ -251,7 +251,7 @@ it('waits past the shutdown timeout before giving up on a graceful stop', functi
     expect($kill->diffInSeconds($shutdown))->toBeGreaterThanOrEqual(StopVmJob::SHUTDOWN_TIMEOUT - 1);
 });
 
-it('fails the step with Proxmox\'s reason when the stop task fails', function () {
+it('fails the step with Proxmox\'s reason when the stop task fails', function (ServerStateData $state) {
     [$step] = makeStepFor('stop-vm');
 
     $power = Mockery::mock(ProxmoxPowerClient::class);
@@ -260,7 +260,7 @@ it('fails the step with Proxmox\'s reason when the stop task fails', function ()
 
     $client = Mockery::mock(ProxmoxServerClient::class);
     $client->shouldReceive('setServer')->andReturnSelf();
-    $client->shouldReceive('getState')->andReturn(new ServerStateData(PowerState::RUNNING, 0.0, 0, 0, 0));
+    $client->shouldReceive('getState')->andReturn($state);
 
     $queueJob = Mockery::mock(Job::class)->shouldIgnoreMissing();
     $queueJob->shouldReceive('fail')->once()->with(Mockery::on(
@@ -270,7 +270,10 @@ it('fails the step with Proxmox\'s reason when the stop task fails', function ()
 
     (new StopVmJob($step, graceful: true))->setJob($queueJob)
         ->handle($power, $client, stopTask('VM is locked (backup)'), ownGuest(), quorum(), app(ServerPowerLockService::class));
-});
+})->with([
+    'it runs' => [fn () => new ServerStateData(PowerState::RUNNING, 0.0, 0, 0, 0)],
+    'a backup holds it paused' => [fn () => new ServerStateData(PowerState::STOPPED, 0.0, 0, 0, 0, isHeldPaused: true)],
+]);
 
 it('treats an already-gone guest as already stopped', function () {
     [$step] = makeStepFor('stop-vm');

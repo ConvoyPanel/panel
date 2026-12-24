@@ -39,7 +39,9 @@ const ServerLayout = () => {
         refetchInterval: ({ state }) =>
             isNotFoundError(state.error)
                 ? false
-                : state.data && isDeploying(state.data.lifecycle)
+                : state.data &&
+                    (isDeploying(state.data.lifecycle) ||
+                        state.data.waitsToMoveTo !== null)
                   ? 5_000
                   : 30_000,
         refetchOnWindowFocus: true,

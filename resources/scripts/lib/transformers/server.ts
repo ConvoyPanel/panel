@@ -29,6 +29,7 @@ export const rawDataToServer = (data: any): Server => ({
     flagProperties: data.flagProperties ?? null,
     isNodeUnreachable: data.isNodeUnreachable ?? false,
     isGuestMissing: data.isGuestMissing ?? false,
+    waitsToMoveTo: data.waitsToMoveTo ?? null,
     powerState: data.powerState ?? null,
     cpu: data.cpu,
     memory: data.memory,
@@ -46,6 +47,13 @@ export const rawDataToServer = (data: any): Server => ({
         overagePenalty: data.overagePenalty,
     },
     vlanTag: data.vlanTag,
+    // laravel-data wraps a list inside another object in a `data` key.
+    addressChange: data.addressChange && {
+        ...data.addressChange,
+        addresses:
+            data.addressChange.addresses.data ?? data.addressChange.addresses,
+        ports: data.addressChange.ports.data ?? data.addressChange.ports,
+    },
     createdAt: new Date(data.createdAt),
 })
 

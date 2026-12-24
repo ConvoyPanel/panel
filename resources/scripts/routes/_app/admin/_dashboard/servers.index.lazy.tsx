@@ -1,7 +1,9 @@
 import { useUser } from '@/features/auth/api.ts'
 import useAdminPermission from '@/features/auth/use-admin-permission.ts'
+import { nodeQueries } from '@/features/nodes/api.ts'
 import { overviewQueries } from '@/features/overview/api.ts'
 import {
+    type ServerQueryParams,
     getAllServers,
     listRefetchInterval,
     useServerTags,
@@ -14,6 +16,7 @@ import NewServerButton from '@/features/servers/components/admin/Create/NewServe
 import ServerBulkPowerActions from '@/features/servers/components/admin/ServerBulkPowerActions.tsx'
 import ServerBulkTags from '@/features/servers/components/admin/ServerBulkTags.tsx'
 import ServerPowerActions from '@/features/servers/components/admin/ServerPowerActions.tsx'
+import MigrateServersDialog from '@/features/servers/components/admin/migration/MigrateServersDialog.tsx'
 import useServerDeletion from '@/features/servers/components/admin/use-server-deletion.tsx'
 import { describeServerFlag } from '@/features/servers/flag-copy.ts'
 import ImportServerButton from '@/features/servers/import/components/ImportServerButton.tsx'
@@ -22,6 +25,7 @@ import useDataTable from '@/hooks/use-data-table.ts'
 import { DataTableFilterField } from '@/types/data-table.ts'
 import { Server, ServerLifecycle } from '@/types/server.ts'
 import { isolate } from '@/utils/bidi.ts'
+import type { QueryBuilderParams } from '@/utils/http.ts'
 import { i18n } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -32,6 +36,7 @@ import { ColumnDef } from '@tanstack/react-table'
 import { type ReactNode, useCallback, useMemo } from 'react'
 
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
@@ -144,7 +149,9 @@ const statusFilter = (
 const ServerStatus = ({ server }: { server: Server }) => {
     const { i18n } = useLingui()
 
-    return server.lifecycle === ServerLifecycle.Ready && !server.suspendedAt ? (
+    return server.lifecycle === ServerLifecycle.Ready &&
+        !server.suspendedAt &&
+        !server.waitsToMoveTo ? (
         <span className='text-faint'>
             <Trans>Ready</Trans>
         </span>
@@ -157,6 +164,11 @@ const ServerStatus = ({ server }: { server: Server }) => {
                     }
                 >
                     {i18n._(lifecycleLabels[server.lifecycle])}
+                </Badge>
+            )}
+            {server.waitsToMoveTo && (
+                <Badge variant='secondary'>
+                    <Trans>Waiting to move</Trans>
                 </Badge>
             )}
             {server.suspendedAt && (
@@ -314,10 +326,18 @@ const columns = (
     actionsColumn<Server>(({ row }) => renderActions(row.original)),
 ]
 
+/** The Node column's filter is by id, and its sort by name. */
+const withNodeId = (params: QueryBuilderParams): ServerQueryParams => {
+    const { node, ...filters } = params.filters ?? {}
+
+    return node ? { ...params, filters: { ...filters, node_id: node } } : params
+}
+
 const ServersIndex = () => {
-    const { queryParams, tableProps } = useDataTable({
-        urlFilters: ['status', 'tags'],
+    const { queryParams: tableParams, tableProps } = useDataTable({
+        urlFilters: ['status', 'tags', 'node'],
     })
+    const queryParams = withNodeId(tableParams)
     const { data, isPlaceholderData, isError, refetch } =
         useServers(queryParams)
     const counts = useStatusCounts(listRefetchInterval(data))
@@ -327,6 +347,12 @@ const ServersIndex = () => {
     if (data && isUnfiltered && !isPlaceholderData)
         counts.all = data.pagination.total
     const { data: tags } = useServerTags()
+    // A role that can't see the nodes gets the list without their filter.
+    const canReadNodes = useAdminPermission('nodes.read')
+    const { data: nodes } = useQuery({
+        ...nodeQueries.list({ perPage: 100 }),
+        enabled: canReadNodes,
+    })
     const { requestDelete, dialog } = useServerDeletion()
     // Checkboxes only for a role that can do something with a selection.
     const canPower = useAdminPermission('servers.power')
@@ -402,6 +428,19 @@ const ServersIndex = () => {
                             count: serverCount,
                         })),
                     },
+                    ...(nodes && nodes.items.length > 1
+                        ? [
+                              {
+                                  id: 'node',
+                                  label: t`Node`,
+                                  options: nodes.items.map(node => ({
+                                      label: node.displayName,
+                                      value: String(node.id),
+                                      count: node.serversCount,
+                                  })),
+                              },
+                          ]
+                        : []),
                 ]}
                 enableRowSelection={canPower || canManage}
                 data={data}
@@ -416,6 +455,17 @@ const ServersIndex = () => {
                             <ServerBulkPowerActions
                                 servers={servers}
                                 onDone={clear}
+                            />
+                        )}
+                        {canManage && canReadNodes && (
+                            <MigrateServersDialog
+                                servers={servers}
+                                onDone={clear}
+                                trigger={
+                                    <Button variant='outline'>
+                                        <Trans>Migrate</Trans>
+                                    </Button>
+                                }
                             />
                         )}
                         {canManage && (

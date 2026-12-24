@@ -1,3 +1,5 @@
+import { formerly } from '@/features/servers/address-change.ts'
+import { WasLine } from '@/features/servers/components/Was.tsx'
 import { useServer } from '@/features/servers/detail/api.ts'
 import {
     PortForward,
@@ -9,6 +11,7 @@ import {
 } from '@/features/servers/port-forwards/api.ts'
 import PortForwardDialog from '@/features/servers/port-forwards/components/PortForwardDialog.tsx'
 import useQueryMutator from '@/hooks/use-query-mutator.ts'
+import { withPort } from '@/utils/addresses.ts'
 import { msg, plural, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { IconArrowsLeftRight, IconPlus } from '@tabler/icons-react'
@@ -60,6 +63,14 @@ const summary = ({
         .filter(Boolean)
         .join(' · ')
 }
+
+/** Where a forward answered before the server was moved. */
+const FormerEndpoint = ({ value }: { value?: string }) =>
+    value && (
+        <span className={'block'}>
+            <WasLine>{value}</WasLine>
+        </span>
+    )
 
 interface Props {
     uuid: string
@@ -153,6 +164,14 @@ const PortForwardsCard = ({ uuid }: Props) => {
         setDialogOpen(true)
     }
 
+    /** Where a forward answers, or its port alone while no address is known. */
+    const endpoint = (port: number) => {
+        // A node is reached at its name or address, an IPv6 one in brackets.
+        const address = settings?.publicAddress?.replace(/^\[|\]$/g, '')
+
+        return address ? withPort(address, port) : String(port)
+    }
+
     const columns: CardTableColumn<PortForward>[] = [
         {
             key: 'public',
@@ -164,12 +183,15 @@ const PortForwardsCard = ({ uuid }: Props) => {
                     {settings.publicAddress ? (
                         <CopyValue
                             label={t`Public address`}
-                            value={`${settings.publicAddress}:${publicPort}`}
+                            value={endpoint(publicPort)}
                             className={'max-sm:break-all'}
                         />
                     ) : (
                         <span className={'tabular-nums'}>{publicPort}</span>
                     )}
+                    <FormerEndpoint
+                        value={formerly(server, endpoint(publicPort))}
+                    />
                     {/* The other columns, which don't fit beside it on a
                         phone. */}
                     <span

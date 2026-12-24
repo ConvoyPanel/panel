@@ -35,5 +35,19 @@ class MigrationPreviewData extends Data
         public readonly bool $isShortOnAddresses,
         /** Room for the copy on both nodes. Null for `qm migrate`, which needs none. */
         public readonly ?MigrationSpaceData $space,
+        /**
+         * The storages the disks can go to. Empty when there is nothing to
+         * pick, because they stay on storages that both nodes share.
+         *
+         * @var list<MigrationStorageData>
+         */
+        public readonly array $storages,
+        /** The one the server goes to: the one asked for, or else one of the same name or the only one. Null when it has to be picked. */
+        public readonly ?int $storageId,
+        /** @var list<MigrationNetworkData> */
+        public readonly array $networks,
+        public readonly ?int $networkInterfaceId,
+        /** Null when the server can't move there. */
+        public readonly ?MigrationChangesData $changes,
     ) {}
 }

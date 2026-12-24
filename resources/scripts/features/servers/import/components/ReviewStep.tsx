@@ -5,7 +5,6 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { ReactNode } from 'react'
 import { useWatch } from 'react-hook-form'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import {
     Card,
@@ -15,6 +14,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/Card'
+import { NoticeLine } from '@/components/ui/Notice'
 
 import type { ImportAddress, ImportPreview } from '../api'
 import {
@@ -199,19 +199,13 @@ const ReviewStep = ({
             </ReviewCard>
 
             {preview.hasDormantFirewallRules && (
-                <Alert variant={'warning'}>
-                    <AlertTitle>
-                        <Trans>The import turns on old firewall rules</Trans>
-                    </AlertTitle>
-                    <AlertDescription>
-                        <Trans>
-                            This VM has firewall rules or a blocking policy that
-                            aren't in effect, because its firewall is off in
-                            Proxmox. The import turns it on, so they can cut off
-                            traffic. Check them in Proxmox first.
-                        </Trans>
-                    </AlertDescription>
-                </Alert>
+                <NoticeLine>
+                    <Trans>
+                        The import turns on this VM's firewall. It has rules or
+                        a blocking policy that aren't in effect yet and can cut
+                        off traffic, so check them in Proxmox first.
+                    </Trans>
+                </NoticeLine>
             )}
         </>
     )

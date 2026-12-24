@@ -93,6 +93,21 @@ it('writes a live state read back into the guest state cache', function () {
         ->assertJsonPath('items.0.powerState', PowerState::RUNNING->value);
 });
 
+it('says a server is off while a backup holds it paused', function () {
+    [$owner, $_, $server] = createServerModel();
+
+    Http::fake(['*/status/current' => Http::response(['data' => [
+        'status' => 'running', 'qmpstatus' => 'prelaunch', 'lock' => 'backup',
+        'uptime' => 12, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 90,
+    ]])]);
+
+    $this->actingAs($owner)
+        ->getJson("/api/client/servers/{$server->uuid}/state")
+        ->assertOk()
+        ->assertJsonPath('data.powerState', PowerState::STOPPED->value)
+        ->assertJsonMissingPath('data.isHeldPaused');
+});
+
 it('returns the guest disk and network counters with the live state', function () {
     [$owner, $_, $server] = createServerModel();
 

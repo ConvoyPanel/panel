@@ -69,6 +69,44 @@ class ProxmoxMigrationClient extends ProxmoxClient
     }
 
     /**
+     * One guest's status as Proxmox gives it, addressed the same way.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function getGuestStatus(Node $node, int $vmid): array
+    {
+        $response = $this->setNode($node)
+            ->getHttpClientWithParams(['vmid' => $vmid])
+            ->get('/api2/json/nodes/{node}/qemu/{vmid}/status/current')
+            ->json();
+
+        $status = $this->getData($response);
+
+        return is_array($status) ? $status : [];
+    }
+
+    /**
+     * Take away the lock that a killed backup left on a guest.
+     *
+     * Only `root@pam` itself may unlock a guest, and an API token never counts as that. But
+     * `startall` begins by removing the backup locks of every guest on the node, unless a backup
+     * runs. Given one VMID it starts no other guest, and this one only if it's off and set to
+     * start with the node.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    public function clearBackupLocks(Node $node, int $vmid): void
+    {
+        $this->setNode($node)
+            ->getHttpClientWithParams()
+            ->post('/api2/json/nodes/{node}/startall', ['vms' => (string) $vmid]);
+    }
+
+    /**
      * Change one guest's config, addressed the same way.
      *
      * @param  array<string, mixed>  $payload
@@ -122,16 +160,25 @@ class ProxmoxMigrationClient extends ProxmoxClient
      * without it a guest with any disk on node-local storage simply fails, and
      * a shared-storage guest has no local disks for it to affect.
      *
+     * Local disks go to the storage of the same name. `$storageMap` names
+     * another one for those the destination doesn't have, or that go elsewhere
+     * on purpose. Proxmox leaves disks on shared storages where they are.
+     *
+     * @param  array<string, string>  $storageMap  from the source's name to the destination's
+     *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function migrate(string $target, bool $online): ?string
+    public function migrate(string $target, bool $online, array $storageMap = []): ?string
     {
         $response = $this->getHttpClientWithParams()
             ->post('/api2/json/nodes/{node}/qemu/{server}/migrate', [
                 'target' => $target,
                 'online' => $online,
                 'with-local-disks' => true,
+                ...($storageMap === [] ? [] : [
+                    'targetstorage' => collect($storageMap)->map(fn (string $to, string $from) => "{$from}:{$to}")->implode(','),
+                ]),
             ])
             ->json();
 

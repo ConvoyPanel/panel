@@ -2,6 +2,7 @@
 
 namespace App\Services\Servers;
 
+use App\Data\Server\Migration\PortChangeData;
 use App\Data\Server\PortForward\PortForwardData;
 use App\Data\Server\PortForward\PortForwardSettingsData;
 use App\Enums\Audit\AuditEvent;
@@ -10,12 +11,14 @@ use App\Enums\Network\PortForwardUnavailableReason;
 use App\Facades\Audit;
 use App\Jobs\Node\SyncPortForwardsJob;
 use App\Models\Address;
+use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\PortForward;
 use App\Models\Server;
 use App\Models\SystemActor;
 use App\Support\Anchor\AnchorPortForwardProtocol;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use IPLib\Factory;
@@ -49,10 +52,13 @@ class PortForwardService
     /** The address a server's forwards answer on, or null when it has no forwards or none is known. */
     public function publicAddress(Server $server): ?string
     {
-        $interface = $server->networkInterface;
+        return $server->networkInterface === null ? null : $this->publicAddressOf($server->networkInterface, $server->node);
+    }
 
-        return $interface?->forwardsPorts()
-            ? ($interface->public_address ?: $this->publicNodeAddress($server->node))
+    private function publicAddressOf(NetworkInterface $interface, Node $node): ?string
+    {
+        return $interface->forwardsPorts()
+            ? ($interface->public_address ?: $this->publicNodeAddress($node))
             : null;
     }
 
@@ -190,8 +196,10 @@ class PortForwardService
             $this->connection->transaction(function () use ($server) {
                 $this->lockNode($server);
 
-                $server->portForwards()->orderBy('public_port')->get()
-                    ->each(fn (PortForward $forward) => $this->fitToNode($server, $forward));
+                $forwards = $server->portForwards()->orderBy('public_port')->get();
+                $ports = $this->portsOn($server->networkInterface, $forwards);
+
+                $forwards->each(fn (PortForward $forward) => $this->movePort($server, $forward, $ports[$forward->id]));
             });
         }
 
@@ -200,22 +208,145 @@ class PortForwardService
         }
     }
 
-    private function fitToNode(Server $server, PortForward $forward): void
+    /**
+     * What moving the server to this bridge does to its forwards: only those
+     * that answer somewhere else afterwards, or nowhere.
+     *
+     * @return list<PortChangeData>
+     */
+    public function changesOn(Server $server, ?NetworkInterface $interface): array
+    {
+        $forwards = $server->portForwards()->orderBy('public_port')->get();
+
+        // One that isn't in use now has nothing to lose.
+        if ($forwards->isEmpty() || ! $server->networkInterface?->forwardsPorts() || $interface === null) {
+            return [];
+        }
+
+        return $this->changes($server, $forwards, $interface, $interface->forwardsPorts() ? $this->portsOn($interface, $forwards) : []);
+    }
+
+    /**
+     * Relocate the forwards of a server that was moved, and say what became of
+     * them. `$before` is the server as it was, with the network and node it had.
+     *
+     * @return list<PortChangeData>
+     */
+    public function follow(Server $server, Server $before): array
+    {
+        $forwards = $server->portForwards()->orderBy('public_port')->get();
+
+        $this->relocate($server, $before->node);
+
+        if (! $before->networkInterface?->forwardsPorts()) {
+            return [];
+        }
+
+        $interface = $server->networkInterface;
+
+        return $this->changes(
+            $before,
+            $forwards,
+            $interface,
+            $interface?->forwardsPorts() ? $server->portForwards()->pluck('public_port', 'id')->all() : [],
+        );
+    }
+
+    /**
+     * @param  Collection<int, PortForward>  $forwards  as they were
+     * @param  array<int, ?int>  $ports  the port each has on the new network, by its id
+     * @return list<PortChangeData>
+     */
+    private function changes(Server $server, Collection $forwards, ?NetworkInterface $interface, array $ports): array
+    {
+        $from = $this->publicAddress($server);
+        $to = $interface === null ? null : $this->publicAddressOf($interface, $interface->node);
+
+        return $forwards
+            ->map(fn (PortForward $forward) => new PortChangeData(
+                protocol: $forward->protocol,
+                privatePort: $forward->private_port,
+                from: self::endpoint($from, $forward->public_port),
+                to: isset($ports[$forward->id]) ? self::endpoint($to, $ports[$forward->id]) : null,
+            ))
+            ->reject(fn (PortChangeData $change) => $change->from === $change->to)
+            ->values()
+            ->all();
+    }
+
+    /** An address and port as people type them, or the port alone when no address is known. */
+    private static function endpoint(?string $address, int $port): string
+    {
+        return match (true) {
+            $address === null => (string) $port,
+            str_contains($address, ':') => '['.trim($address, '[]')."]:{$port}",
+            default => "{$address}:{$port}",
+        };
+    }
+
+    /**
+     * The public port each forward gets on a bridge: its own when the bridge
+     * hands it out and no server of that node has it, another free one
+     * otherwise, or null when the range has none left.
+     *
+     * @param  Collection<int, PortForward>  $forwards  of one server
+     * @return array<int, ?int> by the forward's id
+     */
+    private function portsOn(NetworkInterface $interface, Collection $forwards): array
+    {
+        /** @var array<string, array<int, true>> $taken the ports in use, by transport */
+        $taken = [];
+        $take = function (PortForward $forward, int $port) use (&$taken): void {
+            foreach ($forward->protocol->transports() as $transport) {
+                $taken[$transport->value][$port] = true;
+            }
+        };
+
+        PortForward::query()
+            ->whereKeyNot($forwards->modelKeys())
+            ->whereHas('server', fn ($query) => $query->where('node_id', $interface->node_id))
+            ->get()
+            ->each(fn (PortForward $forward) => $take($forward, $forward->public_port));
+
+        $isFree = function (PortForward $forward, int $port) use (&$taken, $interface): bool {
+            return $port >= $interface->port_forward_start
+                && $port <= $interface->port_forward_end
+                && collect($forward->protocol->transports())
+                    ->every(fn (PortForwardProtocol $transport) => ! isset($taken[$transport->value][$port]));
+        };
+
+        // Those that keep their port first, so none of them loses it to another.
+        [$keeping, $moving] = $forwards->partition(fn (PortForward $forward) => $isFree($forward, $forward->public_port));
+        $ports = [];
+
+        foreach ($keeping as $forward) {
+            $ports[$forward->id] = $forward->public_port;
+            $take($forward, $forward->public_port);
+        }
+
+        foreach ($moving as $forward) {
+            $port = $interface->port_forward_start;
+
+            while ($port <= $interface->port_forward_end && ! $isFree($forward, $port)) {
+                $port++;
+            }
+
+            $ports[$forward->id] = $port <= $interface->port_forward_end ? $port : null;
+            $take($forward, $port);
+        }
+
+        return $ports;
+    }
+
+    private function movePort(Server $server, PortForward $forward, ?int $port): void
     {
         $previous = $forward->public_port;
 
-        try {
-            $this->assertPortFree($server, $forward->protocol, $previous, ignore: $forward);
-
+        if ($port === $previous) {
             return;
-        } catch (ValidationException) {
         }
 
-        try {
-            $forward->update(['public_port' => $this->firstFreePort($server, $forward->protocol)]);
-        } catch (ValidationException) {
-            $forward->delete();
-        }
+        $port === null ? $forward->delete() : $forward->update(['public_port' => $port]);
 
         Audit::record(
             $forward->exists ? AuditEvent::SERVER_PORT_FORWARD_UPDATED : AuditEvent::SERVER_PORT_FORWARD_DELETED,

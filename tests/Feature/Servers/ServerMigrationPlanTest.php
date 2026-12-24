@@ -13,6 +13,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
+use App\Services\Servers\MigrationNetworkService;
 use App\Services\Servers\ServerMigrationService;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Support\Facades\Http;
@@ -20,10 +21,10 @@ use Illuminate\Support\Facades\Http;
 beforeEach(function () {
     $this->cluster = Cluster::factory()->create();
     $this->source = Node::factory()
-        ->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
+        ->create(['name' => 'pve1', 'display_name' => 'pve1', 'cluster_id' => $this->cluster->id]);
     $this->target = Node::factory()
         ->create([
-            'name' => 'pve2',
+            'name' => 'pve2', 'display_name' => 'pve2',
             'cluster_id' => $this->cluster->id,
             'agent_capabilities' => [AnchorSnippetProtocol::CAPABILITY],
         ]);
@@ -167,7 +168,7 @@ it('blocks a destination that has no bridge with free addresses', function () {
     $plan = $this->service->plan($this->server);
 
     expect($plan->candidates[0]->disposition)->toBe(MigrationDisposition::Blocked)
-        ->and($plan->candidates[0]->blockedReason)->toContain('enough free addresses');
+        ->and($plan->candidates[0]->blockedReason)->toBe('No bridge on pve2 has an address pool for this server. Attach one in IPAM.');
 });
 
 it('passes on what Proxmox itself refuses rather than re-deriving it', function () {
@@ -287,7 +288,7 @@ it('only moves a server on a VLAN onto another bridge that carries it', function
 
     expect($candidate())
         ->disposition->toBe(MigrationDisposition::Blocked)
-        ->blockedReason->toContain('no bridge there that carries VLAN 100');
+        ->blockedReason->toBe('pve2 has no bridge that carries VLAN 100, which this server uses. Make one VLAN-aware in Proxmox and allow that tag.');
 
     $bridge->forceFill(['is_vlan_aware' => true])->save();
 
@@ -295,6 +296,28 @@ it('only moves a server on a VLAN onto another bridge that carries it', function
         ->disposition->toBe(MigrationDisposition::Reallocate)
         ->bridgeName->toBe('vmbr1');
 });
+
+it('says when the destination has no pool for the server, rather than too few addresses', function (?int $serverTag, ?int $poolTag, string $reason, string $networkReason) {
+    fakeMigrationPreflight();
+    $this->sourceBridge->forceFill(['is_vlan_aware' => true])->save();
+    $this->server->update(['vlan_tag' => $serverTag]);
+
+    $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr1', 'is_vlan_aware' => true]);
+    if ($poolTag !== null) {
+        $pool = AddressBlockGroup::factory()->create();
+        Address::factory()->for(AddressBlock::factory()->for($pool, 'addressBlockGroup')
+            ->create(['base_ip' => '198.51.100.0', 'gateway' => '198.51.100.1', 'prefix_length_from' => 24, 'prefix_length_to' => 32]))
+            ->create(['ip' => '198.51.100.20', 'server_id' => null]);
+        $bridge->addressBlockGroups()->attach($pool->id, ['vlan_tag' => $poolTag]);
+    }
+
+    expect($this->service->plan($this->server->fresh())->candidates[0]->blockedReason)->toBe($reason)
+        ->and(app(MigrationNetworkService::class)->options($this->server->fresh(), $this->target)[0]->refusal)->toBe($networkReason);
+})->with([
+    'another VLAN' => [100, 200, 'No bridge on pve2 has an address pool for VLAN 100, which this server uses. Attach one in IPAM.', 'None of its address pools is for VLAN 100.'],
+    'only VLANs' => [null, 200, 'No bridge on pve2 has an address pool for this server. Attach one in IPAM.', 'Its address pools are only for servers on a VLAN.'],
+    'none at all' => [null, null, 'No bridge on pve2 has an address pool for this server. Attach one in IPAM.', 'No address pool is attached to it.'],
+]);
 
 it('refuses new addresses on a node that cannot keep cloud-init from resetting the guest', function () {
     fakeMigrationPreflight();

@@ -22,12 +22,16 @@ class RefuseWhileNodeChangesPaused
         'client' => [
             'account/**',
             'telemetry/**',
+            // Only a notice on the server's page.
+            'DELETE servers/*/address-change',
         ],
         'admin' => [
             'node-changes/**',
 
             // Settling the differences.
             'POST servers/import/guests/*/*',
+            // Takes servers out of the queue to move.
+            'DELETE servers/migrations',
             'PATCH servers/*',
             'POST servers/*/confirm-guest',
             'POST servers/*/settings/unsuspend',

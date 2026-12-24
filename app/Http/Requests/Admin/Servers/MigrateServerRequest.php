@@ -24,6 +24,16 @@ class MigrateServerRequest extends BaseApiRequest
              * server's cluster gets `qm migrate` and any other node Anchor.
              */
             'transport' => ['sometimes', 'nullable', Rule::enum(MigrationTransport::class)],
+            /*
+             * The storage on that node the disks go to. Left out, one with the
+             * name of the server's own storage, or the only one that has room.
+             */
+            'storage_id' => 'sometimes|nullable|integer',
+            /*
+             * The network on that node. Left out, one that the server's
+             * addresses work on, or else one that can give it new ones.
+             */
+            'network_interface_id' => 'sometimes|nullable|integer',
         ];
     }
 }

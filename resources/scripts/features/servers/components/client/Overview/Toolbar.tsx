@@ -10,6 +10,7 @@ import PowerButtons, {
     phonePowerActions,
 } from '@/features/servers/components/client/Overview/PowerButtons.tsx'
 import RenameServerDialog from '@/features/servers/components/client/Overview/RenameServerDialog.tsx'
+import AddressChangeNotice from '@/features/servers/components/notices/AddressChangeNotice.tsx'
 import PowerActionToast from '@/features/servers/components/power/PowerActionToast.tsx'
 import usePowerActions from '@/features/servers/components/power/use-power-actions.ts'
 import {
@@ -219,7 +220,9 @@ const Toolbar = () => {
                         )}
                     </>
                 }
-            />
+            >
+                {server && <AddressChangeNotice server={server} />}
+            </PageToolbar>
             {server && (
                 <PowerActionToast
                     uuid={server.uuid}

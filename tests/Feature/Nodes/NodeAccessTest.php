@@ -72,7 +72,7 @@ beforeEach(function () {
                 ['key' => 'ciuser', 'value' => 'root'],
                 isset($world->nameservers[$vmid]) ? ['key' => 'nameserver', ...$world->nameservers[$vmid]] : null,
             ])]),
-            str_ends_with($url, '/config') && $request->method() === 'GET' => Http::response(['data' => serverConfigFixture()]),
+            str_ends_with($url, '/config') && $request->method() === 'GET' => Http::response(serverConfigFixture()),
             str_ends_with($url, '/config') && $request->method() === 'PUT' => (function () use ($request, $world, $vmid) {
                 if (isset($request['nameserver'])) {
                     $world->nameservers[$vmid] = [

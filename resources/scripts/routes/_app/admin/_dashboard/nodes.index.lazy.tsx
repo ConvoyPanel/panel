@@ -27,7 +27,7 @@ import { ColumnDef } from '@tanstack/react-table'
 import byteSize from 'byte-size'
 import { useState } from 'react'
 
-import { Tag } from '@/components/ui/Badge'
+import { Badge, Tag } from '@/components/ui/Badge'
 import { buttonVariants } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import DataTableColumnHeader from '@/components/ui/DataTable/DataTableColumnHeader.tsx'
@@ -138,6 +138,20 @@ const NodeName = ({ node, className }: { node: Node; className?: string }) => (
     </>
 )
 
+/** A node that is being emptied, or kept free for something. */
+const NotTakingServers = ({
+    node,
+    className,
+}: {
+    node: Node
+    className?: string
+}) =>
+    node.isAcceptingServers ? null : (
+        <Badge variant={'secondary'} className={cn('shrink-0', className)}>
+            <Trans>Not taking servers</Trans>
+        </Badge>
+    )
+
 const NodesIndex = () => {
     const { t } = useLingui()
     const { copy } = useClipboard()
@@ -228,7 +242,13 @@ const NodesIndex = () => {
                 // Cut, so a long name doesn't push the versions' marks out of view.
                 <span className='flex max-w-24 min-w-0 items-center gap-2.5 min-[820px]:max-w-32 min-[900px]:max-w-52 min-[1000px]:max-w-40 min-[1200px]:max-w-64'>
                     <NodeMark size='md' />
-                    <NodeName node={row.original} />
+                    {/* The badge goes under a name it doesn't fit beside. */}
+                    <span className='flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5'>
+                        <span className='flex max-w-full min-w-0 items-center gap-1.5'>
+                            <NodeName node={row.original} />
+                        </span>
+                        <NotTakingServers node={row.original} />
+                    </span>
                 </span>
             ),
         },
@@ -367,12 +387,17 @@ const NodesIndex = () => {
                                 />
                                 <Actions>{renderActions(node)}</Actions>
                             </div>
-                            <div className='flex items-center gap-1'>
+                            <div className='flex flex-wrap items-center gap-1'>
                                 <NodeStatusIndicator node={node} />
                                 <span aria-hidden>·</span>
                                 <span>
                                     <Trans>{memory}% memory</Trans>
                                 </span>
+                                {/* Not beside the name, which it would cut off. */}
+                                <NotTakingServers
+                                    node={node}
+                                    className='ml-1'
+                                />
                             </div>
                             <div className='truncate'>
                                 {[

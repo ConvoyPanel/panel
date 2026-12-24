@@ -106,6 +106,9 @@ enum AuditEvent: string
     case SERVER_NETWORK_SETTINGS_UPDATED = 'server.settings.network-updated';
     case SERVER_MEDIA_MOUNTED = 'server.media.mounted';
     case SERVER_MEDIA_UNMOUNTED = 'server.media.unmounted';
+    // A move gave the server other addresses or forwarded ports. Properties carry both lists, each
+    // entry with what it was (`from`) and what it is now (`to`).
+    case SERVER_ADDRESSES_CHANGED = 'server.addresses.changed';
 
     // Sharing a server. Subject is the Server, so the owner sees these in its activity feed --
     // which is the point: a grant handed out months ago should not be invisible.
@@ -154,6 +157,9 @@ enum AuditEvent: string
     // An operator moved the guest to another member of its cluster. Properties
     // carry the source, the destination and what happened to the addresses.
     case ADMIN_SERVER_MIGRATED = 'admin.server.migrated';
+    // It waits for its turn among servers that move one after another. The one
+    // above is recorded when it starts to move.
+    case ADMIN_SERVER_MIGRATION_QUEUED = 'admin.server.migration-queued';
     case ADMIN_SERVER_MIGRATION_CANCELED = 'admin.server.migration-canceled';
     // An existing guest on a registered node was imported through the wizard.
     // Properties carry the node, the vmid, how many addresses were claimed, and
@@ -408,6 +414,7 @@ enum AuditEvent: string
             self::ADMIN_SERVER_REHOMED,
             self::ADMIN_SERVER_MIGRATED,
             self::ADMIN_SERVER_GUEST_CONFIRMED,
+            self::ADMIN_SERVER_MIGRATION_QUEUED,
             self::ADMIN_SERVER_MIGRATION_CANCELED,
             self::ADMIN_SERVER_IMPORTED => AuditVisibility::ADMIN_ONLY,
             // Names the previous owner, whom the new one has no reason to learn.

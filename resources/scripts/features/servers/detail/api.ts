@@ -18,6 +18,7 @@ import {
     isNotFoundError,
 } from '@/utils/http.ts'
 import { hostname, serverPassword } from '@/utils/validation.ts'
+import AddressChangeController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/AddressChangeController'
 import AddressController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/AddressController'
 import ResourceController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ResourceController'
 import ServerController from '@/wayfinder/actions/App/Http/Controllers/Client/Servers/ServerController'
@@ -27,6 +28,7 @@ import { t } from '@lingui/core/macro'
 import {
     type UseQueryOptions,
     queryOptions,
+    useMutation,
     useQuery,
 } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
@@ -220,6 +222,17 @@ export const getServerDeployment = async (
             ServerController.getDeployment(uuid)
         )
     )
+
+/** Puts away the notice that a move changed the server's addresses. */
+export const useDismissAddressChange = (uuid: string) =>
+    useMutation({
+        mutationFn: () => apiFetch(AddressChangeController.destroy(uuid)),
+        onSuccess: () =>
+            queryClient.setQueryData<Server>(
+                serverQueries.detail(uuid).queryKey,
+                server => server && { ...server, addressChange: null }
+            ),
+    })
 
 export const serverQueries = {
     all: (uuid: string) => ['server', serverKey(uuid)] as const,

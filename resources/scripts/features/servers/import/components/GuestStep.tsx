@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/Card'
 import { SimpleEmptyState } from '@/components/ui/EmptyStates'
 import { SearchInput } from '@/components/ui/Input'
+import { NoticeLine } from '@/components/ui/Notice'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/RadioGroup'
 import Skeleton from '@/components/ui/Skeleton.tsx'
 import { StatusDot, type StatusTone } from '@/components/ui/Status'
@@ -373,16 +374,12 @@ const GuestStep = ({
             </Card>
 
             {picked && blockReason && (
-                <Alert variant={'warning'}>
-                    <AlertTitle>
-                        <Trans>
-                            <bdi>{pickedName}</bdi> can't be imported
-                        </Trans>
-                    </AlertTitle>
-                    <AlertDescription>
-                        <Trans>{blockReason}.</Trans>
-                    </AlertDescription>
-                </Alert>
+                <NoticeLine>
+                    <Trans>
+                        <bdi>{pickedName}</bdi> can't be imported: {blockReason}
+                        .
+                    </Trans>
+                </NoticeLine>
             )}
             {picked && previewError != null && (
                 <Alert variant={'destructive'}>

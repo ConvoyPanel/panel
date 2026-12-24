@@ -2,6 +2,7 @@
 
 namespace App\Actions\Server;
 
+use App\Data\Server\Migration\MigrationDestination;
 use App\Enums\Network\AddressState;
 use App\Enums\Network\AddressStateReason;
 use App\Enums\Server\DeploymentStatus;
@@ -38,8 +39,10 @@ use App\Services\Nodes\NodeQuorumService;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Node\ProxmoxAllocationClient;
 use App\Services\Proxmox\Node\ProxmoxStorageClient;
+use App\Services\Proxmox\Server\ProxmoxServerClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
 use App\Services\Servers\GuestIdentityService;
+use App\Services\Servers\MigrationNetworkService;
 use App\Services\Servers\MigrationSpaceService;
 use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\ServerMigrationService;
@@ -66,7 +69,8 @@ use function now;
  * reaches a guest through cloud-init: stop it, move it offline (PVE migrates a
  * stopped guest to a node without the bridge quite happily, it just will not
  * start it there), rewrite the NIC and `ipconfig0` on the destination, then put
- * it back the way it was found.
+ * it back the way it was found. Going to a bridge of another name takes the
+ * same four, with only the NIC to rewrite.
  *
  * A destination outside the source's cluster takes the Anchor transport
  * instead, and so does a member when the operator picks it, which is a longer
@@ -96,16 +100,28 @@ class MigrateServerAction
         private GuestIdentityService $identity,
         private NodeQuorumService $quorum,
         private MigrationSpaceService $space,
+        private MigrationNetworkService $networks,
     ) {}
 
     /**
      * @param  ?MigrationTransport  $transport  the operator's pick; null takes the default for that node
+     * @param  ?int  $storageId  the same for the storage its disks go to
+     * @param  ?int  $interfaceId  and for its network
      *
      * @throws MigrationRefusedException
      */
-    public function execute(Server $server, Node $target, bool $acknowledged, ?MigrationTransport $transport = null): Deployment
-    {
-        [$candidate, $interface, $wasRunning] = $this->migration->resolve($server, $target, $transport);
+    public function execute(
+        Server $server,
+        Node $target,
+        bool $acknowledged,
+        ?MigrationTransport $transport = null,
+        ?int $storageId = null,
+        ?int $interfaceId = null,
+    ): Deployment {
+        $destination = $this->migration->resolve($server, $target, $transport, $storageId, $interfaceId);
+        $candidate = $destination->candidate;
+        $interface = $destination->interface;
+        $wasRunning = $destination->preconditions->isRunning;
 
         if ($candidate->disposition === MigrationDisposition::Blocked) {
             throw new MigrationRefusedException(
@@ -121,7 +137,7 @@ class MigrateServerAction
 
         if ($interface === null && $server->addresses()->exists()) {
             throw new MigrationRefusedException(
-                __(":target no longer has a network interface that can carry this server's addresses.", ['target' => $target->name]),
+                __(":target no longer has a network interface that can carry this server's addresses.", ['target' => $target->display_name]),
             );
         }
 
@@ -141,8 +157,8 @@ class MigrateServerAction
                 $this->anchorClient->downloadCa($server->node, $target);
             } catch (AnchorRequestException $exception) {
                 throw new MigrationRefusedException(__(":target couldn't copy the server from :source: :reason", [
-                    'target' => $target->name,
-                    'source' => $server->node->name,
+                    'target' => $target->display_name,
+                    'source' => $server->node->display_name,
                     'reason' => $exception->getMessage(),
                 ]));
             }
@@ -178,7 +194,7 @@ class MigrateServerAction
         // Allocated before the transaction: it is a Proxmox round trip, and
         // holding a write transaction open across the network is how a slow
         // node becomes a lock nobody can explain.
-        $placement = $anchor ? $this->destinationPlacement($server, $target) : null;
+        $placement = $anchor ? $this->destinationPlacement($server, $target, $destination->storage) : null;
 
         /**
          * The chain is dispatched *after* the transaction, not inside it.
@@ -194,6 +210,7 @@ class MigrateServerAction
         [$deployment, $dispatch] = $this->connection->transaction(function () use (
             $server,
             $target,
+            $destination,
             $candidate,
             $interface,
             $wasRunning,
@@ -220,8 +237,8 @@ class MigrateServerAction
             if (! $anchor) {
                 return [$deployment, fn () => Bus::chain(Arr::flatten([
                     $this->onStartUnlessOver($deployment),
-                    $this->jobsFor($deployment, $target, $candidate->disposition, $interface, $reserved, $released, $wasRunning),
-                    $this->onComplete($deployment),
+                    $this->jobsFor($deployment, $target, $destination, $reserved, $released),
+                    $this->onMoved($deployment),
                 ]))
                     ->catch($this->onClusterFail($deployment, $reserved))
                     ->dispatch()];
@@ -244,7 +261,7 @@ class MigrateServerAction
             return [$deployment, fn () => Bus::chain(Arr::flatten([
                 $this->onStartUnlessOver($deployment),
                 $this->anchorJobsFor($deployment, $transfer, $candidate->disposition, $interface, $reserved, $released, $storage, $wasRunning),
-                $this->onComplete($deployment),
+                $this->onMoved($deployment),
             ]))
                 ->catch($this->onAnchorFail(
                     $deployment,
@@ -264,7 +281,7 @@ class MigrateServerAction
     }
 
     /**
-     * Where the guest lands on the destination: a free VMID and the storage
+     * Where the guest lands on the destination: a free VMID, and the storage
      * its disks are restored onto.
      *
      * The VMID is the destination's to choose, because the two nodes number
@@ -286,14 +303,8 @@ class MigrateServerAction
      *
      * @throws MigrationRefusedException
      */
-    private function destinationPlacement(Server $server, Node $target): array
+    private function destinationPlacement(Server $server, Node $target, Storage $storage): array
     {
-        $storage = $this->migration->destinationStorage($server, $target);
-
-        if ($storage === null) {
-            throw new MigrationRefusedException(__(":target has no storage named \":storage\" for the guest's disks to be restored onto.", ['target' => $target->name, 'storage' => $server->storage->name]));
-        }
-
         try {
             $keepsVmid = ! $this->migration->sharesCluster($server->node, $target)
                 && Server::isUniqueVmId($target, $server->vmid)
@@ -315,20 +326,20 @@ class MigrateServerAction
             throw new MigrationRefusedException($exception->getMessage());
         } catch (NextVMIDRetrievalException $exception) {
             throw new MigrationRefusedException(__(":target didn't answer when asked for a free VMID: :reason", [
-                'target' => $target->name,
+                'target' => $target->display_name,
                 'reason' => $exception->getPrevious()?->getMessage() ?? $exception->getMessage(),
             ]));
         } catch (RequestException|ConnectionException $exception) {
             throw new MigrationRefusedException(__("Couldn't read what is on \":storage\" on :target: :reason", [
                 'storage' => $storage->name,
-                'target' => $target->name,
+                'target' => $target->display_name,
                 'reason' => $exception->getMessage(),
             ]));
         }
 
         throw new MigrationRefusedException(__(
             '":storage" on :target already has disks for every VMID Convoy tried. Set a VMID range that no other node on that storage uses in the node\'s settings.',
-            ['storage' => $storage->name, 'target' => $target->name],
+            ['storage' => $storage->name, 'target' => $target->display_name],
         ));
     }
 
@@ -345,7 +356,7 @@ class MigrateServerAction
         try {
             $this->vmids->claim($target, $vmid);
         } catch (NoUniqueVmidException) {
-            throw new MigrationRefusedException(__('Another server was just given VMID :vmid on :target. Try again.', ['vmid' => $vmid, 'target' => $target->name]));
+            throw new MigrationRefusedException(__('Another server was just given VMID :vmid on :target. Try again.', ['vmid' => $vmid, 'target' => $target->display_name]));
         }
     }
 
@@ -362,7 +373,7 @@ class MigrateServerAction
     {
         $released = $server->addresses()->pluck('id')->all();
 
-        $reserved = $this->migration->allocateReplacements($server, $interface);
+        $reserved = $this->networks->allocate($server, $interface);
 
         Address::query()
             ->whereIn('id', $reserved->pluck('id'))
@@ -383,28 +394,25 @@ class MigrateServerAction
     private function jobsFor(
         Deployment $deployment,
         Node $target,
-        MigrationDisposition $disposition,
-        ?NetworkInterface $interface,
+        MigrationDestination $destination,
         array $reserved,
         array $released,
-        bool $wasRunning,
     ): array {
-        $preserve = $disposition === MigrationDisposition::Preserve;
-
-        // Online migration is PVE's to decide: it ignores the flag for a
-        // stopped guest. It is only ever asked for when the addresses follow.
-        $online = $preserve && $wasRunning;
+        // A new address or bridge is written to the config on the other side,
+        // so the guest is stopped for either.
+        $online = $destination->candidate->canMigrateOnline;
+        $restarts = $destination->preconditions->isRunning && ! $online;
 
         $rows = [];
 
-        if (! $preserve && $wasRunning) {
+        if ($restarts) {
             $rows[] = ['name' => 'stop-vm', 'status' => DeploymentStatus::PENDING, 'progress_mode' => ProgressMode::INDETERMINATE];
         }
 
         $rows[] = ['name' => 'migrate-vm', 'status' => DeploymentStatus::PENDING, 'progress_mode' => ProgressMode::INDETERMINATE];
         $rows[] = ['name' => 'rebind-network', 'status' => DeploymentStatus::PENDING, 'progress_mode' => ProgressMode::INDETERMINATE];
 
-        if (! $preserve && $wasRunning) {
+        if ($restarts) {
             $rows[] = ['name' => 'start-vm', 'status' => DeploymentStatus::PENDING, 'progress_mode' => ProgressMode::INDETERMINATE];
         }
 
@@ -413,25 +421,42 @@ class MigrateServerAction
         $cursor = 0;
 
         // Shut down rather than killed: the guest's disks are what moves.
-        if (! $preserve && $wasRunning) {
+        if ($restarts) {
             $jobs[] = new StopVmJob($steps[$cursor++], graceful: true);
         }
 
-        $jobs[] = new MigrateVmJob($steps[$cursor++], $target->id, $online);
+        $jobs[] = new MigrateVmJob($steps[$cursor++], $target->id, $online, $destination->storageMap);
         $jobs[] = new CommitServerMigrationJob(
             $steps[$cursor++],
             $target->id,
-            $interface?->id,
-            $disposition,
+            $destination->interface?->id,
+            $destination->candidate->disposition,
             $reserved,
             $released,
+            storageMap: $this->storageIds($deployment->server, $destination),
+            changesBridge: self::changesBridge($deployment->server, $destination->interface),
         );
 
-        if (! $preserve && $wasRunning) {
+        if ($restarts) {
             $jobs[] = new StartMigratedGuestJob($steps[$cursor]);
         }
 
         return $jobs;
+    }
+
+    /**
+     * The storages whose disks go to another one, by id. Inside a cluster a
+     * storage name is one row, so the source's own names lead to them.
+     *
+     * @return array<int, int>
+     */
+    private function storageIds(Server $server, MigrationDestination $destination): array
+    {
+        return $server->node->storages()
+            ->whereIn('storages.name', array_keys($destination->storageMap))
+            ->pluck('storages.id')
+            ->mapWithKeys(fn (int $id) => [$id => $destination->storage->id])
+            ->all();
     }
 
     /**
@@ -551,6 +576,7 @@ class MigrateServerAction
             $released,
             $transfer->destination_vmid,
             $storageId,
+            changesBridge: self::changesBridge($transfer->server, NetworkInterface::find($interfaceId)),
         )];
 
         if ($start !== null) {
@@ -560,6 +586,11 @@ class MigrateServerAction
         return $jobs;
     }
 
+    private static function changesBridge(Server $server, ?NetworkInterface $interface): bool
+    {
+        return $interface !== null && $interface->name !== $server->networkInterface?->name;
+    }
+
     /** The migration may have been undone before its first job got to run. */
     private function onStartUnlessOver(Deployment $deployment): callable
     {
@@ -567,6 +598,16 @@ class MigrateServerAction
             ->whereKey($deployment->id)
             ->where('status', DeploymentStatus::PENDING)
             ->update(['status' => DeploymentStatus::RUNNING, 'started_at' => now()]);
+    }
+
+    /** Reads the power state too: the last one is from before the move, when the server was shut down for it. */
+    private function onMoved(Deployment $deployment): callable
+    {
+        return function () use ($deployment) {
+            $deployment->complete();
+
+            rescue(fn () => app(ProxmoxServerClient::class)->setServer($deployment->server()->firstOrFail())->getState(), report: false);
+        };
     }
 
     /** A move that was canceled leaves nothing to look into, so the server doesn't count as failed. */
@@ -632,7 +673,7 @@ class MigrateServerAction
         int $storageId,
     ): callable {
         $fail = $this->onFailOrCancel($deployment);
-        $complete = $this->onComplete($deployment);
+        $complete = $this->onMoved($deployment);
 
         return function (Throwable $exception) use (
             $fail,

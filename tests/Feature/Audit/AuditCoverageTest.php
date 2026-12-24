@@ -26,6 +26,7 @@ const AUDIT_EXEMPT = [
     // Read-only probes despite being POST: they take a payload but change nothing.
     'NodeConnectionTestController@__invoke' => 'Connection probe; reads only.',
     'VersionController@check' => 'Checks for panel updates; changes nothing.',
+    'AddressChangeController@destroy' => 'Puts away a notice on the server\'s page; the change itself is audited when it happens.',
     'UpdateNoticeController@dismiss' => 'Hides an update notice on the admin\'s own dashboard; changes nothing else.',
     'WebhookDeliveryController@redeliver' => 'Resends a delivery the panel already sent; changes nothing.',
     'AddressController@resolve' => 'Writes a free address the pool already held, at most; giving it to a server is audited.',

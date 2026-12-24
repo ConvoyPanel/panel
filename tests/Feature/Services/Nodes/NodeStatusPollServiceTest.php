@@ -1370,3 +1370,31 @@ it('stops offering a NAT network that Proxmox no longer has', function () {
         ->and($bridge->refresh()->is_missing)->toBeFalse()
         ->and($refusal())->toContain('no longer in Proxmox');
 });
+
+it('does not call a stopped guest running while a backup of it is made', function (?PowerState $before, string $qmpStatus, PowerState $after) {
+    $server = Server::factory()->create(['node_id' => $this->node->id, 'vmid' => 101]);
+    if ($before !== null) {
+        app(GuestStateCache::class)->observe($server, $before);
+    }
+    Http::fake([
+        '*/cluster/resources*' => Http::response(['data' => [[...guestRow(101, 'running', $this->node->name), 'lock' => 'backup']]]),
+        '*/qemu/101/status/current' => Http::response(['data' => [
+            'status' => 'running', 'qmpstatus' => $qmpStatus, 'lock' => 'backup', 'uptime' => 5, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
+        ]]),
+        '*' => Http::response(['data' => []]),
+    ]);
+
+    $this->travel(5)->seconds();
+    $this->service->handle($this->node);
+
+    expect(app(GuestStateCache::class)->stateFor($server))->toBe($after);
+
+    // Only asked about when it isn't clear.
+    expect(collect(Http::recorded())->filter(fn (array $pair) => str_ends_with($pair[0]->url(), '/status/current')))
+        ->toHaveCount($before === PowerState::RUNNING ? 0 : 1);
+})->with([
+    'it was off' => [PowerState::STOPPED, 'prelaunch', PowerState::STOPPED],
+    'nobody knew' => [null, 'prelaunch', PowerState::STOPPED],
+    'somebody started it since' => [PowerState::STOPPED, 'running', PowerState::RUNNING],
+    'it was running' => [PowerState::RUNNING, 'running', PowerState::RUNNING],
+]);

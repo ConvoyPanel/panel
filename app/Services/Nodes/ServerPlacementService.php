@@ -22,6 +22,7 @@ use App\Services\Addresses\AddressReachabilityService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\PortForwardService;
+use App\Services\Servers\ServerAddressChangeService;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
@@ -74,6 +75,7 @@ class ServerPlacementService
         private ConnectionInterface $connection,
         private AddressReachabilityService $reachability,
         private PortForwardService $forwards,
+        private ServerAddressChangeService $changes,
     ) {}
 
     /**
@@ -418,6 +420,7 @@ class ServerPlacementService
     private function rehome(Server $server, Node $target): void
     {
         $previous = $server->node;
+        $before = clone $server;
         $bridge = $server->networkInterface?->name;
         $interface = $bridge === null ? null : $this->interfaceNamed($target, $bridge);
 
@@ -438,7 +441,7 @@ class ServerPlacementService
         $server->setRelation('node', $target);
         $server->setRelation('networkInterface', $interface);
 
-        $this->forwards->relocate($server, $previous);
+        $this->changes->record($server, [], $this->forwards->follow($server, $before));
 
         // Policies apply by node, so the ones it had may not cover it here.
         if (FirewallPolicy::query()->exists()) {

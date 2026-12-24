@@ -71,6 +71,17 @@ class ServerPolicy
     }
 
     /**
+     * Putting away the notice that a move changed the server's addresses.
+     *
+     * Reachable only through `before()`: the owner has the DNS records to update, so nobody it
+     * shared the server with takes that away before they've read it.
+     */
+    public function dismissAddressChange(User $user, Server $server): bool
+    {
+        return false;
+    }
+
+    /**
      * The device list, which two screens open with.
      *
      * Reordering boot devices and picking a disk to rebuild onto both start from the same read,

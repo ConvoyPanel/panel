@@ -112,6 +112,14 @@ const names = (properties: AuditProperties, key: string): string | null => {
         : null
 }
 
+/** What a move gave the server instead of what it had. */
+const newAddresses = ({ addresses, ports }: AuditProperties): string | null =>
+    [addresses, ports]
+        .flatMap(list => (Array.isArray(list) ? list : []))
+        .map(change => pick(change as AuditProperties, 'to'))
+        .filter(Boolean)
+        .join(listSeparator()) || null
+
 const sessionCount = ({ count }: AuditProperties): string | null =>
     typeof count === 'number'
         ? plural(count, { one: '# session', other: '# sessions' })
@@ -347,6 +355,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     },
     'server.media.mounted': { sentence: msg`${actor} mounted an ISO` },
     'server.media.unmounted': { sentence: msg`${actor} unmounted an ISO` },
+    'server.addresses.changed': {
+        sentence: msg`The server’s addresses changed in a move`,
+        detail: newAddresses,
+    },
 
     // Sharing
     'server.subuser.added': {
@@ -473,6 +485,10 @@ export const AUDIT_EVENT_COPY: Record<AuditEvent, AuditEventCopy> = {
     'admin.server.migration-canceled': {
         sentence: msg`${actor} canceled the server's migration`,
         detail: p => pick(p, 'node') ?? null,
+    },
+    'admin.server.migration-queued': {
+        sentence: msg`${actor} queued the server to migrate`,
+        detail: p => pick(p, 'to') ?? null,
     },
     'admin.server.migrated': {
         sentence: msg`${actor} migrated the server`,

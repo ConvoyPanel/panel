@@ -138,7 +138,7 @@ it('leaves no unrendered Blade in any mail view', function (string $view) {
         // one reaching a view means the build regressed.
         ->not->toContain('oklch(')
         ->not->toContain('var(--');
-})->with(['test', 'user-invited', 'password-changed', 'password-reset', 'server-ready']);
+})->with(['test', 'user-invited', 'password-changed', 'password-reset', 'server-ready', 'server-addresses-changed']);
 
 it('renders the reset link with the address it belongs to', function () {
     $user = User::factory()->create(['name' => 'Ada', 'email' => 'ada@example.com']);
@@ -200,7 +200,7 @@ it('sends a plain text part with every sentence of the HTML one', function (stri
     ];
 
     expect($sentences('mail')->diff($htmlOnly)->values()->all())->toBe($sentences('mail-text')->all());
-})->with(['test', 'user-invited', 'password-changed', 'password-reset', 'server-ready']);
+})->with(['test', 'user-invited', 'password-changed', 'password-reset', 'server-ready', 'server-addresses-changed']);
 
 it('sends the link in the plain text part as it is', function () {
     $user = User::factory()->create(['name' => 'Ada & "Bob"', 'email' => 'ada@example.com']);

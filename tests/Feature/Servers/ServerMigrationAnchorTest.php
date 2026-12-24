@@ -23,6 +23,7 @@ use App\Jobs\Server\DestroySourceGuestJob;
 use App\Jobs\Server\ExportGuestJob;
 use App\Jobs\Server\InstallMigratedGuestJob;
 use App\Jobs\Server\RemoveMigrationCopyJob;
+use App\Jobs\Server\RestartSourceGuestJob;
 use App\Jobs\Server\StopVmJob;
 use App\Models\Address;
 use App\Models\AddressBlock;
@@ -40,6 +41,7 @@ use App\Models\User;
 use App\Services\Anchor\AnchorMigrationClient;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Services\Servers\AnchorMigrationRollbackService;
+use App\Services\Servers\CutOffExportService;
 use App\Services\Servers\MediaEjectService;
 use App\Services\Servers\MigrationOnbootService;
 use App\Services\Servers\ServerMigrationService;
@@ -241,6 +243,7 @@ function fakeAnchorMigration(array $overrides = [], array $config = []): void
 
         // The source guest is gone once the destroy has run.
         '*/cluster/resources*' => Http::response(['data' => []], 200),
+        '*/nodes/*/storage' => Http::response(['data' => []]),
         '*' => Http::response(['data' => 'UPID:task'], 200),
     ]);
 }
@@ -877,17 +880,38 @@ it('refuses a destination that cannot check the source certificate', function ()
     expect($this->service->plan($this->server->fresh())->candidates[0]->blockedReason)->toBeNull();
 });
 
-it('refuses when the destination has no storage of that name', function () {
+it('restores the disks onto the one other storage when the destination has none of that name', function () {
     fakeAnchorMigration();
     $this->destinationStorage->forceFill(['name' => 'ceph-fast'])->save();
 
-    $candidate = $this->service->plan($this->server->fresh())->candidates[0];
+    $preview = $this->service->preview($this->server->fresh(), $this->target->fresh());
 
-    expect($candidate->disposition)->toBe(MigrationDisposition::Blocked)
-        ->and($candidate->blockedReason)->toContain('no storage named "local-lvm"');
+    expect($preview->storageId)->toBe($this->destinationStorage->id)
+        ->and($preview->changes->storages[0])->from->toBe('local-lvm')->to->toBe($this->destinationStorage->display_name ?? 'ceph-fast');
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false);
+
+    expect(ServerMigrationTransfer::sole()->destination_storage)->toBe('ceph-fast');
+});
+
+it('asks for a storage when the destination has several and none of that name', function () {
+    fakeAnchorMigration();
+    $this->destinationStorage->forceFill(['name' => 'ceph-fast'])->save();
+    $slow = Storage::factory()->create(['name' => 'ceph-slow', 'cluster_id' => $this->destinationCluster->id]);
+    $this->target->storages()->attach($slow);
+
+    $preview = $this->service->preview($this->server->fresh(), $this->target->fresh());
+
+    expect($preview->candidate->disposition)->toBe(MigrationDisposition::Preserve)
+        ->and($preview->storageId)->toBeNull()
+        ->and($preview->storages)->toHaveCount(2);
 
     expect(fn () => $this->action->execute($this->server->fresh(), $this->target->fresh(), false))
-        ->toThrow(MigrationRefusedException::class);
+        ->toThrow(MigrationRefusedException::class, 'Pick one of its other storages.');
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false, storageId: $slow->id);
+
+    expect(ServerMigrationTransfer::sole()->destination_storage)->toBe('ceph-slow');
 });
 
 it('refuses when the disposition is blocked', function () {
@@ -1007,13 +1031,13 @@ it('keeps polling through a phase it has never seen', function () {
     $job = new ExportGuestJob($step, $transfer->id);
     $client = app(AnchorMigrationClient::class);
 
-    $job->handle($client, app(MigrationOnbootService::class), app(MediaEjectService::class));
+    $job->handle($client, app(MigrationOnbootService::class), app(MediaEjectService::class), app(CutOffExportService::class));
     expect($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($client, app(MigrationOnbootService::class), app(MediaEjectService::class));
+    $job->handle($client, app(MigrationOnbootService::class), app(MediaEjectService::class), app(CutOffExportService::class));
     expect($step->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 
-    $job->handle($client, app(MigrationOnbootService::class), app(MediaEjectService::class));
+    $job->handle($client, app(MigrationOnbootService::class), app(MediaEjectService::class), app(CutOffExportService::class));
 
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
         ->and($polls)->toBe(3)
@@ -1710,13 +1734,142 @@ it('exports again when Anchor restarted and lost the export', function () {
     [$step, $transfer] = exportStep($this);
     $job = new ExportGuestJob($step, $transfer->id);
 
-    $job->handle(app(AnchorMigrationClient::class), app(MigrationOnbootService::class), app(MediaEjectService::class));
+    app()->call([$job, 'handle']);
     expect($step->fresh()->task_upid)->toBeNull();
 
-    $job->handle(app(AnchorMigrationClient::class), app(MigrationOnbootService::class), app(MediaEjectService::class));
+    app()->call([$job, 'handle']);
 
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED)
         ->and($transfer->fresh()->export_attempts)->toBe(2);
+});
+
+describe('an export that was cut off', function () {
+    beforeEach(function () {
+        $this->guest = (object) [
+            'status' => 'running', 'qmpstatus' => 'prelaunch', 'lock' => 'backup',
+            // A backup that runs on the node, and guests there that others have locked.
+            'isBackingUp' => false, 'others' => [],
+        ];
+        $guest = $this->guest;
+
+        fakeAnchorMigration([
+            '*/pve/*/qemu/150/status/current*' => fn () => Http::response(['data' => array_filter([
+                'status' => $guest->status, 'qmpstatus' => $guest->qmpstatus, 'lock' => $guest->lock,
+            ]) + ['uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0]]),
+            // Proxmox lists the killed task until something else starts there.
+            '*/pve/*/nodes/pve1/tasks?*' => fn () => Http::response(['data' => [[
+                'upid' => 'UPID:vzdump', 'node' => 'pve1', 'pid' => 1, 'pstart' => 1, 'starttime' => 1,
+                'type' => 'vzdump', 'id' => '150', 'user' => 'root@pam', 'status' => 'RUNNING',
+            ]]]),
+            '*/tasks/UPID*vzdump/status' => fn () => Http::response(taskStatusFixture(
+                $guest->isBackingUp ? ['status' => 'running', 'exitstatus' => null] : ['exitstatus' => 'unexpected status'],
+            )),
+            'https://anchor-pve1.example.com/api/v1/pve/*/cluster/resources*' => fn () => Http::response(['data' => array_map(
+                fn (int $vmid) => ['id' => "qemu/{$vmid}", 'type' => 'qemu', 'vmid' => $vmid, 'node' => 'pve1', 'status' => 'running', 'lock' => 'backup'],
+                [150, ...$guest->others],
+            )]),
+            '*/nodes/pve1/startall' => function () use ($guest) {
+                $guest->lock = null;
+
+                return Http::response(['data' => 'UPID:startall']);
+            },
+            '*/qemu/150/status/stop' => function () use ($guest) {
+                [$guest->status, $guest->qmpstatus] = ['stopped', 'stopped'];
+
+                return Http::response(['data' => 'UPID:stop']);
+            },
+        ]);
+
+        [$this->step, $this->transfer] = exportStep($this);
+        $this->transfer->forceFill([
+            'export_job_id' => 'job-export', 'export_attempts' => 1, 'export_lost_at' => now(),
+        ])->save();
+
+        $this->sent = fn () => collect(Http::recorded())
+            ->map(fn (array $pair) => $pair[0])
+            ->filter(fn (Request $request) => $request->method() !== 'GET')
+            ->map(fn (Request $request) => Str::afterLast(parse_url($request->url(), PHP_URL_PATH), '/'))
+            ->values()
+            ->all();
+
+        $this->export = fn () => app()->call([new ExportGuestJob($this->step, $this->transfer->id), 'handle']);
+        $this->putBack = fn () => app()->call([
+            new RestartSourceGuestJob($this->transfer->deployment_id, $this->source->id), 'handle',
+        ]);
+    });
+
+    it('waits for Anchor to clear it before exporting again', function () {
+        ($this->export)();
+        expect(($this->sent)())->toBe([]);
+
+        [$this->guest->status, $this->guest->qmpstatus, $this->guest->lock] = ['stopped', 'stopped', null];
+        ($this->export)();
+
+        expect(($this->sent)())->toContain('exports')->not->toContain('startall', 'stop')
+            ->and($this->step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+    });
+
+    it('clears it itself when Anchor does not', function () {
+        $this->travel(61)->seconds();
+        ($this->export)();
+        ($this->export)();
+        expect(($this->sent)())->toBe(['startall', 'stop']);
+
+        ($this->export)();
+
+        expect(($this->sent)())->toContain('exports')
+            ->and($this->step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/startall') && $request['vms'] === '150');
+    });
+
+    it('leaves the lock alone while it may be somebody else\'s', function (Closure $use) {
+        $use($this->guest);
+        $this->travel(61)->seconds();
+        ($this->export)();
+
+        expect(($this->sent)())->toBe([]);
+
+        $this->travel(10)->minutes();
+        ($this->export)();
+    })->with([
+        'a backup runs on the node' => [fn (object $guest) => $guest->isBackingUp = true],
+        'another guest has one' => [fn (object $guest) => $guest->others = [151]],
+    ])->throws(RuntimeException::class, 'Anchor on pve1 was restarted while it exported the guest.');
+
+    it('puts the server back the way it was when the move is undone', function (bool $wasRunning, array $sent) {
+        $this->transfer->forceFill(['was_running' => $wasRunning, 'export_attempts' => 2, 'export_lost_at' => null])->save();
+        Queue::fake();
+        app(AnchorMigrationRollbackService::class)->rollback($this->transfer);
+        Queue::assertPushed(RestartSourceGuestJob::class);
+
+        $before = count(($this->sent)());
+        ($this->putBack)();
+        $this->travel(61)->seconds();
+        ($this->putBack)();
+        ($this->putBack)();
+        ($this->putBack)();
+
+        expect(array_slice(($this->sent)(), $before))->toBe($sent);
+    })->with([
+        'it was running' => [true, ['startall', 'stop', 'start']],
+        'it was off' => [false, ['startall', 'stop']],
+    ]);
+
+    it('clears it for a server that is being rebuilt by now, and nothing else', function () {
+        $this->server->deployments()->create([
+            'type' => DeploymentType::REINSTALL,
+            'status' => DeploymentStatus::RUNNING,
+            'should_start_on_completion' => true,
+            'requested_at' => now(),
+        ]);
+        $this->travel(61)->seconds();
+
+        ($this->putBack)();
+        ($this->putBack)();
+        ($this->putBack)();
+
+        expect(($this->sent)())->toBe(['startall', 'stop']);
+    });
 });
 
 /** @return array{DeploymentStep, ServerMigrationTransfer} an export step that hasn't run yet */

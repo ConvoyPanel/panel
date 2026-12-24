@@ -96,6 +96,7 @@ it('stops a suspended server that a node poll finds running', function (array $g
     $this->server->update(['suspended_at' => $isSuspended ? now() : null]);
     fakeProxmox([
         '*/cluster/status' => Http::response(['data' => [['type' => 'node', 'name' => $this->node->name, 'local' => 1, 'online' => 1]]]),
+        '*/status/current' => Http::response(['data' => ['status' => 'running', 'uptime' => 10, 'cpu' => 0.1, 'maxmem' => 2048, 'mem' => 1024]]),
         '*/cluster/resources' => Http::response(['data' => [
             ['type' => 'node', 'id' => "node/{$this->node->name}", 'node' => $this->node->name, 'status' => 'online'],
             [
