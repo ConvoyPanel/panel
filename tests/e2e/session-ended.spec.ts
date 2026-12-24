@@ -5,6 +5,8 @@ import { users } from './support/users'
 
 /** What a revoked session looks like to the page: every request answers 401. */
 const endSession = async (page: Page) => {
+    // Any answer still on its way would bring the cookies back.
+    await page.waitForLoadState('networkidle')
     await page.context().clearCookies()
 }
 

@@ -66,6 +66,7 @@ const AcceptInvite = () => {
         ...currentUserQueries.detail(),
         enabled: false,
     })
+    const [hasSignedOut, setHasSignedOut] = useState(false)
 
     const form = useForm<z.infer<typeof schema>>({
         resolver: zodResolver(schema),
@@ -166,9 +167,13 @@ const AcceptInvite = () => {
         )
     }
 
-    if (signedInUser) {
+    if (signedInUser && !hasSignedOut) {
         return (
-            <SignedInNotice email={signedInUser.email} invited={invite.email} />
+            <SignedInNotice
+                email={signedInUser.email}
+                invited={invite.email}
+                onSignedOut={() => setHasSignedOut(true)}
+            />
         )
     }
 
@@ -241,9 +246,11 @@ const AcceptInvite = () => {
 const SignedInNotice = ({
     email,
     invited,
+    onSignedOut,
 }: {
     email: string
     invited: string
+    onSignedOut: () => void
 }) => {
     const navigate = useNavigate()
     const queryClient = useQueryClient()
@@ -252,6 +259,7 @@ const SignedInNotice = ({
         onSuccess: () => {
             queryClient.removeQueries({ queryKey: identityQueries.all() })
             queryClient.removeQueries({ queryKey: currentUserQueries.all() })
+            onSignedOut()
         },
         onError: e =>
             toast.add({
