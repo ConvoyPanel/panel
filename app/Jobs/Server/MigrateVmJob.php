@@ -62,6 +62,8 @@ class MigrateVmJob implements ShouldQueue
         public DeploymentStep $step,
         public int $targetNodeId,
         public bool $online,
+        /** @var array<string, string> the storages whose disks go to one of another name */
+        public array $storageMap = [],
     ) {}
 
     /**
@@ -82,7 +84,7 @@ class MigrateVmJob implements ShouldQueue
                 $media->eject($server, $local);
             }
 
-            return $migration->setServer($server)->migrate($target->name, $this->online);
+            return $migration->setServer($server)->migrate($target->name, $this->online, $this->storageMap);
         });
 
         $upid = $this->step->task_upid;

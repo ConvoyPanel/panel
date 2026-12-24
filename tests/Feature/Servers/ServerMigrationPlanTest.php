@@ -20,10 +20,10 @@ use Illuminate\Support\Facades\Http;
 beforeEach(function () {
     $this->cluster = Cluster::factory()->create();
     $this->source = Node::factory()
-        ->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
+        ->create(['name' => 'pve1', 'display_name' => 'pve1', 'cluster_id' => $this->cluster->id]);
     $this->target = Node::factory()
         ->create([
-            'name' => 'pve2',
+            'name' => 'pve2', 'display_name' => 'pve2',
             'cluster_id' => $this->cluster->id,
             'agent_capabilities' => [AnchorSnippetProtocol::CAPABILITY],
         ]);

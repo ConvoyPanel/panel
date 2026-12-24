@@ -2,33 +2,29 @@
 
 namespace App\Services\Servers;
 
+use App\Data\Server\Migration\AddressChangeData;
 use App\Data\Server\Migration\MigrationAddressData;
 use App\Data\Server\Migration\MigrationCandidateData;
+use App\Data\Server\Migration\MigrationChangesData;
+use App\Data\Server\Migration\MigrationDestination;
+use App\Data\Server\Migration\MigrationNetworkData;
 use App\Data\Server\Migration\MigrationPlanData;
 use App\Data\Server\Migration\MigrationPreviewData;
+use App\Data\Server\Migration\MigrationStorageData;
+use App\Data\Server\Migration\StorageChangeData;
 use App\Data\Server\Proxmox\Migration\MigrationPreconditionData;
-use App\Enums\Network\AddressVersion;
 use App\Enums\Server\MigrationDisposition;
 use App\Enums\Server\MigrationTransport;
-use App\Exceptions\Service\Address\InsufficientAddressesException;
 use App\Models\Address;
-use App\Models\AddressBlockGroup;
-use App\Models\NetworkInterface;
+use App\Models\Backup;
 use App\Models\Node;
 use App\Models\Server;
-use App\Models\ServerDisk;
 use App\Models\Storage;
-use App\Services\Addresses\AddressAllocationService;
-use App\Services\Addresses\AddressReachabilityService;
-use App\Services\Images\OsProfiles;
+use App\Services\Backups\BackupArchiveService;
 use App\Services\Nodes\NodeReachability;
-use App\Services\Nodes\StorageCapacityService;
-use App\Services\Provisioners\ProvisioningService;
 use App\Services\Proxmox\Server\ProxmoxMigrationClient;
 use App\Support\Anchor\AnchorMigrationProtocol;
 use App\Support\Anchor\AnchorProtocol;
-use App\Support\NameList;
-use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -41,19 +37,12 @@ use Illuminate\Support\Collection;
  * answer, not something the panel re-derives. Convoy's pool-to-bridge pivot
  * says whether the addresses can follow. Neither is sufficient alone.
  *
- * The address verdict turns on how the destination's bridges differ:
- *
- *  - A bridge of the same name, attached to every pool the server's addresses
- *    live in: the address follows. This is the stretched-VLAN / shared-fabric
- *    case, and the one PVE's own model assumes.
- *  - A bridge of the same name that is *not* attached to those pools: refused.
- *    PVE treats same-named bridges as one network and Convoy does not, and the
- *    likeliest explanation is an incomplete topology model rather than two
- *    genuinely different networks. Attaching the pool is one click; putting a
- *    guest on an unroutable address is an outage.
- *  - No bridge of that name, but some other bridge that can supply what the
- *    server holds: the networks really are different, so the addresses go back
- *    to their pool and the server gets new ones. The guest's IP changes.
+ * The storage and the network on the destination are the operator's pick, or
+ * the ones of the same name ({@see MigrationStorageService},
+ * {@see MigrationNetworkService}). The addresses follow when that network is
+ * attached to every pool they are from. Otherwise they go back to their pool
+ * and the server gets new ones from the network it lands on, which the operator
+ * has to confirm: the guest's IP changes.
  *
  * Two transports. `qm migrate` reaches only members of the source's own
  * cluster, and can move a running guest. The Anchor transport reaches any node
@@ -70,11 +59,11 @@ class ServerMigrationService
 {
     public function __construct(
         private ProxmoxMigrationClient $client,
-        private AddressReachabilityService $reachability,
-        private AddressAllocationService $allocator,
         private MigrationSpaceService $space,
-        private ConnectionInterface $connection,
-        private StorageCapacityService $capacity,
+        private MigrationStorageService $storages,
+        private MigrationNetworkService $networks,
+        private PortForwardService $forwards,
+        private BackupArchiveService $archives,
         private NodeReachability $answering,
         private MediaEjectService $media,
     ) {}
@@ -100,7 +89,7 @@ class ServerMigrationService
         if ($clusterTargets->isEmpty() && $anchorTargets->isEmpty()) {
             return new MigrationPlanData(
                 sourceNodeId: $source->id,
-                sourceNodeName: $source->name,
+                sourceNodeName: $source->display_name,
                 isRunning: false,
                 localResources: [],
                 transportsEjectingMedia: [],
@@ -113,18 +102,18 @@ class ServerMigrationService
 
         $candidates = $clusterTargets
             ->flatMap(fn (Node $target) => array_filter([
-                $this->verdict($server, $target, $preconditions, MigrationTransport::Cluster),
+                $this->verdict($server, $target, $preconditions, MigrationTransport::Cluster)->candidate,
                 $this->anchorRefusal($server, $target) === null
-                    ? $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor)
+                    ? $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor)->candidate
                     : null,
             ]))
             ->concat($anchorTargets->map(
-                fn (Node $target) => $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor),
+                fn (Node $target) => $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor)->candidate,
             ));
 
         return new MigrationPlanData(
             sourceNodeId: $source->id,
-            sourceNodeName: $source->name,
+            sourceNodeName: $source->display_name,
             isRunning: $preconditions->isRunning,
             localResources: $preconditions->localResources,
             transportsEjectingMedia: $this->transportsEjectingMedia($server, $preconditions),
@@ -171,20 +160,22 @@ class ServerMigrationService
      * Anchor copy stops the guest for the whole transfer and gives it a new
      * VMID, which a caller has to ask for rather than find out about.
      */
-    private function candidate(
+    private function destination(
         Server $server,
         Node $target,
-        MigrationPreconditionData $preconditions,
         ?MigrationTransport $transport,
-    ): MigrationCandidateData {
+        ?int $storageId,
+        ?int $interfaceId,
+    ): MigrationDestination {
+        $preconditions = $this->client->setServer($server)->getPreconditions();
         $member = $this->sharesCluster($server->node, $target);
         $transport ??= $member ? MigrationTransport::Cluster : MigrationTransport::Anchor;
 
         if ($transport === MigrationTransport::Cluster && ! $member) {
-            return $this->blocked($server, $target, $transport, __(":target isn't in this server's cluster, so Proxmox can't migrate the guest there.", ['target' => $target->name]));
+            return $this->blocked($server, $target, $preconditions, $transport, __(":target isn't in this server's cluster, so Proxmox can't migrate the guest there.", ['target' => $target->display_name]));
         }
 
-        return $this->verdict($server, $target, $preconditions, $transport);
+        return $this->verdict($server, $target, $preconditions, $transport, $storageId, $interfaceId);
     }
 
     /**
@@ -228,49 +219,41 @@ class ServerMigrationService
 
     /**
      * The verdict for one destination, resolved down to the actual addresses.
+     * The storage and network are the ones asked for, or the ones a move
+     * without either would use.
      */
-    public function preview(Server $server, Node $target, ?MigrationTransport $transport = null): MigrationPreviewData
-    {
-        $candidate = $this->candidate(
-            $server,
-            $target,
-            $this->client->setServer($server)->getPreconditions(),
-            $transport,
-        );
+    public function preview(
+        Server $server,
+        Node $target,
+        ?MigrationTransport $transport = null,
+        ?int $storageId = null,
+        ?int $interfaceId = null,
+    ): MigrationPreviewData {
+        $destination = $this->destination($server, $target, $transport, $storageId, $interfaceId);
+        $candidate = $destination->candidate;
+        $isBlocked = $candidate->disposition === MigrationDisposition::Blocked;
 
-        $space = $candidate->transport === MigrationTransport::Anchor && $candidate->disposition !== MigrationDisposition::Blocked
-            ? $this->space->check($server, $target)
+        $held = $this->held($server);
+
+        $allocated = $candidate->disposition === MigrationDisposition::Reallocate
+            ? $this->networks->allocation($server, $destination->interface)
             : null;
-
-        $held = $server->addresses()->with('addressBlock.addressBlockGroup')->get();
-
-        if ($candidate->disposition !== MigrationDisposition::Reallocate) {
-            return new MigrationPreviewData(
-                candidate: $candidate,
-                preserved: $candidate->disposition === MigrationDisposition::Preserve
-                    ? $this->present($held)
-                    : [],
-                released: [],
-                allocated: [],
-                isShortOnAddresses: false,
-                space: $space,
-            );
-        }
-
-        $interface = $this->reallocationInterface($server, $target, $held);
-        $counts = $this->versionCounts($held);
-
-        $allocated = $interface === null
-            ? null
-            : $this->previewAllocation($interface->id, $counts[0], $counts[1], $server->vlan_tag);
+        $isReplaced = $allocated !== null;
 
         return new MigrationPreviewData(
             candidate: $candidate,
-            preserved: [],
-            released: $this->present($held),
-            allocated: $allocated === null ? [] : $this->present($allocated),
-            isShortOnAddresses: $allocated === null,
-            space: $space,
+            preserved: $candidate->disposition === MigrationDisposition::Preserve ? $this->present($held) : [],
+            released: $isReplaced ? $this->present($held) : [],
+            allocated: $isReplaced ? $this->present($allocated) : [],
+            isShortOnAddresses: $candidate->disposition === MigrationDisposition::Reallocate && ! $isReplaced,
+            space: $candidate->transport === MigrationTransport::Anchor && ! $isBlocked
+                ? $this->space->check($server, $target)
+                : null,
+            storages: $destination->storages->values()->all(),
+            storageId: $destination->storage?->id,
+            networks: $this->networks->options($server, $target)->all(),
+            networkInterfaceId: $destination->interface?->id,
+            changes: $isBlocked ? null : $this->changes($server, $target, $destination, $held, $allocated),
         );
     }
 
@@ -279,39 +262,80 @@ class ServerMigrationService
      * needs to act on it. One preflight call, because the answer has to be the
      * same one the rest of the decision is made from.
      *
-     * @return array{MigrationCandidateData, ?NetworkInterface, bool} verdict, destination bridge, whether the guest is running
+     * Blocked when the storage still has to be picked: a caller that didn't
+     * say has to be told, not given one.
      */
-    public function resolve(Server $server, Node $target, ?MigrationTransport $transport = null): array
-    {
-        $preconditions = $this->client->setServer($server)->getPreconditions();
-        $candidate = $this->candidate($server, $target, $preconditions, $transport);
+    public function resolve(
+        Server $server,
+        Node $target,
+        ?MigrationTransport $transport = null,
+        ?int $storageId = null,
+        ?int $interfaceId = null,
+    ): MigrationDestination {
+        $destination = $this->destination($server, $target, $transport, $storageId, $interfaceId);
 
-        if ($candidate->disposition === MigrationDisposition::Blocked) {
-            return [$candidate, null, $preconditions->isRunning];
-        }
-
-        $held = $server->addresses()->with('addressBlock')->get();
-
-        $interface = $candidate->disposition === MigrationDisposition::Preserve
-            ? $this->sameNamedBridge($server, $target)
-            : $this->reallocationInterface($server, $target, $held);
-
-        return [$candidate, $interface, $preconditions->isRunning];
+        return $destination->storageRefusal === null
+            ? $destination
+            : $this->blocked($server, $target, $destination->preconditions, $destination->candidate->transport, $destination->storageRefusal);
     }
 
     /**
-     * Free addresses on $interface, enough to replace what the server holds.
-     * Runs the real allocator, so what it hands back is what a commit would.
+     * What is different for the server after the move. Addresses are paired in
+     * the order they're configured in: the primary one of each version first.
+     *
+     * @param  Collection<int, Address>  $held
+     * @param  Collection<int, Address>|null  $allocated
+     */
+    private function changes(Server $server, Node $target, MigrationDestination $destination, Collection $held, ?Collection $allocated): MigrationChangesData
+    {
+        $backups = $server->backups()->successful()->with(['storage', 'server'])->get();
+
+        return new MigrationChangesData(
+            storages: collect($destination->storageMap)
+                ->map(fn (string $to, string $from) => new StorageChangeData($from, $destination->storage->display_name ?? $to))
+                ->values()
+                ->all(),
+            addresses: $allocated === null ? [] : AddressChangeData::pair($held, $allocated),
+            ports: $this->forwards->changesOn($server, $destination->interface ?? $server->networkInterface),
+            portForwardCount: $server->portForwards()->count(),
+            backupCount: $backups->count(),
+            strandedBackupCount: $backups
+                ->groupBy('storage_id')
+                ->filter(fn (Collection $onStorage) => ! $this->canRead($target, $onStorage->last()))
+                ->sum(fn (Collection $onStorage) => $onStorage->count()),
+        );
+    }
+
+    /**
+     * Whether the node reads the backup's storage. Nodes that aren't in one
+     * cluster can use the same backup server or share under two names, so
+     * there the node is asked for the archive.
+     */
+    private function canRead(Node $node, Backup $backup): bool
+    {
+        if ($backup->storage->isLocal()) {
+            return false;
+        }
+
+        if ($node->storages()->whereKey($backup->storage_id)->exists()) {
+            return true;
+        }
+
+        return rescue(fn () => $this->archives->locateOn($node, $backup) !== null, false, report: false);
+    }
+
+    /**
+     * The server's addresses, the primary one of each version first.
      *
      * @return Collection<int, Address>
-     *
-     * @throws InsufficientAddressesException
      */
-    public function allocateReplacements(Server $server, NetworkInterface $interface): Collection
+    private function held(Server $server): Collection
     {
-        [$ipv4, $ipv6] = $this->versionCounts($server->addresses()->with('addressBlock')->get());
+        $primaries = [$server->primary_ipv4_address_id, $server->primary_ipv6_address_id];
 
-        return $this->allocator->handle($interface->id, $ipv4, $ipv6, $server->vlan_tag);
+        return $server->addresses()->with('addressBlock.addressBlockGroup')->orderBy('ip')->get()->toBase()
+            ->sortBy(fn (Address $address) => in_array($address->id, $primaries, true) ? 0 : 1)
+            ->values();
     }
 
     private function verdict(
@@ -319,11 +343,12 @@ class ServerMigrationService
         Node $target,
         MigrationPreconditionData $preconditions,
         MigrationTransport $transport,
-    ): MigrationCandidateData {
-        $bridge = $this->sameNamedBridge($server, $target);
+        ?int $storageId = null,
+        ?int $interfaceId = null,
+    ): MigrationDestination {
         $anchor = $transport === MigrationTransport::Anchor;
 
-        $blocked = fn (string $reason) => $this->blocked($server, $target, $transport, $reason);
+        $blocked = fn (string $reason, ?Collection $storages = null) => $this->blocked($server, $target, $preconditions, $transport, $reason, $storages);
 
         // PVE first: there is no point telling an operator their addresses
         // would follow to a node that will not take the guest at all. A passed
@@ -341,7 +366,7 @@ class ServerMigrationService
 
         foreach ([$server->node, $target] as $node) {
             if ($node->has_quorum === false) {
-                return $blocked(__(":node is cut off from most of its cluster, so Proxmox can't start servers there. Try again once the cluster has quorum.", ['node' => $node->name]));
+                return $blocked(__(":node is cut off from most of its cluster, so Proxmox can't start servers there. Try again once the cluster has quorum.", ['node' => $node->display_name]));
             }
         }
 
@@ -355,153 +380,185 @@ class ServerMigrationService
             if ($refusal !== null) {
                 return $blocked($refusal);
             }
-        } else {
-            if ($server->node->cluster?->flagged_at !== null) {
-                return $blocked(__("This cluster's members don't match the ones Convoy recorded, so :node may be in another cluster. Confirm the members on the node's page first.", ['node' => $target->name]));
-            }
+        } elseif ($server->node->cluster?->flagged_at !== null) {
+            return $blocked(__("This cluster's members don't match the ones Convoy recorded, so :node may be in another cluster. Confirm the members on the node's page first.", ['node' => $target->display_name]));
+        }
 
+        $storages = $this->storages->options($server, $target, $transport, $preconditions);
+        $placed = $this->placeDisks($server, $target, $transport, $preconditions, $storages, $storageId);
+
+        if (is_string($placed)) {
+            return $blocked($placed, $storages);
+        }
+
+        [$storage, $storageMap, $unpicked] = $placed;
+
+        if (! $anchor) {
             // `allowed_nodes` and `not_allowed_nodes` are `qm migrate`'s
             // verdict on the source cluster's own members. A node outside it
             // is absent from both lists, and the Anchor transport doesn't go
             // through `qm migrate` even between members, so these questions
-            // are only asked of this transport.
-            $blocker = $preconditions->blockerFor($target->name);
+            // are only asked of this transport. A local storage the node
+            // doesn't have is no obstacle once its disks go to another one.
+            $reported = $preconditions->blockerFor($target->name);
+            $blocker = $reported?->without($unpicked === null
+                ? array_keys($storageMap)
+                : $this->storages->toPlace($server, $target, $transport, $preconditions)->keys()->all());
 
             if ($blocker !== null) {
                 return $blocked($blocker->summary() ?? __('Proxmox will not accept this node as a destination.'));
             }
 
-            if ($preconditions->allowedNodes !== [] && ! in_array($target->name, $preconditions->allowedNodes, true)) {
+            if ($reported === null && $preconditions->allowedNodes !== [] && ! in_array($target->name, $preconditions->allowedNodes, true)) {
                 return $blocked(__('Proxmox will not accept this node as a destination.'));
             }
         }
 
-        $full = $this->storageRefusal($server, $target, $transport);
-
-        if ($full !== null) {
-            return $blocked($full);
+        if ($server->networkInterface === null && $server->addresses()->exists()) {
+            return $blocked(__('This server holds addresses but is not attached to a network interface. Attach it to one before migrating.'));
         }
 
-        $held = $server->addresses()->with('addressBlock')->get();
-        $sourceBridge = $server->networkInterface?->name;
+        // Nothing pins a server without a bridge to one, so there is nothing
+        // to match and nothing to strand. Whatever the guest's NIC references
+        // is outside Convoy's model, so leave it alone.
+        $network = $this->pickNetwork($server, $target, $interfaceId);
 
-        if ($sourceBridge === null) {
-            // Nothing pins the server to a bridge, so there is nothing to
-            // match and nothing to strand. Whatever the guest's NIC references
-            // is outside Convoy's model, so leave it alone.
-            return $held->isEmpty()
-                ? $this->preserve($server, $target, null, $preconditions, $transport)
-                : $blocked(__('This server holds addresses but is not attached to a network interface. Attach it to one before migrating.'));
+        if (is_string($network)) {
+            return $blocked($network, $storages);
         }
 
-        if ($bridge !== null) {
-            // The NIC keeps its tag when the bridge name does, and Proxmox
-            // won't start a tagged guest on a bridge that can't carry it.
-            $tag = $server->networkInterface->effectiveVlanTag($server->vlan_tag) ?? $server->vlan_tag;
+        $keeps = $network->keepsAddresses ?? true;
+        // `qm migrate` keeps the name of the bridge. Another one is written to
+        // the config once the guest is there, and Proxmox doesn't start a guest
+        // on a bridge the node doesn't have.
+        $staysOnBridge = $network === null || $network->name === $server->networkInterface?->name;
 
-            if ($tag !== null && ! $bridge->carriesVlan($tag)) {
-                return $blocked(__(
-                    '":bridge" on :node doesn\'t carry VLAN :tag, which this server uses. Make the bridge VLAN-aware in Proxmox and allow that tag.',
-                    ['bridge' => $sourceBridge, 'node' => $target->name, 'tag' => $tag],
-                ));
-            }
-
-            $stranded = $this->reachability->unreachableGroupsFor($server, $bridge);
-
-            if ($stranded->isEmpty()) {
-                return $this->preserve($server, $target, $bridge, $preconditions, $transport);
-            }
-
-            return $blocked(__(
-                '":bridge" on :target is not attached to :pools. Attach the pool to that bridge, or rename the bridge if it fronts a different network.',
-                [
-                    'bridge' => $sourceBridge,
-                    'target' => $target->name,
-                    'pools' => NameList::join($stranded->map(fn (AddressBlockGroup $group) => '"'.$group->name.'"')),
-                ],
-            ));
-        }
-
-        // No bridge of that name on the destination. PVE would migrate the
-        // config offline and then fail to start the guest, so the NIC has to be
-        // rewritten, which means the addresses cannot follow either.
-        if ($held->isEmpty()) {
-            return $blocked(__(':target has no bridge named ":source_bridge", and Convoy knows of no other bridge there to move this server onto.', ['target' => $target->name, 'source_bridge' => $sourceBridge]));
-        }
-
-        $replacement = $this->reallocationInterface($server, $target, $held);
-
-        if ($replacement === null && $server->vlan_tag !== null) {
-            return $blocked(__(
-                ':node has no bridge named ":bridge", and no bridge there that carries VLAN :tag has enough free addresses to replace this server\'s.',
-                ['node' => $target->name, 'bridge' => $sourceBridge, 'tag' => $server->vlan_tag],
-            ));
-        }
-
-        if ($replacement === null) {
-            return $blocked(__(":target has no bridge named \":source_bridge\", and no bridge there has enough free addresses to replace this server's.", ['target' => $target->name, 'source_bridge' => $sourceBridge]));
-        }
-
-        // New addresses make cloud-init set the guest up again unless Convoy
-        // can leave a snippet for it. See ProvisioningService::keepFirstBootSetup().
-        $refusal = OsProfiles::isWindows($server->imageDefinition->ostype ?? '')
-            ? null
-            : ProvisioningService::snippetRefusal($target);
-
-        if ($refusal !== null) {
-            return $blocked(__(":refusal Without it, new addresses would reset the server's password and SSH host keys.", ['refusal' => $refusal]));
-        }
-
-        return new MigrationCandidateData(
-            nodeId: $target->id,
-            nodeName: $target->name,
-            nodeTags: $target->tags ?? [],
-            disposition: MigrationDisposition::Reallocate,
-            transport: $transport,
-            estimatedTransferBytes: $anchor ? $server->disk : null,
-            blockedReason: null,
-            bridgeName: $replacement->name,
-            // A new address only reaches the guest when cloud-init re-runs, so
-            // the guest is stopped for the move whatever its current state.
-            canMigrateOnline: false,
+        return new MigrationDestination(
+            candidate: new MigrationCandidateData(
+                nodeId: $target->id,
+                nodeName: $target->display_name,
+                nodeTags: $target->tags ?? [],
+                disposition: $keeps ? MigrationDisposition::Preserve : MigrationDisposition::Reallocate,
+                transport: $transport,
+                estimatedTransferBytes: $anchor ? $server->disk : null,
+                blockedReason: null,
+                bridgeName: $network?->name,
+                storageFreeBytes: $storages->firstWhere('id', $storage?->id)?->freeBytes,
+                // The Anchor transport dumps, transfers and restores; there is
+                // no supported way to do that without stopping the guest. A new
+                // address only reaches it when cloud-init runs again.
+                canMigrateOnline: ! $anchor && $preconditions->isRunning && $keeps && $staysOnBridge,
+            ),
+            preconditions: $preconditions,
+            storage: $storage,
+            interface: $network === null ? null : $this->networks->find($target, $network->id),
+            storageMap: $storageMap,
+            storageRefusal: $unpicked,
+            storages: $storages,
         );
     }
 
-    private function blocked(Server $server, Node $target, MigrationTransport $transport, string $reason): MigrationCandidateData
-    {
-        return new MigrationCandidateData(
-            nodeId: $target->id,
-            nodeName: $target->name,
-            nodeTags: $target->tags ?? [],
-            disposition: MigrationDisposition::Blocked,
-            transport: $transport,
-            estimatedTransferBytes: $transport === MigrationTransport::Anchor ? $server->disk : null,
-            blockedReason: $reason,
-            bridgeName: $this->sameNamedBridge($server, $target)?->name,
-            canMigrateOnline: false,
-        );
-    }
-
-    private function preserve(
+    /**
+     * The storage for the disks, where that moves them to one of another name,
+     * and why it still has to be picked. A string is why the node can't take
+     * them at all.
+     *
+     * @param  Collection<int, MigrationStorageData>  $options
+     * @return string|array{?Storage, array<string, string>, ?string}
+     */
+    private function placeDisks(
         Server $server,
         Node $target,
-        ?NetworkInterface $bridge,
+        MigrationTransport $transport,
+        MigrationPreconditionData $preconditions,
+        Collection $options,
+        ?int $storageId,
+    ): string|array {
+        $full = $this->storages->refusalForStaying($server, $target, $transport, $preconditions);
+
+        if ($full !== null) {
+            return $full;
+        }
+
+        if ($this->storages->toPlace($server, $target, $transport, $preconditions)->isEmpty()) {
+            return [null, [], null];
+        }
+
+        if ($options->isEmpty()) {
+            return __(':node has no storage for VM disks.', ['node' => $target->display_name]);
+        }
+
+        if ($options->every(fn (MigrationStorageData $option) => $option->refusal !== null)) {
+            return $options->count() === 1
+                ? (string) $options->first()->refusal
+                : __('No storage with :size free.', ['size' => MigrationSpaceService::format((int) $server->disk)]);
+        }
+
+        $option = $storageId === null
+            ? $this->storages->default($server, $target, $options)
+            : $options->firstWhere('id', $storageId);
+
+        if ($option === null) {
+            return $storageId === null
+                ? [null, [], __(':node has no storage named ":storage" with room for this server\'s disks. Pick one of its other storages.', ['node' => $target->display_name, 'storage' => $server->storage->name])]
+                : __("The disks can't go to that storage on :node. Pick another one.", ['node' => $target->display_name]);
+        }
+
+        if ($option->refusal !== null) {
+            return $option->refusal;
+        }
+
+        $storage = Storage::findOrFail($option->id);
+
+        return [$storage, $this->storages->mapping($server, $target, $transport, $preconditions, $storage), null];
+    }
+
+    /** The network the server goes on, null for a server without one, or why it can't move. */
+    private function pickNetwork(Server $server, Node $target, ?int $interfaceId): MigrationNetworkData|string|null
+    {
+        if ($server->networkInterface === null) {
+            return null;
+        }
+
+        if ($interfaceId === null) {
+            return $this->networks->default($server, $target) ?? $this->networks->refusalForAll($server, $target);
+        }
+
+        $interface = $this->networks->find($target, $interfaceId);
+
+        if ($interface === null) {
+            return __("That network isn't on :node. Pick another one.", ['node' => $target->display_name]);
+        }
+
+        $network = $this->networks->verdict($server, $interface);
+
+        return $network->refusal ?? $network;
+    }
+
+    /** @param  ?Collection<int, MigrationStorageData>  $storages */
+    private function blocked(
+        Server $server,
+        Node $target,
         MigrationPreconditionData $preconditions,
         MigrationTransport $transport,
-    ): MigrationCandidateData {
-        return new MigrationCandidateData(
-            nodeId: $target->id,
-            nodeName: $target->name,
-            nodeTags: $target->tags ?? [],
-            disposition: MigrationDisposition::Preserve,
-            transport: $transport,
-            estimatedTransferBytes: $transport === MigrationTransport::Anchor ? $server->disk : null,
-            blockedReason: null,
-            bridgeName: $bridge?->name,
-            // The Anchor transport dumps, transfers and restores; there is no
-            // supported way to do that without stopping the guest, so it never
-            // matters that the guest happens to be running now.
-            canMigrateOnline: $transport === MigrationTransport::Cluster && $preconditions->isRunning,
+        string $reason,
+        ?Collection $storages = null,
+    ): MigrationDestination {
+        return new MigrationDestination(
+            candidate: new MigrationCandidateData(
+                nodeId: $target->id,
+                nodeName: $target->display_name,
+                nodeTags: $target->tags ?? [],
+                disposition: MigrationDisposition::Blocked,
+                transport: $transport,
+                estimatedTransferBytes: $transport === MigrationTransport::Anchor ? $server->disk : null,
+                blockedReason: $reason,
+                bridgeName: null,
+                storageFreeBytes: null,
+                canMigrateOnline: false,
+            ),
+            preconditions: $preconditions,
+            storages: $storages ?? new Collection,
         );
     }
 
@@ -522,75 +579,22 @@ class ServerMigrationService
 
         foreach ([$source, $target] as $node) {
             if (! $node->hasAnchor()) {
-                return __("Anchor isn't installed on :node. Both nodes need it to copy the guest across.", ['node' => $node->name]);
+                return __("Anchor isn't installed on :node. Both nodes need it to copy the guest across.", ['node' => $node->display_name]);
             }
         }
 
         if (! $this->advertises($source, AnchorMigrationProtocol::EXPORT_CAPABILITY)) {
-            return __('Anchor on :source is too old to export a guest for migration. Upgrade it first.', ['source' => $source->name]);
+            return __('Anchor on :source is too old to export a guest for migration. Upgrade it first.', ['source' => $source->display_name]);
         }
 
         if (! $this->advertises($target, AnchorMigrationProtocol::INSTALL_CAPABILITY)) {
-            return __('Anchor on :target is too old to install a migrated guest. Upgrade it first.', ['target' => $target->name]);
+            return __('Anchor on :target is too old to install a migrated guest. Upgrade it first.', ['target' => $target->display_name]);
         }
 
         if ($source->agentTrustedCa() !== null
             && $this->advertises($source, AnchorProtocol::TLS_CAPABILITY)
             && ! $this->advertises($target, AnchorMigrationProtocol::INSTALL_CA_CAPABILITY)) {
-            return __('Anchor on :target is too old to download from :source. Upgrade it first.', ['target' => $target->name, 'source' => $source->name]);
-        }
-
-        if ($this->destinationStorage($server, $target) === null) {
-            return __(":target has no storage named \":storage\" for the guest's disks to be restored onto.", ['target' => $target->name, 'storage' => $server->storage->name]);
-        }
-
-        return null;
-    }
-
-    /**
-     * The storage on $target the guest's disks are restored onto.
-     *
-     * Matched by name, which is the same rule the bridge check already uses
-     * and for the same reason: `storage.cfg` names are how a Proxmox operator
-     * says "these two are the same thing", and the panel is in no position to
-     * decide that `local-lvm` and `fast-nvme` are interchangeable.
-     */
-    public function destinationStorage(Server $server, Node $target): ?Storage
-    {
-        return $target->storages()
-            ->where('storages.name', $server->storage->name)
-            ->first();
-    }
-
-    /**
-     * Why the target's storage can't take the guest's disks, or null when it
-     * can. The same limits as a new server or disk there.
-     *
-     * An Anchor copy restores every disk onto one storage. `qm migrate` moves
-     * each local disk to the storage of the same name, and leaves the shared
-     * ones where they are.
-     */
-    private function storageRefusal(Server $server, Node $target, MigrationTransport $transport): ?string
-    {
-        $disks = $server->disks()->with('storage')->get();
-
-        if ($transport === MigrationTransport::Anchor) {
-            $storage = $this->destinationStorage($server, $target);
-
-            return $storage === null
-                ? null
-                : $this->capacity->rejects($target, $storage, (int) $disks->sum('size'));
-        }
-
-        foreach ($disks->reject(fn (ServerDisk $disk) => (bool) $disk->storage->is_pve_shared)->groupBy('storage_id') as $onStorage) {
-            $storage = $target->storages()->where('storages.name', $onStorage->first()->storage->name)->first();
-            $refusal = $storage === null
-                ? null
-                : $this->capacity->rejects($target, $storage, (int) $onStorage->sum('size'));
-
-            if ($refusal !== null) {
-                return $refusal;
-            }
+            return __('Anchor on :target is too old to download from :source. Upgrade it first.', ['target' => $target->display_name, 'source' => $source->display_name]);
         }
 
         return null;
@@ -599,87 +603,6 @@ class ServerMigrationService
     private function advertises(Node $node, string $capability): bool
     {
         return in_array($capability, $node->agent_capabilities ?? [], true);
-    }
-
-    private function sameNamedBridge(Server $server, Node $target): ?NetworkInterface
-    {
-        $name = $server->networkInterface?->name;
-
-        return $name === null ? null : NetworkInterface::query()
-            ->where('is_missing', false)
-            ->where('node_id', $target->id)
-            ->where('name', $name)
-            ->first();
-    }
-
-    /**
-     * The first bridge on $target that could supply replacements for everything
-     * the server holds, and that carries the server's VLAN when it has one of
-     * its own. Ordered by id so the answer is stable between the
-     * preview and the commit.
-     *
-     * @param  Collection<int, Address>  $held
-     */
-    private function reallocationInterface(Server $server, Node $target, Collection $held): ?NetworkInterface
-    {
-        [$ipv4, $ipv6] = $this->versionCounts($held);
-
-        return NetworkInterface::query()
-            ->where('is_missing', false)
-            ->where('node_id', $target->id)
-            ->orderBy('id')
-            ->get()
-            ->filter(function (NetworkInterface $interface) use ($server) {
-                $tag = $server->vlan_tag ?? $interface->vlan_tag;
-
-                return $tag === null || $interface->carriesVlan($tag);
-            })
-            ->first(fn (NetworkInterface $interface) => $this->previewAllocation($interface->id, $ipv4, $ipv6, $server->vlan_tag) !== null);
-    }
-
-    /**
-     * What the allocator would hand out, without handing it out.
-     *
-     * Runs the allocator for real inside a transaction and rolls it back, so
-     * the preview is the allocator's own answer rather than a second
-     * implementation of its rules. Minted rows are undone with it. Nothing is
-     * reserved: a concurrent allocation can still take one of these, which is
-     * why the commit path allocates again rather than trusting this.
-     *
-     * @return Collection<int, Address>|null null when the interface is short
-     */
-    private function previewAllocation(int $interfaceId, int $ipv4, int $ipv6, ?int $vlanTag = null): ?Collection
-    {
-        if ($ipv4 === 0 && $ipv6 === 0) {
-            return new Collection;
-        }
-
-        $this->connection->beginTransaction();
-
-        try {
-            $allocated = $this->allocator->handle($interfaceId, $ipv4, $ipv6, $vlanTag)
-                ->each(fn (Address $address) => $address->loadMissing('addressBlock.addressBlockGroup'));
-
-            // Touch every accessor the preview reads while the rows still
-            // exist, so the rollback cannot pull a lazy load out from under it.
-            return $allocated->values();
-        } catch (InsufficientAddressesException) {
-            return null;
-        } finally {
-            $this->connection->rollBack();
-        }
-    }
-
-    /**
-     * @param  Collection<int, Address>  $addresses
-     * @return array{int, int} v4 count, v6 count
-     */
-    private function versionCounts(Collection $addresses): array
-    {
-        return [
-            $addresses->filter(fn (Address $address) => $address->version === AddressVersion::IPv4)->count(),
-            $addresses->filter(fn (Address $address) => $address->version === AddressVersion::IPv6)->count(),
-        ];
     }
 
     /**

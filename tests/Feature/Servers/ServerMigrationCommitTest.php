@@ -35,7 +35,6 @@ use App\Support\Anchor\AnchorProtocol;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\CallQueuedClosure;
-use Illuminate\Queue\QueueServiceProvider;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -43,8 +42,8 @@ use Illuminate\Support\Str;
 
 beforeEach(function () {
     $this->cluster = Cluster::factory()->create();
-    $this->source = Node::factory()->create(['name' => 'pve1', 'cluster_id' => $this->cluster->id]);
-    $this->target = Node::factory()->create(['name' => 'pve2', 'cluster_id' => $this->cluster->id]);
+    $this->source = Node::factory()->create(['name' => 'pve1', 'display_name' => 'pve1', 'cluster_id' => $this->cluster->id]);
+    $this->target = Node::factory()->create(['name' => 'pve2', 'display_name' => 'pve2', 'cluster_id' => $this->cluster->id]);
 
     $this->pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $this->block = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')
@@ -412,14 +411,6 @@ it('serves the plan and the preview over the admin API', function () {
         ->assertOk()
         ->assertJsonPath('data.preserved.data.0.ip', '192.0.2.10');
 });
-
-/** Run queued chains inline, so a failure reaches the chain's catch. */
-function runQueueInline(): void
-{
-    app()->register(QueueServiceProvider::class, true);
-    Queue::clearResolvedInstance('queue');
-    config()->set('queue.default', 'sync');
-}
 
 it('gives the addresses back and starts the guest again when Proxmox refuses the move', function () {
     runQueueInline();

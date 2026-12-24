@@ -120,16 +120,25 @@ class ProxmoxMigrationClient extends ProxmoxClient
      * without it a guest with any disk on node-local storage simply fails, and
      * a shared-storage guest has no local disks for it to affect.
      *
+     * Local disks go to the storage of the same name. `$storageMap` names
+     * another one for those the destination doesn't have, or that go elsewhere
+     * on purpose. Proxmox leaves disks on shared storages where they are.
+     *
+     * @param  array<string, string>  $storageMap  from the source's name to the destination's
+     *
      * @throws RequestException
      * @throws ConnectionException
      */
-    public function migrate(string $target, bool $online): ?string
+    public function migrate(string $target, bool $online, array $storageMap = []): ?string
     {
         $response = $this->getHttpClientWithParams()
             ->post('/api2/json/nodes/{node}/qemu/{server}/migrate', [
                 'target' => $target,
                 'online' => $online,
                 'with-local-disks' => true,
+                ...($storageMap === [] ? [] : [
+                    'targetstorage' => collect($storageMap)->map(fn (string $to, string $from) => "{$from}:{$to}")->implode(','),
+                ]),
             ])
             ->json();
 

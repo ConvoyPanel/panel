@@ -50,7 +50,8 @@ class ServerMigrationController
 
     /**
      * One destination, down to the addresses it keeps, loses and gains.
-     * `?transport=` picks the row of a member that has two.
+     * `?transport=` picks the row of a member that has two. `?storage_id=` and
+     * `?network_interface_id=` say where on it the server goes.
      */
     public function show(Request $request, Server $server, int $destination): MigrationPreviewData
     {
@@ -58,12 +59,16 @@ class ServerMigrationController
 
         $validated = $request->validate([
             'transport' => ['sometimes', 'nullable', Rule::enum(MigrationTransport::class)],
+            'storage_id' => 'sometimes|nullable|integer',
+            'network_interface_id' => 'sometimes|nullable|integer',
         ]);
 
         return $this->migration->preview(
             $server,
             Node::findOrFail($destination),
             MigrationTransport::tryFrom((string) ($validated['transport'] ?? '')),
+            isset($validated['storage_id']) ? (int) $validated['storage_id'] : null,
+            isset($validated['network_interface_id']) ? (int) $validated['network_interface_id'] : null,
         );
     }
 
@@ -81,6 +86,8 @@ class ServerMigrationController
             $target,
             (bool) $request->validated('acknowledge_address_change', false),
             MigrationTransport::tryFrom((string) $request->validated('transport', '')),
+            $request->validated('storage_id'),
+            $request->validated('network_interface_id'),
         );
 
         Audit::record(

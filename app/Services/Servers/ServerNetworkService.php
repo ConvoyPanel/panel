@@ -59,6 +59,17 @@ class ServerNetworkService
     }
 
     /**
+     * Connects the guest to the bridge and VLAN of the server's network,
+     * without touching its addresses.
+     *
+     * @throws RequestException
+     */
+    public function connectToBridge(Server $server): void
+    {
+        $this->syncNetworkDeviceConfig($server);
+    }
+
+    /**
      * The NIC a guest is created with.
      *
      * A clone inherited `net0` from its template. A guest built from an image

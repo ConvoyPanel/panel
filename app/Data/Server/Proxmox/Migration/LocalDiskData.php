@@ -3,6 +3,7 @@
 namespace App\Data\Server\Proxmox\Migration;
 
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Spatie\LaravelData\Data;
 
 /**
@@ -16,6 +17,17 @@ class LocalDiskData extends Data
         public readonly bool $isCdrom,
         public readonly bool $isUnused,
     ) {}
+
+    /** The storage it is on, by its name in Proxmox. */
+    public function storage(): string
+    {
+        return Str::before($this->volumeId, ':');
+    }
+
+    public function isIso(): bool
+    {
+        return str_contains($this->volumeId, ':iso/');
+    }
 
     public static function fromRaw(array $raw): self
     {

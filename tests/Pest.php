@@ -21,6 +21,7 @@ use App\Support\Anchor\PanelKey;
 use App\Support\Outbound\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Queue\QueueServiceProvider;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -246,6 +247,7 @@ function fakeProxmox(array $overrides = []): void
         '*/tasks/*/status' => Http::response(taskStatusFixture(), 200),
         '*/cluster/status' => Http::response(['data' => []], 200),
         '*/content?content=backup*' => backupListing(),
+        '*/nodes/*/storage' => Http::response(['data' => []], 200),
         '*' => Http::response(['data' => 'dummy-upid'], 200),
     ]);
 }
@@ -362,6 +364,14 @@ function migratePreconditions(array $extra = []): array
     ], $extra)];
 }
 
+/** Run queued chains inline, so a failure reaches the chain's catch. */
+function runQueueInline(): void
+{
+    app()->register(QueueServiceProvider::class, true);
+    Queue::clearResolvedInstance('queue');
+    config()->set('queue.default', 'sync');
+}
+
 /**
  * Fake the migration preflight and answer everything else with a task upid.
  *
@@ -389,6 +399,7 @@ function answeringNode(): array
             ['type' => 'cluster', 'name' => 'prod', 'nodes' => 2, 'quorate' => 1],
         ]]),
         '*/pending' => fn () => Http::response(['data' => []]),
+        '*/nodes/*/storage' => fn () => Http::response(['data' => []]),
         // Any other method is a write, which the catch-all answers.
         '*/config' => fn (Request $request) => $request->method() === 'GET'
             ? Http::response(['data' => []])

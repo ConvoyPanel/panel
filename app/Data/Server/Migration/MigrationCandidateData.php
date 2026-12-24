@@ -33,8 +33,10 @@ class MigrationCandidateData extends Data
         public readonly ?int $estimatedTransferBytes,
         /** Why it is blocked, or what the operator has to do about it. Null unless blocked. */
         public readonly ?string $blockedReason,
-        /** The bridge the server would land on. Null when the destination has no bridge of the right name. */
+        /** The bridge the server would land on. Null for a server without one, or when no bridge there can take it. */
         public readonly ?string $bridgeName,
+        /** Free space on the storage it would go to, or null when that isn't known or has to be picked first. */
+        public readonly ?int $storageFreeBytes,
         /**
          * Whether PVE can move the guest without stopping it. False for a
          * stopped guest (nothing to keep running) and for every reallocation,

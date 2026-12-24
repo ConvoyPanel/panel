@@ -240,6 +240,7 @@ function fakeAnchorMigration(array $overrides = [], array $config = []): void
 
         // The source guest is gone once the destroy has run.
         '*/cluster/resources*' => Http::response(['data' => []], 200),
+        '*/nodes/*/storage' => Http::response(['data' => []]),
         '*' => Http::response(['data' => 'UPID:task'], 200),
     ]);
 }
@@ -874,17 +875,38 @@ it('refuses a destination that cannot check the source certificate', function ()
     expect($this->service->plan($this->server->fresh())->candidates[0]->blockedReason)->toBeNull();
 });
 
-it('refuses when the destination has no storage of that name', function () {
+it('restores the disks onto the one other storage when the destination has none of that name', function () {
     fakeAnchorMigration();
     $this->destinationStorage->forceFill(['name' => 'ceph-fast'])->save();
 
-    $candidate = $this->service->plan($this->server->fresh())->candidates[0];
+    $preview = $this->service->preview($this->server->fresh(), $this->target->fresh());
 
-    expect($candidate->disposition)->toBe(MigrationDisposition::Blocked)
-        ->and($candidate->blockedReason)->toContain('no storage named "local-lvm"');
+    expect($preview->storageId)->toBe($this->destinationStorage->id)
+        ->and($preview->changes->storages[0])->from->toBe('local-lvm')->to->toBe($this->destinationStorage->display_name ?? 'ceph-fast');
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false);
+
+    expect(ServerMigrationTransfer::sole()->destination_storage)->toBe('ceph-fast');
+});
+
+it('asks for a storage when the destination has several and none of that name', function () {
+    fakeAnchorMigration();
+    $this->destinationStorage->forceFill(['name' => 'ceph-fast'])->save();
+    $slow = Storage::factory()->create(['name' => 'ceph-slow', 'cluster_id' => $this->destinationCluster->id]);
+    $this->target->storages()->attach($slow);
+
+    $preview = $this->service->preview($this->server->fresh(), $this->target->fresh());
+
+    expect($preview->candidate->disposition)->toBe(MigrationDisposition::Preserve)
+        ->and($preview->storageId)->toBeNull()
+        ->and($preview->storages)->toHaveCount(2);
 
     expect(fn () => $this->action->execute($this->server->fresh(), $this->target->fresh(), false))
-        ->toThrow(MigrationRefusedException::class);
+        ->toThrow(MigrationRefusedException::class, 'Pick one of its other storages.');
+
+    $this->action->execute($this->server->fresh(), $this->target->fresh(), false, storageId: $slow->id);
+
+    expect(ServerMigrationTransfer::sole()->destination_storage)->toBe('ceph-slow');
 });
 
 it('refuses when the disposition is blocked', function () {

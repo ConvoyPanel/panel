@@ -14,6 +14,7 @@ use App\Models\Address;
 use App\Models\DeploymentStep;
 use App\Models\FirewallPolicy;
 use App\Models\Node;
+use App\Models\ServerDisk;
 use App\Models\SystemActor;
 use App\Services\Provisioners\ProvisioningService;
 use App\Services\Servers\PortForwardService;
@@ -87,6 +88,10 @@ class CommitServerMigrationJob implements ShouldQueue
         public ?int $destinationVmid = null,
         /** The destination's storage row, for the same reason. */
         public ?int $destinationStorageId = null,
+        /** @var array<int, int> the storages of disks `qm migrate` put on another one, by id */
+        public array $storageMap = [],
+        /** Whether that network is a bridge of another name, which the guest has to be connected to. */
+        public bool $changesBridge = false,
     ) {}
 
     /**
@@ -140,7 +145,7 @@ class CommitServerMigrationJob implements ShouldQueue
                 'node_id' => $target->id,
                 'network_interface_id' => $this->targetInterfaceId,
                 'vmid' => $this->destinationVmid ?? $server->vmid,
-                'storage_id' => $this->destinationStorageId ?? $server->storage_id,
+                'storage_id' => $this->destinationStorageId ?? $this->storageMap[$server->storage_id] ?? $server->storage_id,
                 // A released address may have been this server's primary; the
                 // FK is nullOnDelete, not nullOnRelease, so clear it here. A
                 // replacement is picked once the new ones are assigned.
@@ -153,11 +158,14 @@ class CommitServerMigrationJob implements ShouldQueue
             // records that the guest actually landed, from a queue worker with
             // nobody logged in -- the same actor the placement reconciler uses.
             // The Anchor transport restores every disk onto one storage.
-            // `qm migrate` keeps each one's storage name, and inside a cluster
-            // that is the same row.
+            // `qm migrate` keeps each one's storage name unless it was told
+            // another, and inside a cluster that is the same row.
             if ($this->destinationStorageId !== null) {
                 $server->disks()->update(['storage_id' => $this->destinationStorageId]);
             }
+
+            $server->disks()->whereIn('storage_id', array_keys($this->storageMap))->get()
+                ->each(fn (ServerDisk $disk) => $disk->update(['storage_id' => $this->storageMap[$disk->storage_id]]));
 
             // Once: a retry of the sync below runs this again.
             if ($previous->is($target)) {
@@ -201,6 +209,9 @@ class CommitServerMigrationJob implements ShouldQueue
                 $deployment,
                 isStarting: $deployment->steps()->where('name', 'start-vm')->exists(),
             );
+        } elseif ($this->changesBridge) {
+            // The same addresses, so nothing for cloud-init to do.
+            $network->connectToBridge($server);
         }
 
         $this->step->markCompleted();

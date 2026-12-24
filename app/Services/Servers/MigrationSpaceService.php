@@ -86,7 +86,7 @@ class MigrationSpaceService
         }
     }
 
-    private static function format(int $bytes): string
+    public static function format(int $bytes): string
     {
         return round($bytes / self::GIB, 1).' GiB';
     }
