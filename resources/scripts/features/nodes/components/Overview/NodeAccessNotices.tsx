@@ -34,7 +34,7 @@ const Notice = ({
                     ) : access.state === 'failed' ? (
                         <Trans>Try again</Trans>
                     ) : (
-                        <Trans>Block</Trans>
+                        <Trans>Block access</Trans>
                     )}
                 </Button>
             }

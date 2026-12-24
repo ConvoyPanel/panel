@@ -174,8 +174,16 @@ const KeyBar = ({
                 {modifier('ctrl', 'Ctrl')}
                 {modifier('alt', 'Alt')}
                 {special('ArrowLeft', <IconArrowLeft />, t`Left`)}
-                {special('ArrowUp', <IconArrowUp />, t`Up`)}
-                {special('ArrowDown', <IconArrowDown />, t`Down`)}
+                {special(
+                    'ArrowUp',
+                    <IconArrowUp />,
+                    t({ message: 'Up', context: 'arrow key' })
+                )}
+                {special(
+                    'ArrowDown',
+                    <IconArrowDown />,
+                    t({ message: 'Down', context: 'arrow key' })
+                )}
                 {special('ArrowRight', <IconArrowRight />, t`Right`)}
                 <Key
                     label={t`Paste text`}
