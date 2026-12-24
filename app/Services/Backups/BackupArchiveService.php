@@ -249,7 +249,9 @@ class BackupArchiveService
     public function wasGone(Backup $backup, string $reason): bool
     {
         // removing backup snapshot "…/vm/101/2026-12-24T05:06:41Z" failed - No such file or directory
-        if (preg_match('/removing backup snapshot .+ No such file or directory/i', $reason) === 1) {
+        // unable to read "…/vm/101/owner" - No such file or directory (the guest's last one is gone, and
+        // the storage's user may delete only their own backups)
+        if (preg_match('/(?:removing backup snapshot .+|unable to read ".+\/owner") .*No such file or directory/i', $reason) === 1) {
             return true;
         }
 

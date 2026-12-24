@@ -27,6 +27,7 @@ const SNAPSHOT = 'vm/100/2026-12-17T03:00:05Z';
 /** The words of a real backup server (4.2) for what it refuses. */
 const PROTECTED_REFUSAL = 'proxmox-backup-client failed: Error: failed to delete snapshot - cannot remove protected snapshot';
 const GONE_REFUSAL = 'proxmox-backup-client failed: Error: failed to delete snapshot - removing backup snapshot "/srv/pbs/ns/one/vm/100/2026-12-17T03:00:05Z" failed - No such file or directory (os error 2)';
+const GROUP_GONE_REFUSAL = 'proxmox-backup-client failed: Error: unable to read "/srv/pbs/ns/one/vm/100/owner" - No such file or directory (os error 2)';
 
 const GUEST_UUID = '11fe2c20-4b5e-48b5-bc59-83a7ce139fbd';
 
@@ -205,7 +206,9 @@ describe('deleting', function () {
         'only the backups of another user' => [['vm/100/2026-12-18T03:00:05Z', 'vm/200/2026-12-17T03:00:05Z']],
     ])->with([
         'gone' => [GONE_REFUSAL, true],
+        'gone with all others of the guest' => [GROUP_GONE_REFUSAL, true],
         'refused' => ['proxmox-backup-client failed: Error: backup owner check failed (qa4@pbs != qa3@pbs)', false],
+        'not allowed to delete' => ['proxmox-backup-client failed: Error: permission check failed - missing Datastore.Modify|Datastore.Prune on /datastore/one/one', false],
     ]);
 
     it('refuses while the storage cannot be read', function () {
