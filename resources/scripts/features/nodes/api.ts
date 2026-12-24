@@ -39,7 +39,8 @@ export type NodeQueryParams = QueryBuilderParams<
     | 'tags'
     | 'updates'
     | 'relay_id'
-    | 'agent_enrollment_key_id'
+    | 'agent_enrollment_key_id',
+    'id' | 'displayName' | 'fqdn' | 'status' | 'memory'
 >
 
 /** Lowercase letters, digits and hyphens, as the panel stores them. */

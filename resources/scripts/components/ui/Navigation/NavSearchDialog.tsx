@@ -188,7 +188,7 @@ const NavSearchDialog = ({ nav, open, onOpenChange }: Props) => {
             page: 1,
             perPage: 5,
             filters: { '*': debouncedSearch },
-            sorts: { display_name: 'asc' as const },
+            sorts: { displayName: 'asc' as const },
         }),
         [debouncedSearch]
     )
