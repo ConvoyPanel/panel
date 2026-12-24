@@ -282,7 +282,7 @@ const MigrateServerModal = ({ server }: Props) => {
                         variant={'outline'}
                         aria-disabled
                         className={
-                            'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
+                            'aria-disabled:bg-tray aria-disabled:text-placeholder aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed aria-disabled:shadow-[inset_0_0_0_1px_var(--hairline)]'
                         }
                         onClick={event => event.preventDefault()}
                     >
