@@ -1,5 +1,27 @@
 import * as TooltipPrimitive from '@radix-ui/react-tooltip'
-import { ComponentPropsWithoutRef, ElementRef, forwardRef } from 'react'
+import {
+    ComponentPropsWithoutRef,
+    ElementRef,
+    MouseEvent,
+    PointerEvent,
+    forwardRef,
+    useRef,
+} from 'react'
+
+import { useTooltipState } from './Tooltip'
+
+interface Props extends ComponentPropsWithoutRef<
+    typeof TooltipPrimitive.Trigger
+> {
+    /**
+     * Whether a tap opens the tooltip. A button or link that does something
+     * keeps its tap (its name has to say what it does); anything else has
+     * nothing better to do with it.
+     */
+    openOnTap?: boolean
+}
+
+const DOES_SOMETHING = 'a[href], button:not([aria-disabled=true])'
 
 /**
  * Radix renders the trigger as a bare `<button>` with no `type`, which HTML
@@ -10,15 +32,44 @@ import { ComponentPropsWithoutRef, ElementRef, forwardRef } from 'react'
  */
 const TooltipTrigger = forwardRef<
     ElementRef<typeof TooltipPrimitive.Trigger>,
-    ComponentPropsWithoutRef<typeof TooltipPrimitive.Trigger>
->(({ type, asChild, ...props }, ref) => (
-    <TooltipPrimitive.Trigger
-        ref={ref}
-        asChild={asChild}
-        type={asChild ? type : (type ?? 'button')}
-        {...props}
-    />
-))
+    Props
+>(({ type, asChild, openOnTap, onPointerDown, onClick, ...props }, ref) => {
+    const state = useTooltipState()
+    const tap = useRef({ isTouch: false, wasOpen: false })
+
+    const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+        tap.current = {
+            isTouch: event.pointerType === 'touch',
+            wasOpen: state?.open ?? false,
+        }
+        onPointerDown?.(event)
+    }
+
+    const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+        onClick?.(event)
+
+        const opens =
+            openOnTap ??
+            !(asChild && event.currentTarget.matches(DOES_SOMETHING))
+
+        if (!opens || !tap.current.isTouch || tap.current.wasOpen) return
+
+        // After Radix, which closes on every click.
+        setTimeout(() => state?.setOpen(true))
+    }
+
+    return (
+        <TooltipPrimitive.Trigger
+            ref={ref}
+            asChild={asChild}
+            type={asChild ? type : (type ?? 'button')}
+            data-tooltip={''}
+            {...props}
+            onPointerDown={handlePointerDown}
+            onClick={handleClick}
+        />
+    )
+})
 TooltipTrigger.displayName = TooltipPrimitive.Trigger.displayName
 
 export default TooltipTrigger
