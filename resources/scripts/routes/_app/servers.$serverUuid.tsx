@@ -1,5 +1,6 @@
 import { useUser } from '@/features/auth/api.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
+import ServerStatusDot from '@/features/servers/components/ServerStatusDot.tsx'
 import GuestMissingNotice from '@/features/servers/components/client/Status/GuestMissingNotice.tsx'
 import InstallingServer from '@/features/servers/components/client/Status/InstallingServer.tsx'
 import NodeUnreachableNotice from '@/features/servers/components/client/Status/NodeUnreachableNotice.tsx'
@@ -130,6 +131,7 @@ const ServerLayout = () => {
                 <ImageMark icon={server.image.icon} name={server.image.name} />
             ) : undefined,
             to: `/servers/${serverUuid}`,
+            status: server && <ServerStatusDot server={server} />,
         },
         groups: [
             {

@@ -113,6 +113,65 @@ test('a form in a sheet has room on a phone on its side', async ({ page }) => {
     expect((await body.boundingBox())!.height).toBeGreaterThan(160)
 })
 
+test('the top bar says which server a page is about', async ({ page }) => {
+    await page.goto('/admin/servers')
+    const { id } = await limitsServer(page)
+    await page.goto(`/admin/servers/${id}/settings`)
+
+    const bar = page.getByRole('banner')
+    const name = bar.getByRole('link', { name: new RegExp(LIMITS_SERVER) })
+    await expect(name).toBeVisible()
+    await page.mouse.wheel(0, 2000)
+    await expect(name).toBeInViewport({ ratio: 1 })
+
+    await name.tap()
+    await expect(page).toHaveURL(new RegExp(`/admin/servers/${id}$`))
+    // The page has the name in large type, so the bar leads back to the list.
+    await expect(name).toHaveCount(0)
+    await bar.getByRole('link', { name: 'Servers' }).tap()
+    await expect(page).toHaveURL(/\/admin\/servers$/)
+})
+
+test('the search fills the screen, and Cancel closes it', async ({ page }) => {
+    await page.goto('/admin/servers')
+    await page.getByRole('button', { name: 'Search', exact: true }).tap()
+
+    const menu = page.getByRole('dialog', { name: 'Command menu' })
+    await expect(menu).toBeVisible()
+    await expect
+        .poll(() => menu.boundingBox())
+        .toEqual({ x: 0, y: 0, ...page.viewportSize()! })
+    await menu.getByRole('combobox').fill(LIMITS_SERVER)
+    await expect(
+        menu.getByRole('option', { name: new RegExp(LIMITS_SERVER) })
+    ).toBeVisible()
+
+    await menu.getByRole('button', { name: 'Cancel' }).tap()
+    await expect(menu).toBeHidden()
+})
+
+test('a server’s page has its owner, its node and Suspend at once', async ({
+    page,
+}) => {
+    await page.goto('/admin/servers')
+    const { id } = await limitsServer(page)
+    await page.goto(`/admin/servers/${id}`)
+
+    const main = page.getByRole('main')
+    for (const name of ['Restart', 'Shut down', 'Suspend']) {
+        await expect(
+            main.getByRole('button', { name, exact: true })
+        ).toBeInViewport({ ratio: 1 })
+    }
+    await expect(
+        main.getByRole('link', { name: 'E2E User' }).first()
+    ).toBeInViewport({ ratio: 1 })
+
+    await main.getByRole('button', { name: 'More actions' }).tap()
+    await expect(page.getByRole('menuitem', { name: 'Migrate' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Suspend' })).toHaveCount(0)
+})
+
 test.describe('in German', () => {
     test.use({ locale: 'de-DE', viewport: { width: 320, height: 640 } })
 

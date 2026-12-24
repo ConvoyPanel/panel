@@ -100,6 +100,16 @@ const NavSearch = ({ nav }: Props) => {
                 </kbd>
             </button>
 
+            {/* No room for the field on a phone. */}
+            <button
+                type='button'
+                aria-label={t`Search`}
+                onClick={openSearch}
+                className='text-muted-foreground hover:text-foreground focus-visible:shadow-focus relative grid size-8 shrink-0 place-items-center rounded-[7px] outline-none after:absolute after:-inset-1.5 md:hidden'
+            >
+                <IconSearch aria-hidden className='size-5' stroke={1.75} />
+            </button>
+
             {activated ? (
                 <Suspense fallback={null}>
                     <NavSearchDialog

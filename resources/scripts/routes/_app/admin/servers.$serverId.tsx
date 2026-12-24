@@ -1,6 +1,7 @@
 import useAdminPermission from '@/features/auth/use-admin-permission.ts'
 import ImageMark from '@/features/images/components/ImageMark.tsx'
 import { preloadServer, useServer } from '@/features/servers/admin/api.ts'
+import ServerStatusDot from '@/features/servers/components/ServerStatusDot.tsx'
 import { isDeploying } from '@/features/servers/components/admin/detail/DeploymentProgressCard.tsx'
 import NodeUnreachableNotice from '@/features/servers/components/client/Status/NodeUnreachableNotice.tsx'
 import useTitle from '@/hooks/use-title.ts'
@@ -69,6 +70,7 @@ const ServerLayout = () => {
                 <ImageMark icon={server.image.icon} name={server.image.name} />
             ) : undefined,
             to: `/admin/servers/${serverId}`,
+            status: server && <ServerStatusDot server={server} isAdmin />,
         },
         groups: [
             {

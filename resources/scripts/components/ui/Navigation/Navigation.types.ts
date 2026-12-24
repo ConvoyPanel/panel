@@ -56,6 +56,8 @@ export interface SidebarContext {
      * below it add their own title after it.
      */
     to?: string
+    /** Its live state as a `StatusDot`, beside its name in a phone's top bar. */
+    status?: ReactNode
 }
 
 /**
