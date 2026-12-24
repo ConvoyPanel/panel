@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Audit\AuditEvent;
+use App\Enums\Server\PowerState;
 use App\Enums\Server\ServerFlagReason;
 use App\Enums\Server\ServerLifecycle;
 use App\Jobs\Server\DeleteVmJob;
@@ -12,6 +13,7 @@ use App\Models\Cluster;
 use App\Models\Node;
 use App\Models\Server;
 use App\Models\User;
+use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ServerSuspensionService;
 use App\Services\Servers\VmSyncService;
 use Illuminate\Http\Client\Request;
@@ -80,6 +82,45 @@ it('refuses to act on another guest and flags the server', function (Closure $ac
             ->postJson("/api/client/v1/servers/{$this->server->uuid}/backups/{$backup->uuid}/restore");
     }],
 ]);
+
+it('says nothing about what the other guest does', function () {
+    replaceGuest([
+        '*/status/current' => Http::response(['data' => ['status' => 'running', 'uptime' => 9000, 'cpu' => 0.7, 'maxmem' => 1024, 'mem' => 512]]),
+    ]);
+    app(GuestStateCache::class)->observe($this->server, PowerState::RUNNING);
+    $this->server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, ['vmid' => $this->server->vmid, 'node' => 'pve']);
+
+    foreach ([
+        [$this->user, "/api/client/v1/servers/{$this->server->uuid}"],
+        [$this->admin, "/api/admin/servers/{$this->server->uuid}"],
+    ] as [$user, $url]) {
+        $this->actingAs($user)->getJson("{$url}/state")
+            ->assertConflict()
+            ->assertJsonPath('code', 'guest_not_recognized')
+            ->assertJsonMissingPath('data');
+    }
+
+    Http::assertNothingSent();
+
+    // The customer is told that something is wrong, and an administrator what.
+    $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}")
+        ->assertOk()
+        ->assertJsonPath('data.is_guest_unrecognized', true)
+        ->assertJsonPath('data.power_state', null)
+        ->assertJsonPath('data.flag_reason', null);
+    $this->getJson('/api/client/v1/servers')
+        ->assertJsonPath('data.0.is_guest_unrecognized', true)
+        ->assertJsonPath('data.0.power_state', null);
+
+    $this->server->clearFlag();
+
+    $this->getJson("/api/client/v1/servers/{$this->server->uuid}")
+        ->assertJsonPath('data.is_guest_unrecognized', false)
+        ->assertJsonPath('data.power_state', 'running');
+    $this->getJson("/api/client/v1/servers/{$this->server->uuid}/state")
+        ->assertOk()
+        ->assertJsonPath('data.power_state', 'running');
+});
 
 it('suspends the server without stopping the other guest, and leaves it off after', function () {
     replaceGuest();

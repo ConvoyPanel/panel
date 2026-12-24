@@ -113,6 +113,9 @@ export const isUnreachableError = (error: unknown): boolean =>
 /** The error code of a request about a server whose node didn't answer. */
 export const NODE_UNREACHABLE = 'node_unreachable'
 
+/** The `code` for a server whose VM may be another one's. */
+export const GUEST_NOT_RECOGNIZED = 'guest_not_recognized'
+
 /**
  * Turns a 404 from a route loader into the router's not-found page. Any other
  * failure is swallowed, and the page shows its own error state.

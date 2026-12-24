@@ -654,7 +654,7 @@ it('expires the guest map with the node status it was observed alongside', funct
     Cache::shouldHaveReceived('put')->once()->withArgs(
         fn (string $key, array $value, $expiry) => $key === "node:{$this->node->id}:vm-states"
             && $value['states'] === [100 => 'running']
-            && $value['observed_at'] === now()->getTimestampMs()
+            && $value['observed_at'] === now()->subSeconds(20)->getTimestampMs()
             && $expiry->equalTo(now()->addMinutes(Node::STATUS_TTL_MINUTES))
     );
 });

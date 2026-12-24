@@ -264,6 +264,8 @@ class ServerController
 
     public function getState(Server $server)
     {
+        $this->identity->assertNotFlagged($server);
+
         $state = $this->serverClient->setServer($server)->getState();
         $state->pendingPowerAction = $this->powerLock->resolve($server, $state);
         $state->lastPowerAction = $this->powerLock->result($server)?->forViewer();

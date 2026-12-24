@@ -81,6 +81,7 @@ class ServerData extends Data
          * now and nothing about whether the server is built or suspended. Read from the
          * poller's cache -- never from PVE, so a list of servers on a dead node costs
          * nothing to draw. Null while the node doesn't answer: what it last said may be over.
+         * Null too for a VM that isn't recognized as the server's.
          */
         public ?PowerState $powerState,
         /**
@@ -91,6 +92,11 @@ class ServerData extends Data
         public bool $isNodeUnreachable,
         /** Whether the node answers but doesn't have the server's VM. Nothing works until it's restored. */
         public bool $isGuestMissing,
+        /**
+         * Whether the VM at the server's VMID may be another one's, so Convoy leaves it alone and says
+         * nothing about it. Nothing works until an administrator has settled whose it is.
+         */
+        public bool $isGuestUnrecognized,
         public ServerLimitsData $limits,
         /** Bytes. */
         public int $bandwidthUsage,
@@ -179,6 +185,7 @@ class ServerData extends Data
     {
         $viewer = self::viewer();
         $isNodeUnreachable = $server->node->currentStatus() === NodeStatus::UNREACHABLE;
+        $isGuestUnrecognized = $server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH;
 
         return new self(
             id: $server->id,
@@ -200,9 +207,10 @@ class ServerData extends Data
             flaggedAt: self::viewerIsStaff() ? $server->flagged_at : null,
             flagReason: self::viewerIsStaff() ? $server->flag_reason : null,
             flagProperties: self::viewerIsStaff() ? $server->flag_properties : null,
-            powerState: $isNodeUnreachable ? null : app(GuestStateCache::class)->stateFor($server),
+            powerState: $isNodeUnreachable || $isGuestUnrecognized ? null : app(GuestStateCache::class)->stateFor($server),
             isNodeUnreachable: $isNodeUnreachable,
             isGuestMissing: $server->flag_reason === ServerFlagReason::GUEST_MISSING,
+            isGuestUnrecognized: $isGuestUnrecognized,
             limits: ServerLimitsData::fromModel($server),
             bandwidthUsage: (int) ($server->bandwidth_usage ?? 0),
             hasBackupStorage: $server->node->hasBackupStorage(),

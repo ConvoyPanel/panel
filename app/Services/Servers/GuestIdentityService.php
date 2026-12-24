@@ -177,6 +177,19 @@ class GuestIdentityService
     }
 
     /**
+     * Before showing what the guest does, such as its use of the CPU. That is read every few
+     * seconds while somebody looks, so it goes by what the last look at the guest found.
+     *
+     * @throws GuestIdentityException when the guest wasn't recognized as the server's
+     */
+    public function assertNotFlagged(Server $server): void
+    {
+        if ($server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH) {
+            throw new GuestIdentityException(VmidOwner::UNKNOWN, $server->vmid);
+        }
+    }
+
+    /**
      * Looks at the guest at the server's recorded VMID and keeps what it finds: records the UUID
      * of a guest that is the server's, and flags or unflags the server.
      *

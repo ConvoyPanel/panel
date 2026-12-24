@@ -58,7 +58,7 @@ final class ErrorCatalog
         'server_installing' => [409, 'An operating system is already being installed.'],
         'server_restoring' => [409, 'A backup is being restored.'],
         'guest_missing' => [409, "The server has no virtual machine, because it isn't installed yet or was deleted in Proxmox."],
-        'guest_not_recognized' => [409, "The virtual machine with the server's VMID isn't this server's."],
+        'guest_not_recognized' => [409, "The virtual machine with the server's VMID may be another one's. An administrator has to settle it."],
         'guest_agent_unavailable' => [409, "The QEMU guest agent isn't running in the server."],
         'power_action_in_progress' => [409, 'The last power command is still running.'],
         'power_action_refused' => [409, "Proxmox didn't run the last power command."],

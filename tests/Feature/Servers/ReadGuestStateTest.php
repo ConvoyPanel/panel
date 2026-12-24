@@ -7,6 +7,7 @@ use App\Enums\Server\PowerState;
 use App\Enums\Server\ProgressMode;
 use App\Enums\Server\SuspensionAction;
 use App\Jobs\Server\ReadGuestStateJob;
+use App\Jobs\Server\SendPowerCommandJob;
 use App\Jobs\Server\StartMigratedGuestJob;
 use App\Services\Nodes\GuestStateCache;
 use App\Services\Servers\ServerSuspensionService;
@@ -24,6 +25,20 @@ beforeEach(function () {
             '*/status/current' => Http::response(['data' => ['status' => $status, 'uptime' => 5, 'cpu' => 0, 'maxmem' => 1, 'mem' => 0]]),
             '*/tasks/*/status' => Http::response(taskStatusFixture($task)),
         ]);
+    };
+    $this->starting = function (DeploymentType $type, bool $starts = true) {
+        $deployment = $this->server->deployments()->create([
+            'type' => $type,
+            'status' => DeploymentStatus::RUNNING,
+            'should_start_on_completion' => $starts,
+            'requested_at' => now(),
+        ]);
+
+        return [$deployment, $deployment->addSteps([[
+            'name' => 'start-vm',
+            'status' => DeploymentStatus::PENDING,
+            'progress_mode' => ProgressMode::INDETERMINATE,
+        ]])[0]];
     };
     $this->listed = fn () => app(GuestStateCache::class)->stateFor($this->server);
     app(GuestStateCache::class)->observe($this->server, PowerState::STOPPED);
@@ -75,6 +90,47 @@ it('waits for the task that starts the guest', function () {
     expect(($this->listed)())->toBe(PowerState::RUNNING);
 });
 
+it('looks again when the start has ended and the guest does not run yet', function () {
+    ($this->answers)('stopped', ['type' => 'qmstart']);
+    $job = (new ReadGuestStateJob($this->server->id, 'UPID:start'))->withFakeQueueInteractions();
+
+    app()->call([$job, 'handle']);
+
+    $job->assertReleased(3);
+
+    // One that was stopped is as it should be.
+    ($this->answers)('stopped', ['type' => 'qmstop']);
+    $job = (new ReadGuestStateJob($this->server->id, 'UPID:stop'))->withFakeQueueInteractions();
+
+    app()->call([$job, 'handle']);
+
+    $job->assertNotReleased();
+});
+
+it('waits for the start at the end of an install or a restore', function (DeploymentType $type) {
+    Queue::fake();
+    fakeProxmox(['*/status/start*' => Http::response(['data' => 'UPID:start'])]);
+    [$deployment, $step] = ($this->starting)($type);
+
+    app()->call([new SendPowerCommandJob($step, PowerCommand::START), 'handle']);
+    $deployment->complete();
+
+    // Read any earlier, the guest is still off.
+    Queue::assertPushedTimes(ReadGuestStateJob::class, 1);
+    Queue::assertPushed(ReadGuestStateJob::class, fn (ReadGuestStateJob $job) => $job->upid === 'UPID:start');
+    expect(($this->listed)())->toBe(PowerState::RUNNING);
+})->with([DeploymentType::INSTALL, DeploymentType::RESTORE]);
+
+it('does not say that a restored guest runs when its start was refused', function () {
+    Queue::fake();
+    [$deployment] = ($this->starting)(DeploymentType::RESTORE);
+
+    $deployment->complete();
+
+    expect(($this->listed)())->toBe(PowerState::STOPPED);
+    Queue::assertPushed(ReadGuestStateJob::class, fn (ReadGuestStateJob $job) => $job->upid === null);
+});
+
 it('leaves it to the next poll when the node does not answer', function () {
     fakeProxmox(['*' => Http::failedConnection()]);
 
@@ -85,17 +141,7 @@ it('leaves it to the next poll when the node does not answer', function () {
 
 it('says that a moved server runs once it does', function () {
     ($this->answers)('running');
-    $deployment = $this->server->deployments()->create([
-        'type' => DeploymentType::MIGRATE,
-        'status' => DeploymentStatus::RUNNING,
-        'should_start_on_completion' => false,
-        'requested_at' => now(),
-    ]);
-    $step = $deployment->addSteps([[
-        'name' => 'start-vm',
-        'status' => DeploymentStatus::PENDING,
-        'progress_mode' => ProgressMode::INDETERMINATE,
-    ]])[0];
+    [$deployment, $step] = ($this->starting)(DeploymentType::MIGRATE, false);
 
     app()->call([new StartMigratedGuestJob($step), 'handle']);
 

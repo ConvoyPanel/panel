@@ -1,3 +1,4 @@
+import { refreshListsOncePowered } from '@/features/servers/admin/api.ts'
 import { isWaitingCommand } from '@/features/servers/power-state.ts'
 import { listServerNames } from '@/features/servers/server-names.ts'
 import {
@@ -361,6 +362,7 @@ const ServerBulkPowerActions = ({ servers, onDone }: Props) => {
                 queryKey: serverStateQueries.all(server.uuid),
             })
         )
+        refreshListsOncePowered()
 
         const failed = targets.filter(
             (_, i) => results[i].status === 'rejected'

@@ -564,6 +564,7 @@ These are the ones most requests can get. The [reference](#reference) lists all 
 | 404 | `api_version_missing` | The address has no `/v1`. The message has the new address. |
 | 409 | `server_locked` | Another task on the node has the server, such as a backup or a shutdown. Try again when it finishes. |
 | 409 | `guest_missing` | The server has no virtual machine, because it isn't installed yet or was deleted in Proxmox. |
+| 409 | `guest_not_recognized` | The virtual machine with the server's VMID may be another one's. An administrator has to settle it. |
 | 409 | `server_suspended` | The server is suspended. |
 | 409 | `power_action_in_progress` | The last power command is still running. See [Power commands](#power-commands). |
 | 409 | `conflict` | Another request changed the same thing at the same time. Try again. |

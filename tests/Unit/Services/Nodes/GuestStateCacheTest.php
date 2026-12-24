@@ -37,7 +37,21 @@ it('prefers the node map when it was polled after the last observation', functio
     // stopped outside Convoy. The poll saw the truth second.
     $this->cache->observe($this->server, PowerState::RUNNING);
 
-    $this->travel(1)->seconds();
+    $this->travel(1)->minutes();
+    $this->cache->put($this->node, [100 => 'stopped']);
+
+    expect($this->cache->stateFor($this->server))->toBe(PowerState::STOPPED);
+});
+
+it('keeps what was just seen when the next poll still has the state before it', function () {
+    // Proxmox answers the poll with what it last wrote down, up to ten seconds ago or more.
+    $this->cache->observe($this->server, PowerState::RUNNING);
+    $this->travel(15)->seconds();
+    $this->cache->put($this->node, [100 => 'stopped']);
+
+    expect($this->cache->stateFor($this->server))->toBe(PowerState::RUNNING);
+
+    $this->travel(1)->minutes();
     $this->cache->put($this->node, [100 => 'stopped']);
 
     expect($this->cache->stateFor($this->server))->toBe(PowerState::STOPPED);
@@ -97,7 +111,7 @@ it('says unknown rather than stopped for a guest the latest poll did not mention
     // The guest was removed outside Convoy, so the next poll simply omits it.
     // Answering `running` off the superseded observation -- or `stopped` off
     // the absence -- would both invite someone to act on a guest that is gone.
-    $this->travel(1)->seconds();
+    $this->travel(1)->minutes();
     $this->cache->put($this->node, [999 => 'running']);
 
     expect($this->cache->stateFor($this->server))->toBeNull();

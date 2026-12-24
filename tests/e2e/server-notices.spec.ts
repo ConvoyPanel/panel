@@ -156,6 +156,76 @@ test.describe('as a customer', () => {
         )
         await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
+
+    test('a server whose VM was replaced is unavailable, and says who to contact', async ({
+        page,
+    }) => {
+        const server = await customerServer(page)
+        const patch = {
+            isNodeUnreachable: false,
+            isGuestUnrecognized: true,
+            powerState: null,
+            pendingChanges: [
+                { change: 'memory', changedAt: '2026-12-24T09:00:00Z' },
+            ],
+        }
+        let isFlagged = false
+        await patchServer(page, () =>
+            isFlagged ? patch : { isNodeUnreachable: false }
+        )
+        await mockState(page, () => ({ powerState: 'running' }))
+        await page.route(/\/api\/client\/v1\/servers\/[\w-]+\/state$/, route =>
+            isFlagged
+                ? route.fulfill({
+                      status: 409,
+                      json: {
+                          message: 'The VM may be another one’s.',
+                          code: 'guest_not_recognized',
+                      },
+                  })
+                : route.fallback()
+        )
+        await page.route(/\/api\/client\/v1\/servers(\?.*)?$/, async route => {
+            const response = await route.fetch()
+            const { data, ...rest } = await readJson(response)
+            await route.fulfill({
+                json: {
+                    ...rest,
+                    data: data.map((item: object) => ({ ...item, ...patch })),
+                },
+            })
+        })
+
+        // The page is open and shows what the VM does when it's found out.
+        const restart = page.getByRole('button', { name: 'Restart' })
+        const line = page.getByText(
+            "This server isn't available. Contact your provider."
+        )
+        await page.goto(`/servers/${server.uuidShort}`)
+        await expect(page.getByText('Running', { exact: true })).toBeVisible()
+        await expect(restart).toBeEnabled()
+
+        isFlagged = true
+        await expect(line).toBeVisible()
+        await expect(page.getByText('Unknown', { exact: true })).toBeVisible()
+        await expect(page.getByText('Running', { exact: true })).toHaveCount(0)
+        await expect(page.getByText(/^Restart to apply/)).toHaveCount(0)
+        await expect(restart).toBeDisabled()
+        for (const name of ['Shut down', 'Open console']) {
+            await expect(page.getByRole('button', { name })).toBeDisabled()
+        }
+
+        await page.goto(`/servers/${server.uuidShort}/networking`)
+        await expect(line).toBeVisible()
+
+        await page.goto('/')
+        const row = page.getByRole('row').filter({ hasText: server.name })
+        await expect(row).toContainText('Unavailable')
+        await expect(row).toContainText(
+            "This server isn't available. Contact your provider."
+        )
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
+    })
 })
 
 test.describe('as an admin', () => {

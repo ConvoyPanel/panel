@@ -15,6 +15,19 @@ export const isUsable = (lifecycle: App.Enums.Server.ServerLifecycle) =>
     lifecycle === 'ready' || lifecycle === 'migration_failed'
 
 /**
+ * Whether a list calls the server unavailable: it's ready by its record, but
+ * its VM may be another one's.
+ */
+export const isUnavailable = (server: {
+    lifecycle: App.Enums.Server.ServerLifecycle
+    suspendedAt: unknown
+    isGuestUnrecognized: boolean
+}) =>
+    server.isGuestUnrecognized &&
+    !server.suspendedAt &&
+    server.lifecycle === 'ready'
+
+/**
  * Whether the server's last deployment is a rebuild that failed in the last
  * day. On a server that still runs what it ran before, an older one is no
  * longer news, and neither is one that somebody canceled.

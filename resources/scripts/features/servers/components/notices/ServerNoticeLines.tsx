@@ -32,20 +32,34 @@ const ServerNoticeLines = ({
     children,
 }: Props) => {
     const isInUse = isUsable(server.lifecycle) && !server.suspendedAt
+    const isUnavailable = server.isGuestUnrecognized && !isAdmin
     const bandwidth = isInUse ? monthlyBandwidth(server).notice : null
+    // A restart is refused while its VM may be another one's.
     const changes =
-        isInUse && server.pendingChanges.length > 0
+        isInUse &&
+        !server.isGuestUnrecognized &&
+        server.pendingChanges.length > 0
             ? describePendingChanges(server)
             : null
 
     return (
         <NoticeList className={className}>
-            {children}
-            {server.isNodeUnreachable && !server.isGuestMissing && (
-                <NodeUnreachableNotice
-                    nodeId={isAdmin ? server.nodeId : undefined}
-                />
+            {/* An administrator reads why, in `ServerFlagNotice`. */}
+            {isUnavailable && (
+                <NoticeLine>
+                    <Trans>
+                        This server isn't available. Contact your provider.
+                    </Trans>
+                </NoticeLine>
             )}
+            {children}
+            {server.isNodeUnreachable &&
+                !server.isGuestMissing &&
+                !isUnavailable && (
+                    <NodeUnreachableNotice
+                        nodeId={isAdmin ? server.nodeId : undefined}
+                    />
+                )}
             {bandwidth && <NoticeLine>{bandwidth}</NoticeLine>}
             {changes && (
                 <NoticeLine action={restart}>

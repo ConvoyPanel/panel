@@ -18,6 +18,7 @@ use App\Models\Server;
 use App\Models\Sorts\SortsByExpression;
 use App\Services\Anchor\AnchorSessionService;
 use App\Services\Proxmox\Server\ProxmoxServerClient;
+use App\Services\Servers\GuestIdentityService;
 use App\Services\Servers\Power\ServerPowerLockService;
 use App\Services\Servers\SendServerPowerCommand;
 use App\Support\Api\QueryBuilder;
@@ -32,6 +33,7 @@ class ServerController
         private ProxmoxServerClient $serverClient,
         private SendServerPowerCommand $powerCommand,
         private ServerPowerLockService $powerLock,
+        private GuestIdentityService $identity,
     ) {}
 
     public function index(Request $request)
@@ -115,6 +117,8 @@ class ServerController
 
     public function getState(Server $server)
     {
+        $this->identity->assertNotFlagged($server);
+
         $state = $this->serverClient->setServer($server)->getState();
         $state->pendingPowerAction = $this->powerLock->resolve($server, $state);
         $state->lastPowerAction = $this->powerLock->result($server)?->forViewer();

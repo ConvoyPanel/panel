@@ -97,6 +97,8 @@ export interface Server {
     isNodeUnreachable: boolean
     /** The node answers, but the server's VM isn't on it. */
     isGuestMissing: boolean
+    /** The VM at the server's VMID may be another one's, so nothing is read from it or sent to it. */
+    isGuestUnrecognized: boolean
     /** The node it goes to when its turn comes. Null for non-admin viewers too. */
     waitsToMoveTo: string | null
     /** The guest's live power state per the last poll, or null for "we cannot say". */
