@@ -184,8 +184,8 @@ class AddressBlock extends Model
     public static function ranges(Collection $blocks): array
     {
         return $blocks
-            ->sortBy(fn (AddressBlock $block) => [$block->version === AddressVersion::IPv6 ? 1 : 0, inet_pton($block->base_ip) ?: $block->base_ip])
-            ->map(fn (AddressBlock $block) => "{$block->base_ip}/{$block->prefix_length_from}")
+            ->sortBy(fn (AddressBlock $block): array => [$block->version === AddressVersion::IPv6 ? 1 : 0, inet_pton($block->base_ip) ?: $block->base_ip])
+            ->map(fn (AddressBlock $block): string => "{$block->base_ip}/{$block->prefix_length_from}")
             ->unique()
             ->values()
             ->all();
@@ -262,8 +262,8 @@ class AddressBlock extends Model
         // Set in the form Postgres prints a macaddr, so a MAC retyped in
         // another case or with other separators doesn't count as a change.
         return Attribute::make(
-            get: fn (?string $value) => MacAddress::normalize($value),
-            set: fn (?string $value) => ($mac = MacAddress::normalize($value)) === null ? null : strtolower($mac),
+            get: fn (?string $value): ?string => MacAddress::normalize($value),
+            set: fn (?string $value): ?string => ($mac = MacAddress::normalize($value)) === null ? null : strtolower($mac),
         );
     }
 }

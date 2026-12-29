@@ -44,7 +44,7 @@ function checkArchives(array $nodes): void
 
             return is_string($answer)
                 ? Http::response(['data' => null, 'message' => $answer], 500)
-                : Http::response(['data' => array_map(fn (array $archive) => [
+                : Http::response(['data' => array_map(fn (array $archive): array => [
                     'volid' => test()->storage->name.':backup/'.$archive['name'],
                     'format' => 'pbs-vm',
                     'size' => 500,
@@ -120,7 +120,7 @@ it('asks one node about a shared storage', function () {
 
     checkArchives([$this->node->name => [['name' => 'vm/100/2026-12-17T03:00:05Z']], 'other' => 'not asked']);
 
-    expect(Http::recorded(fn (Request $request) => str_contains($request->url(), 'content=backup')))->toHaveCount(1);
+    expect(Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'content=backup')))->toHaveCount(1);
 });
 
 it('names a backup from before archive names were read', function () {
@@ -153,7 +153,7 @@ it('protects the archive of a backup locked before Proxmox was told', function (
 
     checkArchives([$this->node->name => [['name' => 'vm/100/2026-12-17T03:00:05Z']]]);
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'PUT' && $request['protected'] === 1);
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && $request['protected'] === 1);
 });
 
 it('checks every storage with backups, each in its own job', function () {

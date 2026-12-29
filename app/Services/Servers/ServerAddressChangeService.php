@@ -70,12 +70,12 @@ class ServerAddressChangeService
         $addresses = $this->chain(
             $shown->addresses,
             $change->addresses,
-            fn (AddressChangeData $from, AddressChangeData $to) => new AddressChangeData($to->version, $from->from, $to->to),
+            fn (AddressChangeData $from, AddressChangeData $to): AddressChangeData => new AddressChangeData($to->version, $from->from, $to->to),
         );
         $ports = $this->chain(
             $shown->ports,
             $change->ports,
-            fn (PortChangeData $from, PortChangeData $to) => new PortChangeData($to->protocol, $to->privatePort, $from->from, $to->to),
+            fn (PortChangeData $from, PortChangeData $to): PortChangeData => new PortChangeData($to->protocol, $to->privatePort, $from->from, $to->to),
         );
 
         return $addresses === [] && $ports === []
@@ -102,7 +102,7 @@ class ServerAddressChangeService
         });
 
         return $earlier->concat($joined)
-            ->reject(fn (AddressChangeData|PortChangeData $change) => $change->from === $change->to)
+            ->reject(fn (AddressChangeData|PortChangeData $change): bool => $change->from === $change->to)
             ->values()
             ->all();
     }

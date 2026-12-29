@@ -122,7 +122,7 @@ it('checks the repository named in configuration', function () {
 
     $this->artisan('updates:check')->assertSuccessful();
 
-    Http::assertSent(fn ($request) => $request->url() === 'https://api.github.com/repos/ExampleFork/panel/releases?per_page=100');
+    Http::assertSent(fn ($request): bool => $request->url() === 'https://api.github.com/repos/ExampleFork/panel/releases?per_page=100');
 });
 
 it('offers a prerelease panel the newest release of any kind', function () {

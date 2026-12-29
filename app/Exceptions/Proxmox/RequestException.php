@@ -102,7 +102,7 @@ class RequestException extends \Exception
         $errors = $this->parameterErrors();
 
         if ($errors !== []) {
-            return implode(' ', array_map(fn (string $error, string $parameter) => "{$parameter}: {$error}", $errors, array_keys($errors)));
+            return implode(' ', array_map(fn (string $error, string $parameter): string => "{$parameter}: {$error}", $errors, array_keys($errors)));
         }
 
         $message = $this->response->json('message');
@@ -120,7 +120,7 @@ class RequestException extends \Exception
     {
         $errors = $this->response->status() === 400 ? $this->response->json('errors') : null;
 
-        return is_array($errors) ? array_map(fn ($error) => trim((string) $error), array_filter($errors, is_string(...))) : [];
+        return is_array($errors) ? array_map(fn ($error): string => trim((string) $error), array_filter($errors, is_string(...))) : [];
     }
 
     /**

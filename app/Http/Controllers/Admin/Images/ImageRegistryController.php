@@ -39,7 +39,7 @@ class ImageRegistryController
         $results = $this->registry->importMany($request->validated('templates'));
 
         $results
-            ->filter(fn (RegistryImportResultData $result) => $result->created)
+            ->filter(fn (RegistryImportResultData $result): bool => $result->created)
             ->each(fn (RegistryImportResultData $result) => Audit::record(
                 AuditEvent::ADMIN_IMAGE_IMPORTED,
                 subject: ImageDefinition::firstWhere('uuid', $result->imageDefinitionUuid),

@@ -128,7 +128,7 @@ class MigrationQueueService
             ->orderBy('id')
             ->get()
             ->groupBy('batch')
-            ->each(fn (Collection $queue) => $queue->first(fn (QueuedMigration $queued) => $this->start($queued)));
+            ->each(fn (Collection $queue) => $queue->first(fn (QueuedMigration $queued): bool => $this->start($queued)));
     }
 
     /** Whether the server is moving now. */

@@ -33,7 +33,7 @@ function pollFinds(int $uptime, array $states, ?string $haState = null): void
     app(MissedStartService::class)->handle(
         $node,
         NodeResourceData::fromRaw(['node' => RESTARTING_NODE, 'status' => 'online', 'uptime' => $uptime]),
-        collect($states)->map(fn (string $status, int $vmid) => ServerResourceData::fromRaw([
+        collect($states)->map(fn (string $status, int $vmid): ServerResourceData => ServerResourceData::fromRaw([
             'id' => "qemu/{$vmid}",
             'status' => $status,
             'vmid' => $vmid,
@@ -92,7 +92,7 @@ beforeEach(function () {
                 throw new ConnectionException('timed out');
             }
 
-            return Http::response(['data' => array_values(array_filter($tasks, fn (array $task) => $task['starttime'] >= (int) $query['since']))]);
+            return Http::response(['data' => array_values(array_filter($tasks, fn (array $task): bool => $task['starttime'] >= (int) $query['since']))]);
         },
         '*/config' => fn () => Http::response(['data' => ['smbios1' => 'uuid='.$this->db->smbios_uuid, 'onboot' => $this->onboot]]),
     ]);
@@ -132,12 +132,12 @@ it('lists a server that ran before the restart and is off now, with the reason',
         ->and($log->properties->all())->toBe(['cause' => 'storage_offline']);
 
     // Nothing was started.
-    Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn (Request $request): bool => $request->method() !== 'GET');
 });
 
 it('says why Proxmox did not start it', function (array $tasks, int $onboot, MissedStartCause $cause, ?string $storage) {
     $this->onboot = $onboot;
-    $this->tasks['qmstart'] = array_map(fn (string $outcome) => nodeTask('qmstart', now()->addMinutes(11), $outcome, '102'), $tasks);
+    $this->tasks['qmstart'] = array_map(fn (string $outcome): array => nodeTask('qmstart', now()->addMinutes(11), $outcome, '102'), $tasks);
     restartNode();
 
     expect(missedStarts()['db'])->cause->toBe($cause)->storage->toBe($storage);

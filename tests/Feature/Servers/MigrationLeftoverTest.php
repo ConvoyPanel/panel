@@ -120,7 +120,7 @@ beforeEach(function () {
         }
 
         if (str_ends_with($url, '/cluster/resources')) {
-            return Http::response(['data' => collect($this->vms[$node])->map(fn (array $vm, int $vmid) => [
+            return Http::response(['data' => collect($this->vms[$node])->map(fn (array $vm, int $vmid): array => [
                 'type' => 'qemu', 'id' => "qemu/{$vmid}", 'name' => "vm-{$vmid}", 'status' => $vm['status'], 'vmid' => $vmid, 'node' => $node,
             ])->values()->all()]);
         }
@@ -398,12 +398,12 @@ it('lets an import and a deletion of the same VM wait for each other', function 
     expect($remove())->toBeFalse()
         ->and($remove())->toBeFalse()
         ->and($this->calls)->toBe(['pve2 delete 900'])
-        ->and(fn () => $guests->keepDuring($this->new, 900, fn () => true))->toThrow(GuestImportRefusedException::class);
+        ->and(fn () => $guests->keepDuring($this->new, 900, fn (): true => true))->toThrow(GuestImportRefusedException::class);
 
     // Proxmox gave up.
     $this->taskStatus = 'can\'t lock file';
     expect($remove)->toThrow(RuntimeException::class)
-        ->and($guests->keepDuring($this->new, 900, fn () => true))->toBeTrue();
+        ->and($guests->keepDuring($this->new, 900, fn (): true => true))->toBeTrue();
 
     $this->taskStatus = 'OK';
     expect($remove())->toBeTrue()
@@ -505,7 +505,7 @@ function deletionJobs(object $test): array
         'status' => DeploymentStatus::RUNNING,
         'should_start_on_completion' => false,
         'requested_at' => now(),
-    ])->addSteps(array_map(fn (string $name) => [
+    ])->addSteps(array_map(fn (string $name): array => [
         'name' => $name, 'status' => DeploymentStatus::PENDING, 'progress_mode' => ProgressMode::INDETERMINATE,
     ], ['stop-vm', 'delete-vm']));
 
@@ -551,7 +551,7 @@ it('does not ask for exports that Anchor has deleted by itself', function () {
 
     ($this->delete)();
 
-    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/artifacts/') || str_contains($request->url(), '/templates/'));
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/artifacts/') || str_contains($request->url(), '/templates/'));
     expect(Server::find($this->server->id))->toBeNull();
 });
 
@@ -614,7 +614,7 @@ it('deletes the server without a node that may only have something left', functi
         ->and(Server::find($this->server->id))->toBeNull();
     $job === null
         ? Queue::assertNotPushed(RemoveLeftoverGuestJob::class)
-        : Queue::assertPushed(fn (RemoveLeftoverGuestJob $removal) => [$removal->nodeId, $removal->vmid, $removal->installJobId] === [$this->{$job[0]}->id, ...array_slice($job, 1)]
+        : Queue::assertPushed(fn (RemoveLeftoverGuestJob $removal): bool => [$removal->nodeId, $removal->vmid, $removal->installJobId] === [$this->{$job[0]}->id, ...array_slice($job, 1)]
             && $removal->smbiosUuid === LEFTOVER_UUID);
 })->with([
     'the copy of an undone migration' => [function () {
@@ -725,7 +725,7 @@ it('leaves a VM alone that is not the deleted server\'s, or not left over anymor
         $this->server->delete();
         $this->vms['pve2'][900] = leftoverVm(uuid: (string) Str::uuid());
     }],
-    'of a server that came back with a backup of the panel' => [fn () => null],
+    'of a server that came back with a backup of the panel' => [fn (): null => null],
 ]);
 
 it('remembers that the copy of an undone migration is gone', function (bool $isThere) {

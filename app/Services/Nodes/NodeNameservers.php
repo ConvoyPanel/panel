@@ -51,9 +51,9 @@ class NodeNameservers
         }
 
         $isTailnet = collect(self::TAILNET)
-            ->contains(fn (string $range) => (bool) IPFactory::parseRangeString($range)?->contains($address));
+            ->contains(fn (string $range): bool => (bool) IPFactory::parseRangeString($range)?->contains($address));
 
         return $isTailnet || collect($node->network_addresses ?? [])
-            ->contains(fn (string $own) => IPFactory::parseAddressString($own)?->toString() === $address->toString());
+            ->contains(fn (string $own): bool => IPFactory::parseAddressString($own)?->toString() === $address->toString());
     }
 }

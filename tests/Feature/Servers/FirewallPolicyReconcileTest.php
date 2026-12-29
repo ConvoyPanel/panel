@@ -33,7 +33,7 @@ beforeEach(function () {
     ($this->online)();
 
     $this->guest = (new FakeGuest([], []))->fake();
-    $this->rows = fn () => array_column($this->guest->firewall['rules'], 'action');
+    $this->rows = fn (): array => array_column($this->guest->firewall['rules'], 'action');
     $this->reconcile = fn () => app()->call([new ReconcileFirewallPoliciesJob($this->node->id), 'handle']);
     $this->unapplied = fn () => $this->actingAs(admin())->getJson('/api/admin/firewall-policies')->assertOk()->json('data.0.unapplied_nodes');
 });
@@ -88,7 +88,7 @@ it('keeps what a node misses when it stops answering halfway', function () {
     expect(($this->unapplied)())->toBe([]);
 
     Http::swap(new Factory);
-    Http::fake(fn () => throw new ConnectionException('timed out'));
+    Http::fake(fn (): never => throw new ConnectionException('timed out'));
     ($this->reconcile)();
 
     expect(($this->unapplied)())->toHaveCount(1);

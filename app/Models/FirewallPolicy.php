@@ -169,7 +169,7 @@ class FirewallPolicy extends Model
      */
     public function ruleData(): array
     {
-        return array_map(fn (array $rule) => self::toRuleData($rule), $this->rules);
+        return array_map(fn (array $rule): FirewallRuleData => self::toRuleData($rule), $this->rules);
     }
 
     /**
@@ -177,7 +177,7 @@ class FirewallPolicy extends Model
      */
     public static function toRuleData(array $rule): FirewallRuleData
     {
-        $text = fn (string $key) => isset($rule[$key]) && $rule[$key] !== '' ? (string) $rule[$key] : null;
+        $text = fn (string $key): ?string => isset($rule[$key]) && $rule[$key] !== '' ? (string) $rule[$key] : null;
 
         return new FirewallRuleData(
             position: null,

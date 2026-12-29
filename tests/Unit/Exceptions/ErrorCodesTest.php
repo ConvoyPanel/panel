@@ -28,8 +28,8 @@ const MACHINE_ENDPOINTS = [
 function sourceFiles(): array
 {
     return collect(File::allFiles(base_path('app')))
-        ->map(fn (SplFileInfo $file) => str_replace(base_path().'/', '', $file->getPathname()))
-        ->filter(fn (string $path) => str_ends_with($path, '.php') && ! str($path)->startsWith(MACHINE_ENDPOINTS))
+        ->map(fn (SplFileInfo $file): string => str_replace(base_path().'/', '', $file->getPathname()))
+        ->filter(fn (string $path): bool => str_ends_with($path, '.php') && ! str($path)->startsWith(MACHINE_ENDPOINTS))
         ->values()
         ->all();
 }
@@ -43,7 +43,7 @@ it('gives every refusal with a message a code', function () {
                 $matches,
             );
 
-            return array_map(fn (string $match) => "{$path}: ".str($match)->squish()->limit(80), $matches[0]);
+            return array_map(fn (string $match): string => "{$path}: ".str($match)->squish()->limit(80), $matches[0]);
         })
         ->all();
 
@@ -52,9 +52,9 @@ it('gives every refusal with a message a code', function () {
 
 it('gives every exception that answers a request a code', function () {
     $without = collect(sourceFiles())
-        ->filter(fn (string $path) => str_starts_with($path, 'app/Exceptions/'))
-        ->map(fn (string $path) => str_replace(['app/', '/', '.php'], ['App\\', '\\', ''], $path))
-        ->filter(fn (string $class) => is_subclass_of($class, HttpException::class)
+        ->filter(fn (string $path): bool => str_starts_with($path, 'app/Exceptions/'))
+        ->map(fn (string $path): string => str_replace(['app/', '/', '.php'], ['App\\', '\\', ''], $path))
+        ->filter(fn (string $class): bool => is_subclass_of($class, HttpException::class)
             && ! is_subclass_of($class, HasErrorCode::class))
         ->values()
         ->all();
@@ -90,7 +90,7 @@ it('lists every code in the API reference', function () {
         ->values();
 
     $listed = collect([ErrorCatalog::COMMON, ErrorCatalog::APPLICATION, ErrorCatalog::CLIENT])
-        ->flatMap(fn (array $codes) => array_keys($codes))
+        ->flatMap(fn (array $codes): array => array_keys($codes))
         ->merge(ErrorCatalog::PANEL_ONLY)
         ->sort()
         ->values();
@@ -112,7 +112,7 @@ it('documents the common codes as the API reference has them', function () {
 
 it('gives an error without a code of its own the one of its status', function () {
     Route::get('/api/client/v1/__gone', fn () => abort(404));
-    Route::get('/api/client/v1/__broken', fn () => throw new LogicException('secret'));
+    Route::get('/api/client/v1/__broken', fn (): never => throw new LogicException('secret'));
     config(['app.debug' => false]);
 
     getJson('/api/client/v1/__gone')->assertNotFound()->assertJsonPath('code', 'not_found');
@@ -121,8 +121,8 @@ it('gives an error without a code of its own the one of its status', function ()
 });
 
 it('answers with the status, the message and the code', function () {
-    Route::get('/api/refused', fn () => throw RefusedException::conflict('relay_in_use', 'Move these nodes first.'));
-    Route::get('/api/limited', fn () => throw RefusedException::tooManyRequests('backup_rate_limited', 'Later.', 30));
+    Route::get('/api/refused', fn (): never => throw RefusedException::conflict('relay_in_use', 'Move these nodes first.'));
+    Route::get('/api/limited', fn (): never => throw RefusedException::tooManyRequests('backup_rate_limited', 'Later.', 30));
 
     getJson('/api/refused')
         ->assertStatus(409)

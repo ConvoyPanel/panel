@@ -83,7 +83,7 @@ it('looks at another node and VMID when asked to', function () {
     expect(fn () => identities()->assertOwn($this->server, $target, 4321))
         ->toThrow(GuestIdentityException::class, 'VMID 4321');
 
-    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/nodes/target/qemu/4321/config'));
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/nodes/target/qemu/4321/config'));
     expect($this->server->vmid)->not->toBe(4321)
         ->and($this->server->fresh())->flagged_at->toBeNull();
 });
@@ -96,7 +96,7 @@ it('records the UUID a recognized guest has, and leaves the guest alone', functi
     expect(identities()->remember($this->server))->toBeTrue()
         ->and($this->server->fresh()->smbios_uuid)->toBe(FOREIGN_UUID);
 
-    Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn (Request $request): bool => $request->method() !== 'GET');
 });
 
 it('flags a server whose guest has another UUID, and unflags it once that is over', function () {
@@ -194,11 +194,11 @@ it("does not take another server's guest, also when that server moved here since
         ->assertJsonPath('message', "The VM with VMID {$this->server->vmid} has the UUID of shop, which Convoy has on {$holder->node->display_name}, VMID 104.");
 
     expect($this->server->fresh())->smbios_uuid->toBe(OWN_UUID)->flag_reason->toBe(ServerFlagReason::IDENTITY_MISMATCH);
-    Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn (Request $request): bool => $request->method() !== 'GET');
 });
 
 it('passes on that the node did not answer', function () {
-    Http::fake(['*' => fn () => throw new ConnectionException('timed out')]);
+    Http::fake(['*' => fn (): never => throw new ConnectionException('timed out')]);
 
     expect(fn () => identities()->assertOwn($this->server))->toThrow(ConnectionException::class);
     expect($this->server->fresh())->flagged_at->toBeNull();

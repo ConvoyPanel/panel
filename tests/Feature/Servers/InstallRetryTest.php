@@ -160,8 +160,8 @@ it('offers no group without anything to install', function () {
 function deletesVm(): bool
 {
     return collect(Queue::pushedJobs())->flatten(1)->pluck('job')
-        ->flatMap(fn (object $job) => [$job, ...array_map(unserialize(...), $job->chained ?? [])])
-        ->contains(fn (object $job) => $job instanceof StopVmJob || $job instanceof DeleteVmJob);
+        ->flatMap(fn (object $job): array => [$job, ...array_map(unserialize(...), $job->chained ?? [])])
+        ->contains(fn (object $job): bool => $job instanceof StopVmJob || $job instanceof DeleteVmJob);
 }
 
 it('deletes a server that never had a VM without asking for one', function () {

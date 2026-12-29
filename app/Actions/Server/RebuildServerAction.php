@@ -115,11 +115,11 @@ class RebuildServerAction
             $primary ??= $config->bootOrder->first()?->interface->value;
 
             $disks = $config->disks
-                ->filter(fn (DiskData $disk) => $disk->diskMediaType === DiskMediaType::DISK && $disk->size > 0)
-                ->map(fn (DiskData $disk) => new ErasedDiskData($disk->size, $disk->interface->value === $primary));
+                ->filter(fn (DiskData $disk): bool => $disk->diskMediaType === DiskMediaType::DISK && $disk->size > 0)
+                ->map(fn (DiskData $disk): ErasedDiskData => new ErasedDiskData($disk->size, $disk->interface->value === $primary));
         } catch (RequestException|ConnectionException) {
             $disks = $server->disks()->orderBy('disk_index')->get()
-                ->map(fn (ServerDisk $disk) => new ErasedDiskData((int) $disk->size, $disk->is_primary));
+                ->map(fn (ServerDisk $disk): ErasedDiskData => new ErasedDiskData((int) $disk->size, $disk->is_primary));
         }
 
         return RebuildPreviewData::of($disks);
@@ -193,7 +193,7 @@ class RebuildServerAction
 
         return new KeptGuestSettings(
             sshKeys: $config->cloudinit->sshKeys,
-            nameservers: $config->nameservers->map(fn (AddressInterface $address) => (string) $address)->values()->all(),
+            nameservers: $config->nameservers->map(fn (AddressInterface $address): string => (string) $address)->values()->all(),
         );
     }
 }

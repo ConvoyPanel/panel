@@ -94,8 +94,8 @@ final class OpenApiDocument
 
         foreach (['anyOf', 'oneOf'] as $key) {
             if (isset($schema[$key])) {
-                $problems = array_map(fn (array $option) => $this->compare($option, $value, $at), $schema[$key]);
-                usort($problems, fn (array $a, array $b) => count($a) <=> count($b));
+                $problems = array_map(fn (array $option): array => $this->compare($option, $value, $at), $schema[$key]);
+                usort($problems, fn (array $a, array $b): int => count($a) <=> count($b));
 
                 return $problems[0];
             }
@@ -119,7 +119,7 @@ final class OpenApiDocument
         if (is_array($value)) {
             $items = $schema['items'] ?? [];
 
-            return array_merge(...array_map(fn (mixed $item) => $this->compare($items, $item, "{$at}[]"), $value), ...[[]]);
+            return array_merge(...array_map(fn (mixed $item): array => $this->compare($items, $item, "{$at}[]"), $value), ...[[]]);
         }
 
         return is_object($value) ? $this->compareObject($schema, get_object_vars($value), $at) : [];
@@ -134,7 +134,7 @@ final class OpenApiDocument
     {
         $properties = $schema['properties'] ?? [];
         $problems = array_map(
-            fn (string $name) => "{$at}.{$name} is missing",
+            fn (string $name): string => "{$at}.{$name} is missing",
             array_values(array_diff($schema['required'] ?? [], array_keys($value))),
         );
 

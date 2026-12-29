@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Http;
 /** An unencrypted JWT, which is how the FIDO Alliance serves its metadata blob. */
 function fidoBlob(array $entries): string
 {
-    $segment = fn (array $payload) => rtrim(strtr(base64_encode(json_encode($payload)), '+/', '-_'), '=');
+    $segment = fn (array $payload): string => rtrim(strtr(base64_encode(json_encode($payload)), '+/', '-_'), '=');
 
     return $segment(['alg' => 'none']).'.'.$segment(['entries' => $entries]).'.signature';
 }

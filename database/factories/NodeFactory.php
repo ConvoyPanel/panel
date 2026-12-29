@@ -53,7 +53,7 @@ class NodeFactory extends Factory
     /** A node with no agent, as one carried over from v4 or v5 starts out. */
     public function withoutAgent(): static
     {
-        return $this->state(fn () => [
+        return $this->state(fn (): array => [
             'agent_uuid' => null,
             'agent_secret' => null,
             'agent_public_url' => null,

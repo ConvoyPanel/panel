@@ -258,11 +258,11 @@ describe('delivery', function () {
 
         expect(deliver(delivery(webhook()))?->delay)->toBe($wait);
     })->with([
-        'seconds' => [fn () => '90', 90],
+        'seconds' => [fn (): string => '90', 90],
         'a date' => [fn () => now()->addMinutes(5)->toRfc7231String(), 300],
-        'less than the schedule' => [fn () => '1', 10],
-        'at most a day' => [fn () => '999999', 86400],
-        'nonsense' => [fn () => 'soon', 10],
+        'less than the schedule' => [fn (): string => '1', 10],
+        'at most a day' => [fn (): string => '999999', 86400],
+        'nonsense' => [fn (): string => 'soon', 10],
     ]);
 
     it('stops when the webhook is turned off, unless it was sent by hand', function () {

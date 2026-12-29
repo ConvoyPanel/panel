@@ -45,7 +45,7 @@ class ProxmoxVersionClient extends ProxmoxClient
             ->json();
 
         return collect($this->getData($response))
-            ->map(fn (array $raw) => PackageUpdateData::fromRaw($raw))
+            ->map(fn (array $raw): PackageUpdateData => PackageUpdateData::fromRaw($raw))
             ->values();
     }
 
@@ -80,11 +80,11 @@ class ProxmoxVersionClient extends ProxmoxClient
         // `pve-enterprise`, `pve-no-subscription` and `pve-test`, on a mirror as well.
         $components = collect($this->getData($response)['files'])
             ->flatMap(fn (array $file) => $file['repositories'])
-            ->filter(fn (array $repository) => (bool) $repository['Enabled'] && in_array('deb', $repository['Types'], true))
+            ->filter(fn (array $repository): bool => (bool) $repository['Enabled'] && in_array('deb', $repository['Types'], true))
             ->flatMap(fn (array $repository) => $repository['Components'] ?? [])
-            ->filter(fn (string $component) => str_starts_with($component, 'pve'));
+            ->filter(fn (string $component): bool => str_starts_with($component, 'pve'));
 
-        return $components->contains(fn (string $component) => $component !== self::ENTERPRISE_COMPONENT)
+        return $components->contains(fn (string $component): bool => $component !== self::ENTERPRISE_COMPONENT)
             || ($components->isNotEmpty() && $this->hasSubscription());
     }
 

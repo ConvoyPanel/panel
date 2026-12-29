@@ -36,7 +36,7 @@ it('translates every message a response shows', function () {
     $finder = new NodeFinder;
     $missed = [];
 
-    $isSink = fn (Node $node) => match (true) {
+    $isSink = fn (Node $node): bool => match (true) {
         $node instanceof Expr\New_ => $node->class instanceof Node\Name
             && str_ends_with($node->class->getLast(), 'HttpException'),
         $node instanceof Expr\StaticCall => $node->class instanceof Node\Name
@@ -63,17 +63,17 @@ it('translates every message a response shows', function () {
         // An HTTP exception class words itself in its constructor.
         $isHttpException = str_starts_with($path, 'Exceptions/');
 
-        foreach ($finder->find($tree, fn (Node $node) => $isSink($node)
+        foreach ($finder->find($tree, fn (Node $node): bool => $isSink($node)
             || ($isHttpException && $node instanceof Expr\StaticCall && (string) ($node->name->name ?? '') === '__construct')) as $sink) {
-            $translated = $finder->find($sink->args, fn (Node $node) => $node instanceof Expr\FuncCall
+            $translated = $finder->find($sink->args, fn (Node $node): bool => $node instanceof Expr\FuncCall
                 && $node->name instanceof Node\Name
                 && in_array($node->name->getLast(), ['__', 'trans', 'trans_choice'], true));
             $within = array_merge(...array_map(
-                fn (Node $call) => array_map(spl_object_id(...), $finder->find([$call], fn (Node $node) => $node instanceof Node\Scalar\String_ || $node instanceof Node\InterpolatedStringPart)),
+                fn (Node $call): array => array_map(spl_object_id(...), $finder->find([$call], fn (Node $node): bool => $node instanceof Node\Scalar\String_ || $node instanceof Node\InterpolatedStringPart)),
                 $translated,
             ) ?: [[]]);
 
-            foreach ($finder->find($sink->args, fn (Node $node) => $node instanceof Node\Scalar\String_ || $node instanceof Node\InterpolatedStringPart) as $string) {
+            foreach ($finder->find($sink->args, fn (Node $node): bool => $node instanceof Node\Scalar\String_ || $node instanceof Node\InterpolatedStringPart) as $string) {
                 if (! in_array(spl_object_id($string), $within, true)
                     && preg_match('/[A-Za-z]{2,} [A-Za-z]{2,}/', $string->value) === 1) {
                     $missed[] = "{$path}:{$string->getStartLine()} {$string->value}";

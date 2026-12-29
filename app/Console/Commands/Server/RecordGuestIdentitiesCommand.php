@@ -32,7 +32,7 @@ class RecordGuestIdentitiesCommand extends Command
             ->where('status', NodeStatus::ONLINE)
             ->each(function (Node $node) use ($identity) {
                 $servers = $node->servers()->whereNull('smbios_uuid')->get()
-                    ->filter(fn (Server $server) => $server->hasGuest() && ! $server->lifecycle->isBusy());
+                    ->filter(fn (Server $server): bool => $server->hasGuest() && ! $server->lifecycle->isBusy());
 
                 foreach ($servers as $server) {
                     try {

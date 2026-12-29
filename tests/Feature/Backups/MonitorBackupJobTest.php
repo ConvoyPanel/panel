@@ -33,7 +33,7 @@ function fakeBackupTask(string $status, array $lines, string $exitStatus = 'OK',
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
             return Http::response(['data' => collect($lines)
-                ->map(fn (string $line, int $i) => ['n' => $i + 1, 't' => $line])
+                ->map(fn (string $line, int $i): array => ['n' => $i + 1, 't' => $line])
                 ->slice((int) ($query['start'] ?? 0), (int) ($query['limit'] ?? 50))
                 ->values()
                 ->all(),
@@ -321,7 +321,7 @@ describe('the archive', function () {
 
     it('fails a backup whose archive is not on the storage', function (array $archives) {
         fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], archives: array_map(
-            fn (array $archive) => archive(...$archive),
+            fn (array $archive): array => archive(...$archive),
             $archives,
         ));
 
@@ -379,7 +379,7 @@ describe('the archive', function () {
 
         monitor($this->backup);
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
             && str_ends_with(rawurldecode($request->url()), ':backup/'.PBS_ARCHIVE)
             && $request['protected'] === 1);
         expect($this->backup->fresh()->error_code)->toBeNull();

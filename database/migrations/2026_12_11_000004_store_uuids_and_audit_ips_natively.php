@@ -36,7 +36,7 @@ return new class extends Migration
 
             if ($bad->isNotEmpty()) {
                 // trim(): a char(36) pads a shorter value with spaces.
-                $problems[] = "{$key} ".$bad->map(fn ($value, $id) => "{$id} (\"".trim($value).'")')->implode(', ');
+                $problems[] = "{$key} ".$bad->map(fn ($value, $id): string => "{$id} (\"".trim($value).'")')->implode(', ');
             }
         }
 
@@ -48,7 +48,7 @@ return new class extends Migration
             ->pluck('ip', 'id');
 
         if ($badIps->isNotEmpty()) {
-            $problems[] = 'audit_logs.ip '.$badIps->map(fn ($value, $id) => "{$id} (\"{$value}\")")->implode(', ');
+            $problems[] = 'audit_logs.ip '.$badIps->map(fn ($value, $id): string => "{$id} (\"{$value}\")")->implode(', ');
         }
 
         if ($problems !== []) {

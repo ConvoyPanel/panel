@@ -48,11 +48,11 @@ class ServerNetworkChoices
             );
         };
 
-        return $interfaces->map(fn (NetworkInterface $interface) => $describe($interface, null))
+        return $interfaces->map(fn (NetworkInterface $interface): ServerNetworkData => $describe($interface, null))
             ->concat($interfaces->flatMap(fn (NetworkInterface $interface) => $interface->vlans
-                ->filter(fn (Vlan $vlan) => $interface->carriesVlan($vlan->tag) && $vlan->tag !== $interface->vlan_tag)
+                ->filter(fn (Vlan $vlan): bool => $interface->carriesVlan($vlan->tag) && $vlan->tag !== $interface->vlan_tag)
                 ->sortBy('tag')
-                ->map(fn (Vlan $vlan) => $describe($interface, $vlan))))
+                ->map(fn (Vlan $vlan): ServerNetworkData => $describe($interface, $vlan))))
             ->values();
     }
 }

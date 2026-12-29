@@ -28,7 +28,7 @@ function pageFor(Throwable $exception): TestResponse
 
 it('says which service is down instead of "Server Error"', function (Throwable $cause, string $service, string $code) {
     Log::spy();
-    Route::get('/api/outage', fn () => throw $cause);
+    Route::get('/api/outage', fn (): never => throw $cause);
 
     pageFor($cause)
         ->assertServiceUnavailable()
@@ -44,10 +44,10 @@ it('says which service is down instead of "Server Error"', function (Throwable $
         ->assertDontSee('172.18.0.2');
 
     // One line, with the reason and no stack trace.
-    Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, $context = []) => str_contains($message, 'Connection refused') && $context === []);
+    Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, $context = []): bool => str_contains($message, 'Connection refused') && $context === []);
 })->with([
-    'the database' => [fn () => databaseDown(), 'postgres', 'database_unreachable'],
-    'Redis' => [fn () => new RedisException('Connection refused'), 'redis', 'redis_unreachable'],
+    'the database' => [fn (): QueryException => databaseDown(), 'postgres', 'database_unreachable'],
+    'Redis' => [fn (): RedisException => new RedisException('Connection refused'), 'redis', 'redis_unreachable'],
 ]);
 
 it('leaves an ordinary database error alone', function () {

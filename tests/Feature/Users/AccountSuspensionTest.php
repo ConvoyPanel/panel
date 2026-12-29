@@ -41,7 +41,7 @@ it('suspends the account, signs it out and suspends its servers', function () {
     suspendAccount($this->admin, $this->owner)
         ->assertOk()
         ->assertJsonPath('meta.failed_servers', [])
-        ->assertJsonPath('data.suspended_at', fn ($value) => $value !== null);
+        ->assertJsonPath('data.suspended_at', fn ($value): bool => $value !== null);
 
     $server = $this->server->fresh();
     expect($this->owner->fresh()->isSuspended())->toBeTrue()
@@ -105,7 +105,7 @@ it('reports a server that is being moved instead of starting it with the account
         ->assertJsonPath('meta.failed_servers.0.uuid', $this->server->uuid);
 
     expect($this->server->fresh())->isSuspended()->toBeTrue()->is_suspended_with_owner->toBeTrue();
-    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/status/start'));
+    Http::assertNotSent(fn ($request): bool => str_ends_with($request->url(), '/status/start'));
 });
 
 it('reports a server whose node did not take the suspension', function () {

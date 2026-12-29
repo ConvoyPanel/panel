@@ -2,6 +2,7 @@
 
 namespace App\Services\Servers;
 
+use App\Data\Server\Proxmox\ServerStateData;
 use App\Enums\Server\FailureCause;
 use App\Enums\Server\PowerCommand;
 use App\Enums\Server\PowerState;
@@ -311,7 +312,7 @@ class SendServerPowerCommand
         Sleep::usleep(self::RESUMED_AFTER_US);
 
         // The guest was resumed, so a node that doesn't say how it is now doesn't make this fail.
-        $state = rescue(fn () => $this->serverClient->setServer($server)->getState(), report: false);
+        $state = rescue(fn (): ServerStateData => $this->serverClient->setServer($server)->getState(), report: false);
 
         if ($state?->powerState !== PowerState::PAUSED) {
             return;

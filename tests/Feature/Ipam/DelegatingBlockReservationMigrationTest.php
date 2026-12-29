@@ -55,7 +55,7 @@ it('requalifies system reservations on blocks that delegate sub-blocks', functio
 
     (require database_path('migrations/2026_07_25_000000_requalify_system_reservations_on_delegating_blocks.php'))->up();
 
-    $state = fn (Address $a) => $a->refresh()->state->value.':'.($a->state_reason?->value ?? '-');
+    $state = fn (Address $a): string => $a->refresh()->state->value.':'.($a->state_reason?->value ?? '-');
 
     expect($state($baseUnit))->toBe('available:-')          // a routed sub-block, not a dead network address
         ->and($state($gatewayUnit))->toBe('reserved:system') // the reservation that used to vanish

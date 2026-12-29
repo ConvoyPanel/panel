@@ -139,10 +139,10 @@ class CutOffExportService
 
         // The list still has a task that was killed, so each one is asked for its state.
         $isBackingUp = $activity->getActiveNodeTasks('vzdump')
-            ->contains(fn (TaskData $task) => $activity->getStatus($task->uniqueProcessId)->status === TaskStatus::RUNNING);
+            ->contains(fn (TaskData $task): bool => $activity->getStatus($task->uniqueProcessId)->status === TaskStatus::RUNNING);
 
         return $isBackingUp || $this->resources->setNode($node)->getResources()->contains(
-            fn (ServerResourceData $guest) => $guest->nodeName === $node->name
+            fn (ServerResourceData $guest): bool => $guest->nodeName === $node->name
                 && $guest->vmid !== $transfer->source_vmid
                 && $guest->lockStatus === ProxmoxLock::BACKUP,
         );

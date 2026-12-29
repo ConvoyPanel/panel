@@ -68,11 +68,11 @@ class FirewallPolicyService
             $groups = $this->clusterClient->setNode($server->node)->getGroups();
 
             $policies
-                ->reject(fn (FirewallPolicy $policy) => in_array($policy->groupName(), $groups, true))
+                ->reject(fn (FirewallPolicy $policy): bool => in_array($policy->groupName(), $groups, true))
                 ->each(fn (FirewallPolicy $policy) => $this->syncGroup($policy, $server->node));
         }
 
-        $wanted = $policies->map(fn (FirewallPolicy $policy) => $policy->groupName())->values()->all();
+        $wanted = $policies->map(fn (FirewallPolicy $policy): string => $policy->groupName())->values()->all();
 
         $this->serverClient->setServer($server);
         $rules = $this->serverClient->getRawRules();
@@ -80,7 +80,7 @@ class FirewallPolicyService
         $inPlace = $this->hasPolicyRows($rules, $wanted);
         $stale = array_filter(
             $rules,
-            fn (array $rule) => self::isUnfinished($rule) || (! $inPlace && self::isPolicyRow($rule)),
+            fn (array $rule): bool => self::isUnfinished($rule) || (! $inPlace && self::isPolicyRow($rule)),
         );
         $added = $inPlace ? [] : $wanted;
 
@@ -134,8 +134,8 @@ class FirewallPolicyService
     {
         $aboveClient = array_slice($rules, 0, self::firstClientPosition($rules));
 
-        return collect($aboveClient)->contains(fn (array $rule) => ($rule['type'] ?? null) !== 'group')
-            || collect($rules)->contains(fn (array $rule) => self::isUnfinished($rule));
+        return collect($aboveClient)->contains(fn (array $rule): bool => ($rule['type'] ?? null) !== 'group')
+            || collect($rules)->contains(fn (array $rule): bool => self::isUnfinished($rule));
     }
 
     /**
@@ -183,7 +183,7 @@ class FirewallPolicyService
         }
 
         $current = $this->clusterClient->getGroupRules($group);
-        $wanted = array_map(fn (FirewallRuleData $rule) => $rule->toPayload(), $policy->ruleData());
+        $wanted = array_map(fn (FirewallRuleData $rule): array => $rule->toPayload(), $policy->ruleData());
 
         if ($this->sameRules($current, $wanted)) {
             return;
@@ -273,7 +273,7 @@ class FirewallPolicyService
         return Cluster::query()
             ->with('nodes')
             ->get()
-            ->map(fn (Cluster $cluster) => $this->reachableNode($cluster))
+            ->map(fn (Cluster $cluster): ?Node => $this->reachableNode($cluster))
             ->filter()
             ->values();
     }
@@ -281,7 +281,7 @@ class FirewallPolicyService
     private function reachableNode(Cluster $cluster): ?Node
     {
         return $cluster->nodes->first(
-            fn (Node $node) => $node->currentStatus() === NodeStatus::ONLINE && $node->proxiesProxmox(),
+            fn (Node $node): bool => $node->currentStatus() === NodeStatus::ONLINE && $node->proxiesProxmox(),
         );
     }
 
@@ -303,11 +303,11 @@ class FirewallPolicyService
     private function hasPolicyRows(array $rules, array $wanted): bool
     {
         $leading = array_slice($rules, 0, count($wanted));
-        $rows = array_filter($rules, fn (array $rule) => self::isPolicyRow($rule));
+        $rows = array_filter($rules, fn (array $rule): bool => self::isPolicyRow($rule));
 
         return count($rows) === count($wanted)
             && array_column($leading, 'action') === $wanted
-            && collect($leading)->every(fn (array $rule) => self::isPolicyRow($rule) && (int) ($rule['enable'] ?? 1) === 1);
+            && collect($leading)->every(fn (array $rule): bool => self::isPolicyRow($rule) && (int) ($rule['enable'] ?? 1) === 1);
     }
 
     /**

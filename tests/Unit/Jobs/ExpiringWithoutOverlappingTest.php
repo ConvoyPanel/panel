@@ -47,7 +47,7 @@ it('releases the lock when the job throws', function () {
     $middleware = new ExpiringWithoutOverlapping('7', 60);
     $job = overlappingJob();
 
-    expect(fn () => $middleware->handle($job, fn () => throw new RuntimeException('boom')))
+    expect(fn () => $middleware->handle($job, fn (): never => throw new RuntimeException('boom')))
         ->toThrow(RuntimeException::class);
 
     expect($this->cache->lock($middleware->getLockKey($job), 10)->get())->toBeTrue();

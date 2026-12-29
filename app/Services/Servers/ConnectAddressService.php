@@ -49,20 +49,20 @@ class ConnectAddressService
         $primaries = [$server->primary_ipv4_address_id, $server->primary_ipv6_address_id];
 
         [$private, $public] = $server->addresses
-            ->sortBy(fn (Address $address) => [
+            ->sortBy(fn (Address $address): array => [
                 // By its look: `version` would load the block of every address in a list.
                 str_contains($address->ip, ':') ? 1 : 0,
                 in_array($address->id, $primaries, true) ? 0 : 1,
                 $address->id,
             ])
-            ->map(fn (Address $address) => new ConnectAddressData(
+            ->map(fn (Address $address): ConnectAddressData => new ConnectAddressData(
                 kind: $this->isPrivate($address->ip) ? ConnectAddressKind::PRIVATE : ConnectAddressKind::PUBLIC,
                 value: $address->ip,
             ))
-            ->partition(fn (ConnectAddressData $address) => $address->kind === ConnectAddressKind::PRIVATE);
+            ->partition(fn (ConnectAddressData $address): bool => $address->kind === ConnectAddressKind::PRIVATE);
 
         [$signIn, $forwards] = $this->forwards($server)->partition(
-            fn (ConnectAddressData $forward) => $forward->protocol !== PortForwardProtocol::UDP
+            fn (ConnectAddressData $forward): bool => $forward->protocol !== PortForwardProtocol::UDP
                 && in_array($forward->port, self::SIGN_IN_PORTS, true),
         );
 
@@ -78,7 +78,7 @@ class ConnectAddressService
     private function forwards(Server $server): Collection
     {
         $forwards = $server->portForwards
-            ->filter(fn (PortForward $forward) => $forward->refused_reason === null)
+            ->filter(fn (PortForward $forward): bool => $forward->refused_reason === null)
             ->sortBy([['private_port', 'asc'], ['public_port', 'asc']]);
 
         $host = $forwards->isEmpty() ? null : $this->portForwards->publicAddress($server);
@@ -90,7 +90,7 @@ class ConnectAddressService
         // An IPv6 address goes in brackets before a port, as in a URL.
         $host = str_contains($host, ':') && ! str_starts_with($host, '[') ? "[{$host}]" : $host;
 
-        return $forwards->toBase()->map(fn (PortForward $forward) => new ConnectAddressData(
+        return $forwards->toBase()->map(fn (PortForward $forward): ConnectAddressData => new ConnectAddressData(
             kind: ConnectAddressKind::FORWARD,
             value: "{$host}:{$forward->public_port}",
             port: $forward->private_port,

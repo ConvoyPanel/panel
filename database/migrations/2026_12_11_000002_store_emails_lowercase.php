@@ -26,7 +26,7 @@ return new class extends Migration
         if ($clashes->isNotEmpty()) {
             throw new RuntimeException(
                 'These accounts have the same email address in different case: '
-                .$clashes->map(fn ($clash) => "users {$clash->accounts}")->implode('; ')
+                .$clashes->map(fn ($clash): string => "users {$clash->accounts}")->implode('; ')
                 .'. Change the email address of all but one of each, then run the migrations again.'
             );
         }

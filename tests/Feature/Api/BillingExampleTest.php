@@ -84,7 +84,7 @@ function billingModule(string $token, array $before = []): ConvoyBilling
 
             return [
                 $response->status(),
-                array_map(fn (array $values) => (string) $values[0], $response->headers->all()),
+                array_map(fn (array $values): string => (string) $values[0], $response->headers->all()),
                 json_decode((string) $response->getContent(), true),
             ];
         }
@@ -191,7 +191,7 @@ it('never takes the server of another service for its own', function () {
 
     // Whatever else the panel returns, nothing is done to it.
     $other = [200, [], ['data' => [['uuid' => $theirs->uuid, 'external_id' => 'b', 'lifecycle' => 'ready']]]];
-    expect(fn () => billingModule($this->token, [$other])->terminate('a,b'))->toThrow(ConvoyError::class, 'returned b')
+    expect(fn (): bool => billingModule($this->token, [$other])->terminate('a,b'))->toThrow(ConvoyError::class, 'returned b')
         ->and($theirs->fresh()->lifecycle)->not->toBe(ServerLifecycle::DELETING);
 });
 
@@ -201,7 +201,7 @@ it('links an account the panel already has, unless it is another customer\'s', f
 
     expect($convoy->customer('customer-7', 'Ada', 'Ada@customer.test')['id'])->toBe($existing->id)
         ->and($existing->fresh()->external_id)->toBe('customer-7')
-        ->and(fn () => $convoy->customer('customer-8', 'Ada', 'ada@customer.test'))->toThrow(ConvoyError::class);
+        ->and(fn (): array => $convoy->customer('customer-8', 'Ada', 'ada@customer.test'))->toThrow(ConvoyError::class);
 });
 
 it('tries again when the panel says to, and says why it gave up', function () {
@@ -212,15 +212,15 @@ it('tries again when the panel says to, and says why it gave up', function () {
     expect($convoy->customer('customer-7', 'Ada', $user->email)['id'])->toBe($user->id)
         ->and($convoy->waited)->toBe([2, 7, 8]);
 
-    expect(fn () => billingModule($this->token, array_fill(0, 5, $busy))->server('service-42'))
+    expect(fn (): ?array => billingModule($this->token, array_fill(0, 5, $busy))->server('service-42'))
         ->toThrow(fn (ConvoyError $error) => expect($error->error)->toBe('server_locked')->and($error->status)->toBe(409));
 
-    expect(fn () => billingModule($this->token)->create('service-42', $user->id, 'web-1.example.com', $this->plan, 'weak'))
+    expect(fn (): array => billingModule($this->token)->create('service-42', $user->id, 'web-1.example.com', $this->plan, 'weak'))
         ->toThrow(fn (ConvoyError $error) => expect($error->fields)->toHaveKey('account_password'));
 });
 
 it('reads the status, headers and body of an answer', function () {
-    $convoy = fn (string $url) => new class($url, 'secret') extends ConvoyBilling
+    $convoy = fn (string $url): object => new class($url, 'secret') extends ConvoyBilling
     {
         public array $waited = [];
 

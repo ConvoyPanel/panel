@@ -116,7 +116,7 @@ it("stops Proxmox's own migration task, and lets the job that follows it see tha
 
     $this->actingAs(admin())->deleteJson($this->url)->assertNoContent();
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_contains($request->url(), '/tasks/'));
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && str_contains($request->url(), '/tasks/'));
     Queue::assertNotPushed(UndoLostMigrationJob::class);
 
     expect(reaches((new MigrateVmJob($step->fresh(), 1, true))->withFakeQueueInteractions()))->toBeTrue();
@@ -137,7 +137,7 @@ it("says which node a step waits for, and leaves the node's name out for custome
     $job = (new ExportGuestJob(($this->step)('export-guest'), $transfer->id))->withFakeQueueInteractions();
     $unanswered = new ConnectionException('cURL error 28: Connection timed out');
     $wait = fn () => DeploymentData::from($this->deployment->fresh()->load('steps'))->include('steps')->toArray()['steps'][0]['wait'];
-    $fail = fn (Throwable $failure) => rescue(fn () => (new GiveUpOnFailure(minutes: 10))->handle($job, fn () => throw $failure), report: false);
+    $fail = fn (Throwable $failure) => rescue(fn () => (new GiveUpOnFailure(minutes: 10))->handle($job, fn (): never => throw $failure), report: false);
 
     $this->actingAs(admin());
     expect($wait())->toBeNull();
@@ -275,7 +275,7 @@ it('finishes a lost migration that Proxmox was done with on its new node', funct
 
     app()->call([new FinishMigrationJob($this->deployment->id), 'handle']);
     Queue::assertPushedWithChain(CommitServerMigrationJob::class, [StartMigratedGuestJob::class, CallQueuedClosure::class]);
-    Queue::assertPushed(CommitServerMigrationJob::class, fn (CommitServerMigrationJob $job) => $job->targetNodeId === $target->id);
+    Queue::assertPushed(CommitServerMigrationJob::class, fn (CommitServerMigrationJob $job): bool => $job->targetNodeId === $target->id);
 })->with([
     'and its job had seen that' => DeploymentStatus::COMPLETED,
     'without its job seeing that' => DeploymentStatus::RUNNING,

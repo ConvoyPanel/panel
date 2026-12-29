@@ -106,7 +106,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Once something validates: earlier, it would hold a translator from before bootLocale().
         $this->callAfterResolving('validator', fn (ValidatorFactory $factory) => $factory->resolver(
-            fn (mixed ...$arguments) => new Validator(...$arguments),
+            fn (mixed ...$arguments): Validator => new Validator(...$arguments),
         ));
 
         $this->bootLocale();

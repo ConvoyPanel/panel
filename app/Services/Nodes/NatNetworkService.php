@@ -187,7 +187,7 @@ class NatNetworkService
             $pools = $interface->addressBlockGroups()
                 ->withCount('networkInterfaces')
                 ->get()
-                ->filter(fn (AddressBlockGroup $pool) => $pool->network_interfaces_count === 1)
+                ->filter(fn (AddressBlockGroup $pool): bool => $pool->network_interfaces_count === 1)
                 ->merge(AddressBlockGroup::query()->where('nat_network_id', $interface->id)->get())
                 ->unique('id');
 
@@ -217,7 +217,7 @@ class NatNetworkService
 
         $bridges = $this->network->setNode($node)->getBridges();
 
-        if ($bridges->contains(fn (NodeBridgeData $bridge) => $bridge->name === $name)) {
+        if ($bridges->contains(fn (NodeBridgeData $bridge): bool => $bridge->name === $name)) {
             $errors['name'] ??= __('This node already has a bridge with that name.');
         }
 
@@ -233,7 +233,7 @@ class NatNetworkService
             $block = AddressBlock::query()
                 ->whereHas('addressBlockGroup.networkInterfaces', fn ($query) => $query->where('node_id', $node->id))
                 ->get()
-                ->first(fn (AddressBlock $block) => $this->overlaps(
+                ->first(fn (AddressBlock $block): bool => $this->overlaps(
                     IPFactory::parseRangeString("{$block->base_ip}/{$block->prefix_length_from}"),
                     $subnet,
                 ));
@@ -343,7 +343,7 @@ class NatNetworkService
             $errors = $e->response->json('errors');
 
             if (is_array($errors) && $errors !== []) {
-                return collect($errors)->map(fn ($message, $field) => "{$field}: ".trim((string) $message))->implode('; ');
+                return collect($errors)->map(fn ($message, $field): string => "{$field}: ".trim((string) $message))->implode('; ');
             }
 
             return trim((string) ($e->response->json('message') ?? $e->response->reason()));

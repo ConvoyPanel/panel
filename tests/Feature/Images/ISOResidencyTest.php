@@ -22,7 +22,7 @@ function fakeISOContent(array $volids, ?callable $onDownload = null, int $size =
 {
     Http::fake([
         '*/storage/*/content*' => fn ($request) => Http::response([
-            'data' => $request->method() === 'DELETE' ? null : array_map(fn (string $volid) => ['volid' => $volid, 'size' => $size], $volids),
+            'data' => $request->method() === 'DELETE' ? null : array_map(fn (string $volid): array => ['volid' => $volid, 'size' => $size], $volids),
         ]),
         '*/download-url' => function ($request) use ($onDownload) {
             $onDownload && $onDownload($request);
@@ -63,7 +63,7 @@ it('gives the node what the link ends at', function () {
 
     app(ISOResidencyService::class)->ensureResident($node, ISO::factory()->create(['url' => 'https://example.invalid/latest']));
 
-    Http::assertSent(fn ($request) => ($request->data()['url'] ?? null) === 'https://cdn.example.invalid/debian-13.iso?signature=abc');
+    Http::assertSent(fn ($request): bool => ($request->data()['url'] ?? null) === 'https://cdn.example.invalid/debian-13.iso?signature=abc');
 });
 
 it('does nothing when the node already has the file', function () {
@@ -102,11 +102,11 @@ it('replaces a copy that is too small to be the ISO', function (int $size) {
         ->and($service->ensureResident($node, $iso))->toBe('UPID:download');
 
     Http::assertSentInOrder([
-        fn () => true,
-        fn () => true,
-        fn () => true,
-        fn ($request) => $request->method() === 'DELETE' && str_contains(urldecode($request->url()), 'local:iso/debian-12.iso'),
-        fn ($request) => str_contains($request->url(), 'download-url'),
+        fn (): true => true,
+        fn (): true => true,
+        fn (): true => true,
+        fn ($request): bool => $request->method() === 'DELETE' && str_contains(urldecode($request->url()), 'local:iso/debian-12.iso'),
+        fn ($request): bool => str_contains($request->url(), 'download-url'),
     ]);
 })->with(['a web page' => 2048, 'a long one' => 300 * 1024]);
 

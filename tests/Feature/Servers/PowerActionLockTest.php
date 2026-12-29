@@ -30,7 +30,7 @@ beforeEach(function () {
  */
 function fakeProxmoxTask(string|Closure ...$statuses): void
 {
-    $guest = $statuses[0] instanceof Closure ? array_shift($statuses) : fn () => [];
+    $guest = $statuses[0] instanceof Closure ? array_shift($statuses) : fn (): array => [];
 
     // The power request itself watches the task for a refusal first, which sees it running.
     $reads = -POWER_REFUSAL_READS;
@@ -119,7 +119,7 @@ it('rejects a second power command while one is already in flight', function () 
         ->assertJsonPath('code', 'power_action_in_progress');
 
     // Exactly one power request went out (the first). The shutdown was blocked.
-    expect(Http::recorded(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), '/status/')))->toHaveCount(1);
+    expect(Http::recorded(fn ($request): bool => $request->method() === 'POST' && str_contains($request->url(), '/status/')))->toHaveCount(1);
 });
 
 it('accepts the next command once the one before has ended, without the state being read', function (string $url) {
@@ -284,7 +284,7 @@ it('surfaces a failed outcome with the Proxmox exit string', function () {
 it('clears a reboot as soon as its task finishes and the guest has started again', function () {
     // A reboot begins and ends on 'running', and a fast one is never seen off:
     // the guest's uptime is what tells the new start from the old one.
-    fakeProxmoxTask(fn () => ['status' => 'running', 'uptime' => 2], 'running', 'stopped');
+    fakeProxmoxTask(fn (): array => ['status' => 'running', 'uptime' => 2], 'running', 'stopped');
 
     [$_owner, $_, $server] = createServerModel();
     $admin = User::factory()->create(['is_root_admin' => true]);
@@ -330,7 +330,7 @@ it('keeps a restart pending until the guest runs again', function (string $url) 
 })->with(['/api/admin/servers/%s', '/api/client/v1/servers/%s']);
 
 it('stops waiting for a guest that does not come back from a restart', function () {
-    fakeProxmoxTask(fn () => ['status' => 'stopped', 'uptime' => 0], 'stopped');
+    fakeProxmoxTask(fn (): array => ['status' => 'stopped', 'uptime' => 0], 'stopped');
     [, , $server] = createServerModel();
     $this->actingAs(admin())
         ->postJson("/api/admin/servers/{$server->uuid}/power", ['command' => 'restart'])
@@ -389,7 +389,7 @@ it('lets a different server be powered while another holds its lock', function (
         ->postJson("/api/admin/servers/{$serverB->uuid}/power", ['command' => 'start'])
         ->assertNoContent();
 
-    expect(Http::recorded(fn ($request) => str_contains($request->url(), '/status/start')))->toHaveCount(2);
+    expect(Http::recorded(fn ($request): bool => str_contains($request->url(), '/status/start')))->toHaveCount(2);
 
     expect(app(ServerPowerLockService::class)->pending($serverA))->not->toBeNull();
     expect(app(ServerPowerLockService::class)->pending($serverB))->not->toBeNull();

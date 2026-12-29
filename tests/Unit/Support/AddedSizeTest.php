@@ -6,7 +6,7 @@ const DISK = 10_737_419_375;
 
 function addedSize(array $lines, int $size = DISK): ?int
 {
-    return AddedSize::fromLog(array_map(fn (string $line) => (object) ['text' => $line], $lines), $size);
+    return AddedSize::fromLog(array_map(fn (string $line): stdClass => (object) ['text' => $line], $lines), $size);
 }
 
 // The summaries a Proxmox VE 9 node with a 10 GiB disk wrote, and what they come to in MiB.

@@ -54,7 +54,7 @@ it('emails the owner, shows it on the server\'s page and records an event', func
     $this->actingAs($this->owner)
         ->getJson("/api/client/v1/servers/{$this->server->uuid}")
         ->assertOk()
-        ->assertJsonPath('data.address_change.changed_at', fn (string $at) => str_starts_with($at, '2026-12-23T12:00:00'))
+        ->assertJsonPath('data.address_change.changed_at', fn (string $at): bool => str_starts_with($at, '2026-12-23T12:00:00'))
         ->assertJsonPath('data.address_change.addresses.0.from', '203.0.113.24')
         ->assertJsonPath('data.address_change.addresses.0.to', '198.51.100.24');
 

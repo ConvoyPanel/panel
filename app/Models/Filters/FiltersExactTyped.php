@@ -40,7 +40,7 @@ class FiltersExactTyped extends FiltersExact implements ChecksValue
 
     public static function boolean(): self
     {
-        return new self(ColumnValue::boolean(...), fn () => FiltersOneOf::accepting(['true', 'false']));
+        return new self(ColumnValue::boolean(...), fn (): string => FiltersOneOf::accepting(['true', 'false']));
     }
 
     public static function uuid(): self
@@ -78,14 +78,14 @@ class FiltersExactTyped extends FiltersExact implements ChecksValue
     {
         return new self(
             fn (mixed $value) => in_array($value, $values, true) ? $value : null,
-            fn () => $accepting ?? FiltersOneOf::accepting($values),
+            fn (): string => $accepting ?? FiltersOneOf::accepting($values),
         );
     }
 
     public function problemWith(mixed $value): ?string
     {
         // An empty one between two commas asks for nothing.
-        $given = array_filter(Arr::flatten([$value]), fn (mixed $item) => $item !== null && $item !== '');
+        $given = array_filter(Arr::flatten([$value]), fn (mixed $item): bool => $item !== null && $item !== '');
 
         return in_array(null, array_map($this->cast, $given), true) ? ($this->accepting)() : null;
     }
@@ -102,6 +102,6 @@ class FiltersExactTyped extends FiltersExact implements ChecksValue
         $values = array_map($this->cast, Arr::flatten((array) $value));
 
         // Always a list: an empty one matches nothing.
-        parent::__invoke($query, array_values(array_filter($values, fn ($value) => $value !== null)), $property);
+        parent::__invoke($query, array_values(array_filter($values, fn ($value): bool => $value !== null)), $property);
     }
 }

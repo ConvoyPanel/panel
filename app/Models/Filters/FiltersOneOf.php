@@ -48,8 +48,8 @@ class FiltersOneOf implements ChecksValue, Filter
     private static function texts(mixed $value): array
     {
         // `true` and `false` arrive as booleans, and none of these filters takes them.
-        $texts = array_map(fn (mixed $item) => is_bool($item) ? var_export($item, true) : (string) $item, Arr::flatten([$value]));
+        $texts = array_map(fn (mixed $item): string => is_bool($item) ? var_export($item, true) : (string) $item, Arr::flatten([$value]));
 
-        return array_values(array_filter($texts, fn (string $text) => $text !== ''));
+        return array_values(array_filter($texts, fn (string $text): bool => $text !== ''));
     }
 }

@@ -43,7 +43,7 @@ it('lists a changed hostname until the server restarts', function () {
     $this->postJson("{$this->url}/settings/rename", ['name' => 'web', 'hostname' => 'new-name'])->assertSuccessful();
 
     // The drive is made again, so a restart from inside the guest applies it as well.
-    Http::assertSent(fn (Request $request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/cloudinit'));
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && str_ends_with($request->url(), '/cloudinit'));
 
     $this->getJson($this->url)
         ->assertOk()
@@ -110,14 +110,14 @@ it('sets a password through the agent of a Linux server, for the account cloud-i
     expect(($this->waiting)())->toBe($account === null ? ['password'] : []);
 
     if ($account === null) {
-        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/set-user-password'));
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/set-user-password'));
     } else {
-        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/set-user-password')
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/set-user-password')
             && $request['username'] === $account);
     }
 
     // Cloud-init would set the old one again at the next boot.
-    Http::assertSent(fn (Request $request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/cloudinit'));
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && str_ends_with($request->url(), '/cloudinit'));
 })->with([
     'the one in its config' => [['ciuser' => 'admin'], [], 'admin'],
     'the default of its image' => [[], ['*/agent/file-read*' => [['data' => ['content' => <<<'YAML'
@@ -165,7 +165,7 @@ it('adds an SSH key through the agent, as the account it is for', function (bool
 
     expect(($this->waiting)())->toBe($works ? [] : ['ssh_keys']);
 
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/agent/exec')
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/agent/exec')
         && $request['command'][0] === 'su'
         && end($request->data()['command']) === 'admin'
         && $request['input-data'] === NEW_KEY."\n");
@@ -204,7 +204,7 @@ it('sees one in a guest whose agent reads no files but runs commands', function 
     $this->server->update(['pending_changes' => [
         ['change' => 'password', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => null],
     ]]);
-    $answers = fn (string $uptime) => [
+    $answers = fn (string $uptime): array => [
         '*/agent/file-read*' => Http::response(['data' => null, 'message' => FILE_READ_REFUSED], 500),
         '*/agent/exec' => Http::response(['data' => ['pid' => 7]]),
         '*/agent/exec-status*' => Http::response(['data' => ['exited' => 1, 'exitcode' => 0, 'out-data' => $uptime]]),
@@ -213,7 +213,7 @@ it('sees one in a guest whose agent reads no files but runs commands', function 
     ($this->running)($answers("700.31 2000.02\n"));
     app()->call([new CheckPendingChangesJob($this->server->fresh()), 'handle']);
     expect(($this->waiting)())->toBe(['password']);
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/agent/exec')
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/agent/exec')
         && $request['command'] === ['cat', '/proc/uptime']);
 
     Http::swap(new Factory);
@@ -255,7 +255,7 @@ it('leaves a guest alone whose agent doesn\'t run', function () {
     app()->call([new CheckPendingChangesJob($this->server->fresh()), 'handle']);
 
     expect(($this->waiting)())->toBe(['password']);
-    Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/agent/exec'));
+    Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/agent/exec'));
 });
 
 it('keeps the hardware a VM still waits for after it moved to another node', function () {

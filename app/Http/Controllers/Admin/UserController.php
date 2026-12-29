@@ -247,7 +247,7 @@ class UserController
                 'email' => $user->wasChanged('email') ? $user->email : null,
                 'name' => $user->wasChanged('name') ? $user->name : null,
                 'password_changed' => $user->wasChanged('password') ?: null,
-            ], fn ($value) => $value !== null);
+            ], fn ($value): bool => $value !== null);
 
             // A reset is often done because the account is thought compromised, so it signs the
             // account out everywhere and deletes its API keys: whoever had the password could
@@ -377,7 +377,7 @@ class UserController
             'data' => UserData::from($user),
             'meta' => [
                 'failed_servers' => array_map(
-                    fn (Server $server) => ['id' => $server->id, 'uuid' => $server->uuid, 'name' => $server->name],
+                    fn (Server $server): array => ['id' => $server->id, 'uuid' => $server->uuid, 'name' => $server->name],
                     $failed,
                 ),
             ],

@@ -55,7 +55,7 @@ class OAuthSettingsController
 
         // Names only: a changed secret is recorded as changed, never its value.
         $changed = collect($settings->toArray())
-            ->filter(fn ($value, string $key) => $value !== ($before[$key] ?? null))
+            ->filter(fn ($value, string $key): bool => $value !== ($before[$key] ?? null))
             ->keys()
             ->values()
             ->all();

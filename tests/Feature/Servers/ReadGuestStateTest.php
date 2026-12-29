@@ -52,7 +52,7 @@ it('is read again after a server is suspended, unsuspended or sent a power comma
 
     $act->call($this);
 
-    Queue::assertPushed(ReadGuestStateJob::class, fn (ReadGuestStateJob $job) => $job->serverId === $this->server->id
+    Queue::assertPushed(ReadGuestStateJob::class, fn (ReadGuestStateJob $job): bool => $job->serverId === $this->server->id
         && $job->upid !== null
         && $job->delay === ReadGuestStateJob::DELAY_SECONDS);
 })->with([
@@ -119,7 +119,7 @@ it('waits for the start at the end of an install or a restore', function (Deploy
 
     // Read any earlier, the guest is still off.
     Queue::assertPushedTimes(ReadGuestStateJob::class, 1);
-    Queue::assertPushed(ReadGuestStateJob::class, fn (ReadGuestStateJob $job) => $job->upid === 'UPID:start');
+    Queue::assertPushed(ReadGuestStateJob::class, fn (ReadGuestStateJob $job): bool => $job->upid === 'UPID:start');
     expect(($this->listed)())->toBe(PowerState::RUNNING);
 })->with([DeploymentType::INSTALL, DeploymentType::RESTORE]);
 
@@ -130,7 +130,7 @@ it('does not say that a restored guest runs when its start was refused', functio
     $deployment->complete();
 
     expect(($this->listed)())->toBe(PowerState::STOPPED);
-    Queue::assertPushed(ReadGuestStateJob::class, fn (ReadGuestStateJob $job) => $job->upid === null);
+    Queue::assertPushed(ReadGuestStateJob::class, fn (ReadGuestStateJob $job): bool => $job->upid === null);
 });
 
 it('leaves it to the next poll when the node does not answer', function () {

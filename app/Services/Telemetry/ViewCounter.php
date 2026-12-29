@@ -54,7 +54,7 @@ class ViewCounter
 
         $counts = [];
 
-        foreach (Cache::many(array_map(fn (string $key) => self::PREFIX.$key, $keys)) as $cacheKey => $count) {
+        foreach (Cache::many(array_map(fn (string $key): string => self::PREFIX.$key, $keys)) as $cacheKey => $count) {
             if ((int) $count > 0) {
                 $counts[substr($cacheKey, strlen(self::PREFIX))] = (int) $count;
             }

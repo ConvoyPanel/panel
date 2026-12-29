@@ -135,7 +135,7 @@ it('tries again while the agent is not up yet', function () {
         $agent->shouldReceive('setUserPassword')->andThrow(new GuestAgentUnavailableException('not running'));
     });
 
-    Bus::assertDispatched(PrepareWindowsGuestJob::class, fn (PrepareWindowsGuestJob $job) => $job->deadline !== null
+    Bus::assertDispatched(PrepareWindowsGuestJob::class, fn (PrepareWindowsGuestJob $job): bool => $job->deadline !== null
         && $job->digest === 'abc123'
         && $job->delay !== null);
 });
@@ -190,7 +190,7 @@ it('gives the guest its static address once setup is done', function () {
     runApplyJob(new PrepareWindowsGuestJob($server, null), 'abc123', function ($agent) {
         $agent->shouldNotReceive('setUserPassword');
         $agent->shouldReceive('exec')
-            ->with(Mockery::on(fn (array $command) => $command[0] === 'powershell.exe'
+            ->with(Mockery::on(fn (array $command): bool => $command[0] === 'powershell.exe'
                 && $command[3] === '-EncodedCommand'
                 && str_contains(mb_convert_encoding(base64_decode($command[4]), 'UTF-8', 'UTF-16LE'), "-IPAddress '10.10.0.2' -PrefixLength 24 -DefaultGateway '10.10.0.1'")))
             ->once()

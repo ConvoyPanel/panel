@@ -106,7 +106,7 @@ class ProxmoxSdnClient extends ProxmoxClient
         return collect($this->getData($this->getHttpClient()->get('/api2/json/cluster/sdn/vnets')->json()))
             ->whereIn('vnet', $vnets)
             ->whereIn('zone', $routed)
-            ->mapWithKeys(fn (array $vnet) => [$vnet['vnet'] => $this->getGateways($vnet['vnet'])])
+            ->mapWithKeys(fn (array $vnet): array => [$vnet['vnet'] => $this->getGateways($vnet['vnet'])])
             ->all();
     }
 

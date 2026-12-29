@@ -59,7 +59,7 @@ beforeEach(function () {
 
 it('describes what the application API answers', function () {
     // The node is offline; its storages are listed without their live figures.
-    Http::fake(fn () => throw new ConnectionException('node down'));
+    Http::fake(fn (): never => throw new ConnectionException('node down'));
     $image = installableImage();
     $policy = BackupPolicy::factory()->create();
     $firewall = FirewallPolicy::factory()->create();
@@ -206,7 +206,7 @@ it('describes what is read from the node', function (string $api, string $prefix
         'settings/reinstall', 'settings/network', 'settings/auth', 'settings/hardware/storage', 'settings/hardware/serial-console',
         'settings/hardware/display-console', 'settings/hardware/isos', 'settings/hardware/media',
         ...($api === 'default' ? ['settings/hardware', 'migration'] : ['host-keys']),
-    ])->mapWithKeys(fn (string $path) => ["/servers/{server}/{$path}" => "{$server}/{$path}".($path === 'statistics' ? '?from=hour' : '')]);
+    ])->mapWithKeys(fn (string $path): array => ["/servers/{server}/{$path}" => "{$server}/{$path}".($path === 'statistics' ? '?from=hour' : '')]);
 
     $this->withToken($token->plainTextToken);
     expectDocumented($api, $prefix, $paths->all());
@@ -273,7 +273,7 @@ it('names every filter and sort a list takes', function (string $api, string $pr
 
     foreach (OpenApiDocument::for($api)->operations() as $operation => $documented) {
         $query = collect($documented['parameters'] ?? [])->where('in', 'query')->keyBy('name');
-        $names = $query->keys()->filter(fn (string $name) => str_starts_with($name, 'filter['));
+        $names = $query->keys()->filter(fn (string $name): bool => str_starts_with($name, 'filter['));
 
         if (! $query->has('sort') && $names->isEmpty()) {
             continue;
@@ -413,14 +413,14 @@ it('takes a field under the name it answers with', function (string $api) {
     }
 
     // Sent alone is fine, such as a password. `enabled` for what is answered as `is_enabled` isn't.
-    $renamed = array_filter(array_diff($sent, $answered), fn (string $name) => array_intersect(["is_{$name}", "has_{$name}", Str::after($name, 'is_')], $answered) !== []);
+    $renamed = array_filter(array_diff($sent, $answered), fn (string $name): bool => array_intersect(["is_{$name}", "has_{$name}", Str::after($name, 'is_')], $answered) !== []);
 
     expect($sent)->not->toBeEmpty()->and(array_values($renamed))->toBe([]);
 })->with(['default', 'client']);
 
 it('has no text for an endpoint or a field that is gone', function () {
     $documents = [OpenApiDocument::for(), OpenApiDocument::for('client')];
-    $endpoints = array_merge(...array_map(fn (OpenApiDocument $document) => array_keys($document->operations()), $documents));
+    $endpoints = array_merge(...array_map(fn (OpenApiDocument $document): array => array_keys($document->operations()), $documents));
     $fields = [];
 
     $walk = function (array $schema, string $at) use (&$walk, &$fields) {

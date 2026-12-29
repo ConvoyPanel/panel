@@ -121,7 +121,7 @@ class AllocationService
         $slot = $disks->firstWhere('is_primary', true)?->interface;
 
         if ($slot !== null) {
-            $recorded = $config->disks->first(fn (DiskData $disk) => $disk->interface->value === $slot);
+            $recorded = $config->disks->first(fn (DiskData $disk): bool => $disk->interface->value === $slot);
 
             if ($recorded !== null) {
                 return $recorded;
@@ -131,10 +131,10 @@ class AllocationService
         $data = $disks->where('is_primary', false)->pluck('interface')->all();
 
         return $config->disks
-            ->filter(fn (DiskData $disk) => $disk->diskMediaType === DiskMediaType::DISK
+            ->filter(fn (DiskData $disk): bool => $disk->diskMediaType === DiskMediaType::DISK
                 && ! str_contains($disk->volume, 'cloudinit')
                 && ! in_array($disk->interface->value, $data, true))
-            ->sortByDesc(fn (DiskData $disk) => $disk->size)
+            ->sortByDesc(fn (DiskData $disk): int => $disk->size)
             ->first();
     }
 
@@ -173,7 +173,7 @@ class AllocationService
         // scsi slot numbers already taken on the VM (the primary may be scsi0, or
         // on another bus entirely — we only ever place secondaries on scsi).
         $usedScsiSlots = $config->disks
-            ->filter(fn (DiskData $disk) => $disk->interface->getBaseType() === 'scsi')
+            ->filter(fn (DiskData $disk): bool => $disk->interface->getBaseType() === 'scsi')
             ->map(fn (DiskData $disk) => $disk->interface->getSlot())
             ->values()
             ->all();
@@ -241,7 +241,7 @@ class AllocationService
 
         $secondary = $server->disks()->where('is_primary', false)->whereNotNull('interface')->pluck('interface')->all();
         $real = $config->disks
-            ->filter(fn (DiskData $disk) => $disk->diskMediaType === DiskMediaType::DISK
+            ->filter(fn (DiskData $disk): bool => $disk->diskMediaType === DiskMediaType::DISK
                 && ! str_contains($disk->volume, 'cloudinit')
                 && ! in_array($disk->interface->value, $secondary, true))
             ->values();
@@ -250,9 +250,9 @@ class AllocationService
             return;
         }
 
-        $interfaces = $real->map(fn (DiskData $disk) => $disk->interface->value)->all();
-        $boot = $config->bootOrder->first(fn (DiskData $disk) => in_array($disk->interface->value, $interfaces, true))
-            ?? $real->sortByDesc(fn (DiskData $disk) => $disk->size)->first();
+        $interfaces = $real->map(fn (DiskData $disk): string => $disk->interface->value)->all();
+        $boot = $config->bootOrder->first(fn (DiskData $disk): bool => in_array($disk->interface->value, $interfaces, true))
+            ?? $real->sortByDesc(fn (DiskData $disk): int => $disk->size)->first();
 
         $primary->update(['interface' => $boot->interface->value]);
     }
@@ -328,7 +328,7 @@ class AllocationService
         if ($disk->interface !== null && $server->hasGuest()) {
             $config = $this->configClient->setServer($server)->getConfig();
             $onVm = $config->disks->first(
-                fn (DiskData $d) => $d->interface->value === $disk->interface,
+                fn (DiskData $d): bool => $d->interface->value === $disk->interface,
             );
 
             if ($onVm !== null) {
@@ -387,7 +387,7 @@ class AllocationService
 
         $config = $client->getConfig();
         $onVm = $config->disks->first(
-            fn (DiskData $d) => $d->interface->value === $disk->interface,
+            fn (DiskData $d): bool => $d->interface->value === $disk->interface,
         );
 
         if ($onVm !== null) {

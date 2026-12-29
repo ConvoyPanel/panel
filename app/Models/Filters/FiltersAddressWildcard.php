@@ -17,7 +17,7 @@ class FiltersAddressWildcard implements Filter
 {
     public function __invoke(Builder $query, $value, string $property): void
     {
-        $values = array_filter((array) $value, fn ($value) => $value !== null && $value !== '');
+        $values = array_filter((array) $value, fn ($value): bool => $value !== null && $value !== '');
 
         if ($values === []) {
             return;

@@ -74,18 +74,18 @@ class ServerAddressesChanged extends Notification implements ShouldQueue
     private function changes(): array
     {
         $rows = [
-            ...array_map(fn (AddressChangeData $address) => [
+            ...array_map(fn (AddressChangeData $address): array => [
                 $address->version === AddressVersion::IPv4 ? __('IPv4 address') : __('IPv6 address'),
                 $address->to,
                 $address->from,
             ], $this->change->addresses),
-            ...array_map(fn (PortChangeData $port) => [
+            ...array_map(fn (PortChangeData $port): array => [
                 __('Forward to port :port', ['port' => $port->privatePort]),
                 $port->to ?? __('Stopped working'),
                 $port->from,
             ], $this->change->ports),
         ];
 
-        return array_map(fn (array $row, int $index) => [...$row, $index === count($rows) - 1], $rows, array_keys($rows));
+        return array_map(fn (array $row, int $index): array => [...$row, $index === count($rows) - 1], $rows, array_keys($rows));
     }
 }

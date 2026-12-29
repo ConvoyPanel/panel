@@ -66,7 +66,7 @@ class StopRunningBackupJob implements ShouldQueue
         }
 
         $running = $activity->setServer($this->backup->server)->getTasks(source: 'active')
-            ->filter(fn (TaskData $task) => $task->type === 'vzdump' && $task->endTime === null);
+            ->filter(fn (TaskData $task): bool => $task->type === 'vzdump' && $task->endTime === null);
 
         $running->each(fn (TaskData $task) => $activity->stop($task->uniqueProcessId));
 

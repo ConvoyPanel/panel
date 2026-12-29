@@ -32,7 +32,7 @@ beforeEach(function () {
         '*/pending' => Http::response(['data' => []]),
     ]);
 
-    $this->writes = fn (string $key) => collect(Http::recorded(fn (Request $request) => $request->method() === 'PUT' && isset($request[$key])))
+    $this->writes = fn (string $key) => collect(Http::recorded(fn (Request $request): bool => $request->method() === 'PUT' && isset($request[$key])))
         ->map(fn (array $pair) => $pair[0][$key])->values()->all();
 });
 
@@ -43,7 +43,7 @@ it('stays suspended, because lifting that would start it', function () {
         ->assertConflict()->assertJsonPath('code', 'network_pending');
 
     expect($this->server->fresh())->isSuspended()->toBeTrue()->is_started_on_unsuspend->toBeTrue();
-    Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/status/start'));
+    Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/status/start'));
 
     // One that was off when it was suspended isn't started either way.
     $this->server->fresh()->update(['is_started_on_unsuspend' => false]);

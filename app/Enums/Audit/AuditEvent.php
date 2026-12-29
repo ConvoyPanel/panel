@@ -470,7 +470,7 @@ enum AuditEvent: string
     {
         return array_values(array_filter(
             self::cases(),
-            fn (self $event) => $event->retention() === AuditRetention::FOREVER,
+            fn (self $event): bool => $event->retention() === AuditRetention::FOREVER,
         ));
     }
 }

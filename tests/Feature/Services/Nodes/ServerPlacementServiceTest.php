@@ -65,7 +65,7 @@ it('gives a server Proxmox moved the firewall policies of its new node', functio
 
     $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
 
-    Queue::assertPushed(SyncServerFirewallPoliciesJob::class, fn ($job) => $job->uniqueId() === (string) $server->id);
+    Queue::assertPushed(SyncServerFirewallPoliciesJob::class, fn ($job): bool => $job->uniqueId() === (string) $server->id);
 });
 
 it('leaves a server alone when the guest is on the recorded node or absent', function () {

@@ -170,7 +170,7 @@ it('stops and restarts a running guest whose addresses cannot follow', function 
     // Shut down rather than killed: the guest's disks are what moves.
     Bus::assertChained([
         CallQueuedClosure::class,
-        fn (StopVmJob $job) => $job->graceful,
+        fn (StopVmJob $job): bool => $job->graceful,
         MigrateVmJob::class,
         CommitServerMigrationJob::class,
         StartMigratedGuestJob::class,
@@ -199,8 +199,8 @@ it('ejects an ISO only the old node has before it asks Proxmox to move the guest
 
     $writes = collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (Request $request) => $request->method() !== 'GET')
-        ->map(fn (Request $request) => $request->method().' '.Str::afterLast($request->url(), '/'))
+        ->filter(fn (Request $request): bool => $request->method() !== 'GET')
+        ->map(fn (Request $request): string => $request->method().' '.Str::afterLast($request->url(), '/'))
         ->values();
 
     expect($writes->all())->toBe($isShared ? ['POST migrate'] : ['PUT config', 'POST migrate'])
@@ -234,7 +234,7 @@ it('gives a moved server the firewall policies of its new node, also when it kee
 
     app()->call([new CommitServerMigrationJob($step, $this->target->id, $bridge->id, MigrationDisposition::Preserve), 'handle']);
 
-    Queue::assertPushed(SyncServerFirewallPoliciesJob::class, fn ($job) => $job->uniqueId() === (string) $this->server->id);
+    Queue::assertPushed(SyncServerFirewallPoliciesJob::class, fn ($job): bool => $job->uniqueId() === (string) $this->server->id);
 });
 
 it('swaps the addresses over on a reallocating commit', function () {
@@ -294,7 +294,7 @@ it('keeps cloud-init from setting the guest up again when its addresses change',
 
     if (! $isWritten) {
         expect(ProvisioningRun::count())->toBe(0);
-        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/api/v1/snippets/'));
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/api/v1/snippets/'));
 
         return;
     }
@@ -304,9 +304,9 @@ it('keeps cloud-init from setting the guest up again when its addresses change',
     expect($run->node_id)->toBe($this->target->id)
         ->and($run->deadline_at)->toBeNull();
 
-    Http::assertSent(fn (Request $request) => str_contains($request->url(), "/api/v1/snippets/{$run->snippet}")
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), "/api/v1/snippets/{$run->snippet}")
         && str_contains($request->body(), 'bootcmd:'));
-    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/nodes/pve2/')
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/nodes/pve2/')
         && ($request->data()['cicustom'] ?? null) === 'vendor='.$run->volume());
 })->with([
     'a Linux guest' => [['ostype' => 'l26'], true],
@@ -467,7 +467,7 @@ it('gives the addresses back and starts the guest again when Proxmox refuses the
     }
 
     expect($stopped)->toBeTrue();
-    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/nodes/pve1/qemu/150/status/start'));
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/nodes/pve1/qemu/150/status/start'));
 
     expect($free->fresh())
         ->state->toBe(AddressState::Available)
@@ -617,7 +617,7 @@ it('gives a moved server a free public port when its own is out of range or take
         ->and($fits->fresh()->public_port)->toBe(30002)
         // Four ports, and the neighbor has one.
         ->and($noRoom->fresh())->toBeNull()
-        ->and(collect($this->server->fresh()->address_change->ports)->map(fn (PortChangeData $port) => [$port->privatePort, $port->from, $port->to])->all())
+        ->and(collect($this->server->fresh()->address_change->ports)->map(fn (PortChangeData $port): array => [$port->privatePort, $port->from, $port->to])->all())
         ->toBe([
             [22, '203.0.113.5:20000', '198.51.100.7:30000'],
             [80, '203.0.113.5:30001', '198.51.100.7:30003'],
@@ -626,6 +626,6 @@ it('gives a moved server a free public port when its own is out of range or take
         ]);
 
     foreach ([$this->source, $this->target] as $node) {
-        Queue::assertPushed(SyncPortForwardsJob::class, fn (SyncPortForwardsJob $job) => (fn () => $this->nodeId)->call($job) === $node->id);
+        Queue::assertPushed(SyncPortForwardsJob::class, fn (SyncPortForwardsJob $job): bool => (fn (): int => $this->nodeId)->call($job) === $node->id);
     }
 });

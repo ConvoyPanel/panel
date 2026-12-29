@@ -70,7 +70,7 @@ class RebuildCancellationService
     {
         return $deployment->type === DeploymentType::REINSTALL
             && ! $deployment->status->isTerminal()
-            && $deployment->steps->every(fn (DeploymentStep $step) => $step->name === 'fetch-image'
+            && $deployment->steps->every(fn (DeploymentStep $step): bool => $step->name === 'fetch-image'
                 || $step->status === DeploymentStatus::PENDING);
     }
 

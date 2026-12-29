@@ -57,7 +57,7 @@ class AnchorSchemaService
             $this->cacheKey($node),
             // A node that couldn't answer may be back in a moment.
             fn (array $parameters) => now()->addMinutes($parameters === [] ? 5 : self::CACHE_MINUTES),
-            fn () => $this->fetch($node) ?? [],
+            fn (): array => $this->fetch($node) ?? [],
         );
 
         return $parameters === [] ? null : $parameters;

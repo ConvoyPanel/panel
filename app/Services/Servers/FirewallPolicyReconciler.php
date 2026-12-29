@@ -179,7 +179,7 @@ class FirewallPolicyReconciler
                     ->where('subject_type', (new FirewallPolicy)->getMorphClass())
                     ->where('subject_id', $policyId)
                     ->get()
-                    ->map(fn (AuditLog $log) => FirewallPolicyService::groupComment((string) $log->properties->get('name')));
+                    ->map(fn (AuditLog $log): string => FirewallPolicyService::groupComment((string) $log->properties->get('name')));
 
                 if ($names->contains($comments[$group])) {
                     $this->policies->deleteGroup($group, $node);

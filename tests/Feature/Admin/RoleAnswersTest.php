@@ -97,8 +97,8 @@ function answersFor(User $user): array
     $parameters = test()->parameters;
 
     return collect(Route::getRoutes()->getRoutes())
-        ->filter(fn (RoutingRoute $route) => in_array('GET', $route->methods(), true) && Str::startsWith($route->uri(), 'api/admin/'))
-        ->reject(fn (RoutingRoute $route) => array_diff(array_map(Str::snake(...), $route->parameterNames()), array_keys($parameters)) !== [])
+        ->filter(fn (RoutingRoute $route): bool => in_array('GET', $route->methods(), true) && Str::startsWith($route->uri(), 'api/admin/'))
+        ->reject(fn (RoutingRoute $route): bool => array_diff(array_map(Str::snake(...), $route->parameterNames()), array_keys($parameters)) !== [])
         ->mapWithKeys(function (RoutingRoute $route) use ($user, $parameters) {
             $url = '/'.preg_replace_callback('/\{(\w+)\}/', fn (array $match) => $parameters[Str::snake($match[1])], $route->uri());
             $answer = test()->actingAs($user)->getJson($url);
@@ -110,7 +110,7 @@ function answersFor(User $user): array
 
 it('asks for every page it can', function () {
     $answers = answersFor($this->admin);
-    $failed = array_filter($answers, fn (array $answer) => $answer[0] >= 300);
+    $failed = array_filter($answers, fn (array $answer): bool => $answer[0] >= 300);
 
     // A page that is added is looked at too, unless it's put here.
     expect(array_keys($failed))->toEqualCanonicalizing([
@@ -129,10 +129,10 @@ it('asks for every page it can', function () {
 
 it('shows a role nothing of a server or an account that it may not read', function () {
     $roles = [
-        ...AdminRole::query()->where('is_superadmin', false)->get()->mapWithKeys(fn (AdminRole $role) => [
+        ...AdminRole::query()->where('is_superadmin', false)->get()->mapWithKeys(fn (AdminRole $role): array => [
             $role->name => User::factory()->create(['admin_role_id' => $role->id]),
         ]),
-        ...collect(AdminPermission::cases())->mapWithKeys(fn (AdminPermission $permission) => [$permission->value => operator([$permission])]),
+        ...collect(AdminPermission::cases())->mapWithKeys(fn (AdminPermission $permission): array => [$permission->value => operator([$permission])]),
     ];
     $shown = [];
 
@@ -159,10 +159,10 @@ it('shows a role nothing of a server or an account that it may not read', functi
 });
 
 it('refuses a role no page that its permission is for', function () {
-    $reads = array_filter(AdminPermission::cases(), fn (AdminPermission $permission) => str_ends_with($permission->value, '.read'));
+    $reads = array_filter(AdminPermission::cases(), fn (AdminPermission $permission): bool => str_ends_with($permission->value, '.read'));
     $refused = array_filter(
         answersFor(operator(array_values($reads))),
-        fn (array $answer, string $path) => $answer[0] === 403
+        fn (array $answer, string $path): bool => $answer[0] === 403
             && in_array(AdminPermissions::requiredFor(Request::create("/api/admin/{$path}")), $reads, true),
         ARRAY_FILTER_USE_BOTH,
     );

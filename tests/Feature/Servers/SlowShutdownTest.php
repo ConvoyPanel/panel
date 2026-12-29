@@ -99,7 +99,7 @@ beforeEach(function () {
 it('gives the guest five minutes to shut down', function (string $command, int $seconds) {
     ($this->send)($command)->assertNoContent();
 
-    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/status/') && $request->method() === 'POST'
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/status/') && $request->method() === 'POST'
         && $request['timeout'] === $seconds);
 })->with([['shutdown', 300], ['restart', 300], ['start', 30], ['kill', 30]]);
 
@@ -214,7 +214,7 @@ it('goes on waiting when the forced stop cannot be sent', function () {
 
 it('starts a guest that shuts down after Proxmox stopped waiting for it', function (string $exit) {
     ($this->send)('restart');
-    Queue::assertPushed(FinishPowerActionJob::class, fn ($job) => $job->delay === 303);
+    Queue::assertPushed(FinishPowerActionJob::class, fn ($job): bool => $job->delay === 303);
 
     $this->travel(303)->seconds();
     $this->task = ['status' => 'stopped', 'exitstatus' => $exit];

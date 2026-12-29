@@ -61,7 +61,7 @@ class RefreshAuthenticatorAaguidsCommand extends Command
 
         $names = array_filter(
             $names,
-            fn (string $name) => $name !== '' && ! in_array($name, self::REJECT, true),
+            fn (string $name): bool => $name !== '' && ! in_array($name, self::REJECT, true),
         );
 
         if ($names === []) {
@@ -72,7 +72,7 @@ class RefreshAuthenticatorAaguidsCommand extends Command
 
         // Sort by name so the generated file diffs readably: a new authenticator shows up as one
         // added line next to its siblings, rather than wherever its AAGUID happens to sort.
-        uksort($names, fn (string $a, string $b) => [mb_strtolower($names[$a]), $a] <=> [mb_strtolower($names[$b]), $b]);
+        uksort($names, fn (string $a, string $b): int => [mb_strtolower($names[$a]), $a] <=> [mb_strtolower($names[$b]), $b]);
 
         // Not a given: the very first run generates the table from nothing.
         AuthenticatorAaguids::forget();

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\DenyApiTokenAccess;
 use App\Support\Api\Area;
 use App\Support\OpenApi\ReferenceText;
+use Closure;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
@@ -26,7 +27,7 @@ class ApiDocsServiceProvider extends ServiceProvider
         Scramble::ignoreDefaultRoutes();
 
         // Both APIs also have endpoints that only a signed-in browser can use, such as creating tokens.
-        $tokenRoutes = fn (Area $area) => fn (Route $route) => Str::startsWith($route->uri, "{$area->value}/")
+        $tokenRoutes = fn (Area $area): Closure => fn (Route $route): bool => Str::startsWith($route->uri, "{$area->value}/")
             && ! in_array(DenyApiTokenAccess::class, $route->gatherMiddleware(), true);
 
         $bearer = fn (OpenApi $openApi) => $openApi->secure(SecurityScheme::http('bearer'));

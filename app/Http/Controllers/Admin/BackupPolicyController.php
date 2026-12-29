@@ -31,7 +31,7 @@ class BackupPolicyController
             ->orderBy('id')
             ->get();
 
-        return ['data' => $policies->map(fn (BackupPolicy $policy) => BackupPolicyData::fromModel($policy))];
+        return ['data' => $policies->map(fn (BackupPolicy $policy): BackupPolicyData => BackupPolicyData::fromModel($policy))];
     }
 
     public function store(BackupPolicyRequest $request)

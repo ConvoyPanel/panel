@@ -255,7 +255,7 @@ describe('placement', function () {
     });
 
     it('reports a missing group once, and only what the request has to have', function () {
-        $errors = fn (array $body) => array_keys($this->withToken($this->token)
+        $errors = fn (array $body): array => array_keys($this->withToken($this->token)
             ->postJson('/api/application/v1/servers', $body)
             ->assertUnprocessable()
             ->json('errors'));

@@ -68,7 +68,7 @@ final class EnumCheck
                 ->pluck($column);
 
             if ($found->isNotEmpty()) {
-                $strays[] = "{$key} has ".$found->map(fn ($value) => "\"{$value}\"")->implode(', ');
+                $strays[] = "{$key} has ".$found->map(fn ($value): string => "\"{$value}\"")->implode(', ');
             }
         }
 
@@ -86,6 +86,6 @@ final class EnumCheck
      */
     public static function values(string $enum): array
     {
-        return array_map(fn (BackedEnum $case) => (string) $case->value, $enum::cases());
+        return array_map(fn (BackedEnum $case): string => (string) $case->value, $enum::cases());
     }
 }

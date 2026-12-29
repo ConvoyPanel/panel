@@ -58,7 +58,7 @@ function allowedByConstraint(string $table, string $column): ?array
 
     preg_match_all("/'((?:[^']|'')*)'::/", $definition, $matches);
 
-    $values = array_map(fn (string $value) => str_replace("''", "'", $value), $matches[1]);
+    $values = array_map(fn (string $value): string => str_replace("''", "'", $value), $matches[1]);
     sort($values);
 
     return $values;

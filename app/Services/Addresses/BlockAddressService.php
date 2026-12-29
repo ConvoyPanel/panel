@@ -49,7 +49,7 @@ class BlockAddressService
                 $held = $rows->get($unit);
 
                 if (isset($system[$unit])
-                    || $held?->contains(fn (Address $address) => $address->state !== AddressState::Available)) {
+                    || $held?->contains(fn (Address $address): bool => $address->state !== AddressState::Available)) {
                     continue;
                 }
 
@@ -73,7 +73,7 @@ class BlockAddressService
             }
 
             foreach (array_chunk($missing, 1000) as $ips) {
-                Address::query()->insert(array_map(fn (string $ip) => [
+                Address::query()->insert(array_map(fn (string $ip): array => [
                     'address_block_id' => $block->id,
                     'ip' => $ip,
                     'prefix_length' => $block->addressPrefixLength(),
@@ -111,11 +111,11 @@ class BlockAddressService
 
             $held = $this->rowsByUnit($block, [$unit])->get($unit);
 
-            if ($held?->contains(fn (Address $address) => $address->server_id !== null)) {
+            if ($held?->contains(fn (Address $address): bool => $address->server_id !== null)) {
                 throw ValidationException::withMessages([$field => __(':ip is in use by another server.', ['ip' => $ip])]);
             }
 
-            if ($held?->contains(fn (Address $address) => $address->state !== AddressState::Available)) {
+            if ($held?->contains(fn (Address $address): bool => $address->state !== AddressState::Available)) {
                 throw ValidationException::withMessages([$field => __(':ip is reserved.', ['ip' => $ip])]);
             }
 
@@ -157,6 +157,6 @@ class BlockAddressService
             ->orderBy('ip')
             ->lockForUpdate()
             ->get()
-            ->groupBy(fn (Address $address) => $block->unitContaining($address->ip));
+            ->groupBy(fn (Address $address): ?string => $block->unitContaining($address->ip));
     }
 }

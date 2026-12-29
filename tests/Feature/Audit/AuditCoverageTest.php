@@ -122,7 +122,7 @@ it('keeps the exemption list free of entries nothing uses', function () {
     // A stale exemption is a hole nobody is watching: the route it excused is gone, but the entry
     // would silently excuse any future controller that happens to reuse the name.
     $handlers = array_map(
-        fn (array $route) => class_basename($route['class']).'@'.$route['method'],
+        fn (array $route): string => class_basename($route['class']).'@'.$route['method'],
         mutatingAuditedRoutes(),
     );
 

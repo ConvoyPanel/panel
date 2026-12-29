@@ -265,8 +265,8 @@ class ServerConfigData extends Data
 
         // Process disks first since we need them for boot order
         $disks = collect($raw)
-            ->filter(fn ($value, $key) => preg_match('/^(virtio|sata|scsi|ide)\d+$/', $key))
-            ->map(fn ($value, $key) => DiskData::fromRaw($key, $value));
+            ->filter(fn ($value, $key): int|false => preg_match('/^(virtio|sata|scsi|ide)\d+$/', $key))
+            ->map(fn ($value, $key): DiskData => DiskData::fromRaw($key, $value));
 
         // Process boot order by matching disk identifiers with parsed disks
         $bootDiskIdentifiers = [];
@@ -372,22 +372,22 @@ class ServerConfigData extends Data
                 $get('tpmstate0'),
             ) : null,
             unusedDisks                       : collect($raw)
-                ->filter(fn ($value, $key) => preg_match('/^unused\d+$/', $key))
+                ->filter(fn ($value, $key): int|false => preg_match('/^unused\d+$/', $key))
                 ->values(),
             usbDevices                        : collect($raw)
-                ->filter(fn ($value, $key) => preg_match('/^usb\d+$/', $key))
-                ->map(fn ($value, $key) => UsbDeviceData::fromRaw($key, $value)),
+                ->filter(fn ($value, $key): int|false => preg_match('/^usb\d+$/', $key))
+                ->map(fn ($value, $key): UsbDeviceData => UsbDeviceData::fromRaw($key, $value)),
             disks                             : $disks,
             virtioFileSystems                 : collect($raw)
-                ->filter(fn ($value, $key) => preg_match('/^virtiofs\d+$/', $key))
+                ->filter(fn ($value, $key): int|false => preg_match('/^virtiofs\d+$/', $key))
                 ->values(),
             parallelDevices                   : collect($raw)
-                ->filter(fn ($value, $key) => preg_match('/^parallel\d+$/', $key))
+                ->filter(fn ($value, $key): int|false => preg_match('/^parallel\d+$/', $key))
                 ->values(),
             // PVE numbers these `serial0`..`serial3` and never emits a bare
             // `serial` key, so reading one left this permanently empty.
             serialDevices                     : collect($raw)
-                ->filter(fn ($value, $key) => preg_match('/^serial\d+$/', $key))
+                ->filter(fn ($value, $key): int|false => preg_match('/^serial\d+$/', $key))
                 ->values(),
             digest                            : $get('digest'),
         );

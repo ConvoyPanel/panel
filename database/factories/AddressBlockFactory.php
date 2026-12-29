@@ -31,7 +31,7 @@ class AddressBlockFactory extends Factory
     /** The version follows base_ip — it is derived, not stored. */
     public function ipv6(): self
     {
-        return $this->state(fn () => [
+        return $this->state(fn (): array => [
             'base_ip' => $this->faker->ipv6(),
             'gateway' => $this->faker->ipv6(),
             'prefix_length_from' => 48,

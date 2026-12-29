@@ -52,7 +52,7 @@ class RevokeApplicationTokenCommand extends Command
 
         if ($tokens->count() > 1) {
             $this->components->error("{$tokens->count()} tokens are called {$name}. Revoke one with --id.");
-            $this->table(['ID', 'Created', 'Last used'], $tokens->map(fn (PersonalAccessToken $token) => [
+            $this->table(['ID', 'Created', 'Last used'], $tokens->map(fn (PersonalAccessToken $token): array => [
                 $token->id,
                 $token->created_at?->toDateTimeString(),
                 $token->last_used_at?->toDateTimeString() ?? 'Never',

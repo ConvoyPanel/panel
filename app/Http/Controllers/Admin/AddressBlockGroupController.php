@@ -116,7 +116,7 @@ class AddressBlockGroupController
             }
         }
 
-        usort($nearlyFull, fn (NearlyFullBlockData $a, NearlyFullBlockData $b) => $b->percent <=> $a->percent);
+        usort($nearlyFull, fn (NearlyFullBlockData $a, NearlyFullBlockData $b): int => $b->percent <=> $a->percent);
 
         return new IpamSummaryData(
             capacity: AddressCapacityData::forBlocks($blocks),

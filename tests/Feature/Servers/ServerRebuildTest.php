@@ -29,8 +29,8 @@ function chainedJobs(): Collection
     return collect(Queue::pushedJobs())
         ->flatten(1)
         ->map(fn (array $pushed) => $pushed['job'])
-        ->filter(fn (object $job) => ($job->chained ?? []) !== [])
-        ->flatMap(fn (object $job) => [$job, ...array_map(unserialize(...), $job->chained)]);
+        ->filter(fn (object $job): bool => ($job->chained ?? []) !== [])
+        ->flatMap(fn (object $job): array => [$job, ...array_map(unserialize(...), $job->chained)]);
 }
 
 /** @param array<string, mixed> $body */
@@ -60,8 +60,8 @@ it('keeps the SSH keys and nameservers of the guest it replaces', function () {
 
     $jobs = chainedJobs();
 
-    expect($jobs->firstWhere(fn (object $job) => $job instanceof UpdateSshKeysJob)?->keys)->toBe(KEPT_KEY)
-        ->and($jobs->firstWhere(fn (object $job) => $job instanceof ConfigureVmJob)->nameservers)
+    expect($jobs->firstWhere(fn (object $job): bool => $job instanceof UpdateSshKeysJob)?->keys)->toBe(KEPT_KEY)
+        ->and($jobs->firstWhere(fn (object $job): bool => $job instanceof ConfigureVmJob)->nameservers)
         ->toBe(['9.9.9.9', '149.112.112.112']);
 });
 
@@ -78,13 +78,13 @@ it('hands the kept SSH keys to another try when the rebuild fails', function () 
 it('clears the SSH keys when it is sent an empty list', function () {
     rebuild($this->user, $this->server->uuid, ['ssh_keys' => []]);
 
-    expect(chainedJobs()->contains(fn (object $job) => $job instanceof UpdateSshKeysJob))->toBeFalse();
+    expect(chainedJobs()->contains(fn (object $job): bool => $job instanceof UpdateSshKeysJob))->toBeFalse();
 });
 
 it('needs no password while there are keys to keep', function () {
     rebuild($this->user, $this->server->uuid, ['account_password' => null]);
 
-    expect(chainedJobs()->firstWhere(fn (object $job) => $job instanceof UpdateSshKeysJob)?->keys)->toBe(KEPT_KEY);
+    expect(chainedJobs()->firstWhere(fn (object $job): bool => $job instanceof UpdateSshKeysJob)?->keys)->toBe(KEPT_KEY);
 });
 
 it('refuses to install a server nobody could sign in to', function (string $guestKeys, array $body, bool $isWindows) {
@@ -113,7 +113,7 @@ it('has nothing to keep on a server that was never installed', function () {
 
     rebuild($this->user, $this->server->uuid);
 
-    Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/config'));
+    Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/config'));
 });
 
 it('gives the new guest the nameservers it was handed rather than the node\'s', function () {
@@ -121,7 +121,7 @@ it('gives the new guest the nameservers it was handed rather than the node\'s', 
 
     app(VmSyncService::class)->handle($this->server->refresh(), freshGuest: true, nameservers: ['9.9.9.9']);
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
         && ($request->data()['nameserver'] ?? null) === '9.9.9.9');
 });
 
@@ -343,7 +343,7 @@ describe('canceling', function () {
             ->deleteJson(sprintf($url, $this->server->uuid))
             ->assertNoContent();
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_contains($request->url(), 'tasks/UPID'));
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && str_contains($request->url(), 'tasks/UPID'));
         expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY)
             ->and($this->deployment->fresh()->status)->toBe(DeploymentStatus::FAILED)
             ->and(($this->step)('fetch-image')->error_code)->toBe('canceled')

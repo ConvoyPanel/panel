@@ -442,7 +442,7 @@ class Server extends Model
     {
         $storages = $this->node->backupStorages()->load('nodes');
 
-        return $storages->first(fn (Storage $storage) => $storage->isUsableOn($this->node)
+        return $storages->first(fn (Storage $storage): bool => $storage->isUsableOn($this->node)
             && $storage->hasRecordedRoom($this->node, $this->expectedBackupSize($storage)))
             ?? $storages->first();
     }
@@ -650,7 +650,7 @@ class Server extends Model
 
         $fields = array_filter(
             explode(',', $current),
-            fn (string $field) => $field !== '' && ! Str::startsWith($field, 'uuid='),
+            fn (string $field): bool => $field !== '' && ! Str::startsWith($field, 'uuid='),
         );
 
         return implode(',', ["uuid={$this->smbios_uuid}", ...$fields]);

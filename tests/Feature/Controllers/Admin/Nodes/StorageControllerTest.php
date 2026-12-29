@@ -38,7 +38,7 @@ function fakeStorage(string $name, int $total, int $used, string $content = 'ima
 {
     Http::fake([
         '*/cluster/resources*' => Http::response([
-            'data' => Node::query()->pluck('name')->map(fn (string $node) => [
+            'data' => Node::query()->pluck('name')->map(fn (string $node): array => [
                 'type' => 'storage',
                 'node' => $node,
                 'storage' => $name,
@@ -82,7 +82,7 @@ it('draws the figures the poll recorded and derives untracked + free-for-convoy'
 
 it('falls back gracefully when the node is offline', function () {
     // Connection failure on the live lookup must not fail the whole list.
-    Http::fake(fn () => throw new ConnectionException('node down'));
+    Http::fake(fn (): never => throw new ConnectionException('node down'));
 
     $response = $this->actingAs($this->user)->getJson(
         "/api/admin/nodes/{$this->node->id}/storages",
@@ -115,7 +115,7 @@ it('shows the last recorded capacity when the node is unreachable', function () 
         'discovered_at' => now()->subMinutes(6),
     ]);
 
-    Http::fake(fn () => throw new ConnectionException('node down'));
+    Http::fake(fn (): never => throw new ConnectionException('node down'));
 
     $row = $this->actingAs($this->user)
         ->getJson("/api/admin/nodes/{$this->node->id}/storages")
@@ -146,11 +146,11 @@ it('lists what the node has without waiting for the storages themselves', functi
         ->assertJsonPath('data.0.stores_kvm', true);
 
     // `/nodes/{node}/storage` reads every storage, and one that hangs keeps a pvedaemon worker.
-    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/storage'));
+    Http::assertNotSent(fn ($request): bool => str_ends_with($request->url(), '/storage'));
 });
 
 it('says that the node is unreachable instead of failing', function () {
-    Http::fake(fn () => throw new ConnectionException('cURL error 28: Connection timed out'));
+    Http::fake(fn (): never => throw new ConnectionException('cURL error 28: Connection timed out'));
 
     $this->actingAs($this->user)
         ->getJson("/api/admin/nodes/{$this->node->id}/storages/proxmox")
@@ -356,7 +356,7 @@ it('takes a shared storage with backups off a node without asking', function () 
 it('orders backups per node rather than across all of them', function () {
     // The response re-reads live capacity; the node being offline is irrelevant
     // to ordering and keeps this test about the pivot writes.
-    Http::fake(fn () => throw new ConnectionException('node down'));
+    Http::fake(fn (): never => throw new ConnectionException('node down'));
 
     // One pool reachable from two nodes: a drag on one must not reorder the other.
     $other = Node::factory()->create();

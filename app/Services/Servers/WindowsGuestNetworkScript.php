@@ -30,7 +30,7 @@ final class WindowsGuestNetworkScript
     public static function for(array $config, array $nameservers): ?string
     {
         $ipConfigs = CloudinitConfigData::fromRaw($config)->ipConfigs;
-        $dns = array_values(array_filter($nameservers, fn (string $ip) => filter_var($ip, FILTER_VALIDATE_IP) !== false));
+        $dns = array_values(array_filter($nameservers, fn (string $ip): bool => filter_var($ip, FILTER_VALIDATE_IP) !== false));
         $blocks = [];
 
         foreach (NetworkDeviceData::fromRaw($config) as $device) {
@@ -58,7 +58,7 @@ final class WindowsGuestNetworkScript
             ];
 
             if ($dns !== []) {
-                $lines[] = 'Set-DnsClientServerAddress -InterfaceIndex $i -ServerAddresses @('.implode(',', array_map(fn ($ip) => "'{$ip}'", $dns)).')';
+                $lines[] = 'Set-DnsClientServerAddress -InterfaceIndex $i -ServerAddresses @('.implode(',', array_map(fn ($ip): string => "'{$ip}'", $dns)).')';
             }
 
             $blocks[] = implode("\n", $lines);

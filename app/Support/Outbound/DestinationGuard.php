@@ -80,7 +80,7 @@ class DestinationGuard
 
         // Only the ones of its own family: IpUtils doesn't check that they match.
         $family = str_contains($address, ':') ? FILTER_FLAG_IPV6 : FILTER_FLAG_IPV4;
-        $networks = array_filter($this->allowlist(), fn (string $entry) => filter_var(
+        $networks = array_filter($this->allowlist(), fn (string $entry): bool => filter_var(
             explode('/', $entry)[0],
             FILTER_VALIDATE_IP,
             $family,
@@ -110,7 +110,7 @@ class DestinationGuard
     private function allowlist(): array
     {
         return array_values(array_filter(array_map(
-            fn (string $entry) => mb_strtolower(trim($entry)),
+            fn (string $entry): string => mb_strtolower(trim($entry)),
             explode(',', (string) config('convoy.outbound.allowed_hosts')),
         )));
     }

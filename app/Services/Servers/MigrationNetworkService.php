@@ -45,7 +45,7 @@ class MigrationNetworkService
     {
         return $server->networkInterface === null
             ? new Collection
-            : $this->on($server, $target)->map(fn (NetworkInterface $interface) => $this->verdict($server, $interface))->values();
+            : $this->on($server, $target)->map(fn (NetworkInterface $interface): MigrationNetworkData => $this->verdict($server, $interface))->values();
     }
 
     /**
@@ -61,12 +61,12 @@ class MigrationNetworkService
         $interfaces = $this->on($server, $target);
 
         // Without asking for new addresses, which takes a transaction each.
-        $keeping = $interfaces->first(fn (NetworkInterface $interface) => $this->keepsAddresses($server, $interface));
+        $keeping = $interfaces->first(fn (NetworkInterface $interface): bool => $this->keepsAddresses($server, $interface));
 
         return $keeping === null
             ? $interfaces->lazy()
-                ->map(fn (NetworkInterface $interface) => $this->verdict($server, $interface))
-                ->first(fn (MigrationNetworkData $option) => $option->refusal === null)
+                ->map(fn (NetworkInterface $interface): MigrationNetworkData => $this->verdict($server, $interface))
+                ->first(fn (MigrationNetworkData $option): bool => $option->refusal === null)
             : $this->verdict($server, $keeping);
     }
 
@@ -85,7 +85,7 @@ class MigrationNetworkService
                 : __('":bridge" on :target is not attached to :pools. Attach the pool to that bridge, or rename the bridge if it fronts a different network.', [
                     'bridge' => $bridge,
                     'target' => $target->display_name,
-                    'pools' => NameList::join(array_map(fn (string $pool) => '"'.$pool.'"', $verdict->missingPools)),
+                    'pools' => NameList::join(array_map(fn (string $pool): string => '"'.$pool.'"', $verdict->missingPools)),
                 ]);
         }
 
@@ -96,11 +96,11 @@ class MigrationNetworkService
         // Every network would do if not for this, so it's what has to be fixed.
         $snippets = $this->snippetRefusal($server, $target);
 
-        if ($snippets !== null && $interfaces->contains(fn (NetworkInterface $interface) => $this->allocation($server, $interface) !== null)) {
+        if ($snippets !== null && $interfaces->contains(fn (NetworkInterface $interface): bool => $this->allocation($server, $interface) !== null)) {
             return $snippets;
         }
 
-        if ($interfaces->every(fn (NetworkInterface $interface) => $this->vlanRefusal($server, $interface) !== null)) {
+        if ($interfaces->every(fn (NetworkInterface $interface): bool => $this->vlanRefusal($server, $interface) !== null)) {
             return __(':node has no bridge that carries VLAN :tag, which this server uses. Make one VLAN-aware in Proxmox and allow that tag.', ['node' => $target->display_name, 'tag' => $server->vlan_tag]);
         }
 
@@ -222,11 +222,11 @@ class MigrationNetworkService
             ->withAddressStateCounts()
             ->get()
             ->toBase()
-            ->reject(fn (AddressBlock $block) => $block->isSparse())
+            ->reject(fn (AddressBlock $block): bool => $block->isSparse())
             ->groupBy(fn (AddressBlock $block) => $block->version->value);
 
         return ($blocks->get(AddressVersion::IPv4->value) ?? $blocks->get(AddressVersion::IPv6->value))
-            ?->sum(fn (AddressBlock $block) => (int) $block->getAttribute('available_addresses_count'));
+            ?->sum(fn (AddressBlock $block): int => (int) $block->getAttribute('available_addresses_count'));
     }
 
     private function keepsAddresses(Server $server, NetworkInterface $interface): bool
@@ -252,7 +252,7 @@ class MigrationNetworkService
             ->get()
             ->toBase()
             ->each(fn (NetworkInterface $interface) => $interface->setRelation('node', $target))
-            ->sortBy(fn (NetworkInterface $interface) => [
+            ->sortBy(fn (NetworkInterface $interface): array => [
                 $interface->name !== $current?->name,
                 ! $interface->is_placement_target,
                 $interface->forwardsPorts() !== $current?->forwardsPorts(),

@@ -32,7 +32,7 @@ class ImageSchemaController
         $nodes = $request->filled('node_id')
             ? Node::query()->whereKey($nodeId)->get()
             : Node::query()->where('status', NodeStatus::ONLINE)->orderBy('id')->limit(self::NODES_TO_ASK)->get();
-        $node = $nodes->first(fn (Node $node) => $schemas->read($node) !== null);
+        $node = $nodes->first(fn (Node $node): bool => $schemas->read($node) !== null);
 
         return ['data' => [
             // Whose rules these are, so the UI can say so rather than implying
@@ -43,7 +43,7 @@ class ImageSchemaController
             // Proxmox values, so the form has to render them itself.
             'meta_keys' => OsProfiles::META_KEYS,
             'defaults' => collect(['l26', 'win11'])
-                ->mapWithKeys(fn (string $ostype) => [$ostype => OsProfiles::defaults($ostype)])
+                ->mapWithKeys(fn (string $ostype): array => [$ostype => OsProfiles::defaults($ostype)])
                 ->all(),
         ]];
     }

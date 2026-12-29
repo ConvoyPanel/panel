@@ -77,7 +77,7 @@ it('truncates an over-long provider error', function () {
 it('completes a step only when the work returns', function () {
     $step = makeStep();
 
-    $step->run(fn () => null);
+    $step->run(fn (): null => null);
 
     expect($step->status)->toBe(DeploymentStatus::COMPLETED)
         ->and($step->completed_at)->not->toBeNull();

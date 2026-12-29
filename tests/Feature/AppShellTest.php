@@ -6,7 +6,7 @@ beforeEach(function () {
     $this->mock(Vite::class, function ($mock) {
         $mock->shouldReceive('isRunningHot')->andReturnFalse()->byDefault();
         $mock->shouldReceive('reactRefresh')->andReturn('');
-        $mock->shouldReceive('asset')->andReturnUsing(fn (string $path) => "/build/{$path}");
+        $mock->shouldReceive('asset')->andReturnUsing(fn (string $path): string => "/build/{$path}");
         $mock->shouldReceive('__invoke')->andReturn('<script src="/build/app.js"></script>');
     });
 });

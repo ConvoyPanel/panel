@@ -293,7 +293,7 @@ class AddressController
             ->whereIn('id', $request->validated('ids'))
             ->get();
 
-        $eligible = $addresses->filter(fn (Address $address) => match ($action) {
+        $eligible = $addresses->filter(fn (Address $address): bool => match ($action) {
             'release' => $address->state === AddressState::Reserved
                 && ($address->state_reason?->isOperatorReleasable() ?? true),
             // Deleting an address out from under a running server breaks its networking. The

@@ -55,8 +55,8 @@ final class WebhookEvents
             ...array_column(WebhookEvent::cases(), 'value'),
             ...self::former(),
             ...array_map(
-                fn (AuditEvent $event) => $event->value,
-                array_filter(AuditEvent::cases(), fn (AuditEvent $event) => ! $event->isRetired()),
+                fn (AuditEvent $event): string => $event->value,
+                array_filter(AuditEvent::cases(), fn (AuditEvent $event): bool => ! $event->isRetired()),
             ),
         ];
     }

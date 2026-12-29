@@ -1,5 +1,6 @@
 <?php
 
+use App\Data\Node\Status\NodeStatusData;
 use App\Enums\Node\ConnectionErrorCode;
 use App\Exceptions\Proxmox\AgentUnavailableException;
 use App\Exceptions\Proxmox\RequestException;
@@ -83,7 +84,7 @@ it('signs the query along with the path', function () {
     proxmoxClientFor($node)->getHttpClientWithParams()
         ->get('/api2/json/nodes/{node}/tasks', ['limit' => 5, 'vmid' => 101]);
 
-    Http::assertSent(fn (Request $request) => pveClaim($node, $request) === [
+    Http::assertSent(fn (Request $request): bool => pveClaim($node, $request) === [
         'method' => 'GET',
         'path' => '/api2/json/nodes/pve-01/tasks?limit=5&vmid=101',
         'sha256' => hash('sha256', ''),
@@ -93,7 +94,7 @@ it('signs the query along with the path', function () {
 it('keeps Proxmox error messages that the agent passes on', function () {
     Http::fake(['*' => Http::response(['data' => null], 500, [AnchorProtocol::PVE_REASON_HEADER => 'VM 101 not running'])]);
 
-    expect(fn () => proxmoxClientFor(proxiedNode())->getStatus())
+    expect(fn (): NodeStatusData => proxmoxClientFor(proxiedNode())->getStatus())
         ->toThrow(RequestException::class, 'VM 101 not running');
 });
 
@@ -128,7 +129,7 @@ it('names the agent when it cannot reach Proxmox on the node', function () {
 it('does not call a node without an agent that carries Proxmox calls', function (Closure $node, string $message) {
     Http::fake();
 
-    expect(fn () => proxmoxClientFor($node())->getStatus())
+    expect(fn (): NodeStatusData => proxmoxClientFor($node())->getStatus())
         ->toThrow(AgentUnavailableException::class, $message);
 
     Http::assertNothingSent();
@@ -138,7 +139,7 @@ it('does not call a node without an agent that carries Proxmox calls', function 
         "Anchor isn't installed on pve-01.",
     ],
     'an older agent' => [
-        fn () => proxiedNode(['agent_capabilities' => ['console.qemu.vnc']]),
+        fn (): Node => proxiedNode(['agent_capabilities' => ['console.qemu.vnc']]),
         "Anchor on pve-01 can't carry Proxmox API calls.",
     ],
 ]);
@@ -148,5 +149,5 @@ it('files a node it cannot reach through Anchor under the agent', function (Clos
         ->toBe(ConnectionErrorCode::AGENT_UNAVAILABLE);
 })->with([
     'no agent' => [fn () => Node::factory()->withoutAgent()->create()],
-    'an older agent' => [fn () => proxiedNode(['agent_capabilities' => ['console.qemu.vnc']])],
+    'an older agent' => [fn (): Node => proxiedNode(['agent_capabilities' => ['console.qemu.vnc']])],
 ]);

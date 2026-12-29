@@ -60,7 +60,7 @@ class LostGuestService
      */
     public function locate(Collection $servers): Collection
     {
-        $lost = $servers->filter(fn (Server $server) => $server->smbios_uuid !== null && $this->isLost($server));
+        $lost = $servers->filter(fn (Server $server): bool => $server->smbios_uuid !== null && $this->isLost($server));
 
         if ($lost->isEmpty()) {
             return collect();
@@ -74,9 +74,9 @@ class LostGuestService
             ->get()
             ->groupBy('smbios_uuid');
 
-        return $lost->mapWithKeys(fn (Server $server) => [
+        return $lost->mapWithKeys(fn (Server $server): array => [
             $server->id => array_values($guests->get($server->smbios_uuid, collect())
-                ->map(fn (UnmanagedGuest $guest) => new GuestLocationData(
+                ->map(fn (UnmanagedGuest $guest): GuestLocationData => new GuestLocationData(
                     nodeId: $guest->node_id,
                     nodeName: $guest->node->display_name,
                     vmid: $guest->vmid,

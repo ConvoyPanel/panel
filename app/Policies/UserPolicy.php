@@ -137,7 +137,7 @@ class UserPolicy
      */
     private function heldByToken(array $abilities): Closure
     {
-        return fn (AdminPermission $permission) => AdminPermissions::grantedByToken($abilities, $permission);
+        return fn (AdminPermission $permission): bool => AdminPermissions::grantedByToken($abilities, $permission);
     }
 
     /**

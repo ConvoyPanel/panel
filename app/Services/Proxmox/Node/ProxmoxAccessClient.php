@@ -17,7 +17,7 @@ class ProxmoxAccessClient extends ProxmoxClient
             ->get('/api2/json/access/users')
             ->json();
 
-        $users = array_map(fn ($user) => UserData::fromRaw($user), $this->getData($response));
+        $users = array_map(fn ($user): UserData => UserData::fromRaw($user), $this->getData($response));
 
         return UserData::collect($users, DataCollection::class);
     }

@@ -87,7 +87,7 @@ describe('policies', function () {
             $this->getJson("/api/application/v1/{$list}?{$unknown}")
                 ->assertUnprocessable()
                 ->assertJsonPath('code', 'unknown_parameter')
-                ->assertJsonPath("errors.{$name}", fn () => true);
+                ->assertJsonPath("errors.{$name}", fn (): true => true);
         }
     })->with([
         ['firewall-policies', FirewallPolicy::class],
@@ -102,7 +102,7 @@ it('looks after the endpoints that read no filter at all', function () {
     $this->getJson("/api/application/v1{$disks}?filter[interface]=scsi1&sort=size")
         ->assertUnprocessable()
         ->assertJsonPath('code', 'unknown_parameter')
-        ->assertJsonPath('errors', fn (array $errors) => array_keys($errors) === ['filter.interface', 'sort']);
+        ->assertJsonPath('errors', fn (array $errors): bool => array_keys($errors) === ['filter.interface', 'sort']);
     $this->getJson("/api/application/v1{$disks}?filter=scsi1")->assertUnprocessable();
     $this->getJson("/api/application/v1{$disks}")->assertOk();
 
@@ -110,8 +110,8 @@ it('looks after the endpoints that read no filter at all', function () {
     $this->flushHeaders()->actingAs(admin())->getJson("/api/admin{$disks}?sort=size")->assertOk();
 
     $unguarded = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), ['api/application/v1/', 'api/client/v1/']) && in_array('GET', $route->methods(), true))
-        ->reject(fn (RoutingRoute $route) => in_array(RefuseIgnoredListParameters::class, $route->gatherMiddleware(), true))
+        ->filter(fn (RoutingRoute $route): bool => Str::startsWith($route->uri(), ['api/application/v1/', 'api/client/v1/']) && in_array('GET', $route->methods(), true))
+        ->reject(fn (RoutingRoute $route): bool => in_array(RefuseIgnoredListParameters::class, $route->gatherMiddleware(), true))
         ->map(fn (RoutingRoute $route) => $route->uri());
     expect($unguarded->all())->toBe([]);
 });
@@ -218,7 +218,7 @@ describe('a body it cannot read', function () {
     it('leaves uploads their own types', function (string $path, string $type) {
         $refusal = fn () => (new RefuseMalformedInput)->handle(
             Request::create("/{$path}", 'PUT', server: ['CONTENT_TYPE' => $type], content: 'bytes'),
-            fn () => new Response('read'),
+            fn (): Response => new Response('read'),
         );
 
         expect($refusal()->getContent())->toBe('read');

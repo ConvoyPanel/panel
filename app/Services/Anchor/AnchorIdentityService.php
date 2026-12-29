@@ -144,7 +144,7 @@ class AnchorIdentityService
 
         $installation = $this->find($uuid);
         $secret = $installation === null ? null : collect($this->secrets($installation))
-            ->first(fn (string $secret) => $this->isSignedWith($parsed, $secret));
+            ->first(fn (string $secret): bool => $this->isSignedWith($parsed, $secret));
 
         if ($installation === null || $secret === null) {
             return null;

@@ -24,8 +24,8 @@ enum PortForwardProtocol: string
     public function overlaps(self $other): bool
     {
         return array_intersect(
-            array_map(fn (self $p) => $p->value, $this->transports()),
-            array_map(fn (self $p) => $p->value, $other->transports()),
+            array_map(fn (self $p): string => $p->value, $this->transports()),
+            array_map(fn (self $p): string => $p->value, $other->transports()),
         ) !== [];
     }
 }

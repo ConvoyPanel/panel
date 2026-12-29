@@ -13,9 +13,9 @@ class UpdateBackupScheduleRequest extends StoreBackupScheduleRequest
     public function rules(): array
     {
         return collect(parent::rules())
-            ->map(fn (array $rules, string $field) => match ($field) {
+            ->map(fn (array $rules, string $field): array => match ($field) {
                 'frequency', 'time', 'weekdays', 'weekdays.*', 'day_of_month' => $rules,
-                default => ['sometimes', ...array_values(array_filter($rules, fn ($rule) => $rule !== 'required'))],
+                default => ['sometimes', ...array_values(array_filter($rules, fn ($rule): bool => $rule !== 'required'))],
             })
             ->merge($this->cadenceRules(required: false))
             ->all();

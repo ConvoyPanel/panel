@@ -145,9 +145,9 @@ class FirewallPolicyRequest extends BaseApiRequest
             ]),
             ...$this->targetAttributes(),
             ...($this->has('rules') ? ['rules' => array_map(
-                fn (array $rule) => array_filter(
+                fn (array $rule): array => array_filter(
                     ['enabled' => $rule['is_enabled'] ?? true, ...Arr::except($rule, 'is_enabled')],
-                    fn ($value) => $value !== null && $value !== '',
+                    fn ($value): bool => $value !== null && $value !== '',
                 ),
                 $this->validated('rules'),
             )] : []),

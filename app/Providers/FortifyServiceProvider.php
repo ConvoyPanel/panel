@@ -42,7 +42,7 @@ class FortifyServiceProvider extends ServiceProvider
         // Fortify's challenge controller type-hints the parent, so the binding is
         // what gets our subclass injected. See SecondFactorLoginRequest.
         $this->app->bind(TwoFactorLoginRequest::class, SecondFactorLoginRequest::class);
-        $this->app->singleton(TwoFactorAuthenticationProvider::class, fn ($app) => new AuthenticatorCodes(
+        $this->app->singleton(TwoFactorAuthenticationProvider::class, fn ($app): AuthenticatorCodes => new AuthenticatorCodes(
             $app->make(Google2FA::class),
             $app->make(Repository::class),
         ));
@@ -55,7 +55,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::ignoreRoutes();
 
-        Fortify::authenticateThrough(fn () => array_filter([
+        Fortify::authenticateThrough(fn (): array => array_filter([
             config('fortify.limiters.login') ? null : EnsureLoginIsNotThrottled::class,
             config('fortify.lowercase_usernames') ? CanonicalizeUsername::class : null,
             Features::enabled(Features::twoFactorAuthentication())

@@ -179,13 +179,13 @@ class ServerMediaService
             throw new ISOAlreadyMountedException;
         }
 
-        $isEmpty = fn (array $drive) => $drive['now']?->diskMediaType === DiskMediaType::CDROM
+        $isEmpty = fn (array $drive): bool => $drive['now']?->diskMediaType === DiskMediaType::CDROM
             && $drive['now']->volume === 'none'
             && $drive['next'] === null;
 
         $slot = $drives->filter($isEmpty)->keys()->first()
             ?? collect(self::IDE_SLOTS)
-                ->diff($config->disks->map(fn (DiskData $disk) => $disk->interface->value))
+                ->diff($config->disks->map(fn (DiskData $disk): string => $disk->interface->value))
                 ->diff($drives->keys())
                 ->first()
             ?? throw new NoAvailableDiskInterfaceException;
@@ -218,7 +218,7 @@ class ServerMediaService
             throw new ISOAlreadyUnmountedException;
         }
 
-        $slots->each(fn (string $slot) => $this->eject($server, $slot));
+        $slots->each(fn (string $slot): string => $this->eject($server, $slot));
     }
 
     /**
@@ -279,7 +279,7 @@ class ServerMediaService
     {
         return array_values(array_filter(
             array_keys($config),
-            fn (string $key) => preg_match('/^(ide|sata|scsi|virtio)\d+$/', $key) === 1
+            fn (string $key): bool => preg_match('/^(ide|sata|scsi|virtio)\d+$/', $key) === 1
                 && ! str_contains((string) $config[$key], 'media=cdrom'),
         ));
     }
@@ -324,11 +324,11 @@ class ServerMediaService
      */
     private function drives(Server $server): Collection
     {
-        $parse = fn (string $slot, mixed $value) => is_string($value) ? DiskData::fromRaw($slot, $value) : null;
+        $parse = fn (string $slot, mixed $value): ?DiskData => is_string($value) ? DiskData::fromRaw($slot, $value) : null;
 
         return collect($this->config->setServer($server)->getPendingConfig())
-            ->filter(fn (array $row) => preg_match('/^(ide|sata|scsi)\d+$/', (string) ($row['key'] ?? '')) === 1)
-            ->mapWithKeys(fn (array $row) => [$row['key'] => [
+            ->filter(fn (array $row): bool => preg_match('/^(ide|sata|scsi)\d+$/', (string) ($row['key'] ?? '')) === 1)
+            ->mapWithKeys(fn (array $row): array => [$row['key'] => [
                 'now' => $parse($row['key'], $row['value'] ?? null),
                 'next' => $parse($row['key'], $row['pending'] ?? null),
             ]]);
@@ -340,7 +340,7 @@ class ServerMediaService
      */
     private function holding(Collection $drives, string $volume): Collection
     {
-        return $drives->filter(fn (array $drive) => $volume === ($this->medium($drive['now']) ?? $this->medium($drive['next']))?->volume);
+        return $drives->filter(fn (array $drive): bool => $volume === ($this->medium($drive['now']) ?? $this->medium($drive['next']))?->volume);
     }
 
     /** The drive if it's a CD drive with an ISO in it. The cloud-init drive isn't one. */

@@ -69,8 +69,8 @@ beforeEach(function () {
 
         return $job;
     };
-    $this->writes = fn (): array => Http::recorded(fn (Request $request) => $request->method() !== 'GET')
-        ->map(fn (array $pair) => $pair[0]->method().' '.basename($pair[0]->url()))->values()->all();
+    $this->writes = fn (): array => Http::recorded(fn (Request $request): bool => $request->method() !== 'GET')
+        ->map(fn (array $pair): string => $pair[0]->method().' '.basename($pair[0]->url()))->values()->all();
 });
 
 it('waits for the VM that is being created, then stops it', function () {
@@ -143,9 +143,9 @@ it('ends the install, so that nothing starts the VM again', function () {
     foreach ([new ImportVmJob($this->import), new SendPowerCommandJob($start, PowerCommand::START), new CompleteDeploymentJob($this->install->fresh())] as $job) {
         $job->withFakeQueueInteractions();
         $job->chained = ['the next step'];
-        $middleware = collect($job->middleware())->first(fn (object $middleware) => $middleware instanceof StopWithDeletion);
+        $middleware = collect($job->middleware())->first(fn (object $middleware): bool => $middleware instanceof StopWithDeletion);
 
-        $middleware->handle($job, fn () => throw new LogicException('The job ran.'));
+        $middleware->handle($job, fn (): never => throw new LogicException('The job ran.'));
 
         expect($job->chained)->toBe([]);
         $job->assertNotFailed()->assertNotReleased();

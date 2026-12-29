@@ -83,7 +83,7 @@ final class VlanTagSet
     public function toString(): string
     {
         return implode(',', array_map(
-            fn (array $range) => $range[0] === $range[1] ? (string) $range[0] : "{$range[0]}-{$range[1]}",
+            fn (array $range): string => $range[0] === $range[1] ? (string) $range[0] : "{$range[0]}-{$range[1]}",
             $this->ranges,
         ));
     }
@@ -94,7 +94,7 @@ final class VlanTagSet
     public function describe(): string
     {
         $parts = array_map(
-            fn (array $range) => $range[0] === $range[1] ? (string) $range[0] : "{$range[0]}–{$range[1]}",
+            fn (array $range): string => $range[0] === $range[1] ? (string) $range[0] : "{$range[0]}–{$range[1]}",
             $this->ranges,
         );
 
@@ -113,7 +113,7 @@ final class VlanTagSet
      */
     private static function merge(array $ranges): array
     {
-        usort($ranges, fn (array $a, array $b) => $a[0] <=> $b[0]);
+        usort($ranges, fn (array $a, array $b): int => $a[0] <=> $b[0]);
 
         $merged = [];
 

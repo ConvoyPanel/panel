@@ -89,7 +89,7 @@ it('expires an observation on the same clock as the poll data', function () {
     $this->cache->observe($this->server, PowerState::RUNNING);
 
     Cache::shouldHaveReceived('put')->once()->withArgs(
-        fn (string $key, array $value, $expiry) => $key === "server:{$this->server->id}:power-state"
+        fn (string $key, array $value, $expiry): bool => $key === "server:{$this->server->id}:power-state"
             && $value['state'] === PowerState::RUNNING->value
             && $value['observed_at'] === now()->getTimestampMs()
             && $expiry->equalTo(now()->addMinutes(GuestStateCache::TTL_MINUTES))

@@ -56,7 +56,7 @@ function fakeResizeRun(array $statuses): void
 function resizeCallsSent(): int
 {
     return collect(Http::recorded())
-        ->filter(fn ($pair) => str_contains($pair[0]->url(), '/resize'))
+        ->filter(fn ($pair): bool => str_contains($pair[0]->url(), '/resize'))
         ->count();
 }
 
@@ -67,7 +67,7 @@ it('waits for the resize task instead of returning as soon as PVE accepts it', f
     app(DiskResizeService::class)->resize($server, diskToGrow(), RESIZE_TARGET_BYTES);
 
     // The size goes out absolute (a relative `+N` would stack across retries).
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/resize')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/resize')
         && $request->method() === 'PUT'
         && $request['disk'] === 'sata0'
         && $request['size'] === '52428800K');
@@ -89,7 +89,7 @@ it('retries once when the node times out on qemu-img, and succeeds', function ()
     // Only the pause between attempts -- both task reads answered immediately,
     // so nothing was spent polling.
     Sleep::assertSleptTimes(1);
-    Sleep::assertSlept(fn ($duration) => (int) $duration->totalSeconds === 10);
+    Sleep::assertSlept(fn ($duration): bool => (int) $duration->totalSeconds === 10);
 });
 
 it('retries a config lock it could not take, which is the same race seen from the other side', function () {

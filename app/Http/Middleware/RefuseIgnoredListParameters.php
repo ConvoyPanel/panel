@@ -50,7 +50,7 @@ class RefuseIgnoredListParameters
 
         return [
             ...(is_array($filter)
-                ? array_map(fn (string|int $name) => "filter.{$name}", array_keys($filter))
+                ? array_map(fn (string|int $name): string => "filter.{$name}", array_keys($filter))
                 : ($request->query->has('filter') ? ['filter'] : [])),
             ...array_values(array_filter(['sort', 'include'], fn (string $name) => $request->query->has($name))),
         ];

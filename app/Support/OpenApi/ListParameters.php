@@ -47,7 +47,7 @@ class ListParameters extends OperationExtension
         }
 
         $endpoint = 'GET /'.Area::pathIn($routeInfo->route->uri());
-        $calls = (new NodeFinder)->find($method, fn (Node $node) => $node instanceof MethodCall || $node instanceof StaticCall);
+        $calls = (new NodeFinder)->find($method, fn (Node $node): bool => $node instanceof MethodCall || $node instanceof StaticCall);
         $parameters = [];
 
         foreach ($calls as $call) {
@@ -74,13 +74,13 @@ class ListParameters extends OperationExtension
             }
         }
 
-        usort($parameters, fn (Parameter $a, Parameter $b) => $this->order($a) <=> $this->order($b));
+        usort($parameters, fn (Parameter $a, Parameter $b): int => $this->order($a) <=> $this->order($b));
 
         // One the controller also reads itself may already be there, without a text.
         $names = array_map(fn (Parameter $parameter) => $parameter->name, $parameters);
         $operation->parameters = array_values(array_filter(
             $operation->parameters,
-            fn (mixed $parameter) => ! $parameter instanceof Parameter || ! in_array($parameter->name, $names, true),
+            fn (mixed $parameter): bool => ! $parameter instanceof Parameter || ! in_array($parameter->name, $names, true),
         ));
         $operation->addParameters($parameters);
     }

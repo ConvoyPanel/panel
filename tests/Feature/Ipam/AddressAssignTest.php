@@ -47,7 +47,7 @@ it('gives a server an address that has no row yet', function () {
 });
 
 it('refuses an address that is taken', function (array $row, string $message) {
-    Address::factory()->for($this->block)->create(['ip' => '2001:db8::50', ...value($row['with'] ?? fn () => $row)]);
+    Address::factory()->for($this->block)->create(['ip' => '2001:db8::50', ...value($row['with'] ?? fn (): array => $row)]);
 
     assignAddress('2001:db8::50', $this->server)
         ->assertUnprocessable()
@@ -56,7 +56,7 @@ it('refuses an address that is taken', function (array $row, string $message) {
     Queue::assertNothingPushed();
 })->with([
     'reserved' => [['state' => AddressState::Reserved, 'state_reason' => AddressStateReason::Admin], '2001:db8::50 is reserved.'],
-    'in use' => [['with' => fn () => ['server_id' => Server::factory()->for(Node::factory())->for(Storage::factory())->create()->id]], '2001:db8::50 is in use by another server.'],
+    'in use' => [['with' => fn (): array => ['server_id' => Server::factory()->for(Node::factory())->for(Storage::factory())->create()->id]], '2001:db8::50 is in use by another server.'],
 ]);
 
 it('leaves no row behind when the server cannot reach the pool', function () {

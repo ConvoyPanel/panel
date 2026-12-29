@@ -23,7 +23,7 @@ class CheckPendingChangesCommand extends Command
             ->whereNotNull('pending_changes')
             ->with('node')
             ->lazyById()
-            ->reject(fn (Server $server) => SkipIfNodeIsDown::isDown($server->node))
+            ->reject(fn (Server $server): bool => SkipIfNodeIsDown::isDown($server->node))
             ->each(fn (Server $server) => CheckPendingChangesJob::dispatch($server)->onQueue(JobQueue::SYNC));
 
         return self::SUCCESS;

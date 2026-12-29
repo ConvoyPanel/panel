@@ -62,6 +62,6 @@ class StepWaitData extends Data
             // A deletion also needs the node that has the VM of a server that couldn't be switched over.
             ->merge($step->deployment->type === DeploymentType::DELETE ? app(MigrationLeftoverService::class)->neededNodes($server) : [])
             ->filter()
-            ->first(fn (Node $node) => SkipIfNodeIsDown::isDown($node));
+            ->first(fn (Node $node): bool => SkipIfNodeIsDown::isDown($node));
     }
 }

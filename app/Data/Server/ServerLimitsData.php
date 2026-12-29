@@ -63,6 +63,6 @@ class ServerLimitsData extends Data
     {
         $names = array_flip(self::COLUMNS);
 
-        return array_map(fn (string $column) => isset($names[$column]) ? "limits.{$names[$column]}" : $column, $columns);
+        return array_map(fn (string $column): string => isset($names[$column]) ? "limits.{$names[$column]}" : $column, $columns);
     }
 }

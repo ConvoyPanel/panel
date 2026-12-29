@@ -21,7 +21,7 @@ class OAuthConnectionController
             ->get();
 
         return OAuthConnectionData::collect(
-            $connections->map(fn (OAuthConnection $connection) => OAuthConnectionData::fromModel($connection)),
+            $connections->map(fn (OAuthConnection $connection): OAuthConnectionData => OAuthConnectionData::fromModel($connection)),
             DataCollection::class,
         );
     }

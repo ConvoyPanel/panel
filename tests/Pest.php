@@ -121,7 +121,7 @@ function operator(array $permissions): User
     $role = AdminRole::create([
         'name' => 'Role '.Str::random(8),
         'description' => null,
-        'permissions' => array_map(fn (AdminPermission $p) => $p->value, $permissions),
+        'permissions' => array_map(fn (AdminPermission $p): string => $p->value, $permissions),
     ]);
 
     return User::factory()->create(['admin_role_id' => $role->id]);
@@ -139,7 +139,7 @@ function subuser(Server $server, array $permissions, ?User $user = null): User
     ServerSubuser::create([
         'server_id' => $server->id,
         'user_id' => $user->id,
-        'permissions' => array_map(fn (ServerPermission $p) => $p->value, $permissions),
+        'permissions' => array_map(fn (ServerPermission $p): string => $p->value, $permissions),
     ]);
 
     return $user;
@@ -298,7 +298,7 @@ function backupListing(): Closure
             ->whereNotNull('file_name')
             ->whereRelation('storage', 'name', rawurldecode($matches[1]))
             ->get()
-            ->map(fn (Backup $backup) => [
+            ->map(fn (Backup $backup): array => [
                 'volid' => "{$backup->storage->name}:backup/{$backup->file_name}",
                 'format' => 'vma.zst',
                 'content' => 'backup',
@@ -319,7 +319,7 @@ function backupListing(): Closure
  */
 function fakeRestorePreflight(): array
 {
-    $disk = fn () => Storage::query()->orderBy('id')->value('name').':vm-100-disk-0,size=20G';
+    $disk = fn (): string => Storage::query()->orderBy('id')->value('name').':vm-100-disk-0,size=20G';
 
     return [
         '*/content?content=backup*' => backupListing(),
@@ -344,7 +344,7 @@ function fakeNodeBridges(array $bridges, array $overrides = []): void
 {
     Http::fake($overrides + [
         '*/network*' => Http::response([
-            'data' => array_map(fn (array $bridge) => $bridge + ['type' => 'bridge', 'active' => 1], $bridges),
+            'data' => array_map(fn (array $bridge): array => $bridge + ['type' => 'bridge', 'active' => 1], $bridges),
         ]),
     ]);
 }

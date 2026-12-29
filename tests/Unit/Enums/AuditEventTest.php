@@ -10,7 +10,7 @@ use App\Enums\Audit\AuditVisibility;
  */
 
 it('has no duplicate event values', function () {
-    $values = array_map(fn (AuditEvent $event) => $event->value, AuditEvent::cases());
+    $values = array_map(fn (AuditEvent $event): string => $event->value, AuditEvent::cases());
 
     expect(array_unique($values))->toHaveCount(count($values));
 });
@@ -46,7 +46,7 @@ it('prunes high-churn operational events', function () {
 it('reports every forever-retained event through the helper the pruner uses', function () {
     $expected = array_values(array_filter(
         AuditEvent::cases(),
-        fn (AuditEvent $event) => $event->retention() === AuditRetention::FOREVER,
+        fn (AuditEvent $event): bool => $event->retention() === AuditRetention::FOREVER,
     ));
 
     expect(AuditEvent::retainedForever())->toBe($expected)->not->toBeEmpty();

@@ -65,7 +65,7 @@ class MigrationStorageService
      */
     public function default(Server $server, Node $target, Collection $options): ?MigrationStorageData
     {
-        $usable = $options->filter(fn (MigrationStorageData $option) => $option->refusal === null);
+        $usable = $options->filter(fn (MigrationStorageData $option): bool => $option->refusal === null);
         $sameName = $this->on($target)->firstWhere('name', $server->storage->name);
 
         return $usable->firstWhere('id', $sameName?->id)
@@ -78,8 +78,8 @@ class MigrationStorageService
         $staying = $this->staying($server, $transport, $this->toPlace($server, $target, $transport, $preconditions));
 
         return $this->on($target)
-            ->map(fn (Storage $storage) => $this->capacity->rejects($target, $storage, (int) $staying->get($storage->name, 0)))
-            ->first(fn (?string $refusal) => $refusal !== null);
+            ->map(fn (Storage $storage): ?string => $this->capacity->rejects($target, $storage, (int) $staying->get($storage->name, 0)))
+            ->first(fn (?string $refusal): bool => $refusal !== null);
     }
 
     /**
@@ -95,7 +95,7 @@ class MigrationStorageService
         }
 
         return $this->toPlace($server, $target, $transport, $preconditions)
-            ->reject(fn (int $bytes, string $name) => $name === $picked->name)
+            ->reject(fn (int $bytes, string $name): bool => $name === $picked->name)
             ->map(fn () => $picked->name)
             ->all();
     }
@@ -124,7 +124,7 @@ class MigrationStorageService
         $there = $target->loadMissing('storages')->storages->pluck('name')
             ->diff($preconditions->blockerFor($target->name)->unavailableStorages ?? []);
 
-        return $sizes->filter(fn (int $bytes, string $name) => $name === $server->storage->name || ! $there->contains($name));
+        return $sizes->filter(fn (int $bytes, string $name): bool => $name === $server->storage->name || ! $there->contains($name));
     }
 
     /** @return Collection<int, Storage> */
@@ -158,12 +158,12 @@ class MigrationStorageService
 
         if ($disks->isEmpty()) {
             return collect([$server->storage->name => (int) $server->disk])
-                ->reject(fn () => $transport === MigrationTransport::Cluster && $server->storage->is_pve_shared);
+                ->reject(fn (): bool => $transport === MigrationTransport::Cluster && $server->storage->is_pve_shared);
         }
 
         return $disks
-            ->reject(fn (ServerDisk $disk) => $transport === MigrationTransport::Cluster && $disk->storage->is_pve_shared)
+            ->reject(fn (ServerDisk $disk): bool => $transport === MigrationTransport::Cluster && $disk->storage->is_pve_shared)
             ->groupBy(fn (ServerDisk $disk) => $disk->storage->name)
-            ->map(fn (Collection $disks) => (int) $disks->sum('size'));
+            ->map(fn (Collection $disks): int => (int) $disks->sum('size'));
     }
 }

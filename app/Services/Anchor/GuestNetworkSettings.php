@@ -44,8 +44,8 @@ class GuestNetworkSettings
         $interfaces = $node->networkInterfaces()->orderBy('name')->get();
         $canIsolate = $node->anchorCan(self::ISOLATION_CAPABILITY);
         $networks = $interfaces
-            ->filter(fn (NetworkInterface $interface) => $interface->is_node_blocked || ($canIsolate && $interface->is_isolated))
-            ->flatMap(fn (NetworkInterface $interface) => $this->networks($node, $interface))
+            ->filter(fn (NetworkInterface $interface): bool => $interface->is_node_blocked || ($canIsolate && $interface->is_isolated))
+            ->flatMap(fn (NetworkInterface $interface): array => $this->networks($node, $interface))
             ->unique('bridge')
             ->take(self::MAX_NETWORKS)
             ->values()
@@ -72,7 +72,7 @@ class GuestNetworkSettings
     {
         $isBlocked = $interface->is_node_blocked;
 
-        return array_map(fn (string $bridge) => [
+        return array_map(fn (string $bridge): array => [
             'bridge' => $bridge,
             'block_node' => $isBlocked,
             'block_tailscale' => $isBlocked,
@@ -94,7 +94,7 @@ class GuestNetworkSettings
     private function hasBridgesOfItsOwn(Collection $interfaces): bool
     {
         return $interfaces->contains(
-            fn (NetworkInterface $interface) => ! $interface->isManagedNat() && ($interface->node_interfaces ?? []) !== [],
+            fn (NetworkInterface $interface): bool => ! $interface->isManagedNat() && ($interface->node_interfaces ?? []) !== [],
         );
     }
 }

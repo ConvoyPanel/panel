@@ -40,7 +40,7 @@ it('starts the copy, and moves the disk and the server once Proxmox has finished
         ->assertStatus(202)
         ->assertJsonPath('data.moving_to_storage_name', 'fast');
 
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/move_disk')
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/move_disk')
         && $request['disk'] === 'scsi0' && $request['storage'] === 'fast' && $request['delete'] === 1);
     Queue::assertPushed(FinishDiskMoveJob::class);
     expect($this->disk->refresh()->storage_id)->not->toBe($this->target->id)

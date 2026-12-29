@@ -94,7 +94,7 @@ class BlockOverlapService
                     ->whereHas('addressBlockGroup.networkInterfaces', fn ($query) => $query->whereIn('node_id', $interfaces->pluck('node_id')))))
             ->orderBy('id')
             ->get()
-            ->first(fn (AddressBlock $other) => $other->address_block_group_id === $pool?->id
+            ->first(fn (AddressBlock $other): bool => $other->address_block_group_id === $pool?->id
                 || ! $reused
                 || $other->addressBlockGroup->belongsToNatNetwork()
                 || $this->shareNetwork($interfaces, $other->addressBlockGroup->networkInterfaces));
@@ -117,7 +117,7 @@ class BlockOverlapService
     private function shareNetwork(Collection $ours, Collection $theirs): bool
     {
         return $ours->contains(fn (NetworkInterface $a) => $theirs->contains(
-            fn (NetworkInterface $b) => $a->id === $b->id
+            fn (NetworkInterface $b): bool => $a->id === $b->id
                 && ($a->pivot->vlan_tag === null || $b->pivot->vlan_tag === null || $a->pivot->vlan_tag === $b->pivot->vlan_tag),
         ));
     }

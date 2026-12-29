@@ -177,7 +177,7 @@ class ProxmoxMigrationClient extends ProxmoxClient
                 'online' => $online,
                 'with-local-disks' => true,
                 ...($storageMap === [] ? [] : [
-                    'targetstorage' => collect($storageMap)->map(fn (string $to, string $from) => "{$from}:{$to}")->implode(','),
+                    'targetstorage' => collect($storageMap)->map(fn (string $to, string $from): string => "{$from}:{$to}")->implode(','),
                 ]),
             ])
             ->json();

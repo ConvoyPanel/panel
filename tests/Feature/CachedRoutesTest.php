@@ -24,7 +24,7 @@ function addressOf(Route $route): string
     return '/'.ltrim(preg_replace_callback('/\{(\w+)(?::\w+)?\??\}/', function (array $matches) use ($route) {
         $pattern = $route->wheres[$matches[1]] ?? '[^/]+';
 
-        return collect(ROUTE_PARAMETER_SAMPLES)->first(fn (string $sample) => preg_match("#^(?:{$pattern})$#", $sample) === 1)
+        return collect(ROUTE_PARAMETER_SAMPLES)->first(fn (string $sample): bool => preg_match("#^(?:{$pattern})$#", $sample) === 1)
             ?? throw new LogicException("Add a sample that fits {{$matches[1]}} of {$route->uri()}.");
     }, $route->uri()), '/');
 }
@@ -47,11 +47,11 @@ it('answers every address with its own route', function () {
     $routes = app('router')->getRoutes();
 
     $shadowed = collect($routes->getRoutes())
-        ->filter(fn (Route $route) => in_array('GET', $route->methods(), true))
-        ->mapWithKeys(fn (Route $route) => [
+        ->filter(fn (Route $route): bool => in_array('GET', $route->methods(), true))
+        ->mapWithKeys(fn (Route $route): array => [
             $route->uri() => $routes->match(Request::create(addressOf($route)))->uri(),
         ])
-        ->reject(fn (string $matched, string $uri) => $matched === $uri);
+        ->reject(fn (string $matched, string $uri): bool => $matched === $uri);
 
     expect($routes->getRoutes())->not->toBeEmpty()
         ->and($shadowed->all())->toBe([]);

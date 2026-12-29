@@ -56,7 +56,7 @@ class ServerHostKeyService
         }
 
         $server->update([
-            'host_keys' => array_map(fn (SshPublicKey $key) => $key->line(), $keys),
+            'host_keys' => array_map(fn (SshPublicKey $key): string => $key->line(), $keys),
             'host_keys_fetched_at' => CarbonImmutable::now(),
         ]);
 

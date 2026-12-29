@@ -41,7 +41,7 @@ class NodeAddressMemory
      */
     public function middleware(Node $node): Closure
     {
-        return fn (callable $handler) => function (RequestInterface $request, array $options) use ($handler, $node): PromiseInterface {
+        return fn (callable $handler): Closure => function (RequestInterface $request, array $options) use ($handler, $node): PromiseInterface {
             $host = trim($request->getUri()->getHost(), '[]');
 
             if (! $node->exists || ($options['verify'] ?? true) === false || filter_var($host, FILTER_VALIDATE_IP) !== false) {

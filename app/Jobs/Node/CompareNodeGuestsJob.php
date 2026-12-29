@@ -37,7 +37,7 @@ class CompareNodeGuestsJob implements ShouldQueue
             return;
         }
 
-        foreach ($node->servers()->get()->filter(fn (Server $server) => $server->hasGuest()) as $server) {
+        foreach ($node->servers()->get()->filter(fn (Server $server): bool => $server->hasGuest()) as $server) {
             try {
                 $identity->check($server->setRelation('node', $node));
             } catch (RequestException) {

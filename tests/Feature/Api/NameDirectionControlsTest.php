@@ -27,21 +27,21 @@ dataset('names people type', [
 
         return [admin(), 'patchJson', "/api/admin/servers/{$server->id}", 'name'];
     }],
-    'server hostname, on create' => [fn () => [admin(), 'postJson', '/api/admin/servers', 'hostname']],
-    'user, on their profile' => [fn () => [User::factory()->create(), 'patchJson', '/api/client/v1/account/profile', 'name']],
-    'user, by an admin' => [fn () => [admin(), 'postJson', '/api/admin/users', 'name']],
-    'image group' => [fn () => [admin(), 'postJson', '/api/admin/image-groups', 'name']],
+    'server hostname, on create' => [fn (): array => [admin(), 'postJson', '/api/admin/servers', 'hostname']],
+    'user, on their profile' => [fn (): array => [User::factory()->create(), 'patchJson', '/api/client/v1/account/profile', 'name']],
+    'user, by an admin' => [fn (): array => [admin(), 'postJson', '/api/admin/users', 'name']],
+    'image group' => [fn (): array => [admin(), 'postJson', '/api/admin/image-groups', 'name']],
     'image' => [function () {
         $group = ImageGroup::create(['name' => 'Debian', 'is_admin_only' => false]);
 
         return [admin(), 'postJson', "/api/admin/image-groups/{$group->uuid}/images", 'name'];
     }],
-    'node' => [fn () => [admin(), 'putJson', '/api/admin/nodes/'.Node::factory()->create()->id, 'display_name']],
-    'preset' => [fn () => [admin(), 'postJson', '/api/admin/server-presets', 'name']],
-    'role' => [fn () => [admin(), 'postJson', '/api/admin/admin-roles', 'name']],
-    'IP pool' => [fn () => [admin(), 'postJson', '/api/admin/address-block-groups', 'name']],
-    'ISO' => [fn () => [admin(), 'postJson', '/api/admin/isos', 'name']],
-    'API token' => [fn () => [User::factory()->create(), 'postJson', '/api/client/v1/account/api-keys', 'name']],
+    'node' => [fn (): array => [admin(), 'putJson', '/api/admin/nodes/'.Node::factory()->create()->id, 'display_name']],
+    'preset' => [fn (): array => [admin(), 'postJson', '/api/admin/server-presets', 'name']],
+    'role' => [fn (): array => [admin(), 'postJson', '/api/admin/admin-roles', 'name']],
+    'IP pool' => [fn (): array => [admin(), 'postJson', '/api/admin/address-block-groups', 'name']],
+    'ISO' => [fn (): array => [admin(), 'postJson', '/api/admin/isos', 'name']],
+    'API token' => [fn (): array => [User::factory()->create(), 'postJson', '/api/client/v1/account/api-keys', 'name']],
     'passkey' => [function () {
         $user = User::factory()->create();
         $passkey = secondFactorPasskey($user);

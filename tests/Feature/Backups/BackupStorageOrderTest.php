@@ -42,7 +42,7 @@ it('puts a backup on the first storage in the order', function () {
     $backup = app(BackupCreationService::class)->create($this->server, 'First', BackupMode::SNAPSHOT, BackupCompressionType::NONE);
 
     expect($backup->storage->name)->toBe('pbs');
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/vzdump') && $request['storage'] === 'pbs');
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/vzdump') && $request['storage'] === 'pbs');
 });
 
 it('keeps the order of each node to itself', function () {
@@ -60,9 +60,9 @@ it('skips a storage that can\'t take the backup', function (array $link) {
 
     expect($this->server->backupStorage()->name)->toBe('local');
 })->with([
-    'unreachable' => fn () => ['offline_since' => now()->subMinute()],
-    'off in Proxmox' => fn () => ['discovered_at' => now()->subHour()],
-    'full' => fn () => ['discovered_used' => 100 * 1024 ** 3],
+    'unreachable' => fn (): array => ['offline_since' => now()->subMinute()],
+    'off in Proxmox' => fn (): array => ['discovered_at' => now()->subHour()],
+    'full' => fn (): array => ['discovered_used' => 100 * 1024 ** 3],
 ]);
 
 it('counts what is kept free on a storage', function () {

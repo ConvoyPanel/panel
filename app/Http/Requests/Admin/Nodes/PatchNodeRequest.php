@@ -8,7 +8,7 @@ class PatchNodeRequest extends UpdateNodeRequest
     public function rules(): array
     {
         return array_map(
-            fn (array $rules) => in_array('required', $rules, true) ? ['sometimes', ...$rules] : $rules,
+            fn (array $rules): array => in_array('required', $rules, true) ? ['sometimes', ...$rules] : $rules,
             parent::rules(),
         );
     }

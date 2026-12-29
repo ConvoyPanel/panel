@@ -42,7 +42,7 @@ function writeRoutes(string $prefix): array
 {
     return collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), $prefix.'/'))
-        ->reject(fn (RoutingRoute $route) => in_array('GET', $route->methods(), true))
+        ->reject(fn (RoutingRoute $route): bool => in_array('GET', $route->methods(), true))
         ->values()
         ->all();
 }
@@ -59,7 +59,7 @@ function writeProblems(string $prefix, array $records): array
         $method = $route->methods()[0];
         $url = preg_replace_callback(
             '/\{(\w+)\??}/',
-            fn (array $match) => (string) $records[Str::camel($match[1])],
+            fn (array $match): string => (string) $records[Str::camel($match[1])],
             str_replace('isos/uploads/{image_upload}', 'isos/uploads/{iso_upload}', $route->uri()),
         );
 
@@ -86,7 +86,7 @@ function writeProblems(string $prefix, array $records): array
 beforeEach(function () {
     $this->withoutMiddleware(ThrottleRequests::class);
     // The node is offline, so nothing here changes one.
-    Http::fake(fn () => throw new ConnectionException('node down'));
+    Http::fake(fn (): never => throw new ConnectionException('node down'));
 
     [$this->owner, $node, $server] = createServerModel();
     $cluster = Cluster::factory()->create();

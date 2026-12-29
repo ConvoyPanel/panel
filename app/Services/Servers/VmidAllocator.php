@@ -265,7 +265,7 @@ class VmidAllocator
             ->whereIn('node_id', $nodes)
             ->pluck('vmid')
             ->concat(ServerMigrationTransfer::query()->unfinished()->whereIn('destination_node_id', $nodes)->pluck('destination_vmid'))
-            ->map(fn ($vmid) => (int) $vmid)
+            ->map(fn ($vmid): int => (int) $vmid)
             ->all();
     }
 }

@@ -95,5 +95,5 @@ it('counts the backups a move leaves behind', function () {
 
     $candidates = collect(app(ServerMigrationService::class)->plan($this->server->fresh())->candidates);
 
-    expect($candidates->firstWhere(fn (MigrationCandidateData $candidate) => $candidate->nodeId === $this->east->id)->backupsLeftBehind)->toBe(2);
+    expect($candidates->firstWhere(fn (MigrationCandidateData $candidate): bool => $candidate->nodeId === $this->east->id)->backupsLeftBehind)->toBe(2);
 });

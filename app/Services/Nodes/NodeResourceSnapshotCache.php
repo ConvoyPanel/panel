@@ -40,7 +40,7 @@ class NodeResourceSnapshotCache
     {
         $datastores = $this->datastores($storages);
         $readable = collect($datastores->items())
-            ->filter(fn (NodeDatastoreUsageData $datastore) => $datastore->online);
+            ->filter(fn (NodeDatastoreUsageData $datastore): bool => $datastore->online);
 
         Cache::put(
             self::key($node),
@@ -81,7 +81,7 @@ class NodeResourceSnapshotCache
      */
     private function aggregate(Collection $readable): ResourceUsageData
     {
-        $disks = SharedDisks::once($readable->map(fn (NodeDatastoreUsageData $datastore) => [
+        $disks = SharedDisks::once($readable->map(fn (NodeDatastoreUsageData $datastore): array => [
             'total' => $datastore->usage->total,
             'used' => $datastore->usage->used,
         ]));
@@ -102,7 +102,7 @@ class NodeResourceSnapshotCache
     private function datastores(Collection $storages): DataCollection
     {
         $datastores = $storages
-            ->map(fn (StorageResourceData $storage) => new NodeDatastoreUsageData(
+            ->map(fn (StorageResourceData $storage): NodeDatastoreUsageData => new NodeDatastoreUsageData(
                 name: $storage->name,
                 usage: new ResourceUsageData(
                     used: $storage->used,
@@ -117,7 +117,7 @@ class NodeResourceSnapshotCache
             ))
             // Fullest first: on a card that shows every store, the one about to
             // run out is the only one worth reading at a glance.
-            ->sortByDesc(fn (NodeDatastoreUsageData $datastore) => $datastore->usage->percent)
+            ->sortByDesc(fn (NodeDatastoreUsageData $datastore): float => $datastore->usage->percent)
             ->values()
             ->all();
 

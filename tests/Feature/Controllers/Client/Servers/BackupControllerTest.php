@@ -65,7 +65,7 @@ function testCreateBackup(
 
         Queue::assertPushed(
             MonitorBackupJob::class,
-            fn (MonitorBackupJob $job) => $job->backup->fresh()->task_upid === $job->upid,
+            fn (MonitorBackupJob $job): bool => $job->backup->fresh()->task_upid === $job->upid,
         );
     };
 }
@@ -400,8 +400,8 @@ describe('limits', function () {
         $store()->assertCreated();
 
         $queries = collect(DB::getQueryLog())->pluck('query');
-        $lock = $queries->search(fn (string $sql) => str_contains($sql, '"servers"') && str_ends_with($sql, 'for update'));
-        $count = $queries->search(fn (string $sql) => str_contains($sql, 'count(*)') && str_contains($sql, '"backups"'));
+        $lock = $queries->search(fn (string $sql): bool => str_contains($sql, '"servers"') && str_ends_with($sql, 'for update'));
+        $count = $queries->search(fn (string $sql): bool => str_contains($sql, 'count(*)') && str_contains($sql, '"backups"'));
 
         expect($lock)->not->toBeFalse()
             ->and($count)->toBeGreaterThan($lock);

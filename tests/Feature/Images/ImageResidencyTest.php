@@ -40,7 +40,7 @@ function fakeImportContent(array $volids, ?callable $onDownload = null): void
 {
     Http::fake([
         '*/storage/*/content*' => Http::response([
-            'data' => array_map(fn (string $volid) => ['volid' => $volid], $volids),
+            'data' => array_map(fn (string $volid): array => ['volid' => $volid], $volids),
         ]),
         '*/download-url' => function ($request) use ($onDownload) {
             $onDownload && $onDownload($request);

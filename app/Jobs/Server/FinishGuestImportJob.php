@@ -76,8 +76,8 @@ class FinishGuestImportJob implements ShouldQueue
             $raw = $config->setServer($this->server)->getRawConfig();
 
             $keys = collect($this->removeInterfaces)
-                ->flatMap(fn (string $nic) => [$nic, 'ipconfig'.substr($nic, 3)])
-                ->filter(fn (string $key) => array_key_exists($key, $raw))
+                ->flatMap(fn (string $nic): array => [$nic, 'ipconfig'.substr($nic, 3)])
+                ->filter(fn (string $key): bool => array_key_exists($key, $raw))
                 ->values();
 
             if ($keys->isNotEmpty()) {

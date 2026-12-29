@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\Schedule;
 
 // Everything below that may change something on a node has this. While the database can't answer,
 // nothing is changed either.
-$nodeChangesPaused = fn (NodeChangePause $pause) => rescue(fn () => $pause->isActive(), true, report: false);
+$nodeChangesPaused = fn (NodeChangePause $pause) => rescue(fn (): bool => $pause->isActive(), true, report: false);
 
 // What the dashboard goes by to say that background jobs have stopped.
 Schedule::call(function (BackgroundJobs $jobs) {
@@ -175,7 +175,7 @@ if (config('convoy.telemetry.enabled') && config('convoy.telemetry.url')) {
     Schedule::job(new SendTelemetryReportJob)
         ->everyMinute()
         ->name('telemetry:report')
-        ->when(fn (TelemetryService $telemetry) => $telemetry->isDue(CarbonImmutable::now()));
+        ->when(fn (TelemetryService $telemetry): bool => $telemetry->isDue(CarbonImmutable::now()));
 }
 
 // Bandwidth quota + rate limiting (see docs/bandwidth-rate-limiting-plan.md).

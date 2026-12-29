@@ -97,7 +97,7 @@ it('gives addresses from another subnet a block of their own', function () {
 
     $singleBlocks = AddressBlock::query()->where('base_ip', 'like', '203.0.113.%')->orderBy('id')->get();
 
-    expect($singleBlocks->map(fn (AddressBlock $block) => [$block->base_ip, $block->prefix_length_to, $block->addresses()->count()])->all())
+    expect($singleBlocks->map(fn (AddressBlock $block): array => [$block->base_ip, $block->prefix_length_to, $block->addresses()->count()])->all())
         ->toBe([['203.0.113.7', 32, 1], ['203.0.113.90', 32, 1], ['203.0.113.200', 32, 1]]);
 
     // Every address now sits inside its own block.
@@ -107,7 +107,7 @@ it('gives addresses from another subnet a block of their own', function () {
 
 it('groups a 5.x pool into one block per subnet on upgrade', function () {
     $migration = require database_path('migrations/2025_05_07_194624_ipam_revision.php');
-    $row = fn (string $ip, string $prefix, string $gateway) => (object) [
+    $row = fn (string $ip, string $prefix, string $gateway): stdClass => (object) [
         'address_pool_id' => 1, 'gateway' => $gateway, 'prefix_length' => $prefix,
         'type' => 'ipv4', 'mac_address' => null, 'ip' => $ip, 'id' => 0,
     ];

@@ -169,14 +169,14 @@ class UserCredentialController
         [$live, $stale] = $user->sessionRecords()
             ->latest('last_active_at')
             ->get()
-            ->partition(fn (SessionRecord $record) => $handler->read($record->session_id) !== '');
+            ->partition(fn (SessionRecord $record): bool => $handler->read($record->session_id) !== '');
 
         if ($stale->isNotEmpty()) {
             SessionRecord::query()->whereKey($stale->modelKeys())->delete();
         }
 
         return SessionRecordData::collect(
-            $live->map(fn (SessionRecord $record) => SessionRecordData::fromModel($record, '', forAdmin: true)),
+            $live->map(fn (SessionRecord $record): SessionRecordData => SessionRecordData::fromModel($record, '', forAdmin: true)),
             DataCollection::class,
         );
     }

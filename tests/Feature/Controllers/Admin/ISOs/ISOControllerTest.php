@@ -249,8 +249,8 @@ it('has a node look at what a link ends at, unless that is private', function ()
     $ask('https://example.invalid/latest')->assertOk()->assertJsonPath('data.file_name', 'debian-13.iso');
     $ask('https://example.invalid/inside')->assertUnprocessable()->assertJsonValidationErrorFor('url');
 
-    Http::assertSent(fn (Request $request) => str_contains(urldecode($request->url()), 'url=https://example.invalid/debian-13.iso'));
-    expect(Http::recorded(fn (Request $request) => str_contains($request->url(), 'query-url-metadata')))->toHaveCount(1);
+    Http::assertSent(fn (Request $request): bool => str_contains(urldecode($request->url()), 'url=https://example.invalid/debian-13.iso'));
+    expect(Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'query-url-metadata')))->toHaveCount(1);
 });
 
 it('needs isos.manage to have a node fetch a link', function () {

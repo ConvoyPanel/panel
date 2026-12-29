@@ -82,17 +82,17 @@ class PendingRestartService
 
         $waiting = collect($rows)
             // A row without `pending` is a setting as it is. `delete` is one that goes away.
-            ->filter(fn (array $row) => array_key_exists('pending', $row) || ! empty($row['delete']))
+            ->filter(fn (array $row): bool => array_key_exists('pending', $row) || ! empty($row['delete']))
             ->map(fn (array $row) => PendingChange::fromConfigKey((string) ($row['key'] ?? '')))
             ->filter()
             ->unique();
 
         $this->write($server, fn (Collection $entries) => $entries
-            ->filter(fn (array $entry) => PendingChange::from($entry['change'])->isAppliedByGuest()
+            ->filter(fn (array $entry): bool => PendingChange::from($entry['change'])->isAppliedByGuest()
                 || $waiting->contains(PendingChange::from($entry['change'])))
             ->concat($waiting
                 ->reject(fn (PendingChange $change) => $entries->contains('change', $change->value))
-                ->map(fn (PendingChange $change) => $this->entry($change))));
+                ->map(fn (PendingChange $change): array => $this->entry($change))));
     }
 
     /**
@@ -124,7 +124,7 @@ class PendingRestartService
 
         // It starts with everything.
         if ($state->powerState === PowerState::STOPPED) {
-            $this->write($server, fn () => new Collection);
+            $this->write($server, fn (): Collection => new Collection);
 
             return;
         }
@@ -135,7 +135,7 @@ class PendingRestartService
             ->map(fn (array $entry) => PendingChange::from($entry['change']));
 
         // A VM that moved to another node counts as started there, and still has its old hardware.
-        if ($applied->contains(fn (PendingChange $change) => ! $change->isAppliedByGuest())) {
+        if ($applied->contains(fn (PendingChange $change): bool => ! $change->isAppliedByGuest())) {
             $this->hardwareChanged($server);
         }
 
@@ -184,7 +184,7 @@ class PendingRestartService
 
     private function bootedAt(Server $server, CarbonImmutable $bootedAt): void
     {
-        $isApplied = fn (array $entry) => PendingChange::from($entry['change'])->isAppliedByGuest()
+        $isApplied = fn (array $entry): bool => PendingChange::from($entry['change'])->isAppliedByGuest()
             && $bootedAt->isAfter($entry['changed_at']);
 
         if (collect($server->pending_changes)->contains($isApplied)) {

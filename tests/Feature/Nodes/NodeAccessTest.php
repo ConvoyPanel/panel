@@ -63,10 +63,10 @@ beforeEach(function () {
 
         return match (true) {
             str_ends_with($url, '/network') => Http::response(['data' => $world->interfaces]),
-            str_ends_with($url, '/dns') => Http::response(['data' => collect($world->dns)->mapWithKeys(fn ($ip, $i) => ['dns'.($i + 1) => $ip])]),
+            str_ends_with($url, '/dns') => Http::response(['data' => collect($world->dns)->mapWithKeys(fn ($ip, $i): array => ['dns'.($i + 1) => $ip])]),
             str_contains($url, '/cluster/sdn/') => Http::response(['data' => $world->sdn[Str::after($url, '/cluster/sdn/')] ?? null], isset($world->sdn[Str::after($url, '/cluster/sdn/')]) ? 200 : 403),
             str_ends_with($url, '/cluster/resources') => Http::response(['data' => collect([$this->web, $this->mail])
-                ->map(fn (Server $server) => [
+                ->map(fn (Server $server): array => [
                     'id' => "qemu/{$server->vmid}",
                     'type' => 'qemu',
                     'vmid' => $server->vmid,

@@ -22,7 +22,7 @@ class RelayFactory extends Factory
 
     public function enrolled(): static
     {
-        return $this->state(fn () => [
+        return $this->state(fn (): array => [
             'enrolled_at' => now(),
             'last_seen_at' => now(),
             'version' => '0.1.0-alpha.1',

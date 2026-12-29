@@ -28,7 +28,7 @@ beforeEach(function () {
                 ));
             }
 
-            ($options['on_stats'] ?? fn () => null)(new TransferStats($request, null, 0.1, null, ['primary_ip' => '100.64.0.7']));
+            ($options['on_stats'] ?? fn (): null => null)(new TransferStats($request, null, 0.1, null, ['primary_ip' => '100.64.0.7']));
 
             return Create::promiseFor(new Response(200, [], (string) $given));
         };

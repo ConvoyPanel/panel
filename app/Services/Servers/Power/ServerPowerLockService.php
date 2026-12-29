@@ -526,7 +526,7 @@ class ServerPowerLockService
     {
         $listed = rescue(
             fn () => $this->activity->setServer($server)->getTasks(limitRows: 100, source: 'all')
-                ->first(fn (TaskData $other) => $other->uniqueProcessId === $task->uniqueProcessId),
+                ->first(fn (TaskData $other): bool => $other->uniqueProcessId === $task->uniqueProcessId),
             report: false,
         );
 

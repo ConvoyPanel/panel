@@ -62,8 +62,8 @@ function fakeSdn(array $overrides = [], string $exitStatus = 'OK'): object
                 ['iface' => 'vmbr0', 'type' => 'bridge', 'active' => 1, 'cidr' => '203.0.113.10/24'],
                 ['iface' => 'vmbr1', 'type' => 'bridge', 'active' => 1, 'cidr' => '10.99.0.1/24'],
             ]]),
-            $call === 'GET /api2/json/cluster/sdn/zones' => Http::response(['data' => array_map(fn ($zone) => ['zone' => $zone, 'type' => 'simple'], $state->zones)]),
-            $call === 'GET /api2/json/cluster/sdn/vnets' => Http::response(['data' => array_map(fn ($vnet) => ['vnet' => $vnet], $state->vnets)]),
+            $call === 'GET /api2/json/cluster/sdn/zones' => Http::response(['data' => array_map(fn ($zone): array => ['zone' => $zone, 'type' => 'simple'], $state->zones)]),
+            $call === 'GET /api2/json/cluster/sdn/vnets' => Http::response(['data' => array_map(fn ($vnet): array => ['vnet' => $vnet], $state->vnets)]),
             $call === 'POST /api2/json/cluster/sdn/zones' => (function () use ($state, $request) {
                 $state->zones[] = $request['zone'];
 
@@ -85,7 +85,7 @@ function fakeSdn(array $overrides = [], string $exitStatus = 'OK'): object
 
                 return Http::response(['data' => null]);
             })(),
-            str_ends_with($call, '/subnets') => Http::response(['data' => array_map(fn ($id) => ['subnet' => $id], $state->subnets)]),
+            str_ends_with($call, '/subnets') => Http::response(['data' => array_map(fn ($id): array => ['subnet' => $id], $state->subnets)]),
             str_starts_with($call, 'DELETE /api2/json/cluster/sdn/vnets/natnet/subnets/') => (function () use ($state) {
                 array_pop($state->subnets);
 
@@ -145,12 +145,12 @@ it('creates an SDN NAT network with a pool for it', function () {
         ->assertJsonPath('data.port_forward_limit', 5)
         ->assertJsonPath('data.address_pools_count', 1);
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
         && str_ends_with($request->url(), '/cluster/sdn/zones')
         && $request['type'] === 'simple'
         && $request['zone'] === 'natnet'
         && $request['nodes'] === 'pve-01');
-    Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
         && str_ends_with($request->url(), '/cluster/sdn/vnets/natnet/subnets')
         && $request['subnet'] === '10.98.0.0/24'
         && $request['gateway'] === '10.98.0.1'
@@ -178,7 +178,7 @@ it('creates an SDN NAT network with a pool for it', function () {
 
     // On the network's own prefix: a /32 with the gateway off-subnet is what
     // Windows refuses, leaving the guest on DHCP.
-    expect($block->addresses()->distinct()->pluck('prefix_length')->map(fn ($p) => (int) $p)->all())->toBe([24]);
+    expect($block->addresses()->distinct()->pluck('prefix_length')->map(fn ($p): int => (int) $p)->all())->toBe([24]);
 });
 
 it('creates every address of a large NAT network', function () {
@@ -260,7 +260,7 @@ it('removes what it created when Proxmox fails part way', function () {
         ->postJson("/api/admin/nodes/{$this->node->id}/network-interfaces/nat", ['name' => 'natnet', 'cidr' => '10.98.0.0/24'])
         ->assertStatus(502)
         ->assertJsonPath('code', 'sdn_change_failed')
-        ->assertJsonPath('message', fn (string $message) => str_contains($message, 'invalid gateway'));
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'invalid gateway'));
 
     expect($sdn->zones)->toBe([])
         ->and($sdn->vnets)->toBe([])

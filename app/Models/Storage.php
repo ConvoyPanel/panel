@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Node\Storage\StorageContentType;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -144,7 +145,7 @@ class Storage extends Model
     public function recordedCapacity(?Node $node = null): array
     {
         $observed = $this->observedLinks()
-            ->filter(fn (StorageToNode $link) => $link->discovered_at !== null);
+            ->filter(fn (StorageToNode $link): bool => $link->discovered_at !== null);
 
         if ($node !== null) {
             $observed = $observed->where('node_id', $node->id);
@@ -241,7 +242,7 @@ class Storage extends Model
 
         $this->unsetRelation('nodes');
 
-        return array_keys(array_filter($settings, fn ($value, $key) => $value != $before[$key], ARRAY_FILTER_USE_BOTH));
+        return array_keys(array_filter($settings, fn ($value, $key): bool => $value != $before[$key], ARRAY_FILTER_USE_BOTH));
     }
 
     /**
@@ -307,7 +308,7 @@ class Storage extends Model
      */
     public function scopeWithUsageSums(Builder $query, ?Node $node = null): void
     {
-        $onNode = fn (string $table) => fn (Builder $related) => $related->when($node, fn (Builder $related) => $related->whereRaw(
+        $onNode = fn (string $table): Closure => fn (Builder $related) => $related->when($node, fn (Builder $related) => $related->whereRaw(
             "(storages.is_pve_shared is distinct from false or {$table}.server_id in (select id from servers where node_id = ?))",
             [$node->id],
         ));

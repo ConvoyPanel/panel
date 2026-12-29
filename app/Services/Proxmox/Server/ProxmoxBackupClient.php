@@ -38,7 +38,7 @@ class ProxmoxBackupClient extends ProxmoxClient
             ]))
             ->json();
 
-        return collect($this->getData($response))->map(fn (array $backup) => BackupData::fromRaw($backup))->values();
+        return collect($this->getData($response))->map(fn (array $backup): BackupData => BackupData::fromRaw($backup))->values();
     }
 
     /**

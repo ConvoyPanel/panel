@@ -154,7 +154,7 @@ class AnchorSelfRegistrationService
         $addresses = array_map(mb_strtolower(...), $addresses);
 
         $known = Node::query()->where('name', $name)->orderBy('id')->get()->first(
-            fn (Node $node) => in_array(mb_strtolower($node->fqdn), $addresses, true)
+            fn (Node $node): bool => in_array(mb_strtolower($node->fqdn), $addresses, true)
                 || ($fingerprint !== null && ClusterCaService::fingerprint($node->tls_ca) === $fingerprint),
         );
 
@@ -269,7 +269,7 @@ class AnchorSelfRegistrationService
             Arr::get($report, 'fqdn'),
             Arr::get($report, 'hostname'),
             Arr::get($report, 'observed_source_ip'),
-        ], fn ($value) => is_string($value) && $value !== '')));
+        ], fn ($value): bool => is_string($value) && $value !== '')));
 
         if ($addresses === []) {
             throw new UnprocessableEntityHttpException('The panel could not tell which address this host has.');

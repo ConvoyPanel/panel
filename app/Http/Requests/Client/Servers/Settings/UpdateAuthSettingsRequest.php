@@ -65,7 +65,7 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
                 // One newline-separated string, as cloud-init stores it, so each line is a key.
                 $lines = array_values(array_filter(
                     preg_split('/\R/', $sshKeys) ?: [],
-                    fn (string $line) => trim($line) !== '',
+                    fn (string $line): bool => trim($line) !== '',
                 ));
 
                 foreach ($lines as $index => $line) {

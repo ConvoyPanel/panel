@@ -50,7 +50,7 @@ function tagWrites(): array
 {
     return collect(Http::recorded())
         ->map(fn ($pair) => $pair[0])
-        ->filter(fn (Request $request) => $request->method() === 'PUT')
+        ->filter(fn (Request $request): bool => $request->method() === 'PUT')
         ->map(fn (Request $request) => collect($request->data())->only(['tags', 'delete'])->all())
         ->values()
         ->all();
@@ -223,7 +223,7 @@ describe('several servers', function () {
             ->assertNoContent();
         // The queue took a moment to get to it.
         CarbonImmutable::setTestNow('2026-12-24 15:52:40');
-        Queue::assertPushed(SendBatchWebhooksJob::class, fn (SendBatchWebhooksJob $job) => app()->call([$job, 'handle']) === null);
+        Queue::assertPushed(SendBatchWebhooksJob::class, fn (SendBatchWebhooksJob $job): bool => app()->call([$job, 'handle']) === null);
 
         expect($webhook->deliveries()->sole()->payload)
             ->occurred_at->toBe('2026-12-24T15:52:37.250+00:00')
@@ -243,7 +243,7 @@ describe('several servers', function () {
     });
 
     it('refuses more tags than a server can have', function () {
-        $this->server->update(['tags' => array_map(fn (int $i) => "tag-{$i}", range(1, 32))]);
+        $this->server->update(['tags' => array_map(fn (int $i): string => "tag-{$i}", range(1, 32))]);
 
         $this->actingAs(admin())
             ->patchJson('/api/admin/servers/tags', ['servers' => [$this->server->uuid], 'add' => ['nomail']])

@@ -282,7 +282,7 @@ class ServerNetworkService
         $held = $server->addresses()->with('addressBlock')->orderBy('ip')->get();
 
         $pick = function (?int $current, AddressVersion $version) use ($held): ?int {
-            $ofVersion = $held->filter(fn (Address $address) => $address->version === $version);
+            $ofVersion = $held->filter(fn (Address $address): bool => $address->version === $version);
 
             return $ofVersion->contains('id', $current) ? $current : $ofVersion->first()?->id;
         };

@@ -129,8 +129,8 @@ class BackupArchiveService
         $failure = null;
 
         $storages = $node->storages()->get()
-            ->filter(fn (Storage $storage) => $storage->id === $backup->storage_id || $storage->stores_backups)
-            ->sortBy(fn (Storage $storage) => $storage->id === $backup->storage_id ? 0 : 1);
+            ->filter(fn (Storage $storage): bool => $storage->id === $backup->storage_id || $storage->stores_backups)
+            ->sortBy(fn (Storage $storage): int => $storage->id === $backup->storage_id ? 0 : 1);
 
         foreach ($storages as $storage) {
             $isOwn = $storage->id === $backup->storage_id;
@@ -307,7 +307,7 @@ class BackupArchiveService
         $from = $backup->created_at->subSeconds(self::CLOCK_TOLERANCE_SECONDS);
         $until = ($backup->completed_at ?? now())->addSeconds(self::CLOCK_TOLERANCE_SECONDS);
 
-        $candidates = $archives->filter(fn (BackupData $archive) => $archive->isComplete()
+        $candidates = $archives->filter(fn (BackupData $archive): bool => $archive->isComplete()
             && ($archive->vmid ?? $vmid) === $vmid
             && $archive->createdAt !== null
             && $archive->createdAt->between($from, $until));
@@ -351,7 +351,7 @@ class BackupArchiveService
         // for certain.
         return $nodes->isEmpty()
             ? collect([$current])
-            : $nodes->sortBy(fn (Node $node) => $node->id === $current->id ? 0 : 1)->values()->toBase();
+            : $nodes->sortBy(fn (Node $node): int => $node->id === $current->id ? 0 : 1)->values()->toBase();
     }
 
     /** @param  Collection<int, BackupData>  $archives */

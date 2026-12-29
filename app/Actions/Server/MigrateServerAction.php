@@ -469,7 +469,7 @@ class MigrateServerAction
         return $server->node->storages()
             ->whereIn('storages.name', array_keys($destination->storageMap))
             ->pluck('storages.id')
-            ->mapWithKeys(fn (int $id) => [$id => $destination->storage->id])
+            ->mapWithKeys(fn (int $id): array => [$id => $destination->storage->id])
             ->all();
     }
 
@@ -501,7 +501,7 @@ class MigrateServerAction
         Storage $storage,
         bool $wasRunning,
     ): array {
-        $indeterminate = fn (string $name) => [
+        $indeterminate = fn (string $name): array => [
             'name' => $name,
             'status' => DeploymentStatus::PENDING,
             'progress_mode' => ProgressMode::INDETERMINATE,
@@ -509,7 +509,7 @@ class MigrateServerAction
 
         // The two that move bytes report how many; the rest are remote calls
         // with nothing meaningful to count.
-        $determinate = fn (string $name) => [
+        $determinate = fn (string $name): array => [
             'name' => $name,
             'status' => DeploymentStatus::PENDING,
             'progress_mode' => ProgressMode::DETERMINATE,
@@ -726,7 +726,7 @@ class MigrateServerAction
                 $transfer !== null => $this->anchorRest($transfer, $steps),
                 default => $this->clusterRest($deployment, $steps),
             },
-            fn (CommitServerMigrationJob|WritePendingNetworkJob|StartMigratedGuestJob $job) => $job->step->status !== DeploymentStatus::COMPLETED,
+            fn (CommitServerMigrationJob|WritePendingNetworkJob|StartMigratedGuestJob $job): bool => $job->step->status !== DeploymentStatus::COMPLETED,
         );
 
         foreach ($jobs as $job) {
@@ -861,7 +861,7 @@ class MigrateServerAction
             ->all();
 
         return $reserved === []
-            ? $this->connection->transaction(fn () => $this->reserveDestination($deployment->server, $interface, $deployment))
+            ? $this->connection->transaction(fn (): array => $this->reserveDestination($deployment->server, $interface, $deployment))
             : [$reserved, $deployment->server->addresses()->pluck('id')->all()];
     }
 }

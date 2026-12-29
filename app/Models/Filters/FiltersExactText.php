@@ -25,7 +25,7 @@ class FiltersExactText extends FiltersExact
     public function __invoke(Builder $query, $value, string $property)
     {
         $values = array_map(
-            fn (mixed $text) => $this->isLowercase ? mb_strtolower(SearchTerm::from($text)) : SearchTerm::from($text),
+            fn (mixed $text): string => $this->isLowercase ? mb_strtolower(SearchTerm::from($text)) : SearchTerm::from($text),
             array_values((array) $value),
         );
 

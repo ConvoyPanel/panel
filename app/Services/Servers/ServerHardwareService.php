@@ -34,7 +34,7 @@ class ServerHardwareService
             startOnBoot: $this->startsOnBoot($server, $raw),
             qemuAgent: (bool) (int) ($this->head((string) ($raw['agent'] ?? '0'), 'enabled') ?? 0),
             hasPendingChanges: collect($pending)->contains(
-                fn (array $row) => in_array($row['key'] ?? null, ['cpu', 'agent'], true)
+                fn (array $row): bool => in_array($row['key'] ?? null, ['cpu', 'agent'], true)
                     && array_key_exists('pending', $row),
             ),
         );
@@ -102,7 +102,7 @@ class ServerHardwareService
             ] : []),
         ]);
 
-        return array_map(fn (string $key) => match ($key) {
+        return array_map(fn (string $key): string => match ($key) {
             'cpu' => 'cpu_type',
             'onboot' => 'start_on_boot',
             'agent' => 'qemu_agent',
@@ -143,7 +143,7 @@ class ServerHardwareService
     /** The property list with its leading value set, the other options left as they were. */
     private function withHead(string $list, string $key, string $value): string
     {
-        $parts = array_values(array_filter(explode(',', $list), fn (string $part) => $part !== ''));
+        $parts = array_values(array_filter(explode(',', $list), fn (string $part): bool => $part !== ''));
 
         foreach ($parts as $index => $part) {
             if (! str_contains($part, '=') || str_starts_with($part, "{$key}=")) {

@@ -64,7 +64,7 @@ function runCheckIns(): void
 
 function checkInRequests(): array
 {
-    return Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/panel/check-in'))
+    return Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/panel/check-in'))
         ->map(fn (array $pair) => $pair[0])
         ->values()
         ->all();
@@ -184,7 +184,7 @@ it('tries refused settings again on request', function (bool $canCheckIn, ?bool 
             'revision' => $revision = $this->node->anchorSettingsRevision(),
             'message' => 'the panel did not answer',
             'retrying' => $isRetrying,
-        ], fn ($value) => $value !== null),
+        ], fn ($value): bool => $value !== null),
     ]);
     expect(agentToPanel($this->node)['can_retry'])->toBeTrue();
 

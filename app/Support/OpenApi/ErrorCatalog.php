@@ -239,10 +239,10 @@ final class ErrorCatalog
     public static function table(string $api): string
     {
         $codes = [...self::COMMON, ...($api === 'client' ? self::CLIENT : self::APPLICATION)];
-        uasort($codes, fn (array $a, array $b) => $a[0] <=> $b[0]);
+        uasort($codes, fn (array $a, array $b): int => $a[0] <=> $b[0]);
 
         $rows = array_map(
-            fn (string $code, array $entry) => "| {$entry[0]} | `{$code}` | {$entry[1]} |",
+            fn (string $code, array $entry): string => "| {$entry[0]} | `{$code}` | {$entry[1]} |",
             array_keys($codes),
             $codes,
         );

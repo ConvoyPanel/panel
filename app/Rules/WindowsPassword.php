@@ -98,7 +98,7 @@ final class WindowsPassword implements ValidationRule
     private function characterClasses(string $value): int
     {
         return collect(['/[A-Z]/', '/[a-z]/', '/[0-9]/', '/[^A-Za-z0-9 ]/'])
-            ->filter(fn (string $class) => preg_match($class, $value) === 1)
+            ->filter(fn (string $class): bool => preg_match($class, $value) === 1)
             ->count();
     }
 }

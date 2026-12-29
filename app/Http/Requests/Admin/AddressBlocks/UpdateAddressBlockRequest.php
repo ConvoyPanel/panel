@@ -34,7 +34,7 @@ class UpdateAddressBlockRequest extends BaseApiRequest
             }
 
             $changed = collect(['base_ip', 'prefix_length_from', 'prefix_length_to', 'gateway'])
-                ->first(fn (string $field) => $this->has($field) && (in_array($field, ['base_ip', 'gateway'], true)
+                ->first(fn (string $field): bool => $this->has($field) && (in_array($field, ['base_ip', 'gateway'], true)
                     ? ! IpAddress::same($this->input($field), $addressBlock->{$field})
                     : (int) $this->input($field) !== (int) $addressBlock->{$field}));
 

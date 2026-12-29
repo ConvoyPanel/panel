@@ -43,8 +43,8 @@ class BackupArchiveCheckService
         }
 
         $located = $listings
-            ->flatMap(fn (array $listing) => $listing['archives']->map(fn (BackupData $archive) => new BackupLocation($listing['node'], $archive)))
-            ->keyBy(fn (BackupLocation $location) => $location->archive->filename);
+            ->flatMap(fn (array $listing) => $listing['archives']->map(fn (BackupData $archive): BackupLocation => new BackupLocation($listing['node'], $archive)))
+            ->keyBy(fn (BackupLocation $location): string => $location->archive->filename);
 
         $storage->backups()
             ->whereNull('error_code')

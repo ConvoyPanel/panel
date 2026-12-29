@@ -29,7 +29,7 @@ function fakePolicyHttp(array $rules, array $groups = []): void
 {
     Http::fake([
         '*/qemu/*/firewall/rules' => Http::response(['data' => $rules]),
-        '*/cluster/firewall/groups' => Http::response(['data' => array_map(fn ($group) => ['group' => $group], $groups)]),
+        '*/cluster/firewall/groups' => Http::response(['data' => array_map(fn ($group): array => ['group' => $group], $groups)]),
         '*/cluster/firewall/groups/*' => Http::response(['data' => []]),
         '*' => Http::response(['data' => null]),
     ]);
@@ -69,7 +69,7 @@ describe('syncing a server', function () {
 
         $created = collect(Http::recorded())
             ->map(fn ($pair) => $pair[0])
-            ->filter(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/firewall/rules'))
+            ->filter(fn (Request $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/firewall/rules'))
             ->map(fn (Request $request) => $request['action'])
             ->values()
             ->all();
@@ -102,7 +102,7 @@ describe('syncing a server', function () {
 
         app(FirewallPolicyService::class)->syncServer($server->fresh());
 
-        Http::assertNotSent(fn (Request $request) => in_array($request->method(), ['POST', 'PUT', 'DELETE'], true));
+        Http::assertNotSent(fn (Request $request): bool => in_array($request->method(), ['POST', 'PUT', 'DELETE'], true));
     });
 
     it('takes the row off an exempt server', function () {
@@ -114,8 +114,8 @@ describe('syncing a server', function () {
 
         app(FirewallPolicyService::class)->syncServer($server->fresh());
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/firewall/rules/0'));
-        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST');
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && str_ends_with($request->url(), '/firewall/rules/0'));
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'POST');
     });
 
     it('makes the group when the cluster has none', function () {
@@ -126,10 +126,10 @@ describe('syncing a server', function () {
 
         app(FirewallPolicyService::class)->syncServer($server->fresh());
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && str_ends_with($request->url(), '/cluster/firewall/groups')
             && $request['group'] === $policy->groupName());
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && str_ends_with($request->url(), '/cluster/firewall/groups/'.$policy->groupName())
             && $request['type'] === 'out'
             && $request['action'] === 'DROP'
@@ -177,7 +177,7 @@ describe('the client ruleset', function () {
             ->putJson("/api/client/v1/servers/{$server->uuid}/firewall/rules/2/move", ['position' => 0])
             ->assertNoContent();
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
             && str_ends_with($request->url(), '/firewall/rules/2')
             && $request['moveto'] === 1);
     });
@@ -193,7 +193,7 @@ describe('the client ruleset', function () {
             ->assertNoContent();
 
         // Created at the top, then moved past the two policy rows.
-        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
             && str_ends_with($request->url(), '/firewall/rules/0')
             && $request['moveto'] === 3);
     });
@@ -249,7 +249,7 @@ describe('a rule above a policy', function () {
 
         expect(rulesetOf($guest))->toBe([$this->group, '1000'])
             // In place before the old row goes, so the policy never stops applying.
-            ->and(array_values(array_filter($guest->calls, fn (string $call) => str_contains($call, 'firewall/rules'))))
+            ->and(array_values(array_filter($guest->calls, fn (string $call): bool => str_contains($call, 'firewall/rules'))))
             ->toBe(['POST firewall/rules', 'DELETE firewall/rules/2']);
     });
 
@@ -273,7 +273,7 @@ describe('a rule above a policy', function () {
 
         $writes = collect(Http::recorded())
             ->map(fn (array $pair) => $pair[0])
-            ->filter(fn (Request $request) => $request->method() !== 'GET')
+            ->filter(fn (Request $request): bool => $request->method() !== 'GET')
             ->values();
 
         expect($writes[0]['enable'])->toBe(0)
@@ -498,8 +498,8 @@ describe('the admin API', function () {
         $service->syncGroup($left, $node, create: $service->reachesClusterOf($left, $node));
         $service->syncGroup($never, $node, create: $service->reachesClusterOf($never, $node));
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/groups/'.$left->groupName()));
-        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/cluster/firewall/groups'));
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/groups/'.$left->groupName()));
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/cluster/firewall/groups'));
     });
 
     it('takes ports with spaces between them and refuses ones Proxmox would', function () {
@@ -557,7 +557,7 @@ describe('the admin API', function () {
             return true;
         });
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/firewall/rules/0'));
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && str_ends_with($request->url(), '/firewall/rules/0'));
     });
 
     it("empties a deleted policy's group before removing it, which Proxmox insists on", function () {
@@ -571,7 +571,7 @@ describe('the admin API', function () {
 
         $deleted = collect(Http::recorded())
             ->map(fn (array $pair) => $pair[0])
-            ->filter(fn (Request $request) => $request->method() === 'DELETE')
+            ->filter(fn (Request $request): bool => $request->method() === 'DELETE')
             ->map(fn (Request $request) => Str::after($request->url(), '/firewall/groups/'))
             ->values()
             ->all();

@@ -114,7 +114,7 @@ it('saves a preset unchanged when what was read is sent back', function () {
     $answer = ($this->preset)(['node_tags' => []]);
     $settings = ServerPreset::query()->sole()->settings;
     $snake = function (array $values) use (&$snake) {
-        return collect($values)->mapWithKeys(fn ($value, $key) => [
+        return collect($values)->mapWithKeys(fn ($value, $key): array => [
             is_string($key) ? Str::snake($key) : $key => is_array($value) ? $snake($value) : $value,
         ])->all();
     };

@@ -34,10 +34,10 @@ it('refuses a name that leads somewhere private, or nowhere', function () {
     fakeDns(['2130706433' => ['127.0.0.1'], '0x7f.1' => ['127.0.0.1'], 'web' => ['172.18.0.3'], 'gone.example' => []]);
 
     foreach (['2130706433', '0x7f.1', 'web'] as $host) {
-        expect(fn () => destination("http://{$host}/"))->toThrow(BlockedDestinationException::class);
+        expect(fn (): ?string => destination("http://{$host}/"))->toThrow(BlockedDestinationException::class);
     }
 
-    expect(fn () => destination('http://gone.example/'))->toThrow(UnresolvedHostException::class);
+    expect(fn (): ?string => destination('http://gone.example/'))->toThrow(UnresolvedHostException::class);
 });
 
 it('allows what the operator listed', function () {
@@ -49,5 +49,5 @@ it('allows what the operator listed', function () {
         ->and(destination('http://erp.internal/'))->toBe('10.20.3.4')
         ->and(destination('http://192.168.1.9/'))->toBe('192.168.1.9')
         ->and(destination('http://[fd00:1::5]/'))->toBe('fd00:1::5')
-        ->and(fn () => destination('http://other.internal/'))->toThrow(BlockedDestinationException::class);
+        ->and(fn (): ?string => destination('http://other.internal/'))->toThrow(BlockedDestinationException::class);
 });

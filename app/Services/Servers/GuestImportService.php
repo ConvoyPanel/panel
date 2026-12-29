@@ -110,7 +110,7 @@ class GuestImportService
 
         usort(
             $guests,
-            fn (ImportableGuestData $a, ImportableGuestData $b) => [$a->nodeName, $a->vmid] <=> [$b->nodeName, $b->vmid],
+            fn (ImportableGuestData $a, ImportableGuestData $b): int => [$a->nodeName, $a->vmid] <=> [$b->nodeName, $b->vmid],
         );
 
         return new ImportableGuestListData(
@@ -172,15 +172,15 @@ class GuestImportService
             isInterfaceVlanAware: (bool) $interface?->is_vlan_aware,
             isVlanAwareSetInProxmox: $isVlanAwareSetInProxmox,
             pools: $pools
-                ->map(fn (AddressBlockGroup $pool) => new ImportRefData($pool->id, $pool->name))
+                ->map(fn (AddressBlockGroup $pool): ImportRefData => new ImportRefData($pool->id, $pool->name))
                 ->values()
                 ->all(),
             disks: $disks,
             addresses: $this->reconcile($interface, $ipconfig0, $previous),
             extraInterfaces: $config->networkDevices
-                ->filter(fn (NetworkDeviceData $device) => $device->id !== 0)
+                ->filter(fn (NetworkDeviceData $device): bool => $device->id !== 0)
                 ->sortBy('id')
-                ->map(fn (NetworkDeviceData $device) => 'net'.$device->id)
+                ->map(fn (NetworkDeviceData $device): string => 'net'.$device->id)
                 ->values()
                 ->all(),
             hasDormantFirewallRules: $this->firewall->hasDormantRules($stub, $config),
@@ -212,7 +212,7 @@ class GuestImportService
             ->with('addressBlockGroup')
             ->orderBy('name')
             ->get()
-            ->filter(fn (AddressBlock $block) => $block->version === $version && $block->containsAddress($ip))
+            ->filter(fn (AddressBlock $block): bool => $block->version === $version && $block->containsAddress($ip))
             ->values();
     }
 
@@ -240,9 +240,9 @@ class GuestImportService
 
         return $observed
             // Templates are managed as images, not run as servers.
-            ->reject(fn (ServerResourceData $guest) => $guest->isTemplate)
-            ->filter(fn (ServerResourceData $guest) => $guest->nodeName !== null && $byName->has($guest->nodeName))
-            ->reject(fn (ServerResourceData $guest) => $this->isManaged($byName->get($guest->nodeName), $guest->vmid))
+            ->reject(fn (ServerResourceData $guest): bool => $guest->isTemplate)
+            ->filter(fn (ServerResourceData $guest): bool => $guest->nodeName !== null && $byName->has($guest->nodeName))
+            ->reject(fn (ServerResourceData $guest): bool => $this->isManaged($byName->get($guest->nodeName), $guest->vmid))
             ->map(function (ServerResourceData $guest) use ($byName) {
                 $node = $byName->get($guest->nodeName);
 
@@ -280,7 +280,7 @@ class GuestImportService
                 ->where('destination_vmid', $vmid)
                 ->with('server')
                 ->get()
-                ->contains(fn (ServerMigrationTransfer $transfer) => ! $this->pause->isActive() || ! $this->lostGuests->isLost($transfer->server));
+                ->contains(fn (ServerMigrationTransfer $transfer): bool => ! $this->pause->isActive() || ! $this->lostGuests->isLost($transfer->server));
     }
 
     /**
@@ -323,8 +323,8 @@ class GuestImportService
             ->whereNotIn('id', array_filter(array_column($candidates, 'addressId')))
             ->orderBy('ip')
             ->get()
-            ->map(fn (Address $row) => $this->verdictFor($interface, $row->ip, $row->prefix_length, null, $previous))
-            ->filter(fn (ImportAddressData $address) => $address->verdict === AddressImportVerdict::Claim);
+            ->map(fn (Address $row): ImportAddressData => $this->verdictFor($interface, $row->ip, $row->prefix_length, null, $previous))
+            ->filter(fn (ImportAddressData $address): bool => $address->verdict === AddressImportVerdict::Claim);
 
         return [...$candidates, ...$others];
     }
@@ -336,7 +336,7 @@ class GuestImportService
             ?AddressBlock $block = null,
             ?Address $row = null,
             array $candidates = [],
-        ) => new ImportAddressData(
+        ): ImportAddressData => new ImportAddressData(
             ip: $ip,
             prefixLength: $prefixLength,
             version: $this->versionOf($ip),
@@ -367,7 +367,7 @@ class GuestImportService
             return $make(
                 AddressImportVerdict::Ambiguous,
                 candidates: $covering
-                    ->map(fn (AddressBlock $block) => new ImportRefData($block->id, $block->label()))
+                    ->map(fn (AddressBlock $block): ImportRefData => new ImportRefData($block->id, $block->label()))
                     ->all(),
             );
         }
@@ -380,7 +380,7 @@ class GuestImportService
                 ->with('addressBlockGroup')
                 ->orderBy('name')
                 ->get()
-                ->first(fn (AddressBlock $block) => $block->version === $version && $block->containsAddress($ip));
+                ->first(fn (AddressBlock $block): bool => $block->version === $version && $block->containsAddress($ip));
 
             return $elsewhere === null
                 ? $make(AddressImportVerdict::Outside)
@@ -427,21 +427,21 @@ class GuestImportService
     private function disks(Node $node, ServerConfigData $config): array
     {
         $real = $config->disks
-            ->filter(fn (DiskData $disk) => $disk->diskMediaType === DiskMediaType::DISK
+            ->filter(fn (DiskData $disk): bool => $disk->diskMediaType === DiskMediaType::DISK
                 && ! Str::contains($disk->volume, 'cloudinit'))
-            ->sortBy(fn (DiskData $disk) => $disk->interface->value, SORT_NATURAL)
+            ->sortBy(fn (DiskData $disk): string => $disk->interface->value, SORT_NATURAL)
             ->values();
 
         if ($real->isEmpty()) {
             return [];
         }
 
-        $realInterfaces = $real->map(fn (DiskData $disk) => $disk->interface->value)->all();
-        $boot = $config->bootOrder->first(fn (DiskData $disk) => in_array($disk->interface->value, $realInterfaces, true))
-            ?? $real->sortByDesc(fn (DiskData $disk) => $disk->size)->first();
+        $realInterfaces = $real->map(fn (DiskData $disk): string => $disk->interface->value)->all();
+        $boot = $config->bootOrder->first(fn (DiskData $disk): bool => in_array($disk->interface->value, $realInterfaces, true))
+            ?? $real->sortByDesc(fn (DiskData $disk): int => $disk->size)->first();
 
         $ordered = $real
-            ->sortBy(fn (DiskData $disk) => $disk->interface->value === $boot->interface->value ? 0 : 1, SORT_REGULAR)
+            ->sortBy(fn (DiskData $disk): int => $disk->interface->value === $boot->interface->value ? 0 : 1, SORT_REGULAR)
             ->values();
 
         $storages = $node->storages()->get()->keyBy('name');
@@ -503,7 +503,7 @@ class GuestImportService
             return false;
         }
 
-        $values = array_values(array_filter([$ipconfig->ip, $ipconfig->ip6], fn ($value) => $value !== null && $value !== ''));
+        $values = array_values(array_filter([$ipconfig->ip, $ipconfig->ip6], fn ($value): bool => $value !== null && $value !== ''));
 
         if ($values === []) {
             return false;

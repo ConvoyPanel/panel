@@ -22,7 +22,7 @@ beforeEach(function () {
         {
             expect($key)->toBe('queues:default:reserved')->and($max)->toStartWith('(');
 
-            return array_keys(array_filter($this->reserved, fn (int $score) => $score < (int) substr($max, 1)));
+            return array_keys(array_filter($this->reserved, fn (int $score): bool => $score < (int) substr($max, 1)));
         }
 
         public function zadd(string $key, string $option, int $score, string $job): void

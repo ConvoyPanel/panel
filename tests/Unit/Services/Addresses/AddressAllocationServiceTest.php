@@ -72,7 +72,7 @@ it('allocates the requested number of free IPv4 addresses from pre-materialized 
     $allocated = allocate($interface->id, 3, 0);
 
     expect($allocated)->toHaveCount(3)
-        ->and($allocated->every(fn (Address $a) => $a->server_id === null))->toBeTrue()
+        ->and($allocated->every(fn (Address $a): bool => $a->server_id === null))->toBeTrue()
         // addressBlock is eager-loaded so ServerCreationService can read $address->version.
         ->and($allocated->every(fn (Address $a) => $a->relationLoaded('addressBlock')))->toBeTrue();
 });
@@ -88,14 +88,14 @@ it('allocates a mix of IPv4 and IPv6 across the same interface', function () {
 
     $v4 = AddressBlock::factory()->for($group)->create();
     $v6 = AddressBlock::factory()->for($group)->ipv6()->create();
-    Address::factory()->count(4)->for($v4)->sequence(fn ($s) => ['ip' => "10.0.0.{$s->index}", 'server_id' => null])->create();
-    Address::factory()->count(4)->for($v6)->sequence(fn ($s) => ['ip' => sprintf('2001:db8::%x', $s->index), 'server_id' => null])->create();
+    Address::factory()->count(4)->for($v4)->sequence(fn ($s): array => ['ip' => "10.0.0.{$s->index}", 'server_id' => null])->create();
+    Address::factory()->count(4)->for($v6)->sequence(fn ($s): array => ['ip' => sprintf('2001:db8::%x', $s->index), 'server_id' => null])->create();
 
     $allocated = allocate($interface->id, 2, 3);
 
     expect($allocated)->toHaveCount(5);
-    expect($allocated->filter(fn (Address $a) => $a->version === AddressVersion::IPv4))->toHaveCount(2);
-    expect($allocated->filter(fn (Address $a) => $a->version === AddressVersion::IPv6))->toHaveCount(3);
+    expect($allocated->filter(fn (Address $a): bool => $a->version === AddressVersion::IPv4))->toHaveCount(2);
+    expect($allocated->filter(fn (Address $a): bool => $a->version === AddressVersion::IPv6))->toHaveCount(3);
 });
 
 it('skips addresses already assigned to a server', function () {
@@ -104,7 +104,7 @@ it('skips addresses already assigned to a server', function () {
     $allocated = allocate($interface->id, 2, 0);
 
     expect($allocated)->toHaveCount(2)
-        ->and($allocated->every(fn (Address $a) => $a->server_id === null))->toBeTrue();
+        ->and($allocated->every(fn (Address $a): bool => $a->server_id === null))->toBeTrue();
 
     // Only the two free rows were handed out; nothing new was created.
     expect(Address::where('address_block_id', $block->id)->count())->toBe(5);
@@ -215,7 +215,7 @@ it('mints single addresses with the block\'s own prefix, not /32 or /128', funct
     $allocated = $version === AddressVersion::IPv4 ? allocate($interface->id, 1, 0) : allocate($interface->id, 0, 1);
 
     expect((int) $allocated->sole()->prefix_length)->toBe($from)
-        ->and(Address::query()->distinct()->pluck('prefix_length')->map(fn ($p) => (int) $p)->all())->toBe([$from]);
+        ->and(Address::query()->distinct()->pluck('prefix_length')->map(fn ($p): int => (int) $p)->all())->toBe([$from]);
 })->with([
     'IPv4' => [AddressVersion::IPv4, '10.0.0.0', 8],
     'IPv6' => [AddressVersion::IPv6, '2001:db8::', 48],

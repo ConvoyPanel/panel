@@ -59,7 +59,7 @@ class MakeUserCommand extends Command
         if (! $this->canPrompt() && ($missing = $this->missingOptions()) !== []) {
             $this->components->error(sprintf(
                 'There\'s no terminal to ask in, so pass %s, or run this in a terminal.',
-                Arr::join(array_map(fn (string $option) => "--{$option}", $missing), ', ', ' and '),
+                Arr::join(array_map(fn (string $option): string => "--{$option}", $missing), ', ', ' and '),
             ));
 
             return self::FAILURE;
@@ -78,12 +78,12 @@ class MakeUserCommand extends Command
             'email' => $this->option('email') ?? text(
                 label: 'Email Address',
                 required: true,
-                validate: fn (string $value) => $this->validationError('email', mb_strtolower(trim($value))),
+                validate: fn (string $value): ?string => $this->validationError('email', mb_strtolower(trim($value))),
             ),
             'name' => $this->option('name') ?? text(
                 label: 'Name',
                 required: true,
-                validate: fn (string $value) => $this->validationError('name', $value),
+                validate: fn (string $value): ?string => $this->validationError('name', $value),
             ),
             'password' => $this->option('password') ?? $this->askForPassword(),
         ];
@@ -142,7 +142,7 @@ class MakeUserCommand extends Command
         $password = password(
             label: 'Password',
             placeholder: 'Leave it empty to have one made up',
-            validate: fn (string $value) => $value === '' ? null : $this->validationError('password', $value),
+            validate: fn (string $value): ?string => $value === '' ? null : $this->validationError('password', $value),
         );
 
         if ($password === '') {
@@ -151,7 +151,7 @@ class MakeUserCommand extends Command
 
         password(
             label: 'The same password again',
-            validate: fn (string $value) => $value === $password ? null : 'That isn\'t the same password.',
+            validate: fn (string $value): ?string => $value === $password ? null : 'That isn\'t the same password.',
         );
 
         return $password;
@@ -178,7 +178,7 @@ class MakeUserCommand extends Command
     {
         return array_values(array_filter(
             ['email', 'name', 'admin'],
-            fn (string $option) => $this->option($option) === null,
+            fn (string $option): bool => $this->option($option) === null,
         ));
     }
 

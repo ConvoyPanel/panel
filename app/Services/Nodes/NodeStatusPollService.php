@@ -81,7 +81,7 @@ class NodeStatusPollService
     public function handle(Node $node): NodeStatus
     {
         // The poll is what finds out that a node is back, so it always asks.
-        return $this->reachability->probe(fn () => $this->poll($node));
+        return $this->reachability->probe(fn (): NodeStatus => $this->poll($node));
     }
 
     private function poll(Node $node): NodeStatus
@@ -194,14 +194,14 @@ class NodeStatusPollService
     private function storagesFor(Node $node, Collection $storages): Collection
     {
         return $storages
-            ->filter(fn (StorageResourceData $storage) => $storage->nodeName === $node->name)
+            ->filter(fn (StorageResourceData $storage): bool => $storage->nodeName === $node->name)
             ->values();
     }
 
     private function findNodeResource(Node $node, ClusterResourceSnapshot $resources): ?NodeResourceData
     {
         return $resources->nodes->first(
-            fn (NodeResourceData $resource) => $resource->nodeName === $node->name,
+            fn (NodeResourceData $resource): bool => $resource->nodeName === $node->name,
         );
     }
 
@@ -215,10 +215,10 @@ class NodeStatusPollService
         // just the host we asked. Without this filter another node's guests
         // would be recorded against this one -- and vmids are only unique
         // per cluster, so the collision is silent.
-        $guests = $guests->filter(fn (ServerResourceData $guest) => $guest->nodeName === $node->name);
+        $guests = $guests->filter(fn (ServerResourceData $guest): bool => $guest->nodeName === $node->name);
 
         return $this->pausedForBackup($node, $guests) + $guests
-            ->mapWithKeys(fn (ServerResourceData $guest) => [$guest->vmid => $guest->status])
+            ->mapWithKeys(fn (ServerResourceData $guest): array => [$guest->vmid => $guest->status])
             ->all();
     }
 
@@ -233,7 +233,7 @@ class NodeStatusPollService
     private function pausedForBackup(Node $node, Collection $guests): array
     {
         $vmids = $guests
-            ->filter(fn (ServerResourceData $guest) => $guest->lockStatus === ProxmoxLock::BACKUP
+            ->filter(fn (ServerResourceData $guest): bool => $guest->lockStatus === ProxmoxLock::BACKUP
                 && $guest->status === PowerState::RUNNING->value)
             ->pluck('vmid');
 
@@ -244,7 +244,7 @@ class NodeStatusPollService
         return $node->servers()
             ->whereIn('vmid', $vmids)
             ->get()
-            ->reject(fn (Server $server) => $this->guestStates->stateFor($server) === PowerState::RUNNING)
+            ->reject(fn (Server $server): bool => $this->guestStates->stateFor($server) === PowerState::RUNNING)
             ->mapWithKeys(function (Server $server) {
                 try {
                     return [$server->vmid => $this->servers->setServer($server)->getState()->powerState->value];

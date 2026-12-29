@@ -94,7 +94,7 @@ function placeServer(array $overrides = [], array $limits = [])
             'addresses_ipv6_count' => 0,
             'backups' => ['count' => -1, 'size' => -1],
         ], $limits),
-    ], $overrides), fn (mixed $value) => $value !== null));
+    ], $overrides), fn (mixed $value): bool => $value !== null));
 }
 
 it('puts a server on the only VLAN with free addresses', function () {

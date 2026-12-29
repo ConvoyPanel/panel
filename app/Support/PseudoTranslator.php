@@ -65,7 +65,7 @@ class PseudoTranslator extends Translator
     {
         return (string) preg_replace_callback(
             '/:\w+|[^:]+/u',
-            fn (array $match) => str_starts_with($match[0], ':') ? $match[0] : strtr($match[0], self::ACCENTS),
+            fn (array $match): string => str_starts_with($match[0], ':') ? $match[0] : strtr($match[0], self::ACCENTS),
             $line,
         );
     }

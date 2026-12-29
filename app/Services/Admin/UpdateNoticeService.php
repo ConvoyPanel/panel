@@ -41,7 +41,7 @@ class UpdateNoticeService
             $user->hasAdminPermission(AdminPermission::SETTINGS_READ) ? $this->panelNotice() : null,
         ])
             ->filter()
-            ->reject(fn (UpdateNoticeData $notice) => $this->isDismissed($notice, $dismissed))
+            ->reject(fn (UpdateNoticeData $notice): bool => $this->isDismissed($notice, $dismissed))
             ->values()
             ->all();
     }
@@ -108,9 +108,9 @@ class UpdateNoticeService
             ->get();
 
         $anchor = $nodes
-            ->map(fn (Node $node) => ['node' => $node, 'update' => $this->anchorReleases->updateFor($node->agent_version)])
-            ->filter(fn (array $row) => $row['update'] !== null)
-            ->map(fn (array $row) => [
+            ->map(fn (Node $node): array => ['node' => $node, 'update' => $this->anchorReleases->updateFor($node->agent_version)])
+            ->filter(fn (array $row): bool => $row['update'] !== null)
+            ->map(fn (array $row): array => [
                 'version' => $row['update']->version,
                 'security' => $row['update']->isSecurityUpdate,
                 'node' => new OutdatedNodeData($row['node']->id, $row['node']->display_name, $row['node']->agent_version),
@@ -121,18 +121,18 @@ class UpdateNoticeService
 
         $proxmox = $nodes
             ->whereNotNull('pve_update_version')
-            ->map(fn (Node $node) => [
+            ->map(fn (Node $node): array => [
                 'version' => $node->pve_update_version,
                 'node' => new OutdatedNodeData($node->id, $node->display_name, $node->pve_version),
             ])
-            ->groupBy(fn (array $row) => (int) $row['version'])
+            ->groupBy(fn (array $row): int => (int) $row['version'])
             ->sortKeysDesc();
 
         return [
             $insecure->isEmpty()
                 ? $this->nodeNotice(UpdateNoticeKind::ANCHOR, $anchor)
                 : $this->nodeNotice(UpdateNoticeKind::ANCHOR, $insecure, isSecurityUpdate: true),
-            ...$proxmox->map(fn (Collection $rows) => $this->nodeNotice(UpdateNoticeKind::PROXMOX, $rows))->values(),
+            ...$proxmox->map(fn (Collection $rows): ?UpdateNoticeData => $this->nodeNotice(UpdateNoticeKind::PROXMOX, $rows))->values(),
         ];
     }
 

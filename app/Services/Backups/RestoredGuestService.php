@@ -69,7 +69,7 @@ class RestoredGuestService
 
         $this->waitFor(
             $server,
-            fn (array $config) => array_intersect($volumes, array_column(BackupContents::disksOf($config), 'volume')) === []
+            fn (array $config): bool => array_intersect($volumes, array_column(BackupContents::disksOf($config), 'volume')) === []
                 && array_diff($volumes, BackupContents::unusedOf($config)) === [],
             "Proxmox didn't detach the disks that are newer than the backup.",
         );
@@ -93,7 +93,7 @@ class RestoredGuestService
         $config = $this->config($server);
         $taken = array_keys(array_filter(
             $config,
-            fn (string $key) => preg_match(BackupContents::DISK_SLOT, $key) === 1,
+            fn (string $key): bool => preg_match(BackupContents::DISK_SLOT, $key) === 1,
             ARRAY_FILTER_USE_KEY,
         ));
         $attached = array_flip(array_column(BackupContents::disksOf($config), 'volume'));
@@ -123,7 +123,7 @@ class RestoredGuestService
 
             $this->waitFor(
                 $server,
-                fn (array $config) => array_diff($volumes, array_column(BackupContents::disksOf($config), 'volume')) === [],
+                fn (array $config): bool => array_diff($volumes, array_column(BackupContents::disksOf($config), 'volume')) === [],
                 "Proxmox didn't attach the disks that were added after the backup.",
             );
         }
@@ -195,7 +195,7 @@ class RestoredGuestService
 
         $wanted = [
             ...$plan->restored,
-            ...array_map(fn (array $disk) => [...$disk, 'slot' => $placed[$disk['volume']], 'primary' => false], $plan->kept),
+            ...array_map(fn (array $disk): array => [...$disk, 'slot' => $placed[$disk['volume']], 'primary' => false], $plan->kept),
         ];
 
         DB::transaction(function () use ($server, $disks, $storages, $wanted, $plan) {
@@ -271,7 +271,7 @@ class RestoredGuestService
         $disks = $this->configClient->setServer($server)->getConfig()->disks;
 
         foreach ($plan->restored as $disk) {
-            $onGuest = $disks->first(fn (DiskData $data) => $data->interface->value === $disk['slot']);
+            $onGuest = $disks->first(fn (DiskData $data): bool => $data->interface->value === $disk['slot']);
 
             if ($onGuest !== null && $onGuest->size < $disk['size']) {
                 $this->diskResize->resize($server, $onGuest, $disk['size']);
@@ -298,12 +298,12 @@ class RestoredGuestService
                 && $guest->cpu->coreCount === $server->cpu
                 && intdiv((int) $guest->memory, 1024 ** 2) === intdiv($server->memory, 1024 ** 2)
                 && ($device === null || $guest->networkDevices->every(
-                    fn ($onGuest) => $onGuest->bridge === $device->bridge
+                    fn ($onGuest): bool => $onGuest->bridge === $device->bridge
                         // Null also stands for a tag the panel leaves alone.
                         && ($device->vlanTag === null || $onGuest->vlanTag === $device->vlanTag)
                         && ($device->macAddress === null || MacAddress::same($device->macAddress, $onGuest->macAddress)),
                 ))
-                && $guest->networkDevices->every(fn ($onGuest) => $this->hasAddress($config["ipconfig{$onGuest->id}"] ?? '', 'ip', $addresses->ipv4?->ip)
+                && $guest->networkDevices->every(fn ($onGuest): bool => $this->hasAddress($config["ipconfig{$onGuest->id}"] ?? '', 'ip', $addresses->ipv4?->ip)
                     && $this->hasAddress($config["ipconfig{$onGuest->id}"] ?? '', 'ip6', $addresses->ipv6?->ip));
         }, "Proxmox didn't keep the server's plan and network settings.");
     }
@@ -342,8 +342,8 @@ class RestoredGuestService
     {
         foreach (array_unique([rtrim($slot, '0123456789'), 'scsi']) as $bus) {
             $used = array_map(
-                fn (string $key) => (int) substr($key, strlen($bus)),
-                array_filter($taken, fn (string $key) => preg_match("/^{$bus}\d+$/", $key) === 1),
+                fn (string $key): int => (int) substr($key, strlen($bus)),
+                array_filter($taken, fn (string $key): bool => preg_match("/^{$bus}\d+$/", $key) === 1),
             );
 
             $free = DiskInterface::getNextAvailableSlot($bus, $used);

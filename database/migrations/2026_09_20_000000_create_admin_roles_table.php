@@ -148,7 +148,7 @@ return new class extends Migration
                 'name' => $role['name'],
                 'description' => $role['description'],
                 'permissions' => json_encode(
-                    array_map(fn (AdminPermission $p) => $p->value, $role['permissions']),
+                    array_map(fn (AdminPermission $p): string => $p->value, $role['permissions']),
                 ),
                 'is_system' => true,
                 'is_superadmin' => $role['is_superadmin'],

@@ -40,7 +40,7 @@ return new class extends Migration
         // reading them would lose that.
         foreach (DB::table('storages')->whereNull('pve_content')->get() as $storage) {
             $content = collect(self::FLAGS)
-                ->filter(fn (string $token, string $column) => (bool) ($storage->{$column} ?? false))
+                ->filter(fn (string $token, string $column): bool => (bool) ($storage->{$column} ?? false))
                 ->values()
                 ->implode(',');
 

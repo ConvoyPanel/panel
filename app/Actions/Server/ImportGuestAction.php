@@ -78,7 +78,7 @@ class ImportGuestAction
      */
     public function execute(Node $node, int $vmid, array $input): array
     {
-        return $this->leftovers->keepDuring($node, $vmid, fn () => $this->import($node, $vmid, $input));
+        return $this->leftovers->keepDuring($node, $vmid, fn (): array => $this->import($node, $vmid, $input));
     }
 
     /**
@@ -106,7 +106,7 @@ class ImportGuestAction
         $this->checkInterfaces($preview, $input['remove_interfaces']);
 
         $removed = collect($preview->addresses)
-            ->reject(fn (ImportAddressData $address) => isset($claims[$address->ip]))
+            ->reject(fn (ImportAddressData $address): bool => isset($claims[$address->ip]))
             ->pluck('ip')
             ->values()
             ->all();
@@ -155,8 +155,8 @@ class ImportGuestAction
 
             $previous = $preview->previousServer === null ? null : Server::find($preview->previousServer->id);
             $held = collect($preview->addresses)
-                ->filter(fn (ImportAddressData $address) => isset($claims[$address->ip]))
-                ->map(fn (ImportAddressData $address) => $this->claim($server, $address, $claims[$address->ip], $previous))
+                ->filter(fn (ImportAddressData $address): bool => isset($claims[$address->ip]))
+                ->map(fn (ImportAddressData $address): Address => $this->claim($server, $address, $claims[$address->ip], $previous))
                 ->values();
 
             if ($previous !== null) {
@@ -164,8 +164,8 @@ class ImportGuestAction
             }
 
             $server->forceFill([
-                'primary_ipv4_address_id' => $held->first(fn (Address $address) => $address->version === AddressVersion::IPv4)?->id,
-                'primary_ipv6_address_id' => $held->first(fn (Address $address) => $address->version === AddressVersion::IPv6)?->id,
+                'primary_ipv4_address_id' => $held->first(fn (Address $address): bool => $address->version === AddressVersion::IPv4)?->id,
+                'primary_ipv6_address_id' => $held->first(fn (Address $address): bool => $address->version === AddressVersion::IPv6)?->id,
             ])->save();
 
             return $server;

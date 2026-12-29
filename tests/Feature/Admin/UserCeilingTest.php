@@ -79,8 +79,8 @@ function writesOn(User $target, string $prefix = 'api/admin'): array
     return collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), "{$prefix}/users/{user}"))
         ->flatMap(fn (RoutingRoute $route) => collect($route->methods())
-            ->reject(fn (string $method) => in_array($method, ['GET', 'HEAD'], true))
-            ->map(fn (string $method) => [$method, '/'.preg_replace_callback(
+            ->reject(fn (string $method): bool => in_array($method, ['GET', 'HEAD'], true))
+            ->map(fn (string $method): array => [$method, '/'.preg_replace_callback(
                 '/\{(\w+)\}/',
                 fn (array $match) => $match[1] === 'user' ? $target->id : $ids[$match[1]],
                 $route->uri(),
@@ -92,9 +92,9 @@ function writesOn(User $target, string $prefix = 'api/admin'): array
 it('puts the ceiling on every write route under an account', function () {
     $missing = collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route) => Str::is(['api/admin/users/{user}*', 'api/application/v1/users/{user}*'], $route->uri()))
-        ->reject(fn (RoutingRoute $route) => $route->methods() === ['GET', 'HEAD'])
-        ->reject(fn (RoutingRoute $route) => in_array('can:administer,user', $route->gatherMiddleware(), true))
-        ->map(fn (RoutingRoute $route) => implode('|', $route->methods()).' '.$route->uri())
+        ->reject(fn (RoutingRoute $route): bool => $route->methods() === ['GET', 'HEAD'])
+        ->reject(fn (RoutingRoute $route): bool => in_array('can:administer,user', $route->gatherMiddleware(), true))
+        ->map(fn (RoutingRoute $route): string => implode('|', $route->methods()).' '.$route->uri())
         ->values()
         ->all();
 
@@ -117,7 +117,7 @@ describe('granting a role', function () {
         expect(User::query()->where('email', 'escalated@example.test')->exists())->toBeFalse();
     })->with([
         'is_root_admin' => [['is_root_admin' => true]],
-        'admin_role_id' => [fn () => ['admin_role_id' => AdminRole::superadmin()->id]],
+        'admin_role_id' => [fn (): array => ['admin_role_id' => AdminRole::superadmin()->id]],
     ]);
 
     it('refuses to promote an existing account to Superadmin', function () {
@@ -394,7 +394,7 @@ function ceilingToken(array $abilities): string
 /** Every scoped ability there is. Short of `*`, so a refusal can only come from the ceiling. */
 function everyScopedAbility(): array
 {
-    return array_map(fn (string $resource) => "{$resource}:*", TokenAbilities::RESOURCES);
+    return array_map(fn (string $resource): string => "{$resource}:*", TokenAbilities::RESOURCES);
 }
 
 describe('an API token', function () {
@@ -423,7 +423,7 @@ describe('an API token', function () {
             ->and($customer->fresh()->isAdmin())->toBeFalse();
     })->with([
         'is_root_admin' => [['is_root_admin' => true]],
-        'admin_role_id' => [fn () => ['admin_role_id' => AdminRole::superadmin()->id]],
+        'admin_role_id' => [fn (): array => ['admin_role_id' => AdminRole::superadmin()->id]],
     ]);
 
     it('can\'t assign a role holding a permission its abilities don\'t cover', function () {
@@ -446,7 +446,7 @@ describe('an API token', function () {
     it('can\'t assign tokens.manage with any scoped ability, since no token reaches /tokens', function () {
         $everythingButTokens = operator(array_values(array_filter(
             AdminPermission::cases(),
-            fn (AdminPermission $permission) => $permission !== AdminPermission::TOKENS_MANAGE,
+            fn (AdminPermission $permission): bool => $permission !== AdminPermission::TOKENS_MANAGE,
         )))->adminRole;
         $withTokens = operator([AdminPermission::TOKENS_MANAGE])->adminRole;
         $token = ceilingToken(everyScopedAbility());

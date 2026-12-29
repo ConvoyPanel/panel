@@ -17,7 +17,7 @@ class ReserveAddressesRequest extends BaseApiRequest
                 'max:'.BlockAddressParser::MAX_UNITS,
                 // One check over the list rather than an `addresses.*` rule, which is slow at this many.
                 function (string $attribute, mixed $value, \Closure $fail) {
-                    if (is_array($value) && array_filter($value, fn (mixed $entry) => ! is_string($entry)) !== []) {
+                    if (is_array($value) && array_filter($value, fn (mixed $entry): bool => ! is_string($entry)) !== []) {
                         $fail(__('Each address must be text.'));
                     }
                 },

@@ -51,7 +51,7 @@ class BatchSyncNetworkSettingsJob implements ShouldQueue
         }
 
         // Create a batch of SyncNetworkSettingsJob for each server
-        $jobs = $servers->map(fn (Server $server) => new SyncNetworkSettingsJob($server))->toArray();
+        $jobs = $servers->map(fn (Server $server): SyncNetworkSettingsJob => new SyncNetworkSettingsJob($server))->toArray();
 
         Bus::batch($jobs)
             ->name('Sync network settings for address block #'.$this->addressBlock->id)

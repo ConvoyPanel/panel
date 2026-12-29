@@ -33,7 +33,7 @@ class ProvisionerSnippet
             ["{$dir}/run", '0700', (string) file_get_contents(resource_path('provisioners/run.sh'))],
             ["{$dir}/environment", '0600', $this->environmentFile($environment)],
             ["{$dir}/callback", '0600', "{$callbackUrl}\n{$token}\n"],
-            ["{$dir}/order", '0600', $provisioners->map(fn (Provisioner $p) => $p->uuid."\n")->implode('')],
+            ["{$dir}/order", '0600', $provisioners->map(fn (Provisioner $p): string => $p->uuid."\n")->implode('')],
         ];
 
         foreach ($provisioners as $provisioner) {

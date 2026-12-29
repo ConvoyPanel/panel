@@ -33,7 +33,7 @@ class ProxmoxCloudinitClient extends ProxmoxClient
             ->json();
 
         $row = collect((array) $this->getData($response))->firstWhere('key', 'nameserver') ?? [];
-        $parse = fn (?string $list) => $list === null
+        $parse = fn (?string $list): ?array => $list === null
             ? null
             : (preg_split('/[\s,;]+/', $list, flags: PREG_SPLIT_NO_EMPTY) ?: []);
 

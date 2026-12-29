@@ -115,8 +115,8 @@ class ClusterIdentityService
             'name' => null,
             'member_names' => [$node->name],
         ]), $storages
-            ->filter(fn (StorageResourceData $storage) => $storage->shared && $storage->status === 'available')
-            ->map(fn (StorageResourceData $storage) => $storage->name)
+            ->filter(fn (StorageResourceData $storage): bool => $storage->shared && $storage->status === 'available')
+            ->map(fn (StorageResourceData $storage): string => $storage->name)
             ->values()
             ->all());
     }
@@ -200,7 +200,7 @@ class ClusterIdentityService
             ->where('fingerprint', $fingerprint)
             ->orderBy('id')
             ->get()
-            ->sortByDesc(fn (Cluster $cluster) => $cluster->name === $clusterName)
+            ->sortByDesc(fn (Cluster $cluster): bool => $cluster->name === $clusterName)
             ->first(function (Cluster $cluster) use ($node, $clusterName, $memberNames) {
                 if ($this->isDisjoint($cluster->member_names, $memberNames)) {
                     return false;
@@ -231,7 +231,7 @@ class ClusterIdentityService
 
         $this->connection->transaction(function () use ($cluster, $reported) {
             [$confirmed, $others] = $cluster->nodes()->get()
-                ->partition(fn (Node $node) => in_array($node->name, $reported, true));
+                ->partition(fn (Node $node): bool => in_array($node->name, $reported, true));
 
             $isSplit = $confirmed->isNotEmpty() && $others->isNotEmpty();
             $name = $cluster->flag_properties['reported_name'] ?? $cluster->name;
@@ -243,7 +243,7 @@ class ClusterIdentityService
                     'member_names' => $reported,
                 ]);
 
-                $confirmed->each(fn (Node $node) => $this->rehome($node, $separate));
+                $confirmed->each(fn (Node $node): Cluster => $this->rehome($node, $separate));
             } elseif ($reported !== []) {
                 $cluster->forceFill(['name' => $name, 'member_names' => $reported]);
             }
@@ -423,7 +423,7 @@ class ClusterIdentityService
         }
 
         $isLocal = $arriving->isLocal() || $established->isLocal();
-        $settings = $arriving->nodes()->get()->map(fn (Node $node) => [$node, $arriving->settingsOn($node)]);
+        $settings = $arriving->nodes()->get()->map(fn (Node $node): array => [$node, $arriving->settingsOn($node)]);
 
         $establishedNodeIds = StorageToNode::query()
             ->where('storage_id', $established->id)

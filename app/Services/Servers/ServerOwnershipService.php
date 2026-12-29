@@ -61,7 +61,7 @@ class ServerOwnershipService
                     'from' => $previous?->email,
                     'to' => $owner->email,
                     'subusers_revoked' => $revoked ?: null,
-                ], fn ($value) => $value !== null),
+                ], fn ($value): bool => $value !== null),
             );
         });
 

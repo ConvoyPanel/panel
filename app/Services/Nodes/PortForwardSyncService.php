@@ -46,7 +46,7 @@ class PortForwardSyncService
             ->each(function (PortForward $forward) use (&$entries, $takesAddress) {
                 $server = $forward->server;
                 $address = $server->primaryIPv4Address
-                    ?? $server->addresses->first(fn (Address $address) => $address->version === AddressVersion::IPv4);
+                    ?? $server->addresses->first(fn (Address $address): bool => $address->version === AddressVersion::IPv4);
 
                 if ($address === null) {
                     return;
@@ -109,7 +109,7 @@ class PortForwardSyncService
     /** @param  list<array{protocol: string, port: int, reason: string}>  $refused */
     private function recordRefused(Node $node, array $refused): void
     {
-        $reasons = collect($refused)->mapWithKeys(fn (array $entry) => ["{$entry['protocol']}:{$entry['port']}" => $entry['reason']]);
+        $reasons = collect($refused)->mapWithKeys(fn (array $entry): array => ["{$entry['protocol']}:{$entry['port']}" => $entry['reason']]);
 
         PortForward::query()
             ->whereHas('server', fn ($query) => $query->where('node_id', $node->id))
@@ -118,7 +118,7 @@ class PortForwardSyncService
             ->each(function (PortForward $forward) use ($reasons) {
                 $reason = collect($forward->protocol->transports())
                     ->map(fn (PortForwardProtocol $transport) => $reasons->get("{$transport->value}:{$forward->public_port}"))
-                    ->first(fn (?string $reason) => $reason !== null);
+                    ->first(fn (?string $reason): bool => $reason !== null);
 
                 $forward->update(['refused_reason' => $reason === null ? null : Str::limit($reason, 250)]);
             });

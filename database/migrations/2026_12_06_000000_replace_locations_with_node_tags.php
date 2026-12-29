@@ -46,7 +46,7 @@ return new class extends Migration
             $permissions = json_decode($role->permissions, true) ?? [];
             $kept = array_values(array_filter(
                 $permissions,
-                fn (string $permission) => ! Str::startsWith($permission, 'locations.'),
+                fn (string $permission): bool => ! Str::startsWith($permission, 'locations.'),
             ));
 
             if ($kept !== $permissions) {
@@ -64,7 +64,7 @@ return new class extends Migration
             $abilities = json_decode($token->abilities, true) ?? [];
             $kept = array_values(array_filter(
                 Arr::wrap($abilities),
-                fn ($ability) => ! (is_string($ability) && Str::startsWith($ability, 'locations:')),
+                fn ($ability): bool => ! (is_string($ability) && Str::startsWith($ability, 'locations:')),
             ));
 
             if ($kept !== $abilities) {

@@ -28,7 +28,7 @@ beforeEach(function () {
 /** Caches Anchor releases, newest first, as `updates:check` does. */
 function anchorReleases(string ...$versions): void
 {
-    Cache::put(AnchorReleaseService::CACHE_KEY, array_map(fn (string $version) => [
+    Cache::put(AnchorReleaseService::CACHE_KEY, array_map(fn (string $version): array => [
         'version' => $version,
         'url' => "https://github.com/ConvoyPanel/anchor/releases/tag/v{$version}",
         'releasedAt' => '2026-12-23T00:00:00Z',
@@ -55,7 +55,7 @@ function aptRepositories(array $components): PromiseInterface
             ['Types' => ['deb'], 'URIs' => ['http://deb.debian.org/debian'], 'Suites' => ['trixie'], 'Components' => ['main'], 'Enabled' => 1],
             ['Types' => ['deb'], 'URIs' => ['http://example.com/flat'], 'Suites' => ['./'], 'Enabled' => 1],
         ]],
-        ...collect($components)->map(fn (bool $enabled, string $component) => [
+        ...collect($components)->map(fn (bool $enabled, string $component): array => [
             'path' => "/etc/apt/sources.list.d/{$component}.sources",
             'repositories' => [['Types' => ['deb'], 'URIs' => ['http://download.proxmox.com/debian/pve'], 'Suites' => ['trixie'], 'Components' => [$component], 'Enabled' => (int) $enabled]],
         ])->values(),
@@ -68,7 +68,7 @@ function installedPackages(string $runningKernel, array $packages): PromiseInter
     return Http::response(['data' => [
         ['Package' => 'proxmox-ve', 'OldVersion' => '9.2.0', 'Version' => '9.2.0', 'CurrentState' => 'Installed', 'RunningKernel' => $runningKernel],
         ['Package' => 'proxmox-kernel-9.9.9-1-pve-signed', 'Version' => '9.9.9-1', 'CurrentState' => 'NotInstalled'],
-        ...collect($packages)->map(fn (string $version, string $name) => [
+        ...collect($packages)->map(fn (string $version, string $name): array => [
             'Package' => $name, 'OldVersion' => $version, 'Version' => '99', 'CurrentState' => 'Installed',
         ])->values(),
     ]]);
@@ -93,7 +93,7 @@ describe('recording a node', function () {
     it('keeps the kernel and QEMU they offer', function (array $packages, ?string $kernel, ?string $qemu) {
         $node = Node::factory()->create();
         fakeNodeVersion('9.3.1', Http::response(['data' => array_map(
-            fn (string $name, string $version) => ['Package' => $name, 'Version' => $version],
+            fn (string $name, string $version): array => ['Package' => $name, 'Version' => $version],
             array_keys($packages),
             $packages,
         )]));

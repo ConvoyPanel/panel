@@ -143,7 +143,7 @@ class TelemetryReportBuilder
     {
         $windows = ['day' => $until->subDay(), 'week' => $until->subWeek(), 'month' => $until->subDays(30)];
 
-        $active = fn (bool $admins) => array_map(
+        $active = fn (bool $admins): array => array_map(
             fn (CarbonImmutable $since) => User::query()
                 ->when($admins, fn ($query) => $query->whereNotNull('admin_role_id'))
                 ->where('last_active_at', '>', $since)
@@ -167,7 +167,7 @@ class TelemetryReportBuilder
             ->orderBy('id')
             ->limit(self::MAX_NODES)
             ->get()
-            ->map(fn (Node $node) => [
+            ->map(fn (Node $node): array => [
                 // What the host reported when its Anchor enrolled. A node added without an Anchor
                 // has no version on record, and asking Proxmox here would make every report (and
                 // every "View report") wait on every node.
@@ -224,7 +224,7 @@ class TelemetryReportBuilder
             $oauth["oauth.{$provider}"] = in_array($provider, $enabledOAuth, true);
         }
 
-        $onS3 = fn (string $disk) => config('filesystems.disks.'.config($disk).'.driver') === 's3';
+        $onS3 = fn (string $disk): bool => config('filesystems.disks.'.config($disk).'.driver') === 's3';
 
         return [
             'accounts.avatar_change' => $this->accounts->allow_avatar_change,

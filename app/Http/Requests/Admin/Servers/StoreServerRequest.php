@@ -175,14 +175,14 @@ class StoreServerRequest extends BaseApiRequest
             // Either a password or SSH keys gets an installed server a way in.
             'account_password' => [
                 'nullable',
-                Rule::requiredIf(fn () => ! $this->input('deferred_os_selection')
+                Rule::requiredIf(fn (): bool => ! $this->input('deferred_os_selection')
                     && empty($this->input('ssh_keys'))),
                 ...Password::rules(),
                 ...($this->installsWindows() ? [new WindowsPassword] : []),
             ],
             'image_uuid' => [
                 'nullable',
-                Rule::requiredIf(fn () => ! $this->input('deferred_os_selection')),
+                Rule::requiredIf(fn (): bool => ! $this->input('deferred_os_selection')),
                 'string',
                 'exists:image_definitions,uuid',
                 new ImageIsAvailable,
@@ -276,7 +276,7 @@ class StoreServerRequest extends BaseApiRequest
 
     private function requiredUnlessTagged(): RequiredIf
     {
-        return Rule::requiredIf(fn () => ! $this->has('node_tags'));
+        return Rule::requiredIf(fn (): bool => ! $this->has('node_tags'));
     }
 
     protected function prepareForValidation(): void
@@ -389,7 +389,7 @@ class StoreServerRequest extends BaseApiRequest
             return;
         }
 
-        $int = fn (mixed $value) => is_numeric($value) ? (int) $value : null;
+        $int = fn (mixed $value): ?int => is_numeric($value) ? (int) $value : null;
 
         $placement = app(ServerPlacementResolver::class)->resolve(
             tags: $wantsNode ? array_values($tags) : null,
@@ -422,7 +422,7 @@ class StoreServerRequest extends BaseApiRequest
             'limits.vlan_tag' => $vlanTag ?? $placement->network?->vlanTag,
         ];
 
-        foreach (array_filter($found, fn (mixed $value) => $value !== null) as $key => $value) {
+        foreach (array_filter($found, fn (mixed $value): bool => $value !== null) as $key => $value) {
             Arr::set($input, $key, $value);
         }
 

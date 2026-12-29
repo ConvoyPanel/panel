@@ -101,7 +101,7 @@ function panelRouteActions(): array
         ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), ['api/admin/', 'api/client/v1/']))
         ->map(fn (RoutingRoute $route) => Str::after($route->getActionName(), 'App\\Http\\Controllers\\'))
         ->filter(fn (string $action) => Str::startsWith($action, ['Admin\\', 'Client\\']))
-        ->map(fn (string $action) => Str::contains($action, '@') ? $action : "{$action}@__invoke")
+        ->map(fn (string $action): string => Str::contains($action, '@') ? $action : "{$action}@__invoke")
         ->unique()
         ->values()
         ->all();
@@ -178,8 +178,8 @@ it('calls every panel and client route from the frontend', function () {
     $called = frontendRouteActions();
 
     $uncalled = collect(panelRouteActions())
-        ->reject(fn (string $action) => isset($called[$action]))
-        ->reject(fn (string $action) => array_key_exists($action, ROUTES_WITHOUT_A_CALLER))
+        ->reject(fn (string $action): bool => isset($called[$action]))
+        ->reject(fn (string $action): bool => array_key_exists($action, ROUTES_WITHOUT_A_CALLER))
         ->sort()
         ->values()
         ->all();
@@ -192,7 +192,7 @@ it('lists only routes that exist and still have no caller', function () {
     $called = frontendRouteActions();
 
     $stale = collect(array_keys(ROUTES_WITHOUT_A_CALLER))
-        ->filter(fn (string $action) => ! isset($routes[$action]) || isset($called[$action]))
+        ->filter(fn (string $action): bool => ! isset($routes[$action]) || isset($called[$action]))
         ->values()
         ->all();
 

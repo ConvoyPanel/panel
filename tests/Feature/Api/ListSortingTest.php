@@ -216,7 +216,7 @@ describe('IPAM', function () {
 
         $url = "/api/admin/address-block-groups/{$block->address_block_group_id}/address-blocks/{$block->id}/addresses";
 
-        expect(array_map(fn (string $ip) => (int) Str::afterLast($ip, '.'), sorted($url, $sort, 'ip')))->toBe($expected);
+        expect(array_map(fn (string $ip): int => (int) Str::afterLast($ip, '.'), sorted($url, $sort, 'ip')))->toBe($expected);
     })->with([
         'address' => ['ip', [1, 3, 9, 10]],
         'address, descending' => ['-ip', [10, 9, 3, 1]],

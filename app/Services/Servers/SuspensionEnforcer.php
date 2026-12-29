@@ -40,7 +40,7 @@ class SuspensionEnforcer
 
         $running = $guests
             // A locked guest refuses the stop. The next poll sees it unlocked.
-            ->filter(fn (ServerResourceData $guest) => $guest->nodeName === $node->name
+            ->filter(fn (ServerResourceData $guest): bool => $guest->nodeName === $node->name
                 && $guest->status === PowerState::RUNNING->value
                 && $guest->lockStatus === null)
             ->pluck('vmid')
@@ -55,7 +55,7 @@ class SuspensionEnforcer
             ->whereIn('vmid', $running)
             ->get()
             // The guest under this VMID may not be this server.
-            ->reject(fn (Server $server) => $server->placementInDoubt())
+            ->reject(fn (Server $server): bool => $server->placementInDoubt())
             ->each(function (Server $server) {
                 try {
                     $this->identity->assertNotReplaced($server);

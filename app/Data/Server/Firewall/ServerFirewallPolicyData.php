@@ -33,7 +33,7 @@ class ServerFirewallPolicyData extends Data
             name: $policy->name,
             note: $policy->client_note,
             rules: FirewallPolicyRuleData::collect(
-                array_map(fn (array $rule) => FirewallPolicyRuleData::fromRule($rule), $policy->rules),
+                array_map(fn (array $rule): FirewallPolicyRuleData => FirewallPolicyRuleData::fromRule($rule), $policy->rules),
                 DataCollection::class,
             ),
             canTurnOff: $policy->clients_can_disable,

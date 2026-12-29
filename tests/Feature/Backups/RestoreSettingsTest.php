@@ -420,7 +420,7 @@ describe('when the settings cannot be applied', function () {
 
         $this->postJson("/api/client/v1/servers/{$this->server->uuid}/power", ['command' => 'start'])->assertConflict();
 
-        expect(collect($this->guest->calls)->filter(fn (string $call) => str_contains($call, 'status/start')))->toBeEmpty();
+        expect(collect($this->guest->calls)->filter(fn (string $call): bool => str_contains($call, 'status/start')))->toBeEmpty();
     });
 
     it('applies them when an administrator asks again', function () {
@@ -482,7 +482,7 @@ describe('a server whose VM is gone', function () {
     it('is made again from the backup', function () {
         restoreToTheEnd();
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && str_ends_with($request->url(), '/qemu')
             // Nothing is there to overwrite, so Proxmox may refuse a VMID that isn't free.
             && array_keys($request->data()) === ['vmid', 'archive']);
@@ -517,9 +517,9 @@ describe('a running server', function () {
         $this->guest->isRunning = true;
 
         $this->run = runRestoreJob(...);
-        $this->powerCalls = fn () => array_values(array_filter($this->guest->calls, fn (string $call) => str_contains($call, 'status/')));
+        $this->powerCalls = fn (): array => array_values(array_filter($this->guest->calls, fn (string $call): bool => str_contains($call, 'status/')));
         $this->steps = fn () => $this->server->deployments()->sole()->steps()->orderBy('sequence')->get()
-            ->map(fn (DeploymentStep $step) => [$step->name, $step->status->value])->all();
+            ->map(fn (DeploymentStep $step): array => [$step->name, $step->status->value])->all();
     });
 
     it('has to be shut down first', function () {
@@ -578,7 +578,7 @@ describe('a running server', function () {
         ($this->run)(ShutDownForRestoreJob::class);
         ($this->run)(ShutDownForRestoreJob::class);
 
-        expect(array_filter($this->guest->calls, fn (string $call) => str_ends_with($call, '/qemu')))->toHaveCount(1);
+        expect(array_filter($this->guest->calls, fn (string $call): bool => str_ends_with($call, '/qemu')))->toHaveCount(1);
     });
 
     it('is not restored when it does not shut down in time', function () {
@@ -682,8 +682,8 @@ describe('a restore whose request is not answered', function () {
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=10G'],
             backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'cores' => 8],
         ))->fake();
-        $this->look = fn () => runRestoreJob(FindRestoreTaskJob::class);
-        $this->restoresAsked = fn () => count(array_filter($this->guest->calls, fn (string $call) => str_ends_with($call, '/qemu')));
+        $this->look = fn (): object => runRestoreJob(FindRestoreTaskJob::class);
+        $this->restoresAsked = fn (): int => count(array_filter($this->guest->calls, fn (string $call): bool => str_ends_with($call, '/qemu')));
     });
 
     it('is followed when Proxmox started it all the same', function () {
@@ -744,7 +744,7 @@ describe('a restore whose request is not answered', function () {
 
         $this->guest->isAway = false;
         ($this->look)()->assertNotReleased();
-        Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job) => $job->upid === 'UPID:node:restore:1');
+        Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job): bool => $job->upid === 'UPID:node:restore:1');
     });
 
     it('is not asked for again when the server was shut down for it', function (bool $starts) {
@@ -831,7 +831,7 @@ describe('a restore whose job was lost', function () {
         ($this->loseJobs)();
         app()->call([$job, 'handle']);
 
-        Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job) => $job->upid === 'UPID:node:restore:1');
+        Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job): bool => $job->upid === 'UPID:node:restore:1');
     });
 
     it('is seen to its end only once', function () {
@@ -868,7 +868,7 @@ describe('a restore whose job was lost', function () {
         ($this->resume)();
         runRestoreJob(ShutDownForRestoreJob::class)->assertNotReleased();
 
-        expect(array_filter($this->guest->calls, fn (string $call) => str_ends_with($call, '/qemu')))->toBe([])
+        expect(array_filter($this->guest->calls, fn (string $call): bool => str_ends_with($call, '/qemu')))->toBe([])
             ->and($this->server->fresh())
             ->lifecycle->toBe(ServerLifecycle::READY)
             ->flag_reason->toBeNull();

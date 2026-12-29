@@ -35,7 +35,7 @@ class IndexController
                 // Surfaced so the login screen can render "Continue with <provider>" buttons and
                 // the account page its connect actions. Only enabled+configured providers appear.
                 'oauthProviders' => collect($this->oauth->enabledProviders())
-                    ->map(fn (string $label, string $id) => ['id' => $id, 'label' => $label])
+                    ->map(fn (string $label, string $id): array => ['id' => $id, 'label' => $label])
                     ->values()
                     ->all(),
                 // Whether the login screen links to "Forgot password?". The endpoints answer 404

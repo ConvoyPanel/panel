@@ -75,7 +75,7 @@ it('reads the host keys through the guest agent and keeps them', function () {
         ->assertJsonPath('data.keys.2.bits', 3072)
         ->assertJsonPath('data.keys.2.fingerprint', HOST_KEY_RSA_FINGERPRINT);
 
-    Http::assertSent(fn (Request $request) => hostKeyFileRequested($request) === '/etc/ssh/ssh_host_ed25519_key.pub');
+    Http::assertSent(fn (Request $request): bool => hostKeyFileRequested($request) === '/etc/ssh/ssh_host_ed25519_key.pub');
 
     $server->refresh();
     expect($server->host_keys)->toBe([HOST_KEY_ED25519, HOST_KEY_ECDSA, HOST_KEY_RSA])
@@ -127,7 +127,7 @@ it('reads a Windows guest from ProgramData', function () {
         ->assertOk()
         ->assertJsonPath('data.keys.0.fingerprint', HOST_KEY_ED25519_FINGERPRINT);
 
-    Http::assertSent(fn (Request $request) => hostKeyFileRequested($request) === 'C:\\ProgramData\\ssh\\ssh_host_ed25519_key.pub');
+    Http::assertSent(fn (Request $request): bool => hostKeyFileRequested($request) === 'C:\\ProgramData\\ssh\\ssh_host_ed25519_key.pub');
 });
 
 it('shows the keys from the last read while the server is off', function () {

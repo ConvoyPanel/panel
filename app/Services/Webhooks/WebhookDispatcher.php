@@ -245,7 +245,7 @@ class WebhookDispatcher
             ->all());
 
         $ids = collect($subscriptions)
-            ->filter(fn (array $events) => WebhookEvents::matches($events, $event))
+            ->filter(fn (array $events): bool => WebhookEvents::matches($events, $event))
             ->keys();
 
         return $ids->isEmpty() ? collect() : Webhook::query()->whereKey($ids)->get();

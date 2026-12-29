@@ -82,7 +82,7 @@ class CloudinitService
     public function getNameservers(Server $server): array
     {
         return $this->configClient->setServer($server)->getConfig()->nameservers
-            ->map(fn (AddressInterface $address) => (string) $address)
+            ->map(fn (AddressInterface $address): string => (string) $address)
             ->values()
             ->all();
     }
@@ -130,7 +130,7 @@ class CloudinitService
 
         return array_values(array_filter(
             $nameservers,
-            fn (string $nameserver) => ($hasNone
+            fn (string $nameserver): bool => ($hasNone
                 || (str_contains($nameserver, ':') ? $primary->ipv6 : $primary->ipv4) !== null)
                 && ! ($isKeptOff && $this->nodeNameservers->isCutOff($server->node, $nameserver)),
         ));
@@ -196,7 +196,7 @@ class CloudinitService
                 : (($current = $config->cloudinit->ipConfigs->get($stale->first()->id)) ? StoredData::toArray($current) : []);
 
             return $stale
-                ->mapWithKeys(fn (NetworkDeviceData $device) => ["ipconfig$device->id" => $payload])
+                ->mapWithKeys(fn (NetworkDeviceData $device): array => ["ipconfig$device->id" => $payload])
                 ->all();
         });
 

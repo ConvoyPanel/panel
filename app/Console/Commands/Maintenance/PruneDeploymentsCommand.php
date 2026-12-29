@@ -110,7 +110,7 @@ class PruneDeploymentsCommand extends Command
 
                 // An install or a deletion takes its server along.
                 $deployments
-                    ->filter(fn (Deployment $deployment) => in_array(
+                    ->filter(fn (Deployment $deployment): bool => in_array(
                         $deployment->server->lifecycle,
                         [ServerLifecycle::INSTALLING, ServerLifecycle::DELETING],
                         true,
@@ -138,7 +138,7 @@ class PruneDeploymentsCommand extends Command
                 // A restore that never reported back has failed like any other, and the server is
                 // ready to be restored again. Each by itself, for its webhook.
                 $deployments
-                    ->filter(fn (Deployment $deployment) => $deployment->server->lifecycle === ServerLifecycle::RESTORING_BACKUP)
+                    ->filter(fn (Deployment $deployment): bool => $deployment->server->lifecycle === ServerLifecycle::RESTORING_BACKUP)
                     ->each(fn (Deployment $deployment) => $deployment->fail(ServerLifecycle::READY));
 
                 // Mark the other deployments as failed

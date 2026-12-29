@@ -186,7 +186,7 @@ class Backup extends Model
         $target = $this->storage->remote_target;
 
         return $target !== null && $node->storages->contains(
-            fn (Storage $storage) => $storage->remote_target === $target && $storage->stores_backups,
+            fn (Storage $storage): bool => $storage->remote_target === $target && $storage->stores_backups,
         );
     }
 
@@ -210,7 +210,7 @@ class Backup extends Model
      */
     public function isOlderThanADisk(): bool
     {
-        return $this->server->disks->contains(fn (ServerDisk $disk) => ! $disk->is_primary
+        return $this->server->disks->contains(fn (ServerDisk $disk): bool => ! $disk->is_primary
             && ($disk->created_at === null || $disk->created_at->greaterThanOrEqualTo($this->created_at)));
     }
 

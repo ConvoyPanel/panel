@@ -135,8 +135,8 @@ class ServerAddressController
         $server->refresh();
 
         return $server->addresses()->with('addressBlock')->orderBy('ip')->get()
-            ->map(fn (Address $address) => ServerAddressData::fromAddress($address, $server))
-            ->sortBy(fn (ServerAddressData $address) => [$address->version->value, $address->isPrimary ? 0 : 1])
+            ->map(fn (Address $address): ServerAddressData => ServerAddressData::fromAddress($address, $server))
+            ->sortBy(fn (ServerAddressData $address): array => [$address->version->value, $address->isPrimary ? 0 : 1])
             ->values();
     }
 }
