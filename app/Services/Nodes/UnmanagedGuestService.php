@@ -58,8 +58,8 @@ class UnmanagedGuestService
 
         $unmanaged = $guests
             // Templates are images, and don't run.
-            ->filter(fn (ServerResourceData $guest) => $guest->nodeName === $node->name && ! $guest->isTemplate && ! $managed->has($guest->vmid))
-            ->keyBy(fn (ServerResourceData $guest) => $guest->vmid);
+            ->filter(fn (ServerResourceData $guest): bool => $guest->nodeName === $node->name && ! $guest->isTemplate && ! $managed->has($guest->vmid))
+            ->keyBy(fn (ServerResourceData $guest): int => $guest->vmid);
 
         $known = UnmanagedGuest::query()->where('node_id', $node->id)->get()->keyBy('vmid');
 
@@ -120,8 +120,8 @@ class UnmanagedGuestService
     {
         return $this->servedBy($block)
             ->flatMap(fn (UnmanagedGuest $guest) => $guest->addresses)
-            ->filter(fn (string $ip) => $block->containsAddress($ip))
-            ->map(fn (string $ip) => $block->unitContaining($ip))
+            ->filter(fn (string $ip): bool => $block->containsAddress($ip))
+            ->map(fn (string $ip): ?string => $block->unitContaining($ip))
             ->filter()
             ->unique()
             ->values()
@@ -135,7 +135,7 @@ class UnmanagedGuestService
         $unit = $block->unitContaining($address->ip);
 
         return $this->servedBy($block)->first(fn (UnmanagedGuest $guest) => collect($guest->addresses)
-            ->contains(fn (string $ip) => $block->containsAddress($ip) && $block->unitContaining($ip) === $unit));
+            ->contains(fn (string $ip): bool => $block->containsAddress($ip) && $block->unitContaining($ip) === $unit));
     }
 
     /**
@@ -163,12 +163,12 @@ class UnmanagedGuestService
     private function addressesIn(array $config): array
     {
         return collect($config)
-            ->filter(fn (mixed $value, string $key) => is_string($value) && preg_match('/^ipconfig\d+$/', $key) === 1)
-            ->map(fn (string $value) => IpConfigData::fromString($value))
-            ->flatMap(fn (IpConfigData $ipconfig) => [$ipconfig->ip, $ipconfig->ip6])
+            ->filter(fn (mixed $value, string $key): bool => is_string($value) && preg_match('/^ipconfig\d+$/', $key) === 1)
+            ->map(fn (string $value): IpConfigData => IpConfigData::fromString($value))
+            ->flatMap(fn (IpConfigData $ipconfig): array => [$ipconfig->ip, $ipconfig->ip6])
             // `dhcp` and `auto` aren't addresses.
-            ->map(fn (?string $cidr) => explode('/', (string) $cidr, 2)[0])
-            ->filter(fn (string $ip) => filter_var($ip, FILTER_VALIDATE_IP) !== false)
+            ->map(fn (?string $cidr): string => explode('/', (string) $cidr, 2)[0])
+            ->filter(fn (string $ip): bool => filter_var($ip, FILTER_VALIDATE_IP) !== false)
             ->unique()
             ->values()
             ->all();

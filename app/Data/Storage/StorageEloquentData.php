@@ -129,7 +129,7 @@ class StorageEloquentData extends Data
         $physicalFree = $total !== null ? max(0, $total - $used) : null;
 
         $nodes = $viewedFrom !== null || $storage->relationLoaded('nodes') ? $storage->nodes : new Collection;
-        $offlineOn = $nodes->filter(fn (Node $node) => $node->pivot->offline_since !== null);
+        $offlineOn = $nodes->filter(fn (Node $node): bool => $node->pivot->offline_since !== null);
         $isOffline = $viewedFrom !== null
             ? $offlineOn->contains($viewedFrom)
             : $offlineOn->isNotEmpty() && $offlineOn->count() === $nodes->count();
@@ -152,18 +152,18 @@ class StorageEloquentData extends Data
             storesImport: (bool) $storage->stores_import,
             backupOrder: $storage->pivot?->backup_order,
             sharedWith: $nodes
-                ->reject(fn (Node $node) => $viewedFrom !== null && $node->is($viewedFrom))
+                ->reject(fn (Node $node): bool => $viewedFrom !== null && $node->is($viewedFrom))
                 // Carries the id as well as the name so a list with no node
                 // in scope can link to each one -- a fleet page you cannot
                 // navigate from is a dead end.
-                ->map(fn (Node $node) => [
+                ->map(fn (Node $node): array => [
                     'id' => $node->id,
                     'name' => $node->display_name ?? $node->name,
                 ])
                 ->values()
                 ->all(),
             offlineOn: $offlineOn
-                ->map(fn (Node $node) => ['id' => $node->id, 'name' => $node->display_name ?? $node->name])
+                ->map(fn (Node $node): array => ['id' => $node->id, 'name' => $node->display_name ?? $node->name])
                 ->values()
                 ->all(),
             sameDatastoreOn: $storage->pve_type !== 'pbs' || $storage->remote_target === null

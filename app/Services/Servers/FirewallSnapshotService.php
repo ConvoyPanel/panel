@@ -70,7 +70,7 @@ class FirewallSnapshotService
         $current = $this->capture($server);
 
         // Before the rules, which can name them, and removed after, when none does.
-        $names = fn (array $aliases) => array_column($aliases, null, 'name');
+        $names = fn (array $aliases): array => array_column($aliases, null, 'name');
         $saved = $names($snapshot['aliases']);
         $existing = $names($current['aliases']);
 

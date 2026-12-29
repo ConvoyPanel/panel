@@ -32,7 +32,7 @@ class FirewallPolicyRuleData extends Data
      */
     public static function fromRule(array $rule): self
     {
-        $text = fn (string $key) => isset($rule[$key]) && $rule[$key] !== '' ? (string) $rule[$key] : null;
+        $text = fn (string $key): ?string => isset($rule[$key]) && $rule[$key] !== '' ? (string) $rule[$key] : null;
 
         return new self(
             direction: RuleDirection::from($rule['direction']),

@@ -475,7 +475,7 @@ class GuestIdentityService
             foreach (explode(',', $value) as $field) {
                 [$name, $setting] = array_pad(explode('=', $field, 2), 2, '');
 
-                $isServers = $addresses->contains(fn (Address $address) => in_array($name, ['ip', 'ip6'], true)
+                $isServers = $addresses->contains(fn (Address $address): bool => in_array($name, ['ip', 'ip6'], true)
                     ? self::isSameIp(Str::before($setting, '/'), $address->ip)
                     : $address->mac_address !== null && MacAddress::same($address->mac_address, $setting));
 

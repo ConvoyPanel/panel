@@ -37,7 +37,7 @@ return new class extends Migration
             ORDER BY a.ip
             SQL);
 
-        foreach (collect($strays)->groupBy(fn (stdClass $row) => "{$row->block_id}|{$row->base_ip}") as $rows) {
+        foreach (collect($strays)->groupBy(fn (stdClass $row): string => "{$row->block_id}|{$row->base_ip}") as $rows) {
             $first = $rows->first();
             /** @var stdClass $block */
             $block = DB::table('address_blocks')->find($first->block_id);

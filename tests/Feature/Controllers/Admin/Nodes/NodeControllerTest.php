@@ -33,7 +33,7 @@ beforeEach(function () {
 
     // No DNS in tests.
     $this->mock(HostnameResolver::class)->shouldReceive('resolves')
-        ->andReturnUsing(fn (string $host) => ! str_contains($host, 'nowhere'));
+        ->andReturnUsing(fn (string $host): bool => ! str_contains($host, 'nowhere'));
 });
 
 function nodePayload(array $overrides = []): array
@@ -141,7 +141,7 @@ it('reports why live node status could not be read', function () {
     // The overview can only name a cause if the endpoint sends one, so an
     // unreachable node must classify rather than 500 anonymously.
     Http::fake([
-        '*/api2/json/nodes/*/status' => fn () => throw new ConnectionException(
+        '*/api2/json/nodes/*/status' => fn (): never => throw new ConnectionException(
             'cURL error 60: SSL certificate problem: unable to get local issuer certificate',
         ),
     ]);
@@ -218,7 +218,7 @@ it('tests an edited address on an unsaved copy of the node, through its agent', 
 
     $response->assertCreated()->assertJsonPath('data.success', true);
 
-    Http::assertSent(fn (Request $request) => $request->url() === 'https://edited.example.test:2115/api/v1/pve/api2/json/nodes/edited-node/status'
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://edited.example.test:2115/api/v1/pve/api2/json/nodes/edited-node/status'
         && str_starts_with($request->header('Authorization')[0] ?? '', 'Bearer ')
     );
 
@@ -609,7 +609,7 @@ it('takes an address the way it is copied, and says at the field when it is no u
     );
 
     $test('https://edited.example.test:2115/')->assertJsonPath('data.success', true);
-    Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'https://edited.example.test:2115/api/v1/'));
+    Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://edited.example.test:2115/api/v1/'));
 
     $test('nowhere.example.test')->assertJsonValidationErrorFor('fqdn');
     $test('')->assertJsonValidationErrorFor('fqdn');

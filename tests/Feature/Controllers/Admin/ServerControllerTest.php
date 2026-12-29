@@ -98,7 +98,7 @@ it('lets a root admin send a power command to any server', function () {
         ->assertNoContent();
 
     Http::assertSent(
-        fn ($request) => str_contains($request->url(), '/status/start')
+        fn ($request): bool => str_contains($request->url(), '/status/start')
             && $request->method() === 'POST',
     );
 });

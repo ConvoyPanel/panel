@@ -23,7 +23,7 @@ class OAuthSettingsData extends Data
     {
         $labels = ['google' => 'Google', 'github' => 'GitHub', 'gitlab' => 'GitLab', 'oidc' => $settings->oidc_label];
 
-        $provider = fn (string $provider) => new OAuthProviderSettingsData(
+        $provider = fn (string $provider): OAuthProviderSettingsData => new OAuthProviderSettingsData(
             provider: $provider,
             label: $labels[$provider],
             enabled: $settings->{"{$provider}_enabled"},

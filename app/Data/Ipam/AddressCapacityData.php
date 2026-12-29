@@ -67,7 +67,7 @@ class AddressCapacityData extends Data
      */
     public static function forBlocks(Collection $blocks): self
     {
-        $dense = $blocks->reject(fn (AddressBlock $block) => $block->isSparse())->map(self::forBlock(...));
+        $dense = $blocks->reject(fn (AddressBlock $block): bool => $block->isSparse())->map(self::forBlock(...));
 
         return new self(
             totalUnits: $dense->isEmpty() ? null : (int) $dense->sum('totalUnits'),
@@ -107,14 +107,14 @@ class AddressCapacityData extends Data
             ? $group->addressBlocks
             : $group->addressBlocks()->get();
 
-        $dense = $blocks->reject(fn (AddressBlock $block) => $block->isSparse());
+        $dense = $blocks->reject(fn (AddressBlock $block): bool => $block->isSparse());
         $sparseCount = $blocks->count() - $dense->count();
 
         return new self(
             // Null only when there is no sized block at all — then there really is no denominator.
             totalUnits: $dense->isEmpty()
                 ? null
-                : (int) $dense->sum(fn (AddressBlock $block) => $block->totalUnits() ?? 0),
+                : (int) $dense->sum(fn (AddressBlock $block): int => $block->totalUnits() ?? 0),
             isSparse: $dense->isEmpty() && $sparseCount > 0,
             generatedCount: (int) ($group->addresses_count ?? 0),
             assignedCount: (int) ($group->assigned_addresses_count ?? 0),

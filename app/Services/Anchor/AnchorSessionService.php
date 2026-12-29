@@ -91,7 +91,7 @@ class AnchorSessionService
                     'url' => $this->websocketUrl($agent),
                     'token' => $agentToken,
                     'ca' => $ca,
-                ], fn (?string $value) => $value !== null),
+                ], fn (?string $value): bool => $value !== null),
             );
             $endpoint = $relay;
         } else {
@@ -145,7 +145,7 @@ class AnchorSessionService
                 'console' => $console,
                 'relay' => $relay,
                 'session' => $session,
-            ], fn (mixed $value) => $value !== null),
+            ], fn (mixed $value): bool => $value !== null),
             expiresAt: $expiresAt,
             subject: $subject,
         )->toString();

@@ -152,7 +152,7 @@ class ServerAuthService
         $known = array_map(self::keyMaterial(...), $before);
         $kept = array_map(self::keyMaterial(...), $after);
 
-        $added = array_values(array_filter($after, fn (string $key) => ! in_array(self::keyMaterial($key), $known, true)));
+        $added = array_values(array_filter($after, fn (string $key): bool => ! in_array(self::keyMaterial($key), $known, true)));
         $removed = array_values(array_diff($known, $kept));
 
         $this->setSSHKeys($server, $keys);
@@ -205,7 +205,7 @@ class ServerAuthService
     {
         return array_values(array_filter(
             array_map(trim(...), preg_split('/\R/', (string) $keys) ?: []),
-            fn (string $key) => $key !== '',
+            fn (string $key): bool => $key !== '',
         ));
     }
 

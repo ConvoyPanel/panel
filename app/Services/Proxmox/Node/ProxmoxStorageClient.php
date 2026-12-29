@@ -144,7 +144,7 @@ class ProxmoxStorageClient extends ProxmoxClient
         return collect($this->getData($response))
             ->filter(fn (array $file) => filled($file['volid'] ?? null))
             // A volid is `storage:content/name`; only the name is comparable.
-            ->mapWithKeys(fn (array $file) => [Str::afterLast($file['volid'], '/') => (int) ($file['size'] ?? 0)]);
+            ->mapWithKeys(fn (array $file): array => [Str::afterLast($file['volid'], '/') => (int) ($file['size'] ?? 0)]);
     }
 
     /**
@@ -166,7 +166,7 @@ class ProxmoxStorageClient extends ProxmoxClient
             ->json();
 
         return collect(Arr::wrap($this->getData($response)))
-            ->contains(fn ($volume) => is_array($volume) && (int) ($volume['vmid'] ?? 0) === $vmid);
+            ->contains(fn ($volume): bool => is_array($volume) && (int) ($volume['vmid'] ?? 0) === $vmid);
     }
 
     public function deleteFile(StorageContentType $contentType, string $storage, string $fileName)

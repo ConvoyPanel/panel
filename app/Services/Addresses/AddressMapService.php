@@ -91,7 +91,7 @@ class AddressMapService
             ->orderBy('ip')
             ->limit(AddressMapData::MAX_UNITS)
             ->pluck('ip')
-            ->map(fn (string $ip) => $block->unitContaining($ip))
+            ->map(fn (string $ip): ?string => $block->unitContaining($ip))
             ->unique()
             ->values()
             ->all();
@@ -162,7 +162,7 @@ class AddressMapService
         $stride = $block->unitStride();
 
         return array_map(
-            fn (int $index) => (string) $this->addressAt($block, gmp_add($offset, gmp_mul($stride, $index))),
+            fn (int $index): string => (string) $this->addressAt($block, gmp_add($offset, gmp_mul($stride, $index))),
             range(0, $count - 1),
         );
     }

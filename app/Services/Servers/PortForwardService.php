@@ -43,7 +43,7 @@ class PortForwardService
             publicAddress: $this->publicAddress($server),
             privateAddress: $this->privateAddress($server)?->ip,
             forwards: PortForwardData::collect(
-                $forwards->map(fn (PortForward $forward) => PortForwardData::fromModel($forward)),
+                $forwards->map(fn (PortForward $forward): PortForwardData => PortForwardData::fromModel($forward)),
                 DataCollection::class,
             ),
         );
@@ -263,13 +263,13 @@ class PortForwardService
         $to = $interface === null ? null : $this->publicAddressOf($interface, $interface->node);
 
         return $forwards
-            ->map(fn (PortForward $forward) => new PortChangeData(
+            ->map(fn (PortForward $forward): PortChangeData => new PortChangeData(
                 protocol: $forward->protocol,
                 privatePort: $forward->private_port,
                 from: self::endpoint($from, $forward->public_port),
                 to: isset($ports[$forward->id]) ? self::endpoint($to, $ports[$forward->id]) : null,
             ))
-            ->reject(fn (PortChangeData $change) => $change->from === $change->to)
+            ->reject(fn (PortChangeData $change): bool => $change->from === $change->to)
             ->values()
             ->all();
     }
@@ -312,11 +312,11 @@ class PortForwardService
             return $port >= $interface->port_forward_start
                 && $port <= $interface->port_forward_end
                 && collect($forward->protocol->transports())
-                    ->every(fn (PortForwardProtocol $transport) => ! isset($taken[$transport->value][$port]));
+                    ->every(fn (PortForwardProtocol $transport): bool => ! isset($taken[$transport->value][$port]));
         };
 
         // Those that keep their port first, so none of them loses it to another.
-        [$keeping, $moving] = $forwards->partition(fn (PortForward $forward) => $isFree($forward, $forward->public_port));
+        [$keeping, $moving] = $forwards->partition(fn (PortForward $forward): bool => $isFree($forward, $forward->public_port));
         $ports = [];
 
         foreach ($keeping as $forward) {
@@ -440,7 +440,7 @@ class PortForwardService
     {
         $overlapping = collect(PortForwardProtocol::cases())
             ->filter(fn (PortForwardProtocol $other) => $other->overlaps($protocol))
-            ->map(fn (PortForwardProtocol $other) => $other->value)
+            ->map(fn (PortForwardProtocol $other): string => $other->value)
             ->values()
             ->all();
 
@@ -449,7 +449,7 @@ class PortForwardService
             ->whereIn('protocol', $overlapping)
             ->when($ignore, fn ($query) => $query->whereKeyNot($ignore->id))
             ->pluck('public_port')
-            ->map(fn ($port) => (int) $port)
+            ->map(fn ($port): int => (int) $port)
             ->all();
     }
 }

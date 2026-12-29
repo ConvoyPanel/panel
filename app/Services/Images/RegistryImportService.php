@@ -73,7 +73,7 @@ class RegistryImportService
         return collect($slugs)
             ->unique()
             ->values()
-            ->map(fn (string $slug) => $this->import($this->find($catalog, $slug)));
+            ->map(fn (string $slug): RegistryImportResultData => $this->import($this->find($catalog, $slug)));
     }
 
     /**
@@ -116,7 +116,7 @@ class RegistryImportService
                 // Written out rather than with `toArray()`, which has the
                 // API's names: what is stored shouldn't change with those.
                 'disks' => $template->disks->toCollection()
-                    ->map(fn (ImageDiskData $disk) => [
+                    ->map(fn (ImageDiskData $disk): array => [
                         'slot' => $disk->slot,
                         'role' => $disk->role->value,
                         'url' => $disk->url,
@@ -145,7 +145,7 @@ class RegistryImportService
     {
         $template = collect($catalog->groups)
             ->flatMap(fn (RegistryGroupData $group) => $group->templates->toCollection())
-            ->first(fn (RegistryTemplateData $template) => $template->slug === $slug);
+            ->first(fn (RegistryTemplateData $template): bool => $template->slug === $slug);
 
         return $template ?? throw RefusedException::notFound(
             'template_not_found',
@@ -181,7 +181,7 @@ class RegistryImportService
 
         return $definition->versions
             ->first(function (ImageVersion $version) use ($wanted) {
-                $hashes = $version->diskSet()->map(fn (ImageDiskData $disk) => $disk->sha256)->all();
+                $hashes = $version->diskSet()->map(fn (ImageDiskData $disk): string => $disk->sha256)->all();
                 sort($hashes);
 
                 return $hashes === $wanted;

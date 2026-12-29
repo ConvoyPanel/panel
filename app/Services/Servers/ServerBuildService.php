@@ -112,7 +112,7 @@ class ServerBuildService
     {
         try {
             $task = $this->activityClient->setServer($server)->getTasks(limitRows: 50, source: 'all')
-                ->filter(fn (TaskData $task) => $task->type === 'qmcreate' && $task->targetId === (string) $server->vmid)
+                ->filter(fn (TaskData $task): bool => $task->type === 'qmcreate' && $task->targetId === (string) $server->vmid)
                 ->sortByDesc(fn (TaskData $task) => $task->startTime->getTimestamp())
                 ->first();
         } catch (RequestException|ConnectionException) {

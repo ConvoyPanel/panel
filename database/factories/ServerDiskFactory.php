@@ -22,6 +22,6 @@ class ServerDiskFactory extends Factory
 
     public function secondary(): static
     {
-        return $this->state(fn () => ['is_primary' => false, 'disk_index' => 1]);
+        return $this->state(fn (): array => ['is_primary' => false, 'disk_index' => 1]);
     }
 }

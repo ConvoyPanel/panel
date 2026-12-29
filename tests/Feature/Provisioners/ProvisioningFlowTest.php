@@ -115,7 +115,7 @@ function snippetFiles(string $snippet): array
 {
     preg_match_all('/- path: (\S+)\n    permissions: \'\d+\'\n    encoding: b64\n    content: (\S+)/', $snippet, $matches, PREG_SET_ORDER);
 
-    return collect($matches)->mapWithKeys(fn (array $match) => [$match[1] => base64_decode($match[2])])->all();
+    return collect($matches)->mapWithKeys(fn (array $match): array => [$match[1] => base64_decode($match[2])])->all();
 }
 
 function fakeNode(): void
@@ -140,8 +140,8 @@ it('writes the snippet before pointing cicustom at it', function () {
     $run = app(ProvisioningService::class)->prepare($this->deployment, ['domain' => 'example.com']);
 
     $requests = Http::recorded()->map(fn ($pair) => $pair[0])->values();
-    $write = $requests->first(fn (Request $r) => $r->method() === 'PUT');
-    $config = $requests->first(fn (Request $r) => $r->method() === 'PUT' && str_contains($r->url(), '/config'));
+    $write = $requests->first(fn (Request $r): bool => $r->method() === 'PUT');
+    $config = $requests->first(fn (Request $r): bool => $r->method() === 'PUT' && str_contains($r->url(), '/config'));
 
     expect($requests->search($write))->toBeLessThan($requests->search($config))
         ->and($write->url())->toBe("https://anchor.example.com/api/v1/snippets/{$run->snippet}")
@@ -231,7 +231,7 @@ it('cancels and cleans up an earlier run when the server is rebuilt', function (
     $service->prepare($rebuild, ['domain' => 'example.com']);
 
     expect($old->fresh()->status)->toBe(ProvisioningStatus::CANCELLED);
-    Queue::assertPushed(CleanUpProvisioningRunJob::class, fn ($job) => $job->runId === $old->id);
+    Queue::assertPushed(CleanUpProvisioningRunJob::class, fn ($job): bool => $job->runId === $old->id);
 });
 
 it('adds the step after configuring and before the first start', function () {
@@ -241,7 +241,7 @@ it('adds the step after configuring and before the first start', function () {
         'fetch-image', 'import', 'configure', 'update-password', 'prepare-provisioners', 'start-vm',
     ]);
 
-    $job = collect($jobs)->first(fn ($job) => $job instanceof PrepareProvisionersJob);
+    $job = collect($jobs)->first(fn ($job): bool => $job instanceof PrepareProvisionersJob);
     expect($job->fields)->toBe(['domain' => 'example.com']);
 });
 
@@ -292,7 +292,7 @@ it('records a report and cleans up', function () {
             ['provisioner' => $this->agent->uuid, 'exit_code' => 0],
         ]);
 
-    Queue::assertPushed(CleanUpProvisioningRunJob::class, fn ($job) => $job->runId === $run->id);
+    Queue::assertPushed(CleanUpProvisioningRunJob::class, fn ($job): bool => $job->runId === $run->id);
 });
 
 it('fails a run when a script exits non-zero or never ran', function (array $exitCodes) {
@@ -303,7 +303,7 @@ it('fails a run when a script exits non-zero or never ran', function (array $exi
     $results = collect([$this->web, $this->agent])
         ->take(count($exitCodes))
         ->values()
-        ->map(fn (Provisioner $provisioner, int $i) => ['provisioner' => $provisioner->uuid, 'exit_code' => $exitCodes[$i]])
+        ->map(fn (Provisioner $provisioner, int $i): array => ['provisioner' => $provisioner->uuid, 'exit_code' => $exitCodes[$i]])
         ->all();
 
     $this->withToken($token)->postJson('/api/provisioning/report', ['results' => $results])->assertNoContent();
@@ -357,7 +357,7 @@ it('removes cicustom before deleting the snippet', function () {
     app(ProvisioningService::class)->cleanUp($run);
 
     $sent = Http::recorded()->map(fn ($pair) => $pair[0])
-        ->reject(fn (Request $r) => $r->method() === 'GET')
+        ->reject(fn (Request $r): bool => $r->method() === 'GET')
         ->values();
 
     expect($sent)->toHaveCount(2)
@@ -375,7 +375,7 @@ it('leaves a newer run\'s cicustom alone', function () {
 
     app(ProvisioningService::class)->cleanUp($run);
 
-    $sent = Http::recorded()->map(fn ($pair) => $pair[0])->reject(fn (Request $r) => $r->method() === 'GET');
+    $sent = Http::recorded()->map(fn ($pair) => $pair[0])->reject(fn (Request $r): bool => $r->method() === 'GET');
 
     expect($sent)->toHaveCount(1)
         ->and($sent->first()->method())->toBe('DELETE');
@@ -398,7 +398,7 @@ it('drops a restored cicustom whose snippet is gone', function () {
 
     app(ProvisioningService::class)->dropStaleCicustom($this->server);
 
-    $sent = Http::recorded()->map(fn ($pair) => $pair[0])->reject(fn (Request $r) => $r->method() === 'GET')->values();
+    $sent = Http::recorded()->map(fn ($pair) => $pair[0])->reject(fn (Request $r): bool => $r->method() === 'GET')->values();
     expect($sent)->toHaveCount(1)
         ->and($sent[0]->data())->toBe(['delete' => 'cicustom']);
 });
@@ -410,7 +410,7 @@ it('keeps a restored cicustom whose run is still waiting', function () {
 
     app(ProvisioningService::class)->dropStaleCicustom($this->server);
 
-    expect(Http::recorded()->map(fn ($pair) => $pair[0])->reject(fn (Request $r) => $r->method() === 'GET'))->toBeEmpty();
+    expect(Http::recorded()->map(fn ($pair) => $pair[0])->reject(fn (Request $r): bool => $r->method() === 'GET'))->toBeEmpty();
 });
 
 it('times out runs past their deadline and cancels runs whose server is gone', function () {
@@ -436,8 +436,8 @@ it('retries a cleanup that did not finish', function () {
 
     app(ProvisioningService::class)->sweep();
 
-    Queue::assertPushed(CleanUpProvisioningRunJob::class, fn ($job) => $job->runId === $stale->id);
-    Queue::assertNotPushed(CleanUpProvisioningRunJob::class, fn ($job) => $job->runId === $fresh->id);
+    Queue::assertPushed(CleanUpProvisioningRunJob::class, fn ($job): bool => $job->runId === $stale->id);
+    Queue::assertNotPushed(CleanUpProvisioningRunJob::class, fn ($job): bool => $job->runId === $fresh->id);
 });
 
 function reinstall(array $body = []): TestResponse

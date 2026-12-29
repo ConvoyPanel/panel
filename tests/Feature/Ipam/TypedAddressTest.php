@@ -68,10 +68,10 @@ it('refuses an address the server can\'t take', function (Closure $setup, string
         ->assertUnprocessable()
         ->assertJsonPath('errors.ip.0', $message);
 })->with([
-    'not an address' => [fn () => null, 'banana', 'banana isn\'t a valid address.'],
-    'outside the pools' => [fn () => null, '198.51.100.7', '198.51.100.7 isn\'t in a pool on this network interface.'],
-    'the gateway' => [fn () => null, '203.0.113.1', '203.0.113.1 is the pool\'s network, broadcast or gateway address.'],
-    'the broadcast' => [fn () => null, '203.0.113.255', '203.0.113.255 is the pool\'s network, broadcast or gateway address.'],
+    'not an address' => [fn (): null => null, 'banana', 'banana isn\'t a valid address.'],
+    'outside the pools' => [fn (): null => null, '198.51.100.7', '198.51.100.7 isn\'t in a pool on this network interface.'],
+    'the gateway' => [fn (): null => null, '203.0.113.1', '203.0.113.1 is the pool\'s network, broadcast or gateway address.'],
+    'the broadcast' => [fn (): null => null, '203.0.113.255', '203.0.113.255 is the pool\'s network, broadcast or gateway address.'],
     'in use' => [
         fn (AddressBlock $block, Node $node) => Address::factory()->for($block)->create([
             'ip' => '203.0.113.9', 'server_id' => Server::factory()->for($node)->create()->id,

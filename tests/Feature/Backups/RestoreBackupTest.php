@@ -67,7 +67,7 @@ function fakeRestoreTask(string $exitStatus, array $log = []): void
     fakeProxmox([
         '*/tasks/*/status' => Http::response(taskStatusFixture(['type' => 'qmrestore', 'exitstatus' => $exitStatus]), 200),
         '*/tasks/*/log*' => Http::response(['data' => collect($log)
-            ->map(fn (string $line, int $i) => ['n' => $i + 1, 't' => $line])
+            ->map(fn (string $line, int $i): array => ['n' => $i + 1, 't' => $line])
             ->all(),
         ], 200),
     ]);
@@ -106,7 +106,7 @@ describe('asking for a restore', function () {
             ->postJson("/api/client/v1/servers/{$server->uuid}/backups/{$backup->uuid}/restore")
             ->assertNoContent();
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && str_ends_with($request->url(), '/qemu')
             && $request->data() === [
                 'vmid' => $server->vmid,
@@ -155,7 +155,7 @@ describe('asking for a restore', function () {
             ->status->toBe(DeploymentStatus::RUNNING)
             ->task_upid->toBe('UPID:node:restore');
 
-        Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job) => $job->upid === 'UPID:node:restore'
+        Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job): bool => $job->upid === 'UPID:node:restore'
             && $job->backupId === $backup->id);
 
         // Recorded as asked for, which the activity feed words as started.
@@ -264,7 +264,7 @@ describe('when the restore task ends', function () {
         fakeProxmox([
             '*/tasks/*/status' => Http::response(taskStatusFixture(['status' => 'running', 'exitstatus' => null]), 200),
             '*/tasks/*/log*' => Http::response(['data' => collect($log)
-                ->map(fn (string $line, int $i) => ['n' => $i + 1, 't' => $line])
+                ->map(fn (string $line, int $i): array => ['n' => $i + 1, 't' => $line])
                 ->all()]),
         ]);
         [, $deployment, $job] = restoringServer();
@@ -328,7 +328,7 @@ describe('after a failed install', function () {
         $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/backups")->assertOk();
         ($this->restore)()->assertNoContent();
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/qemu'));
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/qemu'));
         expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP);
     });
 

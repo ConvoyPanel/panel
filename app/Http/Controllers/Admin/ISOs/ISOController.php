@@ -124,7 +124,7 @@ class ISOController
             })
             ->get()
             // One that is down can't answer, and neither can one without a way out.
-            ->sortByDesc(fn (Node $node) => $node->status === NodeStatus::ONLINE)
+            ->sortByDesc(fn (Node $node): bool => $node->status === NodeStatus::ONLINE)
             ->take(self::NODES_TO_ASK);
 
         if ($nodes->isEmpty()) {

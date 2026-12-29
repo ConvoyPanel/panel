@@ -25,7 +25,7 @@ class NodeStatusController
      */
     public function __invoke(Request $request, Node $node, ProxmoxStatusClient $client, NodeReachability $reachability): NodeStatusData
     {
-        $ask = fn () => $client->setNode($node)->getStatus();
+        $ask = fn (): NodeStatusData => $client->setNode($node)->getStatus();
 
         try {
             if (! $request->boolean('check')) {

@@ -118,7 +118,7 @@ class NodeReachability
      */
     public function middleware(Node $node): Closure
     {
-        return fn (callable $handler) => function (RequestInterface $request, array $options) use ($handler, $node): PromiseInterface {
+        return fn (callable $handler): Closure => function (RequestInterface $request, array $options) use ($handler, $node): PromiseInterface {
             $refusal = $this->refusal($node, $request);
 
             if ($refusal !== null) {

@@ -159,7 +159,7 @@ class RestoreFromBackupService
                 'started_at' => now(),
             ]);
 
-            $steps = $deployment->addSteps(array_map(fn (string $name) => [
+            $steps = $deployment->addSteps(array_map(fn (string $name): array => [
                 'name' => $name,
                 'status' => DeploymentStatus::PENDING,
                 'progress_mode' => ProgressMode::INDETERMINATE,
@@ -271,7 +271,7 @@ class RestoreFromBackupService
             ->pluck('task_upid');
 
         $task = $this->activity->setServer($server)->getTasks(limitRows: 50, source: 'all')
-            ->filter(fn (TaskData $task) => $task->type === 'qmrestore'
+            ->filter(fn (TaskData $task): bool => $task->type === 'qmrestore'
                 && $task->targetId === (string) $server->vmid
                 && $task->startTime->greaterThanOrEqualTo($requestedAt->subSeconds(self::CLOCK_TOLERANCE_SECONDS))
                 && ! $known->contains($task->uniqueProcessId))

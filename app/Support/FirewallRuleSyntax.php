@@ -35,7 +35,7 @@ final class FirewallRuleSyntax
             if (is_string($rule[$field] ?? null)) {
                 $rule[$field] = implode(',', array_filter(
                     array_map(trim(...), explode(',', $rule[$field])),
-                    fn (string $item) => $item !== '',
+                    fn (string $item): bool => $item !== '',
                 ));
             }
         }
@@ -152,7 +152,7 @@ final class FirewallRuleSyntax
 
     private static function versionOf(string $item): ?int
     {
-        $version = fn (string $address) => match (true) {
+        $version = fn (string $address): ?int => match (true) {
             filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false => 4,
             filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false => 6,
             default => null,

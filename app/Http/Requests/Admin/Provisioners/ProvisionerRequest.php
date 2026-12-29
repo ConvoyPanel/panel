@@ -46,7 +46,7 @@ class ProvisionerRequest extends BaseApiRequest
             'description' => $validated['description'] ?? null,
             'script' => $validated['script'],
             'fields' => collect($validated['fields'])
-                ->map(fn (array $field) => [
+                ->map(fn (array $field): array => [
                     'key' => $field['key'],
                     'label' => $field['label'],
                     'required' => (bool) $field['required'],

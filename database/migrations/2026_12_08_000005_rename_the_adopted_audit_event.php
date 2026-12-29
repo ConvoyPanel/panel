@@ -31,7 +31,7 @@ return new class extends Migration
                 return;
             }
 
-            $events = array_values(array_unique(array_map(fn (string $event) => $event === $from ? $to : $event, $events)));
+            $events = array_values(array_unique(array_map(fn (string $event): string => $event === $from ? $to : $event, $events)));
 
             DB::table('webhooks')->where('id', $webhook->id)->update(['events' => json_encode($events)]);
         });

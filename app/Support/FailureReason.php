@@ -138,7 +138,7 @@ final class FailureReason
             return $message;
         }
 
-        $normalize = fn (string $text) => strtolower(trim((string) preg_replace('/\s+/u', ' ', $text), " .:\n"));
+        $normalize = fn (string $text): string => strtolower(trim((string) preg_replace('/\s+/u', ' ', $text), " .:\n"));
 
         return match (true) {
             $detail === '' => $before,

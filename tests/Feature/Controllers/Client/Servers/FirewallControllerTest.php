@@ -148,10 +148,10 @@ function testCreateFirewallRule(
         // Proxmox always prepends, so the rule is moved to the end afterwards.
         // The fixture holds two rules, so the new one should end up at index 2
         // -- and `moveto` counts slots BEFORE the move, hence 3.
-        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
             && str_contains($request->url(), '/firewall/rules/0')
             && ($request['moveto'] ?? null) === 3);
-        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
             && str_contains($request->url(), '/firewall/rules/2')
             && ($request['enable'] ?? null) === 1
             && $request['comment'] === 'Public web');
@@ -183,7 +183,7 @@ function testDeleteFirewallRule(
 
         $response->assertNoContent();
 
-        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+        Http::assertSent(fn ($request): bool => $request->method() === 'DELETE'
             && str_contains($request->url(), '/firewall/rules/1'));
     };
 }
@@ -269,7 +269,7 @@ describe('rules', function () {
             ['position' => 1],
         )->assertNoContent();
 
-        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
             && str_contains($request->url(), '/firewall/rules/0')
             && $request['moveto'] === 2);
     });
@@ -438,7 +438,7 @@ describe('rule concurrency', function () {
 
         // In the query string, not the body: Proxmox rejects a DELETE that
         // carries content at all.
-        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+        Http::assertSent(fn ($request): bool => $request->method() === 'DELETE'
             && str_contains($request->url(), '/firewall/rules/0')
             && str_contains($request->url(), 'digest=ruleset-v1')
             && $request->data() === []);
@@ -479,7 +479,7 @@ describe('options concurrency', function () {
             ],
         )->assertOk();
 
-        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
             && str_contains($request->url(), '/firewall/options')
             && $request['digest'] === 'abc123');
     });
@@ -531,7 +531,7 @@ describe('log', function () {
 
     it('pages from the newest line', function () {
         // Proxmox counts from the oldest one.
-        $lines = array_map(fn (int $n) => ['n' => $n, 't' => "line {$n}"], range(1, 7));
+        $lines = array_map(fn (int $n): array => ['n' => $n, 't' => "line {$n}"], range(1, 7));
 
         fakeFirewallHttp([
             '*/firewall/log*' => fn (Request $request) => Http::response([

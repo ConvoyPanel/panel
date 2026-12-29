@@ -19,9 +19,9 @@ use Illuminate\Support\Str;
 it('resolves every admin route to a catalog permission', function () {
     $unclassified = collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), 'api/admin/'))
-        ->reject(fn (RoutingRoute $route) => AdminPermissions::requiredFor(
+        ->reject(fn (RoutingRoute $route): bool => AdminPermissions::requiredFor(
             Request::create('/'.$route->uri(), collect($route->methods())->first(
-                fn (string $method) => $method !== 'HEAD',
+                fn (string $method): bool => $method !== 'HEAD',
             )),
         ) !== null)
         ->map(fn (RoutingRoute $route) => $route->uri())
@@ -68,7 +68,7 @@ it('requires an unrestricted role for a path outside the catalog', function () {
 });
 
 it('reads a token as holding a permission when it covers every segment the permission governs', function () {
-    $holds = fn (array $abilities, AdminPermission $permission) => AdminPermissions::grantedByToken($abilities, $permission);
+    $holds = fn (array $abilities, AdminPermission $permission): bool => AdminPermissions::grantedByToken($abilities, $permission);
 
     expect(AdminPermissions::segmentsFor(AdminPermission::NODES_MANAGE))->toEqualCanonicalizing(['nodes', 'storages', 'clusters'])
         ->and(AdminPermissions::segmentsFor(AdminPermission::OVERVIEW_READ))->toEqualCanonicalizing(['overview', 'version'])
@@ -83,6 +83,6 @@ it('reads a token as holding a permission when it covers every segment the permi
         ->and($holds(['servers:read'], AdminPermission::SERVERS_POWER))->toBeFalse()
         ->and($holds(['users:write'], AdminPermission::USERS_IMPERSONATE))->toBeTrue()
         // No token reaches /tokens, so no scoped token holds what governs it.
-        ->and($holds(array_map(fn (string $r) => "{$r}:*", TokenAbilities::RESOURCES), AdminPermission::TOKENS_MANAGE))->toBeFalse()
+        ->and($holds(array_map(fn (string $r): string => "{$r}:*", TokenAbilities::RESOURCES), AdminPermission::TOKENS_MANAGE))->toBeFalse()
         ->and($holds(['*'], AdminPermission::TOKENS_MANAGE))->toBeTrue();
 });

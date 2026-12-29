@@ -46,7 +46,7 @@ return new class extends Migration
 
             if (! empty($settings['disks'])) {
                 $limits['disks'] = array_map(
-                    fn (array $disk) => [...$disk, 'size' => $this->scale($disk['size'], self::GIB)],
+                    fn (array $disk): array => [...$disk, 'size' => $this->scale($disk['size'], self::GIB)],
                     $settings['disks'],
                 );
             }
@@ -87,7 +87,7 @@ return new class extends Migration
 
             if (! empty($limits['disks'])) {
                 $settings['disks'] = array_map(
-                    fn (array $disk) => [...$disk, 'size' => $this->scale($disk['size'], 1 / self::GIB)],
+                    fn (array $disk): array => [...$disk, 'size' => $this->scale($disk['size'], 1 / self::GIB)],
                     $limits['disks'],
                 );
             }

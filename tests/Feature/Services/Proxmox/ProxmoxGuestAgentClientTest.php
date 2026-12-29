@@ -13,7 +13,7 @@ it('returns the pid Proxmox started the command under', function () {
     $pid = app(ProxmoxGuestAgentClient::class)->setServer($server)->exec(['/usr/bin/ssh-keygen', '-lf', '/etc/ssh/ssh_host_ed25519_key.pub']);
 
     expect($pid)->toBe(931);
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/agent/exec')
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/agent/exec')
         && $request['command'] === ['/usr/bin/ssh-keygen', '-lf', '/etc/ssh/ssh_host_ed25519_key.pub']);
 });
 
@@ -27,5 +27,5 @@ it('reads the output of a command that has exited', function () {
     expect($status->exited)->toBeTrue()
         ->and($status->exitCode)->toBe(0)
         ->and($status->outData)->toBe($output);
-    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/agent/exec-status?pid=931'));
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/agent/exec-status?pid=931'));
 });

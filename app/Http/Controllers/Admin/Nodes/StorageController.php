@@ -70,9 +70,9 @@ class StorageController extends Controller
     private function reported(Node $node): SupportCollection
     {
         return $this->client->setNode($node)->getResourceSnapshot()->storages
-            ->filter(fn (StorageResourceData $storage) => $storage->nodeName === $node->name)
-            ->map(fn (StorageResourceData $storage) => StorageData::fromResource($storage))
-            ->keyBy(fn (StorageData $storage) => $storage->name);
+            ->filter(fn (StorageResourceData $storage): bool => $storage->nodeName === $node->name)
+            ->map(fn (StorageResourceData $storage): StorageData => StorageData::fromResource($storage))
+            ->keyBy(fn (StorageData $storage): string => $storage->name);
     }
 
     /**
@@ -306,7 +306,7 @@ class StorageController extends Controller
         $storages->loadMissing('nodes');
 
         return StorageEloquentData::collect(
-            $storages->map(fn (Storage $storage) => StorageEloquentData::fromModel($storage, $node))->all(),
+            $storages->map(fn (Storage $storage): StorageEloquentData => StorageEloquentData::fromModel($storage, $node))->all(),
             DataCollection::class,
         );
     }

@@ -100,7 +100,7 @@ class WebhookController
             properties: array_filter([
                 'changed' => array_values(array_diff($webhook->getChangedAttributeNames(), self::UNLISTED_CHANGES)),
                 'secret_rotated' => $rotated ?: null,
-            ], fn ($value) => $value !== null),
+            ], fn ($value): bool => $value !== null),
         );
 
         $webhook->load('latestDelivery');

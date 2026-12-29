@@ -122,10 +122,10 @@ class AuditLog extends Model
     public function scopeClientVisible(Builder $builder): Builder
     {
         $hidden = array_map(
-            fn (AuditEvent $event) => $event->value,
+            fn (AuditEvent $event): string => $event->value,
             array_values(array_filter(
                 AuditEvent::cases(),
-                fn (AuditEvent $event) => $event->visibility() === AuditVisibility::ADMIN_ONLY,
+                fn (AuditEvent $event): bool => $event->visibility() === AuditVisibility::ADMIN_ONLY,
             )),
         );
 

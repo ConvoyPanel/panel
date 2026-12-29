@@ -156,7 +156,7 @@ class NetworkInterfaceData extends Data
             ->concat(
                 $usage->keys()
                     ->diff($declared->pluck('tag'))
-                    ->map(fn (int $tag) => VlanData::undeclared(
+                    ->map(fn (int $tag): VlanData => VlanData::undeclared(
                         $interface,
                         $tag,
                         $usage->get($tag),

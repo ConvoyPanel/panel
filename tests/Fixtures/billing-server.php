@@ -20,7 +20,7 @@ echo json_encode([
     // Named the way a request to the panel is made in a test.
     'headers' => array_filter(
         $_SERVER,
-        fn (string $name) => $name !== 'HTTP_HOST' && (str_starts_with($name, 'HTTP_') || str_starts_with($name, 'CONTENT_')),
+        fn (string $name): bool => $name !== 'HTTP_HOST' && (str_starts_with($name, 'HTTP_') || str_starts_with($name, 'CONTENT_')),
         ARRAY_FILTER_USE_KEY,
     ),
     'body' => file_get_contents('php://input'),

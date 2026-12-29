@@ -49,7 +49,7 @@ function enrolledForConsoles(Node $node, array $capabilities = [AnchorConsolePro
 function closed(): array
 {
     return Queue::pushed(CloseConsolesJob::class)
-        ->map(fn (CloseConsolesJob $job) => [$job->nodeId, $job->selector])
+        ->map(fn (CloseConsolesJob $job): array => [$job->nodeId, $job->selector])
         ->all();
 }
 
@@ -60,7 +60,7 @@ function consoleTokenClaims(string $token): array
 
 it('names the sign-in in the console token, without its session id', function () {
     fakeProxmox();
-    $create = fn (?string $session) => consoleTokenClaims(app(AnchorSessionService::class)
+    $create = fn (?string $session): array => consoleTokenClaims(app(AnchorSessionService::class)
         ->create($this->server->fresh(), $this->owner, ConsoleType::NOVNC, $session)->token);
 
     expect($create('abc'))

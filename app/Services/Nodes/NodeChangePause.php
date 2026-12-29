@@ -141,7 +141,7 @@ class NodeChangePause
      */
     public function middleware(): Closure
     {
-        return fn (callable $handler) => fn (RequestInterface $request, array $options): PromiseInterface => $this->refuses($request)
+        return fn (callable $handler): Closure => fn (RequestInterface $request, array $options): PromiseInterface => $this->refuses($request)
             ? Create::rejectionFor(new NodeChangesPausedException)
             : $handler($request, $options);
     }

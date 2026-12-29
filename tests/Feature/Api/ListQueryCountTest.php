@@ -23,7 +23,7 @@ function queriesFor(string $url, User $user): array
     DB::disableQueryLog();
 
     return array_count_values(array_map(
-        fn (string $query) => preg_replace('/ in \([^)]*\)/', ' in (…)', $query),
+        fn (string $query): ?string => preg_replace('/ in \([^)]*\)/', ' in (…)', $query),
         array_column(DB::getQueryLog(), 'query'),
     ));
 }
@@ -61,8 +61,8 @@ it('lists servers without a query per server', function (string $url, Closure $v
 
     expect(array_diff_assoc($ten, $one))->toBe([]);
 })->with([
-    'admin' => ['/api/admin/servers', fn () => admin()],
-    'client' => ['/api/client/v1/servers', fn (User $owner) => $owner],
+    'admin' => ['/api/admin/servers', fn (): User => admin()],
+    'client' => ['/api/client/v1/servers', fn (User $owner): User => $owner],
 ]);
 
 it('says for each server whether its node has a storage for backups', function () {

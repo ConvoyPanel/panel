@@ -81,7 +81,7 @@ class ProvisioningService
             'token_hash' => ProvisioningRun::hashToken($token),
             'status' => ProvisioningStatus::PENDING,
             'provisioners' => $provisioners
-                ->map(fn ($provisioner) => ['uuid' => $provisioner->uuid, 'name' => $provisioner->name])
+                ->map(fn ($provisioner): array => ['uuid' => $provisioner->uuid, 'name' => $provisioner->name])
                 ->values()
                 ->all(),
             'results' => null,
@@ -137,7 +137,7 @@ class ProvisioningService
         // `cicustom` that isn't ours is the admin's own to look after.
         if (
             OsProfiles::isWindows((string) ($config['ostype'] ?? ''))
-            || ! collect($config)->contains(fn ($value) => is_string($value) && str_contains($value, 'cloudinit'))
+            || ! collect($config)->contains(fn ($value): bool => is_string($value) && str_contains($value, 'cloudinit'))
             || ($cicustom !== '' && ! ($run->exists && str_contains($cicustom, $run->snippet)))
         ) {
             return;
@@ -194,13 +194,13 @@ class ProvisioningService
         $byProvisioner = collect($results)->keyBy('provisioner');
 
         $succeeded = collect($run->provisioners)->every(
-            fn (array $provisioner) => ($byProvisioner->get($provisioner['uuid'])['exit_code'] ?? null) === 0,
+            fn (array $provisioner): bool => ($byProvisioner->get($provisioner['uuid'])['exit_code'] ?? null) === 0,
         );
 
         $run->update([
             'status' => $succeeded ? ProvisioningStatus::SUCCEEDED : ProvisioningStatus::FAILED,
             'results' => collect($results)
-                ->map(fn (array $result) => ['provisioner' => $result['provisioner'], 'exit_code' => (int) $result['exit_code']])
+                ->map(fn (array $result): array => ['provisioner' => $result['provisioner'], 'exit_code' => (int) $result['exit_code']])
                 ->values()
                 ->all(),
             'reported_at' => now(),

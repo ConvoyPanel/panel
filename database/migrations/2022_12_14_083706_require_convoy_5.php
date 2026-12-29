@@ -24,7 +24,7 @@ return new class extends Migration
     {
         $ran = DB::table('migrations')->pluck('migration');
 
-        $existing = $ran->contains(fn (string $migration) => strcmp($migration, self::SELF) > 0);
+        $existing = $ran->contains(fn (string $migration): bool => strcmp($migration, self::SELF) > 0);
 
         if ($existing && ! $ran->contains(self::FIRST_5X_MIGRATION)) {
             throw new RuntimeException(

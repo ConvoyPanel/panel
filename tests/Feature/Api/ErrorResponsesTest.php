@@ -75,7 +75,7 @@ it('refuses a preset without a single setting it knows', function () {
 });
 
 it('does not name the model in a validation error', function () {
-    $exception = rescue(fn () => User::create(['email' => 'nope']), fn (Throwable $e) => $e, false);
+    $exception = rescue(fn () => User::create(['email' => 'nope']), fn (Throwable $e): Throwable => $e, false);
 
     expect($exception)->toBeInstanceOf(DataValidationException::class)
         ->and($exception->getStatusCode())->toBe(422);
@@ -100,7 +100,7 @@ describe('a node that refuses', function () {
         'a locked guest' => [fn () => Http::response(['data' => null, 'message' => 'VM is locked (backup)'], 500), 409, 'server_locked'],
         'an Anchor that refuses the panel' => [fn () => Http::response(['error' => 'unknown token'], 401), 503, 'node_unreachable'],
         'a Proxmox that is down' => [fn () => Http::response('', 595), 503, 'node_unreachable'],
-        'no answer' => [fn () => throw new ConnectionException('cURL error 7: 10.1.2.3'), 503, 'node_unreachable'],
+        'no answer' => [fn (): never => throw new ConnectionException('cURL error 7: 10.1.2.3'), 503, 'node_unreachable'],
     ]);
 
     it('gives the reason to staff only', function () {

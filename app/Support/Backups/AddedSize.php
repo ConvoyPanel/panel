@@ -37,7 +37,7 @@ final class AddedSize
         $bounds = array_filter([
             $reused === null ? null : $size - $reused[0],
             $transferred === null ? null : $transferred[1] - ($zero[0] ?? 0),
-        ], fn (?int $bound) => $bound !== null);
+        ], fn (?int $bound): bool => $bound !== null);
 
         return $bounds === [] ? null : max(0, min([$size, ...$bounds]));
     }

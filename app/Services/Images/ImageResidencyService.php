@@ -52,7 +52,7 @@ class ImageResidencyService
         $storage = $this->storageFor($node);
 
         return $version->diskSet()
-            ->mapWithKeys(fn (ImageDiskData $disk) => [
+            ->mapWithKeys(fn (ImageDiskData $disk): array => [
                 $disk->role->value => sprintf(
                     '%s:%s/%s',
                     $storage->name,
@@ -115,7 +115,7 @@ class ImageResidencyService
         );
 
         return $version->diskSet()->reject(
-            fn (ImageDiskData $disk) => in_array($this->resolver->fileNameFor($disk), $present, true),
+            fn (ImageDiskData $disk): bool => in_array($this->resolver->fileNameFor($disk), $present, true),
         );
     }
 

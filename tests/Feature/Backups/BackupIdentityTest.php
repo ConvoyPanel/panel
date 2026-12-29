@@ -52,7 +52,7 @@ function fakeArchivedGuest(string $config, ?string $error = null, int $status = 
 
 function assertNothingRestored(): void
 {
-    Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn (Request $request): bool => $request->method() !== 'GET');
     Queue::assertNotPushed(MonitorBackupRestorationJob::class);
 
     expect(test()->server->fresh())->lifecycle->toBe(ServerLifecycle::READY)
@@ -180,7 +180,7 @@ it('does not blame the backup when the node\'s Proxmox does not answer', functio
 
     $this->actingAs($this->user)->postJson($this->restoreUrl)
         ->assertStatus(503)
-        ->assertJsonPath('code', fn (string $code) => $code !== 'backup_unreadable');
+        ->assertJsonPath('code', fn (string $code): bool => $code !== 'backup_unreadable');
 });
 
 it('records whose VM it is when the backup is made', function () {
@@ -201,7 +201,7 @@ it('records whose VM it is when the backup is made', function () {
 
 it('looks up whose VM older backups are of, and asks once a day about one that does not say', function () {
     $check = fn () => app()->call([new CheckBackupArchivesJob($this->server->storage_id), 'handle']);
-    $reads = fn () => Http::recorded(fn (Request $request) => str_contains($request->url(), 'extractconfig'))->count();
+    $reads = fn () => Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'extractconfig'))->count();
 
     $config = 'name: web-01';
     fakeArchivedGuest('', overrides: ['*/vzdump/extractconfig*' => function () use (&$config) {

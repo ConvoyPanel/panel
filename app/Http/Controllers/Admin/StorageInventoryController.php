@@ -42,7 +42,7 @@ class StorageInventoryController extends Controller
                 // No `$viewedFrom`, so `sharedWith` names every node the storage
                 // reaches rather than "the others" -- which is what a list with
                 // no node in scope should show.
-                ->map(fn (Storage $storage) => StorageEloquentData::fromModel($storage))
+                ->map(fn (Storage $storage): StorageEloquentData => StorageEloquentData::fromModel($storage))
                 ->all(),
             DataCollection::class,
         );

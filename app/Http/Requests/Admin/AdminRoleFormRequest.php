@@ -104,7 +104,7 @@ class AdminRoleFormRequest extends BaseApiRequest
     private function keepsPermissionsOf(AdminRole $role): bool
     {
         $requested = array_unique(array_filter($this->array('permissions'), 'is_string'));
-        $granted = array_map(fn (AdminPermission $p) => $p->value, $role->grantedPermissions());
+        $granted = array_map(fn (AdminPermission $p): string => $p->value, $role->grantedPermissions());
 
         sort($requested);
         sort($granted);

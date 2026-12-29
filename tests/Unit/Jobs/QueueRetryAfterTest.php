@@ -20,7 +20,7 @@ it('hands a job to a second worker only after the first has given up on it', fun
     // still working on. The margin is the lock's, for the same reason: the kill can land late.
     $tooLong = array_filter(
         $timeouts,
-        fn (int $timeout) => $timeout + ExpiringWithoutOverlapping::EXPIRY_MARGIN > $retryAfter,
+        fn (int $timeout): bool => $timeout + ExpiringWithoutOverlapping::EXPIRY_MARGIN > $retryAfter,
     );
 
     expect($tooLong)->toBe([]);

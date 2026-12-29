@@ -313,7 +313,7 @@ it('counts the storages on one disk of a node once', function () {
 it('lists the storages that are nearly full, the fullest first', function () {
     $this->actingAs(User::factory()->create(['is_root_admin' => true]));
     $gib = 1024 ** 3;
-    $reading = fn (float $used, int $total, $at = null) => [
+    $reading = fn (float $used, int $total, $at = null): array => [
         'discovered_total' => $total * $gib,
         'discovered_used' => (int) ($used * $gib),
         'discovered_at' => $at ?? now(),
@@ -498,7 +498,7 @@ describe('background jobs', function () {
     });
 
     it('is recorded every minute', function () {
-        $event = collect(app(Schedule::class)->events())->first(fn ($event) => $event->description === 'background-jobs:record');
+        $event = collect(app(Schedule::class)->events())->first(fn ($event): bool => $event->description === 'background-jobs:record');
 
         expect($event?->expression)->toBe('* * * * *');
 
@@ -527,7 +527,7 @@ it('checks the setup steps off one by one until none is left', function () {
     $settings = app(MailSettings::class);
     $settings->is_skipped = false;
     $settings->save();
-    expect(array_keys(array_filter($setup(), fn (bool $done) => ! $done)))->toBe(['has_mail', 'is_mail_skipped']);
+    expect(array_keys(array_filter($setup(), fn (bool $done): bool => ! $done)))->toBe(['has_mail', 'is_mail_skipped']);
 
     $settings->host = 'smtp.example.com';
     $settings->save();

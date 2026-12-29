@@ -27,7 +27,7 @@ final readonly class AgentAddressCheck
     /** What the node's status says when no address answered. */
     public function failure(): string
     {
-        $tried = implode('; ', array_map(fn (AgentAddressAttempt $attempt) => $attempt->describe(), $this->attempts));
+        $tried = implode('; ', array_map(fn (AgentAddressAttempt $attempt): string => $attempt->describe(), $this->attempts));
 
         return "Convoy couldn't reach the agent: {$tried}.";
     }
@@ -69,7 +69,7 @@ final readonly class AgentAddressCheck
     {
         return [
             'address' => $this->address,
-            'attempts' => array_map(fn (AgentAddressAttempt $attempt) => [
+            'attempts' => array_map(fn (AgentAddressAttempt $attempt): array => [
                 'address' => $attempt->address,
                 'error' => $attempt->error,
             ], $this->attempts),

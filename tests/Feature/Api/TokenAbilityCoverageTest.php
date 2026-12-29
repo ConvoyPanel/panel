@@ -22,7 +22,7 @@ function applicationRouteResources(): array
     return collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), 'api/application/v1/'))
         // Session-only groups are unreachable by any token, so they need no ability.
-        ->reject(fn (RoutingRoute $route) => in_array(
+        ->reject(fn (RoutingRoute $route): bool => in_array(
             DenyApiTokenAccess::class,
             $route->gatherMiddleware(),
             true,

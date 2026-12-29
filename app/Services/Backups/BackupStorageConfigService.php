@@ -54,7 +54,7 @@ class BackupStorageConfigService
         };
 
         return $path === [] || $server === '' ? null : implode('/', array_filter(array_map(
-            fn (?string $part) => trim((string) $part, '/'),
+            fn (?string $part): string => trim((string) $part, '/'),
             $path,
         )));
     }

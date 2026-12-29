@@ -14,7 +14,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery as FrameworkPrev
 beforeEach(function () {
     $this->app->bind(
         FrameworkPreventRequestForgery::class,
-        fn (Application $app) => new class($app, $app->make(Encrypter::class)) extends FrameworkPreventRequestForgery
+        fn (Application $app): object => new class($app, $app->make(Encrypter::class)) extends FrameworkPreventRequestForgery
         {
             protected function runningUnitTests()
             {
@@ -25,7 +25,7 @@ beforeEach(function () {
 
     $this->app->bind(
         PreventRequestForgery::class,
-        fn (Application $app) => new class($app, $app->make(Encrypter::class)) extends PreventRequestForgery
+        fn (Application $app): object => new class($app, $app->make(Encrypter::class)) extends PreventRequestForgery
         {
             protected function runningUnitTests()
             {

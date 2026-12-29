@@ -3,6 +3,7 @@
 use App\Actions\Auth\StorePasskeyAction;
 use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
+use App\Models\Passkey;
 use App\Models\User;
 use App\Models\UserInvite;
 use App\Services\Users\UserInviteService;
@@ -27,7 +28,7 @@ function expectPasskeyStored(User $user): void
     test()->mock(StorePasskeyAction::class)
         ->shouldReceive('execute')
         ->once()
-        ->andReturnUsing(fn () => secondFactorPasskey($user));
+        ->andReturnUsing(fn (): Passkey => secondFactorPasskey($user));
 }
 
 it('hands out registration options for the invited account', function () {

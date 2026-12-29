@@ -123,7 +123,7 @@ class ServerFirewallService
         }
 
         return collect($this->firewallClient->getRawRules())
-            ->contains(fn (array $rule) => (int) ($rule['enable'] ?? 0) === 1);
+            ->contains(fn (array $rule): bool => (int) ($rule['enable'] ?? 0) === 1);
     }
 
     /**
@@ -465,7 +465,7 @@ class ServerFirewallService
             // Proxmox returns a single `{"n":1,"t":"no content"}` line rather
             // than an empty list when there is nothing to show. Passing that
             // through would render the literal words as a log entry.
-            ->reject(fn (FirewallLogEntryData $entry) => trim($entry->raw) === ''
+            ->reject(fn (FirewallLogEntryData $entry): bool => trim($entry->raw) === ''
                 || strtolower(trim($entry->raw)) === 'no content')
             ->values();
     }
@@ -483,7 +483,7 @@ class ServerFirewallService
         return Cache::remember(
             "nodes.{$server->node_id}.firewall.macros",
             now()->addHour(),
-            fn () => $this->firewallClient->setServer($server)->getMacros(),
+            fn (): Collection => $this->firewallClient->setServer($server)->getMacros(),
         );
     }
 
@@ -494,7 +494,7 @@ class ServerFirewallService
      */
     private function findRule(array $rules, int $position): FirewallRuleData
     {
-        $rule = collect($rules)->first(fn (array $rule) => (int) ($rule['pos'] ?? -1) === $position
+        $rule = collect($rules)->first(fn (array $rule): bool => (int) ($rule['pos'] ?? -1) === $position
             && ProxmoxFirewallClient::isClientRule($rule));
 
         if ($rule === null) {

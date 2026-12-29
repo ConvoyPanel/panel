@@ -21,7 +21,7 @@ class FirewallPolicyController
     public function index(Server $server)
     {
         return ['data' => $this->visible($server)->map(
-            fn (FirewallPolicy $policy) => ServerFirewallPolicyData::fromModel($policy, ! $this->isTurnedOff($policy)),
+            fn (FirewallPolicy $policy): ServerFirewallPolicyData => ServerFirewallPolicyData::fromModel($policy, ! $this->isTurnedOff($policy)),
         )->values()];
     }
 
@@ -66,7 +66,7 @@ class FirewallPolicyController
             ->with(['servers' => fn ($query) => $query->whereKey($server->id)])
             ->narrowestFirst()
             ->get()
-            ->reject(fn (FirewallPolicy $policy) => $this->flag($policy, 'is_exempt'));
+            ->reject(fn (FirewallPolicy $policy): bool => $this->flag($policy, 'is_exempt'));
     }
 
     private function isTurnedOff(FirewallPolicy $policy): bool

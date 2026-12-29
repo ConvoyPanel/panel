@@ -71,8 +71,8 @@ return new class extends Migration
         // half on some drivers — key the insert to be certain.
         DB::table('vlans')->insert(
             $rows
-                ->keyBy(fn ($row) => "{$row->network_interface_id}:{$row->tag}")
-                ->map(fn ($row) => [
+                ->keyBy(fn ($row): string => "{$row->network_interface_id}:{$row->tag}")
+                ->map(fn ($row): array => [
                     'network_interface_id' => $row->network_interface_id,
                     'tag' => $row->tag,
                     'name' => null,

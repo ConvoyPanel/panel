@@ -33,16 +33,16 @@ it('gives every page in the built frontend its own key', function () {
     }
 
     // A leaf is an index route, or a route no other route nests under.
-    $leaves = array_filter($ids, fn (string $id) => str_ends_with($id, '/')
-        || collect($ids)->doesntContain(fn (string $other) => str_starts_with($other, $id.'/')));
+    $leaves = array_filter($ids, fn (string $id): bool => str_ends_with($id, '/')
+        || collect($ids)->doesntContain(fn (string $other): bool => str_starts_with($other, $id.'/')));
 
     $keys = collect($leaves)
-        ->mapWithKeys(fn (string $id) => [$id => PageKeys::fromRouteId($id)])
+        ->mapWithKeys(fn (string $id): array => [$id => PageKeys::fromRouteId($id)])
         ->filter();
 
     expect($keys)->not->toBeEmpty()
         ->and($keys->duplicates()->all())->toBe([])
-        ->and($keys->keys()->filter(fn (string $id) => str_starts_with($id, '/_app/'))->count())->toBe($keys->count());
+        ->and($keys->keys()->filter(fn (string $id): bool => str_starts_with($id, '/_app/'))->count())->toBe($keys->count());
 });
 
 it('reads the route ids from the generated route tree', function () {
@@ -100,7 +100,7 @@ it('caps what one batch can add to a page', function () {
 
 it('refuses a batch with more pages than a tab opens', function () {
     $batch = collect(range(1, RecordPageViewsRequest::MAX_PAGES + 1))
-        ->mapWithKeys(fn (int $page) => ["/_app/page-{$page}" => 1])
+        ->mapWithKeys(fn (int $page): array => ["/_app/page-{$page}" => 1])
         ->all();
 
     $this->actingAs(User::factory()->create())

@@ -26,8 +26,8 @@ beforeEach(function () {
 /** The power commands sent, such as `stop`, in order. */
 function sentPowerCommands(): array
 {
-    return Http::recorded(fn (Request $request) => $request->method() === 'POST' && str_contains($request->url(), '/status/'))
-        ->map(fn (array $pair) => basename($pair[0]->url()))
+    return Http::recorded(fn (Request $request): bool => $request->method() === 'POST' && str_contains($request->url(), '/status/'))
+        ->map(fn (array $pair): string => basename($pair[0]->url()))
         ->values()
         ->all();
 }

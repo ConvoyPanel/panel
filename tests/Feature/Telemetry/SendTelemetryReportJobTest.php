@@ -114,7 +114,7 @@ it('keeps the counts and waits a day when the console refuses the report', funct
 
     $send();
 
-    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context) => $context['status'] === 422);
+    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context['status'] === 422);
 
     expect($settings()->reported_at)->toBeNull()
         ->and(app(ViewCounter::class)->peek())->toBe(['index' => 3]);
@@ -132,8 +132,8 @@ it('keeps the counts and waits a day when the console refuses the report', funct
 });
 
 it('logs a warning when the console cannot be reached', function () use ($settings, $send) {
-    Http::fake([TELEMETRY_URL => fn () => throw new ConnectionException('cURL error 28: timed out')]);
-    Log::shouldReceive('warning')->once()->withArgs(fn (string $message, array $context) => str_contains($context['error'], 'timed out'));
+    Http::fake([TELEMETRY_URL => fn (): never => throw new ConnectionException('cURL error 28: timed out')]);
+    Log::shouldReceive('warning')->once()->withArgs(fn (string $message, array $context): bool => str_contains($context['error'], 'timed out'));
 
     $send();
 
@@ -165,7 +165,7 @@ it('erases the report again if telemetry was turned off while it was in flight',
     $send();
 
     Queue::assertPushed(EraseTelemetryJob::class, 2);
-    Queue::assertPushed(EraseTelemetryJob::class, fn (EraseTelemetryJob $job) => $job->installation === $installation);
+    Queue::assertPushed(EraseTelemetryJob::class, fn (EraseTelemetryJob $job): bool => $job->installation === $installation);
 
     app(ViewCounter::class)->record('index');
 
@@ -205,7 +205,7 @@ it('picks a minute of the UTC day from the installation id', function () use ($s
 
 it('schedules the report every minute, gated on the install\'s own minute', function () {
     $event = collect(app(Schedule::class)->events())
-        ->first(fn ($event) => $event->description === 'telemetry:report');
+        ->first(fn ($event): bool => $event->description === 'telemetry:report');
 
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('* * * * *');

@@ -28,7 +28,7 @@ function fakeVmids(int $nextid, array $guests = []): void
     Http::fake([
         '*/cluster/nextid*' => Http::response(['data' => $nextid]),
         '*/cluster/resources*' => Http::response(['data' => array_map(
-            fn (int $vmid) => ['id' => "qemu/{$vmid}", 'type' => 'qemu', 'vmid' => $vmid, 'node' => 'pve'],
+            fn (int $vmid): array => ['id' => "qemu/{$vmid}", 'type' => 'qemu', 'vmid' => $vmid, 'node' => 'pve'],
             $guests,
         )]),
     ]);
@@ -90,7 +90,7 @@ it('hands out VMIDs from a range when the scope has one', function () {
 
     expect(createWithVmid($node))->toBe(10000)
         ->and(createWithVmid($node))->toBe(10001)
-        ->and(fn () => vmids()->allocate($node))->toThrow(NoUniqueVmidException::class, 'Every VMID from 10000 to 10001 is taken.');
+        ->and(fn (): int => vmids()->allocate($node))->toThrow(NoUniqueVmidException::class, 'Every VMID from 10000 to 10001 is taken.');
 });
 
 it('reuses a range\'s VMIDs that came free once the top of it is used up', function () {
@@ -141,7 +141,7 @@ it('refuses a VMID the caller chose once another creation has it', function () {
     $server->forceFill(['vmid' => 151])->save();
 
     expect(vmids()->claim($node, 152))->toBe(152)
-        ->and(fn () => vmids()->claim($node, 151))->toThrow(NoUniqueVmidException::class, 'VMID 151 is taken.');
+        ->and(fn (): int => vmids()->claim($node, 151))->toThrow(NoUniqueVmidException::class, 'VMID 151 is taken.');
 });
 
 it('shares one sequence between the nodes of a cluster', function () {
@@ -186,7 +186,7 @@ it('waits for an allocation in progress in the same scope', function () {
         expect(vmids()->allocate($other))->toBe(100);
 
         DB::beginTransaction();
-        expect(fn () => vmids()->allocate($node))->toThrow(QueryException::class, 'lock timeout');
+        expect(fn (): int => vmids()->allocate($node))->toThrow(QueryException::class, 'lock timeout');
         DB::rollBack();
     } finally {
         $worker->rollBack();
@@ -300,7 +300,7 @@ it('counts the VMID of a migration under way as taken, until it ends', function 
     ]);
 
     expect(vmids()->allocate($node))->toBe(127)
-        ->and(fn () => vmids()->claim($node, 126))->toThrow(NoUniqueVmidException::class);
+        ->and(fn (): int => vmids()->claim($node, 126))->toThrow(NoUniqueVmidException::class);
 
     $deployment->forceFill(['status' => DeploymentStatus::FAILED])->save();
 
@@ -309,9 +309,9 @@ it('counts the VMID of a migration under way as taken, until it ends', function 
 
 it('says which node is not answering instead of naming the VMID', function () {
     $node = Node::factory()->create();
-    Http::fake(fn () => throw new ConnectionException('cURL error 7: Failed to connect'));
+    Http::fake(fn (): never => throw new ConnectionException('cURL error 7: Failed to connect'));
 
-    expect(fn () => vmids()->allocate($node))->toThrow(function (NextVMIDRetrievalException $e) use ($node) {
+    expect(fn (): int => vmids()->allocate($node))->toThrow(function (NextVMIDRetrievalException $e) use ($node) {
         expect($e->getMessage())->toBe("{$node->display_name} isn't answering. Choose another node, or try again later.")
             ->and($e->errorCode())->toBe('node_unreachable');
     });

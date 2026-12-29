@@ -46,8 +46,8 @@ $deliberateOptOuts = [
 
 it('scopes every nested client route to its parent', function () use ($deliberateOptOuts) {
     $nested = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn ($route) => str_starts_with($route->uri(), 'api/client/v1/'))
-        ->filter(fn ($route) => count($route->parameterNames()) > 1);
+        ->filter(fn ($route): bool => str_starts_with($route->uri(), 'api/client/v1/'))
+        ->filter(fn ($route): bool => count($route->parameterNames()) > 1);
 
     // Guards against the filters silently matching nothing and passing vacuously.
     expect($nested)->not->toBeEmpty();
@@ -67,13 +67,13 @@ it('resolves a backup through its server', function () {
     // The client, admin and application APIs each nest lock, restore and delete under the server.
     // The admin API's other backup delete, `backups/{backup}`, has no parent to scope to.
     $routes = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn ($route) => str_contains($route->uri(), 'servers/{server}/backups/{backup}'));
+        ->filter(fn ($route): bool => str_contains($route->uri(), 'servers/{server}/backups/{backup}'));
 
     expect($routes)->toHaveCount(9);
 
     $unscoped = $routes
         ->reject(fn ($route) => $route->enforcesScopedBindings())
-        ->map(fn ($route) => implode('|', $route->methods()).' '.$route->uri())
+        ->map(fn ($route): string => implode('|', $route->methods()).' '.$route->uri())
         ->values()
         ->all();
 

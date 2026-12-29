@@ -5,6 +5,7 @@ namespace App\Jobs\Server;
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Jobs\Middleware\StopWithDeletion;
 use App\Models\DeploymentStep;
+use App\Models\ProvisioningRun;
 use App\Services\Provisioners\ProvisioningService;
 use App\Traits\Jobs\FailsWithStep;
 use App\Traits\Jobs\WaitsOutNodeFailures;
@@ -52,7 +53,7 @@ class PrepareProvisionersJob implements ShouldBeEncrypted, ShouldQueue
     public function handle(ProvisioningService $service): void
     {
         $this->step->run(
-            fn () => $service->prepare($this->step->deployment, $this->fields),
+            fn (): ?ProvisioningRun => $service->prepare($this->step->deployment, $this->fields),
         );
     }
 }

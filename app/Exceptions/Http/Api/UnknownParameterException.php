@@ -29,7 +29,7 @@ class UnknownParameterException extends UnprocessableEntityHttpException impleme
                 count($names),
                 ['names' => implode(', ', $names)],
             ),
-            Arr::mapWithKeys($names, fn (string $name) => [$name => __("This endpoint doesn't take :name.", ['name' => $name])]),
+            Arr::mapWithKeys($names, fn (string $name): array => [$name => __("This endpoint doesn't take :name.", ['name' => $name])]),
         );
     }
 
@@ -37,7 +37,7 @@ class UnknownParameterException extends UnprocessableEntityHttpException impleme
     public static function inQuery(InvalidQuery $e): self
     {
         $names = match (true) {
-            $e instanceof InvalidFilterQuery => $e->unknownFilters->map(fn (string $name) => "filter.{$name}")->values()->all(),
+            $e instanceof InvalidFilterQuery => $e->unknownFilters->map(fn (string $name): string => "filter.{$name}")->values()->all(),
             $e instanceof InvalidIncludeQuery => ['include'],
             default => ['sort'],
         };
@@ -60,7 +60,7 @@ class UnknownParameterException extends UnprocessableEntityHttpException impleme
         return new JsonResponse([
             'message' => $this->getMessage(),
             'code' => $this->errorCode(),
-            'errors' => array_map(fn (string $error) => [$error], $this->errors),
+            'errors' => array_map(fn (string $error): array => [$error], $this->errors),
         ], $this->getStatusCode());
     }
 }

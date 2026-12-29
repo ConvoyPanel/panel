@@ -63,7 +63,7 @@ function guestWith(string $uuid, array $overrides = []): void
     Http::fake($overrides + [
         '*/qemu/*/config' => Http::response(['data' => $config]),
         '*/qemu/*/pending' => Http::response(['data' => collect($config)
-            ->map(fn (mixed $value, string $key) => ['key' => $key, 'value' => $value])->values()->all()]),
+            ->map(fn (mixed $value, string $key): array => ['key' => $key, 'value' => $value])->values()->all()]),
         '*/tasks/*/status' => Http::response(taskStatusFixture()),
         '*/qemu/*/migrate' => Http::response(['data' => []]),
         '*/firewall/rules' => Http::response(['data' => []]),
@@ -91,14 +91,14 @@ function requestsToGuest(bool $onlyWrites = true): array
         return str_contains($path, "/qemu/{$vmid}")
             || (! $isRead && (int) ($request->data()['vmid'] ?? 0) === $vmid)
             || (! $isRead && ($request->data()['path'] ?? null) === "/vms/{$vmid}");
-    })->map(fn (array $pair) => $pair[0]->method().' '.parse_url($pair[0]->url(), PHP_URL_PATH))->values()->all();
+    })->map(fn (array $pair): string => $pair[0]->method().' '.parse_url($pair[0]->url(), PHP_URL_PATH))->values()->all();
 }
 
 /** Something a parameter of a client method takes. */
 function argumentFor(ReflectionParameter $parameter): mixed
 {
     $type = $parameter->getType();
-    $name = ($type instanceof ReflectionUnionType ? collect($type->getTypes())->first(fn (ReflectionNamedType $type) => $type->isBuiltin()) : $type)?->getName();
+    $name = ($type instanceof ReflectionUnionType ? collect($type->getTypes())->first(fn (ReflectionNamedType $type): bool => $type->isBuiltin()) : $type)?->getName();
 
     return match (true) {
         $name === 'int' => $parameter->getName() === 'vmid' ? test()->server->vmid : 1,
@@ -109,7 +109,7 @@ function argumentFor(ReflectionParameter $parameter): mixed
         },
         $name === 'bool' => true,
         $name === 'array' => $parameter->getName() === 'volids' ? ['system' => 'local:import/x.qcow2'] : ['x' => 'y'],
-        in_array($name, ['callable', Closure::class], true) => fn () => ['name' => 'x'],
+        in_array($name, ['callable', Closure::class], true) => fn (): array => ['name' => 'x'],
         $name === Node::class => test()->node,
         $name === Storage::class => test()->server->storage,
         $name === ImageVersion::class => installableImage()->latestVersion(),
@@ -117,7 +117,7 @@ function argumentFor(ReflectionParameter $parameter): mixed
         $name !== null && enum_exists($name) => $name::cases()[0],
         $name !== null && class_exists($name) => new $name(...array_map(
             argumentFor(...),
-            array_filter((new ReflectionClass($name))->getConstructor()?->getParameters() ?? [], fn (ReflectionParameter $p) => ! $p->isOptional()),
+            array_filter((new ReflectionClass($name))->getConstructor()?->getParameters() ?? [], fn (ReflectionParameter $p): bool => ! $p->isOptional()),
         )),
         default => null,
     };
@@ -273,7 +273,7 @@ it('knows what Anchor is asked to do, and which of it reaches a VM', function ()
     guestWith(SOMEBODY_ELSES);
 
     expect(fn () => app(AnchorMigrationClient::class)->export($this->server))->toThrow(GuestIdentityException::class);
-    Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn (Request $request): bool => $request->method() !== 'GET');
 });
 
 it('refuses a change that is not for the VM of a server, unless it says why', function () {
@@ -314,7 +314,7 @@ it('asks once for everything one action does', function () {
 it('needs no request of its own when the config was just read', function () {
     guestWith(FIXTURE_GUEST_UUID);
 
-    app(ProxmoxConfigClient::class)->setServer($this->server)->modify(fn () => ['name' => 'web']);
+    app(ProxmoxConfigClient::class)->setServer($this->server)->modify(fn (): array => ['name' => 'web']);
 
     expect(Http::recorded()->map(fn (array $pair) => $pair[0]->method())->all())->toBe(['GET', 'PUT']);
 });
@@ -342,7 +342,7 @@ it('compares a VM once a minute for pages that are read again and again', functi
 
 it('fails the way the request itself would when the node doesn\'t answer', function () {
     Http::swap(new Factory);
-    Http::fake(fn () => throw new ConnectionException('cURL error 28: Connection timed out'));
+    Http::fake(fn (): never => throw new ConnectionException('cURL error 28: Connection timed out'));
 
     expect(fn () => app(ProxmoxPowerClient::class)->setServer($this->server)->shutDownOrKill(1))->toThrow(ConnectionException::class);
 
@@ -379,7 +379,7 @@ it('refuses a customer\'s and an administrator\'s change to another VM', functio
     $options = ['inbound_policy' => 'DROP', 'outbound_policy' => 'ACCEPT', 'inbound_log_level' => 'nolog', 'outbound_log_level' => 'nolog'];
 
     foreach (['client/v1' => 'user', 'admin' => 'admin'] as $area => $who) {
-        $url = fn (object $test) => "/api/{$area}/servers/{$test->server->uuid}";
+        $url = fn (object $test): string => "/api/{$area}/servers/{$test->server->uuid}";
 
         yield "{$area}: backup" => [fn () => $this->actingAs($this->{$who})->postJson($url($this).'/backups', [
             'name' => 'nightly', 'mode' => 'snapshot', 'compression_type' => 'zstd', 'is_locked' => false,
@@ -448,12 +448,12 @@ it('ends a background job quietly, with the server flagged once', function (Clos
         ->and($this->server->fresh()->flag_reason)->toBe(ServerFlagReason::IDENTITY_MISMATCH)
         ->and(DB::table('firewall_policy_syncs')->count())->toBe(0);
 })->with([
-    'speed limit' => [fn () => new SyncServerRateLimitJob($this->server)],
-    'network' => [fn () => new SyncNetworkSettingsJob($this->server)],
-    'tags' => [fn () => new SyncServerProxmoxTagsJob($this->server->id)],
-    'firewall policies' => [fn () => new SyncServerFirewallPoliciesJob($this->server->id)],
-    'firewall policies of the node' => [fn () => new ReconcileFirewallPoliciesJob($this->node->id)],
-    'Windows setup' => [fn () => new PrepareWindowsGuestJob($this->server, 'Correct-Horse-9!')],
+    'speed limit' => [fn (): SyncServerRateLimitJob => new SyncServerRateLimitJob($this->server)],
+    'network' => [fn (): SyncNetworkSettingsJob => new SyncNetworkSettingsJob($this->server)],
+    'tags' => [fn (): SyncServerProxmoxTagsJob => new SyncServerProxmoxTagsJob($this->server->id)],
+    'firewall policies' => [fn (): SyncServerFirewallPoliciesJob => new SyncServerFirewallPoliciesJob($this->server->id)],
+    'firewall policies of the node' => [fn (): ReconcileFirewallPoliciesJob => new ReconcileFirewallPoliciesJob($this->node->id)],
+    'Windows setup' => [fn (): PrepareWindowsGuestJob => new PrepareWindowsGuestJob($this->server, 'Correct-Horse-9!')],
 ]);
 
 it('counts no traffic of another VM once the server is flagged, and never asks twice', function () {

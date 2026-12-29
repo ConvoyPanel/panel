@@ -49,7 +49,7 @@ it('keeps the old address until the link sent to the new one is opened', functio
 
     Notification::assertSentOnDemand(
         EmailConfirmation::class,
-        fn ($mail, $channels, AnonymousNotifiable $to) => $to->routes['mail'] === 'new@example.com' && $mail->locale === 'de',
+        fn ($mail, $channels, AnonymousNotifiable $to): bool => $to->routes['mail'] === 'new@example.com' && $mail->locale === 'de',
     );
     Notification::assertSentOnDemandTimes(EmailChanged::class, 0);
 
@@ -65,7 +65,7 @@ it('keeps the old address until the link sent to the new one is opened', functio
         ->pending_email->toBeNull();
     Notification::assertSentOnDemand(
         EmailChanged::class,
-        fn ($mail, $channels, AnonymousNotifiable $to) => $to->routes['mail'] === 'old@example.com',
+        fn ($mail, $channels, AnonymousNotifiable $to): bool => $to->routes['mail'] === 'old@example.com',
     );
 
     $entry = AuditLog::query()->forEvent(AuditEvent::ACCOUNT_PROFILE_UPDATED)->sole();

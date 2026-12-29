@@ -19,7 +19,7 @@ class NodeGuestController
                 ->where('flag_reason', ServerFlagReason::GUEST_MISSING)
                 ->orderBy('vmid')
                 ->get()
-                ->map(fn (Server $server) => new MissingGuestData($server->id, $server->name, $server->vmid))
+                ->map(fn (Server $server): MissingGuestData => new MissingGuestData($server->id, $server->name, $server->vmid))
                 ->values()
                 ->all(),
             unmanagedCount: UnmanagedGuest::query()->where('node_id', $node->id)->count(),

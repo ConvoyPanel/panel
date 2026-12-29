@@ -80,9 +80,9 @@ function fakeArchives(array $nodes, string $deleteExit = 'OK', string $config = 
                 return Http::response(['data' => null, 'message' => $archives], 500);
             }
 
-            $archives = isset($request['vmid']) ? array_filter($archives, fn (string $name) => str_starts_with($name, "vm/{$request['vmid']}/") || ! str_contains($name, '/')) : $archives;
+            $archives = isset($request['vmid']) ? array_filter($archives, fn (string $name): bool => str_starts_with($name, "vm/{$request['vmid']}/") || ! str_contains($name, '/')) : $archives;
 
-            return Http::response(['data' => array_map(fn (string $name) => [
+            return Http::response(['data' => array_map(fn (string $name): array => [
                 'volid' => "{$storage}:backup/{$name}",
                 'format' => 'pbs-vm',
                 'size' => 32 * 1024 ** 3,
@@ -160,7 +160,7 @@ describe('deleting', function () {
         $this->actingAs($this->user)->deleteJson($this->url)->assertNoContent();
 
         expect($this->backup->fresh())->not->toBeNull();
-        Queue::assertPushed(WaitUntilBackupIsDeletedJob::class, fn ($job) => $job->backup->is($this->backup)
+        Queue::assertPushed(WaitUntilBackupIsDeletedJob::class, fn ($job): bool => $job->backup->is($this->backup)
             && $job->upid === 'UPID:delete' && $job->nodeId === $this->node->id);
     });
 
@@ -339,7 +339,7 @@ describe('locking', function () {
             ->assertJsonPath('message', "The backup's lock wasn't changed because the node reported an error.");
         $this->actingAs(admin())->patchJson($this->url, ['is_locked' => true])
             ->assertConflict()
-            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'permission check failed'));
+            ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'permission check failed'));
 
         expect($this->backup->fresh()->is_locked)->toBeFalse();
     });
@@ -448,7 +448,7 @@ describe('restoring', function () {
         $this->actingAs(admin())->postJson("{$this->url}/restore")
             ->assertConflict()
             ->assertJsonPath('code', 'backup_storage_unavailable')
-            ->assertJsonPath('message', fn (string $message) => str_starts_with($message, 'Proxmox lists no backups on pbs.'));
+            ->assertJsonPath('message', fn (string $message): bool => str_starts_with($message, 'Proxmox lists no backups on pbs.'));
     });
 
     it('names the snapshot by its whole path', function () {
@@ -457,7 +457,7 @@ describe('restoring', function () {
         $this->actingAs($this->user)->postJson("{$this->url}/restore")->assertNoContent();
 
         expect($state->extracted)->toBe(['pbs:backup/'.SNAPSHOT]);
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && str_ends_with($request->url(), '/qemu')
             && $request['archive'] === 'pbs:backup/'.SNAPSHOT);
         Queue::assertPushed(MonitorBackupRestorationJob::class);
@@ -477,7 +477,7 @@ describe('restoring', function () {
 
         expect($state->extracted)->toBe(['backups:backup/'.SNAPSHOT]);
         // The archive keeps the VMID the server had when it was taken.
-        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'vmid=100'));
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'vmid=100'));
     });
 
     it('says when it is on the node the server moved from, and when it is gone', function (bool $isThere, string $code) {

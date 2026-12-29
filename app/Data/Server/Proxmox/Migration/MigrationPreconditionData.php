@@ -41,13 +41,13 @@ class MigrationPreconditionData extends Data
                 // to its name in `allowed_nodes`. Only an entry that says why
                 // is a refusal, and a node PVE lists as allowed isn't refused
                 // whatever its entry holds.
-                ->filter(fn (mixed $reason, string|int $node) => self::givesReason($reason)
+                ->filter(fn (mixed $reason, string|int $node): bool => self::givesReason($reason)
                     && ! in_array((string) $node, $allowed, true))
-                ->map(fn (mixed $reason) => NodeMigrationBlockerData::fromRaw(is_array($reason) ? $reason : []))
+                ->map(fn (mixed $reason): NodeMigrationBlockerData => NodeMigrationBlockerData::fromRaw(is_array($reason) ? $reason : []))
                 ->all(),
             localResources: array_values(Arr::get($raw, 'local_resources') ?: []),
             localDisks: collect(Arr::get($raw, 'local_disks') ?: [])
-                ->map(fn (array $disk) => LocalDiskData::fromRaw($disk))
+                ->map(fn (array $disk): LocalDiskData => LocalDiskData::fromRaw($disk))
                 ->all(),
             isRunning: (bool) Arr::get($raw, 'running', false),
         );
@@ -86,8 +86,8 @@ class MigrationPreconditionData extends Data
     public function localMedia(): array
     {
         return collect($this->localDisks)
-            ->filter(fn (LocalDiskData $disk) => $disk->isCdrom)
-            ->map(fn (LocalDiskData $disk) => $disk->volumeId)
+            ->filter(fn (LocalDiskData $disk): bool => $disk->isCdrom)
+            ->map(fn (LocalDiskData $disk): string => $disk->volumeId)
             ->values()
             ->all();
     }

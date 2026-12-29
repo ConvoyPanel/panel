@@ -76,7 +76,7 @@ class NodeVersionService
             'pve_update_version' => $packages->firstWhere('name', self::PVE_PACKAGE)?->newVersion,
             // A host can have more than one series, and boots the newest.
             'pve_kernel_update_version' => $packages
-                ->filter(fn (PackageUpdateData $package) => preg_match(self::KERNEL_PACKAGE, $package->name) === 1)
+                ->filter(fn (PackageUpdateData $package): bool => preg_match(self::KERNEL_PACKAGE, $package->name) === 1)
                 ->pluck('newVersion')
                 ->sort(version_compare(...))
                 ->last(),

@@ -72,7 +72,7 @@ class RefuseMalformedInput
     private function checkValues(Request $request): void
     {
         $values = Arr::dot($request->all());
-        $refused = array_keys(array_filter($values, fn (mixed $value) => is_string($value) && str_contains($value, "\0")));
+        $refused = array_keys(array_filter($values, fn (mixed $value): bool => is_string($value) && str_contains($value, "\0")));
 
         if ($refused !== []) {
             throw ValidationException::withMessages(array_fill_keys(

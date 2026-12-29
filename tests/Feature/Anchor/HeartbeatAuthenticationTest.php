@@ -73,7 +73,7 @@ it('accepts a token shaped the way Anchor signs it', function () {
     $node = Node::factory()->withAgent()->create();
     $body = heartbeatBody($node);
     $now = time();
-    $encode = fn (string $json) => rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+    $encode = fn (string $json): string => rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
     $header = $encode('{"typ":"JWT","alg":"HS256"}');
     $claims = $encode(json_encode([
         'iss' => $node->anchorUuid(),
@@ -133,14 +133,14 @@ it('refuses a token that does not verify', function (Closure $overrides) {
 
     sendHeartbeat(heartbeatToken($node, $body, $overrides($node)), $body)->assertUnauthorized();
 })->with([
-    'signed with another secret' => [fn () => ['secret' => str_repeat('x', 40)]],
-    'for another audience' => [fn () => ['aud' => 'something-else']],
-    'for another body' => [fn () => ['sha256' => hash('sha256', 'another body')]],
-    'expired' => [fn () => [
+    'signed with another secret' => [fn (): array => ['secret' => str_repeat('x', 40)]],
+    'for another audience' => [fn (): array => ['aud' => 'something-else']],
+    'for another body' => [fn (): array => ['sha256' => hash('sha256', 'another body')]],
+    'expired' => [fn (): array => [
         'iat' => CarbonImmutable::now()->subMinutes(10),
         'exp' => CarbonImmutable::now()->subMinutes(5),
     ]],
-    'naming no installation' => [fn () => ['sub' => 'no-such-installation']],
+    'naming no installation' => [fn (): array => ['sub' => 'no-such-installation']],
 ]);
 
 it('refuses a bearer whose id is not a uuid', function () {
@@ -185,7 +185,7 @@ it('checks a node that was unreachable, or never checked, as soon as its Anchor 
 
     $polls ? Queue::assertPushed(PollNodeStatusJob::class, 1) : Queue::assertNotPushed(PollNodeStatusJob::class);
 })->with([
-    'unreachable' => [fn () => ['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()], true],
+    'unreachable' => [fn (): array => ['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()], true],
     'never checked' => [['status_checked_at' => null], true],
-    'online' => [fn () => ['status' => NodeStatus::ONLINE, 'status_checked_at' => now()], false],
+    'online' => [fn (): array => ['status' => NodeStatus::ONLINE, 'status_checked_at' => now()], false],
 ]);

@@ -27,14 +27,14 @@ it('does not rewrite NICs that are already in the desired state', function () {
 
     // The network-device write must include net1 (needed the firewall flag) but
     // never net0 (already firewalled).
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/qemu/')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/qemu/')
         && str_contains($request->url(), '/config')
         && $request->method() === 'PUT'
         && isset($request['net1'])
         && ! isset($request['net0']));
 
     // And no config write should ever carry net0 as a key.
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/config')
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/config')
         && $request->method() === 'PUT'
         && isset($request['net0']));
 });
@@ -60,7 +60,7 @@ it('writes the selected interface default VLAN tag to NICs', function () {
 
     app(ServerNetworkService::class)->syncSettings($server);
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/qemu/')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/qemu/')
         && str_contains($request->url(), '/config')
         && $request->method() === 'PUT'
         && isset($request['net0'])
@@ -92,7 +92,7 @@ it('uses a server VLAN override before the interface default', function () {
 
     app(ServerNetworkService::class)->syncSettings($server);
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/qemu/')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/qemu/')
         && str_contains($request->url(), '/config')
         && $request->method() === 'PUT'
         && isset($request['net0'])
@@ -121,7 +121,7 @@ it('clears a NIC VLAN tag when the selected interface has no desired tag', funct
 
     app(ServerNetworkService::class)->syncSettings($server);
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/qemu/')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/qemu/')
         && str_contains($request->url(), '/config')
         && $request->method() === 'PUT'
         && isset($request['net0'])
@@ -153,7 +153,7 @@ it('leaves the NIC tag of a tagged server on a bridge that stopped being VLAN-aw
 
     app(ServerNetworkService::class)->syncSettings($server);
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/config')
         && $request->method() === 'PUT'
         && isset($request['net0'])
         && str_contains($request['net0'], 'tag=205'));
@@ -179,7 +179,7 @@ it('clears a NIC tag on a bridge that is not VLAN-aware when the server has none
 
     app(ServerNetworkService::class)->syncSettings($server);
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/config')
         && $request->method() === 'PUT'
         && isset($request['net0'])
         && ! str_contains($request['net0'], 'tag='));
@@ -199,7 +199,7 @@ it('preserves existing NIC VLAN tags when no network interface is selected or in
 
     app(ServerNetworkService::class)->syncSettings($server);
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/qemu/')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/qemu/')
         && str_contains($request->url(), '/config')
         && $request->method() === 'PUT'
         && isset($request['net0'])
@@ -232,7 +232,7 @@ it('leaves a NIC alone when its MAC differs from the address block\'s only in ca
 
     app(ServerNetworkService::class)->syncSettings($server);
 
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/config')
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/config')
         && $request->method() === 'PUT'
         && isset($request['net0']));
 });

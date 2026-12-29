@@ -160,7 +160,7 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
     protected function email(): Attribute
     {
         return Attribute::make(
-            set: fn (?string $value) => $value === null ? null : mb_strtolower(trim($value)),
+            set: fn (?string $value): ?string => $value === null ? null : mb_strtolower(trim($value)),
         );
     }
 

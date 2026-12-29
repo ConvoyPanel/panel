@@ -114,12 +114,12 @@ class StorageLinkSyncService
         // that is down is absent, not detached, and severing its links would
         // turn an outage into a configuration change.
         $vouchedFor = $resources->nodes
-            ->filter(fn (NodeResourceData $node) => $node->status === 'online')
+            ->filter(fn (NodeResourceData $node): bool => $node->status === 'online')
             ->pluck('nodeName')
             ->flip();
 
         $reportedPairs = $resources->storages
-            ->mapWithKeys(fn (StorageResourceData $row) => ["{$row->nodeName}|{$row->name}" => true]);
+            ->mapWithKeys(fn (StorageResourceData $row): array => ["{$row->nodeName}|{$row->name}" => true]);
 
         foreach ($registered as $storage) {
             foreach ($storage->nodes as $node) {

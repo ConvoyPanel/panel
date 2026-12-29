@@ -47,8 +47,8 @@ function firewallServer(Node $node): Server
 /** The PUTs Proxmox received, in order, as [path, body]. */
 function firewallWrites(): array
 {
-    return Http::recorded(fn (Request $request) => $request->method() === 'PUT')
-        ->map(fn (array $pair) => [parse_url($pair[0]->url(), PHP_URL_PATH), $pair[0]->data()])
+    return Http::recorded(fn (Request $request): bool => $request->method() === 'PUT')
+        ->map(fn (array $pair): array => [parse_url($pair[0]->url(), PHP_URL_PATH), $pair[0]->data()])
         ->values()
         ->all();
 }
@@ -63,7 +63,7 @@ describe('a guest built from an image', function () {
 
         app(VmSyncService::class)->handle($server->refresh(), freshGuest: true);
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
             && str_ends_with($request->url(), "/qemu/{$server->vmid}/firewall/options")
             && $request->data() === ['policy_in' => 'ACCEPT', 'policy_out' => 'ACCEPT']);
     });
@@ -77,7 +77,7 @@ describe('a guest built from an image', function () {
 
         app(VmSyncService::class)->handle($server->refresh(), freshGuest: true);
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
             && str_ends_with($request->url(), '/firewall/options')
             && $request->data() === ['policy_out' => 'ACCEPT']);
     });
@@ -91,7 +91,7 @@ describe('a guest built from an image', function () {
 
         app(VmSyncService::class)->handle($server->refresh());
 
-        Http::assertNotSent(fn (Request $request) => $request->method() === 'PUT'
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'PUT'
             && isset($request->data()['policy_in']));
     });
 
@@ -120,7 +120,7 @@ describe('a guest built from an image', function () {
         (new ConfigureVmJob($deployment->steps()->where('name', 'configure')->sole()))
             ->handle(app(VmSyncService::class));
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
             && str_ends_with($request->url(), "/qemu/{$server->vmid}/firewall/options")
             && $request->data() === ['policy_in' => 'ACCEPT', 'policy_out' => 'ACCEPT']);
     });
@@ -205,7 +205,7 @@ describe('turning it on', function () {
 
         expect(fn () => app(ClusterFirewallService::class)->enable($this->cluster))->toThrow(Exception::class);
 
-        Http::assertNotSent(fn (Request $request) => $request->method() === 'PUT'
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'PUT'
             && str_ends_with($request->url(), '/cluster/firewall/options'));
         expect($this->cluster->fresh()->firewall_enforced)->not->toBeTrue();
     });

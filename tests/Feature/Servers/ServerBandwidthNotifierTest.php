@@ -109,7 +109,7 @@ it('emails at most twice a month, however often the limit changes', function () 
     $this->server->refresh();
 
     expect($this->server->bandwidth_level)->toBe(0);
-    Queue::assertPushed(SyncServerRateLimitJob::class, fn ($job) => $job->queue === 'sync');
+    Queue::assertPushed(SyncServerRateLimitJob::class, fn ($job): bool => $job->queue === 'sync');
 
     ($this->use)(160);
     Notification::assertSentToTimes($this->owner, ServerBandwidth::class, 3);

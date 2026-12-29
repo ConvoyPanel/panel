@@ -115,7 +115,7 @@ class NodeController
     public function updates()
     {
         return [
-            'data' => collect(NodeUpdateKind::cases())->mapWithKeys(fn (NodeUpdateKind $kind) => [
+            'data' => collect(NodeUpdateKind::cases())->mapWithKeys(fn (NodeUpdateKind $kind): array => [
                 $kind->value => Node::query()
                     ->where(fn ($query) => FiltersNodeUpdates::whereOutdated($query, $kind))
                     ->count(),

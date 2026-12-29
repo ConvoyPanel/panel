@@ -29,10 +29,10 @@ class AuditSubjectData extends Data
         static $classes = null;
 
         $classes ??= collect(glob(app_path('Models/*.php')) ?: [])
-            ->map(fn (string $path) => basename($path, '.php'))
+            ->map(fn (string $path): string => basename($path, '.php'))
             // Records the panel no longer has, whose entries are still there.
             ->push('Location', 'Template', 'TemplateGroup')
-            ->mapWithKeys(fn (string $name) => [Str::lower($name) => "App\\Models\\{$name}"])
+            ->mapWithKeys(fn (string $name): array => [Str::lower($name) => "App\\Models\\{$name}"])
             ->all();
 
         return $classes[$type] ?? null;

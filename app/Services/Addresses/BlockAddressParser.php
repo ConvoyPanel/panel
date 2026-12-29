@@ -64,7 +64,7 @@ class BlockAddressParser
             return null;
         }
 
-        $units = array_map(fn (string $end) => $this->unit($block, $end, $allowShort), $ends);
+        $units = array_map(fn (string $end): ?string => $this->unit($block, $end, $allowShort), $ends);
 
         if ($units === [] || in_array(null, $units, true)) {
             return null;
@@ -93,7 +93,7 @@ class BlockAddressParser
         }
 
         return array_map(
-            fn (int $index) => (string) IpAddress::fromNumber(
+            fn (int $index): string => (string) IpAddress::fromNumber(
                 gmp_add($start, gmp_mul($stride, $index)),
                 $block->version === AddressVersion::IPv6,
             ),

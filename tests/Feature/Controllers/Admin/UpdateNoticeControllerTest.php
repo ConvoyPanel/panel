@@ -46,7 +46,7 @@ function noticesFor(User $user): Collection
 /** @return list<string> such as `proxmox 9.2.10` */
 function noticeNames(User $user): array
 {
-    return noticesFor($user)->map(fn (array $notice) => "{$notice['kind']} {$notice['version']}")->all();
+    return noticesFor($user)->map(fn (array $notice): string => "{$notice['kind']} {$notice['version']}")->all();
 }
 
 /** @param  list<int>  $nodes */

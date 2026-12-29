@@ -56,7 +56,7 @@ class NodeCertificateTrust
      */
     public function middleware(Node $node): Closure
     {
-        return fn (callable $handler) => function (RequestInterface $request, array $options) use ($handler, $node): PromiseInterface {
+        return fn (callable $handler): Closure => function (RequestInterface $request, array $options) use ($handler, $node): PromiseInterface {
             // Verification is off for this node, or there is only one way to check it.
             if (($options['verify'] ?? true) === false || blank($node->tls_ca)) {
                 return $handler($request, $options);

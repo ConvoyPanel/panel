@@ -44,7 +44,7 @@ class DatabaseCheck
 
         // By date: an older release's own migrations, like some of 5.x's, are gone from this one.
         return DB::table('migrations')->pluck('migration')
-            ->filter(fn (string $name) => $name > $newest)
+            ->filter(fn (string $name): bool => $name > $newest)
             ->values();
     }
 
@@ -65,7 +65,7 @@ class DatabaseCheck
         // key changed would be readable, and the panel has been running with this key since.
         $secrets = $this->secrets();
 
-        return $secrets->isEmpty() || $secrets->contains(fn (string $secret) => $this->decrypts($secret));
+        return $secrets->isEmpty() || $secrets->contains(fn (string $secret): bool => $this->decrypts($secret));
     }
 
     /** Notes the current APP_KEY in a database that has none. */

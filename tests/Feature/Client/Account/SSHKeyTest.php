@@ -105,7 +105,7 @@ it('refuses to add a key without a confirmed identity', function () {
 
 it('adds a 4096-bit RSA key and refuses a second line', function () {
     $user = User::factory()->create();
-    $field = fn (string $bytes) => pack('N', strlen($bytes)).$bytes;
+    $field = fn (string $bytes): string => pack('N', strlen($bytes)).$bytes;
     $rsa = 'ssh-rsa '.base64_encode($field('ssh-rsa').$field("\1\0\1").$field("\0".str_repeat("\xc5", 512))).' user@example';
     $add = fn (string $key) => $this->actingAs($user)
         ->withSession(confirmedSession())

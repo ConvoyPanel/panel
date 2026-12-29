@@ -33,7 +33,7 @@ class SessionRecordController
         // evicted. This keeps the list from ever showing a session that no longer exists, and
         // self-heals the metadata table on read.
         [$live, $stale] = $records->partition(
-            fn (SessionRecord $record) => $record->session_id === $currentId
+            fn (SessionRecord $record): bool => $record->session_id === $currentId
                 || $handler->read($record->session_id) !== ''
         );
 
@@ -42,7 +42,7 @@ class SessionRecordController
         }
 
         return SessionRecordData::collect(
-            $live->map(fn (SessionRecord $record) => SessionRecordData::fromModel($record, $currentId)),
+            $live->map(fn (SessionRecord $record): SessionRecordData => SessionRecordData::fromModel($record, $currentId)),
             DataCollection::class,
         );
     }

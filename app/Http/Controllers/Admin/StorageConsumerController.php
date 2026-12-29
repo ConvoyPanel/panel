@@ -81,7 +81,7 @@ class StorageConsumerController extends Controller
                     deletable: true,
                 );
             })
-            ->sortByDesc(fn (StorageConsumerData $row) => $row->size)
+            ->sortByDesc(fn (StorageConsumerData $row): int => $row->size)
             ->values()
             ->all();
 
@@ -95,7 +95,7 @@ class StorageConsumerController extends Controller
             ->where('storage_id', $storage->id)
             ->with('server')
             ->get()
-            ->map(fn (Backup $backup) => new StorageConsumerData(
+            ->map(fn (Backup $backup): StorageConsumerData => new StorageConsumerData(
                 id: $backup->id,
                 routeKey: $backup->uuid,
                 nodeId: $backup->server->node_id,
@@ -107,7 +107,7 @@ class StorageConsumerController extends Controller
                 // file yet; saying so on the row beats offering a button that fails.
                 deletable: ! $backup->is_locked && $backup->completed_at !== null,
             ))
-            ->sortByDesc(fn (StorageConsumerData $row) => $row->size)
+            ->sortByDesc(fn (StorageConsumerData $row): int => $row->size)
             ->values()
             ->all();
 

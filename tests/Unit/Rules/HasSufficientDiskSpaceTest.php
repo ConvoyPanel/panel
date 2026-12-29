@@ -103,7 +103,7 @@ it('checks a secondary disk against its own (different) storage', function () {
 });
 
 it('fails open when the node is offline', function () {
-    Http::fake(fn () => throw new ConnectionException('node down'));
+    Http::fake(fn (): never => throw new ConnectionException('node down'));
 
     $data = [
         'node_id' => $this->node->id,

@@ -58,7 +58,7 @@ it('erases the console\'s copy and starts a new installation when turned off', f
 
     $after = $settings();
 
-    Queue::assertPushed(EraseTelemetryJob::class, fn (EraseTelemetryJob $job) => $job->installation === $installation);
+    Queue::assertPushed(EraseTelemetryJob::class, fn (EraseTelemetryJob $job): bool => $job->installation === $installation);
 
     expect($after->enabled)->toBeFalse()
         ->and($after->installation_id)->not->toBe($installation)
@@ -112,7 +112,7 @@ it('asks the console to erase the installation', function () {
 
     (new EraseTelemetryJob('6f1c2c8e-9b5a-4c1e-8e0f-2a7d3b9c4e51'))->handle(app(TelemetryClient::class));
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'DELETE'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE'
         && $request->url() === 'https://console.test/api/v1/telemetry/6f1c2c8e-9b5a-4c1e-8e0f-2a7d3b9c4e51'
         && $request->hasHeader('Accept', 'application/json'));
 });

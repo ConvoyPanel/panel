@@ -44,7 +44,7 @@ afterEach(fn () => CarbonImmutable::setTestNow());
 
 function deletionsSent(): int
 {
-    return Http::recorded(fn (Request $request) => $request->method() === 'DELETE')->count();
+    return Http::recorded(fn (Request $request): bool => $request->method() === 'DELETE')->count();
 }
 
 /** A good backup of a schedule from that night. */
@@ -74,7 +74,7 @@ describe('the minute runner', function () {
 
         $this->artisan('backups:run-schedules')->assertSuccessful();
 
-        Queue::assertPushed(RunScheduledBackupJob::class, fn (RunScheduledBackupJob $job) => $job->server->is($this->server)
+        Queue::assertPushed(RunScheduledBackupJob::class, fn (RunScheduledBackupJob $job): bool => $job->server->is($this->server)
             && $job->trigger === BackupTrigger::SCHEDULE
             && $job->sourceId === $schedule->id
             && $job->scheduledFor->toDateTimeString() === '2026-12-07 03:00:00');
@@ -120,7 +120,7 @@ describe('the minute runner', function () {
         $this->artisan('backups:run-schedules')->assertSuccessful();
 
         Queue::assertPushed(RunScheduledBackupJob::class, 2);
-        Queue::assertPushed(RunScheduledBackupJob::class, fn ($job) => $job->server->is($other)
+        Queue::assertPushed(RunScheduledBackupJob::class, fn ($job): bool => $job->server->is($other)
             && $job->trigger === BackupTrigger::POLICY);
     });
 
@@ -182,7 +182,7 @@ describe('the minute runner', function () {
 
         CarbonImmutable::setTestNow('2026-12-07 05:00:05');
         $this->artisan('backups:run-schedules')->assertSuccessful();
-        Queue::assertPushed(RunScheduledBackupJob::class, fn ($job) => $job->server->is($this->server)
+        Queue::assertPushed(RunScheduledBackupJob::class, fn ($job): bool => $job->server->is($this->server)
             && $job->sourceId === $policy->id);
     });
 });

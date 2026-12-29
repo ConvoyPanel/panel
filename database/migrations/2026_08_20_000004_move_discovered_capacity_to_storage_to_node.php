@@ -52,7 +52,7 @@ return new class extends Migration
         // Collapse exact duplicate pairs (grouped in PHP: the table has no id
         // column to key a portable SQL dedupe on).
         $pairs = DB::table('storage_to_node')->get()->groupBy(
-            fn ($link) => "{$link->storage_id}:{$link->node_id}",
+            fn ($link): string => "{$link->storage_id}:{$link->node_id}",
         );
 
         foreach ($pairs as $rows) {

@@ -102,14 +102,14 @@ class ServerMigrationService
         $preconditions = $this->client->setServer($server)->getPreconditions();
 
         $candidates = $clusterTargets
-            ->flatMap(fn (Node $target) => array_filter([
+            ->flatMap(fn (Node $target): array => array_filter([
                 $this->verdict($server, $target, $preconditions, MigrationTransport::Cluster)->candidate,
                 $this->anchorRefusal($server, $target) === null
                     ? $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor)->candidate
                     : null,
             ]))
             ->concat($anchorTargets->map(
-                fn (Node $target) => $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor)->candidate,
+                fn (Node $target): MigrationCandidateData => $this->verdict($server, $target, $preconditions, MigrationTransport::Anchor)->candidate,
             ));
 
         $backups = $this->restorableBackups($server);
@@ -138,13 +138,13 @@ class ServerMigrationService
     private function restorableBackups(Server $server): Collection
     {
         return $server->backups()->successful()->with('storage')->get()->toBase()
-            ->filter(fn (Backup $backup) => $backup->isReadableOn($server->node));
+            ->filter(fn (Backup $backup): bool => $backup->isReadableOn($server->node));
     }
 
     /** @param  Collection<int, Backup>  $backups */
     private function countLeftBehind(Collection $backups, Node $target): int
     {
-        return $backups->reject(fn (Backup $backup) => $backup->isReadableOn($target))->count();
+        return $backups->reject(fn (Backup $backup): bool => $backup->isReadableOn($target))->count();
     }
 
     /**
@@ -361,7 +361,7 @@ class ServerMigrationService
     {
         return new MigrationChangesData(
             storages: collect($destination->storageMap)
-                ->map(fn (string $to, string $from) => new StorageChangeData($from, $destination->storage->display_name ?? $to))
+                ->map(fn (string $to, string $from): StorageChangeData => new StorageChangeData($from, $destination->storage->display_name ?? $to))
                 ->values()
                 ->all(),
             addresses: $allocated === null ? [] : AddressChangeData::pair($held, $allocated),
@@ -382,7 +382,7 @@ class ServerMigrationService
         $primaries = [$server->primary_ipv4_address_id, $server->primary_ipv6_address_id];
 
         return $server->addresses()->with('addressBlock.addressBlockGroup')->orderBy('ip')->get()->toBase()
-            ->sortBy(fn (Address $address) => in_array($address->id, $primaries, true) ? 0 : 1)
+            ->sortBy(fn (Address $address): int => in_array($address->id, $primaries, true) ? 0 : 1)
             ->values();
     }
 
@@ -396,7 +396,7 @@ class ServerMigrationService
     ): MigrationDestination {
         $anchor = $transport === MigrationTransport::Anchor;
 
-        $blocked = fn (string $reason, ?Collection $storages = null) => $this->blocked($server, $target, $preconditions, $transport, $reason, $storages);
+        $blocked = fn (string $reason, ?Collection $storages = null): MigrationDestination => $this->blocked($server, $target, $preconditions, $transport, $reason, $storages);
 
         // PVE first: there is no point telling an operator their addresses
         // would follow to a node that will not take the guest at all. A passed
@@ -536,7 +536,7 @@ class ServerMigrationService
             return __(':node has no storage for VM disks.', ['node' => $target->display_name]);
         }
 
-        if ($options->every(fn (MigrationStorageData $option) => $option->refusal !== null)) {
+        if ($options->every(fn (MigrationStorageData $option): bool => $option->refusal !== null)) {
             return $options->count() === 1
                 ? (string) $options->first()->refusal
                 : __('No storage with :size free.', ['size' => MigrationSpaceService::format((int) $server->disk)]);
@@ -659,6 +659,6 @@ class ServerMigrationService
      */
     private function present(Collection $addresses): array
     {
-        return $addresses->map(fn (Address $address) => MigrationAddressData::fromModel($address))->all();
+        return $addresses->map(fn (Address $address): MigrationAddressData => MigrationAddressData::fromModel($address))->all();
     }
 }

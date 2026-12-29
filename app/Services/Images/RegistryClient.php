@@ -47,7 +47,7 @@ class RegistryClient
         return Cache::remember(
             $key,
             now()->addMinutes((int) config('convoy.registry.cache_minutes', 30)),
-            fn () => $this->decode($this->fetch()),
+            fn (): RegistryCatalogData => $this->decode($this->fetch()),
         );
     }
 
@@ -98,15 +98,15 @@ class RegistryClient
         }
 
         $groups = collect($raw['groups'] ?? [])
-            ->filter(fn ($group) => is_array($group) && filled($group['id'] ?? null))
-            ->map(fn (array $group) => new RegistryGroupData(
+            ->filter(fn ($group): bool => is_array($group) && filled($group['id'] ?? null))
+            ->map(fn (array $group): RegistryGroupData => new RegistryGroupData(
                 slug: (string) $group['id'],
                 name: (string) ($group['display_name'] ?? $group['id']),
                 description: $group['description'] ?? null,
                 templates: RegistryTemplateData::collect(
                     collect($group['templates'] ?? [])
-                        ->filter(fn ($template) => is_array($template) && filled($template['name'] ?? null))
-                        ->map(fn (array $template) => RegistryTemplateData::fromRegistry($group, $template))
+                        ->filter(fn ($template): bool => is_array($template) && filled($template['name'] ?? null))
+                        ->map(fn (array $template): RegistryTemplateData => RegistryTemplateData::fromRegistry($group, $template))
                         ->values()
                         ->all(),
                     DataCollection::class,

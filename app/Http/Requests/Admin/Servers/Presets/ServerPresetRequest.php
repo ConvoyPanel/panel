@@ -42,7 +42,7 @@ class ServerPresetRequest extends BaseApiRequest
                 // Storage, bridge and extra disks are all node-scoped ids, so
                 // saving one without its node would produce a preset that
                 // points at nothing recognizable once applied.
-                Rule::requiredIf(fn () => $this->hasNodeScopedSettings() && blank($this->input('settings.node_tags'))),
+                Rule::requiredIf(fn (): bool => $this->hasNodeScopedSettings() && blank($this->input('settings.node_tags'))),
             ],
             // Placement by tag, for when any node carrying them will do. A
             // preset names a node or tags, not both: the node's storage and
@@ -53,7 +53,7 @@ class ServerPresetRequest extends BaseApiRequest
                 'array',
                 'max:'.NodeTags::MAX_COUNT,
                 'prohibited_unless:settings.node_id,null',
-                Rule::prohibitedIf(fn () => $this->hasNodeScopedSettings()),
+                Rule::prohibitedIf(fn (): bool => $this->hasNodeScopedSettings()),
             ],
             // The server's own tags, which policies can cover.
             ...NodeTags::rules('settings.tags'),
@@ -188,7 +188,7 @@ class ServerPresetRequest extends BaseApiRequest
     {
         return array_filter(
             $values,
-            fn (mixed $value, string $key) => ($value !== null && $value !== [])
+            fn (mixed $value, string $key): bool => ($value !== null && $value !== [])
                 || (array_key_exists($key, $answers) && $answers[$key] === $value),
             ARRAY_FILTER_USE_BOTH,
         );

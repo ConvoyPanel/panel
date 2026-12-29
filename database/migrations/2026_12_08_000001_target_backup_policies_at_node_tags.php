@@ -73,7 +73,7 @@ return new class extends Migration
                     DB::table('nodes')
                         ->whereRaw('tags @> ?::jsonb', [$policy->node_tags])
                         ->pluck('id')
-                        ->map(fn (int $nodeId) => ['backup_policy_id' => $policy->id, 'node_id' => $nodeId])
+                        ->map(fn (int $nodeId): array => ['backup_policy_id' => $policy->id, 'node_id' => $nodeId])
                         ->all(),
                 );
             });

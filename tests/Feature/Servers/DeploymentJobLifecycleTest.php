@@ -240,7 +240,7 @@ it('asks Proxmox for a shutdown that ends in a kill', function () {
 
     app(ProxmoxPowerClient::class)->setServer($server)->shutDownOrKill(StopVmJob::SHUTDOWN_TIMEOUT);
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
         && str_ends_with($request->url(), "/qemu/{$server->vmid}/status/shutdown")
         && $request->data() === ['timeout' => 120, 'forceStop' => true]);
 });
@@ -266,15 +266,15 @@ it('fails the step with Proxmox\'s reason when the stop task fails', function (S
 
     $queueJob = Mockery::mock(Job::class)->shouldIgnoreMissing();
     $queueJob->shouldReceive('fail')->once()->with(Mockery::on(
-        fn (Throwable $e) => $e->getMessage() === 'Proxmox could not stop this guest: VM is locked (backup)',
+        fn (Throwable $e): bool => $e->getMessage() === 'Proxmox could not stop this guest: VM is locked (backup)',
     ));
     $queueJob->shouldNotReceive('release');
 
     (new StopVmJob($step, graceful: true))->setJob($queueJob)
         ->handle($power, $client, stopTask('VM is locked (backup)'), ownGuest(), quorum(), app(ServerPowerLockService::class), app(MigrationLeftoverService::class));
 })->with([
-    'it runs' => [fn () => new ServerStateData(PowerState::RUNNING, 0.0, 0, 0, 0)],
-    'a backup holds it paused' => [fn () => new ServerStateData(PowerState::STOPPED, 0.0, 0, 0, 0, isHeldPaused: true)],
+    'it runs' => [fn (): ServerStateData => new ServerStateData(PowerState::RUNNING, 0.0, 0, 0, 0)],
+    'a backup holds it paused' => [fn (): ServerStateData => new ServerStateData(PowerState::STOPPED, 0.0, 0, 0, 0, isHeldPaused: true)],
 ]);
 
 it('treats an already-gone guest as already stopped', function () {
@@ -370,7 +370,7 @@ it('fails the step with Proxmox\'s reason when the delete task fails', function 
 
     $queueJob = Mockery::mock(Job::class)->shouldIgnoreMissing();
     $queueJob->shouldReceive('fail')->once()->with(Mockery::on(
-        fn (Throwable $e) => $e->getMessage() === "Proxmox couldn't delete the VM: can't remove VM 100 - protection mode enabled",
+        fn (Throwable $e): bool => $e->getMessage() === "Proxmox couldn't delete the VM: can't remove VM 100 - protection mode enabled",
     ));
     $queueJob->shouldNotReceive('release');
 
@@ -419,11 +419,11 @@ it('moves the server to a new VMID and creates it there when another guest took 
 
     $service = Mockery::mock(ServerBuildService::class);
     $service->shouldReceive('build')->once()
-        ->withArgs(fn ($built) => $built->vmid === 150)
+        ->withArgs(fn ($built): bool => $built->vmid === 150)
         ->andThrow(vmidTakenError(150));
     $service->shouldReceive('guestAtVmid')->andReturn(VmidOwner::ANOTHER_GUEST);
     $service->shouldReceive('build')->once()
-        ->withArgs(fn ($built) => $built->vmid === 151)
+        ->withArgs(fn ($built): bool => $built->vmid === 151)
         ->andReturn('UPID:import:new');
     $service->shouldReceive('getImportProgress')->andReturn([0, 0]);
     $service->shouldReceive('isVmCreated')->andReturn(false);
@@ -535,7 +535,7 @@ it('fails the import with Proxmox\'s reason when the create task fails', functio
 
     $queueJob = Mockery::mock(Job::class)->shouldIgnoreMissing();
     $queueJob->shouldReceive('fail')->once()->with(Mockery::on(
-        fn (Throwable $e) => $e->getMessage() === "Proxmox couldn't create the VM: storage is full",
+        fn (Throwable $e): bool => $e->getMessage() === "Proxmox couldn't create the VM: storage is full",
     ));
     $queueJob->shouldNotReceive('release');
 
@@ -562,7 +562,7 @@ describe('a finished image download whose file is missing', function () {
     it('fails with the reason when the download failed', function () {
         fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'download failed: 404 Not Found']))]);
         $this->queueJob->shouldReceive('fail')->once()->with(Mockery::on(
-            fn (Throwable $e) => $e->getMessage() === "The node couldn't download the image: download failed: 404 Not Found",
+            fn (Throwable $e): bool => $e->getMessage() === "The node couldn't download the image: download failed: 404 Not Found",
         ));
         $this->queueJob->shouldNotReceive('release');
 
@@ -584,7 +584,7 @@ describe('a finished image download whose file is missing', function () {
             '*/tasks/*/log*' => Http::response(['data' => [['n' => 1, 't' => 'Length: 2954 (2.9K) [text/html]']]]),
         ]);
         $this->queueJob->shouldReceive('fail')->once()->with(Mockery::on(
-            fn (Throwable $e) => $e->getMessage() === "The node couldn't download the image: Got a web page of 2,954 bytes instead of the file.",
+            fn (Throwable $e): bool => $e->getMessage() === "The node couldn't download the image: Got a web page of 2,954 bytes instead of the file.",
         ));
 
         ($this->run)();

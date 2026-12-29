@@ -117,7 +117,7 @@ class ProxmoxServerClient extends ProxmoxClient
         // Boot keys, so a fresh one would leave Windows unbootable.
         if (isset($volids[ImageDiskRole::EFIVARS->value])) {
             $varstore = $version->diskSet()
-                ->first(fn (ImageDiskData $disk) => $disk->role === ImageDiskRole::EFIVARS);
+                ->first(fn (ImageDiskData $disk): bool => $disk->role === ImageDiskRole::EFIVARS);
 
             // `efitype` is the only one with a sane fallback; the rest --
             // `pre-enrolled-keys`, `ms-cert` -- are the Secure Boot state the
@@ -163,7 +163,7 @@ class ProxmoxServerClient extends ProxmoxClient
     {
         return collect($options)
             ->reject(fn ($value) => blank($value))
-            ->map(fn ($value, string $key) => ",{$key}={$value}")
+            ->map(fn ($value, string $key): string => ",{$key}={$value}")
             ->implode('');
     }
 

@@ -72,7 +72,7 @@ class MissedStartService
         }
 
         $guests = $guests
-            ->filter(fn (ServerResourceData $guest) => $guest->nodeName === $node->name)
+            ->filter(fn (ServerResourceData $guest): bool => $guest->nodeName === $node->name)
             ->keyBy('vmid');
         $bootedAt = now()->toImmutable()->subSeconds($resource->uptimeInSeconds);
         $hasRestarted = $node->booted_at !== null
@@ -108,7 +108,7 @@ class MissedStartService
             ->with(['node', 'server.user:id,name', 'server.imageDefinition.group'])
             ->get()
             // Down again: the node has a notice of its own, and nothing on it can be started.
-            ->filter(fn (MissedStart $missed) => $missed->node->currentStatus() === NodeStatus::ONLINE
+            ->filter(fn (MissedStart $missed): bool => $missed->node->currentStatus() === NodeStatus::ONLINE
                 && $missed->server->node_id === $missed->node_id
                 // Started since the last poll.
                 && ! $this->guestStates->stateFor($missed->server)?->isOn());
@@ -116,7 +116,7 @@ class MissedStartService
         return NodeMissedStartsData::collect(
             $missed
                 ->groupBy('node_id')
-                ->map(fn (Collection $group) => new NodeMissedStartsData(
+                ->map(fn (Collection $group): NodeMissedStartsData => new NodeMissedStartsData(
                     nodeId: $group->first()->node_id,
                     nodeName: $group->first()->node->display_name,
                     restartedAt: $group->max('restarted_at')->toImmutable(),
@@ -156,7 +156,7 @@ class MissedStartService
 
         return array_keys(array_filter(
             $servers,
-            fn (?int $offSince) => $offSince === null || ($stoppedAt !== null && $offSince >= $stoppedAt),
+            fn (?int $offSince): bool => $offSince === null || ($stoppedAt !== null && $offSince >= $stoppedAt),
         ));
     }
 
@@ -166,7 +166,7 @@ class MissedStartService
         $now = now();
 
         MissedStart::query()->upsert(
-            array_map(fn (int $id) => [
+            array_map(fn (int $id): array => [
                 'server_id' => $id,
                 'node_id' => $node->id,
                 'restarted_at' => $bootedAt,
@@ -222,7 +222,7 @@ class MissedStartService
             ->with('server')
             ->get();
 
-        [$over, $off] = $missed->partition(fn (MissedStart $missed) => $this->isOn($guests->get($missed->server->vmid)) === true
+        [$over, $off] = $missed->partition(fn (MissedStart $missed): bool => $this->isOn($guests->get($missed->server->vmid)) === true
             // Moved to this node since.
             || $missed->node_id !== $node->id
             // Off for a reason of its own, or without a VM to start.
@@ -233,7 +233,7 @@ class MissedStartService
             MissedStart::query()->whereKey($over->modelKeys())->delete();
         }
 
-        $open = $off->filter(fn (MissedStart $missed) => $missed->settled_at === null
+        $open = $off->filter(fn (MissedStart $missed): bool => $missed->settled_at === null
             && $this->isOn($guests->get($missed->server->vmid)) === false
             && ! ($guests->get($missed->server->vmid)->haState !== null && $missed->restarted_at->greaterThan(now()->subMinutes(self::HA_SETTLE_MINUTES))));
 
@@ -356,11 +356,11 @@ class MissedStartService
      */
     private function describe(Collection $group): Collection
     {
-        $names = $group->map(fn (MissedStart $missed) => self::storageIn($missed->error))->filter()->unique();
+        $names = $group->map(fn (MissedStart $missed): ?string => self::storageIn($missed->error))->filter()->unique();
         $displayNames = $names->isEmpty() ? collect() : $group->first()->node->storages()
             ->whereIn('storages.name', $names)
             ->get()
-            ->mapWithKeys(fn (Storage $storage) => [$storage->name => $storage->display_name ?? $storage->name]);
+            ->mapWithKeys(fn (Storage $storage): array => [$storage->name => $storage->display_name ?? $storage->name]);
 
         return $group
             ->map(function (MissedStart $missed) use ($displayNames) {

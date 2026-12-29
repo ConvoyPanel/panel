@@ -65,7 +65,7 @@ class MediaEjectService
     {
         $mounted = array_filter(
             $this->mounted($server),
-            fn (string $volume) => $volumes === null || in_array($volume, $volumes, true),
+            fn (string $volume): bool => $volumes === null || in_array($volume, $volumes, true),
         );
 
         if ($mounted !== []) {

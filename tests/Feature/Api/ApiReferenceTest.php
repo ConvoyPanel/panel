@@ -48,7 +48,7 @@ it('describes the client api separately', function () {
 });
 
 describe('who can read it', function () {
-    beforeEach(fn () => $this->documents = ['/api/docs/application.json', '/api/docs/client.json']);
+    beforeEach(fn (): array => $this->documents = ['/api/docs/application.json', '/api/docs/client.json']);
 
     it('sends a signed-out browser to sign in, and says 401 to a program', function () {
         $this->get('/api/docs')->assertRedirect(url('/auth/login?redirect=%2Fapi%2Fdocs'));

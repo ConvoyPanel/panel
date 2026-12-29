@@ -81,8 +81,8 @@ class ProxmoxClusterFirewallClient extends ProxmoxClient
         $response = $this->getHttpClient()->get('/api2/json/cluster/firewall/groups')->json();
 
         return collect($this->list($response))
-            ->filter(fn ($group) => is_array($group) && filled($group['group'] ?? null))
-            ->mapWithKeys(fn (array $group) => [(string) $group['group'] => (string) ($group['comment'] ?? '')])
+            ->filter(fn ($group): bool => is_array($group) && filled($group['group'] ?? null))
+            ->mapWithKeys(fn (array $group): array => [(string) $group['group'] => (string) ($group['comment'] ?? '')])
             ->all();
     }
 
@@ -121,7 +121,7 @@ class ProxmoxClusterFirewallClient extends ProxmoxClient
             ->json();
 
         $rules = array_values(array_filter($this->list($response), 'is_array'));
-        usort($rules, fn (array $a, array $b) => ($a['pos'] ?? 0) <=> ($b['pos'] ?? 0));
+        usort($rules, fn (array $a, array $b): int => ($a['pos'] ?? 0) <=> ($b['pos'] ?? 0));
 
         return $rules;
     }

@@ -92,7 +92,7 @@ class ProxmoxFirewallClient extends ProxmoxClient
         $rules = array_filter($this->getRawRules(), self::isClientRule(...));
 
         return FirewallRuleData::collect(
-            Arr::map(array_values($rules), fn (array $rule) => FirewallRuleData::fromRaw($rule)),
+            Arr::map(array_values($rules), fn (array $rule): FirewallRuleData => FirewallRuleData::fromRaw($rule)),
             Collection::class,
         );
     }
@@ -124,7 +124,7 @@ class ProxmoxFirewallClient extends ProxmoxClient
             ->json();
 
         $rules = array_values(array_filter($this->getDataList($response), 'is_array'));
-        usort($rules, fn (array $a, array $b) => ($a['pos'] ?? 0) <=> ($b['pos'] ?? 0));
+        usort($rules, fn (array $a, array $b): int => ($a['pos'] ?? 0) <=> ($b['pos'] ?? 0));
 
         return $rules;
     }
@@ -232,7 +232,7 @@ class ProxmoxFirewallClient extends ProxmoxClient
             ->json();
 
         return FirewallRefData::collect(
-            Arr::map($this->getDataList($response), fn (array $ref) => FirewallRefData::fromRaw($ref)),
+            Arr::map($this->getDataList($response), fn (array $ref): FirewallRefData => FirewallRefData::fromRaw($ref)),
             Collection::class,
         );
     }
@@ -278,7 +278,7 @@ class ProxmoxFirewallClient extends ProxmoxClient
             ->json();
 
         $entries = FirewallLogEntryData::collect(
-            Arr::map($this->getDataList($response), fn (array $line) => FirewallLogEntryData::fromRaw($line)),
+            Arr::map($this->getDataList($response), fn (array $line): FirewallLogEntryData => FirewallLogEntryData::fromRaw($line)),
             Collection::class,
         );
 
@@ -301,7 +301,7 @@ class ProxmoxFirewallClient extends ProxmoxClient
             ->json();
 
         return FirewallMacroData::collect(
-            Arr::map($this->getDataList($response), fn (array $macro) => FirewallMacroData::fromRaw($macro)),
+            Arr::map($this->getDataList($response), fn (array $macro): FirewallMacroData => FirewallMacroData::fromRaw($macro)),
             Collection::class,
         );
     }

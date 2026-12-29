@@ -92,7 +92,7 @@ class ImageVersion extends Model
 
     public function systemDisk(): ?ImageDiskData
     {
-        return $this->diskSet()->firstWhere(fn (ImageDiskData $disk) => $disk->isSystem());
+        return $this->diskSet()->firstWhere(fn (ImageDiskData $disk): bool => $disk->isSystem());
     }
 
     /**
@@ -161,7 +161,7 @@ class ImageVersion extends Model
             // The disks JSON is in bytes -- a cast cannot reach inside a JSON
             // column -- and the cast on this attribute scales the sum down to
             // the mebibytes the column stores.
-            $model->size = collect($model->disks ?? [])->sum(fn (array $disk) => (int) ($disk['size'] ?? 0));
+            $model->size = collect($model->disks ?? [])->sum(fn (array $disk): int => (int) ($disk['size'] ?? 0));
         }
     }
 }

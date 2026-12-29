@@ -21,7 +21,7 @@ class PendingChangeData extends Data
     /** @return DataCollection<array-key, static> */
     public static function forServer(Server $server): DataCollection
     {
-        $changes = array_map(fn (array $entry) => new self(
+        $changes = array_map(fn (array $entry): self => new self(
             change: PendingChange::from($entry['change']),
             changedAt: CarbonImmutable::parse($entry['changed_at']),
         ), $server->pending_changes ?? []);

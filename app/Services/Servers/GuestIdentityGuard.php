@@ -8,6 +8,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Services\Proxmox\GuestRequest;
 use App\Services\Proxmox\ProxmoxClient;
+use Closure;
 use GuzzleHttp\Promise\PromiseInterface;
 use LogicException;
 use Psr\Http\Message\RequestInterface;
@@ -34,7 +35,7 @@ class GuestIdentityGuard
     /** Guzzle middleware for the requests a client sends to $node for $server. */
     public function middleware(Node $node, ?Server $server, ?UncheckedGuest $unchecked): callable
     {
-        return fn (callable $handler) => function (RequestInterface $request, array $options) use ($handler, $node, $server, $unchecked): PromiseInterface {
+        return fn (callable $handler): Closure => function (RequestInterface $request, array $options) use ($handler, $node, $server, $unchecked): PromiseInterface {
             $guest = $unchecked === null ? GuestRequest::from($request) : null;
 
             if ($guest === null) {
@@ -50,7 +51,7 @@ class GuestIdentityGuard
             $response = $handler($request, $options);
 
             return $own !== null && $guest->readsConfig()
-                ? $response->then(fn (ResponseInterface $response) => $this->compare($own, $response))
+                ? $response->then(fn (ResponseInterface $response): ResponseInterface => $this->compare($own, $response))
                 : $response;
         };
     }

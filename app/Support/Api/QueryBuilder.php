@@ -60,7 +60,7 @@ class QueryBuilder extends SpatieQueryBuilder
         // Before anything reads their values.
         if ($this->request instanceof QueryBuilderRequest) {
             $this->request->setTextFilters($this->allowedFilters
-                ->filter(fn (AllowedFilter $filter) => $this->takesText($filter))
+                ->filter(fn (AllowedFilter $filter): bool => $this->takesText($filter))
                 ->map(fn (AllowedFilter $filter) => $filter->getName())
                 ->values()
                 ->all());
@@ -69,13 +69,13 @@ class QueryBuilder extends SpatieQueryBuilder
         parent::ensureAllFiltersExist();
 
         $empty = $this->allowedFilters->filter(
-            fn (AllowedFilter $filter) => $this->isFilterRequested($filter)
+            fn (AllowedFilter $filter): bool => $this->isFilterRequested($filter)
                 && ! $this->isNullable($filter)
                 && $this->isEmpty($this->request->filters()->get($filter->getName())),
         );
 
         if ($empty->isNotEmpty()) {
-            throw ValidationException::withMessages($empty->mapWithKeys(fn (AllowedFilter $filter) => [
+            throw ValidationException::withMessages($empty->mapWithKeys(fn (AllowedFilter $filter): array => [
                 "filter.{$filter->getName()}" => __('This filter is empty. Leave it out to list everything.'),
             ])->all());
         }
@@ -131,7 +131,7 @@ class QueryBuilder extends SpatieQueryBuilder
 
     private function isEmpty(mixed $value): bool
     {
-        return array_filter(Arr::flatten([$value]), fn (mixed $item) => $item !== null && $item !== '') === [];
+        return array_filter(Arr::flatten([$value]), fn (mixed $item): bool => $item !== null && $item !== '') === [];
     }
 
     /** Whether a value is one text, commas included, and not a list: a part of a name, or a whole external ID. */

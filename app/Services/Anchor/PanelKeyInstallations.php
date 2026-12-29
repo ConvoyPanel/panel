@@ -32,7 +32,7 @@ class PanelKeyInstallations
     public function withStatus(PanelKeyStatus ...$statuses): Collection
     {
         return $this->all()
-            ->filter(fn (Node|Relay $installation) => in_array($installation->anchorPanelKeyStatus(), $statuses, true))
+            ->filter(fn (Node|Relay $installation): bool => in_array($installation->anchorPanelKeyStatus(), $statuses, true))
             ->values();
     }
 

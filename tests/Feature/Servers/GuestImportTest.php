@@ -96,7 +96,7 @@ beforeEach(function () {
     $this->service = app(GuestImportService::class);
     $this->action = app(ImportGuestAction::class);
 
-    $this->input = fn (array $overrides = []) => array_merge([
+    $this->input = fn (array $overrides = []): array => array_merge([
         'user_id' => $this->owner->id,
         'name' => 'web-01',
         'hostname' => 'web-01',
@@ -159,7 +159,7 @@ it('says in one sentence that a node did not answer', function (Closure $answer,
     expect($this->service->importable()->unreachable[0]->reason)->toBe($reason);
 })->with([
     'no connection' => [
-        fn () => fn () => throw new ConnectionException('cURL error 28: Connection timed out after 5001 milliseconds (see https://curl.haxx.se/libcurl/c/libcurl-errors.html) for https://pve1.example.com:2115/api/v1/pve/cluster/resources'),
+        fn (): Closure => fn (): never => throw new ConnectionException('cURL error 28: Connection timed out after 5001 milliseconds (see https://curl.haxx.se/libcurl/c/libcurl-errors.html) for https://pve1.example.com:2115/api/v1/pve/cluster/resources'),
         "Convoy couldn't reach the node.",
     ],
     'Proxmox does not answer Anchor' => [fn () => Http::response(['error' => 'no route'], 502), "Convoy couldn't reach the node."],
@@ -318,7 +318,7 @@ it('takes over the addresses of the server that lost the guest, also while chang
         ->and(array_column($addresses, 'holder')[0]['id'])->toBe($lost->id);
 
     $this->postJson($path, ($this->input)([
-        'addresses' => array_map(fn (array $address) => ['ip' => $address['ip'], 'decision' => 'claim'], $addresses),
+        'addresses' => array_map(fn (array $address): array => ['ip' => $address['ip'], 'decision' => 'claim'], $addresses),
     ]))->assertSuccessful();
 
     $imported = Server::firstWhere('vmid', 101);
@@ -326,7 +326,7 @@ it('takes over the addresses of the server that lost the guest, also while chang
         ->and($imported->primary_ipv4_address_id)->toBe($primary->id)
         ->and($lost->fresh())->primary_ipv4_address_id->toBe($elsewhere->id)
         ->and($lost->addresses()->sole()->id)->toBe($elsewhere->id);
-    Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn ($request): bool => $request->method() !== 'GET');
 
     $this->deleteJson("/api/admin/servers/{$lost->uuid}", ['no_purge' => true])->assertNoContent();
     app(NodeChangePause::class)->end();
@@ -336,9 +336,9 @@ it('takes over the addresses of the server that lost the guest, also while chang
     expect($primary->fresh())->server_id->toBe($imported->id)->state->toBe(AddressState::Assigned)
         ->and($elsewhere->fresh()->state)->toBe(AddressState::Available);
     // Cloud-init keeps the address, and the VM's IP filter lets both through.
-    Http::assertSent(fn ($request) => str_starts_with((string) ($request['ipconfig0'] ?? ''), 'ip=1.1.1.2/24'));
+    Http::assertSent(fn ($request): bool => str_starts_with((string) ($request['ipconfig0'] ?? ''), 'ip=1.1.1.2/24'));
     foreach ([$primary, $second] as $address) {
-        Http::assertSent(fn ($request) => str_contains($request->url(), '/firewall/ipset/') && str_starts_with((string) ($request['cidr'] ?? ''), $address->ip));
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/firewall/ipset/') && str_starts_with((string) ($request['cidr'] ?? ''), $address->ip));
     }
 });
 
@@ -430,7 +430,7 @@ it('imports the guest as reviewed', function () {
         ->and($server->primary_ipv4_address_id)->toBe($address->id);
 
     // The rows are all the action writes. The guest is changed by the job.
-    Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn ($request): bool => $request->method() !== 'GET');
 });
 
 it('claims an ambiguous address in the block the admin picked', function () {
@@ -466,8 +466,8 @@ it('refuses a decision that does not fit the address', function (callable $setup
 
     expect(Server::query()->where('vmid', 101)->exists())->toBeFalse();
 })->with([
-    'no decision' => [fn () => null, []],
-    'an address the guest does not use' => [fn () => null, [['ip' => '1.1.1.2', 'decision' => 'claim'], ['ip' => '1.1.1.3', 'decision' => 'claim']]],
+    'no decision' => [fn (): null => null, []],
+    'an address the guest does not use' => [fn (): null => null, [['ip' => '1.1.1.2', 'decision' => 'claim'], ['ip' => '1.1.1.3', 'decision' => 'claim']]],
     'claiming an address another server holds' => [function ($test) {
         $other = Server::factory()->create(['node_id' => $test->node->id, 'storage_id' => $test->storage->id, 'vmid' => 200]);
         Address::factory()->for($test->block)->create(['ip' => '1.1.1.2', 'server_id' => $other->id, 'state' => AddressState::Assigned]);
@@ -571,7 +571,7 @@ it('lists, previews and imports over the admin API', function () {
 
     $server = Server::query()->where('vmid', 101)->sole();
 
-    Bus::assertDispatched(FinishGuestImportJob::class, fn ($job) => $job->server->is($server) && $job->removeInterfaces === ['net1']);
+    Bus::assertDispatched(FinishGuestImportJob::class, fn ($job): bool => $job->server->is($server) && $job->removeInterfaces === ['net1']);
 
     expect(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_IMPORTED)->sole()->properties)
         ->toMatchArray(['node' => 'pve1', 'vmid' => 101, 'addresses_claimed' => 1, 'addresses_removed' => [], 'interfaces_removed' => ['net1']]);
@@ -597,7 +597,7 @@ it('removes the extra NICs on the guest, then syncs its network', function () {
 
     app()->call([new FinishGuestImportJob($server, ['net1']), 'handle']);
 
-    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
         && str_ends_with($request->url(), '/config')
         && $request['delete'] === 'net1,ipconfig1');
 });
@@ -651,7 +651,7 @@ it('keeps traffic flowing to a guest whose firewall the import turns on', functi
 
     finishImportOf($server, $options, $isNicFiltered);
 
-    $writes = Http::recorded(fn ($request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/firewall/options'))
+    $writes = Http::recorded(fn ($request): bool => $request->method() === 'PUT' && str_ends_with($request->url(), '/firewall/options'))
         ->map(fn (array $pair) => $pair[0]->data())
         ->values();
 

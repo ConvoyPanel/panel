@@ -39,7 +39,7 @@ it('asks the node before it relies on it', function () {
 
 it('goes by the last poll when the node does not answer', function (?bool $recorded, bool $isMissing) {
     $this->node->update(['has_quorum' => $recorded]);
-    Http::fake(['*' => fn () => throw new ConnectionException('timed out')]);
+    Http::fake(['*' => fn (): never => throw new ConnectionException('timed out')]);
 
     expect(app(NodeQuorumService::class)->isMissing($this->node))->toBe($isMissing);
 })->with([

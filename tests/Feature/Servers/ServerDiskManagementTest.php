@@ -43,7 +43,7 @@ it('fills in the primary disk\'s slot from the guest for a server built before i
 
     // Kept, so the next read doesn't ask the node again.
     $this->actingAs(admin())->getJson("/api/admin/servers/{$server->uuid}/disks")->assertOk();
-    expect(Http::recorded(fn ($request) => str_contains($request->url(), '/config')))->toHaveCount(1);
+    expect(Http::recorded(fn ($request): bool => str_contains($request->url(), '/config')))->toHaveCount(1);
 });
 
 it('leaves the primary disk\'s slot empty on a server with no operating system yet', function () {
@@ -76,7 +76,7 @@ it('adds a secondary disk and allocates it on Proxmox', function () {
     $disk = $server->disks()->where('is_primary', false)->firstOrFail();
     expect($disk->interface)->toBe('scsi0');
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/config')
         && $request->method() === 'POST'
         && ($request['scsi0'] ?? null) === 'fast-nvme:50,discard=on,ssd=1');
 });
@@ -102,7 +102,7 @@ it('grows a secondary disk that is already on the VM', function () {
         ->assertJsonPath('data.size', 20 * BYTES_PER_GIB);
 
     // The PVE resize endpoint was hit and the row grew.
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/resize'));
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/resize'));
     expect((int) $disk->refresh()->size)->toBe(20 * BYTES_PER_GIB);
 });
 
@@ -121,7 +121,7 @@ it('updates only the row when a pending (unbuilt) disk is resized', function () 
         ->assertOk();
 
     expect((int) $disk->refresh()->size)->toBe(30 * BYTES_PER_GIB);
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/resize'));
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/resize'));
 });
 
 it('rejects shrinking a disk', function () {
@@ -192,9 +192,9 @@ it('removes a secondary disk, detaching and purging its volume', function () {
         ->assertNoContent();
 
     // Detached the interface, then destroyed the freed unused0 volume.
-    Http::assertSent(fn ($request) => $request->method() === 'POST'
+    Http::assertSent(fn ($request): bool => $request->method() === 'POST'
         && ($request['delete'] ?? null) === 'scsi1');
-    Http::assertSent(fn ($request) => $request->method() === 'POST'
+    Http::assertSent(fn ($request): bool => $request->method() === 'POST'
         && ($request['delete'] ?? null) === 'unused0');
     expect(ServerDisk::find($disk->id))->toBeNull();
 });
@@ -268,7 +268,7 @@ it('only records a disk added before the server has a guest', function () {
         ->assertCreated()
         ->assertJsonPath('data.interface', null);
 
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/config'));
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/config'));
 });
 
 it('forgets a disk the node would not allocate, and says why', function () {
@@ -316,7 +316,7 @@ it('waits for a moving disk before changing any other', function () {
     $this->patchJson("{$disks}/{$other->id}", ['size' => $other->size + BYTES_PER_GIB])->assertJsonPath('code', 'server_disks_busy');
     $this->deleteJson("{$disks}/{$other->id}")->assertConflict()->assertJsonPath('code', 'server_disks_busy');
 
-    Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn ($request): bool => $request->method() !== 'GET');
 });
 
 it('refuses a size that is not a whole number of GiB', function (int|string $size) {

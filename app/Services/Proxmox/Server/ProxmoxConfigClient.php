@@ -121,7 +121,7 @@ class ProxmoxConfigClient extends ProxmoxClient
             if ($payload !== []) {
                 $this->update($payload, $config->digest);
             }
-        }, 200, fn (Throwable $e) => $e instanceof ConfigModifiedException);
+        }, 200, fn (Throwable $e): bool => $e instanceof ConfigModifiedException);
     }
 
     /**

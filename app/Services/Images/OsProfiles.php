@@ -92,7 +92,7 @@ class OsProfiles
     {
         return array_merge(
             self::defaults($ostype),
-            array_filter($overlay, fn ($value) => ! is_null($value)),
+            array_filter($overlay, fn ($value): bool => ! is_null($value)),
         );
     }
 

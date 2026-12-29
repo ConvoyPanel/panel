@@ -164,7 +164,7 @@ class FirewallController
             'destination_port' => $rule->destinationPort,
             'is_enabled' => $rule->isEnabled,
             'comment' => $rule->comment,
-        ], fn ($value) => $value !== null && $value !== '');
+        ], fn ($value): bool => $value !== null && $value !== '');
     }
 
     public function refs(Server $server)

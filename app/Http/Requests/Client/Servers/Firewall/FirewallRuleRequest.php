@@ -53,7 +53,7 @@ abstract class FirewallRuleRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:64',
-                Rule::prohibitedIf(fn () => ! in_array(
+                Rule::prohibitedIf(fn (): bool => ! in_array(
                     is_string($protocol = $this->input('protocol')) ? strtolower($protocol) : null,
                     self::ICMP_PROTOCOLS,
                     true,

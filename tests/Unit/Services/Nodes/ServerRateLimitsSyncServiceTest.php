@@ -13,7 +13,7 @@ function syncRateLimit(Server $server): void
 
 function assertConfigWrite(callable $matcher): void
 {
-    Http::assertSent(fn (Request $r) => $r->method() === 'PUT'
+    Http::assertSent(fn (Request $r): bool => $r->method() === 'PUT'
         && str_contains($r->url(), '/config')
         && $matcher($r));
 }
@@ -28,7 +28,7 @@ it('throttles an over-quota server to the resolved penalty rate', function () {
     syncRateLimit($server);
 
     // 2_000_000 bytes/s -> Proxmox decimal "rate=2", and the write echoes the digest.
-    assertConfigWrite(fn (Request $r) => str_contains($r['net0'] ?? '', 'rate=2')
+    assertConfigWrite(fn (Request $r): bool => str_contains($r['net0'] ?? '', 'rate=2')
         && $r['digest'] === '47fb9b586691ee1d97020370b9e7bfc8382a2db6');
 });
 
@@ -41,7 +41,7 @@ it('disconnects an over-quota server on a disconnect penalty', function () {
 
     syncRateLimit($server);
 
-    assertConfigWrite(fn (Request $r) => str_contains($r['net0'] ?? '', 'link_down=1'));
+    assertConfigWrite(fn (Request $r): bool => str_contains($r['net0'] ?? '', 'link_down=1'));
 });
 
 it('enforces the persistent speed cap when under quota', function () {
@@ -52,7 +52,7 @@ it('enforces the persistent speed cap when under quota', function () {
 
     syncRateLimit($server);
 
-    assertConfigWrite(fn (Request $r) => str_contains($r['net0'] ?? '', 'rate=100'));
+    assertConfigWrite(fn (Request $r): bool => str_contains($r['net0'] ?? '', 'rate=100'));
 });
 
 it('issues no write when under quota with no speed cap (idempotent)', function () {
@@ -63,5 +63,5 @@ it('issues no write when under quota with no speed cap (idempotent)', function (
 
     syncRateLimit($server);
 
-    Http::assertNotSent(fn (Request $r) => $r->method() === 'PUT' && str_contains($r->url(), '/config'));
+    Http::assertNotSent(fn (Request $r): bool => $r->method() === 'PUT' && str_contains($r->url(), '/config'));
 });

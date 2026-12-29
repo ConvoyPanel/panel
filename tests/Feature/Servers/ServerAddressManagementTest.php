@@ -35,7 +35,7 @@ function serverWithPool(array $ips = ['203.0.113.10', '203.0.113.11', '203.0.113
         'gateway' => '203.0.113.1',
     ]);
 
-    $addresses = collect($ips)->mapWithKeys(fn (string $ip) => [
+    $addresses = collect($ips)->mapWithKeys(fn (string $ip): array => [
         $ip => Address::factory()->create(['address_block_id' => $block->id, 'ip' => $ip]),
     ])->all();
 
@@ -86,7 +86,7 @@ it('refuses addresses the server can\'t take', function (Closure $address, strin
     $this->actingAs(admin())
         ->postJson(addressesUrl($server), ['address_ids' => [$address->id]])
         ->assertUnprocessable()
-        ->assertJsonPath('errors', fn (array $errors) => str_contains(json_encode($errors), $message));
+        ->assertJsonPath('errors', fn (array $errors): bool => str_contains(json_encode($errors), $message));
 
     Queue::assertNothingPushed();
 })->with([
@@ -245,7 +245,7 @@ it('refuses a reserved address when a server is created', function () {
             'should_start_on_completion' => false,
         ])
         ->assertUnprocessable()
-        ->assertJsonPath('errors', fn (array $errors) => str_contains(json_encode($errors), '203.0.113.10 is reserved.'));
+        ->assertJsonPath('errors', fn (array $errors): bool => str_contains(json_encode($errors), '203.0.113.10 is reserved.'));
 });
 
 it('creates a server with the addresses picked for it', function () {

@@ -244,8 +244,8 @@ class LaravelDataToSchema extends TypeToSchemaExtension
     private function description(ReflectionProperty $property): ?string
     {
         $doc = preg_replace(['#^\s*/\*\*#', '#\*/\s*$#'], '', (string) $property->getDocComment());
-        $lines = array_map(fn (string $line) => trim(ltrim(trim($line), '*')), explode("\n", (string) $doc));
-        $prose = array_filter($lines, fn (string $line) => $line !== '' && ! str_starts_with($line, '@'));
+        $lines = array_map(fn (string $line): string => trim(ltrim(trim($line), '*')), explode("\n", (string) $doc));
+        $prose = array_filter($lines, fn (string $line): bool => $line !== '' && ! str_starts_with($line, '@'));
 
         return $prose === [] ? null : implode(' ', $prose);
     }

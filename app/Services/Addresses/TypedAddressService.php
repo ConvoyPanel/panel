@@ -52,7 +52,7 @@ class TypedAddressService
         $blocks = ($interface !== null
             ? AddressBlock::query()->whereIn('address_block_group_id', $interface->poolsServing($vlanTag)->pluck('address_block_groups.id'))->get()
             : $this->reachability->blocksReachableFrom($node))
-            ->filter(fn (AddressBlock $block) => $block->version === $version && $block->containsAddress($ip))
+            ->filter(fn (AddressBlock $block): bool => $block->version === $version && $block->containsAddress($ip))
             ->values();
 
         if ($blocks->count() <= 1) {

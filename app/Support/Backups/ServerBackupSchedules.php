@@ -54,7 +54,7 @@ final class ServerBackupSchedules
             ->orderBy('name')
             ->orderBy('id')
             ->get()
-            ->map(fn (BackupPolicy $policy) => $policy->effectiveFor($overrides->get($policy->id)));
+            ->map(fn (BackupPolicy $policy): EffectiveBackupPolicy => $policy->effectiveFor($overrides->get($policy->id)));
     }
 
     public function policy(BackupPolicy $policy): ?EffectiveBackupPolicy
@@ -110,12 +110,12 @@ final class ServerBackupSchedules
     public function committed(BackupSchedule|BackupPolicy|null $excluding = null): int
     {
         $schedules = $this->schedules()->filter(fn (BackupSchedule $schedule) => $schedule->is_enabled);
-        $policies = $this->policies()->filter(fn (EffectiveBackupPolicy $effective) => $effective->runs());
+        $policies = $this->policies()->filter(fn (EffectiveBackupPolicy $effective): bool => $effective->runs());
 
-        $isExcluded = fn ($model) => $excluding !== null && $model->is($excluding);
+        $isExcluded = fn ($model): bool => $excluding !== null && $model->is($excluding);
 
         $kept = $schedules->reject($isExcluded)->sum('keep')
-            + $policies->reject(fn (EffectiveBackupPolicy $effective) => $isExcluded($effective->policy))->sum('keep');
+            + $policies->reject(fn (EffectiveBackupPolicy $effective): bool => $isExcluded($effective->policy))->sum('keep');
 
         $ownedSchedules = $schedules->pluck('id');
         $ownedPolicies = $policies->map(fn (EffectiveBackupPolicy $effective) => $effective->policy->id);

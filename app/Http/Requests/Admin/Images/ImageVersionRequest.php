@@ -43,7 +43,7 @@ class ImageVersionRequest extends BaseApiRequest
             function ($validator) {
                 $roles = collect($this->input('disks', []))->pluck('role');
 
-                if ($roles->filter(fn ($role) => $role === ImageDiskRole::SYSTEM->value)->count() !== 1) {
+                if ($roles->filter(fn ($role): bool => $role === ImageDiskRole::SYSTEM->value)->count() !== 1) {
                     $validator->errors()->add('disks', __('A version needs exactly one system disk.'));
                 }
             },

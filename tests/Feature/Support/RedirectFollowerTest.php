@@ -58,7 +58,7 @@ it('gives up on a link that never ends', function () {
 })->throws(BadRedirectException::class);
 
 it('leaves a link it cannot reach to the node', function () {
-    Http::fake(fn () => throw new ConnectionException('timed out'));
+    Http::fake(fn (): never => throw new ConnectionException('timed out'));
 
     expect(app(RedirectFollower::class)->follow('https://example.com/os.iso'))->toBe('https://example.com/os.iso');
 });

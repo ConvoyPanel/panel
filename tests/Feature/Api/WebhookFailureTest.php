@@ -58,7 +58,7 @@ function workQueue(): void
     while (($job = collect(Queue::pushedJobs())
         ->flatten(1)
         ->pluck('job')
-        ->first(fn (object $job) => ! $job instanceof DeliverWebhookJob && ! in_array($job, $done, true))) !== null) {
+        ->first(fn (object $job): bool => ! $job instanceof DeliverWebhookJob && ! in_array($job, $done, true))) !== null) {
         $done[] = $job;
         $payload = (fn () => $this->createPayload($job, 'default'))->call($queue);
 
@@ -135,7 +135,7 @@ it('says which step of a deletion failed, and why', function (Closure $fakes, st
         ->server->lifecycle->toBe('deletion_failed');
 })->with([
     'Proxmox refused to stop it' => [
-        fn () => [
+        fn (): array => [
             '*/status/current' => Http::response(['data' => serverStateFixture()]),
             '*/tasks/*/status' => endedTask('VM is locked (backup)'),
         ],

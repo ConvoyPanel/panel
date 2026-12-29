@@ -75,7 +75,7 @@ class ISOService
         $disk = Filesystem::disk($this->resolver->diskName());
 
         $stale = collect($disk->files())
-            ->filter(fn (string $path) => ISO::isUploadPath($path) && $disk->lastModified($path) < $before->getTimestamp());
+            ->filter(fn (string $path): bool => ISO::isUploadPath($path) && $disk->lastModified($path) < $before->getTimestamp());
 
         $unused = $stale->diff(ISO::query()->whereIn('path', $stale)->pluck('path'));
 

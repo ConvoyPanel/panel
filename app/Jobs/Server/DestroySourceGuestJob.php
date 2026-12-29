@@ -189,7 +189,7 @@ class DestroySourceGuestJob implements ShouldQueue
             //
             // A delete that threw is sent again on the next attempt: kickOnce
             // only remembers one that was accepted.
-            $this->step->kickOnce(fn () => $service->delete($server));
+            $this->step->kickOnce(fn (): string => $service->delete($server));
 
             if ($service->isVmDeleted($server)) {
                 return true;

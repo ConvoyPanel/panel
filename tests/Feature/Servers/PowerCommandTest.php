@@ -25,7 +25,7 @@ it('sends a power command with the parameters Proxmox takes for it', function (C
 
     $send(app(ProxmoxPowerClient::class)->setServer($server));
 
-    $request = Http::recorded(fn (Request $request) => $request->method() === 'POST')->sole()[0];
+    $request = Http::recorded(fn (Request $request): bool => $request->method() === 'POST')->sole()[0];
 
     expect($request->url())->toEndWith("/qemu/{$server->vmid}/status/{$path}")
         ->and($request->data())->toBe($body)
@@ -33,14 +33,14 @@ it('sends a power command with the parameters Proxmox takes for it', function (C
         ->and($request->body())->toStartWith('{')
         ->and(array_diff(array_keys($body), powerParameters($path)))->toBe([]);
 })->with([
-    'start' => [fn (ProxmoxPowerClient $client) => $client->send(PowerCommand::START), 'start', ['timeout' => 30]],
-    'restart' => [fn (ProxmoxPowerClient $client) => $client->send(PowerCommand::RESTART), 'reboot', ['timeout' => 300]],
-    'shutdown' => [fn (ProxmoxPowerClient $client) => $client->send(PowerCommand::SHUTDOWN), 'shutdown', ['timeout' => 300]],
-    'kill' => [fn (ProxmoxPowerClient $client) => $client->send(PowerCommand::KILL), 'stop', ['timeout' => 30]],
-    'reset' => [fn (ProxmoxPowerClient $client) => $client->send(PowerCommand::RESET), 'reset', ['skiplock' => false]],
-    'suspend' => [fn (ProxmoxPowerClient $client) => $client->send(PowerCommand::SUSPEND), 'suspend', ['skiplock' => false]],
-    'resume' => [fn (ProxmoxPowerClient $client) => $client->send(PowerCommand::RESUME), 'resume', ['skiplock' => false]],
-    'a shutdown that ends in a stop' => [fn (ProxmoxPowerClient $client) => $client->shutDownOrKill(120), 'shutdown', ['timeout' => 120, 'forceStop' => true]],
+    'start' => [fn (ProxmoxPowerClient $client): ?string => $client->send(PowerCommand::START), 'start', ['timeout' => 30]],
+    'restart' => [fn (ProxmoxPowerClient $client): ?string => $client->send(PowerCommand::RESTART), 'reboot', ['timeout' => 300]],
+    'shutdown' => [fn (ProxmoxPowerClient $client): ?string => $client->send(PowerCommand::SHUTDOWN), 'shutdown', ['timeout' => 300]],
+    'kill' => [fn (ProxmoxPowerClient $client): ?string => $client->send(PowerCommand::KILL), 'stop', ['timeout' => 30]],
+    'reset' => [fn (ProxmoxPowerClient $client): ?string => $client->send(PowerCommand::RESET), 'reset', ['skiplock' => false]],
+    'suspend' => [fn (ProxmoxPowerClient $client): ?string => $client->send(PowerCommand::SUSPEND), 'suspend', ['skiplock' => false]],
+    'resume' => [fn (ProxmoxPowerClient $client): ?string => $client->send(PowerCommand::RESUME), 'resume', ['skiplock' => false]],
+    'a shutdown that ends in a stop' => [fn (ProxmoxPowerClient $client): ?string => $client->shutDownOrKill(120), 'shutdown', ['timeout' => 120, 'forceStop' => true]],
 ]);
 
 /**
@@ -88,9 +88,9 @@ it('takes only the commands that are safe at a server\'s stage', function (Serve
         $takes = in_array($sender, ['customer', 'account token'], true) ? $forCustomers ?? $allowed : $allowed;
 
         foreach (PowerCommand::cases() as $command) {
-            $before = Http::recorded(fn (Request $request) => $request->method() !== 'GET')->count();
+            $before = Http::recorded(fn (Request $request): bool => $request->method() !== 'GET')->count();
             $response = $send($command);
-            $sent = Http::recorded(fn (Request $request) => $request->method() !== 'GET')->count() - $before;
+            $sent = Http::recorded(fn (Request $request): bool => $request->method() !== 'GET')->count() - $before;
             $is = "{$command->value} by {$sender} while {$lifecycle->value}";
 
             if (in_array($command, $takes, true)) {
@@ -179,7 +179,7 @@ it('refuses to pause or resume a server during its backup, which Proxmox would d
         }
     }
 
-    Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn (Request $request): bool => $request->method() !== 'GET');
 })->with([
     'one that Convoy made' => [true, null],
     'one from Proxmox' => [false, 'backup'],
@@ -211,7 +211,7 @@ it('resumes a paused server once its backup is over', function () {
         ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'resume'])
         ->assertNoContent();
 
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/status/resume'));
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/status/resume'));
 });
 
 it('starts a server that is off during its backup', function () {
@@ -249,7 +249,7 @@ it('sends no shutdown to a paused server, which would get it once it is resumed'
             ->and(app(ServerPowerLockService::class)->pending($this->server))->toBeNull();
     }
 
-    Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn (Request $request): bool => $request->method() !== 'GET');
 })->with(['paused', 'io-error', 'suspended'])->with([PowerCommand::SHUTDOWN, PowerCommand::RESTART]);
 
 it('says when a server pauses again right after it was resumed', function () {

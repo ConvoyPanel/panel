@@ -71,7 +71,7 @@ class ProvisionerImageController
             ->get();
 
         return ProvisionerImageData::collect(
-            $images->map(fn (ImageDefinition $image) => ProvisionerImageData::fromImage($image, $provisioner->id)),
+            $images->map(fn (ImageDefinition $image): ProvisionerImageData => ProvisionerImageData::fromImage($image, $provisioner->id)),
             DataCollection::class,
         );
     }

@@ -257,7 +257,7 @@ class NetworkInterface extends Model
             ->get()
             ->groupBy('interface_id')
             ->map(fn (Collection $rows) => $rows->mapWithKeys(
-                fn ($row) => [(int) $row->resolved_tag => (int) $row->total],
+                fn ($row): array => [(int) $row->resolved_tag => (int) $row->total],
             ));
     }
 

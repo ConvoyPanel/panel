@@ -52,12 +52,12 @@ enum StorageContentType
     public static function flagsFor(?string $content): array
     {
         $tokens = collect(explode(',', (string) $content))
-            ->map(fn (string $token) => trim($token))
+            ->map(fn (string $token): string => trim($token))
             ->filter()
             ->all();
 
         return collect(self::cases())
-            ->mapWithKeys(fn (self $case) => [
+            ->mapWithKeys(fn (self $case): array => [
                 $case->toModelAttributeName() => in_array($case->toProxmoxString(), $tokens, true),
             ])
             ->all();

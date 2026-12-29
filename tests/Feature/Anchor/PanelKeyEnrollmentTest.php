@@ -72,7 +72,7 @@ function keyedHeartbeat(Node|Relay $installation, array $body = [], array $heade
         'HTTP_AUTHORIZATION' => "Bearer {$token}",
         'CONTENT_TYPE' => 'application/json',
         'HTTP_ACCEPT' => 'application/json',
-        ...collect($headers)->mapWithKeys(fn ($value, $name) => ['HTTP_'.strtoupper(str_replace('-', '_', $name)) => $value])->all(),
+        ...collect($headers)->mapWithKeys(fn ($value, $name): array => ['HTTP_'.strtoupper(str_replace('-', '_', $name)) => $value])->all(),
     ], $json);
 }
 

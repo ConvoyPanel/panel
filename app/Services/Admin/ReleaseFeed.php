@@ -55,16 +55,16 @@ class ReleaseFeed
         }
 
         return collect((array) $response->json())
-            ->filter(fn (mixed $release) => is_array($release)
+            ->filter(fn (mixed $release): bool => is_array($release)
                 && self::isVersion((string) ($release['tag_name'] ?? ''))
                 && ! ($release['draft'] ?? false))
-            ->map(fn (array $release) => [
+            ->map(fn (array $release): array => [
                 'version' => self::normalize($release['tag_name']),
                 'url' => $release['html_url'] ?? null,
                 'releasedAt' => $release['published_at'] ?? null,
                 'prerelease' => ($release['prerelease'] ?? false) || self::isPrerelease($release['tag_name']),
             ])
-            ->sort(fn (array $a, array $b) => version_compare($b['version'], $a['version']))
+            ->sort(fn (array $a, array $b): int => version_compare($b['version'], $a['version']))
             ->values()
             ->all();
     }
@@ -80,7 +80,7 @@ class ReleaseFeed
     {
         $takesPrereleases = self::isPrerelease($version);
 
-        return Arr::first($releases, fn (array $release) => $takesPrereleases || ! $release['prerelease']);
+        return Arr::first($releases, fn (array $release): bool => $takesPrereleases || ! $release['prerelease']);
     }
 
     /** @throws UpdateCheckFailedException always: the repository lists nothing to compare with */

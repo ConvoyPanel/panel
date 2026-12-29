@@ -36,7 +36,7 @@ readonly class VmSyncService
     public function handle(Server $server, ?callable $onProgress = null, bool $freshGuest = false, array $nameservers = []): void
     {
         if ($onProgress === null) {
-            $onProgress = fn () => null;
+            $onProgress = fn (): null => null;
         }
 
         // A guest that wasn't just made by the panel keeps its UUID, which Windows ties its

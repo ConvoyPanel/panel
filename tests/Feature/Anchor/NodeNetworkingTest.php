@@ -425,7 +425,7 @@ describe('console sessions', function () {
         $relay = Relay::factory()->enrolled()->create(['name' => 'Old relay']);
         $node->update(['relay_id' => $relay->id]);
 
-        expect(fn () => consoleFor($node->refresh()))
+        expect(fn (): ConsoleSessionData => consoleFor($node->refresh()))
             ->toThrow(RefusedException::class, 'Relay Old relay is too old');
     });
 });

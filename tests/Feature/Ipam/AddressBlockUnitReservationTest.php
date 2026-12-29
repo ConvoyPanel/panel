@@ -21,7 +21,7 @@ function generateAndMap(AddressBlock $block): array
     app(GenerateAddressesAction::class)->execute($block);
 
     return $block->addresses()->get()
-        ->mapWithKeys(fn ($address) => [
+        ->mapWithKeys(fn ($address): array => [
             $address->ip => $address->state->value.':'.($address->state_reason?->value ?? '-'),
         ])
         ->all();

@@ -99,7 +99,7 @@ beforeEach(function () {
         ->preview($this->server->fresh(), $this->target->fresh(), storageId: $storage, interfaceId: $network);
     /** What the panel asked Proxmox for when it moved the guest. */
     $this->sent = fn () => collect(Http::recorded())->map(fn (array $pair) => $pair[0])
-        ->first(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/qemu/150/migrate'));
+        ->first(fn (Request $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/qemu/150/migrate'));
 });
 
 it('moves the disks to the one storage the destination has, and records where they are', function () {
@@ -200,12 +200,12 @@ it('keeps the addresses on a bridge of another name and connects the server to i
     expect($deployment->steps()->pluck('name')->all())->toBe(['stop-vm', 'migrate-vm', 'rebind-network', 'start-vm']);
 
     $writes = collect(Http::recorded())->map(fn (array $pair) => $pair[0])
-        ->filter(fn (Request $request) => $request->method() !== 'GET' && str_ends_with($request->url(), '/config'));
+        ->filter(fn (Request $request): bool => $request->method() !== 'GET' && str_ends_with($request->url(), '/config'));
 
     expect($this->server->fresh()->network_interface_id)->toBe($uplink->id)
         ->and($this->held->fresh()->server_id)->toBe($this->server->id)
-        ->and($writes->contains(fn (Request $request) => str_contains($request['net0'] ?? '', 'bridge=vmbr7')))->toBeTrue()
-        ->and($writes->contains(fn (Request $request) => isset($request['ipconfig0'])))->toBeFalse()
+        ->and($writes->contains(fn (Request $request): bool => str_contains($request['net0'] ?? '', 'bridge=vmbr7')))->toBeTrue()
+        ->and($writes->contains(fn (Request $request): bool => isset($request['ipconfig0'])))->toBeFalse()
         // Lists show it running at once, not what it was during the move.
         ->and(app(GuestStateCache::class)->stateFor($this->server->fresh()))->toBe(PowerState::RUNNING);
 });

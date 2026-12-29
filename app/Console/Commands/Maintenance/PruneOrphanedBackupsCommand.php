@@ -45,7 +45,7 @@ class PruneOrphanedBackupsCommand extends Command
             ->where('created_at', '<=', $threshold)
             ->with('server.node')
             ->get()
-            ->reject(fn (Backup $backup) => $this->mayStillRun($backup, $activity));
+            ->reject(fn (Backup $backup): bool => $this->mayStillRun($backup, $activity));
 
         $count = $orphaned->count();
 

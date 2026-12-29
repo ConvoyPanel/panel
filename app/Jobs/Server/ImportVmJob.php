@@ -93,7 +93,7 @@ class ImportVmJob implements ShouldQueue
         $server = $deployment->server;
         $version = $deployment->imageVersion;
 
-        $this->step->kickOnce(fn () => $this->create($service, $vmids, $server, $version));
+        $this->step->kickOnce(fn (): string => $this->create($service, $vmids, $server, $version));
 
         $upid = $this->step->task_upid;
         $task = filled($upid) ? $tasks->finished($server->node, $upid) : null;

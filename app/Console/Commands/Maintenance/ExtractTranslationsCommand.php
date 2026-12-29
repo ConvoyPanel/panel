@@ -67,7 +67,7 @@ class ExtractTranslationsCommand extends Command
     {
         $tokens = array_values(array_filter(
             PhpToken::tokenize($code),
-            fn (PhpToken $token) => ! $token->isIgnorable(),
+            fn (PhpToken $token): bool => ! $token->isIgnorable(),
         ));
         $messages = [];
 

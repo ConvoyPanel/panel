@@ -36,7 +36,7 @@ class InsufficientAddressesException extends ConflictHttpException implements Ha
             : trans_choice('The pool :pools has :free of the :asked :version addresses needed.|The pools :pools have :free of the :asked :version addresses needed.', $pools->count(), $replace);
 
         // From before a block got its addresses when it was added.
-        $missing = $blocks->first(fn (AddressBlock $block) => ! $block->isSparse() && $block->addresses()->count() < $block->totalUnits());
+        $missing = $blocks->first(fn (AddressBlock $block): bool => ! $block->isSparse() && $block->addresses()->count() < $block->totalUnits());
 
         if ($missing !== null) {
             $message .= ' '.__('Not every address of :block is generated. Generate the rest on its page.', ['block' => "{$missing->base_ip}/{$missing->prefix_length_from}"]);

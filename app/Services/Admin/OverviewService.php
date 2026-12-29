@@ -67,7 +67,7 @@ class OverviewService
 
     public function metrics(): OverviewData
     {
-        return Cache::remember(self::CACHE_KEY, self::CACHE_SECONDS, fn () => $this->build());
+        return Cache::remember(self::CACHE_KEY, self::CACHE_SECONDS, fn (): OverviewData => $this->build());
     }
 
     /**
@@ -112,12 +112,12 @@ class OverviewService
             isos: $this->isos(),
             failingWebhooks: Webhook::query()->failing()->count(),
             nodes: NodeSummaryData::collect(
-                $nodes->map(fn (Node $node) => $this->node($node, $allocations))->values(),
+                $nodes->map(fn (Node $node): NodeSummaryData => $this->node($node, $allocations))->values(),
                 DataCollection::class,
             ),
             relays: RelaySummaryData::collect(
                 Relay::query()->whereNotNull('enrolled_at')->orderBy('name')->get()
-                    ->map(fn (Relay $relay) => new RelaySummaryData(
+                    ->map(fn (Relay $relay): RelaySummaryData => new RelaySummaryData(
                         id: $relay->id,
                         name: $relay->name,
                         bundled: $relay->bundled,
@@ -142,11 +142,11 @@ class OverviewService
             ->with(['policy', 'node'])
             ->get()
             ->groupBy('firewall_policy_id')
-            ->map(fn (Collection $syncs) => new UnappliedPolicyData(
+            ->map(fn (Collection $syncs): UnappliedPolicyData => new UnappliedPolicyData(
                 uuid: $syncs->first()->policy->uuid,
                 name: $syncs->first()->policy->name,
                 nodes: UnappliedNodeData::collect(
-                    $syncs->map(fn (FirewallPolicySync $sync) => UnappliedNodeData::fromModel($sync))
+                    $syncs->map(fn (FirewallPolicySync $sync): UnappliedNodeData => UnappliedNodeData::fromModel($sync))
                         ->sortBy('name')
                         ->values(),
                     DataCollection::class,
@@ -243,7 +243,7 @@ class OverviewService
             ->selectRaw('COUNT(*) as total')
             ->groupBy('lifecycle')
             ->get()
-            ->mapWithKeys(fn (object $row) => [(string) $row->lifecycle => (int) $row->total]);
+            ->mapWithKeys(fn (object $row): array => [(string) $row->lifecycle => (int) $row->total]);
     }
 
     /**
@@ -342,13 +342,13 @@ class OverviewService
             ->whereHas('nodes')
             ->with('nodes')
             ->get()
-            ->partition(fn (Storage $storage) => ! $storage->is_pve_shared && $storage->recordedCapacity()['at'] !== null);
+            ->partition(fn (Storage $storage): bool => ! $storage->is_pve_shared && $storage->recordedCapacity()['at'] !== null);
 
         $total = $whole->sum(fn (Storage $storage) => $storage->recordedCapacity()['total'] ?? $storage->size)
             + $local->flatMap(fn (Storage $storage) => $storage->nodes)
-                ->filter(fn (Node $node) => $node->pivot->discovered_at !== null)
+                ->filter(fn (Node $node): bool => $node->pivot->discovered_at !== null)
                 ->groupBy('id')
-                ->sum(fn (Collection $links) => SharedDisks::once($links->map(fn (Node $node) => [
+                ->sum(fn (Collection $links) => SharedDisks::once($links->map(fn (Node $node): array => [
                     'total' => (int) $node->pivot->discovered_total,
                     'used' => (int) $node->pivot->discovered_used,
                 ]))->sum('total'));
@@ -370,7 +370,7 @@ class OverviewService
                 ->with(['nodes' => $isOffline])
                 ->orderBy('name')
                 ->get()
-                ->map(fn (Storage $storage) => new OfflineStorageData(
+                ->map(fn (Storage $storage): OfflineStorageData => new OfflineStorageData(
                     id: $storage->id,
                     name: $storage->display_name ?? $storage->name,
                     nodes: $storage->nodes->map(fn (Node $node) => $node->display_name)->values()->all(),
@@ -389,7 +389,7 @@ class OverviewService
         $storages = Storage::query()->with('nodes')->get()->flatMap(fn (Storage $storage) => $storage->is_pve_shared
             ? [$this->fullStorage($storage)]
             // The same name on another node is another disk.
-            : $storage->nodes->map(fn (Node $node) => $this->fullStorage($storage, $node)));
+            : $storage->nodes->map(fn (Node $node): ?FullStorageData => $this->fullStorage($storage, $node)));
 
         return FullStorageData::collect(
             $storages->filter()->sortByDesc('percent')->values()->all(),
@@ -443,7 +443,7 @@ class OverviewService
                     total: $total,
                 );
             })
-            ->filter(fn (LowAddressPoolData $pool) => $pool->total > 0
+            ->filter(fn (LowAddressPoolData $pool): bool => $pool->total > 0
                 && $pool->left * 100 < $pool->total * self::LOW_POOL_PERCENT)
             ->sortBy('left')
             ->values();

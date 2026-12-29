@@ -56,7 +56,7 @@ class FirewallPolicyData extends Data
             nodeTags: $policy->applies_to_all_nodes ? [] : $policy->node_tags,
             serverTags: $policy->applies_to_all_nodes ? [] : $policy->server_tags,
             rules: FirewallPolicyRuleData::collect(
-                array_map(fn (array $rule) => FirewallPolicyRuleData::fromRule($rule), $policy->rules),
+                array_map(fn (array $rule): FirewallPolicyRuleData => FirewallPolicyRuleData::fromRule($rule), $policy->rules),
                 DataCollection::class,
             ),
             clientsCanDisable: $policy->clients_can_disable,
@@ -64,7 +64,7 @@ class FirewallPolicyData extends Data
             isEnabled: $policy->is_enabled,
             serverCount: $policy->serversInScope()->count(),
             exemptServers: FirewallPolicyServerData::collect(
-                $exempt->map(fn (Server $server) => FirewallPolicyServerData::fromModel($server))->all(),
+                $exempt->map(fn (Server $server): FirewallPolicyServerData => FirewallPolicyServerData::fromModel($server))->all(),
                 DataCollection::class,
             ),
             turnedOffCount: $policy->clients_can_disable
@@ -72,7 +72,7 @@ class FirewallPolicyData extends Data
                 : 0,
             unappliedNodes: UnappliedNodeData::collect(
                 $policy->syncs()->failed()->with('node')->get()
-                    ->map(fn (FirewallPolicySync $sync) => UnappliedNodeData::fromModel($sync))
+                    ->map(fn (FirewallPolicySync $sync): UnappliedNodeData => UnappliedNodeData::fromModel($sync))
                     ->sortBy('name')
                     ->values()
                     ->all(),

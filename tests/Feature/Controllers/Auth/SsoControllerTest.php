@@ -41,19 +41,19 @@ it('says on the sign-in page why a link did not work', function (Closure $link, 
     $this->assertGuest();
 })->with([
     'another page than it was signed for' => [
-        fn (User $user) => str_replace('servers', 'admin', ssoLink($user, redirect: '/servers')),
+        fn (User $user): string => str_replace('servers', 'admin', ssoLink($user, redirect: '/servers')),
         ['link_error' => 'link_invalid'],
     ],
     'a changed signature' => [
-        fn (User $user) => ($link = ssoLink($user)) && $link[-1] === 'a' ? substr($link, 0, -1).'b' : substr($link, 0, -1).'a',
+        fn (User $user): string => ($link = ssoLink($user)) && $link[-1] === 'a' ? substr($link, 0, -1).'b' : substr($link, 0, -1).'a',
         ['link_error' => 'link_invalid'],
     ],
     'expired' => [
-        fn (User $user) => ssoLink($user, expires: '-1 second', redirect: '/servers/1a2b3c4d'),
+        fn (User $user): string => ssoLink($user, expires: '-1 second', redirect: '/servers/1a2b3c4d'),
         ['link_error' => 'link_expired', 'redirect' => '/servers/1a2b3c4d'],
     ],
     'an unknown user' => [
-        fn () => ssoLink(User::factory()->make(['uuid' => Str::uuid()->toString()])),
+        fn (): string => ssoLink(User::factory()->make(['uuid' => Str::uuid()->toString()])),
         ['link_error' => 'link_invalid'],
     ],
     'a suspended user' => [

@@ -61,15 +61,15 @@ class ProxmoxResourceClient extends ProxmoxClient
 
         $nodes = array_filter(
             $resources,
-            fn (array $resource) => Arr::get($resource, 'type') === 'node',
+            fn (array $resource): bool => Arr::get($resource, 'type') === 'node',
         );
         $servers = array_filter(
             $resources,
-            fn (array $resource) => Arr::get($resource, 'type') === 'qemu',
+            fn (array $resource): bool => Arr::get($resource, 'type') === 'qemu',
         );
         $storages = array_filter(
             $resources,
-            fn (array $resource) => Arr::get($resource, 'type') === 'storage',
+            fn (array $resource): bool => Arr::get($resource, 'type') === 'storage',
         );
 
         return new ClusterResourceSnapshot(
@@ -91,7 +91,7 @@ class ProxmoxResourceClient extends ProxmoxClient
     public function getGuestIds(): array
     {
         return array_values(array_unique(array_map(
-            fn (array $guest) => (int) $guest['vmid'],
+            fn (array $guest): int => (int) $guest['vmid'],
             $this->fetchGuests(),
         )));
     }
@@ -108,7 +108,7 @@ class ProxmoxResourceClient extends ProxmoxClient
      */
     public function getGuest(int $vmid): ?array
     {
-        return Arr::first($this->fetchGuests(), fn (array $guest) => (int) $guest['vmid'] === $vmid);
+        return Arr::first($this->fetchGuests(), fn (array $guest): bool => (int) $guest['vmid'] === $vmid);
     }
 
     /**
@@ -131,7 +131,7 @@ class ProxmoxResourceClient extends ProxmoxClient
 
         return array_values(array_filter(
             $resources,
-            fn ($resource) => is_array($resource) && Arr::has($resource, 'vmid'),
+            fn ($resource): bool => is_array($resource) && Arr::has($resource, 'vmid'),
         ));
     }
 

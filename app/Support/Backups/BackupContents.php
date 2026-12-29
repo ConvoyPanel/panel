@@ -133,8 +133,8 @@ final readonly class BackupContents
     public static function unusedOf(array $config): array
     {
         return array_map(
-            fn (mixed $value) => self::volumeOf((string) $value),
-            array_filter($config, fn (string $key) => preg_match('/^unused\d+$/', $key) === 1, ARRAY_FILTER_USE_KEY),
+            fn (mixed $value): string => self::volumeOf((string) $value),
+            array_filter($config, fn (string $key): bool => preg_match('/^unused\d+$/', $key) === 1, ARRAY_FILTER_USE_KEY),
         );
     }
 
@@ -166,7 +166,7 @@ final readonly class BackupContents
             return $config['bootdisk'];
         }
 
-        uasort($disks, fn (array $a, array $b) => $b['size'] <=> $a['size']);
+        uasort($disks, fn (array $a, array $b): int => $b['size'] <=> $a['size']);
 
         return array_key_first($disks);
     }

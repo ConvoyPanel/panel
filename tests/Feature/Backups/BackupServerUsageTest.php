@@ -77,9 +77,9 @@ it('hands on only to a backup of the same guest in the same place', function (ar
 
     expect($second->fresh()->added_size)->toBe(1024 ** 3);
 })->with([
-    'another guest, before the server moved' => [fn () => ['file_name' => 'vm/101/2026-12-24T02:00:00Z']],
-    'another storage' => [fn () => ['storage_id' => Storage::factory()->create(['pve_type' => 'pbs', 'remote_target' => 'pbs.example.com/backups/east'])->id]],
-    'one that failed' => [fn () => ['error_code' => 'other']],
+    'another guest, before the server moved' => [fn (): array => ['file_name' => 'vm/101/2026-12-24T02:00:00Z']],
+    'another storage' => [fn (): array => ['storage_id' => Storage::factory()->create(['pve_type' => 'pbs', 'remote_target' => 'pbs.example.com/backups/east'])->id]],
+    'one that failed' => [fn (): array => ['error_code' => 'other']],
 ]);
 
 it('finds the next one through another node with the same namespace', function () {

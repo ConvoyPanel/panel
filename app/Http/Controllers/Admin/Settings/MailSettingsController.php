@@ -67,7 +67,7 @@ class MailSettingsController
                 'accept_self_signed_certificate' => $settings->accept_self_signed_certificate ?: null,
                 'from_address' => $settings->from_address ?: null,
                 'cleared' => $settings->host === '' ?: null,
-            ], fn ($value) => $value !== null),
+            ], fn ($value): bool => $value !== null),
         );
 
         // Rebuild the runtime mailer so anything sending later in this request uses what was

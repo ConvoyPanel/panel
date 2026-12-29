@@ -46,8 +46,8 @@ class ReleaseOrphanedJobs
         $this->isDone = true;
 
         $event->master->supervisors
-            ->flatMap(fn (SupervisorProcess $supervisor) => array_map(
-                fn (string $queue) => [$supervisor->options->connection, trim($queue)],
+            ->flatMap(fn (SupervisorProcess $supervisor): array => array_map(
+                fn (string $queue): array => [$supervisor->options->connection, trim($queue)],
                 explode(',', $supervisor->options->queue),
             ))
             ->unique()

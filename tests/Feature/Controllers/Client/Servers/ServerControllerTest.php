@@ -60,7 +60,7 @@ it('lets a server owner send a power command', function () {
         ->postJson("/api/client/v1/servers/{$server->uuid}/power", ['command' => 'shutdown'])
         ->assertNoContent();
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/status/shutdown'));
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/status/shutdown'));
 });
 
 it('writes a live state read back into the guest state cache', function () {
@@ -432,7 +432,7 @@ it("says when the server's VM is gone, and refuses what needs it", function () {
 
 it('answers 503 without the node\'s address when the node does not respond', function () {
     [$owner, $node, $server] = createServerModel();
-    Http::fake(fn () => throw new ConnectionException("cURL error 7: Failed to connect to {$node->fqdn}"));
+    Http::fake(fn (): never => throw new ConnectionException("cURL error 7: Failed to connect to {$node->fqdn}"));
 
     $response = $this->actingAs($owner)
         ->getJson("/api/client/v1/servers/{$server->uuid}/state")

@@ -47,7 +47,7 @@ class LiveStorageService
 
         try {
             $storages = collect($this->client->setNode($node)->getStorages()->all())
-                ->keyBy(fn (StorageData $storage) => $storage->name);
+                ->keyBy(fn (StorageData $storage): string => $storage->name);
             Cache::put($key, $storages, 15);
         } catch (RequestException|ConnectionException) {
             $storages = collect();

@@ -166,12 +166,12 @@ abstract class ProxmoxClient
                 'Content-Type' => 'application/json',
             ])
             ->withMiddleware(app(GuestIdentityGuard::class)->middleware($node, $this->server, $this->unchecked))
-            ->withRequestMiddleware(fn (RequestInterface $request) => self::withObjectBody($request))
+            ->withRequestMiddleware(fn (RequestInterface $request): RequestInterface => self::withObjectBody($request))
             ->withRequestMiddleware(fn (RequestInterface $request) => $request->withHeader(
                 'Authorization',
                 'Bearer '.self::tokenFor($node, $request),
             ))
-            ->withResponseMiddleware(fn (ResponseInterface $response) => self::withProxmoxReason($response))
+            ->withResponseMiddleware(fn (ResponseInterface $response): ResponseInterface => self::withProxmoxReason($response))
             ->throw(function (Response $response) {
                 throw new RequestException($response);
             });

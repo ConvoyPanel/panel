@@ -37,7 +37,7 @@ class FirewallPolicyController
             ->get();
 
         return [
-            'data' => $policies->map(fn (FirewallPolicy $policy) => FirewallPolicyData::fromModel($policy)),
+            'data' => $policies->map(fn (FirewallPolicy $policy): FirewallPolicyData => FirewallPolicyData::fromModel($policy)),
             'meta' => ['unenforced' => $this->unenforced($policies)],
         ];
     }

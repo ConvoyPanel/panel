@@ -11,7 +11,7 @@ function downloadProgressFrom(array $lines): array
     $client = Mockery::mock(ProxmoxActivityClient::class);
     $client->shouldReceive('setNode')->andReturnSelf();
     $client->shouldReceive('getLogsByTask')->andReturn(
-        collect($lines)->map(fn (string $text, int $i) => new TaskLogData($i + 1, $text)),
+        collect($lines)->map(fn (string $text, int $i): TaskLogData => new TaskLogData($i + 1, $text)),
     );
     app()->instance(ProxmoxActivityClient::class, $client);
 

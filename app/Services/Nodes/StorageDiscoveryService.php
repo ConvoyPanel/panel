@@ -39,7 +39,7 @@ class StorageDiscoveryService
             return;
         }
 
-        $reported = $storages->keyBy(fn (StorageResourceData $storage) => $storage->name);
+        $reported = $storages->keyBy(fn (StorageResourceData $storage): string => $storage->name);
 
         // Only the storages Convoy knows about. A PVE storage nobody registered
         // is not an error and not ours to create -- deciding which stores Convoy

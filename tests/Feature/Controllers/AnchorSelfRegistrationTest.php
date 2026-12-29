@@ -37,11 +37,11 @@ const CLUSTER_CA = "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ29udm95IHR
 beforeEach(function () {
     Cache::flush();
     // Enrolling never calls the node's Proxmox API, only the agent's /health.
-    proxmoxAnswers(fn () => throw new LogicException('Nothing should call the node here.'));
+    proxmoxAnswers(fn (): never => throw new LogicException('Nothing should call the node here.'));
     fakeAgent();
     // What most hosts look like: a hostname nothing resolves, and the agent at
     // the address the request came from, with Proxmox's certificate.
-    agentAnswers(fn (string $host, bool|string $verify) => match (true) {
+    agentAnswers(fn (string $host, bool|string $verify): string => match (true) {
         $host === 'pve-07.example.com' => 'dns',
         $verify === true => 'tls',
         default => 'ok',
@@ -226,7 +226,7 @@ it('tells anchor enroll which address reached the node, and why the others did n
 });
 
 it('keeps the hostname when it answers with a public certificate', function () {
-    agentAnswers(fn () => 'ok');
+    agentAnswers(fn (): string => 'ok');
 
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
@@ -242,7 +242,7 @@ it('keeps the hostname when it answers with a public certificate', function () {
 });
 
 it('tries the name with a domain before the hostname', function () {
-    agentAnswers(fn (string $host) => $host === 'pve-07.fra.example.com' ? 'ok' : 'dns');
+    agentAnswers(fn (string $host): string => $host === 'pve-07.fra.example.com' ? 'ok' : 'dns');
 
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
@@ -256,7 +256,7 @@ it('tries the name with a domain before the hostname', function () {
 });
 
 it('verifies TLS with the cluster CA when the system trust store rejects the host', function () {
-    agentAnswers(fn (string $host, bool|string $verify) => $verify === true ? 'tls' : 'ok');
+    agentAnswers(fn (string $host, bool|string $verify): string => $verify === true ? 'tls' : 'ok');
 
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
@@ -271,7 +271,7 @@ it('verifies TLS with the cluster CA when the system trust store rejects the hos
 });
 
 it('enrolls a node no address reached, at the address the request came from, as unreachable', function () {
-    agentAnswers(fn (string $host) => $host === '127.0.0.1' ? 'timeout' : 'dns');
+    agentAnswers(fn (string $host): string => $host === '127.0.0.1' ? 'timeout' : 'dns');
 
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
@@ -297,7 +297,7 @@ it('enrolls a node no address reached, at the address the request came from, as 
 });
 
 it('says to check the certificate when no address took it', function () {
-    agentAnswers(fn () => 'tls');
+    agentAnswers(fn (): string => 'tls');
 
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
@@ -312,7 +312,7 @@ it('says to check the certificate when no address took it', function () {
 });
 
 it('gives each try of the address check a few seconds at most', function () {
-    agentAnswers(fn () => 'ok');
+    agentAnswers(fn (): string => 'ok');
 
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
@@ -542,7 +542,7 @@ it('re-keys an existing node', function () {
 
     // Tokens are told apart by shape rather than by which lookup happens to
     // hit, so a mistyped rotation token is never evaluated as a new host.
-    agentAnswers(fn () => 'ok');
+    agentAnswers(fn (): string => 'ok');
     $fqdn = $node->fqdn;
 
     $this->postJson('/api/anchor/enroll', ['token' => $token, 'report' => hostReport()])
@@ -651,7 +651,7 @@ it('reports the address a re-keyed node could not be reached at, and leaves it',
     [, $node] = createServerModel();
     // At its own address: the factory gives an agent an override.
     $node->update([...Node::factory()->withAgent()->raw(), 'agent_public_url' => null]);
-    agentAnswers(fn () => 'refused');
+    agentAnswers(fn (): string => 'refused');
     $fqdn = $node->fqdn;
 
     $token = $this->actingAs(admin())
@@ -677,7 +677,7 @@ it('takes the certificate from before a node joined a cluster until its Anchor r
         'tls_ca' => 'the CA from before',
     ]);
     $before = hash('sha256', 'the CA from before');
-    agentAnswers(fn (string $host, bool|string $verify) => $isOldOne && str_contains((string) $verify, $before) ? 'ok' : 'tls');
+    agentAnswers(fn (string $host, bool|string $verify): string => $isOldOne && str_contains((string) $verify, $before) ? 'ok' : 'tls');
 
     $token = $this->actingAs(admin())
         ->postJson("/api/admin/nodes/{$node->id}/agent/enrollment")

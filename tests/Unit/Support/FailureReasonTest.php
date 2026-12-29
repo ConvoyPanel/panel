@@ -16,8 +16,8 @@ use Illuminate\Http\Client\Response;
 it('says that a node did not answer, and not how', function (Throwable $exception) {
     expect(FailureReason::ofCall($exception))->toBe("Convoy couldn't reach the node.");
 })->with([
-    'no connection' => fn () => new ConnectionException('cURL error 7: Failed to connect to pve.example.com port 2115'),
-    'Proxmox does not answer Anchor' => fn () => new RequestException(new Response(new Psr7Response(595))),
+    'no connection' => fn (): ConnectionException => new ConnectionException('cURL error 7: Failed to connect to pve.example.com port 2115'),
+    'Proxmox does not answer Anchor' => fn (): RequestException => new RequestException(new Response(new Psr7Response(595))),
 ]);
 
 it('keeps what a node answered', function () {

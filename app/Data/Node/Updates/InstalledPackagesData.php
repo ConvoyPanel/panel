@@ -21,7 +21,7 @@ class InstalledPackagesData extends Data
     /** @param  array<int, array<string, mixed>>  $raw  from `/nodes/{node}/apt/versions` */
     public static function fromRaw(array $raw): self
     {
-        $packages = collect($raw)->filter(fn (array $package) => ($package['CurrentState'] ?? null) === 'Installed');
+        $packages = collect($raw)->filter(fn (array $package): bool => ($package['CurrentState'] ?? null) === 'Installed');
         $running = self::kernelRelease((string) ($packages->firstWhere('Package', 'proxmox-ve')['RunningKernel'] ?? ''));
         $newest = self::newestKernel($packages);
 
@@ -42,7 +42,7 @@ class InstalledPackagesData extends Data
     {
         return $packages
             ->pluck('Package')
-            ->map(fn (string $name) => preg_match('/^(?:proxmox|pve)-kernel-(\d.*)$/', $name, $match) === 1
+            ->map(fn (string $name): ?string => preg_match('/^(?:proxmox|pve)-kernel-(\d.*)$/', $name, $match) === 1
                 ? self::kernelRelease($match[1])
                 : null)
             ->filter()

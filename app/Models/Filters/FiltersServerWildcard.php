@@ -44,7 +44,7 @@ class FiltersServerWildcard implements Filter
                 ->orWhereLike('servers.uuid_short', "%{$value}%");
 
             if (AddressSearch::isFor($value)) {
-                $query->orWhereHas('addresses', fn (Builder $addresses) => AddressSearch::apply($addresses, $value));
+                $query->orWhereHas('addresses', fn (Builder $addresses): Builder => AddressSearch::apply($addresses, $value));
             }
 
             if (! $this->isStaff) {
@@ -102,7 +102,7 @@ class FiltersServerWildcard implements Filter
             : collect();
 
         return $unexplained
-            ->mapWithKeys(fn (Server $server) => [$server->id => match (true) {
+            ->mapWithKeys(fn (Server $server): array => [$server->id => match (true) {
                 $contains($server->hostname) => new ServerMatchData(ServerSearchField::HOSTNAME, $server->hostname),
                 $addresses->has($server->id) => new ServerMatchData(ServerSearchField::ADDRESS, $addresses[$server->id][0]->ip),
                 $this->isStaff && (string) $server->vmid === $term => new ServerMatchData(ServerSearchField::VMID, $term),

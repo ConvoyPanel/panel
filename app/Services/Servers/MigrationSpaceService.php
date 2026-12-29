@@ -74,8 +74,8 @@ class MigrationSpaceService
 
         return $filesystems->isEmpty() ? null : (int) $filesystems
             // One that is mounted in several places is listed for each.
-            ->unique(fn (GuestAgentFsInfoData $filesystem) => $filesystem->name)
-            ->sum(fn (GuestAgentFsInfoData $filesystem) => $filesystem->usedBytes);
+            ->unique(fn (GuestAgentFsInfoData $filesystem): string => $filesystem->name)
+            ->sum(fn (GuestAgentFsInfoData $filesystem): int => $filesystem->usedBytes);
     }
 
     private function free(Node $node, string $folder): ?int

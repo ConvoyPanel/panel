@@ -211,7 +211,7 @@ class ScheduledBackupService
         $count = $server->backups()->nonFailed()->count() - ($without?->count() ?? 0);
 
         return ($limit < 0 || $count < $limit)
-            && ! $this->isFull($server, freed: (int) $without?->sum(fn (Backup $backup) => $backup->sizeFreedByDeletion()));
+            && ! $this->isFull($server, freed: (int) $without?->sum(fn (Backup $backup): int => $backup->sizeFreedByDeletion()));
     }
 
     private function isFull(Server $server, int $freed = 0): bool

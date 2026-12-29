@@ -258,7 +258,7 @@ class CommitServerMigrationJob implements ShouldQueue
                 ->where('server_id', $server->id)
                 ->orderBy('ip')
                 ->get()
-                ->sortBy(fn (Address $address) => in_array($address->id, $primaries, true) ? 0 : 1),
+                ->sortBy(fn (Address $address): int => in_array($address->id, $primaries, true) ? 0 : 1),
             // The first becomes the primary one, as keepPrimaryAddressesHeld() has it.
             Address::query()
                 ->whereIn('id', $this->reservedAddressIds)

@@ -108,7 +108,7 @@ it('lists declared and undeclared vlans together', function () {
     $vlans = collect($response->assertOk()->json('data'))
         ->firstWhere('id', $trunk->id)['vlans'];
 
-    expect(collect($vlans)->map(fn ($vlan) => [
+    expect(collect($vlans)->map(fn ($vlan): array => [
         $vlan['tag'], $vlan['servers_count'], $vlan['id'] !== null,
     ])->all())->toBe([
         [100, 1, false],  // in use via inheritance, undeclared
@@ -275,7 +275,7 @@ it('lists the bridges the node reports', function () {
         ],
     ]);
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/network?type=any_bridge'));
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/network?type=any_bridge'));
 });
 
 it('takes the VLAN settings of a bridge the node lists from Proxmox', function () {
@@ -380,9 +380,9 @@ it('brings the saved interfaces up to date when the node’s bridges are read', 
             ->json('data'),
     )->keyBy('name');
 
-    expect(collect($interfaces['vmbr5']['vlans'])->map(fn ($vlan) => [$vlan['tag'], $vlan['servers_count'], $vlan['is_allowed']])->all())
+    expect(collect($interfaces['vmbr5']['vlans'])->map(fn ($vlan): array => [$vlan['tag'], $vlan['servers_count'], $vlan['is_allowed']])->all())
         ->toBe([[205, 1, false]])
-        ->and(collect($interfaces['vmbr6']['vlans'])->map(fn ($vlan) => [$vlan['tag'], $vlan['is_allowed']])->all())
+        ->and(collect($interfaces['vmbr6']['vlans'])->map(fn ($vlan): array => [$vlan['tag'], $vlan['is_allowed']])->all())
         ->toBe([[15, true], [30, false]]);
 });
 

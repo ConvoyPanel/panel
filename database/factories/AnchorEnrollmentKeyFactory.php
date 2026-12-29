@@ -34,22 +34,22 @@ class AnchorEnrollmentKeyFactory extends Factory
 
     public function revoked(): static
     {
-        return $this->state(fn () => ['revoked_at' => now()]);
+        return $this->state(fn (): array => ['revoked_at' => now()]);
     }
 
     public function expired(): static
     {
-        return $this->state(fn () => ['expires_at' => now()->subMinute()]);
+        return $this->state(fn (): array => ['expires_at' => now()->subMinute()]);
     }
 
     public function exhausted(): static
     {
-        return $this->state(fn () => ['max_uses' => 1, 'uses' => 1]);
+        return $this->state(fn (): array => ['max_uses' => 1, 'uses' => 1]);
     }
 
     /** A key with no expiry and no use limit -- the machine-image shape. */
     public function unlimited(): static
     {
-        return $this->state(fn () => ['expires_at' => null, 'max_uses' => null]);
+        return $this->state(fn (): array => ['expires_at' => null, 'max_uses' => null]);
     }
 }

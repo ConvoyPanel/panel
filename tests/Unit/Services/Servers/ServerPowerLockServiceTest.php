@@ -20,7 +20,7 @@ beforeEach(function () {
     Cache::flush();
 
     // A bare model is enough — the lock keys only off $server->id, no DB needed.
-    $this->server = tap(new Server, fn (Server $s) => $s->id = 4242);
+    $this->server = tap(new Server, fn (Server $s): int => $s->id = 4242);
     // These cases exercise acquire/pending/release/resolve's no-task branch and
     // never reach Proxmox, so a bare mock is enough to construct the service.
     // Task-status polling is covered end-to-end in the feature test.

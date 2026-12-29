@@ -125,14 +125,14 @@ class ServerPlacementService
         $servers = Server::query()
             ->where('flag_reason', ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED)
             ->get()
-            ->filter(fn (Server $server) => (int) ($server->flag_properties['node_id'] ?? 0) === $node->id);
+            ->filter(fn (Server $server): bool => (int) ($server->flag_properties['node_id'] ?? 0) === $node->id);
 
         foreach ($servers as $server) {
             $vmid = (int) ($server->flag_properties['vmid'] ?? 0);
 
             // On a cluster the snapshot lists every member's guests, and a
             // VMID is unique across them, so the copy counts wherever it is.
-            $copy = $guests->first(fn (ServerResourceData $guest) => $guest->vmid === $vmid);
+            $copy = $guests->first(fn (ServerResourceData $guest): bool => $guest->vmid === $vmid);
 
             if ($copy === null) {
                 ServerMigrationTransfer::query()
@@ -178,15 +178,15 @@ class ServerPlacementService
 
         $clustered = $cluster !== null && ! $cluster->isStandalone();
         $present = $guests
-            ->filter(fn (ServerResourceData $guest) => $clustered || $guest->nodeName === $node->name)
-            ->keyBy(fn (ServerResourceData $guest) => $guest->vmid);
+            ->filter(fn (ServerResourceData $guest): bool => $clustered || $guest->nodeName === $node->name)
+            ->keyBy(fn (ServerResourceData $guest): int => $guest->vmid);
 
         $servers = Server::query()
             ->where('node_id', $node->id)
             ->whereIn('lifecycle', ServerLifecycle::usable())
             ->get()
             // Those two are about something else that has to be dealt with first.
-            ->reject(fn (Server $server) => in_array($server->flag_reason, [
+            ->reject(fn (Server $server): bool => in_array($server->flag_reason, [
                 ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED,
                 ServerFlagReason::RESTORE_INCOMPLETE,
             ], true));
@@ -253,8 +253,8 @@ class ServerPlacementService
     private function reconcileScope(Cluster $cluster, Collection $guests): void
     {
         $reported = $guests
-            ->filter(fn (ServerResourceData $guest) => ! $guest->isTemplate && $guest->nodeName !== null)
-            ->keyBy(fn (ServerResourceData $guest) => $guest->vmid);
+            ->filter(fn (ServerResourceData $guest): bool => ! $guest->isTemplate && $guest->nodeName !== null)
+            ->keyBy(fn (ServerResourceData $guest): int => $guest->vmid);
 
         $servers = Server::query()
             ->whereHas('node', fn (Builder $query) => $query->where('cluster_id', $cluster->id))
@@ -360,7 +360,7 @@ class ServerPlacementService
             ->where('flag_reason', ServerFlagReason::IDENTITY_MISMATCH)
             ->get()
             // The flag is about a guest on another member of the cluster.
-            ->filter(fn (Server $server) => ($server->flag_properties['node'] ?? $node->name) === $node->name)
+            ->filter(fn (Server $server): bool => ($server->flag_properties['node'] ?? $node->name) === $node->name)
             ->each(function (Server $server) use ($node) {
                 try {
                     $this->identity->check($server->setRelation('node', $node));

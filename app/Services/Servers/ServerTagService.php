@@ -88,10 +88,10 @@ class ServerTagService
 
             $before = $servers->pluck('tags', 'id');
             $after = $before->map(fn (array $tags) => NodeTags::normalize([...array_diff($tags, $remove), ...$add]));
-            $changed = $servers->filter(fn (Server $server) => array_diff($after[$server->id], $before[$server->id]) !== []
+            $changed = $servers->filter(fn (Server $server): bool => array_diff($after[$server->id], $before[$server->id]) !== []
                 || array_diff($before[$server->id], $after[$server->id]) !== []);
 
-            $full = $servers->first(fn (Server $server) => count($after[$server->id]) > NodeTags::MAX_COUNT);
+            $full = $servers->first(fn (Server $server): bool => count($after[$server->id]) > NodeTags::MAX_COUNT);
 
             if ($full !== null) {
                 throw ValidationException::withMessages(['add' => __(':name would have more than :max tags.', [
@@ -101,13 +101,13 @@ class ServerTagService
             }
 
             // Most of them end up with one of a few lists, and each list is one update.
-            $changed->groupBy(fn (Server $server) => json_encode($after[$server->id]))->each(
+            $changed->groupBy(fn (Server $server): string|false => json_encode($after[$server->id]))->each(
                 fn (Collection $group, string $tags) => Server::query()
                     ->whereKey($group->pluck('id'))
                     ->update(['tags' => $tags, 'proxmox_tags_pending' => true]),
             );
 
-            Audit::recordMany(AuditEvent::ADMIN_SERVER_TAGS_UPDATED, $changed->toBase()->map(fn (Server $server) => [
+            Audit::recordMany(AuditEvent::ADMIN_SERVER_TAGS_UPDATED, $changed->toBase()->map(fn (Server $server): array => [
                 'subject' => $server,
                 'properties' => array_filter([
                     'added' => array_values(array_diff($after[$server->id], $before[$server->id])),
@@ -127,7 +127,7 @@ class ServerTagService
         $node->servers()
             ->where('proxmox_tags_pending', true)
             ->get()
-            ->filter(fn (Server $server) => $server->hasGuest())
+            ->filter(fn (Server $server): bool => $server->hasGuest())
             ->each(fn (Server $server) => SyncServerProxmoxTagsJob::dispatch($server->id));
     }
 
@@ -142,7 +142,7 @@ class ServerTagService
             ->forEvent(AuditEvent::ADMIN_SERVER_TAGS_UPDATED)
             ->forSubject($server)
             ->get()
-            ->flatMap(fn (AuditLog $log) => [
+            ->flatMap(fn (AuditLog $log): array => [
                 ...(array) $log->properties->get('added', []),
                 ...(array) $log->properties->get('removed', []),
             ]);
@@ -208,7 +208,7 @@ class ServerTagService
                     // One that was already there and isn't ours stays somebody else's.
                     $ours = array_values(array_filter(
                         $tags,
-                        fn (string $tag) => in_array($tag, $placed, true) || ! in_array($tag, $current, true),
+                        fn (string $tag): bool => in_array($tag, $placed, true) || ! in_array($tag, $current, true),
                     ));
 
                     return match (true) {
@@ -256,7 +256,7 @@ class ServerTagService
     {
         return array_slice(array_values(array_filter(
             NodeTags::normalize(self::parse($tags)),
-            fn (string $tag) => preg_match('/^[a-z0-9][a-z0-9-]*$/', $tag) === 1 && strlen($tag) <= NodeTags::MAX_LENGTH,
+            fn (string $tag): bool => preg_match('/^[a-z0-9][a-z0-9-]*$/', $tag) === 1 && strlen($tag) <= NodeTags::MAX_LENGTH,
         )), 0, NodeTags::MAX_COUNT);
     }
 

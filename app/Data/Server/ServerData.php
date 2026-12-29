@@ -242,7 +242,7 @@ class ServerData extends Data
             isOwner: $viewer !== null && $viewer->id === $server->user_id,
             permissions: self::permissionsFor($server, $viewer),
             node: Lazy::when(
-                fn () => self::viewerIsStaff() && $server->relationLoaded('node'),
+                fn (): bool => self::viewerIsStaff() && $server->relationLoaded('node'),
                 fn () => NodeData::from($server->node),
             ),
             owner: self::viewerIsStaff() && $server->relationLoaded('user') && $server->user !== null
@@ -254,7 +254,7 @@ class ServerData extends Data
             image: Lazy::whenLoaded(
                 'imageDefinition',
                 $server,
-                fn () => $server->imageDefinition ? ServerImageData::fromModel($server->imageDefinition) : null,
+                fn (): ?ServerImageData => $server->imageDefinition ? ServerImageData::fromModel($server->imageDefinition) : null,
             ),
             address: Lazy::whenLoaded(
                 'addresses',
@@ -271,7 +271,7 @@ class ServerData extends Data
                 fn () => $server->disks->sortBy('disk_index')->sortByDesc('is_primary')->pluck('size')->all(),
             ),
             addresses: Lazy::when(
-                fn () => self::viewerIsStaff() && $server->relationLoaded('addresses'),
+                fn (): bool => self::viewerIsStaff() && $server->relationLoaded('addresses'),
                 fn () => ConnectAddressData::collect(
                     app(ConnectAddressService::class)->all($server),
                     DataCollection::class,

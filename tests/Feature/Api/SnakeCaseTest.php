@@ -22,10 +22,10 @@ function dataProperties(): array
 {
     return collect(File::allFiles(app_path('Data')))
         ->map(fn (SplFileInfo $file) => 'App\\Data\\'.str_replace(['/', '.php'], ['\\', ''], Str::after($file->getPathname(), app_path('Data').'/')))
-        ->filter(fn (string $class) => class_exists($class) && is_a($class, Data::class, true))
-        ->flatMap(fn (string $class) => (new ReflectionClass($class))->getConstructor()?->getParameters() ?? [])
-        ->filter(fn (ReflectionParameter $parameter) => $parameter->isPromoted())
-        ->map(fn (ReflectionParameter $parameter) => $parameter->getDeclaringClass()->getProperty($parameter->getName()))
+        ->filter(fn (string $class): bool => class_exists($class) && is_a($class, Data::class, true))
+        ->flatMap(fn (string $class): array => (new ReflectionClass($class))->getConstructor()?->getParameters() ?? [])
+        ->filter(fn (ReflectionParameter $parameter): bool => $parameter->isPromoted())
+        ->map(fn (ReflectionParameter $parameter): ReflectionProperty => $parameter->getDeclaringClass()->getProperty($parameter->getName()))
         ->values()
         ->all();
 }
@@ -41,10 +41,10 @@ function isKeyedByData(ReflectionProperty $property): bool
 
 it('has the same name for a property after both conversions', function () {
     $changed = collect(dataProperties())
-        ->map(fn (ReflectionProperty $property) => $property->getName())
+        ->map(fn (ReflectionProperty $property): string => $property->getName())
         ->unique()
         // As `toCamelCase` in wire.ts does it.
-        ->reject(fn (string $name) => preg_replace_callback('/_([a-z0-9])/', fn (array $match) => strtoupper($match[1]), Str::snake($name)) === $name);
+        ->reject(fn (string $name): bool => preg_replace_callback('/_([a-z0-9])/', fn (array $match): string => strtoupper($match[1]), Str::snake($name)) === $name);
 
     expect($changed->all())->toBe([]);
 });
@@ -62,9 +62,9 @@ it('converts every name except the ones that are data', function () {
 
     // An object under one of those names isn't converted, so no other class may use it for its own.
     $taken = collect(dataProperties())
-        ->filter(fn (ReflectionProperty $property) => in_array(Str::snake($property->getName()), AnswerContract::keyedByData(), true))
-        ->filter(fn (ReflectionProperty $property) => is_a(ltrim((string) $property->getType(), '?'), Data::class, true))
-        ->map(fn (ReflectionProperty $property) => "{$property->class}::\${$property->getName()}");
+        ->filter(fn (ReflectionProperty $property): bool => in_array(Str::snake($property->getName()), AnswerContract::keyedByData(), true))
+        ->filter(fn (ReflectionProperty $property): bool => is_a(ltrim((string) $property->getType(), '?'), Data::class, true))
+        ->map(fn (ReflectionProperty $property): string => "{$property->class}::\${$property->getName()}");
 
     expect($taken->all())->toBe([]);
 });
@@ -83,7 +83,7 @@ it('documents nothing in camelCase', function (string $api) {
         $names = [...$names, ...array_keys($schema['properties'] ?? [])];
     }
 
-    expect(array_values(array_filter(array_unique($names), fn (string $name) => preg_match('/[a-z][A-Z]/', $name) === 1)))->toBe([]);
+    expect(array_values(array_filter(array_unique($names), fn (string $name): bool => preg_match('/[a-z][A-Z]/', $name) === 1)))->toBe([]);
 })->with(['default', 'client']);
 
 it('refuses the old name of a sort or a filter', function () {

@@ -2,6 +2,7 @@
 
 namespace App\Services\Nodes;
 
+use App\Data\Node\Status\NodeStatusData;
 use App\Data\Node\Testing\ConnectionResultData;
 use App\Enums\Node\ConnectionErrorCode as Error;
 use App\Exceptions\Proxmox\RequestException as ConvoyRequestException;
@@ -20,7 +21,7 @@ class NodeConnectionTestService
     public function handle(Node $node): ConnectionResultData
     {
         try {
-            $status = $this->reachability->probe(fn () => $this->client->setNode($node)->getStatus());
+            $status = $this->reachability->probe(fn (): NodeStatusData => $this->client->setNode($node)->getStatus());
         } catch (ConvoyRequestException|GuzzleRequestException|ConnectionException $exception) {
             $message = $exception->getMessage();
             $errorType = Error::fromException($exception);

@@ -58,7 +58,7 @@ it('skips the hostname write when name and searchdomain already match', function
 
     app(CloudinitService::class)->setHostname($server, 'windows.com');
 
-    Http::assertNotSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertNotSent(fn ($request): bool => $request->method() === 'PUT'
         && str_contains($request->url(), '/config'));
 });
 
@@ -72,7 +72,7 @@ it('writes name and searchdomain when the hostname changed', function () {
 
     app(CloudinitService::class)->setHostname($server, 'web1.example.com');
 
-    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
         && str_contains($request->url(), '/config')
         && ($request['name'] ?? null) === 'web1.example.com'
         && ($request['searchdomain'] ?? null) === 'example.com');
@@ -89,7 +89,7 @@ it('skips ipconfig writes for NICs already at the desired address', function () 
 
     app(CloudinitService::class)->setIpConfig($server, fakeIpv4('1.1.1.2', 24, '127.0.0.1'), null);
 
-    Http::assertNotSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertNotSent(fn ($request): bool => $request->method() === 'PUT'
         && str_contains($request->url(), '/config'));
 });
 
@@ -103,7 +103,7 @@ it('writes ipconfig for a NIC whose address changed', function () {
 
     app(CloudinitService::class)->setIpConfig($server, fakeIpv4('9.9.9.9', 24, '127.0.0.1'), null);
 
-    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
         && str_contains($request->url(), '/config')
         && ($request['ipconfig0'] ?? null) === 'ip=9.9.9.9/24,gw=127.0.0.1');
 });
@@ -114,7 +114,7 @@ it('clears the search domain that repeated a single-label hostname', function (s
 
     app(CloudinitService::class)->setHostname($server, 'web2');
 
-    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
         && str_contains($request->url(), '/config')
         && $request['name'] === 'web2'
         && ($request->data()['delete'] ?? null) === $deleted
@@ -152,7 +152,7 @@ it('reads the config again and retries when it changed under a write', function 
 
     app(CloudinitService::class)->setIpConfig($server, fakeIpv4('9.9.9.9', 24, '127.0.0.1'), null);
 
-    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
         && str_contains($request->url(), '/config')
         && $request['digest'] === 'digest-2'
         && $request['ipconfig0'] === 'ip=9.9.9.9/24,gw=127.0.0.1');

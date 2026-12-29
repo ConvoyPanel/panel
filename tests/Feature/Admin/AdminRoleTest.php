@@ -210,7 +210,7 @@ describe('the superadmin role', function () {
         $role = AdminRole::superadmin();
         $fewer = array_values(array_filter(
             AdminPermission::values(),
-            fn (string $p) => $p !== AdminPermission::TOKENS_MANAGE->value,
+            fn (string $p): bool => $p !== AdminPermission::TOKENS_MANAGE->value,
         ));
 
         foreach ([$fewer, []] as $permissions) {

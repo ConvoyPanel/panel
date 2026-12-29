@@ -33,7 +33,7 @@ function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $siz
 
     Http::fake([
         '*/pending' => fn () => Http::response(['data' => collect($node->rows)
-            ->map(fn (array $row, string $key) => ['key' => $key, ...$row])->values()->all()]),
+            ->map(fn (array $row, string $key): array => ['key' => $key, ...$row])->values()->all()]),
         '*/config' => function ($request) use ($node) {
             if ($request->method() === 'GET') {
                 $config = Arr::except(serverConfigFixture()['data'], ['ide2', 'ide0', 'scsi0']);
@@ -59,7 +59,7 @@ function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $siz
             return Http::response(['data' => null]);
         },
         '*/storage/*/content*' => fn ($request) => Http::response(['data' => $request->method() === 'DELETE' ? null
-            : array_map(fn (string $file) => ['volid' => "local:iso/$file", 'size' => $node->size], $node->files)]),
+            : array_map(fn (string $file): array => ['volid' => "local:iso/$file", 'size' => $node->size], $node->files)]),
         '*/status/current' => fn () => Http::response(['data' => [
             'status' => $node->power, 'qmpstatus' => $node->qemu ?? $node->power, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0, 'uptime' => 60,
         ]]),
@@ -73,7 +73,7 @@ function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $siz
             return Http::response(['data' => 'UPID:power']);
         },
         '*/download-url' => Http::response(['data' => 'UPID:download']),
-        '*/tasks/*/log*' => fn () => Http::response(['data' => array_map(fn (string $line) => ['n' => 1, 't' => $line], $node->log)]),
+        '*/tasks/*/log*' => fn () => Http::response(['data' => array_map(fn (string $line): array => ['n' => 1, 't' => $line], $node->log)]),
         '*/tasks/*/status' => fn () => Http::response(['data' => [
             'upid' => 'UPID:download', 'type' => 'download', 'id' => '', 'user' => 'root@pam', 'node' => 'pve',
             'pid' => 1, 'pstart' => 1, 'starttime' => 1,
@@ -291,7 +291,7 @@ it('has no node fetch a link that leads somewhere private', function () {
 
     expect($mount($this->owner))->toBe("This ISO can't be copied to the server's node.")
         ->and($mount(admin()))->toStartWith("The ISO's link can't be used: mirror.internal isn't a public address.")
-        ->and(Http::recorded(fn ($request) => str_contains($request->url(), 'download-url') || str_contains($request->url(), 'mirror')))->toBeEmpty();
+        ->and(Http::recorded(fn ($request): bool => str_contains($request->url(), 'download-url') || str_contains($request->url(), 'mirror')))->toBeEmpty();
     $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.state', null);
 });
 
@@ -360,7 +360,7 @@ it('has the node copy an ISO once for two servers', function () {
         ->assertJsonPath('data.state', 'copying');
 
     Queue::assertPushedTimes(MountCopiedISOJob::class, 2);
-    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'download-url')))->toHaveCount(1);
+    expect(Http::recorded(fn ($request): bool => str_contains($request->url(), 'download-url')))->toHaveCount(1);
 });
 
 it('says why the copy failed, the details only to an administrator', function (array $files, string $task, array $log, string $reason, ?string $path = null) {
@@ -375,7 +375,7 @@ it('says why the copy failed, the details only to an administrator', function (a
     ($this->runCopyJob)();
 
     expect($node->writes)->toBe([])
-        ->and(Http::recorded(fn ($request) => $request->method() === 'DELETE'))->toHaveCount(count($files));
+        ->and(Http::recorded(fn ($request): bool => $request->method() === 'DELETE'))->toHaveCount(count($files));
     $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.state', 'failed')->assertJsonPath('data.0.error', null);
     $this->actingAs(User::factory()->create(['is_root_admin' => true]))
         ->getJson("{$this->base}/isos")->assertJsonPath('data.0.error', $reason);

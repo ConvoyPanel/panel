@@ -288,7 +288,7 @@ function anchorCallSequence(): array
                 default => 'other',
             };
         })
-        ->reject(fn (string $label) => $label === 'other')
+        ->reject(fn (string $label): bool => $label === 'other')
         ->values()
         ->all();
 }
@@ -388,7 +388,7 @@ it('copies the guest between members with Anchor when the operator picks it', fu
 
     // /etc/pve is shared, but each node has its own Anchor: the export goes to
     // the one holding the guest and the install to the destination's.
-    $export = collect(Http::recorded())->first(fn (array $pair) => str_contains($pair[0]->url(), '/templates/exports'))[0];
+    $export = collect(Http::recorded())->first(fn (array $pair): bool => str_contains($pair[0]->url(), '/templates/exports'))[0];
     $install = installRequest();
 
     expect($export->url())->toStartWith($this->source->agent_public_url)
@@ -403,7 +403,7 @@ it('copies the guest between members with Anchor when the operator picks it', fu
         ->vmid->toBe(900)
         ->storage->toBe('local-lvm');
 
-    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'cluster/nextid') && str_contains($request->url(), 'vmid=150'));
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'cluster/nextid') && str_contains($request->url(), 'vmid=150'));
 
     expect($this->server->fresh())
         ->node_id->toBe($this->target->id)
@@ -562,7 +562,7 @@ it('stops the guest before exporting it and starts it again on the destination',
     // Shut down, not killed, so the archive has what the guest last wrote.
     // Proxmox kills it only if it hasn't stopped in time.
     expect($sequence)->not->toContain('stop');
-    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/status/shutdown')
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/status/shutdown')
         && $request->data() === ['timeout' => StopVmJob::SHUTDOWN_TIMEOUT, 'forceStop' => true]);
 });
 
@@ -576,7 +576,7 @@ it('destroys the source guest without touching disks its config does not list', 
 
     $deletes = collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn ($request) => $request->method() === 'DELETE'
+        ->filter(fn ($request): bool => $request->method() === 'DELETE'
             && str_contains($request->url(), 'pve1.example.com')
             && preg_match('#/qemu/\d+\?#', $request->url()));
 
@@ -628,7 +628,7 @@ it('mints a download token that names one artifact and one node', function () {
 function installRequest(): ?Request
 {
     $pair = collect(Http::recorded())
-        ->first(fn (array $pair) => str_contains($pair[0]->url(), '/templates/installs') && $pair[0]->method() === 'POST');
+        ->first(fn (array $pair): bool => str_contains($pair[0]->url(), '/templates/installs') && $pair[0]->method() === 'POST');
 
     return $pair === null ? null : $pair[0];
 }
@@ -1051,7 +1051,7 @@ it('keeps polling through a phase it has never seen', function () {
         ->and($polls)->toBe(3)
         // The export was issued once, however many times it was polled.
         ->and(collect(Http::recorded())->filter(
-            fn (array $pair) => str_contains($pair[0]->url(), '/templates/exports'),
+            fn (array $pair): bool => str_contains($pair[0]->url(), '/templates/exports'),
         ))->toHaveCount(1)
         ->and($transfer->fresh())
         ->artifact->toBe('artifact-1')
@@ -1067,7 +1067,7 @@ it('asks the node that actually holds the guest to export it', function () {
     $this->action->execute($this->server, $this->target, false);
 
     $export = collect(Http::recorded())
-        ->first(fn (array $pair) => str_contains($pair[0]->url(), '/templates/exports'));
+        ->first(fn (array $pair): bool => str_contains($pair[0]->url(), '/templates/exports'));
 
     $claims = tokenClaims($export[0]->header('Authorization')[0] ?? '');
 
@@ -1242,13 +1242,13 @@ function sourceGoesQuiet(): Closure
 }
 
 dataset('a source that goes quiet after the delete is sent', [
-    'it accepts the delete, then stops answering' => [fn () => [
+    'it accepts the delete, then stops answering' => [fn (): array => [
         'https://anchor-pve1.example.com/api/v1/pve/*/cluster/resources*' => sourceGoesQuiet(),
     ]],
-    'the delete times out on its way there' => [fn () => [
+    'the delete times out on its way there' => [fn (): array => [
         'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150?*' => sourceGoesQuiet(),
     ]],
-    'Proxmox keeps refusing the delete' => [fn () => [
+    'Proxmox keeps refusing the delete' => [fn (): array => [
         'https://anchor-pve1.example.com/api/v1/pve/*/qemu/150?*' => function () {
             Carbon::setTestNow(now()->addMinutes(DestroySourceGuestJob::CONFIRM_MINUTES + 1));
 
@@ -1302,8 +1302,8 @@ function onbootWrites(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (Request $request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/config') && isset($request['onboot']))
-        ->map(fn (Request $request) => (str_contains($request->url(), 'pve1') ? 'pve1:' : 'pve2:').$request['onboot'])
+        ->filter(fn (Request $request): bool => $request->method() === 'PUT' && str_ends_with($request->url(), '/config') && isset($request['onboot']))
+        ->map(fn (Request $request): string => (str_contains($request->url(), 'pve1') ? 'pve1:' : 'pve2:').$request['onboot'])
         ->values()
         ->all();
 }
@@ -1528,7 +1528,7 @@ it('has the destination trust the certificate the source serves now', function (
     $this->action->execute($this->server->fresh(), $this->target->fresh(), false);
 
     $install = collect(Http::recorded())->map(fn (array $pair) => $pair[0])
-        ->first(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/templates/installs'));
+        ->first(fn (Request $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/templates/installs'));
     [, $claims] = explode('.', Str::after($install->header('Authorization')[0], 'Bearer '));
 
     expect(json_decode(base64_decode(strtr($claims, '-_', '+/')), true)['template']['ca'] ?? null)
@@ -1548,7 +1548,7 @@ it('sends the CA to a destination that takes a public certificate as well', func
 
 it("refuses a move when the destination couldn't download from the source", function () {
     sourceAtItsOwnAddress($this);
-    fakeAnchorMigration(['*/health' => fn () => throw new ConnectionException('cURL error 60: SSL certificate problem: certificate has expired')]);
+    fakeAnchorMigration(['*/health' => fn (): never => throw new ConnectionException('cURL error 60: SSL certificate problem: certificate has expired')]);
 
     $this->action->execute($this->server->fresh(), $this->target->fresh(), false);
 })->throws(MigrationRefusedException::class, "pve2 couldn't copy the server from pve1: pve1.example.com served a certificate that has expired");
@@ -1567,12 +1567,12 @@ it('ejects a mounted ISO before the copy, and says so before that', function () 
     $this->action->execute($this->server, $this->target, false);
 
     $requests = collect(Http::recorded())->map(fn (array $pair) => $pair[0])->values();
-    $eject = $requests->search(fn (Request $request) => $request->method() === 'PUT'
+    $eject = $requests->search(fn (Request $request): bool => $request->method() === 'PUT'
         && str_ends_with($request->url(), '/qemu/150/config')
         && $request->data() === ['ide0' => 'none,media=cdrom']);
 
     expect($eject)->not->toBeFalse()
-        ->and($eject)->toBeLessThan($requests->search(fn (Request $request) => str_contains($request->url(), '/templates/exports')));
+        ->and($eject)->toBeLessThan($requests->search(fn (Request $request): bool => str_contains($request->url(), '/templates/exports')));
 });
 
 it('gives up the copy when the source was started after it was made', function () {
@@ -1735,7 +1735,7 @@ it('finishes the move on the destination when the row could not be moved there',
     expect($this->server->fresh())->node_id->toBe($this->source->id)->lifecycle->toBe(ServerLifecycle::MIGRATING)
         ->and($rebind->status)->toBe(DeploymentStatus::FAILED)
         ->and($free->fresh()->state)->toBe(AddressState::Reserved);
-    Queue::assertPushed(FinishMigrationJob::class, fn (FinishMigrationJob $job) => $job->delay !== null);
+    Queue::assertPushed(FinishMigrationJob::class, fn (FinishMigrationJob $job): bool => $job->delay !== null);
 
     app()->call([new FinishMigrationJob(ServerMigrationTransfer::sole()->deployment_id), 'handle']);
 
@@ -1934,7 +1934,7 @@ describe('a move whose new node stops answering after the old VM is gone', funct
             ->and(collect($this->written)->pluck('ipconfig0')->filter()->sole())->toContain('198.51.100.20')
             // cloud-init would set it up again as a new machine.
             ->and(collect($this->written)->pluck('cicustom')->filter()->sole())->toStartWith('vendor=')
-            ->and(array_key_last($this->written))->toBe(collect($this->written)->search(fn (array $write) => isset($write['onboot'])))
+            ->and(array_key_last($this->written))->toBe(collect($this->written)->search(fn (array $write): bool => isset($write['onboot'])))
             ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATION_RESUMED)->count())->toBe(1);
 
         $this->postJson("{$this->path}/migration/resume")->assertStatus(409)->assertJsonPath('code', 'nothing_to_resume');
@@ -1973,7 +1973,7 @@ describe('a move whose new node stops answering after the old VM is gone', funct
         $job->withFakeQueueInteractions();
         $attempt = function () use ($job): void {
             $handle = fn () => app()->call([$job, 'handle']);
-            $middleware = collect($job->middleware())->first(fn (object $middleware) => $middleware instanceof GiveUpOnFailure);
+            $middleware = collect($job->middleware())->first(fn (object $middleware): bool => $middleware instanceof GiveUpOnFailure);
 
             rescue(fn () => $middleware->handle($job, $handle), report: false);
         };
@@ -2086,7 +2086,7 @@ describe('a move that the version before queued', function () {
             $job = unserialize(strtr($payload, $kind === 'restart' ? ['i:800011;' => "i:{$this->source->id};"] : []));
 
             if ($kind !== 'restart') {
-                $job->chained = array_map(fn (string $next) => strtr($next, ['i:800011;' => "i:{$this->target->id};"]), $job->chained);
+                $job->chained = array_map(fn (string $next): string => strtr($next, ['i:800011;' => "i:{$this->target->id};"]), $job->chained);
             }
 
             return $job;
@@ -2197,7 +2197,7 @@ describe('a move that the version before queued', function () {
         }
 
         // One that gives the server other addresses.
-        $job->chained = array_map(fn (string $next) => str_replace(
+        $job->chained = array_map(fn (string $next): string => str_replace(
             'E:46:"App\Enums\Server\MigrationDisposition:Preserve"', 'E:48:"App\Enums\Server\MigrationDisposition:Reallocate"', $next,
         ), $job->chained);
         DeploymentStep::updated(function (DeploymentStep $step) use (&$isAway) {
@@ -2387,7 +2387,7 @@ describe('an export that was cut off', function () {
                 $guest->isBackingUp ? ['status' => 'running', 'exitstatus' => null] : ['exitstatus' => 'unexpected status'],
             )),
             'https://anchor-pve1.example.com/api/v1/pve/*/cluster/resources*' => fn () => Http::response(['data' => array_map(
-                fn (int $vmid) => ['id' => "qemu/{$vmid}", 'type' => 'qemu', 'vmid' => $vmid, 'node' => 'pve1', 'status' => 'running', 'lock' => 'backup'],
+                fn (int $vmid): array => ['id' => "qemu/{$vmid}", 'type' => 'qemu', 'vmid' => $vmid, 'node' => 'pve1', 'status' => 'running', 'lock' => 'backup'],
                 [150, ...$guest->others],
             )]),
             '*/nodes/pve1/startall' => function () use ($guest) {
@@ -2414,7 +2414,7 @@ describe('an export that was cut off', function () {
 
         $this->sent = fn () => collect(Http::recorded())
             ->map(fn (array $pair) => $pair[0])
-            ->filter(fn (Request $request) => $request->method() !== 'GET')
+            ->filter(fn (Request $request): bool => $request->method() !== 'GET')
             ->map(fn (Request $request) => Str::afterLast(parse_url($request->url(), PHP_URL_PATH), '/'))
             ->values()
             ->all();
@@ -2446,7 +2446,7 @@ describe('an export that was cut off', function () {
 
         expect(($this->sent)())->toContain('exports')
             ->and($this->step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
-        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/startall') && $request['vms'] === '150');
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/startall') && $request['vms'] === '150');
     });
 
     it('leaves the lock alone while it may be somebody else\'s', function (Closure $use) {
@@ -2459,8 +2459,8 @@ describe('an export that was cut off', function () {
         $this->travel(10)->minutes();
         ($this->export)();
     })->with([
-        'a backup runs on the node' => [fn (object $guest) => $guest->isBackingUp = true],
-        'another guest has one' => [fn (object $guest) => $guest->others = [151]],
+        'a backup runs on the node' => [fn (object $guest): true => $guest->isBackingUp = true],
+        'another guest has one' => [fn (object $guest): array => $guest->others = [151]],
     ])->throws(RuntimeException::class, 'Anchor on pve1 was restarted while it exported the guest.');
 
     it('starts a server again that somebody else\'s lock keeps it from unlocking, and says what to do', function () {
@@ -2494,7 +2494,7 @@ describe('an export that was cut off', function () {
             ->and($this->guest->lock)->toBe('backup');
     })->with([
         'it was off' => [fn (object $test) => $test->transfer->update(['was_running' => false])],
-        'it is off, which the lock keeps it' => [fn (object $test) => $test->guest->status = $test->guest->qmpstatus = 'stopped'],
+        'it is off, which the lock keeps it' => [fn (object $test): string => $test->guest->status = $test->guest->qmpstatus = 'stopped'],
         'it is suspended by now' => [fn (object $test) => $test->server->forceFill(['suspended_at' => now()])->save()],
         'it is being rebuilt by now' => [fn (object $test) => $test->server->deployments()->create([
             'type' => DeploymentType::REINSTALL,
@@ -2615,7 +2615,7 @@ it('refuses a destination whose storage is over its limit for the disks', functi
     expect(fn () => $this->action->execute($this->server, $this->target, false))
         ->toThrow(MigrationRefusedException::class, 'has handed out all the disk its overallocation allows');
 
-    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/templates/exports'));
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/templates/exports'));
 });
 
 it('undoes the move when an admin cancels it, and leaves nothing marked as failed', function () {
@@ -2685,7 +2685,7 @@ describe('room for the copy', function () {
             ->and($this->service->preview($this->server, $this->target)->space->refusal)->not->toBeNull()
             ->and(anchorCallSequence())->not->toContain('shutdown', 'export')
             ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
-    })->with(fn () => [
+    })->with(fn (): array => [
         'the source' => [5, 100, 'pve1'],
         'the target' => [100, 5, 'pve2'],
     ]);

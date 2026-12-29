@@ -34,7 +34,7 @@ class ProxmoxActivityClient extends ProxmoxClient
             ->json();
 
         return collect($this->getData($response))->map(
-            fn (array $task) => TaskData::fromRaw($task)
+            fn (array $task): TaskData => TaskData::fromRaw($task)
         );
     }
 
@@ -58,7 +58,7 @@ class ProxmoxActivityClient extends ProxmoxClient
             ->json();
 
         return collect($this->getData($response))->map(
-            fn (array $task) => TaskData::fromRaw($task)
+            fn (array $task): TaskData => TaskData::fromRaw($task)
         );
     }
 
@@ -77,7 +77,7 @@ class ProxmoxActivityClient extends ProxmoxClient
             ->json();
 
         return collect($this->getData($response))->map(
-            fn (array $task) => TaskData::fromRaw($task)
+            fn (array $task): TaskData => TaskData::fromRaw($task)
         );
     }
 
@@ -114,7 +114,7 @@ class ProxmoxActivityClient extends ProxmoxClient
             ->json();
 
         return collect($this->getData($response))->map(
-            fn (array $log) => TaskLogData::fromRaw($log)
+            fn (array $log): TaskLogData => TaskLogData::fromRaw($log)
         );
     }
 

@@ -32,7 +32,7 @@ class ISOFactory extends Factory
     /** An ISO the panel is hosting rather than one the operator links to. */
     public function hosted(): static
     {
-        return $this->state(fn () => [
+        return $this->state(fn (): array => [
             'url' => null,
             'path' => 'iso-'.hash('sha256', $this->faker->unique()->word()).'.iso',
         ]);

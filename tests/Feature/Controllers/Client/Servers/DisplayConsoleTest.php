@@ -37,7 +37,7 @@ it('can give a server a display', function () {
         ->postJson("/api/client/v1/servers/{$server->uuid}/settings/hardware/display-console")
         ->assertCreated();
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/config')
         && $request->method() === 'PUT'
         && ($request['vga'] ?? null) === 'std');
 });

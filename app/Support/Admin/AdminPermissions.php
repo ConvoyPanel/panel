@@ -112,7 +112,7 @@ final class AdminPermissions
     {
         $segments = array_keys(array_filter(
             self::RESOURCES,
-            fn (string $resource) => in_array($permission, [self::resolve($resource, 'read'), self::resolve($resource, 'manage')], true),
+            fn (string $resource): bool => in_array($permission, [self::resolve($resource, 'read'), self::resolve($resource, 'manage')], true),
         ));
 
         foreach (self::OVERRIDES as $pattern => $overridden) {

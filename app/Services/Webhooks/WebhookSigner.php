@@ -22,7 +22,7 @@ class WebhookSigner
     {
         $timestamp ??= now()->getTimestamp();
         $signatures = array_map(
-            fn (string $secret) => 'v1='.$this->sign($secret, $timestamp, $body),
+            fn (string $secret): string => 'v1='.$this->sign($secret, $timestamp, $body),
             $webhook->signingSecrets(),
         );
 

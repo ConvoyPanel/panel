@@ -2,6 +2,7 @@
 
 namespace App\Services\Servers;
 
+use App\Data\Anchor\AnchorJobData;
 use App\Enums\Server\DeploymentStatus;
 use App\Enums\Server\DeploymentType;
 use App\Exceptions\Proxmox\RequestException;
@@ -85,7 +86,7 @@ class MigrationLeftoverService
         // With a checksum it was finished and has been deleted since. Without one, nobody saw how it
         // ended.
         if ($artifact === null && $transfer->sha256 === null) {
-            $job = $this->unlessGone(fn () => $this->anchor->exportStatus($transfer->sourceNode, $transfer->export_job_id));
+            $job = $this->unlessGone(fn (): AnchorJobData => $this->anchor->exportStatus($transfer->sourceNode, $transfer->export_job_id));
 
             if ($job?->status->isTerminal() === false) {
                 $this->unlessGone(fn () => $this->anchor->cancelExport($transfer->sourceNode, $transfer->export_job_id));
@@ -164,7 +165,7 @@ class MigrationLeftoverService
 
         return $this->transfers($server)
             ->toBase()
-            ->filter(fn (ServerMigrationTransfer $transfer) => $this->isSwitchPending($server, $transfer) && $this->hasCopy($server, $transfer))
+            ->filter(fn (ServerMigrationTransfer $transfer): bool => $this->isSwitchPending($server, $transfer) && $this->hasCopy($server, $transfer))
             ->map(fn (ServerMigrationTransfer $transfer) => $transfer->destinationNode)
             ->when(
                 $move !== null && UnfinishedMigrationService::isPastPointOfNoReturn($move),
@@ -237,7 +238,7 @@ class MigrationLeftoverService
      */
     public function endInstall(Node $node, string $jobId): bool
     {
-        if ($this->unlessGone(fn () => $this->anchor->installStatus($node, $jobId))?->status->isTerminal() !== false) {
+        if ($this->unlessGone(fn (): AnchorJobData => $this->anchor->installStatus($node, $jobId))?->status->isTerminal() !== false) {
             return true;
         }
 

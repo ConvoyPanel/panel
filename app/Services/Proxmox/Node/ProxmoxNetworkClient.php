@@ -66,8 +66,8 @@ class ProxmoxNetworkClient extends ProxmoxClient
     public function hasInterfaceCommands(): bool
     {
         return $this->getInterfaces()
-            ->flatMap(fn (array $raw) => [...($raw['options'] ?? []), ...($raw['options6'] ?? [])])
-            ->contains(fn (mixed $line) => is_string($line) && preg_match('/^\s*(pre-up|up|post-up)\s/', $line) === 1);
+            ->flatMap(fn (array $raw): array => [...($raw['options'] ?? []), ...($raw['options6'] ?? [])])
+            ->contains(fn (mixed $line): bool => is_string($line) && preg_match('/^\s*(pre-up|up|post-up)\s/', $line) === 1);
     }
 
     /**
@@ -89,7 +89,7 @@ class ProxmoxNetworkClient extends ProxmoxClient
 
         return collect(['dns1', 'dns2', 'dns3'])
             ->map(fn (string $key) => $data[$key] ?? null)
-            ->filter(fn ($ip) => is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false)
+            ->filter(fn ($ip): bool => is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false)
             ->values()
             ->all();
     }

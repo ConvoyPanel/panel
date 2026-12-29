@@ -20,7 +20,7 @@ it('allocates a secondary disk on the next free scsi slot, with the digest', fun
 
     // Fixture's disks are sata0 + ide0 (no scsi), so the secondary takes scsi0,
     // allocated via the STORAGE:SIZE_GiB syntax and guarded by the read digest.
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/config')
         && $request->method() === 'POST'
         && ($request['scsi0'] ?? null) === 'fast-nvme:50,discard=on,ssd=1'
         && ! empty($request['digest']));
@@ -40,7 +40,7 @@ it('batches multiple secondary disks into one write, as qcow2 where a disk is a 
 
     app(AllocationService::class)->syncDisks($server);
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), '/config')
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/config')
         && $request->method() === 'POST'
         && ($request['scsi0'] ?? null) === 'nvme:10,discard=on,ssd=1'
         && ($request['scsi1'] ?? null) === 'hdd:20,discard=on,ssd=1,format=qcow2');
@@ -63,7 +63,7 @@ it('skips a disk already present on the VM (idempotent)', function () {
     app(AllocationService::class)->syncDisks($server);
 
     // Only the config read happened — no allocation write.
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/config')
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/config')
         && $request->method() === 'POST');
 });
 

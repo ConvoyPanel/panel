@@ -24,7 +24,7 @@ class NodeMigrationBlockerData extends Data
         return new self(
             unavailableStorages: array_values(Arr::get($raw, 'unavailable_storages') ?: []),
             blockingHaResources: collect(Arr::get($raw, 'blocking-ha-resources') ?: [])
-                ->map(fn (array $resource) => (string) Arr::get($resource, 'sid'))
+                ->map(fn (array $resource): string => (string) Arr::get($resource, 'sid'))
                 ->all(),
             hasOtherReason: collect($raw)->except('unavailable_storages')->contains(fn (mixed $reason) => filled($reason)),
         );

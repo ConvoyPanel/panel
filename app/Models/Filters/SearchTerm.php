@@ -17,7 +17,7 @@ final class SearchTerm
     public static function from(mixed $value): string
     {
         return implode(',', array_map(
-            fn ($part) => is_bool($part) ? ($part ? 'true' : 'false') : (string) $part,
+            fn ($part): string => is_bool($part) ? ($part ? 'true' : 'false') : (string) $part,
             Arr::flatten((array) $value),
         ));
     }

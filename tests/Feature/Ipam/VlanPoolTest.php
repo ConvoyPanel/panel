@@ -44,7 +44,7 @@ it('allocates from the pool for the server\'s VLAN only', function () {
 
     $allocated = DB::transaction(fn () => app(AddressAllocationService::class)->handle($this->bridge->id, 2, 0, 20));
 
-    expect($allocated->pluck('ip')->every(fn (string $ip) => str_starts_with($ip, '10.20.0.')))->toBeTrue();
+    expect($allocated->pluck('ip')->every(fn (string $ip): bool => str_starts_with($ip, '10.20.0.')))->toBeTrue();
 
     // Untagged, with no default tag on the bridge: neither pool serves it.
     expect(app(AddressAvailabilityService::class)->hasSufficientAddresses($this->bridge->id, 1, 0))->toBeFalse();

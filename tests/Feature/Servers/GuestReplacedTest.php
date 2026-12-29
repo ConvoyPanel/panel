@@ -32,8 +32,8 @@ const RECORDED_UUID = 'aaaaaaaa-0000-4000-8000-000000000001';
 /** Every request that would have changed something on the node. */
 function writesToProxmox(): array
 {
-    return Http::recorded(fn (Request $request) => $request->method() !== 'GET')
-        ->map(fn (array $pair) => $pair[0]->method().' '.parse_url($pair[0]->url(), PHP_URL_PATH))
+    return Http::recorded(fn (Request $request): bool => $request->method() !== 'GET')
+        ->map(fn (array $pair): string => $pair[0]->method().' '.parse_url($pair[0]->url(), PHP_URL_PATH))
         ->values()
         ->all();
 }
@@ -171,7 +171,7 @@ it('records the UUID of a guest from before it was kept, instead of giving the g
     app(VmSyncService::class)->handle($this->server);
 
     expect($this->server->fresh()->smbios_uuid)->toBe(REPLACED_BY);
-    Http::assertNotSent(fn (Request $request) => isset($request['smbios1']));
+    Http::assertNotSent(fn (Request $request): bool => isset($request['smbios1']));
 });
 
 it('records the UUIDs of servers that have none every hour', function () {
@@ -229,7 +229,7 @@ describe('confirming the VM', function () {
 
         ($this->confirm)()->assertNoContent();
 
-        Http::assertSent(fn (Request $request) => ($request['smbios1'] ?? null) === 'uuid='.FIXTURE_GUEST_UUID);
+        Http::assertSent(fn (Request $request): bool => ($request['smbios1'] ?? null) === 'uuid='.FIXTURE_GUEST_UUID);
         expect($this->server->fresh()->flagged_at)->toBeNull();
     });
 });

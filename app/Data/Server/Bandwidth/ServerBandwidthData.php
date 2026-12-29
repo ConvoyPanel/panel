@@ -25,7 +25,7 @@ class ServerBandwidthData extends Data
         return new self(
             current: BandwidthUsageData::current($server),
             past: BandwidthUsageData::collect(
-                $server->bandwidthPeriods->map(fn (BandwidthPeriod $period) => BandwidthUsageData::finished($period)),
+                $server->bandwidthPeriods->map(fn (BandwidthPeriod $period): BandwidthUsageData => BandwidthUsageData::finished($period)),
                 DataCollection::class,
             ),
         );

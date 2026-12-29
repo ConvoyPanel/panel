@@ -55,7 +55,7 @@ class RestorePlanner
                 continue;
             }
 
-            $row = $rows->first(fn (ServerDisk $row) => ! $row->is_primary && $row->interface === $slot);
+            $row = $rows->first(fn (ServerDisk $row): bool => ! $row->is_primary && $row->interface === $slot);
             $inBackup = $contents->disks[$slot] ?? null;
 
             if ($inBackup !== null
@@ -80,8 +80,8 @@ class RestorePlanner
         // The disks went with the guest. Those in the backup come back as the ones they were.
         if ($config === []) {
             $replaced = $rows
-                ->filter(fn (ServerDisk $row) => ! $row->is_primary && isset($contents->disks[$row->interface]))
-                ->reject(fn (ServerDisk $row) => $this->isNewer($server, $row, $contents->disks[$row->interface]['volume'], $backup, $contents->disks[$row->interface]['volume']))
+                ->filter(fn (ServerDisk $row): bool => ! $row->is_primary && isset($contents->disks[$row->interface]))
+                ->reject(fn (ServerDisk $row): bool => $this->isNewer($server, $row, $contents->disks[$row->interface]['volume'], $backup, $contents->disks[$row->interface]['volume']))
                 ->keyBy('interface')
                 ->all();
         }
@@ -134,13 +134,13 @@ class RestorePlanner
 
         // The replaced system disk is deleted last, so it needs its space until then.
         // A disk the panel doesn't list is there already and isn't in what the server holds.
-        $kept = array_filter($plan->kept, fn (array $disk) => $disk['disk_id'] !== null);
+        $kept = array_filter($plan->kept, fn (array $disk): bool => $disk['disk_id'] !== null);
 
         foreach ([...$plan->restored, ...$kept, ...array_filter([$plan->replaced])] as $disk) {
             $needed[$disk['storage']] = ($needed[$disk['storage']] ?? 0) + $disk['size'];
         }
 
-        $held = $server->disks()->get()->groupBy('storage_id')->map(fn (Collection $disks) => (int) $disks->sum('size'));
+        $held = $server->disks()->get()->groupBy('storage_id')->map(fn (Collection $disks): int => (int) $disks->sum('size'));
 
         foreach (array_unique(array_column($plan->restored, 'storage')) as $name) {
             $storage = $storages->get($name);

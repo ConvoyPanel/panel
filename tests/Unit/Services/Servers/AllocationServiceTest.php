@@ -18,7 +18,7 @@ it('skips the hardware write when cores and memory already match the config', fu
     app(AllocationService::class)->syncSettings($server);
 
     // No redundant Configure task: nothing carrying cores/memory is POSTed.
-    Http::assertNotSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertNotSent(fn ($request): bool => $request->method() === 'PUT'
         && str_contains($request->url(), '/config')
         && (isset($request['cores']) || isset($request['memory'])));
 });
@@ -36,7 +36,7 @@ it('writes only the hardware fields that changed', function () {
 
     app(AllocationService::class)->syncSettings($server);
 
-    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
         && str_contains($request->url(), '/config')
         && (int) ($request['cores'] ?? null) === 4
         && ! isset($request['memory']));
@@ -65,7 +65,7 @@ it('adds a serial device when the VM has none, so the terminal console can attac
 
     app(AllocationService::class)->syncSettings($server);
 
-    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
         && str_contains($request->url(), '/config')
         && ($request['serial0'] ?? null) === 'socket');
 });
@@ -83,7 +83,7 @@ it('leaves an existing serial device alone', function () {
 
     app(AllocationService::class)->syncSettings($server);
 
-    Http::assertNotSent(fn ($request) => $request->method() === 'PUT'
+    Http::assertNotSent(fn ($request): bool => $request->method() === 'PUT'
         && str_contains($request->url(), '/config')
         && isset($request['serial0']));
 });

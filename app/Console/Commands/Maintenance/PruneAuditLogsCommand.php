@@ -33,7 +33,7 @@ class PruneAuditLogsCommand extends Command
 
         // Security events (authentication, credential and token lifecycle) are exempt — they are
         // the reason the log exists and are far too low-volume to be worth reclaiming.
-        $retained = array_map(fn (AuditEvent $event) => $event->value, AuditEvent::retainedForever());
+        $retained = array_map(fn (AuditEvent $event): string => $event->value, AuditEvent::retainedForever());
 
         $deleted = 0;
 

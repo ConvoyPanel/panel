@@ -27,7 +27,7 @@ return new class extends Migration
 
         if ($invalid->isNotEmpty()) {
             $blocks = $invalid
-                ->map(fn ($block) => sprintf(
+                ->map(fn ($block): string => sprintf(
                     'block %d (%s) has "%s"',
                     $block->id,
                     $block->name ?? $block->base_ip,

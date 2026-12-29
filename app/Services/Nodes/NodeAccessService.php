@@ -69,14 +69,14 @@ class NodeAccessService
         NetworkInterface::loadVlanUsage($interfaces);
 
         $vnets = $interfaces
-            ->reject(fn (NetworkInterface $interface) => $interface->isManagedNat())
+            ->reject(fn (NetworkInterface $interface): bool => $interface->isManagedNat())
             ->pluck('name')
             ->diff($listed->pluck('iface'));
         $gateways = $vnets->isEmpty() ? [] : $this->vnetGateways($node, $vnets->values()->all());
 
         // Where an address without a gateway is, the node is on the servers' network. The interface
         // with the gateway is its way out, which every machine there can reach it by anyway.
-        $routed = $listed->filter(fn (array $raw) => $this->addressesOf($raw) !== []
+        $routed = $listed->filter(fn (array $raw): bool => $this->addressesOf($raw) !== []
             && blank($raw['gateway'] ?? null)
             && blank($raw['gateway6'] ?? null));
 
@@ -85,7 +85,7 @@ class NodeAccessService
                 $interface->isManagedNat(), ($gateways[$interface->name] ?? []) !== [] => [$interface->name],
                 $gateways === null && $vnets->contains($interface->name) => $interface->node_interfaces,
                 default => $routed
-                    ->filter(fn (array $raw) => $raw['iface'] === $interface->name || $this->isVlanOf($raw, $interface))
+                    ->filter(fn (array $raw): bool => $raw['iface'] === $interface->name || $this->isVlanOf($raw, $interface))
                     ->pluck('iface')
                     ->values()
                     ->all(),
@@ -97,7 +97,7 @@ class NodeAccessService
         }
 
         $node->network_addresses = $listed
-            ->flatMap(fn (array $raw) => $this->addressesOf($raw))
+            ->flatMap(fn (array $raw): array => $this->addressesOf($raw))
             ->merge(collect($gateways ?? [])->flatten())
             // On a network Convoy made, the pool's gateway is the node.
             ->merge(AddressBlock::query()
@@ -128,11 +128,11 @@ class NodeAccessService
             $names = $interface->node_interfaces ?: [$interface->name];
             $report = $node->agent_guest_networks;
             $rule = collect($node->agent_tailnet_exposed ?? [])
-                ->first(fn (array $exposed) => in_array($exposed['bridge'], $names, true))['rule'] ?? null;
+                ->first(fn (array $exposed): bool => in_array($exposed['bridge'], $names, true))['rule'] ?? null;
             $isReachable = $interface->isManagedNat() || $rule !== null || ($interface->node_interfaces ?? []) !== [];
 
             $error = collect($report['refused'] ?? [])
-                ->first(fn (array $refused) => in_array($refused['bridge'], $names, true))['reason']
+                ->first(fn (array $refused): bool => in_array($refused['bridge'], $names, true))['reason']
                 ?? $report['error'] ?? null;
             $state = match (true) {
                 $interface->is_missing => NodeAccess::NONE,
@@ -178,7 +178,7 @@ class NodeAccessService
     {
         /** @var Node $node */
         $node = $interface->node;
-        $servers = $interface->servers()->orderBy('name')->get()->filter(fn (Server $server) => $server->hasGuest());
+        $servers = $interface->servers()->orderBy('name')->get()->filter(fn (Server $server): bool => $server->hasGuest());
 
         if ($servers->isEmpty()) {
             return collect();
@@ -188,7 +188,7 @@ class NodeAccessService
         $own = $this->network->setNode($node)->getDnsServers();
 
         return $servers
-            ->map(fn (Server $server) => $guests->has($server->vmid)
+            ->map(fn (Server $server): ?NodeDnsClientData => $guests->has($server->vmid)
                 ? $this->dnsClient($interface, $server->setRelation('node', $node), $guests->get($server->vmid), $own, $asksGuests)
                 : null)
             ->filter()
@@ -247,7 +247,7 @@ class NodeAccessService
         $clients = $this->dnsClients($interface);
         // First of all: Proxmox knows only the new nameservers once they are changed.
         $this->waitFor($interface, $clients, $readAt);
-        $clients = $clients->reject(fn (NodeDnsClientData $client) => $client->isRestartPending);
+        $clients = $clients->reject(fn (NodeDnsClientData $client): bool => $client->isRestartPending);
 
         Server::query()->findMany($clients->pluck('id'))->each(function (Server $server) use ($interface) {
             try {
@@ -296,7 +296,7 @@ class NodeAccessService
     {
         $seen = $interface->node_block_waits ?? [];
 
-        $interface->update(['node_block_waits' => $clients->mapWithKeys(fn (NodeDnsClientData $client) => [
+        $interface->update(['node_block_waits' => $clients->mapWithKeys(fn (NodeDnsClientData $client): array => [
             $client->id => match (true) {
                 $client->isRestartPending => $seen[$client->id] ?? $readAt,
                 $client->nameservers !== [] => $readAt,
@@ -319,9 +319,9 @@ class NodeAccessService
     {
         /** @var Node $node */
         $node = $server->node;
-        $cutOff = fn (?array $list) => array_values(array_filter(
+        $cutOff = fn (?array $list): array => array_values(array_filter(
             $list ?? $own,
-            fn (string $nameserver) => $this->nameservers->isCutOff($node, $nameserver),
+            fn (string $nameserver): bool => $this->nameservers->isCutOff($node, $nameserver),
         ));
 
         // Proxmox only says what the cloud-init drive has. Convoy makes that again with every
@@ -406,15 +406,15 @@ class NodeAccessService
             ->concat($interface->vlanUsage()->keys())
             ->concat($interface->addressBlockGroups->pluck('pivot.vlan_tag'))
             ->push($interface->vlan_tag)
-            ->contains(fn (mixed $tag) => $tag !== null && (int) $tag === (int) $raw['vlan-id']);
+            ->contains(fn (mixed $tag): bool => $tag !== null && (int) $tag === (int) $raw['vlan-id']);
     }
 
     /** @return list<string> */
     private function addressesOf(array $raw): array
     {
         return collect([$raw['cidr'] ?? $raw['address'] ?? null, $raw['cidr6'] ?? $raw['address6'] ?? null])
-            ->filter(fn (mixed $address) => is_string($address) && $address !== '')
-            ->map(fn (string $address) => strtok($address, '/'))
+            ->filter(fn (mixed $address): bool => is_string($address) && $address !== '')
+            ->map(fn (string $address): string|false => strtok($address, '/'))
             ->values()
             ->all();
     }

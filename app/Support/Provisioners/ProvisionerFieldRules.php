@@ -68,7 +68,7 @@ final class ProvisionerFieldRules
     public static function attributes(?ImageDefinition $image): array
     {
         return ($image?->provisionerFields() ?? collect())
-            ->mapWithKeys(fn ($field) => ["provisioner_fields.{$field->key}" => $field->label])
+            ->mapWithKeys(fn ($field): array => ["provisioner_fields.{$field->key}" => $field->label])
             ->all();
     }
 }

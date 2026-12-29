@@ -71,7 +71,7 @@ class StorageCapacityService
      */
     public function provisioned(Node $node, Storage $storage): int
     {
-        return collect([$storage->serverDisks(), $storage->backups()])->sum(fn (HasMany $query) => (int) $query
+        return collect([$storage->serverDisks(), $storage->backups()])->sum(fn (HasMany $query): int => (int) $query
             ->when($storage->isLocal(), fn ($query) => $query
                 ->whereHas('server', fn ($query) => $query->where('node_id', $node->id)))
             ->sum('size'));

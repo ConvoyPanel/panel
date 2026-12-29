@@ -17,8 +17,8 @@ it('fans out a per-server rate-limit job for each server on a node', function ()
 
     $this->artisan('servers:sync-rate-limits')->assertSuccessful();
 
-    Bus::assertBatched(fn ($batch) => $batch->queue() === JobQueue::SYNC && collect($batch->jobs)->flatten()
-        ->contains(fn ($job) => $job instanceof SyncServerRateLimitJob
+    Bus::assertBatched(fn ($batch): bool => $batch->queue() === JobQueue::SYNC && collect($batch->jobs)->flatten()
+        ->contains(fn ($job): bool => $job instanceof SyncServerRateLimitJob
             && $job->server->is($server)));
 });
 

@@ -181,7 +181,7 @@ class FakeGuest
     /** @return array<string, string> */
     public function disks(): array
     {
-        return array_filter($this->config, fn (string $key) => preg_match('/^(scsi|virtio|sata|ide|unused)\d+$/', $key) === 1, ARRAY_FILTER_USE_KEY);
+        return array_filter($this->config, fn (string $key): bool => preg_match('/^(scsi|virtio|sata|ide|unused)\d+$/', $key) === 1, ARRAY_FILTER_USE_KEY);
     }
 
     private function archivedConfig(): string
@@ -210,8 +210,8 @@ class FakeGuest
 
     private function restore(): string
     {
-        $current = $this->exists ? array_filter($this->disks(), fn (string $value) => ! str_contains($value, 'media=cdrom')) : [];
-        $restored = array_filter($this->backup, fn (string $key) => preg_match('/^(scsi|virtio|sata|ide)\d+$/', $key) === 1, ARRAY_FILTER_USE_KEY);
+        $current = $this->exists ? array_filter($this->disks(), fn (string $value): bool => ! str_contains($value, 'media=cdrom')) : [];
+        $restored = array_filter($this->backup, fn (string $key): bool => preg_match('/^(scsi|virtio|sata|ide)\d+$/', $key) === 1, ARRAY_FILTER_USE_KEY);
 
         $this->config = $this->backup;
         $this->exists = true;
@@ -303,7 +303,7 @@ class FakeGuest
     private function rules(Request $request, ?int $position): ?array
     {
         if ($request->method() === 'GET') {
-            return array_map(fn (array $rule, int $pos) => [...$rule, 'pos' => $pos, 'digest' => 'abc'], $this->firewall['rules'], array_keys($this->firewall['rules']));
+            return array_map(fn (array $rule, int $pos): array => [...$rule, 'pos' => $pos, 'digest' => 'abc'], $this->firewall['rules'], array_keys($this->firewall['rules']));
         }
 
         if ($request->method() === 'POST') {
@@ -329,13 +329,13 @@ class FakeGuest
     private function securityGroups(Request $request, ?string $name, ?int $position): ?array
     {
         if ($name === null && $request->method() === 'GET') {
-            return array_map(fn (string $name, array $group) => ['group' => $name, 'comment' => $group['comment']], array_keys($this->groups), $this->groups);
+            return array_map(fn (string $name, array $group): array => ['group' => $name, 'comment' => $group['comment']], array_keys($this->groups), $this->groups);
         }
 
         if ($name === null) {
             $this->groups[$request['group']] = ['comment' => $request['comment'] ?? '', 'rules' => []];
         } elseif ($request->method() === 'GET') {
-            return array_map(fn (array $rule, int $pos) => [...$rule, 'pos' => $pos], $this->groups[$name]['rules'], array_keys($this->groups[$name]['rules']));
+            return array_map(fn (array $rule, int $pos): array => [...$rule, 'pos' => $pos], $this->groups[$name]['rules'], array_keys($this->groups[$name]['rules']));
         } elseif ($request->method() === 'POST') {
             array_unshift($this->groups[$name]['rules'], $request->data());
         } elseif ($position !== null) {
@@ -356,7 +356,7 @@ class FakeGuest
         if ($request->method() === 'POST') {
             $this->firewall['aliases'][] = $request->data();
         } elseif ($request->method() === 'DELETE') {
-            $this->firewall['aliases'] = array_values(array_filter($this->firewall['aliases'], fn (array $alias) => $alias['name'] !== $name));
+            $this->firewall['aliases'] = array_values(array_filter($this->firewall['aliases'], fn (array $alias): bool => $alias['name'] !== $name));
         }
 
         return null;

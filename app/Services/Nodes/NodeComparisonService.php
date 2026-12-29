@@ -84,8 +84,8 @@ class NodeComparisonService
     private function uncheckedNodes(Collection $nodes): array
     {
         return $nodes
-            ->reject(fn (Node $node) => Cache::get($this->key($node)) === self::DONE)
-            ->map(fn (Node $node) => new UncheckedNodeData(
+            ->reject(fn (Node $node): bool => Cache::get($this->key($node)) === self::DONE)
+            ->map(fn (Node $node): UncheckedNodeData => new UncheckedNodeData(
                 id: $node->id,
                 displayName: $node->display_name,
                 isUnreachable: $node->currentStatus() === NodeStatus::UNREACHABLE,
@@ -104,7 +104,7 @@ class NodeComparisonService
             ->get();
         $locations = $this->lostGuests->locate($servers);
 
-        return $servers->map(fn (Server $server) => $this->describe($server, locations: $locations->get($server->id, [])))->all();
+        return $servers->map(fn (Server $server): ComparedServerData => $this->describe($server, locations: $locations->get($server->id, [])))->all();
     }
 
     /**
@@ -115,7 +115,7 @@ class NodeComparisonService
     {
         // The copy a move is making is listed with its server, if it's needed at all.
         $copies = ServerMigrationTransfer::query()->unfinished()->get()
-            ->map(fn (ServerMigrationTransfer $transfer) => "{$transfer->destination_node_id}:{$transfer->destination_vmid}")
+            ->map(fn (ServerMigrationTransfer $transfer): string => "{$transfer->destination_node_id}:{$transfer->destination_vmid}")
             ->flip();
 
         return UnmanagedGuest::query()
@@ -123,7 +123,7 @@ class NodeComparisonService
             ->orderBy('vmid')
             ->get()
             ->reject(fn (UnmanagedGuest $guest) => $copies->has("{$guest->node_id}:{$guest->vmid}"))
-            ->map(fn (UnmanagedGuest $guest) => new ComparedGuestData(
+            ->map(fn (UnmanagedGuest $guest): ComparedGuestData => new ComparedGuestData(
                 nodeId: $guest->node_id,
                 nodeName: $nodes[$guest->node_id]->display_name,
                 vmid: $guest->vmid,
@@ -142,18 +142,18 @@ class NodeComparisonService
             ->whereNotNull('suspended_at')
             ->with(['node', 'user'])
             ->get()
-            ->filter(fn (Server $server) => $server->hasGuest()
+            ->filter(fn (Server $server): bool => $server->hasGuest()
                 && $server->flag_reason !== ServerFlagReason::GUEST_MISSING
                 && ! $server->placementInDoubt()
                 && PowerState::tryFrom($this->guestStates->forNodeId($server->node_id)[$server->vmid] ?? '')?->isOn())
-            ->map(fn (Server $server) => $this->describe($server, NodeChangeKind::STOP));
+            ->map(fn (Server $server): ComparedServerData => $this->describe($server, NodeChangeKind::STOP));
 
         $migrating = Server::query()
             ->where('lifecycle', ServerLifecycle::MIGRATING)
             ->with(['node', 'user'])
             ->get();
         $locations = $this->lostGuests->locate($migrating);
-        $migrating = $migrating->map(fn (Server $server) => $this->describe(
+        $migrating = $migrating->map(fn (Server $server): ComparedServerData => $this->describe(
             $server,
             $this->lostGuests->isPastUndoing($server)
                 ? NodeChangeKind::FINISH_MIGRATION
@@ -168,7 +168,7 @@ class NodeComparisonService
             ->with(['server.node', 'server.user'])
             ->get()
             ->reject($this->restores->isTooLate(...))
-            ->map(fn (Deployment $deployment) => $this->describe($deployment->server, NodeChangeKind::FINISH_RESTORE));
+            ->map(fn (Deployment $deployment): ComparedServerData => $this->describe($deployment->server, NodeChangeKind::FINISH_RESTORE));
 
         return $suspended->concat($migrating)->concat($restoring)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
     }

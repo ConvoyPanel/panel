@@ -48,7 +48,7 @@ class UnknownFields
      */
     public function in(array $input, array $rules): array
     {
-        $known = array_map(fn (string $rule) => explode('.', $rule), array_keys($rules));
+        $known = array_map(fn (string $rule): array => explode('.', $rule), array_keys($rules));
 
         return array_values(array_diff($this->walk($input, $known, ''), self::RETIRED));
     }
@@ -82,7 +82,7 @@ class UnknownFields
 
         foreach ($input as $key => $value) {
             $key = (string) $key;
-            $matching = array_filter($known, fn (array $path) => $path[0] === $key || $path[0] === '*');
+            $matching = array_filter($known, fn (array $path): bool => $path[0] === $key || $path[0] === '*');
 
             // Laravel's `confirmed` rule reads a field of its own.
             if ($matching === [] && ! (str_ends_with($key, '_confirmation') && in_array([substr($key, 0, -13)], $known, true))) {
@@ -91,7 +91,7 @@ class UnknownFields
                 continue;
             }
 
-            $below = array_values(array_filter(array_map(fn (array $path) => array_slice($path, 1), $matching)));
+            $below = array_values(array_filter(array_map(fn (array $path): array => array_slice($path, 1), $matching)));
 
             // No rule goes deeper, so the field's own rule judges what is in it.
             if (is_array($value) && $below !== []) {

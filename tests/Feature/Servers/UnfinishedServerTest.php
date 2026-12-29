@@ -116,13 +116,13 @@ beforeEach(function () {
         $changes = [];
 
         $routes = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn (LaravelRoute $route) => preg_match("#^{$prefix}/servers/\{server}(/|$)#", $route->uri()) === 1);
+            ->filter(fn (LaravelRoute $route): bool => preg_match("#^{$prefix}/servers/\{server}(/|$)#", $route->uri()) === 1);
 
         foreach ($routes as $route) {
             $method = $route->methods()[0];
             $path = str($route->uri())->after('{server}')->toString();
-            $url = '/'.preg_replace_callback('/\{(\w+)}/', fn (array $match) => (string) $this->parameters[$match[1]], $route->uri());
-            $before = Http::recorded(fn (Request $request) => $request->method() !== 'GET')->count();
+            $url = '/'.preg_replace_callback('/\{(\w+)}/', fn (array $match): string => (string) $this->parameters[$match[1]], $route->uri());
+            $before = Http::recorded(fn (Request $request): bool => $request->method() !== 'GET')->count();
 
             // Each one finds the server the way the one before did.
             DB::beginTransaction();
@@ -133,7 +133,7 @@ beforeEach(function () {
 
             $answers["{$method} {$path}"] = $response->status().($response->status() >= 400 ? ' '.$response->json('code') : '');
 
-            if (Http::recorded(fn (Request $request) => $request->method() !== 'GET')->count() > $before) {
+            if (Http::recorded(fn (Request $request): bool => $request->method() !== 'GET')->count() > $before) {
                 $changes[] = "{$method} {$path}";
             }
         }
@@ -212,14 +212,14 @@ it('answers every endpoint of an unfinished server without touching its VM', fun
         'api/application/v1' => $this->withToken($token),
     });
 
-    $accepted = collect($answers)->filter(fn (string $answer, string $endpoint) => (int) $answer < 400 && ! str_starts_with($endpoint, 'GET '))->keys();
+    $accepted = collect($answers)->filter(fn (string $answer, string $endpoint): bool => (int) $answer < 400 && ! str_starts_with($endpoint, 'GET '))->keys();
     $expected = $api === 'api/client/v1' ? $forCustomers : $forAdmins;
 
     // Suspending stops whatever runs. An install leaves the VM of a suspended server off itself.
     $isStopped = $api !== 'api/client/v1'
         && in_array($lifecycle, [ServerLifecycle::INSTALL_FAILED, ServerLifecycle::RESTORING_BACKUP, ServerLifecycle::MIGRATING], true);
 
-    expect(array_filter($answers, fn (string $answer) => (int) $answer >= 500))->toBe([])
+    expect(array_filter($answers, fn (string $answer): bool => (int) $answer >= 500))->toBe([])
         ->and($accepted->sort()->values()->all())->toBe(collect($expected)->sort()->values()->all())
         ->and($changes)->toBe($isStopped ? ['POST /settings/suspend'] : []);
 })->with(['api/client/v1', 'api/admin', 'api/application/v1'])->with(UNFINISHED);
@@ -239,7 +239,7 @@ it('changes what only the panel has of a server that is busy, and nothing that i
 
     expect($this->server->fresh()->only('hostname', 'cpu'))->toBe($before)
         ->and($this->server->fresh()->name)->toBe('renamed')
-        ->and(Http::recorded(fn (Request $request) => $request->method() !== 'GET')->count())->toBe(0);
+        ->and(Http::recorded(fn (Request $request): bool => $request->method() !== 'GET')->count())->toBe(0);
 })->with([
     'installing' => [ServerLifecycle::INSTALLING, false],
     'restoring a backup' => [ServerLifecycle::RESTORING_BACKUP, true],

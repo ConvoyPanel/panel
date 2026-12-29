@@ -43,6 +43,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Arr;
@@ -153,7 +154,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // The panel has no route named `login`, which is where Laravel sends a page load whose
         // session has ended.
-        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/auth/login');
+        $middleware->redirectGuestsTo(fn (Request $request): ?string => $request->is('api/*') ? null : '/auth/login');
 
         // The client API is served under the web group but also accepts Sanctum bearer tokens;
         // our CSRF middleware exempts genuine token requests (which browsers can't forge) while
@@ -288,7 +289,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A sort, filter or include the list doesn't have. The package answers 400 without saying
         // which parameter it was.
-        $exceptions->render(fn (InvalidQuery $e, Request $request) => $request->expectsJson()
+        $exceptions->render(fn (InvalidQuery $e, Request $request): ?JsonResponse => $request->expectsJson()
             ? UnknownParameterException::inQuery($e)->render($request)
             : null);
 
@@ -315,5 +316,5 @@ return Application::configure(basePath: dirname(__DIR__))
             ], Response::HTTP_SERVICE_UNAVAILABLE);
         });
 
-        $exceptions->respond(fn (Response $response, Throwable $e, Request $request) => ErrorCode::complete($response, $request));
+        $exceptions->respond(fn (Response $response, Throwable $e, Request $request): Response => ErrorCode::complete($response, $request));
     })->create();

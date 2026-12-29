@@ -89,7 +89,7 @@ function clusteredStatus(string $name, array $members): array
     return [
         ['type' => 'cluster', 'name' => $name, 'nodes' => count($members), 'quorate' => 1],
         ...array_map(
-            fn (string $member) => ['type' => 'node', 'name' => $member, 'online' => 1],
+            fn (string $member): array => ['type' => 'node', 'name' => $member, 'online' => 1],
             $members,
         ),
     ];
@@ -193,7 +193,7 @@ it('records a reachable node as online', function () {
 });
 
 it('records why an unreachable node failed', function () {
-    Http::fake(['*/api2/json/cluster/resources' => fn () => throw new ConnectionException(
+    Http::fake(['*/api2/json/cluster/resources' => fn (): never => throw new ConnectionException(
         'cURL error 60: SSL certificate problem: unable to get local issuer certificate',
     )]);
 
@@ -653,7 +653,7 @@ it('expires the guest map with the node status it was observed alongside', funct
     // Both facts come from one response, so neither may outlive the other: a
     // node reading `online` beside guests reading `unknown` is unreadable.
     Cache::shouldHaveReceived('put')->once()->withArgs(
-        fn (string $key, array $value, $expiry) => $key === "node:{$this->node->id}:vm-states"
+        fn (string $key, array $value, $expiry): bool => $key === "node:{$this->node->id}:vm-states"
             && $value['states'] === [100 => 'running']
             && $value['observed_at'] === now()->subSeconds(20)->getTimestampMs()
             && $expiry->equalTo(now()->addMinutes(Node::STATUS_TTL_MINUTES))
@@ -884,7 +884,7 @@ it('gives a standalone host its own scope without asking for a certificate', fun
         ->and($cluster->name)->toBeNull()
         ->and($cluster->member_names)->toBe([$this->node->name]);
 
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/certificates/info'));
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/certificates/info'));
 });
 
 it('keeps the known cluster when only the cluster lookup fails', function () {
@@ -931,12 +931,12 @@ it('does not refetch the certificate once the cluster is known', function () {
 });
 
 it('does not ask for the cluster when the node is unreachable', function () {
-    Http::fake(['*/api2/json/cluster/resources' => fn () => throw new ConnectionException('refused')]);
+    Http::fake(['*/api2/json/cluster/resources' => fn (): never => throw new ConnectionException('refused')]);
 
     $this->service->handle($this->node);
 
     // The whole point of ordering it second: a down node must not cost two timeouts.
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/cluster/status'));
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/cluster/status'));
 });
 
 it('attaches a shared pool to every clustered node Proxmox reports it on', function () {
@@ -1480,7 +1480,7 @@ it('does not call a stopped guest running while a backup of it is made', functio
     expect(app(GuestStateCache::class)->stateFor($server))->toBe($after);
 
     // Only asked about when it isn't clear.
-    expect(collect(Http::recorded())->filter(fn (array $pair) => str_ends_with($pair[0]->url(), '/status/current')))
+    expect(collect(Http::recorded())->filter(fn (array $pair): bool => str_ends_with($pair[0]->url(), '/status/current')))
         ->toHaveCount($before === PowerState::RUNNING ? 0 : 1);
 })->with([
     'it was off' => [PowerState::STOPPED, 'prelaunch', PowerState::STOPPED],

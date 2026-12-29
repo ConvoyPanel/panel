@@ -91,7 +91,7 @@ class ImageDefinitionController
         $definition->provisioners()->sync(
             collect($uuids)
                 ->values()
-                ->mapWithKeys(fn (string $uuid, int $position) => [$ids[$uuid] => ['position' => $position]])
+                ->mapWithKeys(fn (string $uuid, int $position): array => [$ids[$uuid] => ['position' => $position]])
                 ->all(),
         );
 

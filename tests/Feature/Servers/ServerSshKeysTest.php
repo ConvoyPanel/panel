@@ -41,10 +41,10 @@ it('takes a removed key out of the guest through its agent', function () {
 
     ($this->save)(LAPTOP_KEY)->assertOk()->assertJsonPath('data.is_removed_from_guest', true);
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
         && ($request->data()['sshkeys'] ?? null) === rawurlencode(LAPTOP_KEY));
     // Only the removed key's own data goes in, so a comment changed in the guest still matches.
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/agent/exec')
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/agent/exec')
         && $request['input-data'] === "AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBCRKhcea98q0ab992AkUGe4cJRV7OHoJ+8cOl39mLXj6e5TMI7Pp9N5Pjd0dOiG3dPR6tH+zLaL4G8kKmfpDNMA=\n");
 });
 
@@ -53,7 +53,7 @@ it('says when a removed key still works in the guest', function () {
 
     ($this->save)('')->assertOk()->assertJsonPath('data.is_removed_from_guest', false);
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
         && ($request->data()['delete'] ?? null) === 'sshkeys');
 });
 
@@ -68,7 +68,7 @@ it('removes nothing from the guest when keys are only added', function () {
         ->assertJsonPath('data.is_removed_from_guest', null)
         ->assertJsonPath('data.is_added_to_guest', true);
 
-    $commands = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/agent/exec'));
+    $commands = Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/agent/exec'));
     expect($commands)->toHaveCount(1)
         // Only the new one, as a whole line.
         ->and($commands->first()[0]['input-data'])->toStartWith('ssh-rsa ')->not->toContain('laptop');
@@ -82,7 +82,7 @@ it('goes back to the default nameservers when a server\'s own are cleared', func
         ->putJson("/api/client/v1/servers/{$this->server->uuid}/settings/network", ['nameservers' => []])
         ->assertOk();
 
-    Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
         && ($request->data()['nameserver'] ?? null) === '9.9.9.9');
 });
 

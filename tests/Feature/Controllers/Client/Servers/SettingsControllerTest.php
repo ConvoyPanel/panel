@@ -187,10 +187,10 @@ it('rejects anything that is not a list of OpenSSH public keys', function (mixed
     )->assertUnprocessable()->assertJsonValidationErrorFor('ssh_keys');
 })->with([
     'not a key' => ['not a key'],
-    'a valid key and a bad one' => [fn () => EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH')."\nnot a key"],
+    'a valid key and a bad one' => [fn (): string => EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH')."\nnot a key"],
     // OpenSSH doesn't read a bare DER key.
     'a DER key' => [fn () => preg_replace('/-----.*?-----|\s/', '', EC::createKey('Ed25519')->getPublicKey()->toString('PKCS8'))],
-    'too long' => [fn () => str_repeat('a', 65537)],
+    'too long' => [fn (): string => str_repeat('a', 65537)],
     'a list' => [['not a string']],
 ]);
 
@@ -238,7 +238,7 @@ function setWindowsPassword(User $user, Server $server, string $password = 'Corr
 
 function sentCipassword(): bool
 {
-    return Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/config')
+    return Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/config')
         && $request->method() === 'PUT'
         && isset($request->data()['cipassword']))->isNotEmpty();
 }
@@ -251,13 +251,13 @@ it('sets a Windows password at once through the guest agent', function () {
         ->assertOk()
         ->assertJsonPath('data.is_applied', true);
 
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/agent/set-user-password')
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/agent/set-user-password')
         && $request['username'] === 'Administrator'
         && $request['password'] === 'Correct-Horse-9!');
     // Still stored for cloud-init, and put on the drive now so a cloudbase-init run that is
     // still to come this boot can't set the old password over it.
     expect(sentCipassword())->toBeTrue();
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/cloudinit') && $request->method() === 'PUT');
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/cloudinit') && $request->method() === 'PUT');
 });
 
 it('saves a Windows password for the next boot when the guest agent is not running', function (string $message) {
@@ -269,7 +269,7 @@ it('saves a Windows password for the next boot when the guest agent is not runni
         ->assertJsonPath('data.is_applied', false);
 
     expect(sentCipassword())->toBeTrue();
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/cloudinit') && $request->method() === 'PUT');
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/cloudinit') && $request->method() === 'PUT');
 })->with([
     'agent not running' => "QEMU guest agent is not running\n",
     'server off' => "VM 104 is not running\n",
@@ -285,7 +285,7 @@ it('tries a timed-out guest agent once more', function () {
 
     setWindowsPassword($user, $server)->assertJsonPath('data.is_applied', true);
 
-    expect(Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/agent/set-user-password')))->toHaveCount(2);
+    expect(Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/agent/set-user-password')))->toHaveCount(2);
 });
 
 it('falls back to the next boot when the guest agent times out twice', function () {
@@ -298,7 +298,7 @@ it('falls back to the next boot when the guest agent times out twice', function 
 
     setWindowsPassword($user, $server)->assertJsonPath('data.is_applied', false);
 
-    expect(Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/agent/set-user-password')))->toHaveCount(2)
+    expect(Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/agent/set-user-password')))->toHaveCount(2)
         ->and(sentCipassword())->toBeTrue();
 });
 

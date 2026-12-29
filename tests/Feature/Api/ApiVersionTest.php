@@ -37,7 +37,7 @@ it('says nothing about a version that is there', function (string $path) {
 it('has no address without a version', function () {
     $without = collect(Route::getRoutes()->getRoutes())
         ->map(fn ($route) => $route->uri())
-        ->filter(fn (string $uri) => preg_match('#^api/(application|client)(?!/v\d+/)#', $uri) === 1);
+        ->filter(fn (string $uri): bool => preg_match('#^api/(application|client)(?!/v\d+/)#', $uri) === 1);
 
     expect($without->all())->toBe([]);
 });

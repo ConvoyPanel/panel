@@ -122,7 +122,7 @@ class ClusterFirewallService
     {
         return $cluster->nodes()
             ->get()
-            ->first(fn (Node $node) => $node->currentStatus() === NodeStatus::ONLINE && $node->proxiesProxmox());
+            ->first(fn (Node $node): bool => $node->currentStatus() === NodeStatus::ONLINE && $node->proxiesProxmox());
     }
 
     /**

@@ -123,7 +123,7 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
 
         // The hourly check tries both of these again.
         $location = new BackupLocation($this->backup->server->node, $archive);
-        rescue(fn () => $identity->record($this->backup, $location));
+        rescue(fn (): bool => $identity->record($this->backup, $location));
 
         if ($this->backup->is_locked) {
             rescue(fn () => $archives->setProtected($location, true));
@@ -162,7 +162,7 @@ class MonitorBackupJob implements ShouldBeUnique, ShouldQueue
             $listed = $archives->archivesOn($server->node, $this->backup->storage, $server->vmid);
             $archive = $name === null
                 ? $archives->identify($server->node, $this->backup, $listed)
-                : $listed->first(fn (BackupData $archive) => $archive->filename === $name && $archive->isComplete());
+                : $listed->first(fn (BackupData $archive): bool => $archive->filename === $name && $archive->isComplete());
 
             if ($archive !== null || $attempt >= $attempts) {
                 return $archive;

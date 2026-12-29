@@ -61,8 +61,8 @@ beforeEach(function () {
 /** Requests that aren't a GET, as `METHOD path`. */
 function changesSent(): array
 {
-    return Http::recorded(fn (Request $request) => $request->method() !== 'GET')
-        ->map(fn (array $pair) => $pair[0]->method().' '.parse_url($pair[0]->url(), PHP_URL_PATH))
+    return Http::recorded(fn (Request $request): bool => $request->method() !== 'GET')
+        ->map(fn (array $pair): string => $pair[0]->method().' '.parse_url($pair[0]->url(), PHP_URL_PATH))
         ->values()
         ->all();
 }
@@ -163,14 +163,14 @@ it('takes a server out of Convoy without touching its VM', function () {
 
 it('allows only routes that exist, and nothing else that changes something', function () {
     $routes = collect(Route::getRoutes()->getRoutes())
-        ->map(fn (RoutingRoute $route) => preg_match('#^api/(client|admin)/#', $route->uri(), $matches) === 1
+        ->map(fn (RoutingRoute $route): ?array => preg_match('#^api/(client|admin)/#', $route->uri(), $matches) === 1
             ? [$matches[1], ...RefuseWhileNodeChangesPaused::describe($route->methods(), $route->uri())]
             : null)
-        ->filter(fn (?array $route) => $route !== null && $route[1] !== '');
+        ->filter(fn (?array $route): bool => $route !== null && $route[1] !== '');
 
     foreach (RefuseWhileNodeChangesPaused::ALLOWED as $api => $entries) {
         foreach ($entries as $entry) {
-            $isUsed = $routes->contains(fn (array $route) => $route[0] === $api && (str_ends_with($entry, '/**')
+            $isUsed = $routes->contains(fn (array $route): bool => $route[0] === $api && (str_ends_with($entry, '/**')
                 ? str_starts_with("{$route[2]}/", substr($entry, 0, -2))
                 : $entry === "{$route[1]} {$route[2]}"));
 
@@ -180,8 +180,8 @@ it('allows only routes that exist, and nothing else that changes something', fun
 
     // Everything that names a server, except what the differences are settled with.
     $open = $routes
-        ->filter(fn (array $route) => str_starts_with($route[2], 'servers') && RefuseWhileNodeChangesPaused::isAllowed(...$route))
-        ->map(fn (array $route) => "{$route[1]} {$route[2]}")
+        ->filter(fn (array $route): bool => str_starts_with($route[2], 'servers') && RefuseWhileNodeChangesPaused::isAllowed(...$route))
+        ->map(fn (array $route): string => "{$route[1]} {$route[2]}")
         ->values()
         ->all();
 
@@ -198,8 +198,8 @@ it('allows only routes that exist, and nothing else that changes something', fun
 
 it('skips the scheduled commands that change nodes, and runs the ones that look', function () {
     $skipped = collect(app(Schedule::class)->events())
-        ->reject(fn ($event) => $event->command === null || $event->filtersPass(app()))
-        ->map(fn ($event) => preg_replace("/^.*artisan'? /", '', (string) $event->command))
+        ->reject(fn ($event): bool => $event->command === null || $event->filtersPass(app()))
+        ->map(fn ($event): ?string => preg_replace("/^.*artisan'? /", '', (string) $event->command))
         ->values()
         ->all();
 
@@ -251,7 +251,7 @@ it('leaves an unfinished restore as it is, which is taken on again after the pau
         'started_at' => now()->subDay(),
     ]);
     $deployment->addSteps(array_map(
-        fn (string $name) => ['name' => $name, 'status' => DeploymentStatus::PENDING, 'progress_mode' => ProgressMode::INDETERMINATE],
+        fn (string $name): array => ['name' => $name, 'status' => DeploymentStatus::PENDING, 'progress_mode' => ProgressMode::INDETERMINATE],
         ['shut-down-vm', 'restore-backup', 'apply-settings', 'start-vm'],
     ));
 
@@ -261,10 +261,10 @@ it('leaves an unfinished restore as it is, which is taken on again after the pau
     expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
         ->and($deployment->fresh()->status)->toBe(DeploymentStatus::RUNNING);
 })->with([
-    'shutting down' => [fn (Deployment $deployment) => new ShutDownForRestoreJob($deployment->steps[0])],
-    'looking for it' => [fn (Deployment $deployment) => new FindRestoreTaskJob($deployment->steps[1])],
-    'restoring' => [fn (Deployment $deployment) => new MonitorBackupRestorationJob($deployment->server, 'UPID:restore')],
-    'applying the settings' => [fn (Deployment $deployment) => new ApplyRestoredSettingsJob($deployment)],
+    'shutting down' => [fn (Deployment $deployment): ShutDownForRestoreJob => new ShutDownForRestoreJob($deployment->steps[0])],
+    'looking for it' => [fn (Deployment $deployment): FindRestoreTaskJob => new FindRestoreTaskJob($deployment->steps[1])],
+    'restoring' => [fn (Deployment $deployment): MonitorBackupRestorationJob => new MonitorBackupRestorationJob($deployment->server, 'UPID:restore')],
+    'applying the settings' => [fn (Deployment $deployment): ApplyRestoredSettingsJob => new ApplyRestoredSettingsJob($deployment)],
 ]);
 
 it("doesn't stop a suspended server that runs until the pause ends", function () {
@@ -339,7 +339,7 @@ it('flags a server whose VMID another VM got after the backup was made', functio
 
 it('starts over when a node stops answering halfway', function () {
     Queue::fake();
-    Http::fake(fn () => throw new ConnectionException('cURL error 7'));
+    Http::fake(fn (): never => throw new ConnectionException('cURL error 7'));
     $comparison = app(NodeComparisonService::class);
     $comparison->polled($this->node);
 
@@ -417,7 +417,7 @@ it('ends the pause, sends what was held back and records who did it', function (
     $this->getJson('/api/admin/node-changes')->assertJsonPath('data.is_paused', false);
 
     Queue::assertPushed(FinishGuestImportJob::class, 1);
-    Queue::assertPushed(FinishGuestImportJob::class, fn (FinishGuestImportJob $job) => $job->server->is($this->server) && $job->removeInterfaces === ['net1']);
+    Queue::assertPushed(FinishGuestImportJob::class, fn (FinishGuestImportJob $job): bool => $job->server->is($this->server) && $job->removeInterfaces === ['net1']);
     Queue::assertPushed(SyncPortForwardsJob::class, 1);
     Queue::assertPushed(ReconcileFirewallPoliciesJob::class, 1);
     Queue::assertPushed(ReconcileNodeAccessJob::class, 1);

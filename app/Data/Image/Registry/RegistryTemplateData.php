@@ -77,10 +77,10 @@ class RegistryTemplateData extends Data
     public static function fromRegistry(array $group, array $template): self
     {
         $disks = collect(Arr::get($template, 'disks', []))
-            ->map(fn (array $disk) => self::diskFrom($disk))
+            ->map(fn (array $disk): ImageDiskData => self::diskFrom($disk))
             ->values();
 
-        $system = $disks->first(fn (ImageDiskData $disk) => $disk->isSystem());
+        $system = $disks->first(fn (ImageDiskData $disk): bool => $disk->isSystem());
         $ostype = (string) Arr::get($template, 'hardware.ostype', 'l26');
 
         return new self(
@@ -94,7 +94,7 @@ class RegistryTemplateData extends Data
             builtAt: (string) ($template['built_at'] ?? ''),
             disks: ImageDiskData::collect($disks->all(), DataCollection::class),
             hardware: self::hardwareFrom(Arr::get($template, 'hardware', []), $system),
-            size: (int) $disks->sum(fn (ImageDiskData $disk) => $disk->size),
+            size: (int) $disks->sum(fn (ImageDiskData $disk): int => $disk->size),
             minimumDisk: $system->virtualSize ?? 0,
         );
     }
@@ -111,7 +111,7 @@ class RegistryTemplateData extends Data
     public function diskHashes(): array
     {
         $hashes = $this->disks->toCollection()
-            ->map(fn (ImageDiskData $disk) => $disk->sha256)
+            ->map(fn (ImageDiskData $disk): string => $disk->sha256)
             ->all();
 
         sort($hashes);
@@ -141,7 +141,7 @@ class RegistryTemplateData extends Data
             virtualSize: self::bytesFrom(Arr::get($disk, 'virtual_size')) ?? $size,
             format: (string) ($disk['format'] ?? 'qcow2'),
             options: collect(Arr::get($disk, 'options', []))
-                ->filter(fn ($value) => is_string($value) || is_int($value))
+                ->filter(fn ($value): bool => is_string($value) || is_int($value))
                 ->all(),
         );
     }
@@ -162,7 +162,7 @@ class RegistryTemplateData extends Data
     private static function hardwareFrom(array $hardware, ?ImageDiskData $system): array
     {
         $overlay = collect($hardware)
-            ->reject(fn ($value, string $key) => $key === 'ostype'
+            ->reject(fn ($value, string $key): bool => $key === 'ostype'
                 || in_array($key, self::NOT_PROXMOX_KEYS, true)
                 || in_array($key, ValidHardwareProfile::COMPUTED_KEYS, true)
                 || preg_match(ValidHardwareProfile::COMPUTED_PATTERN, $key))

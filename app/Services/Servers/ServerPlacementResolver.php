@@ -80,7 +80,7 @@ class ServerPlacementResolver
         }
 
         // Better one that only needs an answer than one that can't take the server at all.
-        $best = $refused->first(fn (ServerPlacementData $placement) => $placement->problem === PlacementProblem::NETWORK_NOT_CHOSEN);
+        $best = $refused->first(fn (ServerPlacementData $placement): bool => $placement->problem === PlacementProblem::NETWORK_NOT_CHOSEN);
 
         if ($best !== null) {
             return $best;
@@ -105,14 +105,14 @@ class ServerPlacementResolver
         $networks = $this->networks->on($node, $ipv4Count, $ipv6Count, $networkInterfaceId);
 
         $asked = $networks
-            ->filter(fn (ServerNetworkData $network) => $networkInterfaceId === null || $network->networkInterfaceId === $networkInterfaceId)
-            ->filter(fn (ServerNetworkData $network) => match (true) {
+            ->filter(fn (ServerNetworkData $network): bool => $networkInterfaceId === null || $network->networkInterfaceId === $networkInterfaceId)
+            ->filter(fn (ServerNetworkData $network): bool => match (true) {
                 $vlanTag !== null => $network->effectiveVlanTag === $vlanTag,
                 $keepsToBridge => $network->vlanTag === null,
                 default => true,
             });
-        $enough = $asked->filter(fn (ServerNetworkData $network) => $network->hasEnough);
-        $network = $enough->first(fn (ServerNetworkData $network) => $network->vlanTag === null || $vlanTag !== null)
+        $enough = $asked->filter(fn (ServerNetworkData $network): bool => $network->hasEnough);
+        $network = $enough->first(fn (ServerNetworkData $network): bool => $network->vlanTag === null || $vlanTag !== null)
             ?? ($enough->count() === 1 ? $enough->first() : null);
 
         $problem = match (true) {
@@ -168,7 +168,7 @@ class ServerPlacementResolver
      */
     private function nowhere(Collection $refused, Collection $full, array $tags): ServerPlacementData
     {
-        $why = $refused->map(fn (ServerPlacementData $placement) => $placement->message)->concat($full)->take(self::NODES_NAMED);
+        $why = $refused->map(fn (ServerPlacementData $placement): ?string => $placement->message)->concat($full)->take(self::NODES_NAMED);
 
         return new ServerPlacementData(
             nodeId: null,
@@ -279,8 +279,8 @@ class ServerPlacementResolver
         $storages = $node->storages()->stores(StorageContentType::KVM)
             ->orderBy('storages.id')->get()
             ->filter(fn (Storage $storage) => $storage->settingsOn($node)['is_placement_target'])
-            ->filter(fn (Storage $storage) => $this->capacity->rejects($node, $storage, $disk) === null)
-            ->map(fn (Storage $storage) => [
+            ->filter(fn (Storage $storage): bool => $this->capacity->rejects($node, $storage, $disk) === null)
+            ->map(fn (Storage $storage): array => [
                 'id' => $storage->id,
                 'holds_backups' => $storage->stores(StorageContentType::BACKUPS),
                 'free' => $this->liveStorage->freeForConvoy($node, $storage),

@@ -50,7 +50,7 @@ class AddressFactory extends Factory
     /** A structural address the panel reserved itself (network, broadcast, gateway). */
     public function systemReserved(): self
     {
-        return $this->state(fn () => [
+        return $this->state(fn (): array => [
             'state' => AddressState::Reserved,
             'state_reason' => AddressStateReason::System,
         ]);
@@ -58,7 +58,7 @@ class AddressFactory extends Factory
 
     public function ipv6(): self
     {
-        return $this->state(fn () => [
+        return $this->state(fn (): array => [
             'address_block_id' => AddressBlock::factory()->ipv6(),
             'ip' => $this->faker->unique()->ipv6(),
             'prefix_length' => 128,

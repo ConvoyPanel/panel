@@ -29,7 +29,7 @@ class AddressChangeData extends Data
         $new = $allocated->groupBy(fn (Address $address) => $address->version->value);
 
         return $released
-            ->sortBy(fn (Address $address) => $address->version === AddressVersion::IPv4 ? 0 : 1)
+            ->sortBy(fn (Address $address): int => $address->version === AddressVersion::IPv4 ? 0 : 1)
             ->map(function (Address $address) use ($new) {
                 $replacement = $new->get($address->version->value)?->shift();
 

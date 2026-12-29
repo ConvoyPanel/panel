@@ -202,7 +202,7 @@ class SettingsController
         // Both halves come out of one config read. Asking the service for disks
         // and boot order separately would issue the same PVE request twice.
         $config = $this->allocationService->getConfig($server);
-        $devices = $config->disks->values()->map(fn (DiskData $disk) => StorageDeviceData::fromDisk($disk));
+        $devices = $config->disks->values()->map(fn (DiskData $disk): StorageDeviceData => StorageDeviceData::fromDisk($disk));
         $names = ISO::namesOf($devices->pluck('mediaName')->filter());
 
         return new ServerStorageData(
@@ -210,7 +210,7 @@ class SettingsController
                 $device->mediaName = $names[$device->mediaName] ?? $device->mediaName;
             }),
             bootOrder: $config->bootOrder
-                ->map(fn (DiskData $disk) => $disk->interface->value)
+                ->map(fn (DiskData $disk): string => $disk->interface->value)
                 ->values()
                 ->all(),
         );
@@ -400,10 +400,10 @@ class SettingsController
                 'ssh_key_count' => $type === AuthenticationType::KEY
                     ? count(array_filter(
                         preg_split('/\R/', (string) $request->ssh_keys),
-                        fn (string $key) => trim($key) !== '',
+                        fn (string $key): bool => trim($key) !== '',
                     ))
                     : null,
-            ], fn ($value) => $value !== null),
+            ], fn ($value): bool => $value !== null),
         );
 
         return $result;

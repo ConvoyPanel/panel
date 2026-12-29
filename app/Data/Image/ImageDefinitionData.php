@@ -63,7 +63,7 @@ class ImageDefinitionData extends Data
     {
         $latest = $definition->relationLoaded('versions')
             ? $definition->versions->where('is_active', true)->sortByDesc(
-                fn ($v) => [$v->version_major, $v->version_minor, $v->version_patch],
+                fn ($v): array => [$v->version_major, $v->version_minor, $v->version_patch],
             )->first()
             : $definition->latestVersion();
 

@@ -74,8 +74,8 @@ class CloudinitConfigData extends Data
             searchDomain: $get('searchdomain'),
             sshKeys: $exists('sshkeys') ? rawurldecode($get('sshkeys')) : null,
             ipConfigs: collect($raw)
-                ->filter(fn ($value, $key) => preg_match('/^ipconfig\d+$/', $key))
-                ->mapWithKeys(fn ($value, $key) => [
+                ->filter(fn ($value, $key): int|false => preg_match('/^ipconfig\d+$/', $key))
+                ->mapWithKeys(fn ($value, $key): array => [
                     (int) substr($key, strlen('ipconfig')) => IpConfigData::fromString($value),
                 ]),
         );

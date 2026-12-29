@@ -32,12 +32,12 @@ final class NodeTags
      */
     public static function normalize(mixed $tags): mixed
     {
-        if (! is_array($tags) || array_filter($tags, fn ($tag) => ! is_string($tag)) !== []) {
+        if (! is_array($tags) || array_filter($tags, fn ($tag): bool => ! is_string($tag)) !== []) {
             return $tags;
         }
 
         $tags = array_map(fn (string $tag) => Str::lower(trim($tag)), $tags);
-        $tags = array_values(array_unique(array_filter($tags, fn (string $tag) => $tag !== '')));
+        $tags = array_values(array_unique(array_filter($tags, fn (string $tag): bool => $tag !== '')));
         sort($tags);
 
         return $tags;
