@@ -12,14 +12,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('server_disks', function (Blueprint $table) {
+        Schema::table('server_disks', function (Blueprint $table): void {
             $table->foreignId('moving_to_storage_id')->nullable()->constrained('storages')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::table('server_disks', function (Blueprint $table) {
+        Schema::table('server_disks', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('moving_to_storage_id');
         });
     }

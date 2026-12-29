@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Queue;
 
 const INSTALL_UUID = '5c8b1f0e-6a0c-4f43-9a36-3f3b3c1f9a10';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Queue::fake();
     [, , $this->server] = createServerModel();
     $this->server->update(['lifecycle' => ServerLifecycle::INSTALLING, 'smbios_uuid' => INSTALL_UUID]);
@@ -73,7 +73,7 @@ beforeEach(function () {
         ->map(fn (array $pair) => $pair[0]->method().' '.basename($pair[0]->url()))->values()->all();
 });
 
-it('waits for the VM that is being created, then stops it', function () {
+it('waits for the VM that is being created, then stops it', function (): void {
     $step = ($this->deletion)();
 
     ($this->stop)($step)->assertReleased(3)->assertNotFailed();
@@ -88,7 +88,7 @@ it('waits for the VM that is being created, then stops it', function () {
         ->and(($this->writes)())->toBe(['POST stop']);
 });
 
-it('leaves a VM alone that turns out to be another one\'s', function () {
+it('leaves a VM alone that turns out to be another one\'s', function (): void {
     $step = ($this->deletion)();
     ($this->stop)($step)->assertReleased(3);
 
@@ -99,7 +99,7 @@ it('leaves a VM alone that turns out to be another one\'s', function () {
         ->and(($this->writes)())->toBe([]);
 });
 
-it('finds no VM once its creation failed', function () {
+it('finds no VM once its creation failed', function (): void {
     $step = ($this->deletion)();
     ($this->stop)($step)->assertReleased(3);
 
@@ -110,7 +110,7 @@ it('finds no VM once its creation failed', function () {
         ->and(($this->writes)())->toBe([]);
 });
 
-it('gives up on a VM that is still being created after half an hour', function () {
+it('gives up on a VM that is still being created after half an hour', function (): void {
     $step = ($this->deletion)();
     ($this->stop)($step)->assertReleased(3);
 
@@ -120,7 +120,7 @@ it('gives up on a VM that is still being created after half an hour', function (
         ->and(($this->writes)())->toBe([]);
 });
 
-it('waits for a step of the install that is still running', function () {
+it('waits for a step of the install that is still running', function (): void {
     // The create was sent and hasn't been answered. It has been tried for a while.
     $this->import->update(['task_upid' => null, 'started_at' => now()->subMinutes(10)]);
     $this->config = null;
@@ -135,7 +135,7 @@ it('waits for a step of the install that is still running', function () {
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
-it('ends the install, so that nothing starts the VM again', function () {
+it('ends the install, so that nothing starts the VM again', function (): void {
     Webhook::create(['url' => 'https://hooks.example.test', 'events' => ['server.*'], 'secret' => Webhook::generateSecret()]);
     $start = $this->install->addSteps([['name' => 'start-vm', 'status' => DeploymentStatus::PENDING]])[0];
     ($this->deletion)();
@@ -159,7 +159,7 @@ it('ends the install, so that nothing starts the VM again', function () {
         ->and(WebhookDelivery::query()->count())->toBe(0);
 });
 
-it('leaves the server to its deletion when a step of the install ends late', function (Closure $end) {
+it('leaves the server to its deletion when a step of the install ends late', function (Closure $end): void {
     ($this->deletion)();
 
     $end(Deployment::query()->findOrFail($this->install->id));
@@ -171,7 +171,7 @@ it('leaves the server to its deletion when a step of the install ends late', fun
     'and is the last' => [fn (Deployment $install) => $install->complete()],
 ]);
 
-it('doesn\'t cancel the rebuild of a server that is being deleted', function () {
+it('doesn\'t cancel the rebuild of a server that is being deleted', function (): void {
     $this->install->update(['type' => DeploymentType::REINSTALL]);
     $this->import->update(['name' => 'fetch-image']);
     ($this->deletion)();
@@ -180,7 +180,7 @@ it('doesn\'t cancel the rebuild of a server that is being deleted', function () 
         ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::DELETING);
 });
 
-it('says what a server is busy with when it can\'t be deleted', function (ServerLifecycle $lifecycle, string $message) {
+it('says what a server is busy with when it can\'t be deleted', function (ServerLifecycle $lifecycle, string $message): void {
     $this->server->update(['lifecycle' => $lifecycle]);
 
     $this->actingAs(admin())->deleteJson("/api/admin/servers/{$this->server->uuid}")

@@ -57,7 +57,7 @@ function createWithVmid(Node $node): int
     return $vmid;
 }
 
-it('starts at Proxmox\'s nextid and skips every VMID a guest has', function () {
+it('starts at Proxmox\'s nextid and skips every VMID a guest has', function (): void {
     fakeVmids(100, [100, 101, 102, 104]);
     $node = Node::factory()->create();
 
@@ -65,7 +65,7 @@ it('starts at Proxmox\'s nextid and skips every VMID a guest has', function () {
         ->and(vmids()->allocate($node))->toBe(105);
 });
 
-it('skips the VMIDs the panel has given servers whose guests don\'t exist yet', function () {
+it('skips the VMIDs the panel has given servers whose guests don\'t exist yet', function (): void {
     fakeVmids(100);
     [, $node, $server] = createServerModel();
     $server->forceFill(['vmid' => 100])->save();
@@ -73,7 +73,7 @@ it('skips the VMIDs the panel has given servers whose guests don\'t exist yet', 
     expect(vmids()->allocate($node))->toBe(101);
 });
 
-it('never hands out a VMID twice, even once its server is gone', function () {
+it('never hands out a VMID twice, even once its server is gone', function (): void {
     fakeVmids(100);
     $node = Node::factory()->create();
 
@@ -83,7 +83,7 @@ it('never hands out a VMID twice, even once its server is gone', function () {
     expect(vmids()->allocate($node))->toBe($first + 1);
 });
 
-it('hands out VMIDs from a range when the scope has one', function () {
+it('hands out VMIDs from a range when the scope has one', function (): void {
     fakeVmids(100);
     $node = Node::factory()->create();
     vmids()->scopeRow($node)->update(['range_start' => 10000, 'range_end' => 10001]);
@@ -93,7 +93,7 @@ it('hands out VMIDs from a range when the scope has one', function () {
         ->and(fn () => vmids()->allocate($node))->toThrow(NoUniqueVmidException::class, 'Every VMID from 10000 to 10001 is taken.');
 });
 
-it('reuses a range\'s VMIDs that came free once the top of it is used up', function () {
+it('reuses a range\'s VMIDs that came free once the top of it is used up', function (): void {
     fakeVmids(100);
     [, $node, $server] = createServerModel();
     vmids()->scopeRow($node)->update(['range_start' => 10000, 'range_end' => 10002]);
@@ -113,7 +113,7 @@ it('reuses a range\'s VMIDs that came free once the top of it is used up', funct
  * The counter is the range's. One left above a new range made every VMID in it unusable, and
  * one left at 9005 by a range that was cleared kept the node on 9005 and up for good.
  */
-it('starts a new range from its lowest free VMID', function () {
+it('starts a new range from its lowest free VMID', function (): void {
     fakeVmids(100, [200]);
     $node = Node::factory()->create();
     vmids()->scopeRow($node)->update(['next_vmid' => 9005]);
@@ -125,7 +125,7 @@ it('starts a new range from its lowest free VMID', function () {
     expect(vmids()->allocate($node))->toBe(100);
 });
 
-it('keeps counting when a range is saved unchanged', function () {
+it('keeps counting when a range is saved unchanged', function (): void {
     fakeVmids(100);
     $node = Node::factory()->create();
     vmids()->setRange($node, 200, 210);
@@ -136,7 +136,7 @@ it('keeps counting when a range is saved unchanged', function () {
     expect(vmids()->allocate($node))->toBe(201);
 });
 
-it('refuses a VMID the caller chose once another creation has it', function () {
+it('refuses a VMID the caller chose once another creation has it', function (): void {
     [, $node, $server] = createServerModel();
     $server->forceFill(['vmid' => 151])->save();
 
@@ -144,7 +144,7 @@ it('refuses a VMID the caller chose once another creation has it', function () {
         ->and(fn () => vmids()->claim($node, 151))->toThrow(NoUniqueVmidException::class, 'VMID 151 is taken.');
 });
 
-it('shares one sequence between the nodes of a cluster', function () {
+it('shares one sequence between the nodes of a cluster', function (): void {
     fakeVmids(100);
     $cluster = Cluster::factory()->create();
     $first = Node::factory()->create(['cluster_id' => $cluster->id]);
@@ -155,7 +155,7 @@ it('shares one sequence between the nodes of a cluster', function () {
         ->and(VmidScope::query()->count())->toBe(1);
 });
 
-it('gives standalone nodes a sequence each', function () {
+it('gives standalone nodes a sequence each', function (): void {
     fakeVmids(100);
     $first = Node::factory()->create(['cluster_id' => Cluster::factory()->standalone()->create()->id]);
     $second = Node::factory()->create();
@@ -169,7 +169,7 @@ it('gives standalone nodes a sequence each', function () {
  * both read the same counter. A second connection stands in for the other worker, holding the
  * scope's lock the way an allocation in progress does.
  */
-it('waits for an allocation in progress in the same scope', function () {
+it('waits for an allocation in progress in the same scope', function (): void {
     fakeVmids(100);
     $node = Node::factory()->create();
     $other = Node::factory()->create();
@@ -197,7 +197,7 @@ it('waits for an allocation in progress in the same scope', function () {
     expect(vmids()->allocate($node))->toBe(100);
 });
 
-it('moves a server whose VMID was taken to a new one', function () {
+it('moves a server whose VMID was taken to a new one', function (): void {
     fakeVmids(100, [100, 101]);
     [, , $server] = createServerModel();
     $server->forceFill(['vmid' => 101])->save();
@@ -208,7 +208,7 @@ it('moves a server whose VMID was taken to a new one', function () {
         ->and($server->fresh()->vmid)->toBe(102);
 });
 
-it('shows and sets the range for a node\'s whole cluster', function () {
+it('shows and sets the range for a node\'s whole cluster', function (): void {
     $cluster = Cluster::factory()->create(['name' => 'east']);
     $node = Node::factory()->create(['cluster_id' => $cluster->id]);
     $sibling = Node::factory()->create(['cluster_id' => $cluster->id]);
@@ -226,7 +226,7 @@ it('shows and sets the range for a node\'s whole cluster', function () {
         ->assertJsonPath('data.range_end', 19999);
 });
 
-it('clears the range', function () {
+it('clears the range', function (): void {
     $node = Node::factory()->create();
     vmids()->scopeRow($node)->update(['range_start' => 10000, 'range_end' => 19999]);
 
@@ -237,7 +237,7 @@ it('clears the range', function () {
         ->assertJsonPath('data.range_start', null);
 });
 
-it('refuses a range Proxmox can\'t use or that ends before it starts', function (array $range, string $field) {
+it('refuses a range Proxmox can\'t use or that ends before it starts', function (array $range, string $field): void {
     $node = Node::factory()->create();
 
     $this->actingAs(admin())
@@ -249,7 +249,7 @@ it('refuses a range Proxmox can\'t use or that ends before it starts', function 
     'backwards' => [['range_start' => 20000, 'range_end' => 10000], 'range_end'],
 ]);
 
-it('finds a guest in the cluster by VMID, with its lock', function () {
+it('finds a guest in the cluster by VMID, with its lock', function (): void {
     Http::fake(['*/cluster/resources*' => Http::response(['data' => [
         ['id' => 'qemu/100', 'type' => 'qemu', 'vmid' => 100, 'name' => 'web', 'node' => 'pve'],
         ['id' => 'lxc/101', 'type' => 'lxc', 'vmid' => 101, 'name' => 'ct', 'node' => 'pve', 'lock' => 'create'],
@@ -261,7 +261,7 @@ it('finds a guest in the cluster by VMID, with its lock', function () {
         ->and($client->getGuest(102))->toBeNull();
 });
 
-it('tells a VMID that is taken from a node that failed, whatever Proxmox calls it', function (array $body, int $status, ?bool $available) {
+it('tells a VMID that is taken from a node that failed, whatever Proxmox calls it', function (array $body, int $status, ?bool $available): void {
     Http::fake(['*/cluster/nextid*' => Http::response($body, $status)]);
     $client = app(ProxmoxAllocationClient::class)->setNode(Node::factory()->create());
 
@@ -277,7 +277,7 @@ it('tells a VMID that is taken from a node that failed, whatever Proxmox calls i
     'a failure' => [['message' => 'cluster not ready - no quorum?'], 500, null],
 ]);
 
-it('counts the VMID of a migration under way as taken, until it ends', function () {
+it('counts the VMID of a migration under way as taken, until it ends', function (): void {
     fakeVmids(125, [125]);
     $node = Node::factory()->create();
     $source = Node::factory()->create();
@@ -307,11 +307,11 @@ it('counts the VMID of a migration under way as taken, until it ends', function 
     expect(vmids()->claim($node, 126))->toBe(126);
 });
 
-it('says which node is not answering instead of naming the VMID', function () {
+it('says which node is not answering instead of naming the VMID', function (): void {
     $node = Node::factory()->create();
     Http::fake(fn () => throw new ConnectionException('cURL error 7: Failed to connect'));
 
-    expect(fn () => vmids()->allocate($node))->toThrow(function (NextVMIDRetrievalException $e) use ($node) {
+    expect(fn () => vmids()->allocate($node))->toThrow(function (NextVMIDRetrievalException $e) use ($node): void {
         expect($e->getMessage())->toBe("{$node->display_name} isn't answering. Choose another node, or try again later.")
             ->and($e->errorCode())->toBe('node_unreachable');
     });

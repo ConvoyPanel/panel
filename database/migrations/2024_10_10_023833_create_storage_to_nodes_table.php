@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('storage_to_node', function (Blueprint $table) {
+        Schema::create('storage_to_node', function (Blueprint $table): void {
             $table->foreignId('storage_id')->constrained()->onDelete('cascade');
             $table->foreignId('node_id')->constrained()->onDelete('cascade');
         });

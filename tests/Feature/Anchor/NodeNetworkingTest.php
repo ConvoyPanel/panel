@@ -24,7 +24,7 @@ use Illuminate\Testing\TestResponse;
  * to an installation, and what an admin sees and edits.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     // Enrollment is throttled per IP, and the limiter outlives the rollback.
     Cache::flush();
 });
@@ -63,29 +63,29 @@ function relayClaim(string $token, Relay $relay): array
     return app(JWTService::class)->decode($relay->anchorSecret(), $token)->claims()->get('relay');
 }
 
-describe('agent address', function () {
-    it('is the node address on the agent port', function () {
+describe('agent address', function (): void {
+    it('is the node address on the agent port', function (): void {
         expect(remoteConfigAgent()->anchorPublicUrl())->toBe('https://pve-01.example.com:2115');
     });
 
-    it('brackets an IPv6 node address', function () {
+    it('brackets an IPv6 node address', function (): void {
         expect(remoteConfigAgent(['fqdn' => '2001:db8::7'])->anchorPublicUrl())->toBe('https://[2001:db8::7]:2115');
     });
 
-    it('uses the override when one is set', function () {
+    it('uses the override when one is set', function (): void {
         $node = remoteConfigAgent(['agent_public_url' => 'https://agent.example.net']);
 
         expect($node->anchorPublicUrl())->toBe('https://agent.example.net')
             ->and($node->agentUrlIsDerived())->toBeFalse();
     });
 
-    it('has none when the node has no agent', function () {
+    it('has none when the node has no agent', function (): void {
         expect(Node::factory()->withoutAgent()->create()->anchorPublicUrl())->toBeNull();
     });
 });
 
-describe('TLS to the node', function () {
-    it('checks the chain against the cluster CA without the hostname', function () {
+describe('TLS to the node', function (): void {
+    it('checks the chain against the cluster CA without the hostname', function (): void {
         $node = Node::factory()->create(['should_verify_tls' => true, 'tls_ca' => networkingCa()]);
 
         $options = ProxmoxClient::tlsOptions($node);
@@ -94,20 +94,20 @@ describe('TLS to the node', function () {
             ->and($options['curl'][CURLOPT_SSL_VERIFYHOST])->toBe(0);
     });
 
-    it('keeps the hostname check for a public certificate', function () {
+    it('keeps the hostname check for a public certificate', function (): void {
         $node = Node::factory()->create(['should_verify_tls' => true, 'tls_ca' => null]);
 
         expect(ProxmoxClient::tlsOptions($node))->toBe(['verify' => true]);
     });
 
-    it('hands relays and migration destinations the cluster CA when the panel does not verify the node', function () {
+    it('hands relays and migration destinations the cluster CA when the panel does not verify the node', function (): void {
         $node = remoteConfigAgent(['tls_ca' => networkingCa(), 'should_verify_tls' => false]);
 
         expect(ProxmoxClient::tlsOptions($node))->toBe(['verify' => false])
             ->and($node->agentTrustedCa())->toBe(networkingCa());
     });
 
-    it('verifies an overridden agent address the ordinary way', function () {
+    it('verifies an overridden agent address the ordinary way', function (): void {
         $node = remoteConfigAgent(['tls_ca' => networkingCa(), 'agent_public_url' => 'https://agent.example.net']);
 
         expect($node->anchorHttpOptions())->toBe([])
@@ -115,8 +115,8 @@ describe('TLS to the node', function () {
     });
 });
 
-describe('heartbeat reply', function () {
-    it('tells an agent at its own address to serve TLS on every interface', function () {
+describe('heartbeat reply', function (): void {
+    it('tells an agent at its own address to serve TLS on every interface', function (): void {
         $node = remoteConfigAgent();
 
         $config = heartbeat($node)->assertOk()->json('config');
@@ -128,7 +128,7 @@ describe('heartbeat reply', function () {
         ])->and($config['panel_url'])->toEndWith('/');
     });
 
-    it('sends an older agent only the panel URL', function () {
+    it('sends an older agent only the panel URL', function (): void {
         $node = remoteConfigAgent(capabilities: []);
 
         expect(heartbeat($node)->assertOk()->json('config'))
@@ -136,19 +136,19 @@ describe('heartbeat reply', function () {
             ->not->toHaveKeys(['listen_addr', 'tls']);
     });
 
-    it('leaves an agent behind an override listening where it is', function () {
+    it('leaves an agent behind an override listening where it is', function (): void {
         $node = remoteConfigAgent(['agent_public_url' => 'https://agent.example.net']);
 
         expect(heartbeat($node)->assertOk()->json('config'))->not->toHaveKeys(['listen_addr', 'tls']);
     });
 
-    it('sends the node its own panel URL override', function () {
+    it('sends the node its own panel URL override', function (): void {
         $node = remoteConfigAgent(['agent_panel_url_override' => 'https://panel.internal']);
 
         expect(heartbeat($node)->json('config.panel_url'))->toBe('https://panel.internal/');
     });
 
-    it('changes the revision when a setting changes', function () {
+    it('changes the revision when a setting changes', function (): void {
         $node = remoteConfigAgent();
         $before = heartbeat($node)->json('config.revision');
 
@@ -157,7 +157,7 @@ describe('heartbeat reply', function () {
         expect(heartbeat($node)->json('config.revision'))->not->toBe($before);
     });
 
-    it('records the revision the agent applied', function () {
+    it('records the revision the agent applied', function (): void {
         $node = remoteConfigAgent(capabilities: [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]);
 
         heartbeat($node, ['config' => ['revision' => $node->anchorSettingsRevision()]])->assertOk();
@@ -166,7 +166,7 @@ describe('heartbeat reply', function () {
             ->and($node->anchorConfigError())->toBeNull();
     });
 
-    it('sends the settings again to an agent whose config file was edited by hand', function () {
+    it('sends the settings again to an agent whose config file was edited by hand', function (): void {
         $node = remoteConfigAgent(['agent_capabilities' => [AnchorProtocol::REMOTE_CONFIG_CAPABILITY]]);
         $applied = $node->anchorSettingsRevision();
 
@@ -183,7 +183,7 @@ describe('heartbeat reply', function () {
         expect(heartbeat($node, ['config' => ['revision' => $offered]])->json('config.revision'))->not->toBe($offered);
     });
 
-    it('records settings the agent refused', function () {
+    it('records settings the agent refused', function (): void {
         $node = remoteConfigAgent();
 
         heartbeat($node, ['config' => [
@@ -200,7 +200,7 @@ describe('heartbeat reply', function () {
             ]);
     });
 
-    it('keeps the recorded revision when a heartbeat has no config', function () {
+    it('keeps the recorded revision when a heartbeat has no config', function (): void {
         $node = remoteConfigAgent(['agent_config_revision' => 'bbbbbbbbbbbbbbbb']);
 
         heartbeat($node)->assertOk();
@@ -208,12 +208,12 @@ describe('heartbeat reply', function () {
         expect($node->refresh()->agent_config_revision)->toBe('bbbbbbbbbbbbbbbb');
     });
 
-    it('cannot say whether an agent without remote settings is current', function () {
+    it('cannot say whether an agent without remote settings is current', function (): void {
         expect(remoteConfigAgent(capabilities: [])->anchorSettingsApplied())->toBeNull();
     });
 });
 
-describe('re-enrollment', function () {
+describe('re-enrollment', function (): void {
     /** Puts a rotation token on the node, as the admin enrollment endpoint does. */
     function rotationToken(Node $node): string
     {
@@ -226,7 +226,7 @@ describe('re-enrollment', function () {
         return $token;
     }
 
-    it('writes TLS on every interface for an agent that can take it', function () {
+    it('writes TLS on every interface for an agent that can take it', function (): void {
         Http::fake(['*' => Http::response(['status' => 'ok'])]);
         $node = remoteConfigAgent(capabilities: []);
 
@@ -243,7 +243,7 @@ describe('re-enrollment', function () {
         ])->and($node->anchorCan(AnchorProtocol::TLS_CAPABILITY))->toBeTrue();
     });
 
-    it('keeps an older agent on loopback without TLS', function () {
+    it('keeps an older agent on loopback without TLS', function (): void {
         Http::fake(['*' => Http::response(['status' => 'ok'])]);
         $node = remoteConfigAgent(capabilities: []);
 
@@ -257,8 +257,8 @@ describe('re-enrollment', function () {
     });
 });
 
-describe('bundled relay', function () {
-    beforeEach(function () {
+describe('bundled relay', function (): void {
+    beforeEach(function (): void {
         config([
             'convoy.relay.token' => 'bundled-relay-token',
             'convoy.relay.panel_url' => 'http://web:8081',
@@ -279,7 +279,7 @@ describe('bundled relay', function () {
         ]);
     }
 
-    it('enrolls with the token from the panel environment', function () {
+    it('enrolls with the token from the panel environment', function (): void {
         $config = enrollBundled()->assertOk()->json('config');
 
         $relay = Relay::where('bundled', true)->sole();
@@ -296,13 +296,13 @@ describe('bundled relay', function () {
             ->and($relay->anchorCan(AnchorProtocol::RELAY_CA_CAPABILITY))->toBeTrue();
     });
 
-    it('becomes the default relay when none is set', function () {
+    it('becomes the default relay when none is set', function (): void {
         enrollBundled()->assertOk();
 
         expect(app(AnchorSettings::class)->defaultRelay()?->bundled)->toBeTrue();
     });
 
-    it('leaves a default an admin chose', function () {
+    it('leaves a default an admin chose', function (): void {
         $chosen = Relay::factory()->enrolled()->create();
         $settings = app(AnchorSettings::class);
         $settings->default_relay_id = $chosen->id;
@@ -313,7 +313,7 @@ describe('bundled relay', function () {
         expect(app(AnchorSettings::class)->default_relay_id)->toBe($chosen->id);
     });
 
-    it('reuses its row and rotates the secret on every enrollment', function () {
+    it('reuses its row and rotates the secret on every enrollment', function (): void {
         $first = enrollBundled()->json('config.secret');
         $second = enrollBundled()->json('config.secret');
 
@@ -321,13 +321,13 @@ describe('bundled relay', function () {
             ->and($second)->not->toBe($first);
     });
 
-    it('refuses the token for an agent', function () {
+    it('refuses the token for an agent', function (): void {
         enrollBundled('agent')->assertUnprocessable();
 
         expect(Relay::count())->toBe(0);
     });
 
-    it('refuses the token on the public site', function (string $port) {
+    it('refuses the token on the public site', function (string $port): void {
         $this->withServerVariables(['CONVOY_LISTENER_PORT' => $port]);
 
         enrollBundled()->assertUnprocessable();
@@ -337,27 +337,27 @@ describe('bundled relay', function () {
         enrollBundled()->assertOk();
     })->with(['8080', '8443']);
 
-    it('takes the token anywhere once the relay is pointed at another address', function () {
+    it('takes the token anywhere once the relay is pointed at another address', function (): void {
         config(['convoy.relay.panel_url' => 'https://panel.example.com']);
         $this->withServerVariables(['CONVOY_LISTENER_PORT' => '8443']);
 
         enrollBundled()->assertOk();
     });
 
-    it('is not a way in when no token is configured', function () {
+    it('is not a way in when no token is configured', function (): void {
         config(['convoy.relay.token' => null]);
 
         enrollBundled()->assertUnprocessable();
     });
 
-    it('follows the panel address', function () {
+    it('follows the panel address', function (): void {
         enrollBundled()->assertOk();
         config(['app.url' => 'https://new.example.com/']);
 
         expect(Relay::where('bundled', true)->sole()->anchorPublicUrl())->toBe('https://new.example.com/relay');
     });
 
-    it('cannot be deleted from the panel', function () {
+    it('cannot be deleted from the panel', function (): void {
         enrollBundled()->assertOk();
         $relay = Relay::where('bundled', true)->sole();
 
@@ -366,7 +366,7 @@ describe('bundled relay', function () {
         expect($relay->fresh())->not->toBeNull();
     });
 
-    it('takes only a new name', function () {
+    it('takes only a new name', function (): void {
         enrollBundled()->assertOk();
         $relay = Relay::where('bundled', true)->sole();
 
@@ -380,7 +380,7 @@ describe('bundled relay', function () {
     });
 });
 
-describe('console sessions', function () {
+describe('console sessions', function (): void {
     function consoleFor(Node $node): ConsoleSessionData
     {
         [, , $server] = createServerModel();
@@ -390,7 +390,7 @@ describe('console sessions', function () {
         return app(AnchorSessionService::class)->create($server->refresh(), admin(), ConsoleType::NOVNC);
     }
 
-    it('goes through the default relay and hands it the cluster CA', function () {
+    it('goes through the default relay and hands it the cluster CA', function (): void {
         $node = remoteConfigAgent(['tls_ca' => networkingCa()], [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]);
         $relay = Relay::factory()->enrolled()->create([
             'capabilities' => ['console.relay', AnchorProtocol::RELAY_CA_CAPABILITY],
@@ -408,7 +408,7 @@ describe('console sessions', function () {
             ]);
     });
 
-    it('prefers the node relay over the default', function () {
+    it('prefers the node relay over the default', function (): void {
         $node = remoteConfigAgent();
         $own = Relay::factory()->enrolled()->create();
         $default = Relay::factory()->enrolled()->create();
@@ -420,7 +420,7 @@ describe('console sessions', function () {
         expect(app(AnchorSessionService::class)->relayFor($node->refresh())->id)->toBe($own->id);
     });
 
-    it('refuses a relay too old to check the node certificate', function () {
+    it('refuses a relay too old to check the node certificate', function (): void {
         $node = remoteConfigAgent(['tls_ca' => networkingCa()], [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]);
         $relay = Relay::factory()->enrolled()->create(['name' => 'Old relay']);
         $node->update(['relay_id' => $relay->id]);
@@ -430,8 +430,8 @@ describe('console sessions', function () {
     });
 });
 
-describe('connectivity card', function () {
-    it('describes each path for a node with an agent', function () {
+describe('connectivity card', function (): void {
+    it('describes each path for a node with an agent', function (): void {
         Http::fake(['pve-01.example.com:2115/api/v1/info' => Http::response(['mode' => 'agent'])]);
         $node = remoteConfigAgent(['agent_config_revision' => null]);
         $node->update(['agent_config_revision' => $node->anchorSettingsRevision()]);
@@ -452,7 +452,7 @@ describe('connectivity card', function () {
             ->and($rows['console']['state'])->toBe('failed');
     });
 
-    it('goes by the certificate at the node’s own address for a console without a relay', function (bool $isPublic, string $state) {
+    it('goes by the certificate at the node’s own address for a console without a relay', function (bool $isPublic, string $state): void {
         Cache::flush();
         $node = remoteConfigAgent(['tls_ca' => 'CA', 'agent_public_url' => 'https://pve-01.example.com:2443']);
         Http::fake(fn ($request, array $options) => $isPublic || is_string($options['verify'] ?? true)
@@ -470,7 +470,7 @@ describe('connectivity card', function () {
         'the cluster’s, which no browser trusts' => [false, 'failed'],
     ]);
 
-    it('says when a proxy keeps browsers from opening a console', function (int $status, string $state) {
+    it('says when a proxy keeps browsers from opening a console', function (int $status, string $state): void {
         Http::fake([
             'pve-01.example.com:2115/*' => Http::response(['mode' => 'agent']),
             'relay.example.com/api/v1/console' => Http::response(status: $status),
@@ -497,7 +497,7 @@ describe('connectivity card', function () {
         'something else answers the panel' => [502, 'ok'],
     ]);
 
-    it('says when something other than the agent answers', function () {
+    it('says when something other than the agent answers', function (): void {
         Http::fake(['pve-01.example.com:2115/api/v1/info' => Http::response('<html>', 200)]);
         $node = remoteConfigAgent([], [AnchorProtocol::REMOTE_CONFIG_CAPABILITY, AnchorProtocol::TLS_CAPABILITY]);
 
@@ -509,7 +509,7 @@ describe('connectivity card', function () {
             ->and($row['detail'])->toBe('There’s no Anchor agent at this address.');
     });
 
-    it('shows refused settings on the agent-to-panel row', function () {
+    it('shows refused settings on the agent-to-panel row', function (): void {
         Http::fake(['*' => Http::response(['mode' => 'agent'])]);
         $node = remoteConfigAgent();
         $node->update(['agent_config_error' => [
@@ -525,7 +525,7 @@ describe('connectivity card', function () {
             ->and($row['detail'])->toContain('address already in use');
     });
 
-    it('marks the path to the agent unverified when its certificate is not checked', function () {
+    it('marks the path to the agent unverified when its certificate is not checked', function (): void {
         Http::fake(['*' => Http::response(['mode' => 'agent'])]);
         $node = remoteConfigAgent(['should_verify_tls' => false], [AnchorProtocol::TLS_CAPABILITY]);
 
@@ -537,7 +537,7 @@ describe('connectivity card', function () {
             ->and($row['detail'])->toBe('The certificate isn’t verified.');
     });
 
-    it('turns the agent paths off for a node without one', function () {
+    it('turns the agent paths off for a node without one', function (): void {
         $node = Node::factory()->withoutAgent()->create();
 
         $data = $this->actingAs(admin())
@@ -550,7 +550,7 @@ describe('connectivity card', function () {
             ->toBe(['agent_to_panel', 'panel_to_agent', 'console']);
     });
 
-    it('sets and clears the overrides', function () {
+    it('sets and clears the overrides', function (): void {
         Http::fake(['*' => Http::response(['mode' => 'agent'])]);
         $node = remoteConfigAgent();
         $relay = Relay::factory()->enrolled()->create();
@@ -577,7 +577,7 @@ describe('connectivity card', function () {
             ->relay_id->toBeNull();
     });
 
-    it('rejects an address that is not a URL', function () {
+    it('rejects an address that is not a URL', function (): void {
         $node = remoteConfigAgent();
 
         $this->actingAs(admin())->patchJson("/api/admin/nodes/{$node->id}/connectivity", [
@@ -586,8 +586,8 @@ describe('connectivity card', function () {
     });
 });
 
-describe('default relay setting', function () {
-    it('is set and cleared from the Anchor settings', function () {
+describe('default relay setting', function (): void {
+    it('is set and cleared from the Anchor settings', function (): void {
         $relay = Relay::factory()->enrolled()->create();
 
         $this->actingAs(admin())
@@ -603,7 +603,7 @@ describe('default relay setting', function () {
         expect(app(AnchorSettings::class)->default_relay_id)->toBeNull();
     });
 
-    it('does not touch the panel URL when only the relay changes', function () {
+    it('does not touch the panel URL when only the relay changes', function (): void {
         $settings = app(AnchorSettings::class);
         $settings->panel_url = 'https://panel.internal';
         $settings->save();
@@ -616,8 +616,8 @@ describe('default relay setting', function () {
     });
 });
 
-describe('keeping guests off the node', function () {
-    it('sends nothing unless a bridge is blocked and the agent can do it', function () {
+describe('keeping guests off the node', function (): void {
+    it('sends nothing unless a bridge is blocked and the agent can do it', function (): void {
         $able = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY]);
         $old = remoteConfigAgent();
         NetworkInterface::create(['node_id' => $able->id, 'name' => 'vmbr1']);
@@ -627,7 +627,7 @@ describe('keeping guests off the node', function () {
             ->and(heartbeat($old)->assertOk()->json())->not->toHaveKey('guest_networks');
     });
 
-    it('sends the blocked bridges, and lifts them once none is left', function () {
+    it('sends the blocked bridges, and lifts them once none is left', function (): void {
         $node = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY]);
         NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr0']);
         $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1', 'is_node_blocked' => true]);
@@ -655,7 +655,7 @@ describe('keeping guests off the node', function () {
             ->and($node->refresh()->agent_guest_networks)->toBeNull();
     });
 
-    it('names the way in on each VLAN, who keeps it, and a nameserver the node doesn\'t have itself', function () {
+    it('names the way in on each VLAN, who keeps it, and a nameserver the node doesn\'t have itself', function (): void {
         $node = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY]);
         $node->update(['nameservers' => ['10.21.0.1', '9.9.9.9'], 'network_addresses' => ['10.21.0.1']]);
         NetworkInterface::create([
@@ -675,7 +675,7 @@ describe('keeping guests off the node', function () {
             ->toBe(['vmbr1' => ['10.21.0.15'], 'vmbr1.10' => ['10.21.0.15']]);
     });
 
-    it('fixes the NAT rule of a bridge the admin made, whether it is blocked or not', function () {
+    it('fixes the NAT rule of a bridge the admin made, whether it is blocked or not', function (): void {
         $node = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY]);
         NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1', 'node_interfaces' => ['vmbr1']]);
 
@@ -684,7 +684,7 @@ describe('keeping guests off the node', function () {
             ->not->toHaveKey('resolver');
     });
 
-    it('keeps separated servers from reaching each other by way of the node', function () {
+    it('keeps separated servers from reaching each other by way of the node', function (): void {
         $isolates = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY, GuestNetworkSettings::ISOLATION_CAPABILITY]);
         $older = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY]);
         foreach ([$isolates, $older] as $node) {
@@ -707,7 +707,7 @@ describe('keeping guests off the node', function () {
             ->not->toHaveKey('resolver');
     });
 
-    it('blocks other tunnels where it blocks the tailnet', function () {
+    it('blocks other tunnels where it blocks the tailnet', function (): void {
         $node = remoteConfigAgent(capabilities: [GuestNetworkSettings::CAPABILITY, GuestNetworkSettings::TUNNELS_CAPABILITY]);
         NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1', 'is_node_blocked' => true]);
 
@@ -715,7 +715,7 @@ describe('keeping guests off the node', function () {
             ->toBe(['bridge' => 'vmbr1', 'block_node' => true, 'block_tailscale' => true, 'allow' => [], 'block_tunnels' => true]);
     });
 
-    it('keeps what Anchor says about ways into the tailnet', function () {
+    it('keeps what Anchor says about ways into the tailnet', function (): void {
         $node = remoteConfigAgent();
         $exposed = [['bridge' => 'vmbr1', 'rule' => '-A POSTROUTING -s 10.21.0.0/24 -j MASQUERADE']];
 

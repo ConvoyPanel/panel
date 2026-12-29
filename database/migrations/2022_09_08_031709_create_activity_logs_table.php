@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('activity_logs', function (Blueprint $table) {
+        Schema::create('activity_logs', function (Blueprint $table): void {
             $table->id();
             $table->uuid('batch')->nullable();
             $table->string('event')->index();

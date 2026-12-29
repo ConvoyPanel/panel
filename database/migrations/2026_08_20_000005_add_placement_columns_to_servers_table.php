@@ -26,7 +26,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->char('smbios_uuid', 36)->nullable()->after('uuid_short');
             $table->timestamp('flagged_at')->nullable()->after('suspended_at');
             $table->string('flag_reason')->nullable()->after('flagged_at');
@@ -35,7 +35,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn(['smbios_uuid', 'flagged_at', 'flag_reason']);
         });
     }

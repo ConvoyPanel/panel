@@ -16,13 +16,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->string('agent_panel_key', 16)->nullable();
             $table->string('agent_panel_tls_mode', 16)->nullable();
             $table->string('agent_panel_certificate_sha256', 64)->nullable();
         });
 
-        Schema::table('relays', function (Blueprint $table) {
+        Schema::table('relays', function (Blueprint $table): void {
             $table->string('panel_key', 16)->nullable();
             $table->string('panel_tls_mode', 16)->nullable();
             $table->string('panel_certificate_sha256', 64)->nullable();
@@ -34,11 +34,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn(['agent_panel_key', 'agent_panel_tls_mode', 'agent_panel_certificate_sha256']);
         });
 
-        Schema::table('relays', function (Blueprint $table) {
+        Schema::table('relays', function (Blueprint $table): void {
             $table->dropColumn(['panel_key', 'panel_tls_mode', 'panel_certificate_sha256']);
         });
     }

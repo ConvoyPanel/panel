@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Auth;
  * "Sign in as": staff in a customer's account, what the logs say about it, and the way back.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->customer, , $this->server] = createServerModel();
     $this->customer->update(['name' => 'Wanda Weber']);
     fakeProxmox();
@@ -53,7 +53,7 @@ function renameServer(): void
     test()->postJson("/api/client/v1/servers/{$server->uuid}/settings/rename", ['name' => 'New name', 'hostname' => $server->hostname])->assertSuccessful();
 }
 
-it('says that staff are in the account', function () {
+it('says that staff are in the account', function (): void {
     signInAsCustomer();
     $this->getJson('/api/client/v1/user')->assertJsonPath('data.name', 'Wanda Weber')->assertJsonPath('data.is_staff_session', true);
 
@@ -62,7 +62,7 @@ it('says that staff are in the account', function () {
     $this->actingAs($this->customer)->getJson('/api/client/v1/user')->assertJsonPath('data.is_staff_session', false);
 });
 
-it('records who it was, and in whose account', function () {
+it('records who it was, and in whose account', function (): void {
     signInAsCustomer();
     renameServer();
 
@@ -87,7 +87,7 @@ it('records who it was, and in whose account', function () {
         ->and($entry['acted_as'])->toBe(['id' => $this->customer->id, 'label' => 'Wanda Weber']);
 });
 
-it('tells the customer that staff did it', function (bool $isNamed, array $actor) {
+it('tells the customer that staff did it', function (bool $isNamed, array $actor): void {
     app(AuditSettings::class)->fill(['reveal_staff_identity' => $isNamed])->save();
 
     signInAsCustomer();
@@ -104,7 +104,7 @@ it('tells the customer that staff did it', function (bool $isNamed, array $actor
     'by name, when the panel shows them' => [true, ['type' => 'user', 'label' => 'Anna Smith']],
 ]);
 
-it('leaves a link from a billing system alone', function () {
+it('leaves a link from a billing system alone', function (): void {
     $token = app(CreateApplicationTokenService::class)->handle($this->staff, 'Billing')->plainTextToken;
     $link = $this->withToken($token)
         ->postJson("/api/application/v1/users/{$this->customer->id}/generate-sso-token")
@@ -125,8 +125,8 @@ it('leaves a link from a billing system alone', function () {
     $this->assertAuthenticatedAs($this->customer);
 });
 
-describe('the way back', function () {
-    it('leads to the account staff came from', function () {
+describe('the way back', function (): void {
+    it('leads to the account staff came from', function (): void {
         $this->customer->forceFill(['remember_token' => 'their-other-devices'])->save();
         signInAsCustomer();
         $this->getJson('/api/client/v1/user');
@@ -140,7 +140,7 @@ describe('the way back', function () {
         expect($this->customer->fresh()->remember_token)->toBe('their-other-devices');
     });
 
-    it('leads past an account in between', function () {
+    it('leads past an account in between', function (): void {
         signInAsCustomer();
         $this->customer->forceFill(['admin_role_id' => $this->staff->admin_role_id])->save();
         auth()->forgetGuards();
@@ -154,7 +154,7 @@ describe('the way back', function () {
         $this->assertAuthenticatedAs($this->staff);
     });
 
-    it('leads nowhere from a browser staff were not signed in in', function () {
+    it('leads nowhere from a browser staff were not signed in in', function (): void {
         $this->actingAs($this->staff);
         $link = signInLink();
 
@@ -167,7 +167,7 @@ describe('the way back', function () {
         $this->assertGuest();
     });
 
-    it('is closed once something changed about the account', function (Closure $change) {
+    it('is closed once something changed about the account', function (Closure $change): void {
         signInAsCustomer();
         $change($this->staff->fresh());
 
@@ -181,7 +181,7 @@ describe('the way back', function () {
     ]);
 });
 
-it('hides where staff are from the customer\'s sessions', function () {
+it('hides where staff are from the customer\'s sessions', function (): void {
     signInAsCustomer();
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->getJson('/api/client/v1/user')->assertOk();
 
@@ -201,7 +201,7 @@ it('hides where staff are from the customer\'s sessions', function () {
         ->and(collect($staffView)->pluck('ip_address')->filter()->all())->not->toBeEmpty();
 });
 
-it('ends with the staff member\'s own sessions and with their role', function (Closure $end) {
+it('ends with the staff member\'s own sessions and with their role', function (Closure $end): void {
     signInAsCustomer();
     $this->getJson('/api/client/v1/user')->assertOk();
     expect(SessionRecord::query()->where('staff_id', $this->staff->id)->exists())->toBeTrue();

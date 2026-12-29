@@ -27,7 +27,7 @@ function enableTwoFactorFor(User $user, bool $confirmed): string
     return $secret;
 }
 
-it('does not report an unconfirmed secret as enabled', function () {
+it('does not report an unconfirmed secret as enabled', function (): void {
     $user = User::factory()->create();
     enableTwoFactorFor($user, confirmed: false);
 
@@ -39,7 +39,7 @@ it('does not report an unconfirmed secret as enabled', function () {
     expect($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
 });
 
-it('reports a confirmed secret as enabled', function () {
+it('reports a confirmed secret as enabled', function (): void {
     $user = User::factory()->create();
     enableTwoFactorFor($user, confirmed: true);
 
@@ -49,7 +49,7 @@ it('reports a confirmed secret as enabled', function () {
         ->assertExactJson(['data' => ['enabled' => true]]);
 });
 
-it('keeps authenticator status method-specific for a passkey-only account', function () {
+it('keeps authenticator status method-specific for a passkey-only account', function (): void {
     $user = User::factory()->create();
     secondFactorPasskey($user);
 
@@ -61,7 +61,7 @@ it('keeps authenticator status method-specific for a passkey-only account', func
     expect($user->fresh()->hasEnabledSecondFactor())->toBeTrue();
 });
 
-it('enables two factor once a generated code is confirmed', function () {
+it('enables two factor once a generated code is confirmed', function (): void {
     $user = User::factory()->create();
     $secret = enableTwoFactorFor($user, confirmed: false);
 
@@ -76,7 +76,7 @@ it('enables two factor once a generated code is confirmed', function () {
         ->and($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
 });
 
-it('rejects a wrong code and leaves two factor unconfirmed', function () {
+it('rejects a wrong code and leaves two factor unconfirmed', function (): void {
     $user = User::factory()->create();
     enableTwoFactorFor($user, confirmed: false);
 
@@ -88,7 +88,7 @@ it('rejects a wrong code and leaves two factor unconfirmed', function () {
     expect($user->fresh()->two_factor_confirmed_at)->toBeNull();
 });
 
-it('refuses to confirm without a confirmed identity', function () {
+it('refuses to confirm without a confirmed identity', function (): void {
     $user = User::factory()->create();
     $secret = enableTwoFactorFor($user, confirmed: false);
 

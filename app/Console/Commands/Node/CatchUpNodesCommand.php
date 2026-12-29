@@ -27,7 +27,7 @@ class CatchUpNodesCommand extends Command
         Node::query()
             ->get()
             ->reject(SkipIfNodeIsDown::isDown(...))
-            ->each(function (Node $node) use ($tags) {
+            ->each(function (Node $node) use ($tags): void {
                 ReconcileFirewallPoliciesJob::dispatch($node->id)->onQueue(JobQueue::SYNC);
                 ReconcileNodeAccessJob::dispatch($node->id)->onQueue(JobQueue::SYNC);
                 $tags->retryPending($node);

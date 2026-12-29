@@ -10,7 +10,7 @@ use App\Settings\AccountSettings;
 use App\Settings\MailSettings;
 use Illuminate\Support\Facades\Notification;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Notification::fake();
 
     $mail = app(MailSettings::class);
@@ -37,7 +37,7 @@ function deploymentOf(DeploymentType $type): Deployment
     ]);
 }
 
-it('emails the owner when a new server finishes installing', function () {
+it('emails the owner when a new server finishes installing', function (): void {
     $this->server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
 
     completeDeployment(deploymentOf(DeploymentType::INSTALL));
@@ -47,7 +47,7 @@ it('emails the owner when a new server finishes installing', function () {
     Notification::assertSentTo($this->owner, ServerReady::class);
 });
 
-it('stays quiet for a reinstall or a migration', function (DeploymentType $type) {
+it('stays quiet for a reinstall or a migration', function (DeploymentType $type): void {
     // Both are things that happen to a server the owner already has.
     completeDeployment(deploymentOf($type));
 
@@ -57,13 +57,13 @@ it('stays quiet for a reinstall or a migration', function (DeploymentType $type)
     'migration' => DeploymentType::MIGRATE,
 ]);
 
-it('stays quiet when the owner chose the operating system themselves', function () {
+it('stays quiet when the owner chose the operating system themselves', function (): void {
     app()->call([new CompleteDeploymentJob(deploymentOf(DeploymentType::INSTALL)), 'handle']);
 
     Notification::assertNothingSent();
 });
 
-it('emails once when the last job runs twice', function () {
+it('emails once when the last job runs twice', function (): void {
     $deployment = deploymentOf(DeploymentType::INSTALL);
 
     completeDeployment($deployment);
@@ -72,7 +72,7 @@ it('emails once when the last job runs twice', function () {
     Notification::assertSentTimes(ServerReady::class, 1);
 });
 
-it('stays quiet when an admin has turned it off', function () {
+it('stays quiet when an admin has turned it off', function (): void {
     $settings = app(AccountSettings::class);
     $settings->send_server_ready_email = false;
     $settings->save();
@@ -82,7 +82,7 @@ it('stays quiet when an admin has turned it off', function () {
     Notification::assertNothingSent();
 });
 
-it('stays quiet when the panel has no mail relay', function () {
+it('stays quiet when the panel has no mail relay', function (): void {
     $mail = app(MailSettings::class);
     $mail->host = '';
     $mail->save();
@@ -93,7 +93,7 @@ it('stays quiet when the panel has no mail relay', function () {
     Notification::assertNothingSent();
 });
 
-it('sends nothing to subusers', function () {
+it('sends nothing to subusers', function (): void {
     $subuser = subuser($this->server, []);
 
     completeDeployment(deploymentOf(DeploymentType::INSTALL));

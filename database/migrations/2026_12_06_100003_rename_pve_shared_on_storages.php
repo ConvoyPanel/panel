@@ -11,14 +11,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->renameColumn('pve_shared', 'is_pve_shared');
         });
     }
 
     public function down(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->renameColumn('is_pve_shared', 'pve_shared');
         });
     }

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Cache;
  * and a newer version shows one again.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     config()->set('app.version', '6.0.0-alpha.8');
     $this->admin = User::factory()->create(['is_root_admin' => true]);
@@ -63,7 +63,7 @@ function dismissAll(User $user): void
     noticesFor($user)->each(fn (array $notice) => dismissNotice($user, $notice['kind'], $notice['version'], array_column($notice['nodes'], 'id')));
 }
 
-it('names what has an update and the nodes it is for', function () {
+it('names what has an update and the nodes it is for', function (): void {
     [$anchor, $proxmox, $panel] = noticesFor($this->admin)->all();
 
     // One for Anchor, about the nodes that need it for security.
@@ -77,7 +77,7 @@ it('names what has an update and the nodes it is for', function () {
         ->and($panel)->kind->toBe('panel')->version->toBe('6.0.0-alpha.9')->current_version->toBe('6.0.0-alpha.8')->nodes->toBe([]);
 });
 
-it('is no security update once no node needs it for that', function () {
+it('is no security update once no node needs it for that', function (): void {
     Node::query()->where('agent_version', '0.1.0-alpha.3')->update(['agent_version' => '0.1.0-alpha.4']);
 
     $anchor = noticesFor($this->admin)->firstWhere('kind', 'anchor');
@@ -86,14 +86,14 @@ it('is no security update once no node needs it for that', function () {
         ->and(array_column($anchor['nodes'], 'display_name'))->toBe(['eu-central-1', 'us-east-2']);
 });
 
-it('has none when everything is current', function () {
+it('has none when everything is current', function (): void {
     Node::query()->update(['agent_version' => '0.1.0-alpha.6', 'pve_update_version' => null]);
     config()->set('app.version', '6.0.0-alpha.9');
 
     expect(noticeNames($this->admin))->toBe([]);
 });
 
-it('hides a dismissed notice from that admin only', function () {
+it('hides a dismissed notice from that admin only', function (): void {
     $other = User::factory()->create(['is_root_admin' => true]);
 
     dismissNotice($this->admin, 'proxmox', '9.2.10');
@@ -102,7 +102,7 @@ it('hides a dismissed notice from that admin only', function () {
         ->and(noticeNames($other))->toBe(['anchor 0.1.0-alpha.6', 'proxmox 9.2.10', 'panel 6.0.0-alpha.9']);
 });
 
-it('shows it again when a newer version is out', function () {
+it('shows it again when a newer version is out', function (): void {
     dismissAll($this->admin);
     expect(noticeNames($this->admin))->toBe([]);
 
@@ -111,7 +111,7 @@ it('shows it again when a newer version is out', function () {
     expect(noticeNames($this->admin))->toBe(['anchor 0.1.0-alpha.10', 'panel 6.0.0-alpha.10']);
 });
 
-it('has a notice for each major version of Proxmox VE', function () {
+it('has a notice for each major version of Proxmox VE', function (): void {
     dismissAll($this->admin);
 
     Node::factory()->create(['agent_version' => '0.1.0-alpha.6', 'pve_version' => '8.4.1', 'pve_update_version' => '8.4.21']);
@@ -119,7 +119,7 @@ it('has a notice for each major version of Proxmox VE', function () {
     expect(noticeNames($this->admin))->toBe(['proxmox 8.4.21']);
 });
 
-it('shows a security update again when another node needs it', function () {
+it('shows a security update again when another node needs it', function (): void {
     dismissAll($this->admin);
 
     Node::factory()->create(['display_name' => 'us-south-1', 'agent_version' => '0.1.0-alpha.5']);
@@ -129,7 +129,7 @@ it('shows a security update again when another node needs it', function () {
     expect(noticeNames($this->admin))->toBe(['anchor 0.1.0-alpha.6']);
 });
 
-it('keeps the newer of two dismissed versions', function () {
+it('keeps the newer of two dismissed versions', function (): void {
     dismissNotice($this->admin, 'proxmox', '9.2.10');
     // From a tab that was open since before.
     dismissNotice($this->admin, 'proxmox', '9.2.4');
@@ -137,13 +137,13 @@ it('keeps the newer of two dismissed versions', function () {
     expect(noticeNames($this->admin))->not->toContain('proxmox 9.2.10');
 });
 
-it('leaves out what the admin can\'t open', function () {
+it('leaves out what the admin can\'t open', function (): void {
     expect(noticeNames(operator([AdminPermission::OVERVIEW_READ])))->toBe([])
         ->and(noticeNames(operator([AdminPermission::OVERVIEW_READ, AdminPermission::NODES_READ])))
         ->toBe(['anchor 0.1.0-alpha.6', 'proxmox 9.2.10']);
 });
 
-it('refuses a notice or a version that is not one', function (array $body, string $field) {
+it('refuses a notice or a version that is not one', function (array $body, string $field): void {
     $this->actingAs($this->admin)
         ->postJson('/api/admin/overview/update-notices/dismiss', $body)
         ->assertUnprocessable()
@@ -153,7 +153,7 @@ it('refuses a notice or a version that is not one', function (array $body, strin
     'version' => [['kind' => 'anchor', 'version' => 'latest'], 'version'],
 ]);
 
-it('is not for customers or API tokens', function () {
+it('is not for customers or API tokens', function (): void {
     $this->actingAs(User::factory()->create())
         ->getJson('/api/admin/overview/update-notices')
         ->assertForbidden();

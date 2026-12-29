@@ -20,7 +20,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('server_disks', function (Blueprint $table) {
+        Schema::create('server_disks', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('server_id')->constrained()->cascadeOnDelete();
             $table->foreignId('storage_id')->constrained();

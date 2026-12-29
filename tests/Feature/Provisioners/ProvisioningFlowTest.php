@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
-beforeEach(function () {
+beforeEach(function (): void {
     // What the guest's config has, for fakeNode().
     $this->guestConfig = [];
     [$this->owner, $this->node, $this->server] = createServerModel();
@@ -134,7 +134,7 @@ function fakeNode(): void
     ]);
 }
 
-it('writes the snippet before pointing cicustom at it', function () {
+it('writes the snippet before pointing cicustom at it', function (): void {
     fakeNode();
 
     $run = app(ProvisioningService::class)->prepare($this->deployment, ['domain' => 'example.com']);
@@ -183,7 +183,7 @@ it('writes the snippet before pointing cicustom at it', function () {
     expect($run->token_hash)->toBe(hash('sha256', $token));
 });
 
-it('reuses the run when the step is retried, with a fresh token', function () {
+it('reuses the run when the step is retried, with a fresh token', function (): void {
     fakeNode();
     $service = app(ProvisioningService::class);
 
@@ -196,7 +196,7 @@ it('reuses the run when the step is retried, with a fresh token', function () {
         ->and(ProvisioningRun::count())->toBe(1);
 });
 
-it('starts the clock at the first start when the build does not start the server', function () {
+it('starts the clock at the first start when the build does not start the server', function (): void {
     fakeNode();
     $this->deployment->update(['should_start_on_completion' => false]);
 
@@ -207,21 +207,21 @@ it('starts the clock at the first start when the build does not start the server
     expect($run->fresh()->deadline_at)->not->toBeNull();
 });
 
-it('refuses a node whose Anchor cannot write snippets', function () {
+it('refuses a node whose Anchor cannot write snippets', function (): void {
     Http::fake();
     $this->node->forceFill(['agent_capabilities' => ['console.qemu.vnc', AnchorProtocol::PVE_PROXY_CAPABILITY]])->save();
 
     app(ProvisioningService::class)->prepare($this->deployment->fresh(), ['domain' => 'example.com']);
 })->throws(ProvisioningException::class, "can't write cloud-init snippets");
 
-it('refuses a node with no storage for snippets', function () {
+it('refuses a node with no storage for snippets', function (): void {
     Http::fake();
     $this->storage->update(['pve_content' => 'images,import']);
 
     app(ProvisioningService::class)->prepare($this->deployment->fresh(), ['domain' => 'example.com']);
 })->throws(ProvisioningException::class, 'no storage with the Snippets content type');
 
-it('cancels and cleans up an earlier run when the server is rebuilt', function () {
+it('cancels and cleans up an earlier run when the server is rebuilt', function (): void {
     fakeNode();
     $service = app(ProvisioningService::class);
     $old = $service->prepare($this->deployment, ['domain' => 'example.com']);
@@ -234,7 +234,7 @@ it('cancels and cleans up an earlier run when the server is rebuilt', function (
     Queue::assertPushed(CleanUpProvisioningRunJob::class, fn ($job) => $job->runId === $old->id);
 });
 
-it('adds the step after configuring and before the first start', function () {
+it('adds the step after configuring and before the first start', function (): void {
     $jobs = app(BuildServerAction::class)->getJobs($this->deployment, 'hunter22', ['domain' => 'example.com']);
 
     expect($this->deployment->steps()->pluck('name')->all())->toBe([
@@ -245,7 +245,7 @@ it('adds the step after configuring and before the first start', function () {
     expect($job->fields)->toBe(['domain' => 'example.com']);
 });
 
-it('adds no step to an image without provisioners', function () {
+it('adds no step to an image without provisioners', function (): void {
     $this->image->provisioners()->detach();
 
     app(BuildServerAction::class)->getJobs($this->deployment, null);
@@ -273,7 +273,7 @@ function pendingRun(array $attributes = []): array
     return [$run, $token];
 }
 
-it('records a report and cleans up', function () {
+it('records a report and cleans up', function (): void {
     [$run, $token] = pendingRun();
 
     $this->withToken($token)
@@ -295,7 +295,7 @@ it('records a report and cleans up', function () {
     Queue::assertPushed(CleanUpProvisioningRunJob::class, fn ($job) => $job->runId === $run->id);
 });
 
-it('fails a run when a script exits non-zero or never ran', function (array $exitCodes) {
+it('fails a run when a script exits non-zero or never ran', function (array $exitCodes): void {
     [$run, $token] = pendingRun();
 
     // The runner stops at the first failure, so a short list is a script
@@ -314,20 +314,20 @@ it('fails a run when a script exits non-zero or never ran', function (array $exi
     'first failed, second skipped' => [[127]],
 ]);
 
-it('refuses a report without the run token', function () {
+it('refuses a report without the run token', function (): void {
     pendingRun();
 
     $this->postJson('/api/provisioning/report', ['results' => []])->assertUnauthorized();
     $this->withToken('not-the-token')->postJson('/api/provisioning/report', ['results' => []])->assertUnauthorized();
 });
 
-it('refuses a second report', function () {
+it('refuses a second report', function (): void {
     [$run, $token] = pendingRun(['status' => ProvisioningStatus::SUCCEEDED]);
 
     $this->withToken($token)->postJson('/api/provisioning/report', ['results' => []])->assertConflict();
 });
 
-it('takes a late report after a timeout', function () {
+it('takes a late report after a timeout', function (): void {
     [$run, $token] = pendingRun(['status' => ProvisioningStatus::TIMED_OUT, 'cleaned_up_at' => now()]);
 
     $this->withToken($token)
@@ -341,7 +341,7 @@ it('takes a late report after a timeout', function () {
     Queue::assertNotPushed(CleanUpProvisioningRunJob::class);
 });
 
-it('refuses results for a script the run does not have', function () {
+it('refuses results for a script the run does not have', function (): void {
     [, $token] = pendingRun();
 
     $this->withToken($token)
@@ -349,7 +349,7 @@ it('refuses results for a script the run does not have', function () {
         ->assertUnprocessable();
 });
 
-it('removes cicustom before deleting the snippet', function () {
+it('removes cicustom before deleting the snippet', function (): void {
     [$run] = pendingRun(['status' => ProvisioningStatus::SUCCEEDED]);
     $this->guestConfig = ['cicustom' => "vendor=local:snippets/{$run->snippet}"];
     fakeNode();
@@ -368,7 +368,7 @@ it('removes cicustom before deleting the snippet', function () {
         ->and($run->fresh()->cleaned_up_at)->not->toBeNull();
 });
 
-it('leaves a newer run\'s cicustom alone', function () {
+it('leaves a newer run\'s cicustom alone', function (): void {
     [$run] = pendingRun(['status' => ProvisioningStatus::CANCELLED]);
     $this->guestConfig = ['cicustom' => 'vendor=local:snippets/convoy-provisioner-newer.yaml'];
     fakeNode();
@@ -381,7 +381,7 @@ it('leaves a newer run\'s cicustom alone', function () {
         ->and($sent->first()->method())->toBe('DELETE');
 });
 
-it('still deletes the snippet of a server that is gone', function () {
+it('still deletes the snippet of a server that is gone', function (): void {
     [$run] = pendingRun(['server_id' => null, 'status' => ProvisioningStatus::CANCELLED]);
     fakeNode();
 
@@ -391,7 +391,7 @@ it('still deletes the snippet of a server that is gone', function () {
         ->and($run->fresh()->cleaned_up_at)->not->toBeNull();
 });
 
-it('drops a restored cicustom whose snippet is gone', function () {
+it('drops a restored cicustom whose snippet is gone', function (): void {
     [$run] = pendingRun(['status' => ProvisioningStatus::SUCCEEDED, 'cleaned_up_at' => now()]);
     $this->guestConfig = ['cicustom' => "vendor=local:snippets/{$run->snippet}"];
     fakeNode();
@@ -403,7 +403,7 @@ it('drops a restored cicustom whose snippet is gone', function () {
         ->and($sent[0]->data())->toBe(['delete' => 'cicustom']);
 });
 
-it('keeps a restored cicustom whose run is still waiting', function () {
+it('keeps a restored cicustom whose run is still waiting', function (): void {
     [$run] = pendingRun();
     $this->guestConfig = ['cicustom' => "vendor=local:snippets/{$run->snippet}"];
     fakeNode();
@@ -413,7 +413,7 @@ it('keeps a restored cicustom whose run is still waiting', function () {
     expect(Http::recorded()->map(fn ($pair) => $pair[0])->reject(fn (Request $r) => $r->method() === 'GET'))->toBeEmpty();
 });
 
-it('times out runs past their deadline and cancels runs whose server is gone', function () {
+it('times out runs past their deadline and cancels runs whose server is gone', function (): void {
     [$expired] = pendingRun(['deadline_at' => now()->subMinute()]);
     [$waiting] = pendingRun(['deadline_at' => now()->addMinute(), 'deployment_id' => null]);
     [$unstarted] = pendingRun(['deadline_at' => null, 'deployment_id' => null]);
@@ -429,7 +429,7 @@ it('times out runs past their deadline and cancels runs whose server is gone', f
     Queue::assertPushed(CleanUpProvisioningRunJob::class, 2);
 });
 
-it('retries a cleanup that did not finish', function () {
+it('retries a cleanup that did not finish', function (): void {
     [$stale] = pendingRun(['status' => ProvisioningStatus::SUCCEEDED]);
     ProvisioningRun::whereKey($stale->id)->update(['updated_at' => now()->subMinutes(11)]);
     [$fresh] = pendingRun(['status' => ProvisioningStatus::SUCCEEDED, 'deployment_id' => null]);
@@ -454,14 +454,14 @@ function reinstall(array $body = []): TestResponse
         ], $body));
 }
 
-it('asks for the image\'s fields on reinstall and passes them to the build', function () {
+it('asks for the image\'s fields on reinstall and passes them to the build', function (): void {
     reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertAccepted();
 
     $deployment = $this->server->deployments()->latest('id')->first();
     expect($deployment->steps()->pluck('name')->all())->toContain('prepare-provisioners');
 });
 
-it('records the reinstalled image on the server', function () {
+it('records the reinstalled image on the server', function (): void {
     reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertAccepted();
 
     // Once the old system is gone.
@@ -470,25 +470,25 @@ it('records the reinstalled image on the server', function () {
     expect($this->server->fresh()->image_definition_id)->toBe($this->image->id);
 });
 
-it('refuses a reinstall without a required field', function () {
+it('refuses a reinstall without a required field', function (): void {
     reinstall()
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['provisioner_fields.domain' => 'The Domain field is required.']);
 });
 
-it('refuses a field the image does not have', function () {
+it('refuses a field the image does not have', function (): void {
     reinstall(['provisioner_fields' => ['domain' => 'example.com', 'shell' => 'x']])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('provisioner_fields');
 });
 
-it('refuses a field value with a line break', function () {
+it('refuses a field value with a line break', function (): void {
     reinstall(['provisioner_fields' => ['domain' => "example.com\nCONVOY_HOSTNAME=evil"]])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['provisioner_fields.domain' => 'The Domain field cannot contain line breaks.']);
 });
 
-it('refuses a reinstall onto a node that cannot run the scripts', function () {
+it('refuses a reinstall onto a node that cannot run the scripts', function (): void {
     $this->node->forceFill(['agent_capabilities' => [AnchorProtocol::PVE_PROXY_CAPABILITY]])->save();
 
     reinstall(['provisioner_fields' => ['domain' => 'example.com']])
@@ -505,7 +505,7 @@ function newerBuild(array $attributes = []): ImageVersion
     ], $attributes));
 }
 
-it('installs the newest build when none is picked', function () {
+it('installs the newest build when none is picked', function (): void {
     $newer = newerBuild();
 
     reinstall(['provisioner_fields' => ['domain' => 'example.com']])->assertAccepted();
@@ -513,7 +513,7 @@ it('installs the newest build when none is picked', function () {
     expect($this->server->deployments()->latest('id')->first()->image_version_id)->toBe($newer->id);
 });
 
-it('installs an older build a customer picks', function () {
+it('installs an older build a customer picks', function (): void {
     $older = $this->image->latestVersion();
     newerBuild();
 
@@ -525,7 +525,7 @@ it('installs an older build a customer picks', function () {
     expect($this->server->deployments()->latest('id')->first()->image_version_id)->toBe($older->id);
 });
 
-it('refuses a retired build', function () {
+it('refuses a retired build', function (): void {
     $retired = newerBuild(['is_active' => false]);
 
     reinstall([
@@ -536,7 +536,7 @@ it('refuses a retired build', function () {
         ->assertJsonValidationErrors('image_version_uuid');
 });
 
-it('refuses a build of another image', function () {
+it('refuses a build of another image', function (): void {
     $other = ImageDefinition::create([
         'image_group_id' => $this->image->image_group_id,
         'name' => 'Ubuntu 22.04',
@@ -555,7 +555,7 @@ it('refuses a build of another image', function () {
         ->assertJsonValidationErrors('image_version_uuid');
 });
 
-it('asks for the fields when an admin creates a server from the image', function () {
+it('asks for the fields when an admin creates a server from the image', function (): void {
     $this->actingAs(admin())
         ->postJson('/api/admin/servers', [
             'node_id' => $this->node->id,
@@ -566,7 +566,7 @@ it('asks for the fields when an admin creates a server from the image', function
         ->assertJsonValidationErrors('provisioner_fields.domain');
 });
 
-it('asks for no fields when the server waits for its owner to pick an OS', function () {
+it('asks for no fields when the server waits for its owner to pick an OS', function (): void {
     $response = $this->actingAs(admin())
         ->postJson('/api/admin/servers', [
             'node_id' => $this->node->id,

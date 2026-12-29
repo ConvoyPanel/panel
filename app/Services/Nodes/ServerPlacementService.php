@@ -361,7 +361,7 @@ class ServerPlacementService
             ->get()
             // The flag is about a guest on another member of the cluster.
             ->filter(fn (Server $server) => ($server->flag_properties['node'] ?? $node->name) === $node->name)
-            ->each(function (Server $server) use ($node) {
+            ->each(function (Server $server) use ($node): void {
                 try {
                     $this->identity->check($server->setRelation('node', $node));
                 } catch (ConvoyRequestException|ConnectionException) {
@@ -442,7 +442,7 @@ class ServerPlacementService
         $bridge = $server->networkInterface?->name;
         $interface = $bridge === null ? null : $this->interfaceNamed($target, $bridge);
 
-        $this->connection->transaction(function () use ($server, $target, $previous, $interface) {
+        $this->connection->transaction(function () use ($server, $target, $previous, $interface): void {
             $server->forceFill([
                 'node_id' => $target->id,
                 'network_interface_id' => $interface?->id,

@@ -51,7 +51,7 @@ class BridgeSyncService
     {
         $byName = $bridges->keyBy('name');
 
-        $node->networkInterfaces()->get()->each(function (NetworkInterface $interface) use ($byName) {
+        $node->networkInterfaces()->get()->each(function (NetworkInterface $interface) use ($byName): void {
             $bridge = $byName->get($interface->name);
 
             if ($bridge instanceof NodeBridgeData) {

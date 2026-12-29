@@ -198,7 +198,7 @@ class RestoredGuestService
             ...array_map(fn (array $disk) => [...$disk, 'slot' => $placed[$disk['volume']], 'primary' => false], $plan->kept),
         ];
 
-        DB::transaction(function () use ($server, $disks, $storages, $wanted, $plan) {
+        DB::transaction(function () use ($server, $disks, $storages, $wanted, $plan): void {
             $rows = $server->disks()->lockForUpdate()->get()->keyBy('id');
 
             // A server has one disk to a slot, so the slots are cleared before they are dealt

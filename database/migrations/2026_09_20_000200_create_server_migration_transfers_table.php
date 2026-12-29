@@ -19,7 +19,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('server_migration_transfers', function (Blueprint $table) {
+        Schema::create('server_migration_transfers', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('deployment_id')->constrained()->cascadeOnDelete();
             $table->foreignId('server_id')->constrained()->cascadeOnDelete();

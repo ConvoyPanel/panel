@@ -24,7 +24,7 @@ use Tests\Support\FakeGuest;
  * then the panel says which node misses it and why.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     Queue::fake();
     Cache::flush();
     [, $this->node, $this->server] = createServerModel();
@@ -38,7 +38,7 @@ beforeEach(function () {
     $this->unapplied = fn () => $this->actingAs(admin())->getJson('/api/admin/firewall-policies')->assertOk()->json('data.0.unapplied_nodes');
 });
 
-it('gives a node the policies it misses', function () {
+it('gives a node the policies it misses', function (): void {
     $policy = FirewallPolicy::factory()->create();
 
     ($this->reconcile)();
@@ -47,7 +47,7 @@ it('gives a node the policies it misses', function () {
         ->and($this->guest->groups[$policy->groupName()]['rules'][0]['dport'])->toBe('25,465,587');
 });
 
-it('says that a node which is away misses a change, and applies it when the node is back', function () {
+it('says that a node which is away misses a change, and applies it when the node is back', function (): void {
     $policy = FirewallPolicy::factory()->create();
     ($this->reconcile)();
     ($this->away)();
@@ -67,7 +67,7 @@ it('says that a node which is away misses a change, and applies it when the node
         ->and($this->guest->groups[$policy->groupName()]['rules'][0]['dport'])->toBe('26');
 });
 
-it('says why Proxmox refused a policy, also on the overview', function () {
+it('says why Proxmox refused a policy, also on the overview', function (): void {
     $policy = FirewallPolicy::factory()->create(['name' => 'Mail']);
     $this->guest->refuse = ["POST /cluster/firewall/groups/{$policy->groupName()}" => 'invalid port'];
 
@@ -81,7 +81,7 @@ it('says why Proxmox refused a policy, also on the overview', function () {
         ->assertJsonPath('data.unapplied_policies.0.nodes.0.name', $this->node->display_name);
 });
 
-it('keeps what a node misses when it stops answering halfway', function () {
+it('keeps what a node misses when it stops answering halfway', function (): void {
     $policy = FirewallPolicy::factory()->create();
     FirewallPolicySync::create(['firewall_policy_id' => $policy->id, 'node_id' => $this->node->id]);
     // Not said before the first try.
@@ -94,7 +94,7 @@ it('keeps what a node misses when it stops answering halfway', function () {
     expect(($this->unapplied)())->toHaveCount(1);
 });
 
-it('names the server that could not be given a policy, and skips one without a guest', function () {
+it('names the server that could not be given a policy, and skips one without a guest', function (): void {
     FirewallPolicy::factory()->create();
 
     $this->guest->refuse = ['GET /firewall/rules' => "Configuration file 'nodes/pve/qemu-server/1.conf' does not exist"];
@@ -106,7 +106,7 @@ it('names the server that could not be given a policy, and skips one without a g
     expect(($this->unapplied)()[0]['error'])->toStartWith($this->server->name.': ')->toContain('got no quorum');
 });
 
-it('removes what a deleted policy left while the node was away', function () {
+it('removes what a deleted policy left while the node was away', function (): void {
     $policy = FirewallPolicy::factory()->create(['name' => 'Mail']);
     ($this->reconcile)();
     $group = $policy->groupName();
@@ -124,13 +124,13 @@ it('removes what a deleted policy left while the node was away', function () {
         ->and($group)->not->toBeIn(array_keys($this->guest->groups));
 });
 
-it('asks a node nothing while there are no policies', function () {
+it('asks a node nothing while there are no policies', function (): void {
     ($this->reconcile)();
 
     Http::assertNothingSent();
 });
 
-it('does not try a single server on a node that is away', function () {
+it('does not try a single server on a node that is away', function (): void {
     FirewallPolicy::factory()->create();
     ($this->away)();
 
@@ -140,7 +140,7 @@ it('does not try a single server on a node that is away', function () {
     expect(($this->unapplied)())->toHaveCount(1);
 });
 
-it('says why a single server could not be synced after the last try', function () {
+it('says why a single server could not be synced after the last try', function (): void {
     FirewallPolicy::factory()->create();
     $this->guest->refuse = ['GET /firewall/rules' => 'got no quorum'];
     $job = new SyncServerFirewallPoliciesJob($this->server->id);
@@ -154,14 +154,14 @@ it('says why a single server could not be synced after the last try', function (
     expect(($this->unapplied)()[0]['error'])->toContain('got no quorum');
 });
 
-it('brings a node up to date when it is back', function () {
+it('brings a node up to date when it is back', function (): void {
     NodeCameBack::dispatch($this->node);
 
     Queue::assertPushed(ReconcileFirewallPoliciesJob::class, 1);
     Queue::assertPushed(ReconcileNodeAccessJob::class, 1);
 });
 
-it('checks every node that is online', function () {
+it('checks every node that is online', function (): void {
     Node::factory()->create(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now()]);
 
     $this->artisan('nodes:catch-up')->assertSuccessful();

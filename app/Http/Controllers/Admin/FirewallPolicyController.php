@@ -71,7 +71,7 @@ class FirewallPolicyController
     {
         $before = $this->service->serverIdsInScope($firewallPolicy);
 
-        DB::transaction(function () use ($request, $firewallPolicy) {
+        DB::transaction(function () use ($request, $firewallPolicy): void {
             $firewallPolicy->update($request->attributesForPolicy());
             $this->syncExemptions($firewallPolicy, $request);
         });

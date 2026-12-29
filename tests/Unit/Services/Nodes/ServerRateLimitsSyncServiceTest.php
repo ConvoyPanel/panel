@@ -18,7 +18,7 @@ function assertConfigWrite(callable $matcher): void
         && $matcher($r));
 }
 
-it('throttles an over-quota server to the resolved penalty rate', function () {
+it('throttles an over-quota server to the resolved penalty rate', function (): void {
     BandwidthSettings::fake(['overage_action' => 'throttle', 'overage_rate' => 2_000_000]);
     fakeProxmox();
 
@@ -32,7 +32,7 @@ it('throttles an over-quota server to the resolved penalty rate', function () {
         && $r['digest'] === '47fb9b586691ee1d97020370b9e7bfc8382a2db6');
 });
 
-it('disconnects an over-quota server on a disconnect penalty', function () {
+it('disconnects an over-quota server on a disconnect penalty', function (): void {
     BandwidthSettings::fake(['overage_action' => 'disconnect', 'overage_rate' => 1_000_000]);
     fakeProxmox();
 
@@ -44,7 +44,7 @@ it('disconnects an over-quota server on a disconnect penalty', function () {
     assertConfigWrite(fn (Request $r) => str_contains($r['net0'] ?? '', 'link_down=1'));
 });
 
-it('enforces the persistent speed cap when under quota', function () {
+it('enforces the persistent speed cap when under quota', function (): void {
     fakeProxmox();
 
     [, , $server] = createServerModel();
@@ -55,7 +55,7 @@ it('enforces the persistent speed cap when under quota', function () {
     assertConfigWrite(fn (Request $r) => str_contains($r['net0'] ?? '', 'rate=100'));
 });
 
-it('issues no write when under quota with no speed cap (idempotent)', function () {
+it('issues no write when under quota with no speed cap (idempotent)', function (): void {
     fakeProxmox();
 
     [, , $server] = createServerModel();

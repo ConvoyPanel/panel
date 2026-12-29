@@ -11,7 +11,7 @@ use App\Models\Storage;
 use App\Models\User;
 use Illuminate\Testing\TestResponse;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
 });
@@ -32,7 +32,7 @@ function mapTestBlock(AddressBlockGroup $group, array $attributes = []): Address
     ], $attributes));
 }
 
-it('returns one cell per unit, in address order', function () {
+it('returns one cell per unit, in address order', function (): void {
     $block = mapTestBlock($this->group);
     app(GenerateAddressesAction::class)->execute($block);
 
@@ -57,7 +57,7 @@ it('returns one cell per unit, in address order', function () {
         ->and($map['units'][100]['ip'])->toBe('192.0.2.100');
 });
 
-it('places an address by its address, not by its row order', function () {
+it('places an address by its address, not by its row order', function (): void {
     $block = mapTestBlock($this->group);
 
     // Written out of order on purpose: a map built from row order would put .200 at index 0.
@@ -82,7 +82,7 @@ it('places an address by its address, not by its row order', function () {
         ->and($map['units'][32]['address_id'])->toBeNull();
 });
 
-it('names the server on an assigned cell', function () {
+it('names the server on an assigned cell', function (): void {
     $block = mapTestBlock($this->group);
     $server = Server::factory()
         ->for(Node::factory())
@@ -120,7 +120,7 @@ function readMap(AddressBlock $block, array $query = []): TestResponse
     return test()->actingAs(test()->admin)->getJson(addressMapUrl($block).'?'.http_build_query($query));
 }
 
-it('draws an on-demand block a part at a time, with addresses that have no row as free', function () {
+it('draws an on-demand block a part at a time, with addresses that have no row as free', function (): void {
     $block = onDemandMapBlock($this->group);
 
     $map = readMap($block)->assertSuccessful()->json('data');
@@ -136,7 +136,7 @@ it('draws an on-demand block a part at a time, with addresses that have no row a
         ->and(Address::query()->count())->toBe(0);
 });
 
-it('moves through a large block', function () {
+it('moves through a large block', function (): void {
     $block = onDemandMapBlock($this->group);
     Address::factory()->for($block)->create(['ip' => '2001:db8::2', 'state' => AddressState::Reserved]);
     Address::factory()->for($block)->create(['ip' => '2001:db8::5010', 'state' => AddressState::Reserved, 'note' => 'Routers']);
@@ -156,7 +156,7 @@ it('moves through a large block', function () {
     readMap($block, ['at' => '2001:db9::'])->assertJsonValidationErrors('at');
 });
 
-it('draws a block that hands out /64s', function (int $from) {
+it('draws a block that hands out /64s', function (int $from): void {
     $block = onDemandMapBlock($this->group, ['prefix_length_from' => $from, 'prefix_length_to' => 64]);
     Address::factory()->for($block)->create(['ip' => '2001:db8:0:5::', 'state' => AddressState::Reserved]);
 
@@ -170,7 +170,7 @@ it('draws a block that hands out /64s', function (int $from) {
         ->and($map['next_free'])->toBe('2001:db8:0:1::');
 })->with(['generated ahead of time' => 48, 'on demand' => 40]);
 
-it('draws a /16 a part at a time', function () {
+it('draws a /16 a part at a time', function (): void {
     $block = mapTestBlock($this->group, ['base_ip' => '10.0.0.0', 'gateway' => null, 'prefix_length_from' => 16]);
 
     $map = readMap($block, ['at' => '10.0.3.7'])->assertSuccessful()->json('data');
@@ -180,7 +180,7 @@ it('draws a /16 a part at a time', function () {
         ->and($map['window']['next'])->toBe('10.0.4.0');
 });
 
-it('finds addresses by address, range, server and note', function (string $find, array $expected) {
+it('finds addresses by address, range, server and note', function (string $find, array $expected): void {
     $block = onDemandMapBlock($this->group);
     $server = Server::factory()->for(Node::factory())->for(Storage::factory())->create(['name' => 'db1']);
     Address::factory()->for($block)->create(['ip' => '2001:db8::5', 'server_id' => $server->id]);
@@ -203,14 +203,14 @@ it('finds addresses by address, range, server and note', function (string $find,
     'part of a note' => ['acme', ['2001:db8::7000', '2001:db8::7001']],
 ]);
 
-it('finds an IPv4 address by its last octets', function () {
+it('finds an IPv4 address by its last octets', function (): void {
     $block = mapTestBlock($this->group);
 
     expect(array_column(readMap($block, ['find' => '.50'])->json('data.match'), 'ip'))->toBe(['192.0.2.50'])
         ->and(array_column(readMap($block, ['find' => '50-52'])->json('data.match'), 'ip'))->toBe(['192.0.2.50', '192.0.2.51', '192.0.2.52']);
 });
 
-it('says why a search found nothing', function (string $find, string $message) {
+it('says why a search found nothing', function (string $find, string $message): void {
     readMap(onDemandMapBlock($this->group), ['find' => $find])
         ->assertUnprocessable()
         ->assertJsonPath('errors.find.0', $message);
@@ -221,7 +221,7 @@ it('says why a search found nothing', function (string $find, string $message) {
     'too many' => ['::-::ffff', 'You can select up to 4,096 addresses at a time.'],
 ]);
 
-it('draws a block that delegates sub-blocks, one cell per delegated prefix', function () {
+it('draws a block that delegates sub-blocks, one cell per delegated prefix', function (): void {
     // A /24 handed out as /28s is 16 units, each a routed prefix rather than one address.
     $block = mapTestBlock($this->group, [
         'gateway' => null,
@@ -241,7 +241,7 @@ it('draws a block that delegates sub-blocks, one cell per delegated prefix', fun
         ->and($map['units'][15]['ip'])->toBe('192.0.2.240');
 });
 
-it('gives an ungenerated sub-block its own prefix, not the parent\'s', function () {
+it('gives an ungenerated sub-block its own prefix, not the parent\'s', function (): void {
     // /24 handed out as /28s: nothing generated, so every cell is a bare unit — and each one still
     // has to report the address of the prefix it stands for.
     $block = mapTestBlock($this->group, [
@@ -262,7 +262,7 @@ it('gives an ungenerated sub-block its own prefix, not the parent\'s', function 
         ->and($units[15]['ip'])->toBe('192.0.2.240');
 });
 
-it('addresses an ungenerated v6 unit without overflowing an int', function () {
+it('addresses an ungenerated v6 unit without overflowing an int', function (): void {
     $block = mapTestBlock($this->group, [
         'base_ip' => '2001:db8::',
         'gateway' => null,

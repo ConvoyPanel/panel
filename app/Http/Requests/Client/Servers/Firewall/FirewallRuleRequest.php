@@ -91,7 +91,7 @@ abstract class FirewallRuleRequest extends FormRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 foreach (FirewallRuleSyntax::problems($this->all()) as $field => $problem) {
                     $validator->errors()->add($field, $problem);
                 }

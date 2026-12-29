@@ -28,7 +28,7 @@ function makePublicKeyCredentialSource(int $counter = 7): PublicKeyCredentialSou
     return CredentialRecordConverter::toPublicKeyCredentialSource(makeCredentialRecord($counter));
 }
 
-it('stores a PublicKeyCredentialSource and derives credential_id on write', function () {
+it('stores a PublicKeyCredentialSource and derives credential_id on write', function (): void {
     $source = makePublicKeyCredentialSource();
 
     $passkey = new Passkey;
@@ -41,7 +41,7 @@ it('stores a PublicKeyCredentialSource and derives credential_id on write', func
         ->and($passkey->getAttributes()['data'])->toBeString()->toContain('"counter":7');
 });
 
-it('rehydrates data as a PublicKeyCredentialSource', function () {
+it('rehydrates data as a PublicKeyCredentialSource', function (): void {
     $passkey = new Passkey;
     $passkey->data = makePublicKeyCredentialSource(counter: 12);
 
@@ -53,7 +53,7 @@ it('rehydrates data as a PublicKeyCredentialSource', function () {
         ->and($hydrated->publicKeyCredentialId)->toBe('cred-id-bytes');
 });
 
-it('rehydrates legacy CredentialRecord-serialized rows as a PublicKeyCredentialSource', function () {
+it('rehydrates legacy CredentialRecord-serialized rows as a PublicKeyCredentialSource', function (): void {
     // The interim hand-rolled path (before adopting spatie/laravel-passkeys)
     // serialized rows from a base CredentialRecord. Its JSON is byte-identical
     // to a PublicKeyCredentialSource's, so those rows must load transparently.

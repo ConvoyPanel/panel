@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('server_presets', function (Blueprint $table) {
+        Schema::create('server_presets', function (Blueprint $table): void {
             $table->id();
             $table->uuid()->unique();
             // Unique so the create page's picker never shows two entries an

@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('template_groups', function (Blueprint $table) {
+        Schema::table('template_groups', function (Blueprint $table): void {
             $table->foreignId('node_id')->constrained('nodes')->onDelete('cascade')->after('id');
         });
     }
@@ -21,7 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('template_groups', function (Blueprint $table) {
+        Schema::table('template_groups', function (Blueprint $table): void {
             $table->dropForeign(['node_id']);
             $table->dropColumn(['node_id']);
         });

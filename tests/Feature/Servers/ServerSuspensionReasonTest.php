@@ -10,7 +10,7 @@ use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Notification::fake();
     fakeProxmox();
 
@@ -25,7 +25,7 @@ beforeEach(function () {
         ->postJson("/api/admin/servers/{$this->server->id}/settings/suspend", $payload);
 });
 
-it('keeps who suspended a server and why, until it is unsuspended', function () {
+it('keeps who suspended a server and why, until it is unsuspended', function (): void {
     $this->admin->update(['name' => 'Anna Smith']);
 
     ($this->suspend)(['reason' => 'Invoice 1042 is unpaid.'])->assertNoContent();
@@ -46,7 +46,7 @@ it('keeps who suspended a server and why, until it is unsuspended', function () 
     $this->getJson("/api/admin/servers/{$this->server->id}")->assertJsonMissingPath('data.suspended_by');
 });
 
-it('tells the owner why, and nobody the server is shared with', function () {
+it('tells the owner why, and nobody the server is shared with', function (): void {
     $guest = subuser($this->server, ServerPermission::cases());
     ($this->suspend)(['reason' => 'Invoice 1042 is unpaid.']);
 
@@ -65,7 +65,7 @@ it('tells the owner why, and nobody the server is shared with', function () {
         ->and($reasonFor($guest))->toBe([]);
 });
 
-it('emails the owner only when asked to, and once', function () {
+it('emails the owner only when asked to, and once', function (): void {
     ($this->suspend)(['reason' => 'Invoice 1042 is unpaid.']);
     Notification::assertNothingSent();
 
@@ -77,7 +77,7 @@ it('emails the owner only when asked to, and once', function () {
     expect($this->server->fresh()->suspension_reason)->toBe('Now with a reason');
 });
 
-it('sends no email without a mail server', function () {
+it('sends no email without a mail server', function (): void {
     $mail = app(MailSettings::class);
     $mail->host = '';
     $mail->save();
@@ -87,7 +87,7 @@ it('sends no email without a mail server', function () {
     Notification::assertNothingSent();
 });
 
-it('says in the email what it is about', function () {
+it('says in the email what it is about', function (): void {
     $this->server->update(['name' => 'web-01']);
 
     $mail = (new ServerSuspended($this->server, 'Invoice <1042> is unpaid.'))->toMail($this->owner);
@@ -100,7 +100,7 @@ it('says in the email what it is about', function () {
         ->not->toContain('Reason');
 });
 
-it('puts nothing down when the node refuses', function () {
+it('puts nothing down when the node refuses', function (): void {
     Http::swap(new Factory);
     Http::fake(['*' => Http::response(['errors' => ['boom']], 500)]);
 

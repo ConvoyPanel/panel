@@ -12,22 +12,22 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('network_interfaces', function (Blueprint $table) {
+        Schema::table('network_interfaces', function (Blueprint $table): void {
             $table->boolean('is_node_blocked')->default(false);
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->jsonb('agent_guest_networks')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('network_interfaces', function (Blueprint $table) {
+        Schema::table('network_interfaces', function (Blueprint $table): void {
             $table->dropColumn('is_node_blocked');
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn('agent_guest_networks');
         });
     }

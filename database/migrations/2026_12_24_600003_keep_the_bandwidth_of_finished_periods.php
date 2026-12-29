@@ -10,11 +10,11 @@ return new class extends Migration
     public function up(): void
     {
         // Null while the usage counts from the server's creation.
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->timestamp('bandwidth_period_started_at')->nullable();
         });
 
-        Schema::create('bandwidth_periods', function (Blueprint $table) {
+        Schema::create('bandwidth_periods', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('server_id')->constrained()->cascadeOnDelete();
             $table->timestamp('started_at');
@@ -58,7 +58,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('bandwidth_periods');
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn('bandwidth_period_started_at');
         });
     }

@@ -4,7 +4,7 @@ use App\Data\Server\OveragePenaltyData;
 use App\Enums\Server\OveragePenaltyAction;
 use Carbon\Carbon;
 
-it('is never over quota when the limit is unlimited (-1)', function () {
+it('is never over quota when the limit is unlimited (-1)', function (): void {
     [, , $server] = createServerModel();
     $server->bandwidth_limit = -1;
     $server->bandwidth_usage = 500 * 1048576;
@@ -12,7 +12,7 @@ it('is never over quota when the limit is unlimited (-1)', function () {
     expect($server->isOverBandwidthQuota())->toBeFalse();
 });
 
-it('is over quota once usage meets the limit', function () {
+it('is over quota once usage meets the limit', function (): void {
     [, , $server] = createServerModel();
     $server->bandwidth_limit = 100 * 1048576;
 
@@ -23,7 +23,7 @@ it('is over quota once usage meets the limit', function () {
     expect($server->isOverBandwidthQuota())->toBeFalse();
 });
 
-it('resolves the reset day from the stored anchor, else the creation day', function () {
+it('resolves the reset day from the stored anchor, else the creation day', function (): void {
     [, , $server] = createServerModel();
 
     $server->bandwidth_reset_day = 15;
@@ -34,7 +34,7 @@ it('resolves the reset day from the stored anchor, else the creation day', funct
     expect($server->bandwidthResetDay())->toBe(9);
 });
 
-it('round-trips the overage penalty override through the cast', function () {
+it('round-trips the overage penalty override through the cast', function (): void {
     [, , $server] = createServerModel();
 
     $server->update(['overage_penalty' => OveragePenaltyData::throttle(2_000_000)]);

@@ -8,15 +8,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('locations', function (Blueprint $table) {
+        Schema::table('locations', function (Blueprint $table): void {
             $table->dropTimestamps();
         });
     }
 
     public function down(): void
     {
-        Schema::table('locations', function (Blueprint $table) {
-            $table->after('description', function (Blueprint $table) {
+        Schema::table('locations', function (Blueprint $table): void {
+            $table->after('description', function (Blueprint $table): void {
                 $table->timestamps();
             });
         });

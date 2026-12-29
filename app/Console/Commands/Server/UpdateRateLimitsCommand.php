@@ -30,7 +30,7 @@ class UpdateRateLimitsCommand extends Command
     {
         $this->info('Queuing rate limit sync.');
 
-        Node::all()->reject(SkipIfNodeIsDown::isDown(...))->each(function (Node $node) {
+        Node::all()->reject(SkipIfNodeIsDown::isDown(...))->each(function (Node $node): void {
             (new Task($this->output))->render("Node {$node->fqdn}", function () use ($node) {
                 $jobs = $node->servers
                     // One that waits for its OS gets its limit when it's built.

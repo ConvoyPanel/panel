@@ -14,7 +14,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('audit_logs', function (Blueprint $table) {
+        Schema::table('audit_logs', function (Blueprint $table): void {
             $table->boolean('is_staff_actor')->default(false)->after('actor_label');
         });
 
@@ -27,7 +27,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('audit_logs', function (Blueprint $table) {
+        Schema::table('audit_logs', function (Blueprint $table): void {
             $table->dropColumn('is_staff_actor');
         });
     }

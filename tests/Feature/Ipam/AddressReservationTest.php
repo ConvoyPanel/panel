@@ -15,7 +15,7 @@ use App\Services\Addresses\AddressAllocationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
     $this->block = AddressBlock::factory()->for($this->group)->create([
@@ -52,7 +52,7 @@ function releaseUrl(Address $address): string
         ."/address-blocks/{$address->address_block_id}/addresses/{$address->id}/reserve";
 }
 
-it('reserves and unreserves an available address', function () {
+it('reserves and unreserves an available address', function (): void {
     $address = Address::factory()->for($this->block)->create(['ip' => '192.0.2.50', 'state' => AddressState::Available]);
 
     reserveIn($this->block, [$address->ip])->assertSuccessful();
@@ -64,7 +64,7 @@ it('reserves and unreserves an available address', function () {
         ->and($address->state_reason)->toBeNull();
 });
 
-it('refuses to unreserve a system-reserved address', function () {
+it('refuses to unreserve a system-reserved address', function (): void {
     $address = Address::factory()->for($this->block)->systemReserved()->create(['ip' => '192.0.2.0']);
 
     $this->actingAs($this->admin)->deleteJson(releaseUrl($address))
@@ -75,7 +75,7 @@ it('refuses to unreserve a system-reserved address', function () {
         ->and($address->state_reason)->toBe(AddressStateReason::System);
 });
 
-it('refuses to reserve an assigned address', function () {
+it('refuses to reserve an assigned address', function (): void {
     $server = Server::factory()->for(Node::factory())->for(Storage::factory())->create();
     $address = Address::factory()->for($this->block)->create([
         'ip' => '192.0.2.51',
@@ -89,7 +89,7 @@ it('refuses to reserve an assigned address', function () {
     expect($address->refresh()->state)->toBe(AddressState::Assigned);
 });
 
-it('refuses to unreserve an address that is not reserved', function () {
+it('refuses to unreserve an address that is not reserved', function (): void {
     $address = Address::factory()->for($this->block)->create(['ip' => '192.0.2.52', 'state' => AddressState::Available]);
 
     $this->actingAs($this->admin)->deleteJson(releaseUrl($address))
@@ -97,7 +97,7 @@ it('refuses to unreserve an address that is not reserved', function () {
         ->assertJsonPath('code', 'address_not_reserved');
 });
 
-it('rejects assigning a reserved address to a server', function () {
+it('rejects assigning a reserved address to a server', function (): void {
     $server = Server::factory()->for(Node::factory())->for(Storage::factory())->create();
     $address = Address::factory()->for($this->block)->create(['ip' => '192.0.2.53', 'state' => AddressState::Reserved]);
 
@@ -110,7 +110,7 @@ it('rejects assigning a reserved address to a server', function () {
     expect($address->refresh()->state)->toBe(AddressState::Reserved);
 });
 
-it('auto-reserves the network, broadcast and gateway addresses when generating a dense block', function () {
+it('auto-reserves the network, broadcast and gateway addresses when generating a dense block', function (): void {
     $block = AddressBlock::factory()->for($this->group)->create([
         'base_ip' => '198.51.100.0',
         'gateway' => '198.51.100.1',
@@ -136,7 +136,7 @@ it('auto-reserves the network, broadcast and gateway addresses when generating a
         ->count())->toBe(3);
 });
 
-it('keeps a note on a reserved address, and drops it on release', function () {
+it('keeps a note on a reserved address, and drops it on release', function (): void {
     $address = Address::factory()->for($this->block)->create(['ip' => '192.0.2.60', 'state' => AddressState::Available]);
     $updateUrl = str_replace('/reserve', '', releaseUrl($address));
 
@@ -156,7 +156,7 @@ it('keeps a note on a reserved address, and drops it on release', function () {
     expect($address->refresh()->note)->toBeNull();
 });
 
-it('reserves an address an on-demand block has not handed out, and never hands it out after', function () {
+it('reserves an address an on-demand block has not handed out, and never hands it out after', function (): void {
     $block = onDemandBlock($this->group);
 
     reserveIn($block, ['2001:DB8::0002'], 'NAS')
@@ -177,7 +177,7 @@ it('reserves an address an on-demand block has not handed out, and never hands i
     expect($handedOut->pluck('ip')->all())->toBe(['2001:db8::3', '2001:db8::4']);
 });
 
-it('reserves a range, and skips what is taken in it', function () {
+it('reserves a range, and skips what is taken in it', function (): void {
     $block = onDemandBlock($this->group);
     $server = Server::factory()->for(Node::factory())->for(Storage::factory())->create();
     Address::factory()->for($block)->create(['ip' => '2001:db8::12', 'server_id' => $server->id]);
@@ -193,7 +193,7 @@ it('reserves a range, and skips what is taken in it', function () {
         ->and(Address::query()->where('ip', '2001:db8::1')->sole()->state_reason)->toBe(AddressStateReason::System);
 });
 
-it('reserves whole sub-blocks where the block hands those out', function () {
+it('reserves whole sub-blocks where the block hands those out', function (): void {
     $block = onDemandBlock($this->group, ['prefix_length_from' => 40, 'prefix_length_to' => 64]);
 
     // An imported guest's address sits inside its /64 rather than at the start of it.
@@ -211,7 +211,7 @@ it('reserves whole sub-blocks where the block hands those out', function () {
         ->toBe(['2001:db8:0:5::', '2001:db8:0:7::', '2001:db8:0:8::']);
 });
 
-it('hands out /64s from an on-demand block, around the reserved ones', function () {
+it('hands out /64s from an on-demand block, around the reserved ones', function (): void {
     $block = onDemandBlock($this->group, ['prefix_length_from' => 40, 'prefix_length_to' => 64]);
     $interface = NetworkInterface::create(['node_id' => Node::factory()->create()->id, 'name' => 'vmbr0']);
     $this->group->networkInterfaces()->attach($interface);
@@ -223,7 +223,7 @@ it('hands out /64s from an on-demand block, around the reserved ones', function 
     expect($handedOut->pluck('ip')->all())->toBe(['2001:db8:0:1::', '2001:db8:0:3::']);
 });
 
-it('refuses addresses it cannot reserve', function (array $addresses, string $message) {
+it('refuses addresses it cannot reserve', function (array $addresses, string $message): void {
     reserveIn(onDemandBlock($this->group), $addresses)
         ->assertUnprocessable()
         ->assertJsonPath('errors.addresses.0', $message);
@@ -237,7 +237,7 @@ it('refuses addresses it cannot reserve', function (array $addresses, string $me
     'not text' => [[['2001:db8::5']], 'Each address must be text.'],
 ]);
 
-it('refuses when none of the addresses are free', function () {
+it('refuses when none of the addresses are free', function (): void {
     reserveIn(onDemandBlock($this->group), ['2001:db8::1'])
         ->assertConflict()
         ->assertJsonPath('code', 'address_not_available');

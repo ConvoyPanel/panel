@@ -190,7 +190,7 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
      */
     public function fileWrite(string $file, string $content, bool $encode = true): void
     {
-        $this->withGuestAgentHandler(function () use ($file, $content, $encode) {
+        $this->withGuestAgentHandler(function () use ($file, $content, $encode): void {
             $payload = [
                 'file' => $file,
                 'content' => $content,
@@ -210,7 +210,7 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
      */
     public function setUserPassword(string $username, string $password, bool $crypted = false): void
     {
-        $this->withGuestAgentHandler(function () use ($username, $password, $crypted) {
+        $this->withGuestAgentHandler(function () use ($username, $password, $crypted): void {
             $payload = [
                 'username' => $username,
                 'password' => $password,
@@ -230,7 +230,7 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
      */
     public function ping(): void
     {
-        $this->withGuestAgentHandler(function () {
+        $this->withGuestAgentHandler(function (): void {
             $this->getHttpClientWithParams()
                 ->post('/api2/json/nodes/{node}/qemu/{server}/agent/ping')
                 ->json();
@@ -244,7 +244,7 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
      */
     public function shutdown(): void
     {
-        $this->withGuestAgentHandler(function () {
+        $this->withGuestAgentHandler(function (): void {
             $this->getHttpClientWithParams()
                 ->post('/api2/json/nodes/{node}/qemu/{server}/agent/shutdown')
                 ->json();
@@ -258,7 +258,7 @@ class ProxmoxGuestAgentClient extends ProxmoxClient
      */
     public function fstrim(): void
     {
-        $this->withGuestAgentHandler(function () {
+        $this->withGuestAgentHandler(function (): void {
             $this->getHttpClientWithParams()
                 ->post('/api2/json/nodes/{node}/qemu/{server}/agent/fstrim')
                 ->json();

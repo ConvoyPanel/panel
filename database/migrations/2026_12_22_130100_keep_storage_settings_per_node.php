@@ -13,7 +13,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('storage_to_node', function (Blueprint $table) {
+        Schema::table('storage_to_node', function (Blueprint $table): void {
             $table->boolean('has_own_settings')->default(false);
             $table->unsignedBigInteger('reserved_bytes')->nullable();
             $table->unsignedInteger('overallocate')->nullable();
@@ -23,7 +23,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('storage_to_node', function (Blueprint $table) {
+        Schema::table('storage_to_node', function (Blueprint $table): void {
             $table->dropColumn(['has_own_settings', 'reserved_bytes', 'overallocate', 'is_placement_target']);
         });
     }

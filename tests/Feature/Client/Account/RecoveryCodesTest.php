@@ -5,7 +5,7 @@ use App\Actions\Auth\EnableAuthenticator;
 use App\Models\User;
 use Laravel\Fortify\Fortify;
 
-it('returns account recovery codes without requiring an authenticator secret', function () {
+it('returns account recovery codes without requiring an authenticator secret', function (): void {
     $user = User::factory()->create();
     $user->forceFill([
         'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode(['passkey-code'])),
@@ -17,7 +17,7 @@ it('returns account recovery codes without requiring an authenticator secret', f
         ->assertExactJson(['data' => ['passkey-code']]);
 });
 
-it('refuses to hand out recovery codes without a confirmed identity', function () {
+it('refuses to hand out recovery codes without a confirmed identity', function (): void {
     $user = User::factory()->create();
     $user->forceFill([
         'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode(['passkey-code'])),
@@ -30,7 +30,7 @@ it('refuses to hand out recovery codes without a confirmed identity', function (
 
 // The security page reads this before identity is confirmed, to decide whether
 // the account has any second factor to offer recovery codes for at all.
-it('reports recovery-code status for a passkey-only account without confirmation', function () {
+it('reports recovery-code status for a passkey-only account without confirmation', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -46,7 +46,7 @@ it('reports recovery-code status for a passkey-only account without confirmation
         ->assertExactJson(['data' => ['enabled' => true]]);
 });
 
-it('preserves existing recovery codes when adding an authenticator', function () {
+it('preserves existing recovery codes when adding an authenticator', function (): void {
     $user = User::factory()->create();
     $encryptedCodes = Fortify::currentEncrypter()->encrypt(json_encode(['existing-code']));
     $user->forceFill(['two_factor_recovery_codes' => $encryptedCodes])->save();
@@ -56,7 +56,7 @@ it('preserves existing recovery codes when adding an authenticator', function ()
     expect($user->fresh()->two_factor_recovery_codes)->toBe($encryptedCodes);
 });
 
-it('preserves recovery codes when disabling an authenticator while a passkey remains', function () {
+it('preserves recovery codes when disabling an authenticator while a passkey remains', function (): void {
     $user = User::factory()->create();
     secondFactorPasskey($user);
     $encryptedCodes = Fortify::currentEncrypter()->encrypt(json_encode(['existing-code']));
@@ -74,7 +74,7 @@ it('preserves recovery codes when disabling an authenticator while a passkey rem
         ->two_factor_recovery_codes->toBe($encryptedCodes);
 });
 
-it('clears recovery codes with the last second factor so a future passkey gets fresh codes', function () {
+it('clears recovery codes with the last second factor so a future passkey gets fresh codes', function (): void {
     $user = User::factory()->create();
     $passkey = secondFactorPasskey($user);
     $user->forceFill([
@@ -89,7 +89,7 @@ it('clears recovery codes with the last second factor so a future passkey gets f
     expect($user->fresh()->two_factor_recovery_codes)->toBeNull();
 });
 
-it('backfills recovery codes for existing passkey-only accounts', function () {
+it('backfills recovery codes for existing passkey-only accounts', function (): void {
     $user = User::factory()->create();
     secondFactorPasskey($user);
 

@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('user_invites', function (Blueprint $table) {
+        Schema::create('user_invites', function (Blueprint $table): void {
             $table->id();
 
             // One live invite per account, enforced here rather than in the service: re-issuing

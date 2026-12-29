@@ -13,7 +13,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('clusters', function (Blueprint $table) {
+        Schema::table('clusters', function (Blueprint $table): void {
             $table->dropUnique(['fingerprint']);
             $table->index('fingerprint');
         });
@@ -21,7 +21,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('clusters', function (Blueprint $table) {
+        Schema::table('clusters', function (Blueprint $table): void {
             $table->dropIndex(['fingerprint']);
             $table->unique('fingerprint');
         });

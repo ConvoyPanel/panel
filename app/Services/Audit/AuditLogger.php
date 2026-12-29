@@ -96,7 +96,7 @@ class AuditLogger
         }
 
         try {
-            $this->batch(function () use ($event, $entries) {
+            $this->batch(function () use ($event, $entries): void {
                 $now = now()->toImmutable();
                 $first = AuditLog::query()->max('id') ?? 0;
 

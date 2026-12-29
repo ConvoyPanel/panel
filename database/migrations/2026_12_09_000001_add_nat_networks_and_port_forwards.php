@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('network_interfaces', function (Blueprint $table) {
+        Schema::table('network_interfaces', function (Blueprint $table): void {
             // The Proxmox SDN zone (and vnet, same name) Convoy created for this
             // interface. Null for a bridge that was already on the node.
             $table->string('sdn_zone', 8)->nullable()->after('vlan_tag');
@@ -22,7 +22,7 @@ return new class extends Migration
             $table->string('public_address')->nullable()->after('port_forward_limit');
         });
 
-        Schema::create('port_forwards', function (Blueprint $table) {
+        Schema::create('port_forwards', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('server_id')->constrained()->cascadeOnDelete();
             $table->string('protocol', 8);
@@ -39,7 +39,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('port_forwards');
 
-        Schema::table('network_interfaces', function (Blueprint $table) {
+        Schema::table('network_interfaces', function (Blueprint $table): void {
             $table->dropColumn([
                 'sdn_zone',
                 'port_forward_start',

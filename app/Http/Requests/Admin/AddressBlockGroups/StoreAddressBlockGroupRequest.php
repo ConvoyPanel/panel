@@ -39,12 +39,12 @@ class StoreAddressBlockGroupRequest extends AddressBlockGroupRequest
     {
         return [
             ...parent::rules(),
-            'cidr' => ['nullable', 'required_with:gateway,prefix_length_to', 'string', function (string $attribute, mixed $value, Closure $fail) {
+            'cidr' => ['nullable', 'required_with:gateway,prefix_length_to', 'string', function (string $attribute, mixed $value, Closure $fail): void {
                 if ($this->input('base_ip') === null) {
                     $fail(__('Enter a network such as 203.0.113.0/24 or 2001:db8::/48.'));
                 }
             }],
-            'gateway' => ['nullable', 'ip', function (string $attribute, mixed $value, Closure $fail) {
+            'gateway' => ['nullable', 'ip', function (string $attribute, mixed $value, Closure $fail): void {
                 if ($this->input('base_ip') !== null && $this->version($value) !== $this->version($this->input('base_ip'))) {
                     $fail(__("The gateway and the network aren't the same IP version."));
                 }

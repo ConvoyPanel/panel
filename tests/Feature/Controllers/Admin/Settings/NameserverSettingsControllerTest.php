@@ -5,11 +5,11 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Settings\NameserverSettings;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->actingAs(User::factory()->create(['is_root_admin' => true]));
 });
 
-it('starts with public nameservers for both address families', function () {
+it('starts with public nameservers for both address families', function (): void {
     $this->getJson('/api/admin/settings/nameservers')
         ->assertOk()
         ->assertExactJson(['data' => [
@@ -18,7 +18,7 @@ it('starts with public nameservers for both address families', function () {
         ]]);
 });
 
-it('changes the default nameservers', function () {
+it('changes the default nameservers', function (): void {
     $this->putJson('/api/admin/settings/nameservers', ['ipv4' => ['8.8.8.8'], 'ipv6' => ['2001:4860:4860::8888']])
         ->assertOk()
         ->assertJsonPath('data.ipv4', ['8.8.8.8']);
@@ -28,7 +28,7 @@ it('changes the default nameservers', function () {
         ->toBe(['8.8.8.8', '2001:4860:4860::8888']);
 });
 
-it('refuses an address of the other family, and more than three', function () {
+it('refuses an address of the other family, and more than three', function (): void {
     $this->putJson('/api/admin/settings/nameservers', ['ipv4' => ['2620:fe::fe'], 'ipv6' => []])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['ipv4.0' => "2620:fe::fe isn't an IPv4 address.", 'ipv6']);

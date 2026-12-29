@@ -5,7 +5,7 @@ use App\Enums\Server\Firewall\FirewallLogLevel;
 use App\Enums\Server\Firewall\RuleAction;
 use App\Enums\Server\Firewall\RuleDirection;
 
-it('maps a Proxmox rule onto domain properties', function () {
+it('maps a Proxmox rule onto domain properties', function (): void {
     $rule = FirewallRuleData::fromRaw([
         'pos' => 3,
         'type' => 'in',
@@ -37,7 +37,7 @@ it('maps a Proxmox rule onto domain properties', function () {
         ->and($rule->comment)->toBe('Public web');
 });
 
-it('round-trips a rule back to the same Proxmox keys', function () {
+it('round-trips a rule back to the same Proxmox keys', function (): void {
     $raw = [
         'pos' => 0,
         'type' => 'out',
@@ -60,7 +60,7 @@ it('round-trips a rule back to the same Proxmox keys', function () {
     ]);
 });
 
-it('sends enable as an integer, never a boolean', function () {
+it('sends enable as an integer, never a boolean', function (): void {
     // Rule-level `enable` is an integer in the PVE schema, unlike the boolean
     // of the same name in firewall options. Sending true/false here is the
     // classic silent failure.
@@ -72,13 +72,13 @@ it('sends enable as an integer, never a boolean', function () {
         ->and($disabled->isEnabled)->toBeFalse();
 });
 
-it('treats an absent enable as enabled, matching Proxmox', function () {
+it('treats an absent enable as enabled, matching Proxmox', function (): void {
     $rule = FirewallRuleData::fromRaw(['pos' => 0, 'type' => 'in', 'action' => 'ACCEPT']);
 
     expect($rule->isEnabled)->toBeTrue();
 });
 
-it('omits unset fields rather than sending them empty', function () {
+it('omits unset fields rather than sending them empty', function (): void {
     $payload = FirewallRuleData::fromRaw([
         'pos' => 0,
         'type' => 'in',
@@ -91,7 +91,7 @@ it('omits unset fields rather than sending them empty', function () {
         ->and($payload)->not->toHaveKey('proto');
 });
 
-it('names dropped fields so an update can clear them', function () {
+it('names dropped fields so an update can clear them', function (): void {
     $previous = FirewallRuleData::fromRaw([
         'pos' => 0,
         'type' => 'in',
@@ -128,7 +128,7 @@ it('names dropped fields so an update can clear them', function () {
         ->toEqualCanonicalizing(['source', 'comment']);
 });
 
-it('reports nothing to clear when a rule only gains fields', function () {
+it('reports nothing to clear when a rule only gains fields', function (): void {
     $previous = FirewallRuleData::fromRaw([
         'pos' => 0, 'type' => 'in', 'action' => 'ACCEPT', 'enable' => 1,
     ]);

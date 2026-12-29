@@ -118,7 +118,7 @@ class PasswordResetService
 
         $status = $this->broker()->reset(
             ['email' => $email, 'token' => $token, 'password' => $password],
-            function (User $user, string $password) {
+            function (User $user, string $password): void {
                 // The remember token cycles with the password for the same reason as on the
                 // account screen: a "remember me" cookie signs in on its own.
                 $user->forceFill([

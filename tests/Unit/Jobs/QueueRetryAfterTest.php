@@ -3,7 +3,7 @@
 use App\Jobs\Middleware\ExpiringWithoutOverlapping;
 use App\Support\Jobs\QueuedJobSignatures;
 
-it('hands a job to a second worker only after the first has given up on it', function () {
+it('hands a job to a second worker only after the first has given up on it', function (): void {
     $retryAfter = config('queue.connections.redis.retry_after');
     $timeouts = ['Horizon default' => config('horizon.defaults.supervisor-1.timeout')];
 

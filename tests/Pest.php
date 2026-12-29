@@ -50,7 +50,7 @@ use Webauthn\TrustPath\EmptyTrustPath;
 uses(
     TestCase::class,
     RefreshDatabase::class,
-)->beforeEach(function () {
+)->beforeEach(function (): void {
     Http::preventStrayRequests();
     Queue::fake();
 })->in('Feature', 'Unit');

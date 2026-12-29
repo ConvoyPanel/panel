@@ -24,7 +24,7 @@ return new class extends Migration
     {
         DB::table('audit_logs')->where('event', $from)->update(['event' => $to]);
 
-        DB::table('webhooks')->orderBy('id')->each(function (object $webhook) use ($from, $to) {
+        DB::table('webhooks')->orderBy('id')->each(function (object $webhook) use ($from, $to): void {
             $events = json_decode($webhook->events, true);
 
             if (! is_array($events) || ! in_array($from, $events, true)) {

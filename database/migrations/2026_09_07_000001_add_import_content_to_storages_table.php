@@ -18,14 +18,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->boolean('stores_import')->default(false)->after('stores_iso');
         });
     }
 
     public function down(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->dropColumn('stores_import');
         });
     }

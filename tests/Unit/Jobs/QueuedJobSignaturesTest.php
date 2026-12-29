@@ -3,7 +3,7 @@
 use App\Jobs\Server\CloneVmJob;
 use App\Support\Jobs\QueuedJobSignatures;
 
-it('has a snapshot that matches the queued jobs in the tree', function () {
+it('has a snapshot that matches the queued jobs in the tree', function (): void {
     // Convoy's long Proxmox operations re-enqueue themselves until the remote task finishes, so
     // an upgrade always executes payloads that the previous release serialized — there is no
     // moment when the queue is reliably empty to drain it at. A constructor that changed without
@@ -20,7 +20,7 @@ it('has a snapshot that matches the queued jobs in the tree', function () {
     expect(QueuedJobSignatures::current())->toBe(QueuedJobSignatures::recorded());
 });
 
-it('can run the jobs that the last release queued', function () {
+it('can run the jobs that the last release queued', function (): void {
     // The snapshot of that release. Without a default in the class body, a property that a job
     // got since is uninitialized after unserialize(), and the first read of it throws. Replace
     // the file with the snapshot of each new release.
@@ -51,7 +51,7 @@ it('can run the jobs that the last release queued', function () {
     expect($problems)->toBe([]);
 });
 
-it('records every queued job', function () {
+it('records every queued job', function (): void {
     // Guards the discovery itself: a filter that silently stopped matching would make the
     // snapshot pass by covering nothing.
     expect(QueuedJobSignatures::recorded())->not->toBeEmpty()

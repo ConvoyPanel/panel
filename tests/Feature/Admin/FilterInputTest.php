@@ -30,7 +30,7 @@ dataset('junk', [
     'a list with junk' => '1x,2y',
 ]);
 
-it('refuses junk in an ID filter', function (string $url, string $filter, string $junk) {
+it('refuses junk in an ID filter', function (string $url, string $filter, string $junk): void {
     [, $node] = createServerModel();
     $group = AddressBlockGroup::factory()->create();
     $group->networkInterfaces()->attach(NetworkInterface::factory()->for($node)->create());
@@ -74,7 +74,7 @@ it('refuses junk in an ID filter', function (string $url, string $filter, string
     'block address server' => ['/api/admin/address-block-groups/{group}/address-blocks/{block}/addresses', 'server_id'],
 ])->with('junk');
 
-it('refuses an int column filter past its range', function () {
+it('refuses an int column filter past its range', function (): void {
     $group = AddressBlockGroup::factory()->create();
     AddressBlock::factory()->for($group)->create(['prefix_length_from' => 24]);
 
@@ -84,7 +84,7 @@ it('refuses an int column filter past its range', function () {
         ->assertJsonValidationErrorFor('filter.prefix_length_from');
 });
 
-it('refuses a list with junk in it, and takes an ID nothing has', function () {
+it('refuses a list with junk in it, and takes an ID nothing has', function (): void {
     [$owner] = createServerModel();
 
     $this->actingAs(admin())
@@ -94,7 +94,7 @@ it('refuses a list with junk in it, and takes an ID nothing has', function () {
     $this->getJson('/api/admin/servers?filter[user_id]=999999')->assertOk()->assertJsonCount(0, 'data');
 });
 
-it('says which values a filter takes', function (string $url, string $filter, string $value, string $message) {
+it('says which values a filter takes', function (string $url, string $filter, string $value, string $message): void {
     $group = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->for($group)->create();
     $webhook = Webhook::create(['url' => 'https://hooks.example.com', 'secret' => 'whsec_test', 'events' => ['server.ready']]);
@@ -124,7 +124,7 @@ it('says which values a filter takes', function (string $url, string $filter, st
     ['webhooks/{webhook}/deliveries', 'event', 'server.nope', 'This filter takes the name of an event, such as server.ready.'],
 ]);
 
-it('filters the audit log by the kind of record, as its entries name it', function () {
+it('filters the audit log by the kind of record, as its entries name it', function (): void {
     [, $node, $server] = createServerModel();
     $entry = Audit::record(AuditEvent::ADMIN_SERVER_UPDATED, subject: $server, actor: admin());
     Audit::record(AuditEvent::ADMIN_NODE_UPDATED, subject: $node, actor: admin());
@@ -140,7 +140,7 @@ it('filters the audit log by the kind of record, as its entries name it', functi
     $this->getJson('/api/admin/audit-logs?filter[subject_type]=location')->assertOk()->assertJsonCount(0, 'data');
 });
 
-it('takes a time as the answers write it, with the plus not encoded', function () {
+it('takes a time as the answers write it, with the plus not encoded', function (): void {
     Audit::record(AuditEvent::ADMIN_NODE_UPDATED, subject: Node::factory()->create(), actor: admin());
     $at = $this->actingAs(admin())->getJson('/api/admin/audit-logs')->json('data.0.created_at');
 
@@ -148,7 +148,7 @@ it('takes a time as the answers write it, with the plus not encoded', function (
     $this->getJson("/api/admin/audit-logs?filter[since]={$at}&filter[until]={$at}")->assertOk()->assertJsonCount(1, 'data');
 });
 
-it('filters the audit log by actor, subject and batch', function () {
+it('filters the audit log by actor, subject and batch', function (): void {
     $actor = admin();
     $node = Node::factory()->create();
     $entry = Audit::record(AuditEvent::ADMIN_NODE_UPDATED, subject: $node, actor: $actor);
@@ -165,7 +165,7 @@ it('filters the audit log by actor, subject and batch', function () {
     }
 });
 
-it('filters a server\'s audit log by batch', function () {
+it('filters a server\'s audit log by batch', function (): void {
     [$user, , $server] = createServerModel();
     $entry = Audit::record(AuditEvent::SERVER_POWER_SENT, subject: $server, actor: $user);
     Audit::record(AuditEvent::SERVER_POWER_SENT, subject: $server, actor: $user);
@@ -182,7 +182,7 @@ it('filters a server\'s audit log by batch', function () {
         ->assertJsonValidationErrors(['filter.batch' => 'This filter takes a UUID.']);
 });
 
-it('bounds the audit log by time, reading an offset into the app\'s timezone', function () {
+it('bounds the audit log by time, reading an offset into the app\'s timezone', function (): void {
     $node = Node::factory()->create();
     $early = Audit::record(AuditEvent::ADMIN_NODE_UPDATED, subject: $node, actor: admin());
     $late = Audit::record(AuditEvent::ADMIN_NODE_UPDATED, subject: $node, actor: admin());
@@ -203,7 +203,7 @@ it('bounds the audit log by time, reading an offset into the app\'s timezone', f
         ->assertJsonPath('data.0.id', $early->id);
 });
 
-it('filters image groups by visibility in any of the ways a boolean is written', function (string $value, int $count) {
+it('filters image groups by visibility in any of the ways a boolean is written', function (string $value, int $count): void {
     ImageGroup::create(['name' => 'Staff', 'is_admin_only' => true]);
     ImageGroup::create(['name' => 'Everyone', 'is_admin_only' => false]);
 
@@ -219,13 +219,13 @@ it('filters image groups by visibility in any of the ways a boolean is written',
     'both' => ['true,false', 2],
 ]);
 
-it('refuses what is not a boolean', function (string $value) {
+it('refuses what is not a boolean', function (string $value): void {
     $this->actingAs(admin())
         ->getJson('/api/admin/image-groups?filter[is_admin_only]='.urlencode($value))
         ->assertJsonValidationErrors(['filter.is_admin_only' => 'This filter takes true, false.']);
 })->with(['maybe', '2', 'true,maybe']);
 
-it('filters pools by a node one of its interfaces is on', function () {
+it('filters pools by a node one of its interfaces is on', function (): void {
     $node = Node::factory()->create();
     $attached = AddressBlockGroup::factory()->create();
     $attached->networkInterfaces()->attach(NetworkInterface::factory()->for($node)->create());
@@ -238,7 +238,7 @@ it('filters pools by a node one of its interfaces is on', function () {
         ->assertJsonPath('data.0.id', $attached->id);
 });
 
-it('filters blocks by base IP and prefix length', function () {
+it('filters blocks by base IP and prefix length', function (): void {
     $group = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->for($group)->create([
         'base_ip' => '2001:db8::',
@@ -261,7 +261,7 @@ it('filters blocks by base IP and prefix length', function () {
     }
 });
 
-it('lists the nodes without a relay when the relay filter is empty', function () {
+it('lists the nodes without a relay when the relay filter is empty', function (): void {
     Node::factory()->create(['relay_id' => Relay::factory()->create()->id]);
     $direct = Node::factory()->create(['relay_id' => null]);
 
@@ -272,7 +272,7 @@ it('lists the nodes without a relay when the relay filter is empty', function ()
         ->assertJsonPath('data.0.id', $direct->id);
 });
 
-it('lists a block\'s unassigned addresses when the server filter is empty', function () {
+it('lists a block\'s unassigned addresses when the server filter is empty', function (): void {
     [, , $server] = createServerModel();
     $group = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->for($group)->create([
@@ -290,7 +290,7 @@ it('lists a block\'s unassigned addresses when the server filter is empty', func
         ->assertJsonPath('data.0.id', $free->id);
 });
 
-it('searches with a comma in the search as one term', function (string $url) {
+it('searches with a comma in the search as one term', function (string $url): void {
     User::factory()->create(['name' => 'Lovelace, Ada']);
 
     $this->actingAs(admin())
@@ -304,7 +304,7 @@ it('searches with a comma in the search as one term', function (string $url) {
     '/api/admin/audit-logs?filter[area]=admin.node,admin.user&x=',
 ]);
 
-it('finds a user whose name has a comma in it', function () {
+it('finds a user whose name has a comma in it', function (): void {
     $user = User::factory()->create(['name' => 'Lovelace, Ada']);
     User::factory()->create(['name' => 'Ada Byron']);
 
@@ -315,7 +315,7 @@ it('finds a user whose name has a comma in it', function () {
         ->assertJsonPath('data.0.id', $user->id);
 });
 
-it('finds what someone chose by all of it, with a comma in it or not', function () {
+it('finds what someone chose by all of it, with a comma in it or not', function (): void {
     $user = User::factory()->create(['name' => 'Lovelace, Ada', 'email' => '"a,b"@example.com', 'external_id' => 'a,b']);
     User::factory()->create(['name' => 'Ada Byron', 'email' => 'b@example.com', 'external_id' => 'b']);
     [, , $server] = createServerModel();
@@ -342,7 +342,7 @@ it('finds what someone chose by all of it, with a comma in it or not', function 
     }
 });
 
-it('takes several external IDs one by one', function () {
+it('takes several external IDs one by one', function (): void {
     foreach (['a', 'b', 'a,b'] as $id) {
         User::factory()->create(['external_id' => $id]);
     }
@@ -353,7 +353,7 @@ it('takes several external IDs one by one', function () {
         ->assertJsonPath('data.*.external_id', ['a', 'a,b']);
 });
 
-it('finds a tag that looks like a boolean', function () {
+it('finds a tag that looks like a boolean', function (): void {
     $node = Node::factory()->create(['tags' => ['true']]);
     Node::factory()->create(['tags' => ['1']]);
 
@@ -362,7 +362,7 @@ it('finds a tag that looks like a boolean', function () {
         ->assertJsonPath('data.*.id', [$node->id]);
 });
 
-it('searches a pool\'s attached nodes with a comma in the search', function () {
+it('searches a pool\'s attached nodes with a comma in the search', function (): void {
     $group = AddressBlockGroup::factory()->create();
 
     $this->actingAs(admin())
@@ -370,14 +370,14 @@ it('searches a pool\'s attached nodes with a comma in the search', function () {
         ->assertOk();
 });
 
-it('answers a search for an ID past the bigint range with nothing', function () {
+it('answers a search for an ID past the bigint range with nothing', function (): void {
     $this->actingAs(admin())
         ->getJson('/api/admin/users?filter[*]=99999999999999999999')
         ->assertOk()
         ->assertJsonCount(0, 'data');
 });
 
-it('reads a filter nested deeper than a list as a list', function (string $url) {
+it('reads a filter nested deeper than a list as a list', function (string $url): void {
     $this->actingAs(admin())
         ->getJson($url)
         ->assertOk();
@@ -391,7 +391,7 @@ it('reads a filter nested deeper than a list as a list', function (string $url) 
     '/api/admin/server-presets?filter[name][a][b]=small',
 ]);
 
-it('ignores a node for the image schema that isn\'t an ID', function (string $nodeId) {
+it('ignores a node for the image schema that isn\'t an ID', function (string $nodeId): void {
     $this->actingAs(admin())
         ->getJson('/api/admin/images/schema?node_id='.urlencode($nodeId))
         ->assertOk()

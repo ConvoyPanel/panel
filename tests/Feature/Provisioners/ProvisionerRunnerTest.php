@@ -12,7 +12,7 @@ use Symfony\Component\Process\Process;
  * The only stand-in is `curl`, which is replaced on PATH by a script that
  * records what it was asked to send and answers 204.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->root = sys_get_temp_dir().'/convoy-runner-'.Str::random(8);
     File::ensureDirectoryExists("{$this->root}/bin");
 
@@ -33,7 +33,7 @@ beforeEach(function () {
     chmod("{$this->root}/bin/curl", 0755);
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::deleteDirectory($this->root);
 });
 
@@ -69,7 +69,7 @@ function runRunner(string $root, string $dir): Process
     return $process;
 }
 
-it('runs each script in order with its environment, stops at a failure, and reports', function () {
+it('runs each script in order with its environment, stops at a failure, and reports', function (): void {
     $first = Provisioner::factory()->make(['uuid' => (string) Str::uuid(), 'script' => "#!/bin/sh\nprintf '%s' \"\$CONVOY_FIELD_DOMAIN\" >\"\$OUT.domain\"\nprintf '%s' \"\$CONVOY_HOSTNAME\" >\"\$OUT.hostname\"\necho first >>\"\$OUT.order\"\n"]);
     $second = Provisioner::factory()->make(['uuid' => (string) Str::uuid(), 'script' => "#!/bin/sh\necho second >>\"\$OUT.order\"\nexit 3\n"]);
     $third = Provisioner::factory()->make(['uuid' => (string) Str::uuid(), 'script' => "#!/bin/sh\necho third >>\"\$OUT.order\"\n"]);
@@ -108,7 +108,7 @@ it('runs each script in order with its environment, stops at a failure, and repo
         ->and(file_exists("{$dir}/done"))->toBeTrue();
 });
 
-it('does nothing the second time', function () {
+it('does nothing the second time', function (): void {
     $once = Provisioner::factory()->make(['uuid' => (string) Str::uuid(), 'script' => "#!/bin/sh\necho ran >>\"\$OUT.order\"\n"]);
 
     $snippet = app(ProvisionerSnippet::class)->build(collect([$once]), [], 'https://panel.example.com/report', 't');
@@ -122,7 +122,7 @@ it('does nothing the second time', function () {
         ->and(file_exists("{$this->root}/curl.txt"))->toBeFalse();
 });
 
-it('fixes Windows line endings, which would break the shebang', function () {
+it('fixes Windows line endings, which would break the shebang', function (): void {
     $crlf = Provisioner::factory()->make(['uuid' => (string) Str::uuid(), 'script' => "#!/bin/sh\r\necho ok >\"\$OUT.crlf\"\r\n"]);
 
     $snippet = app(ProvisionerSnippet::class)->build(collect([$crlf]), [], 'https://panel.example.com/report', 't');

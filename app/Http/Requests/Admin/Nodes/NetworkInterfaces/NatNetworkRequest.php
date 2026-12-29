@@ -18,7 +18,7 @@ class NatNetworkRequest extends NetworkInterfaceRequest
         // PVE's limit for SDN zone and vnet ids, lowercased: the vnet becomes a
         // Linux bridge, and a name differing only in case would be confusing.
         $rules['name'] = ['required', 'string', 'min:2', 'max:8', 'regex:/^[a-z][a-z0-9]*$/'];
-        $rules['cidr'] = ['required', 'string', function (string $attribute, mixed $value, Closure $fail) {
+        $rules['cidr'] = ['required', 'string', function (string $attribute, mixed $value, Closure $fail): void {
             $range = is_string($value) ? IPFactory::parseRangeString(trim($value)) : null;
 
             if ($range === null || $range->getAddressType() !== Type::T_IPv4 || ! str_contains((string) $value, '/')) {

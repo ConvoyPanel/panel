@@ -4,11 +4,11 @@ use App\Models\User;
 
 use function Pest\Laravel\artisan;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config(['passkeys.relying_party.id' => 'cloud.example.org']);
 });
 
-it('says who needs a recovery code at a new address', function () {
+it('says who needs a recovery code at a new address', function (): void {
     User::factory()->create();
     $app = User::factory()->create(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()]);
     secondFactorPasskey($app);

@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('ip_addresses', function (Blueprint $table) {
+        Schema::table('ip_addresses', function (Blueprint $table): void {
             $table->string('mac_address')->nullable()->after('gateway');
         });
     }
@@ -21,7 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('ip_addresses', function (Blueprint $table) {
+        Schema::table('ip_addresses', function (Blueprint $table): void {
             $table->dropColumn('mac_address');
         });
     }

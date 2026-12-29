@@ -122,7 +122,7 @@ class AdminRole extends Model
     {
         parent::boot();
 
-        static::creating(function (self $role) {
+        static::creating(function (self $role): void {
             $role->uuid ??= Str::uuid()->toString();
         });
     }

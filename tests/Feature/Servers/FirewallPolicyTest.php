@@ -54,8 +54,8 @@ function groupRow(int $pos, string $group): array
     return ['pos' => $pos, 'type' => 'group', 'action' => $group, 'enable' => 1];
 }
 
-describe('syncing a server', function () {
-    it('pins the policies at the top, tagged ones above panel-wide ones', function () {
+describe('syncing a server', function (): void {
+    it('pins the policies at the top, tagged ones above panel-wide ones', function (): void {
         [, $node, $server] = createServerModel();
         $node->update(['tags' => ['fra']]);
 
@@ -78,7 +78,7 @@ describe('syncing a server', function () {
         expect($created)->toBe([$everywhere->groupName(), $tagged->groupName()]);
     });
 
-    it('puts a policy for tagged servers above the others', function () {
+    it('puts a policy for tagged servers above the others', function (): void {
         [, $node, $server] = createServerModel();
         $node->update(['tags' => ['fra']]);
         $server->update(['tags' => ['mail-ok', 'vip']]);
@@ -94,7 +94,7 @@ describe('syncing a server', function () {
             ->toBe([$onServer->id, $onNode->id, $everywhere->id]);
     });
 
-    it('changes nothing when the rows are already in place', function () {
+    it('changes nothing when the rows are already in place', function (): void {
         [, , $server] = createServerModel();
         $policy = FirewallPolicy::factory()->create();
 
@@ -105,7 +105,7 @@ describe('syncing a server', function () {
         Http::assertNotSent(fn (Request $request) => in_array($request->method(), ['POST', 'PUT', 'DELETE'], true));
     });
 
-    it('takes the row off an exempt server', function () {
+    it('takes the row off an exempt server', function (): void {
         [, , $server] = createServerModel();
         $policy = FirewallPolicy::factory()->create();
         $policy->servers()->attach($server->id, ['is_exempt' => true]);
@@ -118,7 +118,7 @@ describe('syncing a server', function () {
         Http::assertNotSent(fn (Request $request) => $request->method() === 'POST');
     });
 
-    it('makes the group when the cluster has none', function () {
+    it('makes the group when the cluster has none', function (): void {
         [, , $server] = createServerModel();
         $policy = FirewallPolicy::factory()->create();
 
@@ -136,7 +136,7 @@ describe('syncing a server', function () {
             && $request['dport'] === '25,465,587');
     });
 
-    it('leaves a turned-off policy off only where clients may turn it off', function () {
+    it('leaves a turned-off policy off only where clients may turn it off', function (): void {
         [, , $server] = createServerModel();
         $locked = FirewallPolicy::factory()->create();
         $optional = FirewallPolicy::factory()->create(['clients_can_disable' => true]);
@@ -148,8 +148,8 @@ describe('syncing a server', function () {
     });
 });
 
-describe('the client ruleset', function () {
-    it('leaves group rows out and keeps the real positions', function () {
+describe('the client ruleset', function (): void {
+    it('leaves group rows out and keeps the real positions', function (): void {
         [$user, , $server] = createServerModel();
         fakePolicyHttp([groupRow(0, 'convoy-p1'), clientRule(1)]);
 
@@ -160,7 +160,7 @@ describe('the client ruleset', function () {
             ->assertJsonPath('data.0.position', 1);
     });
 
-    it("can't edit or delete a policy row", function () {
+    it("can't edit or delete a policy row", function (): void {
         [$user, , $server] = createServerModel();
         fakePolicyHttp([groupRow(0, 'convoy-p1'), clientRule(1)]);
 
@@ -169,7 +169,7 @@ describe('the client ruleset', function () {
             ->assertNotFound();
     });
 
-    it("can't move a rule above the policies", function () {
+    it("can't move a rule above the policies", function (): void {
         [$user, , $server] = createServerModel();
         fakePolicyHttp([groupRow(0, 'convoy-p1'), clientRule(1), clientRule(2)]);
 
@@ -182,7 +182,7 @@ describe('the client ruleset', function () {
             && $request['moveto'] === 1);
     });
 
-    it('puts a new rule below the policies', function () {
+    it('puts a new rule below the policies', function (): void {
         [$user, , $server] = createServerModel();
         fakePolicyHttp([groupRow(0, 'convoy-p1'), groupRow(1, 'convoy-p2')]);
 
@@ -214,15 +214,15 @@ function rulesetOf(FakeGuest $guest): array
     return array_map(fn (array $rule) => $rule['type'] === 'group' ? $rule['action'] : $rule['dport'], $guest->firewall['rules']);
 }
 
-describe('a rule above a policy', function () {
-    beforeEach(function () {
+describe('a rule above a policy', function (): void {
+    beforeEach(function (): void {
         [$this->user, , $this->server] = createServerModel();
         $this->policy = FirewallPolicy::factory()->create();
         $this->group = $this->policy->groupName();
         $this->allow = ['direction' => 'in', 'action' => 'ACCEPT', 'is_enabled' => true, 'protocol' => 'tcp', 'destination_port' => '9999', 'position' => 0];
     });
 
-    it('goes back under it when another is added', function () {
+    it('goes back under it when another is added', function (): void {
         $guest = guestWithRules([clientRule(0), clientRule(1), groupRow(2, $this->group), clientRule(3)]);
 
         $this->actingAs($this->user)
@@ -232,7 +232,7 @@ describe('a rule above a policy', function () {
         expect(rulesetOf($guest))->toBe([$this->group, '9999', '1000', '1001', '1003']);
     });
 
-    it('goes back under it when another is deleted', function () {
+    it('goes back under it when another is deleted', function (): void {
         $guest = guestWithRules([clientRule(0), clientRule(1), groupRow(2, $this->group)]);
 
         $this->actingAs($this->user)
@@ -242,7 +242,7 @@ describe('a rule above a policy', function () {
         expect(rulesetOf($guest))->toBe([$this->group, '1000']);
     });
 
-    it('goes back under it with the next sync', function () {
+    it('goes back under it with the next sync', function (): void {
         $guest = guestWithRules([clientRule(0), groupRow(1, $this->group)]);
 
         app(FirewallPolicyService::class)->syncServer($this->server->fresh());
@@ -253,7 +253,7 @@ describe('a rule above a policy', function () {
             ->toBe(['POST firewall/rules', 'DELETE firewall/rules/2']);
     });
 
-    it('is never joined by a new one, also while the policies can\'t be put back', function () {
+    it('is never joined by a new one, also while the policies can\'t be put back', function (): void {
         $guest = guestWithRules([clientRule(0), groupRow(1, $this->group)]);
         $guest->refuse = ['POST /cluster/firewall/groups' => 'no quorum'];
 
@@ -264,7 +264,7 @@ describe('a rule above a policy', function () {
         expect(rulesetOf($guest))->toBe(['1000', $this->group, '9999']);
     });
 
-    it('stays off until it is under it', function () {
+    it('stays off until it is under it', function (): void {
         $guest = guestWithRules([groupRow(0, $this->group)]);
 
         $this->actingAs($this->user)
@@ -282,7 +282,7 @@ describe('a rule above a policy', function () {
             ->and($guest->firewall['rules'][1])->toMatchArray(['dport' => '9999', 'enable' => 1, 'comment' => 'Web']);
     });
 
-    it('is removed when Proxmox fails halfway', function () {
+    it('is removed when Proxmox fails halfway', function (): void {
         $guest = guestWithRules([groupRow(0, $this->group)]);
         $guest->refuse = ['PUT /firewall/rules/0' => 'got timeout'];
 
@@ -293,7 +293,7 @@ describe('a rule above a policy', function () {
         expect(rulesetOf($guest))->toBe([$this->group]);
     });
 
-    it('is removed by the next sync when the request that added it died', function () {
+    it('is removed by the next sync when the request that added it died', function (): void {
         $guest = guestWithRules([
             [...clientRule(0), 'enable' => 0, 'comment' => FirewallPolicyService::UNFINISHED],
             groupRow(1, $this->group),
@@ -311,7 +311,7 @@ describe('a rule above a policy', function () {
         expect(rulesetOf($guest))->toBe([$this->group, '1003']);
     });
 
-    it('waits for a change that is still running', function () {
+    it('waits for a change that is still running', function (): void {
         $guest = guestWithRules([groupRow(0, $this->group)]);
         Sleep::fake(syncWithCarbon: true);
         Cache::lock("server:{$this->server->id}:firewall-rules", 300)->get();
@@ -325,7 +325,7 @@ describe('a rule above a policy', function () {
     });
 });
 
-it("leaves a policy's group as it was when Proxmox refuses one of the new rules", function () {
+it("leaves a policy's group as it was when Proxmox refuses one of the new rules", function (): void {
     $policy = FirewallPolicy::factory()->create(['rules' => [
         ['direction' => 'out', 'action' => 'DROP', 'protocol' => 'tcp', 'destination_port' => 'nonsense'],
         ['direction' => 'out', 'action' => 'DROP', 'protocol' => 'tcp', 'destination_port' => '465'],
@@ -351,8 +351,8 @@ it("leaves a policy's group as it was when Proxmox refuses one of the new rules"
     expect($written)->toBe(['POST 465', 'POST nonsense', 'DELETE 0']);
 });
 
-describe('the client policies list', function () {
-    it('lists the policies covering the server, without exempt ones', function () {
+describe('the client policies list', function (): void {
+    it('lists the policies covering the server, without exempt ones', function (): void {
         [$user, , $server] = createServerModel();
         $shown = FirewallPolicy::factory()->create(['client_note' => 'Open a ticket to send mail.']);
         $exempt = FirewallPolicy::factory()->create(['name' => 'Exempt']);
@@ -369,7 +369,7 @@ describe('the client policies list', function () {
             ->assertJsonPath('data.0.is_on', true);
     });
 
-    it("can't turn off a policy the admin locked", function () {
+    it("can't turn off a policy the admin locked", function (): void {
         [$user, , $server] = createServerModel();
         $policy = FirewallPolicy::factory()->create();
 
@@ -378,7 +378,7 @@ describe('the client policies list', function () {
             ->assertForbidden();
     });
 
-    it('turns off a policy the admin allowed', function () {
+    it('turns off a policy the admin allowed', function (): void {
         Bus::fake();
         [$user, , $server] = createServerModel();
         $policy = FirewallPolicy::factory()->create(['clients_can_disable' => true]);
@@ -392,7 +392,7 @@ describe('the client policies list', function () {
         Bus::assertDispatched(SyncServerFirewallPoliciesJob::class);
     });
 
-    it('hides a policy for other nodes', function () {
+    it('hides a policy for other nodes', function (): void {
         [$user, , $server] = createServerModel();
         $policy = FirewallPolicy::factory()->forTags(['ams'])->create(['clients_can_disable' => true]);
 
@@ -402,8 +402,8 @@ describe('the client policies list', function () {
     });
 });
 
-describe('the admin API', function () {
-    it('creates a policy and queues its sync', function () {
+describe('the admin API', function (): void {
+    it('creates a policy and queues its sync', function (): void {
         Bus::fake();
         $admin = User::factory()->create(['is_root_admin' => true]);
         [, , $server] = createServerModel();
@@ -425,7 +425,7 @@ describe('the admin API', function () {
         Bus::assertDispatched(SyncFirewallPolicyJob::class);
     });
 
-    it('covers tagged servers, on any node', function () {
+    it('covers tagged servers, on any node', function (): void {
         [, , $server] = createServerModel();
         [, , $other] = createServerModel();
         createServerModel();
@@ -446,7 +446,7 @@ describe('the admin API', function () {
         $this->getJson("/api/admin/firewall-policies?filter[node_id]={$empty->id}")->assertJsonCount(0, 'data');
     });
 
-    it('takes node tags or server tags, not both or neither', function () {
+    it('takes node tags or server tags, not both or neither', function (): void {
         $this->actingAs(admin())
             ->postJson('/api/admin/firewall-policies', policyBody([
                 'applies_to_all_nodes' => false, 'node_tags' => ['fra'], 'server_tags' => ['nomail'],
@@ -457,7 +457,7 @@ describe('the admin API', function () {
             ->assertJsonValidationErrors('node_tags');
     });
 
-    it('drops the exemptions and node tags of a policy that moves to tagged servers', function () {
+    it('drops the exemptions and node tags of a policy that moves to tagged servers', function (): void {
         [, , $server] = createServerModel();
         $policy = FirewallPolicy::factory()->forTags(['fra'])->create();
         $policy->servers()->attach($server->id, ['is_exempt' => true]);
@@ -473,7 +473,7 @@ describe('the admin API', function () {
             ->assertJsonValidationErrors('exempt_servers');
     });
 
-    it('counts the tagged servers a cluster with its firewall off leaves uncovered', function () {
+    it('counts the tagged servers a cluster with its firewall off leaves uncovered', function (): void {
         [, $node, $server] = createServerModel();
         Server::factory()->for($node)->create(['storage_id' => $server->storage_id]);
         $server->update(['tags' => ['nomail']]);
@@ -487,7 +487,7 @@ describe('the admin API', function () {
             ->assertJsonPath('meta.unenforced.0.server_count', 1);
     });
 
-    it('updates a group left in a cluster the policy no longer reaches, without making new ones', function () {
+    it('updates a group left in a cluster the policy no longer reaches, without making new ones', function (): void {
         [, $node] = createServerModel();
         $node->update(['cluster_id' => Cluster::factory()->create()->id]);
         $left = FirewallPolicy::factory()->forServerTags(['nomail'])->create();
@@ -502,7 +502,7 @@ describe('the admin API', function () {
         Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/cluster/firewall/groups'));
     });
 
-    it('takes ports with spaces between them and refuses ones Proxmox would', function () {
+    it('takes ports with spaces between them and refuses ones Proxmox would', function (): void {
         $rule = ['direction' => 'out', 'action' => 'DROP', 'protocol' => 'tcp', 'destination_port' => '25, 465, 587'];
 
         $this->actingAs(admin())
@@ -514,7 +514,7 @@ describe('the admin API', function () {
             ->assertJsonValidationErrors('rules.0.destination_port');
     });
 
-    it('lists the policies in the order they are checked', function () {
+    it('lists the policies in the order they are checked', function (): void {
         $everywhere = FirewallPolicy::factory()->create(['name' => 'A']);
         $second = FirewallPolicy::factory()->create(['name' => 'B']);
         $nodes = FirewallPolicy::factory()->forTags(['fra'])->create(['name' => 'C']);
@@ -525,7 +525,7 @@ describe('the admin API', function () {
             ->assertJsonPath('data.*.uuid', [$servers->uuid, $nodes->uuid, $everywhere->uuid, $second->uuid]);
     });
 
-    it('refuses a rule with a macro and a port', function () {
+    it('refuses a rule with a macro and a port', function (): void {
         $admin = User::factory()->create(['is_root_admin' => true]);
 
         $this->actingAs($admin)
@@ -538,7 +538,7 @@ describe('the admin API', function () {
             ->assertJsonValidationErrors('rules.0.macro');
     });
 
-    it('takes the policy off its servers when deleted', function () {
+    it('takes the policy off its servers when deleted', function (): void {
         [, , $server] = createServerModel();
         $policy = FirewallPolicy::factory()->create();
         $group = $policy->groupName();
@@ -560,7 +560,7 @@ describe('the admin API', function () {
         Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/firewall/rules/0'));
     });
 
-    it("empties a deleted policy's group before removing it, which Proxmox insists on", function () {
+    it("empties a deleted policy's group before removing it, which Proxmox insists on", function (): void {
         Http::fake([
             '*/cluster/firewall/groups' => Http::response(['data' => [['group' => 'convoy-p7']]]),
             '*/cluster/firewall/groups/convoy-p7' => Http::response(['data' => [clientRule(0), clientRule(1)]]),

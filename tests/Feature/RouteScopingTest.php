@@ -44,7 +44,7 @@ $deliberateOptOuts = [
     'api/client/v1/servers/{server}/firewall/policies/{firewallPolicy}',
 ];
 
-it('scopes every nested client route to its parent', function () use ($deliberateOptOuts) {
+it('scopes every nested client route to its parent', function () use ($deliberateOptOuts): void {
     $nested = collect(Route::getRoutes()->getRoutes())
         ->filter(fn ($route) => str_starts_with($route->uri(), 'api/client/v1/'))
         ->filter(fn ($route) => count($route->parameterNames()) > 1);
@@ -63,7 +63,7 @@ it('scopes every nested client route to its parent', function () use ($deliberat
     expect($unscoped)->toBe(collect($deliberateOptOuts)->sort()->values()->all());
 });
 
-it('resolves a backup through its server', function () {
+it('resolves a backup through its server', function (): void {
     // The client, admin and application APIs each nest lock, restore and delete under the server.
     // The admin API's other backup delete, `backups/{backup}`, has no parent to scope to.
     $routes = collect(Route::getRoutes()->getRoutes())

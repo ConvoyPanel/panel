@@ -21,12 +21,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->string('agent_config_revision', 64)->nullable()->after('agent_reported_facts');
             $table->json('agent_config_error')->nullable()->after('agent_config_revision');
         });
 
-        Schema::table('relays', function (Blueprint $table) {
+        Schema::table('relays', function (Blueprint $table): void {
             $table->string('config_revision', 64)->nullable()->after('reported_facts');
             $table->json('config_error')->nullable()->after('config_revision');
             $table->boolean('bundled')->default(false)->after('config_error');
@@ -36,7 +36,7 @@ return new class extends Migration
             ->whereNotNull('agent_public_url')
             ->orderBy('id')
             ->select(['id', 'fqdn', 'agent_public_url'])
-            ->each(function (object $node) {
+            ->each(function (object $node): void {
                 $host = filter_var($node->fqdn, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false
                     ? '['.$node->fqdn.']'
                     : $node->fqdn;
@@ -54,7 +54,7 @@ return new class extends Migration
             ->whereNotNull('agent_uuid')
             ->orderBy('id')
             ->select(['id', 'fqdn'])
-            ->each(function (object $node) {
+            ->each(function (object $node): void {
                 $host = filter_var($node->fqdn, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false
                     ? '['.$node->fqdn.']'
                     : $node->fqdn;
@@ -62,11 +62,11 @@ return new class extends Migration
                 DB::table('nodes')->where('id', $node->id)->update(['agent_public_url' => "https://{$host}:2115"]);
             });
 
-        Schema::table('relays', function (Blueprint $table) {
+        Schema::table('relays', function (Blueprint $table): void {
             $table->dropColumn(['config_revision', 'config_error', 'bundled']);
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn(['agent_config_revision', 'agent_config_error']);
         });
     }

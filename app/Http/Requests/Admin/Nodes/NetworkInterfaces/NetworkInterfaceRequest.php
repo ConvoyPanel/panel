@@ -29,7 +29,7 @@ class NetworkInterfaceRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 $networkInterface = $this->existing();
                 $name = $this->bridgeName();
                 $isManagedNat = $networkInterface?->isManagedNat() ?? false;

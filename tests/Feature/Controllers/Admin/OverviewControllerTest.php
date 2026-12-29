@@ -28,12 +28,12 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 
-beforeEach(function () {
+beforeEach(function (): void {
     // The metrics are cached; keep each case isolated from the others.
     Cache::flush();
 });
 
-it('names a proxy the panel doesn\'t trust', function () {
+it('names a proxy the panel doesn\'t trust', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $proxy = fn (string $address, array $headers = ['X-Forwarded-For' => '203.0.113.9']) => $this->actingAs($admin)
         ->withServerVariables(['REMOTE_ADDR' => $address])
@@ -50,7 +50,7 @@ it('names a proxy the panel doesn\'t trust', function () {
     expect($proxy('172.18.0.1'))->toBeNull();
 });
 
-it('reads the panel\'s disk and the expiry of a certificate of the admin\'s own', function () {
+it('reads the panel\'s disk and the expiry of a certificate of the admin\'s own', function (): void {
     $file = storage_path('framework/testing/own.pem');
     @mkdir(dirname($file), recursive: true);
     $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
@@ -68,7 +68,7 @@ it('reads the panel\'s disk and the expiry of a certificate of the admin\'s own'
         ->diskFree->toBeGreaterThan(0);
 });
 
-it('returns overview metrics for admins', function () {
+it('returns overview metrics for admins', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $node = Node::factory()->create(['memory' => 64 * 1024 * 1024 * 1024]);
     app(NodeResourceSnapshotCache::class)->put($node, new NodeResourceData(
@@ -168,7 +168,7 @@ it('returns overview metrics for admins', function () {
         ->assertJsonPath('data.nodes.0.servers', 2);
 });
 
-it('counts servers restoring from a backup', function () {
+it('counts servers restoring from a backup', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $node = Node::factory()->create();
 
@@ -181,7 +181,7 @@ it('counts servers restoring from a backup', function () {
         ->assertJsonPath('data.servers.restoring', 1);
 });
 
-it('exposes each node datastore the poller recorded', function () {
+it('exposes each node datastore the poller recorded', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $node = Node::factory()->create();
 
@@ -228,14 +228,14 @@ it('exposes each node datastore the poller recorded', function () {
         ->assertJsonPath('data.nodes.0.resources.datastores.1.shared', true);
 });
 
-it('requires an admin user', function () {
+it('requires an admin user', function (): void {
     $user = User::factory()->create(['is_root_admin' => false]);
 
     $this->actingAs($user)->getJson('/api/admin/overview')
         ->assertForbidden();
 });
 
-it('counts fleet storage from what the poll observed, not what was typed', function () {
+it('counts fleet storage from what the poll observed, not what was typed', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $node = Node::factory()->create();
 
@@ -266,7 +266,7 @@ it('counts fleet storage from what the poll observed, not what was typed', funct
         ->assertJsonPath('data.storage.total', 300 * 1024 * 1024 * 1024);
 });
 
-it('counts a shared pool once however many nodes mount it', function () {
+it('counts a shared pool once however many nodes mount it', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $shared = Storage::factory()->create([
         'size' => 200 * 1024 * 1024 * 1024,
@@ -282,11 +282,11 @@ it('counts a shared pool once however many nodes mount it', function () {
         ->assertJsonPath('data.storage.total', 200 * 1024 * 1024 * 1024);
 });
 
-it('counts the storages on one disk of a node once', function () {
+it('counts the storages on one disk of a node once', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $gib = 1024 ** 3;
 
-    $observe = function (Node $node, int $total, int $used) use ($gib) {
+    $observe = function (Node $node, int $total, int $used) use ($gib): void {
         $node->storages()->attach(Storage::factory()->create(['size' => $gib, 'pve_content' => 'images']), [
             'discovered_total' => $total * $gib,
             'discovered_used' => $used,
@@ -310,7 +310,7 @@ it('counts the storages on one disk of a node once', function () {
         ->assertJsonPath('data.storage.total', 1100 * $gib);
 });
 
-it('lists the storages that are nearly full, the fullest first', function () {
+it('lists the storages that are nearly full, the fullest first', function (): void {
     $this->actingAs(User::factory()->create(['is_root_admin' => true]));
     $gib = 1024 ** 3;
     $reading = fn (float $used, int $total, $at = null) => [
@@ -360,7 +360,7 @@ it('lists the storages that are nearly full, the fullest first', function () {
         ->and($this->getJson('/api/admin/overview')->json('data.low_address_pools'))->toBe([]);
 });
 
-it('lists the address pools with less than a tenth left', function () {
+it('lists the address pools with less than a tenth left', function (): void {
     $this->actingAs(User::factory()->create(['is_root_admin' => true]));
 
     $pool = function (string $name, int $taken) {
@@ -401,7 +401,7 @@ it('lists the address pools with less than a tenth left', function () {
         ]);
 });
 
-it('names the server when only one failed', function () {
+it('names the server when only one failed', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $failed = Server::factory()->for($admin)->create(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
     Server::factory()->for($admin)->create(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
@@ -423,7 +423,7 @@ it('names the server when only one failed', function () {
         ->assertJsonPath('data.servers.only_failed', null);
 });
 
-it('says since when a node has been unreachable', function () {
+it('says since when a node has been unreachable', function (): void {
     $this->freezeSecond();
     $admin = User::factory()->create(['is_root_admin' => true]);
     Node::factory()->create([
@@ -439,8 +439,8 @@ it('says since when a node has been unreachable', function () {
         ->assertJsonPath('data.nodes.0.last_seen_at', now()->subHour()->toIso8601String());
 });
 
-describe('background jobs', function () {
-    beforeEach(function () {
+describe('background jobs', function (): void {
+    beforeEach(function (): void {
         $this->freezeSecond();
         $this->admin = User::factory()->create(['is_root_admin' => true]);
         $this->stopped = fn () => $this->actingAs($this->admin)
@@ -448,7 +448,7 @@ describe('background jobs', function () {
             ->assertOk()
             ->json('data.background_jobs');
         // What the schedule runs every minute. The queue is faked, so the worker's part is up to the test.
-        $this->minutePasses = function (bool $worker) {
+        $this->minutePasses = function (bool $worker): void {
             $this->travel(1)->minutes();
             app(BackgroundJobs::class)->schedulerRan();
 
@@ -458,14 +458,14 @@ describe('background jobs', function () {
         };
     });
 
-    it('says nothing while they run', function () {
+    it('says nothing while they run', function (): void {
         foreach (range(1, 10) as $ignored) {
             ($this->minutePasses)(worker: true);
             expect(($this->stopped)())->toBeNull();
         }
     });
 
-    it('notices a scheduler that stopped, at once and not with the cached figures', function () {
+    it('notices a scheduler that stopped, at once and not with the cached figures', function (): void {
         ($this->minutePasses)(worker: true);
         $since = now()->toIso8601String();
         expect(($this->stopped)())->toBeNull();
@@ -477,7 +477,7 @@ describe('background jobs', function () {
         expect(($this->stopped)())->toBe(['since' => $since, 'scheduler_stopped' => true]);
     });
 
-    it('notices a worker that stopped while the scheduler runs', function () {
+    it('notices a worker that stopped while the scheduler runs', function (): void {
         ($this->minutePasses)(worker: true);
         $since = now()->toIso8601String();
 
@@ -488,7 +488,7 @@ describe('background jobs', function () {
         expect(($this->stopped)())->toBe(['since' => $since, 'scheduler_stopped' => false]);
     });
 
-    it('waits after the cache was emptied before it says anything', function () {
+    it('waits after the cache was emptied before it says anything', function (): void {
         expect(($this->stopped)())->toBeNull();
 
         $since = now()->toIso8601String();
@@ -497,7 +497,7 @@ describe('background jobs', function () {
         expect(($this->stopped)())->toBe(['since' => $since, 'scheduler_stopped' => true]);
     });
 
-    it('is recorded every minute', function () {
+    it('is recorded every minute', function (): void {
         $event = collect(app(Schedule::class)->events())->first(fn ($event) => $event->description === 'background-jobs:record');
 
         expect($event?->expression)->toBe('* * * * *');
@@ -507,7 +507,7 @@ describe('background jobs', function () {
     });
 });
 
-it('checks the setup steps off one by one until none is left', function () {
+it('checks the setup steps off one by one until none is left', function (): void {
     $this->actingAs(User::factory()->create(['is_root_admin' => true]));
     $setup = fn () => $this->getJson('/api/admin/overview')->assertOk()->json('data.setup');
 

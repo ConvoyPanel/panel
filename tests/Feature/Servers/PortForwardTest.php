@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
 
     [$this->owner, $this->node, $this->server] = createServerModel();
@@ -87,7 +87,7 @@ function portForwardClaims(Request $request): array
     return json_decode(base64_decode(strtr(explode('.', $token)[1], '-_', '+/')), true);
 }
 
-it('sends the forwards again to a node that enrolled again', function () {
+it('sends the forwards again to a node that enrolled again', function (): void {
     PortForward::create(['server_id' => $this->server->id, 'protocol' => 'tcp', 'public_port' => 20000, 'private_port' => 22]);
     $sync = fn () => app(PortForwardSyncService::class)->sync($this->node->refresh());
 
@@ -100,7 +100,7 @@ it('sends the forwards again to a node that enrolled again', function () {
     expect($this->pushes)->toHaveCount(2);
 });
 
-it('shows what this server can forward', function () {
+it('shows what this server can forward', function (): void {
     $this->actingAs($this->owner)
         ->getJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards")
         ->assertOk()
@@ -113,7 +113,7 @@ it('shows what this server can forward', function () {
         ->assertJsonPath('data.forwards', []);
 });
 
-it('picks the first free port and hands the agent the full set', function () {
+it('picks the first free port and hands the agent the full set', function (): void {
     $this->actingAs($this->owner)
         ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", [
             'protocol' => 'tcp',
@@ -148,7 +148,7 @@ it('picks the first free port and hands the agent the full set', function () {
         ->and($claims['port_forwards'])->toBe(['sha256' => hash('sha256', $request->body())]);
 });
 
-it('refuses a port outside the range or already forwarded on the node', function () {
+it('refuses a port outside the range or already forwarded on the node', function (): void {
     [, , $neighbor] = createServerModel();
     $neighbor->update(['node_id' => $this->node->id, 'network_interface_id' => $this->interface->id]);
     PortForward::create(['server_id' => $neighbor->id, 'protocol' => 'tcp', 'public_port' => 20005, 'private_port' => 80]);
@@ -168,7 +168,7 @@ it('refuses a port outside the range or already forwarded on the node', function
     $store(['protocol' => 'udp', 'public_port' => 20005])->assertCreated();
 });
 
-it('stops at the per-server limit', function () {
+it('stops at the per-server limit', function (): void {
     foreach ([22, 80, 443] as $port) {
         $this->actingAs($this->owner)
             ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => $port])
@@ -181,7 +181,7 @@ it('stops at the per-server limit', function () {
         ->assertJsonValidationErrors(['public_port' => '3 port forwards']);
 });
 
-it('is unavailable on a bridge without forwarding or a node without the agent', function () {
+it('is unavailable on a bridge without forwarding or a node without the agent', function (): void {
     $this->node->forceFill(['agent_capabilities' => []])->save();
 
     $this->actingAs($this->owner)
@@ -203,7 +203,7 @@ it('is unavailable on a bridge without forwarding or a node without the agent', 
     expect($this->pushes)->toBe([]);
 });
 
-it('changes and deletes a forward', function () {
+it('changes and deletes a forward', function (): void {
     $this->actingAs($this->owner)
         ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
         ->assertCreated();
@@ -231,7 +231,7 @@ it('changes and deletes a forward', function () {
         ->and(lastPush($this))->toBe([]);
 });
 
-it('does not reach another server’s forward', function () {
+it('does not reach another server’s forward', function (): void {
     [$otherOwner, , $other] = createServerModel();
     $forward = PortForward::create(['server_id' => $other->id, 'protocol' => 'tcp', 'public_port' => 20003, 'private_port' => 22]);
 
@@ -242,7 +242,7 @@ it('does not reach another server’s forward', function () {
     expect($forward->fresh())->not->toBeNull();
 });
 
-it('needs the firewall permissions', function () {
+it('needs the firewall permissions', function (): void {
     $reader = subuser($this->server, [ServerPermission::FIREWALL_READ]);
 
     $this->actingAs($reader)
@@ -260,7 +260,7 @@ it('needs the firewall permissions', function () {
         ->assertForbidden();
 });
 
-it('takes a deleted server’s forwards off the node', function () {
+it('takes a deleted server’s forwards off the node', function (): void {
     $this->actingAs($this->owner)
         ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
         ->assertCreated();
@@ -270,7 +270,7 @@ it('takes a deleted server’s forwards off the node', function () {
     expect(lastPush($this))->toBe([]);
 });
 
-it('skips the agent when it already has the current set', function () {
+it('skips the agent when it already has the current set', function (): void {
     $this->actingAs($this->owner)
         ->postJson("/api/client/v1/servers/{$this->server->uuid}/port-forwards", ['protocol' => 'tcp', 'private_port' => 22])
         ->assertCreated();
@@ -290,7 +290,7 @@ it('skips the agent when it already has the current set', function () {
     expect($this->pushes)->toHaveCount(2);
 });
 
-it('leaves out forwards it cannot apply', function () {
+it('leaves out forwards it cannot apply', function (): void {
     [, , $elsewhere] = createServerModel();
     PortForward::create(['server_id' => $elsewhere->id, 'protocol' => 'tcp', 'public_port' => 20004, 'private_port' => 22]);
 
@@ -307,7 +307,7 @@ it('leaves out forwards it cannot apply', function () {
     ]);
 });
 
-it('takes forwards off the node when forwarding is switched off on the bridge', function () {
+it('takes forwards off the node when forwarding is switched off on the bridge', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($this->owner)
@@ -325,7 +325,7 @@ it('takes forwards off the node when forwarding is switched off on the bridge', 
     expect(lastPush($this))->toBe([]);
 });
 
-it('manages a server\'s forwards with an application token', function () {
+it('manages a server\'s forwards with an application token', function (): void {
     $token = app(CreateApplicationTokenService::class)
         ->handle(User::factory()->create(['is_root_admin' => true]), 'billing', ['*'])
         ->plainTextToken;
@@ -349,7 +349,7 @@ it('manages a server\'s forwards with an application token', function () {
     expect(PortForward::query()->count())->toBe(0);
 });
 
-it('sends the bridge\'s public address only to an agent that takes it', function () {
+it('sends the bridge\'s public address only to an agent that takes it', function (): void {
     $this->interface->update(['public_address' => '203.0.113.7']);
     PortForward::create(['server_id' => $this->server->id, 'protocol' => 'tcp', 'public_port' => 20001, 'private_port' => 22]);
     $service = app(PortForwardSyncService::class);
@@ -364,7 +364,7 @@ it('sends the bridge\'s public address only to an agent that takes it', function
     expect($service->desiredFor($this->node)[0])->not->toHaveKey('address');
 });
 
-it('shows a forward the node refused, and sends the set again until it is in place', function () {
+it('shows a forward the node refused, and sends the set again until it is in place', function (): void {
     $refused = [['protocol' => 'udp', 'port' => 20001, 'reason' => 'port 20001 is in use on this node']];
     $client = Mockery::mock(AnchorPortForwardClient::class);
     $client->shouldReceive('apply')->times(2)->andReturn($refused, []);
@@ -398,7 +398,7 @@ it('shows a forward the node refused, and sends the set again until it is in pla
     expect(PortForward::query()->whereNotNull('refused_reason')->exists())->toBeFalse();
 });
 
-it('shows customers the node\'s address only when they can reach it', function (string $fqdn, ?string $shown) {
+it('shows customers the node\'s address only when they can reach it', function (string $fqdn, ?string $shown): void {
     $this->node->update(['fqdn' => $fqdn]);
 
     $this->actingAs($this->owner)

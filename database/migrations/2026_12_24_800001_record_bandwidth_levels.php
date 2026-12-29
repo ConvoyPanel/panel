@@ -14,7 +14,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->unsignedSmallInteger('bandwidth_level')->default(0);
             $table->unsignedSmallInteger('bandwidth_emailed_level')->default(0);
         });
@@ -31,7 +31,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn(['bandwidth_level', 'bandwidth_emailed_level']);
         });
     }

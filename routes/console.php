@@ -44,7 +44,7 @@ use Illuminate\Support\Facades\Schedule;
 $nodeChangesPaused = fn (NodeChangePause $pause) => rescue(fn () => $pause->isActive(), true, report: false);
 
 // What the dashboard goes by to say that background jobs have stopped.
-Schedule::call(function (BackgroundJobs $jobs) {
+Schedule::call(function (BackgroundJobs $jobs): void {
     $jobs->schedulerRan();
     RecordWorkerRunJob::dispatch();
 })->name('background-jobs:record')->everyMinute();

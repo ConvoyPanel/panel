@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Http;
  */
 const PLACEMENT_GIB = 1024 ** 3;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Http::fake([
         '*/api2/json/cluster/nextid*' => Http::response(['data' => 12345]),
         '*/api2/json/cluster/resources*' => Http::response(['data' => []]),
@@ -97,7 +97,7 @@ function placeServer(array $overrides = [], array $limits = [])
     ], $overrides), fn (mixed $value) => $value !== null));
 }
 
-it('puts a server on the only VLAN with free addresses', function () {
+it('puts a server on the only VLAN with free addresses', function (): void {
     placementPool($this->bridge, 10, free: 0);
     placementPool($this->bridge, 20);
 
@@ -109,7 +109,7 @@ it('puts a server on the only VLAN with free addresses', function () {
         ->and($server->addresses->sole()->ip)->toStartWith('10.9.2.');
 });
 
-it('asks which VLAN when several have free addresses', function (bool $namesNode) {
+it('asks which VLAN when several have free addresses', function (bool $namesNode): void {
     $placement = $namesNode ? ['node_id' => $this->node->id, 'node_tags' => null] : [];
     placementPool($this->bridge, 10);
     placementPool($this->bridge, 20);
@@ -127,7 +127,7 @@ it('asks which VLAN when several have free addresses', function (bool $namesNode
     'on a node' => [true],
 ]);
 
-it('names the bridge when the VLANs are on several', function () {
+it('names the bridge when the VLANs are on several', function (): void {
     placementPool($this->bridge, 10);
     placementPool(placementBridge($this->node, [30], ['name' => 'vmbr1']), 30);
 
@@ -136,7 +136,7 @@ it('names the bridge when the VLANs are on several', function () {
     ]);
 });
 
-it('keeps to the bridge\'s own network while it has addresses', function () {
+it('keeps to the bridge\'s own network while it has addresses', function (): void {
     placementPool($this->bridge, 20);
     $own = placementPool($this->bridge, 10, free: 1);
     $this->bridge->update(['vlan_tag' => 10]);
@@ -153,7 +153,7 @@ it('keeps to the bridge\'s own network while it has addresses', function () {
         ->and($own->addresses()->where('state', 'available')->count())->toBe(0);
 });
 
-it('takes a null VLAN next to a bridge for the bridge\'s own network', function () {
+it('takes a null VLAN next to a bridge for the bridge\'s own network', function (): void {
     placementPool($this->bridge, 20);
     $named = ['network_interface_id' => $this->bridge->id];
 
@@ -164,7 +164,7 @@ it('takes a null VLAN next to a bridge for the bridge\'s own network', function 
     expect(Server::query()->sole()->vlan_tag)->toBe(20);
 });
 
-it('goes on to the next node when the emptiest has no addresses or storage', function () {
+it('goes on to the next node when the emptiest has no addresses or storage', function (): void {
     placementPool($this->bridge, 10);
     // Both emptier than us-west, which has a server on it already.
     Server::factory()->for($this->node)->create(['memory' => 8 * PLACEMENT_GIB]);
@@ -175,7 +175,7 @@ it('goes on to the next node when the emptiest has no addresses or storage', fun
     placeServer()->assertCreated()->assertJsonPath('data.node_id', $this->node->id);
 });
 
-it('says what is missing on each node', function () {
+it('says what is missing on each node', function (): void {
     Server::factory()->for($this->node)->create(['memory' => 8 * PLACEMENT_GIB]);
     Node::factory()->create(['display_name' => 'us-central', 'tags' => ['fra']]);
 
@@ -203,7 +203,7 @@ it('says what is missing on each node', function () {
     ]);
 });
 
-it('counts only what can be given out as free', function () {
+it('counts only what can be given out as free', function (): void {
     placementPool($this->bridge, 10, free: 2);
     $pool = placementPool($this->bridge, 20, free: 0);
     AddressBlock::factory()->for($pool)->create([
@@ -233,7 +233,7 @@ it('counts only what can be given out as free', function () {
         ->assertJsonPath('data.network.vlan_tag', 20);
 });
 
-it('answers with the problem instead of failing', function () {
+it('answers with the problem instead of failing', function (): void {
     placementPool($this->bridge, 10);
     placementPool($this->bridge, 20);
 

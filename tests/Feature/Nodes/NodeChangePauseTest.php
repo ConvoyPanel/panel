@@ -50,7 +50,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->server->refresh();
@@ -74,7 +74,7 @@ function guestStatus(string $status): array
     ]])];
 }
 
-it('reads the row that `convoy restore` writes', function () {
+it('reads the row that `convoy restore` writes', function (): void {
     DB::table('settings')->where('name', NodeChangePause::NAME)->delete();
     DB::insert(<<<'SQL'
         INSERT INTO settings ("group", name, locked, payload, created_at, updated_at)
@@ -89,7 +89,7 @@ it('reads the row that `convoy restore` writes', function () {
         ->and($pause->backupMadeAt()?->toIso8601ZuluString())->toBe('2026-12-23T07:44:00Z');
 });
 
-it('can be turned on by hand, for a database that `convoy restore` has nothing to do with', function () {
+it('can be turned on by hand, for a database that `convoy restore` has nothing to do with', function (): void {
     $this->pause->end();
 
     $this->artisan('nodes:pause-changes', ['--backup-time' => 'yesterday-ish'])->assertFailed();
@@ -99,7 +99,7 @@ it('can be turned on by hand, for a database that `convoy restore` has nothing t
     expect($this->pause->backupMadeAt()?->toIso8601ZuluString())->toBe('2026-12-23T07:44:00Z');
 });
 
-it('refuses every call to a node that changes something, and lets the others through', function () {
+it('refuses every call to a node that changes something, and lets the others through', function (): void {
     Http::fake();
     $client = fn () => $this->node->anchorHttp();
 
@@ -120,7 +120,7 @@ it('refuses every call to a node that changes something, and lets the others thr
     Http::assertSentCount(5);
 });
 
-it('lets customers look but not change their servers', function () {
+it('lets customers look but not change their servers', function (): void {
     fakeProxmox();
 
     $this->actingAs($this->owner)
@@ -136,7 +136,7 @@ it('lets customers look but not change their servers', function () {
     expect(changesSent())->toBe([]);
 });
 
-it('refuses what an admin or a program would change on a node, before anything is written', function () {
+it('refuses what an admin or a program would change on a node, before anything is written', function (): void {
     fakeProxmox();
     $this->actingAs(admin());
 
@@ -150,7 +150,7 @@ it('refuses what an admin or a program would change on a node, before anything i
     $this->postJson('/api/admin/server-presets', [])->assertUnprocessable();
 });
 
-it('takes a server out of Convoy without touching its VM', function () {
+it('takes a server out of Convoy without touching its VM', function (): void {
     fakeProxmox();
 
     $this->actingAs(admin())
@@ -161,7 +161,7 @@ it('takes a server out of Convoy without touching its VM', function () {
         ->and(changesSent())->toBe([]);
 });
 
-it('allows only routes that exist, and nothing else that changes something', function () {
+it('allows only routes that exist, and nothing else that changes something', function (): void {
     $routes = collect(Route::getRoutes()->getRoutes())
         ->map(fn (RoutingRoute $route) => preg_match('#^api/(client|admin)/#', $route->uri(), $matches) === 1
             ? [$matches[1], ...RefuseWhileNodeChangesPaused::describe($route->methods(), $route->uri())]
@@ -196,7 +196,7 @@ it('allows only routes that exist, and nothing else that changes something', fun
     ]);
 });
 
-it('skips the scheduled commands that change nodes, and runs the ones that look', function () {
+it('skips the scheduled commands that change nodes, and runs the ones that look', function (): void {
     $skipped = collect(app(Schedule::class)->events())
         ->reject(fn ($event) => $event->command === null || $event->filtersPass(app()))
         ->map(fn ($event) => preg_replace("/^.*artisan'? /", '', (string) $event->command))
@@ -217,7 +217,7 @@ it('skips the scheduled commands that change nodes, and runs the ones that look'
     ]);
 });
 
-it('ends the jobs that bring a node up to date without calling it', function (string $job, string $id) {
+it('ends the jobs that bring a node up to date without calling it', function (string $job, string $id): void {
     Http::fake();
 
     $job::dispatchSync($this->server->{$id});
@@ -231,7 +231,7 @@ it('ends the jobs that bring a node up to date without calling it', function (st
     [SyncServerProxmoxTagsJob::class, 'id'],
 ]);
 
-it('does the same for the jobs that take a server', function (string $job) {
+it('does the same for the jobs that take a server', function (string $job): void {
     Http::fake();
 
     $job::dispatchSync($this->server);
@@ -239,7 +239,7 @@ it('does the same for the jobs that take a server', function (string $job) {
     Http::assertNothingSent();
 })->with([SyncServerRateLimitJob::class, CheckPendingChangesJob::class]);
 
-it('leaves an unfinished restore as it is, which is taken on again after the pause', function (Closure $job) {
+it('leaves an unfinished restore as it is, which is taken on again after the pause', function (Closure $job): void {
     Http::fake();
     $this->server->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
     $deployment = $this->server->deployments()->create([
@@ -267,7 +267,7 @@ it('leaves an unfinished restore as it is, which is taken on again after the pau
     'applying the settings' => [fn (Deployment $deployment) => new ApplyRestoredSettingsJob($deployment)],
 ]);
 
-it("doesn't stop a suspended server that runs until the pause ends", function () {
+it("doesn't stop a suspended server that runs until the pause ends", function (): void {
     Queue::fake();
     $this->server->update(['suspended_at' => now()]);
     Http::fake([
@@ -286,7 +286,7 @@ it("doesn't stop a suspended server that runs until the pause ends", function ()
     expect(changesSent())->toHaveCount(1)->{0}->toEndWith('/status/stop');
 });
 
-it('unsuspends a server that runs already, and no other', function (string $state, int $status) {
+it('unsuspends a server that runs already, and no other', function (string $state, int $status): void {
     fakeProxmox(guestStatus($state));
     $this->server->update(['suspended_at' => now()]);
 
@@ -301,7 +301,7 @@ it('unsuspends a server that runs already, and no other', function (string $stat
     'stopped' => ['stopped', 409],
 ]);
 
-it("leaves the nodes' guest networks as they are", function () {
+it("leaves the nodes' guest networks as they are", function (): void {
     $this->node->forceFill(['agent_capabilities' => [GuestNetworkSettings::CAPABILITY]])->save();
     NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr9', 'is_node_blocked' => true]);
 
@@ -311,7 +311,7 @@ it("leaves the nodes' guest networks as they are", function () {
     expect(app(GuestNetworkSettings::class)->for($this->node))->not->toBeNull();
 });
 
-it('looks at each VM once after the restore', function () {
+it('looks at each VM once after the restore', function (): void {
     Queue::fake();
     Http::fake([
         '*/cluster/resources' => Http::response(['data' => []]),
@@ -326,7 +326,7 @@ it('looks at each VM once after the restore', function () {
     Queue::assertPushedOn(JobQueue::SYNC, CompareNodeGuestsJob::class);
 });
 
-it('flags a server whose VMID another VM got after the backup was made', function () {
+it('flags a server whose VMID another VM got after the backup was made', function (): void {
     Http::fake(['*/config' => Http::response(['data' => [
         'name' => 'somebody-else', 'smbios1' => 'uuid=0f0f0f0f-0000-4000-8000-000000000000', 'net0' => 'virtio=AA:BB:CC:00:11:22,bridge=vmbr0',
     ]])]);
@@ -337,7 +337,7 @@ it('flags a server whose VMID another VM got after the backup was made', functio
         ->and(app(NodeComparisonService::class)->compare()->uncheckedNodes)->toHaveCount(0);
 });
 
-it('starts over when a node stops answering halfway', function () {
+it('starts over when a node stops answering halfway', function (): void {
     Queue::fake();
     Http::fake(fn () => throw new ConnectionException('cURL error 7'));
     $comparison = app(NodeComparisonService::class);
@@ -350,7 +350,7 @@ it('starts over when a node stops answering halfway', function () {
     Queue::assertPushed(CompareNodeGuestsJob::class, 2);
 });
 
-it('lists the servers without a VM, the VMs without a server, and what changes after the pause', function () {
+it('lists the servers without a VM, the VMs without a server, and what changes after the pause', function (): void {
     $serverOn = fn (array $attributes) => Server::factory()->create([
         'node_id' => $this->node->id, 'user_id' => $this->owner->id, 'storage_id' => $this->server->storage_id, ...$attributes,
     ]);
@@ -406,7 +406,7 @@ it('lists the servers without a VM, the VMs without a server, and what changes a
         ]);
 });
 
-it('ends the pause, sends what was held back and records who did it', function () {
+it('ends the pause, sends what was held back and records who did it', function (): void {
     Queue::fake();
     $this->pause->deferImport($this->server, ['net1']);
 
@@ -427,14 +427,14 @@ it('ends the pause, sends what was held back and records who did it', function (
         ->and(DB::table('settings')->where('name', NodeChangePause::NAME)->exists())->toBeFalse();
 });
 
-it('takes a role that may change servers to end the pause', function () {
+it('takes a role that may change servers to end the pause', function (): void {
     $this->actingAs(operator([AdminPermission::SERVERS_READ]));
 
     $this->getJson('/api/admin/node-changes/comparison')->assertOk();
     $this->postJson('/api/admin/node-changes/resume')->assertForbidden();
 });
 
-it("tells an admin why a server can't be suspended", function () {
+it("tells an admin why a server can't be suspended", function (): void {
     fakeProxmox(guestStatus('running'));
 
     expect(fn () => app(ServerSuspensionService::class)->toggle($this->server))->toThrow(NodeChangesPausedException::class);

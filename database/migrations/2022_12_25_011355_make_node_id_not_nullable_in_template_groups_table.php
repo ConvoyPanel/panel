@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('template_groups', function (Blueprint $table) {
+        Schema::table('template_groups', function (Blueprint $table): void {
             $table->unsignedBigInteger('node_id')->nullable(false)->change();
         });
     }
@@ -21,7 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('template_groups', function (Blueprint $table) {
+        Schema::table('template_groups', function (Blueprint $table): void {
             $table->unsignedBigInteger('node_id')->nullable()->change();
         });
     }

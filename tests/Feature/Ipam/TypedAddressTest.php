@@ -30,7 +30,7 @@ function resolveUrl(Node $node): string
     return "/api/admin/nodes/{$node->id}/addresses/resolve";
 }
 
-it('writes a free row for an IPv6 address the pool hasn\'t handed out yet', function () {
+it('writes a free row for an IPv6 address the pool hasn\'t handed out yet', function (): void {
     [$node, $interface, $block] = bridgeWithPool([
         'base_ip' => '2001:db8::', 'gateway' => '2001:db8::1', 'prefix_length_from' => 48, 'prefix_length_to' => 128,
     ]);
@@ -49,7 +49,7 @@ it('writes a free row for an IPv6 address the pool hasn\'t handed out yet', func
     expect(Address::query()->where('ip', '2001:db8::50')->count())->toBe(1);
 });
 
-it('returns the row a dense pool already has', function () {
+it('returns the row a dense pool already has', function (): void {
     [$node, $interface, $block] = bridgeWithPool(['base_ip' => '203.0.113.0', 'gateway' => '203.0.113.1', 'prefix_length_from' => 24, 'prefix_length_to' => 32]);
     $row = Address::factory()->for($block)->create(['ip' => '203.0.113.20']);
 
@@ -59,7 +59,7 @@ it('returns the row a dense pool already has', function () {
         ->assertJsonPath('data.id', $row->id);
 });
 
-it('refuses an address the server can\'t take', function (Closure $setup, string $ip, string $message) {
+it('refuses an address the server can\'t take', function (Closure $setup, string $ip, string $message): void {
     [$node, $interface, $block] = bridgeWithPool(['base_ip' => '203.0.113.0', 'gateway' => '203.0.113.1', 'prefix_length_from' => 24, 'prefix_length_to' => 32]);
     $setup($block, $node);
 
@@ -88,7 +88,7 @@ it('refuses an address the server can\'t take', function (Closure $setup, string
     ],
 ]);
 
-it('only looks in the pools on the chosen bridge', function () {
+it('only looks in the pools on the chosen bridge', function (): void {
     [$node, $interface] = bridgeWithPool(['base_ip' => '203.0.113.0', 'prefix_length_from' => 24, 'prefix_length_to' => 32]);
     $other = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1']);
     $group = AddressBlockGroup::factory()->create();
@@ -105,7 +105,7 @@ it('only looks in the pools on the chosen bridge', function () {
         ->assertOk();
 });
 
-it('refuses another node\'s bridge', function () {
+it('refuses another node\'s bridge', function (): void {
     [$node] = bridgeWithPool(['base_ip' => '203.0.113.0', 'prefix_length_from' => 24, 'prefix_length_to' => 32]);
     [, $foreign] = bridgeWithPool(['base_ip' => '198.51.100.0', 'prefix_length_from' => 24, 'prefix_length_to' => 32]);
 
@@ -115,7 +115,7 @@ it('refuses another node\'s bridge', function () {
         ->assertJsonValidationErrors('network_interface_id');
 });
 
-it('lets a server be created with an address that was typed', function () {
+it('lets a server be created with an address that was typed', function (): void {
     fakeProxmox(['*/storage' => Http::response(['data' => []], 200)]);
     [, $node, $server] = createServerModel();
     $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr0']);

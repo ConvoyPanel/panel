@@ -27,7 +27,7 @@ trait HasBackupCadence
      */
     public static function bootHasBackupCadence(): void
     {
-        static::saving(function (self $model) {
+        static::saving(function (self $model): void {
             $cadence = $model->cadence();
 
             if ($cadence === null) {

@@ -20,12 +20,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->boolean('is_accepting_servers')->default(true);
             $table->integer('cpu_overallocate')->nullable();
         });
 
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->integer('overallocate')->nullable();
             $table->boolean('is_placement_target')->default(true);
         });
@@ -33,11 +33,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->dropColumn(['overallocate', 'is_placement_target']);
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn(['is_accepting_servers', 'cpu_overallocate']);
         });
     }

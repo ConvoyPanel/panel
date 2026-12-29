@@ -49,7 +49,7 @@ function addressesUrl(Server $server, string $suffix = ''): string
 
 beforeEach(fn () => Queue::fake());
 
-it('adds free addresses from the server\'s bridge and writes them to the guest', function () {
+it('adds free addresses from the server\'s bridge and writes them to the guest', function (): void {
     [$server, $addresses] = serverWithPool();
 
     $this->actingAs(admin())
@@ -68,7 +68,7 @@ it('adds free addresses from the server\'s bridge and writes them to the guest',
     Queue::assertPushed(SyncNetworkSettingsJob::class, fn ($job) => $job->server->is($server));
 });
 
-it('keeps the primary address when more are added', function () {
+it('keeps the primary address when more are added', function (): void {
     [$server, $addresses] = serverWithPool();
     $this->actingAs(admin())->postJson(addressesUrl($server), ['address_ids' => [$addresses['203.0.113.12']->id]])->assertOk();
 
@@ -79,7 +79,7 @@ it('keeps the primary address when more are added', function () {
     expect($server->refresh()->primary_ipv4_address_id)->toBe($addresses['203.0.113.12']->id);
 });
 
-it('refuses addresses the server can\'t take', function (Closure $address, string $message) {
+it('refuses addresses the server can\'t take', function (Closure $address, string $message): void {
     [$server, $addresses] = serverWithPool();
     $address = $address($server, $addresses);
 
@@ -120,7 +120,7 @@ it('refuses addresses the server can\'t take', function (Closure $address, strin
     ],
 ]);
 
-it('moves the primary to another address when it is removed, and frees the address', function () {
+it('moves the primary to another address when it is removed, and frees the address', function (): void {
     [$server, $addresses] = serverWithPool();
     $this->actingAs(admin())
         ->postJson(addressesUrl($server), ['address_ids' => [$addresses['203.0.113.10']->id, $addresses['203.0.113.11']->id]])
@@ -139,7 +139,7 @@ it('moves the primary to another address when it is removed, and frees the addre
         ->and($freed->state)->toBe(AddressState::Available);
 });
 
-it('leaves a server that gives up its last address with no primary', function () {
+it('leaves a server that gives up its last address with no primary', function (): void {
     [$server, $addresses] = serverWithPool();
     $this->actingAs(admin())->postJson(addressesUrl($server), ['address_ids' => [$addresses['203.0.113.10']->id]])->assertOk();
 
@@ -151,7 +151,7 @@ it('leaves a server that gives up its last address with no primary', function ()
     expect($server->refresh()->primary_ipv4_address_id)->toBeNull();
 });
 
-it('makes an address the primary one', function () {
+it('makes an address the primary one', function (): void {
     [$server, $addresses] = serverWithPool();
     $this->actingAs(admin())
         ->postJson(addressesUrl($server), ['address_ids' => [$addresses['203.0.113.10']->id, $addresses['203.0.113.11']->id]])
@@ -166,7 +166,7 @@ it('makes an address the primary one', function () {
     expect($server->refresh()->primary_ipv4_address_id)->toBe($addresses['203.0.113.11']->id);
 });
 
-it('only reaches the server\'s own addresses', function () {
+it('only reaches the server\'s own addresses', function (): void {
     [$server, $addresses] = serverWithPool();
     [, , $other] = createServerModel();
     $addresses['203.0.113.10']->update(['server_id' => $other->id, 'state' => AddressState::Assigned]);
@@ -178,7 +178,7 @@ it('only reaches the server\'s own addresses', function () {
     expect($addresses['203.0.113.10']->refresh()->server_id)->toBe($other->id);
 });
 
-it('refuses a change while the server is installing', function () {
+it('refuses a change while the server is installing', function (): void {
     [$server, $addresses] = serverWithPool();
     $server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
 
@@ -188,7 +188,7 @@ it('refuses a change while the server is installing', function () {
         ->assertJsonPath('message', "The server is installing. Change its addresses once that's done.");
 });
 
-it('saves the change without a sync on a server with no operating system yet', function () {
+it('saves the change without a sync on a server with no operating system yet', function (): void {
     [$server, $addresses] = serverWithPool();
     $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
 
@@ -200,7 +200,7 @@ it('saves the change without a sync on a server with no operating system yet', f
     Queue::assertNothingPushed();
 });
 
-it('lists the free addresses on one bridge of a node', function () {
+it('lists the free addresses on one bridge of a node', function (): void {
     [$server, $addresses, $interface] = serverWithPool();
     $addresses['203.0.113.11']->update(['state' => AddressState::Reserved, 'state_reason' => AddressStateReason::Admin]);
     $other = NetworkInterface::create(['node_id' => $server->node_id, 'name' => 'vmbr1']);
@@ -217,7 +217,7 @@ it('lists the free addresses on one bridge of a node', function () {
     expect($ips)->toBe(['203.0.113.10', '203.0.113.12']);
 });
 
-it('refuses a reserved address when a server is created', function () {
+it('refuses a reserved address when a server is created', function (): void {
     // The storage's free space is read live; an empty list lets it through.
     fakeProxmox(['*/storage' => Http::response(['data' => []], 200)]);
     [$server, $addresses, $interface] = serverWithPool();
@@ -248,7 +248,7 @@ it('refuses a reserved address when a server is created', function () {
         ->assertJsonPath('errors', fn (array $errors) => str_contains(json_encode($errors), '203.0.113.10 is reserved.'));
 });
 
-it('creates a server with the addresses picked for it', function () {
+it('creates a server with the addresses picked for it', function (): void {
     fakeProxmox(['*/storage' => Http::response(['data' => []], 200)]);
     [$server, $addresses, $interface] = serverWithPool();
 
@@ -282,7 +282,7 @@ it('creates a server with the addresses picked for it', function () {
         ->and($addresses['203.0.113.11']->refresh()->server_id)->toBeNull();
 });
 
-it('tells the customer which address cloud-init sets up', function () {
+it('tells the customer which address cloud-init sets up', function (): void {
     [$server, $addresses] = serverWithPool();
     $held = [$addresses['203.0.113.12'], $addresses['203.0.113.10']];
     app(ServerNetworkService::class)->syncAddresses($server, $held);

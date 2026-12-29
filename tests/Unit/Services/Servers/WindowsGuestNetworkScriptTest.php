@@ -7,7 +7,7 @@ function windowsScript(array $raw, array $nameservers = ['192.0.2.53']): ?string
     return WindowsGuestNetworkScript::for($raw, $nameservers);
 }
 
-it('sets each static NIC by its MAC, with the gateway and resolvers', function () {
+it('sets each static NIC by its MAC, with the gateway and resolvers', function (): void {
     $script = windowsScript([
         'net0' => 'virtio=BC:24:11:A6:88:96,bridge=nat1',
         'ipconfig0' => 'ip=10.10.0.2/24,gw=10.10.0.1,ip6=2001:db8::2/64,gw6=2001:db8::1',
@@ -21,18 +21,18 @@ it('sets each static NIC by its MAC, with the gateway and resolvers', function (
         ->toContain("-ServerAddresses @('192.0.2.53')");
 });
 
-it('leaves DHCP and SLAAC NICs alone', function () {
+it('leaves DHCP and SLAAC NICs alone', function (): void {
     expect(windowsScript([
         'net0' => 'virtio=BC:24:11:A6:88:96,bridge=vmbr0',
         'ipconfig0' => 'ip=dhcp,ip6=auto',
     ]))->toBeNull();
 });
 
-it('skips a NIC with no cloud-init config', function () {
+it('skips a NIC with no cloud-init config', function (): void {
     expect(windowsScript(['net0' => 'virtio=BC:24:11:A6:88:96,bridge=vmbr0']))->toBeNull();
 });
 
-it('puts nothing in the script that is not an address', function () {
+it('puts nothing in the script that is not an address', function (): void {
     expect(windowsScript([
         'net0' => 'virtio=BC:24:11:A6:88:96,bridge=nat1',
         'ipconfig0' => 'ip=10.10.0.2/24,gw=10.10.0.1',

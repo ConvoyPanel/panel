@@ -158,7 +158,7 @@ class AddressController
     /** @param  array<string, mixed>  $validated */
     private function save(Address $address, array $validated): IpamAddressData
     {
-        $this->connection->transaction(function () use ($address, $validated) {
+        $this->connection->transaction(function () use ($address, $validated): void {
             $oldServerId = $address->server_id;
 
             // Keep state in lock-step with the manual assignment (reserved addresses can't reach
@@ -367,7 +367,7 @@ class AddressController
             throw new AddressReservedBySystemException;
         }
 
-        $this->connection->transaction(function () use ($address) {
+        $this->connection->transaction(function () use ($address): void {
             $ip = $address->ip;
 
             $address->delete();

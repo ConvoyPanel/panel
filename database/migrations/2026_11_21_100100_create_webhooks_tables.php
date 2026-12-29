@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('webhooks', function (Blueprint $table) {
+        Schema::create('webhooks', function (Blueprint $table): void {
             $table->id();
             $table->uuid()->unique();
             $table->string('description', 191)->nullable();
@@ -22,7 +22,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('webhook_deliveries', function (Blueprint $table) {
+        Schema::create('webhook_deliveries', function (Blueprint $table): void {
             $table->id();
             $table->uuid()->unique();
             $table->foreignId('webhook_id')->constrained()->cascadeOnDelete();

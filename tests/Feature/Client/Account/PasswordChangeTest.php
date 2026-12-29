@@ -40,13 +40,13 @@ function changePassword(User $user, array $overrides = []): TestResponse
     ], $overrides));
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Notification::fake();
 
     $this->user = User::factory()->create(['password' => Hash::make('Password123!')]);
 });
 
-it('revokes every other session but keeps the current one', function () {
+it('revokes every other session but keeps the current one', function (): void {
     $other = seedOtherSession($this->user);
 
     changePassword($this->user)->assertNoContent();
@@ -59,7 +59,7 @@ it('revokes every other session but keeps the current one', function () {
     expect($this->app['auth']->guard('web')->check())->toBeTrue();
 });
 
-it('cycles the remember token', function () {
+it('cycles the remember token', function (): void {
     $this->user->forceFill(['remember_token' => 'stale-remember-token'])->save();
 
     changePassword($this->user)->assertNoContent();
@@ -69,7 +69,7 @@ it('cycles the remember token', function () {
     expect($this->user->fresh()->remember_token)->not->toBe('stale-remember-token');
 });
 
-it('notifies the account owner out of band', function () {
+it('notifies the account owner out of band', function (): void {
     $mail = app(MailSettings::class);
     $mail->host = 'smtp.example.com';
     $mail->from_address = 'panel@example.com';
@@ -80,13 +80,13 @@ it('notifies the account owner out of band', function () {
     Notification::assertSentTo($this->user, PasswordChanged::class);
 });
 
-it('accepts a passphrase with no uppercase, digits or symbols', function () {
+it('accepts a passphrase with no uppercase, digits or symbols', function (): void {
     changePassword($this->user)->assertNoContent();
 
     expect(Hash::check(NEW_PASSPHRASE, $this->user->fresh()->password))->toBeTrue();
 });
 
-it('rejects a password that appears in a breach corpus', function () {
+it('rejects a password that appears in a breach corpus', function (): void {
     $breached = 'trombone silhouette marmalade';
     $hash = strtoupper(sha1($breached));
 
@@ -103,7 +103,7 @@ it('rejects a password that appears in a breach corpus', function () {
         ->assertJsonValidationErrors('password');
 });
 
-it('lets a password through when the breach service is unreachable', function () {
+it('lets a password through when the breach service is unreachable', function (): void {
     $password = 'trombone silhouette marmalade';
 
     Http::fake([
@@ -117,7 +117,7 @@ it('lets a password through when the breach service is unreachable', function ()
         ->assertNoContent();
 });
 
-it('rejects a passphrase bcrypt would silently truncate', function () {
+it('rejects a passphrase bcrypt would silently truncate', function (): void {
     // 73 bytes: one past what bcrypt hashes. Accepting it would mean only the leading 72 bytes
     // ever authenticate.
     $tooLong = str_repeat('a', 73);
@@ -127,7 +127,7 @@ it('rejects a passphrase bcrypt would silently truncate', function () {
         ->assertJsonValidationErrors('password');
 });
 
-it('measures the length ceiling in bytes, not characters', function () {
+it('measures the length ceiling in bytes, not characters', function (): void {
     // 40 multibyte characters = 120 bytes. `max:72` counts characters (mb_strlen) and would wave
     // this through at nearly double bcrypt's limit.
     $multibyte = str_repeat('é', 40);
@@ -137,7 +137,7 @@ it('measures the length ceiling in bytes, not characters', function () {
         ->assertJsonValidationErrors('password');
 });
 
-it('still requires the current password, and a failed attempt has no side effects', function () {
+it('still requires the current password, and a failed attempt has no side effects', function (): void {
     $other = seedOtherSession($this->user);
 
     changePassword($this->user, ['current_password' => 'not-the-password'])
@@ -148,7 +148,7 @@ it('still requires the current password, and a failed attempt has no side effect
     Notification::assertNothingSent();
 });
 
-it('keeps the tab signed in on its next page load', function () {
+it('keeps the tab signed in on its next page load', function (): void {
     $this->withoutVite();
     Http::fake(['https://api.pwnedpasswords.com/*' => Http::response('', 200)]);
 
@@ -168,7 +168,7 @@ it('keeps the tab signed in on its next page load', function () {
     $this->getJson('/api/client/v1/user')->assertOk();
 });
 
-it('sends a page load whose password changed elsewhere to the sign-in page', function () {
+it('sends a page load whose password changed elsewhere to the sign-in page', function (): void {
     $this->withoutVite();
     $this->postJson('/api/auth/login', ['email' => $this->user->email, 'password' => 'Password123!'])
         ->assertSuccessful();
@@ -181,7 +181,7 @@ it('sends a page load whose password changed elsewhere to the sign-in page', fun
     $this->assertGuest();
 });
 
-it('keeps API keys, which a reset deletes', function () {
+it('keeps API keys, which a reset deletes', function (): void {
     $key = $this->user->createToken('cli', ApiKeyType::ACCOUNT);
 
     changePassword($this->user)->assertNoContent();
@@ -189,11 +189,11 @@ it('keeps API keys, which a reset deletes', function () {
     expect($key->accessToken->fresh())->not->toBeNull();
 });
 
-it('refuses a current password that is not a string', function () {
+it('refuses a current password that is not a string', function (): void {
     changePassword($this->user, ['current_password' => ['a' => 1]])->assertJsonValidationErrorFor('current_password');
 });
 
-it('limits password guesses from a signed-in session across both places that check one', function () {
+it('limits password guesses from a signed-in session across both places that check one', function (): void {
     foreach (range(1, 5) as $_) {
         changePassword($this->user, ['current_password' => 'wrong'])->assertUnprocessable();
         $this->postJson('/api/auth/identity/confirm', ['password' => 'wrong'])->assertUnprocessable();

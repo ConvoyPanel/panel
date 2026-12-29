@@ -55,7 +55,7 @@ class UpdateAuthSettingsRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 $sshKeys = $this->input('ssh_keys');
 
                 if ($this->input('type') !== AuthenticationType::KEY->value || ! is_string($sshKeys)) {

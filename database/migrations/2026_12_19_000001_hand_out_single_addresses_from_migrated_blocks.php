@@ -16,7 +16,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::transaction(function () {
+        DB::transaction(function (): void {
             $this->splitAddressesOutsideTheirBlock();
             $this->handOutSingleAddresses();
         });

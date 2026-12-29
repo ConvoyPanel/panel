@@ -53,12 +53,12 @@ class Passkey extends SpatiePasskey
 
     protected static function booted(): void
     {
-        static::creating(function (Passkey $passkey) {
+        static::creating(function (Passkey $passkey): void {
             $passkey->relying_party_id ??= Config::getRelyingPartyId();
         });
 
         // One that just signed somebody in belongs to this address, whatever was assumed before.
-        static::updating(function (Passkey $passkey) {
+        static::updating(function (Passkey $passkey): void {
             if ($passkey->isDirty('last_used_at')) {
                 $passkey->relying_party_id = Config::getRelyingPartyId();
             }

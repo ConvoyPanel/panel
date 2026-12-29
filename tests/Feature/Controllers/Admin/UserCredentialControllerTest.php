@@ -35,7 +35,7 @@ function passkeyFor(User $user, string $name = 'yubikey'): Passkey
     return Passkey::query()->findOrFail($id);
 }
 
-it('lists the account keys but not application tokens', function () {
+it('lists the account keys but not application tokens', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
@@ -50,7 +50,7 @@ it('lists the account keys but not application tokens', function () {
         ->and($response->json('data.0.name'))->toBe('deploy-bot');
 });
 
-it('revokes an SSH key and records it against the account it belonged to', function () {
+it('revokes an SSH key and records it against the account it belonged to', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
     $key = sshKeyFor($target);
@@ -73,7 +73,7 @@ it('revokes an SSH key and records it against the account it belonged to', funct
         ->and($entry->properties['name'])->toBe('laptop');
 });
 
-it('revokes a passkey and an oauth connection', function () {
+it('revokes a passkey and an oauth connection', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
@@ -95,7 +95,7 @@ it('revokes a passkey and an oauth connection', function () {
         ->and(OAuthConnection::query()->whereKey($connection->id)->exists())->toBeFalse();
 });
 
-it('404s a credential that belongs to a different account', function () {
+it('404s a credential that belongs to a different account', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
     $bystander = User::factory()->create();
@@ -111,7 +111,7 @@ it('404s a credential that belongs to a different account', function () {
     expect(SSHKey::query()->whereKey($key->id)->exists())->toBeTrue();
 });
 
-it('404s an application token addressed as an account key', function () {
+it('404s an application token addressed as an account key', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
@@ -122,7 +122,7 @@ it('404s an application token addressed as an account key', function () {
         ->assertNotFound();
 });
 
-it('refuses to touch the signed-in admin own credentials', function () {
+it('refuses to touch the signed-in admin own credentials', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $key = sshKeyFor($admin, 'my-own');
 
@@ -139,7 +139,7 @@ it('refuses to touch the signed-in admin own credentials', function () {
     expect(SSHKey::query()->whereKey($key->id)->exists())->toBeTrue();
 });
 
-it('disables an account two-factor authenticator', function () {
+it('disables an account two-factor authenticator', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create([
         'two_factor_secret' => encrypt('secret'),
@@ -164,7 +164,7 @@ it('disables an account two-factor authenticator', function () {
     )->toBeTrue();
 });
 
-it('turns two-factor off for an account whose passkeys no longer work', function () {
+it('turns two-factor off for an account whose passkeys no longer work', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create(['two_factor_recovery_codes' => encrypt(json_encode(['code-one']))]);
     $passkey = passkeyFor($target);
@@ -183,7 +183,7 @@ it('turns two-factor off for an account whose passkeys no longer work', function
             ->exists())->toBeTrue();
 });
 
-it('keeps non-admins out', function () {
+it('keeps non-admins out', function (): void {
     $user = User::factory()->create(['is_root_admin' => false]);
     $target = User::factory()->create();
 

@@ -12,11 +12,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->char('uuid', 36)->nullable()->after('id');
         });
 
-        User::chunk(100, function ($users) {
+        User::chunk(100, function ($users): void {
             foreach ($users as $user) {
                 $user->uuid = Str::uuid()->toString();
                 $user->save();
@@ -29,7 +29,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropColumn('uuid');
         });
     }

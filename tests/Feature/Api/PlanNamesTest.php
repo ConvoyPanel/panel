@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
  * A plan has the same names and units wherever it goes: creating a server, changing one, a preset,
  * and the answers.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     Bus::fake();
     [, $this->node, $this->server] = createServerModel();
     $this->bridge = NetworkInterface::factory()->for($this->node)->create();
@@ -38,7 +38,7 @@ beforeEach(function () {
     ])->assertCreated();
 });
 
-it('takes one plan for a new server, a change and a preset, and answers with it', function () {
+it('takes one plan for a new server, a change and a preset, and answers with it', function (): void {
     $created = $this->postJson('/api/application/v1/servers', [
         'name' => 'Web', 'hostname' => 'web-1', 'user_id' => $this->server->user_id, 'deferred_os_selection' => true, 'should_start_on_completion' => false,
         'node_id' => $this->node->id, 'storage_id' => $this->server->storage_id,
@@ -56,7 +56,7 @@ it('takes one plan for a new server, a change and a preset, and answers with it'
     }
 });
 
-it('changes a plan by its preset', function () {
+it('changes a plan by its preset', function (): void {
     $this->server->update(['speed_limit' => 5_000_000, 'vlan_tag' => null]);
     $uuid = ($this->preset)(['node_tags' => ['elsewhere'], 'tags' => ['nomail'], 'should_start_on_completion' => true])->json('data.uuid');
 
@@ -77,7 +77,7 @@ it('changes a plan by its preset', function () {
         ->tags->toBe($this->server->tags);
 });
 
-it('leaves what the preset does not say', function () {
+it('leaves what the preset does not say', function (): void {
     $this->server->update(['speed_limit' => 5_000_000, 'backup_count_limit' => 7]);
     $preset = ServerPreset::factory()->create(['settings' => ['limits' => ['cpu' => 2]]]);
 
@@ -86,7 +86,7 @@ it('leaves what the preset does not say', function () {
     expect($this->server->fresh())->cpu->toBe(2)->speed_limit->toBe(5_000_000)->backup_count_limit->toBe(7)->memory->toBe($this->server->memory);
 });
 
-it('says when the disk of a smaller plan would shrink', function () {
+it('says when the disk of a smaller plan would shrink', function (): void {
     $this->server->update(['disk' => 100 * 1024 ** 3]);
     $preset = ServerPreset::factory()->create();
     $change = fn (array $body) => $this->patchJson("/api/application/v1/servers/{$this->server->uuid}/settings/build", ['server_preset_uuid' => $preset->uuid, ...$body]);
@@ -97,7 +97,7 @@ it('says when the disk of a smaller plan would shrink', function () {
     expect($this->server->fresh()->cpu)->toBe(2);
 });
 
-it('refuses a preset that is not there and the names from before', function () {
+it('refuses a preset that is not there and the names from before', function (): void {
     $url = "/api/application/v1/servers/{$this->server->uuid}/settings/build";
 
     $this->patchJson($url, ['server_preset_uuid' => fake()->uuid()])->assertJsonValidationErrorFor('server_preset_uuid');
@@ -110,7 +110,7 @@ it('refuses a preset that is not there and the names from before', function () {
         ->assertJsonPath('code', 'unknown_parameter');
 });
 
-it('saves a preset unchanged when what was read is sent back', function () {
+it('saves a preset unchanged when what was read is sent back', function (): void {
     $answer = ($this->preset)(['node_tags' => []]);
     $settings = ServerPreset::query()->sole()->settings;
     $snake = function (array $values) use (&$snake) {

@@ -19,7 +19,7 @@ function keyedNode(array $attributes = []): Node
     return Node::factory()->withAgent()->create(['agent_enrolled_at' => now(), ...$attributes]);
 }
 
-it('shows a node\'s key and connection, and the pin command when it has no key', function () {
+it('shows a node\'s key and connection, and the pin command when it has no key', function (): void {
     $identity = app(PanelIdentity::class);
     $pinned = keyedNode(['agent_panel_key' => $identity->keyId(), 'agent_panel_tls_mode' => PanelTlsMode::PINNED]);
     $unpinned = keyedNode(['agent_panel_key' => null]);
@@ -34,7 +34,7 @@ it('shows a node\'s key and connection, and the pin command when it has no key',
         ->assertJsonPath('data.agent_panel_key_command', "anchor pin-panel-key {$identity->fingerprint()}");
 });
 
-it('gives the pin command to a node on a key the panel no longer holds', function () {
+it('gives the pin command to a node on a key the panel no longer holds', function (): void {
     $node = keyedNode(['agent_panel_key' => '0123456789abcdef']);
 
     $this->actingAs(admin())->getJson("/api/admin/nodes/{$node->id}")
@@ -42,7 +42,7 @@ it('gives the pin command to a node on a key the panel no longer holds', functio
         ->assertJsonPath('data.agent_panel_key_command', app(PanelIdentity::class)->pinCommand());
 });
 
-it('says nothing about the key of a node that has not enrolled', function () {
+it('says nothing about the key of a node that has not enrolled', function (): void {
     $node = Node::factory()->withoutAgent()->create();
 
     $this->actingAs(admin())->getJson("/api/admin/nodes/{$node->id}")
@@ -50,7 +50,7 @@ it('says nothing about the key of a node that has not enrolled', function () {
         ->assertJsonPath('data.agent_panel_key_command', null);
 });
 
-it('shows a relay\'s, with the bundled relay\'s command run through convoy', function () {
+it('shows a relay\'s, with the bundled relay\'s command run through convoy', function (): void {
     $relay = Relay::factory()->enrolled()->create(['panel_tls_mode' => PanelTlsMode::OFF]);
     $bundled = Relay::factory()->enrolled()->create(['bundled' => true, 'panel_tls_mode' => PanelTlsMode::PLAIN]);
     $command = app(PanelIdentity::class)->pinCommand();
@@ -63,7 +63,7 @@ it('shows a relay\'s, with the bundled relay\'s command run through convoy', fun
         ->and($relays[$bundled->id]['panel_key_command'])->toBe("convoy shell relay {$command}");
 });
 
-it('puts every node\'s and relay\'s connection in the overview', function () {
+it('puts every node\'s and relay\'s connection in the overview', function (): void {
     Cache::flush();
     $node = keyedNode(['agent_panel_tls_mode' => PanelTlsMode::PINNED, 'agent_panel_key' => app(PanelIdentity::class)->keyId()]);
     $relay = Relay::factory()->enrolled()->create(['panel_tls_mode' => PanelTlsMode::OFF]);
@@ -81,7 +81,7 @@ it('puts every node\'s and relay\'s connection in the overview', function () {
         ]]);
 });
 
-it('shows Settings → Anchor the key and which installations are on it', function () {
+it('shows Settings → Anchor the key and which installations are on it', function (): void {
     $vectors = json_decode(file_get_contents(base_path('tests/Fixtures/Anchor/identity-vectors.json')), true);
     $directory = panelKeys($vectors['keys']['old']['seed_hex'], $vectors['keys']['new']['seed_hex']);
     touch("{$directory}/identity.next.key", 1766059200);
@@ -106,7 +106,7 @@ it('shows Settings → Anchor the key and which installations are on it', functi
         ]);
 });
 
-it('lets an admin who can read Anchor settings see it', function () {
+it('lets an admin who can read Anchor settings see it', function (): void {
     $this->actingAs(operator([AdminPermission::ANCHORS_READ]))->getJson('/api/admin/anchors/panel-key')->assertOk();
     $this->actingAs(operator([AdminPermission::NODES_READ]))->getJson('/api/admin/anchors/panel-key')->assertForbidden();
 });

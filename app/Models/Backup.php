@@ -166,7 +166,7 @@ class Backup extends Model
      */
     public function scopeNonFailed(Builder $query): void
     {
-        $query->where(function (Builder $query) {
+        $query->where(function (Builder $query): void {
             $query->whereNull('completed_at')
                 ->orWhere(fn (Builder $query) => $query->whereNull('error_code')->whereNull('missing_since'));
         });
@@ -251,7 +251,7 @@ class Backup extends Model
     /** Records that its archive is gone from its storage. */
     public function markMissing(): void
     {
-        $this->withServerLocked(function () {
+        $this->withServerLocked(function (): void {
             // One that shows up again counts for nothing: the next one still counts its data.
             $isHandedOver = $this->fresh()?->handOverData() ?? false;
 

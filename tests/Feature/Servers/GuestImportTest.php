@@ -72,7 +72,7 @@ function fakeImportReads(array $guests, array $configExtra = []): void
     ]);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Bus::fake([FinishGuestImportJob::class]);
 
     $this->cluster = Cluster::factory()->create();
@@ -107,7 +107,7 @@ beforeEach(function () {
     ], $overrides);
 });
 
-it('lists guests Convoy does not own, and not templates', function () {
+it('lists guests Convoy does not own, and not templates', function (): void {
     Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 102]);
     fakeImportReads([
         importGuest(101, 'pve1'),
@@ -124,7 +124,7 @@ it('lists guests Convoy does not own, and not templates', function () {
         ->and($list->unreachable)->toBe([]);
 });
 
-it('counts the containers it does not list', function () {
+it('counts the containers it does not list', function (): void {
     fakeImportReads([
         importGuest(101, 'pve1'),
         importGuest(102, 'pve1', ['type' => 'lxc', 'id' => 'lxc/102']),
@@ -136,7 +136,7 @@ it('counts the containers it does not list', function () {
         ->and($list->containerCount)->toBe(1);
 });
 
-it('refuses a hostname that is not one', function () {
+it('refuses a hostname that is not one', function (): void {
     fakeImportReads([importGuest(101, 'pve1')]);
 
     $this->actingAs(admin())
@@ -144,7 +144,7 @@ it('refuses a hostname that is not one', function () {
         ->assertJsonValidationErrors('hostname');
 });
 
-it('says which node it could not ask', function () {
+it('says which node it could not ask', function (): void {
     Http::fake(['*/cluster/resources' => Http::response('nope', 500)]);
 
     $list = $this->service->importable();
@@ -153,7 +153,7 @@ it('says which node it could not ask', function () {
         ->and($list->unreachable[0]->nodeName)->toBe('pve1');
 });
 
-it('says in one sentence that a node did not answer', function (Closure $answer, string $reason) {
+it('says in one sentence that a node did not answer', function (Closure $answer, string $reason): void {
     Http::fake(['*/cluster/resources' => $answer]);
 
     expect($this->service->importable()->unreachable[0]->reason)->toBe($reason);
@@ -166,7 +166,7 @@ it('says in one sentence that a node did not answer', function (Closure $answer,
     'Proxmox refuses' => [fn () => Http::response(['message' => "Permission check failed (/, Sys.Audit)\n"], 403), 'Forbidden: Permission check failed (/, Sys.Audit)'],
 ]);
 
-it('mints an address in a block on the guest\'s bridge, keeping its prefix', function () {
+it('mints an address in a block on the guest\'s bridge, keeping its prefix', function (): void {
     fakeImportReads([importGuest(101, 'pve1')]);
 
     $preview = $this->service->preview($this->node, 101);
@@ -181,7 +181,7 @@ it('mints an address in a block on the guest\'s bridge, keeping its prefix', fun
         ->and($address->pool->id)->toBe($this->pool->id);
 });
 
-it('judges each address against its row', function (array $row, AddressImportVerdict $verdict) {
+it('judges each address against its row', function (array $row, AddressImportVerdict $verdict): void {
     Address::factory()->for($this->block)->create(['ip' => '1.1.1.2', ...$row]);
     fakeImportReads([importGuest(101, 'pve1')]);
 
@@ -192,7 +192,7 @@ it('judges each address against its row', function (array $row, AddressImportVer
     'structural' => [['state' => AddressState::Reserved, 'state_reason' => AddressStateReason::System], AddressImportVerdict::SystemReserved],
 ]);
 
-it('names the server already holding the address', function () {
+it('names the server already holding the address', function (): void {
     $other = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 200, 'name' => 'staging-web']);
     $row = Address::factory()->for($this->block)->create(['ip' => '1.1.1.2', 'server_id' => $other->id, 'state' => AddressState::Assigned]);
     fakeImportReads([importGuest(101, 'pve1')]);
@@ -204,7 +204,7 @@ it('names the server already holding the address', function () {
         ->and($address->holder->name)->toBe('staging-web');
 });
 
-it('does not reach a pool attached to another bridge on the same node', function () {
+it('does not reach a pool attached to another bridge on the same node', function (): void {
     $this->bridge->addressBlockGroups()->detach($this->pool->id);
     NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr2'])
         ->addressBlockGroups()->attach($this->pool->id);
@@ -216,7 +216,7 @@ it('does not reach a pool attached to another bridge on the same node', function
         ->and($address->pool->id)->toBe($this->pool->id);
 });
 
-it('calls an address in no block outside', function () {
+it('calls an address in no block outside', function (): void {
     fakeImportReads([importGuest(101, 'pve1')], ['ipconfig0' => 'ip=198.51.100.7/24,gw=198.51.100.1']);
 
     $address = $this->service->preview($this->node, 101)->addresses[0];
@@ -226,7 +226,7 @@ it('calls an address in no block outside', function () {
         ->and($address->block)->toBeNull();
 });
 
-it('lists every block an ambiguous address falls in', function () {
+it('lists every block an ambiguous address falls in', function (): void {
     $wider = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')->create([
         'name' => 'Wider',
         'base_ip' => '1.1.0.0',
@@ -243,7 +243,7 @@ it('lists every block an ambiguous address falls in', function () {
         ->toBe(collect([$this->block->id, $wider->id])->sort()->values()->all());
 });
 
-it('calls a block without a name by its network', function () {
+it('calls a block without a name by its network', function (): void {
     $this->block->update(['name' => null]);
     fakeImportReads([importGuest(101, 'pve1')]);
     $preview = fn () => $this->actingAs(admin())
@@ -263,7 +263,7 @@ it('calls a block without a name by its network', function () {
     expect($preview()->json('data.addresses.0.candidates.*.name'))->toEqualCanonicalizing(['1.1.1.0/24', '1.1.0.0/16']);
 });
 
-it('says which server lost the guest, and imports it', function () {
+it('says which server lost the guest, and imports it', function (): void {
     // The UUID in the fixture's config.
     fakeImportReads([importGuest(101, 'pve1')]);
     $uuid = $this->service->preview($this->node, 101)->smbiosUuid;
@@ -296,7 +296,7 @@ function serverThatLostGuest(object $test): Server
     return $lost;
 }
 
-it('takes over the addresses of the server that lost the guest, also while changes to nodes are paused', function () {
+it('takes over the addresses of the server that lost the guest, also while changes to nodes are paused', function (): void {
     Bus::fake([FinishGuestImportJob::class, SyncPortForwardsJob::class, ReconcileFirewallPoliciesJob::class]);
     $lost = serverThatLostGuest($this);
     // The wider block has the address too, but that server has it in the other one.
@@ -342,7 +342,7 @@ it('takes over the addresses of the server that lost the guest, also while chang
     }
 });
 
-it('takes over the address kept for a move that ended after the backup of the panel', function () {
+it('takes over the address kept for a move that ended after the backup of the panel', function (): void {
     $lost = serverThatLostGuest($this);
     $lost->update(['lifecycle' => ServerLifecycle::MIGRATING]);
     $address = Address::factory()->for($this->block)->create([
@@ -361,7 +361,7 @@ it('takes over the address kept for a move that ended after the backup of the pa
         ->migration_deployment_id->toBeNull();
 });
 
-it('will not import a guest whose addresses Convoy cannot see', function (string $ipconfig) {
+it('will not import a guest whose addresses Convoy cannot see', function (string $ipconfig): void {
     fakeImportReads([importGuest(101, 'pve1')], ['ipconfig0' => $ipconfig]);
 
     expect($this->service->preview($this->node, 101)->blockReason)->toBe(ImportBlockReason::NoStaticIp);
@@ -371,7 +371,7 @@ it('will not import a guest whose addresses Convoy cannot see', function (string
     'nothing set' => 'gw=1.1.1.1',
 ]);
 
-it('records every real disk, boot disk first from the boot order', function () {
+it('records every real disk, boot disk first from the boot order', function (): void {
     fakeImportReads([importGuest(101, 'pve1')], [
         'scsi0' => 'local-lvm:vm-101-disk-1,size=40G',
         'ide2' => 'none,media=cdrom',
@@ -386,7 +386,7 @@ it('records every real disk, boot disk first from the boot order', function () {
         ->and($disks[1]->isBoot)->toBeFalse();
 });
 
-it('will not import a guest with a disk on a storage Convoy has not found', function () {
+it('will not import a guest with a disk on a storage Convoy has not found', function (): void {
     fakeImportReads([importGuest(101, 'pve1')], ['scsi1' => 'tank:vm-101-disk-2,size=10G']);
 
     $preview = $this->service->preview($this->node, 101);
@@ -395,13 +395,13 @@ it('will not import a guest with a disk on a storage Convoy has not found', func
         ->and($preview->blockProperties)->toBe(['disk' => 'scsi1', 'storage' => 'tank']);
 });
 
-it('lists the NICs past net0', function () {
+it('lists the NICs past net0', function (): void {
     fakeImportReads([importGuest(101, 'pve1')], ['net1' => 'virtio=52:54:00:91:3A:0C,bridge=vmbr2']);
 
     expect($this->service->preview($this->node, 101)->extraInterfaces)->toBe(['net1']);
 });
 
-it('imports the guest as reviewed', function () {
+it('imports the guest as reviewed', function (): void {
     fakeImportReads([importGuest(101, 'pve1')]);
 
     $server = $this->action->execute($this->node, 101, ($this->input)())['server'];
@@ -433,7 +433,7 @@ it('imports the guest as reviewed', function () {
     Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
 });
 
-it('claims an ambiguous address in the block the admin picked', function () {
+it('claims an ambiguous address in the block the admin picked', function (): void {
     $wider = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')->create([
         'name' => 'Wider', 'base_ip' => '1.1.0.0', 'gateway' => '1.1.0.1', 'prefix_length_from' => 16, 'prefix_length_to' => 32,
     ]);
@@ -446,7 +446,7 @@ it('claims an ambiguous address in the block the admin picked', function () {
     expect($server->addresses()->sole()->address_block_id)->toBe($wider->id);
 });
 
-it('imports without an address the admin removed', function () {
+it('imports without an address the admin removed', function (): void {
     fakeImportReads([importGuest(101, 'pve1')]);
 
     $result = $this->action->execute($this->node, 101, ($this->input)([
@@ -457,7 +457,7 @@ it('imports without an address the admin removed', function () {
         ->and($result['removedAddresses'])->toBe(['1.1.1.2']);
 });
 
-it('refuses a decision that does not fit the address', function (callable $setup, array $addresses) {
+it('refuses a decision that does not fit the address', function (callable $setup, array $addresses): void {
     $setup($this);
     fakeImportReads([importGuest(101, 'pve1')]);
 
@@ -468,24 +468,24 @@ it('refuses a decision that does not fit the address', function (callable $setup
 })->with([
     'no decision' => [fn () => null, []],
     'an address the guest does not use' => [fn () => null, [['ip' => '1.1.1.2', 'decision' => 'claim'], ['ip' => '1.1.1.3', 'decision' => 'claim']]],
-    'claiming an address another server holds' => [function ($test) {
+    'claiming an address another server holds' => [function ($test): void {
         $other = Server::factory()->create(['node_id' => $test->node->id, 'storage_id' => $test->storage->id, 'vmid' => 200]);
         Address::factory()->for($test->block)->create(['ip' => '1.1.1.2', 'server_id' => $other->id, 'state' => AddressState::Assigned]);
     }, [['ip' => '1.1.1.2', 'decision' => 'claim']]],
-    'an address that another server holds in the block picked for it' => [function ($test) {
+    'an address that another server holds in the block picked for it' => [function ($test): void {
         $wider = AddressBlock::factory()->for($test->pool, 'addressBlockGroup')->create([
             'id' => 9001, 'name' => 'Wider', 'base_ip' => '1.1.0.0', 'gateway' => '1.1.0.1', 'prefix_length_from' => 16, 'prefix_length_to' => 32,
         ]);
         Address::factory()->for($wider)->create(['ip' => '1.1.1.2', 'server_id' => Server::factory()->create()->id, 'state' => AddressState::Assigned]);
     }, [['ip' => '1.1.1.2', 'decision' => 'claim', 'address_block_id' => 9001]]],
-    'an ambiguous claim naming a block that is not a candidate' => [function ($test) {
+    'an ambiguous claim naming a block that is not a candidate' => [function ($test): void {
         AddressBlock::factory()->for($test->pool, 'addressBlockGroup')->create([
             'name' => 'Wider', 'base_ip' => '1.1.0.0', 'gateway' => '1.1.0.1', 'prefix_length_from' => 16, 'prefix_length_to' => 32,
         ]);
     }, [['ip' => '1.1.1.2', 'decision' => 'claim', 'address_block_id' => 999999]]],
 ]);
 
-it('wants every NIC past net0 confirmed for removal', function () {
+it('wants every NIC past net0 confirmed for removal', function (): void {
     fakeImportReads([importGuest(101, 'pve1')], ['net1' => 'virtio=52:54:00:91:3A:0C,bridge=vmbr2']);
 
     expect(fn () => $this->action->execute($this->node, 101, ($this->input)()))
@@ -496,7 +496,7 @@ it('wants every NIC past net0 confirmed for removal', function () {
     expect($result['removedInterfaces'])->toBe(['net1']);
 });
 
-it('imports a guest without a network card, without its address', function () {
+it('imports a guest without a network card, without its address', function (): void {
     $config = serverConfigFixture();
     unset($config['data']['net0']);
     Http::fake([
@@ -517,14 +517,14 @@ it('imports a guest without a network card, without its address', function () {
         ->and($server->addresses()->count())->toBe(0);
 });
 
-it('wants the bridge in Convoy before it imports', function () {
+it('wants the bridge in Convoy before it imports', function (): void {
     fakeImportReads([importGuest(101, 'pve1')], ['net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr9']);
 
     expect(fn () => $this->action->execute($this->node, 101, ($this->input)(['addresses' => [['ip' => '1.1.1.2', 'decision' => 'remove']]])))
         ->toThrow(ValidationException::class);
 });
 
-it('will not strip a VLAN tag', function () {
+it('will not strip a VLAN tag', function (): void {
     fakeImportReads([importGuest(101, 'pve1')], ['net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,tag=40']);
 
     expect(fn () => $this->action->execute($this->node, 101, ($this->input)()))
@@ -535,21 +535,21 @@ it('will not strip a VLAN tag', function () {
     expect($this->action->execute($this->node, 101, ($this->input)())['server']->vlan_tag)->toBe(40);
 });
 
-it('refuses when the guest changed since the preview', function () {
+it('refuses when the guest changed since the preview', function (): void {
     fakeImportReads([importGuest(101, 'pve1')]);
 
     expect(fn () => $this->action->execute($this->node, 101, ($this->input)(['digest' => 'stale'])))
         ->toThrow(GuestImportStaleException::class);
 });
 
-it('refuses a guest that cannot be imported', function () {
+it('refuses a guest that cannot be imported', function (): void {
     fakeImportReads([importGuest(101, 'pve1')], ['ipconfig0' => 'ip=dhcp']);
 
     expect(fn () => $this->action->execute($this->node, 101, ($this->input)(['addresses' => []])))
         ->toThrow(GuestImportRefusedException::class);
 });
 
-it('lists, previews and imports over the admin API', function () {
+it('lists, previews and imports over the admin API', function (): void {
     fakeImportReads([importGuest(101, 'pve1')], ['net1' => 'virtio=52:54:00:91:3A:0C,bridge=vmbr2']);
     $admin = User::factory()->create(['is_root_admin' => true]);
 
@@ -577,7 +577,7 @@ it('lists, previews and imports over the admin API', function () {
         ->toMatchArray(['node' => 'pve1', 'vmid' => 101, 'addresses_claimed' => 1, 'addresses_removed' => [], 'interfaces_removed' => ['net1']]);
 });
 
-it('answers a stale import with its own code', function () {
+it('answers a stale import with its own code', function (): void {
     fakeImportReads([importGuest(101, 'pve1')]);
     $admin = User::factory()->create(['is_root_admin' => true]);
 
@@ -587,7 +587,7 @@ it('answers a stale import with its own code', function () {
         ->assertJsonPath('code', 'import_stale');
 });
 
-it('removes the extra NICs on the guest, then syncs its network', function () {
+it('removes the extra NICs on the guest, then syncs its network', function (): void {
     $server = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 101, 'smbios_uuid' => FIXTURE_GUEST_UUID]);
     fakeImportReads([], ['net1' => 'virtio=52:54:00:91:3A:0C,bridge=vmbr2', 'ipconfig1' => 'ip=10.0.0.2/24']);
 
@@ -602,7 +602,7 @@ it('removes the extra NICs on the guest, then syncs its network', function () {
         && $request['delete'] === 'net1,ipconfig1');
 });
 
-it("gives a copy of another server's VM a UUID of its own, and leaves every other one's alone", function (bool $isCopy) {
+it("gives a copy of another server's VM a UUID of its own, and leaves every other one's alone", function (bool $isCopy): void {
     $smbios = $original = 'base64=1,uuid='.FIXTURE_GUEST_UUID.',serial=YWJj';
     Http::fake([
         '*/config' => function ($request) use (&$smbios) {
@@ -646,7 +646,7 @@ function finishImportOf(Server $server, array $options, bool $isNicFiltered): vo
     app()->call([new FinishGuestImportJob($server), 'handle']);
 }
 
-it('keeps traffic flowing to a guest whose firewall the import turns on', function (array $options, bool $isNicFiltered, array $policies) {
+it('keeps traffic flowing to a guest whose firewall the import turns on', function (array $options, bool $isNicFiltered, array $policies): void {
     $server = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $this->storage->id, 'vmid' => 101, 'smbios_uuid' => FIXTURE_GUEST_UUID]);
 
     finishImportOf($server, $options, $isNicFiltered);
@@ -667,7 +667,7 @@ it('keeps traffic flowing to a guest whose firewall the import turns on', functi
     'firewall on, dropping' => [['enable' => 1, 'policy_in' => 'DROP'], true, []],
 ]);
 
-it('says when the import puts old firewall rules into effect', function (array $options, array $rules, bool $isNicFiltered, bool $hasDormant) {
+it('says when the import puts old firewall rules into effect', function (array $options, array $rules, bool $isNicFiltered, bool $hasDormant): void {
     Http::fake([
         '*/config' => Http::response(serverConfigFixture([
             'net0' => 'virtio=52:54:00:91:3A:0B,bridge=vmbr1'.($isNicFiltered ? ',firewall=1' : ''),
@@ -687,7 +687,7 @@ it('says when the import puts old firewall rules into effect', function (array $
     'rules that are in effect' => [['enable' => 1, 'policy_in' => 'DROP'], [['pos' => 0, 'type' => 'in', 'action' => 'ACCEPT', 'enable' => 1]], true, false],
 ]);
 
-it('renames the adopted audit event, in the log and in webhook subscriptions', function () {
+it('renames the adopted audit event, in the log and in webhook subscriptions', function (): void {
     $log = AuditLog::query()->forceCreate([
         'event' => 'admin.server.created',
         'properties' => [],
@@ -709,7 +709,7 @@ it('renames the adopted audit event, in the log and in webhook subscriptions', f
         ->toBe(['admin.server.imported', 'admin.server.created']);
 });
 
-it('offers the tags the guest has in Proxmox, and imports with the ones chosen', function () {
+it('offers the tags the guest has in Proxmox, and imports with the ones chosen', function (): void {
     Bus::fake([FinishGuestImportJob::class, SyncServerProxmoxTagsJob::class]);
     fakeImportReads([importGuest(101, 'pve1')], ['tags' => 'NoMail;db_2;web']);
     $admin = User::factory()->create(['is_root_admin' => true]);
@@ -727,7 +727,7 @@ it('offers the tags the guest has in Proxmox, and imports with the ones chosen',
     Bus::assertDispatched(SyncServerProxmoxTagsJob::class);
 });
 
-it('leaves the VM alone while changes to nodes are paused, and finishes after', function () {
+it('leaves the VM alone while changes to nodes are paused, and finishes after', function (): void {
     Bus::fake([FinishGuestImportJob::class, SyncServerProxmoxTagsJob::class, SyncPortForwardsJob::class, ReconcileFirewallPoliciesJob::class]);
     fakeImportReads([importGuest(101, 'pve1')]);
     app(NodeChangePause::class)->begin();

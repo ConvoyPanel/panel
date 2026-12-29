@@ -77,7 +77,7 @@ class AdminRoleFormRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 $role = $this->route('admin_role');
 
                 // A system role's wording is the operator's to change; what it grants is not.

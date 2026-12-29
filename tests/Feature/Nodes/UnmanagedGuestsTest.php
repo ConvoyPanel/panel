@@ -25,7 +25,7 @@ function guestOn(string $node, int $vmid, array $extra = []): ServerResourceData
     ]);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->node = Node::factory()->create(['name' => 'us-west', 'display_name' => 'us-west']);
     $this->guests = app(UnmanagedGuestService::class);
 });
@@ -40,7 +40,7 @@ function poolOn(Node $node, array $block): array
     return [$interface, AddressBlock::factory()->for($group)->create(['gateway' => null, ...$block])];
 }
 
-it('records the VMs that no server is for, and forgets them again', function () {
+it('records the VMs that no server is for, and forgets them again', function (): void {
     Server::factory()->create(['node_id' => $this->node->id, 'vmid' => 100]);
     Server::factory()->create(['node_id' => Node::factory()->create()->id, 'vmid' => 144]);
 
@@ -62,7 +62,7 @@ it('records the VMs that no server is for, and forgets them again', function () 
     expect(UnmanagedGuest::query()->count())->toBe(0);
 });
 
-it('reads their addresses, and reads them again a while later or for another VM', function () {
+it('reads their addresses, and reads them again a while later or for another VM', function (): void {
     Http::fake(['*/qemu/144/config' => Http::response(['data' => [
         'name' => 'ops-new',
         'ipconfig0' => 'ip=10.30.10.7/24,gw=10.30.10.1,ip6=auto',
@@ -84,7 +84,7 @@ it('reads their addresses, and reads them again a while later or for another VM'
     expect($this->guests->needsScan($this->node))->toBeTrue();
 });
 
-it('keeps the addresses it knows when Proxmox refuses to show them', function () {
+it('keeps the addresses it knows when Proxmox refuses to show them', function (): void {
     Http::fake(['*' => Http::response(['message' => 'no'], 500)]);
     $guest = UnmanagedGuest::query()->create(['node_id' => $this->node->id, 'vmid' => 144, 'addresses' => ['10.30.10.7']]);
 
@@ -93,7 +93,7 @@ it('keeps the addresses it knows when Proxmox refuses to show them', function ()
     expect($guest->fresh())->addresses->toBe(['10.30.10.7'])->scanned_at->not->toBeNull();
 });
 
-it('queues the scan from the poll', function () {
+it('queues the scan from the poll', function (): void {
     Queue::fake();
     Http::fake([
         '*/cluster/resources' => Http::response(['data' => [
@@ -109,7 +109,7 @@ it('queues the scan from the poll', function () {
     Queue::assertPushedOn(JobQueue::SYNC, ScanUnmanagedGuestsJob::class);
 });
 
-it("doesn't give a server an address that a VM outside the panel uses", function (array $block, array $rows, string $used, string $expected) {
+it("doesn't give a server an address that a VM outside the panel uses", function (array $block, array $rows, string $used, string $expected): void {
     [$interface, $block] = poolOn($this->node, $block);
     foreach ($rows as $ip) {
         Address::factory()->for($block)->create(['ip' => $ip, 'server_id' => null, 'state' => AddressState::Available]);
@@ -142,7 +142,7 @@ it("doesn't give a server an address that a VM outside the panel uses", function
     ],
 ]);
 
-it('refuses such an address when an admin picks it', function () {
+it('refuses such an address when an admin picks it', function (): void {
     [$interface, $block] = poolOn($this->node, ['base_ip' => '10.30.10.0']);
     $address = Address::factory()->for($block)->create(['ip' => '10.30.10.7', 'server_id' => null]);
     $server = Server::factory()->create(['node_id' => $this->node->id, 'network_interface_id' => $interface->id]);

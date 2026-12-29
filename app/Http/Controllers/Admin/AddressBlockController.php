@@ -104,7 +104,7 @@ class AddressBlockController
         AddressBlock $addressBlock,
     ) {
         $this->connection->transaction(
-            function () use ($request, $addressBlock) {
+            function () use ($request, $addressBlock): void {
                 $rangeChanged =
                     ! IpAddress::same($addressBlock->base_ip, $request->string('base_ip')->toString()) ||
                     $addressBlock->prefix_length_from !== $request->integer('prefix_length_from') ||

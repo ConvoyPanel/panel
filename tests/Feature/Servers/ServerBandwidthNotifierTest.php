@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Queue;
 
 const BANDWIDTH_GIB = 1024 ** 3;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Notification::fake();
     Queue::fake([SyncServerRateLimitJob::class]);
 
@@ -43,7 +43,7 @@ beforeEach(function () {
         ->get();
 });
 
-it('records 80% and the limit once each, with what happens there', function () {
+it('records 80% and the limit once each, with what happens there', function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-12-24 10:00'));
 
     ($this->use)(79);
@@ -73,14 +73,14 @@ it('records 80% and the limit once each, with what happens there', function () {
     Notification::assertSentToTimes($this->owner, ServerBandwidth::class, 2);
 });
 
-it('says only that all of it is used when a sync jumps past both', function () {
+it('says only that all of it is used when a sync jumps past both', function (): void {
     ($this->use)(120);
 
     expect(($this->events)()->pluck('event')->all())->toBe([AuditEvent::SERVER_BANDWIDTH_LIMIT_REACHED]);
     Notification::assertSentToTimes($this->owner, ServerBandwidth::class, 1);
 });
 
-it('slows the server down at once, and back up after the limit is raised', function () {
+it('slows the server down at once, and back up after the limit is raised', function (): void {
     ($this->use)(80);
     Queue::assertNotPushed(SyncServerRateLimitJob::class);
 
@@ -92,7 +92,7 @@ it('slows the server down at once, and back up after the limit is raised', funct
     expect($this->server->fresh()->bandwidth_level)->toBe(0);
 });
 
-it('emails at most twice a month, however often the limit changes', function () {
+it('emails at most twice a month, however often the limit changes', function (): void {
     ($this->use)(80);
     ($this->use)(100);
 
@@ -115,7 +115,7 @@ it('emails at most twice a month, however often the limit changes', function () 
     Notification::assertSentToTimes($this->owner, ServerBandwidth::class, 3);
 });
 
-it('sends no email when that is off, without a mail server or to the owner of a suspended server', function (Closure $given) {
+it('sends no email when that is off, without a mail server or to the owner of a suspended server', function (Closure $given): void {
     $given($this->server);
 
     ($this->use)(100);
@@ -123,12 +123,12 @@ it('sends no email when that is off, without a mail server or to the owner of a 
     Notification::assertNothingSent();
     expect(($this->events)())->toHaveCount(1);
 })->with([
-    'setting off' => function () {
+    'setting off' => function (): void {
         $settings = app(BandwidthSettings::class);
         $settings->send_usage_emails = false;
         $settings->save();
     },
-    'no mail server' => function () {
+    'no mail server' => function (): void {
         $mail = app(MailSettings::class);
         $mail->host = '';
         $mail->save();
@@ -136,7 +136,7 @@ it('sends no email when that is off, without a mail server or to the owner of a 
     'suspended' => fn ($server) => $server->update(['suspended_at' => now()]),
 ]);
 
-it('says nothing about a server with unlimited or no bandwidth', function (int $limit) {
+it('says nothing about a server with unlimited or no bandwidth', function (int $limit): void {
     $this->server->update(['bandwidth_limit' => $limit]);
 
     ($this->use)(5000);
@@ -144,7 +144,7 @@ it('says nothing about a server with unlimited or no bandwidth', function (int $
     expect(($this->events)())->toBeEmpty();
 })->with([-1, 0]);
 
-it('says in the email how fast it runs and until when', function (int $level, OveragePenaltyData $penalty, string $expected) {
+it('says in the email how fast it runs and until when', function (int $level, OveragePenaltyData $penalty, string $expected): void {
     $this->server->update(['name' => 'web-01']);
 
     $mail = (new ServerBandwidth(
@@ -169,7 +169,7 @@ it('says in the email how fast it runs and until when', function (int $level, Ov
     'reached, disconnected' => [100, OveragePenaltyData::disconnect(), 'web-01 has used its 2 TiB and is disconnected from the network until January 23.'],
 ]);
 
-it('knows when the count starts over', function (string $today, int $day, string $startedAt, string $expected) {
+it('knows when the count starts over', function (string $today, int $day, string $startedAt, string $expected): void {
     $this->travelTo(CarbonImmutable::parse($today));
     $this->server->update(['bandwidth_reset_day' => $day, 'bandwidth_period_started_at' => $startedAt]);
 
@@ -183,7 +183,7 @@ it('knows when the count starts over', function (string $today, int $day, string
     'missed while the panel was down' => ['2026-12-24 10:00', 23, '2026-11-23 00:05', '2026-12-25'],
 ]);
 
-it('sends customers what really happens at the limit', function () {
+it('sends customers what really happens at the limit', function (): void {
     $this->server->node->update(['overage_penalty' => ['action' => 'disconnect', 'rate' => null]]);
 
     $this->actingAs($this->owner)
@@ -193,7 +193,7 @@ it('sends customers what really happens at the limit', function () {
         ->assertJsonPath('data.effective_overage_penalty.action', 'disconnect');
 });
 
-it('lets an admin switch the emails off', function () {
+it('lets an admin switch the emails off', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $penalty = ['overage_penalty' => ['action' => 'throttle', 'rate' => 2_000_000]];
 

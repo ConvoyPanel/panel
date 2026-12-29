@@ -65,8 +65,8 @@ function deliver(WebhookDelivery $delivery, int $attempt = 1): ?DeliverWebhookJo
     return runQueued($job);
 }
 
-describe('subscriptions', function () {
-    it('queues a delivery for an audit event a webhook subscribes to', function () {
+describe('subscriptions', function (): void {
+    it('queues a delivery for an audit event a webhook subscribes to', function (): void {
         $hook = webhook(['admin.relay.*']);
 
         $relay = Relay::factory()->create();
@@ -82,7 +82,7 @@ describe('subscriptions', function () {
         Queue::assertPushed(DeliverWebhookJob::class);
     });
 
-    it('ignores events nobody subscribed to, and disabled webhooks', function () {
+    it('ignores events nobody subscribed to, and disabled webhooks', function (): void {
         webhook(['server.backup.completed']);
         webhook(['*'], ['is_enabled' => false]);
 
@@ -92,11 +92,11 @@ describe('subscriptions', function () {
         Queue::assertNotPushed(DeliverWebhookJob::class);
     });
 
-    it('sends nothing when the action rolls back', function () {
+    it('sends nothing when the action rolls back', function (): void {
         webhook();
 
         try {
-            DB::transaction(function () {
+            DB::transaction(function (): void {
                 Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
 
                 throw new RuntimeException('rolled back');
@@ -108,7 +108,7 @@ describe('subscriptions', function () {
         expect(WebhookDelivery::query()->count())->toBe(0);
     });
 
-    it('reports a finished install', function () {
+    it('reports a finished install', function (): void {
         webhook([WebhookEvents::SERVER_INSTALLATION_COMPLETED]);
         [, , $server] = createServerModel();
         $server->update(['external_id' => 'whmcs-9']);
@@ -127,7 +127,7 @@ describe('subscriptions', function () {
             ->and($delivery->payload['data']['deployment']['type'])->toBe('install');
     });
 
-    it('reports a failed backup once', function () {
+    it('reports a failed backup once', function (): void {
         webhook(['server.backup.*']);
         [, , $server] = createServerModel();
         $backup = Backup::factory()->for($server)->create(['completed_at' => null]);
@@ -141,8 +141,8 @@ describe('subscriptions', function () {
     });
 });
 
-describe('delivery', function () {
-    it('signs the body with the webhook secret', function () {
+describe('delivery', function (): void {
+    it('signs the body with the webhook secret', function (): void {
         Http::fake(['hooks.example.test/*' => Http::response('ok')]);
         $hook = webhook();
 
@@ -165,7 +165,7 @@ describe('delivery', function () {
         });
     });
 
-    it('records a receiver that refused and leaves it to retry', function () {
+    it('records a receiver that refused and leaves it to retry', function (): void {
         Http::fake(['hooks.example.test/*' => Http::response('nope', 500)]);
         webhook();
 
@@ -178,7 +178,7 @@ describe('delivery', function () {
             ->and($delivery->error)->toBe('The receiver answered 500.');
     });
 
-    it('connects to the address it checked', function (array $addresses, string $expected) {
+    it('connects to the address it checked', function (array $addresses, string $expected): void {
         fakeDns(['hooks.example.test' => $addresses]);
         $options = null;
         Http::fake(function (ClientRequest $request, array $sent) use (&$options) {
@@ -199,7 +199,7 @@ describe('delivery', function () {
         'the public one of two' => [['10.0.0.1', '93.184.216.34'], '::93.184.216.34:'],
     ]);
 
-    it('sends nothing to a name that leads to a private address by then', function () {
+    it('sends nothing to a name that leads to a private address by then', function (): void {
         Http::fake();
         fakeDns(['hooks.example.test' => ['169.254.169.254']]);
         webhook();
@@ -213,7 +213,7 @@ describe('delivery', function () {
             ->error->toContain("hooks.example.test isn't a public address.");
     });
 
-    it('does not follow a redirect', function () {
+    it('does not follow a redirect', function (): void {
         Http::fake(['hooks.example.test/*' => Http::response('', 302, ['Location' => 'http://127.0.0.1/'])]);
         webhook();
 
@@ -224,7 +224,7 @@ describe('delivery', function () {
         expect(WebhookDelivery::query()->sole()->error)->toContain('a redirect');
     });
 
-    it('has its own queue', function () {
+    it('has its own queue', function (): void {
         webhook();
         Audit::record(AuditEvent::ADMIN_RELAY_CREATED, subject: Relay::factory()->create());
 
@@ -233,7 +233,7 @@ describe('delivery', function () {
             ->and(config('horizon.environments.production'))->toHaveKey('supervisor-webhooks');
     });
 
-    it('tries six times, later each time, and says when the next one is', function () {
+    it('tries six times, later each time, and says when the next one is', function (): void {
         $this->freezeSecond();
         Http::fake(['hooks.example.test/*' => Http::response('nope', 500)]);
         $delivery = delivery(webhook());
@@ -252,7 +252,7 @@ describe('delivery', function () {
             ->next_attempt_at->toBeNull();
     });
 
-    it('waits as long as the receiver asks', function (Closure $retryAfter, int $wait) {
+    it('waits as long as the receiver asks', function (Closure $retryAfter, int $wait): void {
         $this->freezeSecond();
         Http::fake(['hooks.example.test/*' => Http::response('', 429, ['Retry-After' => $retryAfter()])]);
 
@@ -265,7 +265,7 @@ describe('delivery', function () {
         'nonsense' => [fn () => 'soon', 10],
     ]);
 
-    it('stops when the webhook is turned off, unless it was sent by hand', function () {
+    it('stops when the webhook is turned off, unless it was sent by hand', function (): void {
         Http::fake(['hooks.example.test/*' => Http::response('ok')]);
         $hook = webhook(['*'], ['is_enabled' => false]);
         $delivery = delivery($hook);
@@ -285,7 +285,7 @@ describe('delivery', function () {
         expect($delivery->refresh()->status)->toBe(WebhookDeliveryStatus::SUCCEEDED);
     });
 
-    it('drops the retries left when a delivery is sent again', function () {
+    it('drops the retries left when a delivery is sent again', function (): void {
         Http::fake(['hooks.example.test/*' => Http::response('nope', 500)]);
         $hook = webhook();
         $retry = deliver($delivery = delivery($hook));
@@ -302,7 +302,7 @@ describe('delivery', function () {
         expect(runQueued(Queue::pushed(DeliverWebhookJob::class)->last())?->attempt)->toBe(2);
     });
 
-    it('sends at most two deliveries of one webhook at a time', function () {
+    it('sends at most two deliveries of one webhook at a time', function (): void {
         Http::fake(['hooks.example.test/*' => Http::response('ok')]);
         $busy = webhook();
         $other = webhook();
@@ -323,7 +323,7 @@ describe('delivery', function () {
         Http::assertSentCount(2);
     });
 
-    it('counts a webhook as failing after three failed attempts in a row', function () {
+    it('counts a webhook as failing after three failed attempts in a row', function (): void {
         $answer = 500;
         Http::fake(['hooks.example.test/*' => function () use (&$answer) {
             return Http::response('', $answer);
@@ -345,7 +345,7 @@ describe('delivery', function () {
         $this->getJson($url)->assertJsonPath('data.failing_since', null);
     });
 
-    it('signs with the old secret as well for a day after a rotation', function () {
+    it('signs with the old secret as well for a day after a rotation', function (): void {
         Http::fake(['hooks.example.test/*' => Http::response('ok')]);
         $hook = webhook();
         $old = $hook->secret;
@@ -371,13 +371,13 @@ describe('delivery', function () {
     });
 });
 
-describe('the admin api', function () {
-    beforeEach(function () {
+describe('the admin api', function (): void {
+    beforeEach(function (): void {
         $admin = User::factory()->create(['is_root_admin' => true]);
         $this->token = app(CreateApplicationTokenService::class)->handle($admin, 'iac')->plainTextToken;
     });
 
-    it('creates a webhook and shows its secret once', function () {
+    it('creates a webhook and shows its secret once', function (): void {
         $created = $this->withToken($this->token)
             ->postJson('/api/application/v1/webhooks', [
                 'url' => 'https://billing.example.test/hooks',
@@ -394,7 +394,7 @@ describe('the admin api', function () {
             ->assertJsonMissingPath('data.secret');
     });
 
-    it('refuses a URL that leads to a private address', function () {
+    it('refuses a URL that leads to a private address', function (): void {
         fakeDns(['billing.example.test' => ['10.20.0.7']]);
         $hook = webhook();
         $save = fn (string $url) => $this->withToken($this->token)
@@ -410,7 +410,7 @@ describe('the admin api', function () {
         $save('https://billing.example.test/hooks')->assertCreated();
     });
 
-    it('keeps the other fields of a webhook with a private URL editable', function () {
+    it('keeps the other fields of a webhook with a private URL editable', function (): void {
         $hook = webhook(['*'], ['url' => 'http://10.0.0.5/hooks']);
 
         $this->withToken($this->token)
@@ -419,13 +419,13 @@ describe('the admin api', function () {
             ->assertJsonPath('data.is_enabled', false);
     });
 
-    it('refuses events nested in a list', function () {
+    it('refuses events nested in a list', function (): void {
         $this->withToken($this->token)
             ->postJson('/api/application/v1/webhooks', ['url' => 'https://billing.example.test/hooks', 'events' => [['*']]])
             ->assertJsonValidationErrorFor('events.0');
     });
 
-    it('rejects an event that does not exist', function () {
+    it('rejects an event that does not exist', function (): void {
         $this->withToken($this->token)
             ->postJson('/api/application/v1/webhooks', [
                 'url' => 'https://billing.example.test/hooks',
@@ -434,7 +434,7 @@ describe('the admin api', function () {
             ->assertJsonValidationErrorFor('events.0');
     });
 
-    it('rotates the secret', function () {
+    it('rotates the secret', function (): void {
         $hook = webhook();
         $old = $hook->secret;
 
@@ -446,7 +446,7 @@ describe('the admin api', function () {
             ->and($hook->fresh()->secret)->toBe($response->json('data.secret'));
     });
 
-    it('hides a password in the URL, and keeps it when the URL is sent back', function () {
+    it('hides a password in the URL, and keeps it when the URL is sent back', function (): void {
         $hook = webhook(['*'], ['url' => 'https://convoy:hunter2@hooks.example.test/in']);
         $shown = 'https://convoy:********@hooks.example.test/in';
 
@@ -463,7 +463,7 @@ describe('the admin api', function () {
         expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_WEBHOOK_DELETED)->sole()->properties['url'])->toBe($shown);
     });
 
-    it('starts counting failures over for a new URL', function () {
+    it('starts counting failures over for a new URL', function (): void {
         $hook = webhook(['*'], ['failed_attempts' => 9, 'failing_since' => now()]);
 
         $this->withToken($this->token)
@@ -473,7 +473,7 @@ describe('the admin api', function () {
         expect($hook->fresh()->failed_attempts)->toBe(0);
     });
 
-    it('shows one delivery', function () {
+    it('shows one delivery', function (): void {
         $hook = webhook();
         $delivery = delivery($hook);
 
@@ -484,7 +484,7 @@ describe('the admin api', function () {
             ->assertJsonPath('data.next_attempt_at', null);
     });
 
-    it('records only the fields an update changed, and never the secret', function () {
+    it('records only the fields an update changed, and never the secret', function (): void {
         $hook = webhook();
 
         $this->travel(5)->seconds();
@@ -502,7 +502,7 @@ describe('the admin api', function () {
             ->and($log->properties['secret_rotated'])->toBeTrue();
     });
 
-    it('sends a test event to one webhook', function () {
+    it('sends a test event to one webhook', function (): void {
         $hook = webhook(['server.backup.completed']);
 
         $this->withToken($this->token)
@@ -514,7 +514,7 @@ describe('the admin api', function () {
         expect($hook->deliveries()->count())->toBe(1);
     });
 
-    it('lists and redelivers deliveries', function () {
+    it('lists and redelivers deliveries', function (): void {
         $hook = webhook();
         $delivery = $hook->deliveries()->create([
             'event' => 'webhook.ping',
@@ -535,7 +535,7 @@ describe('the admin api', function () {
         Queue::assertPushed(DeliverWebhookJob::class);
     });
 
-    it('does not redeliver through a webhook that does not own the delivery', function () {
+    it('does not redeliver through a webhook that does not own the delivery', function (): void {
         $hook = webhook();
         $other = webhook();
         $delivery = $other->deliveries()->create([
@@ -549,7 +549,7 @@ describe('the admin api', function () {
             ->assertNotFound();
     });
 
-    it('keeps webhooks to the settings permission', function () {
+    it('keeps webhooks to the settings permission', function (): void {
         $this->actingAs(operator([AdminPermission::SERVERS_MANAGE]))
             ->getJson('/api/admin/webhooks')
             ->assertForbidden();

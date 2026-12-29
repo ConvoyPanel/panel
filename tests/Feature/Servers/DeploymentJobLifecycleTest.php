@@ -103,7 +103,7 @@ function nonexistentVmError(): RequestException
     );
 }
 
-it('starts the import once, then resumes polling the same task to completion', function () {
+it('starts the import once, then resumes polling the same task to completion', function (): void {
     [$step] = makeStepFor('import');
 
     $service = Mockery::mock(ServerBuildService::class);
@@ -192,7 +192,7 @@ function deleteTask(?string $exitStatus = null): ProxmoxTaskWatcher
     return $tasks;
 }
 
-it('kills the guest once, then completes when it reports stopped', function () {
+it('kills the guest once, then completes when it reports stopped', function (): void {
     [$step] = makeStepFor('stop-vm');
 
     $power = Mockery::mock(ProxmoxPowerClient::class);
@@ -213,7 +213,7 @@ it('kills the guest once, then completes when it reports stopped', function () {
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
-it('shuts a graceful stop\'s guest down once, with Proxmox killing it only after the timeout', function () {
+it('shuts a graceful stop\'s guest down once, with Proxmox killing it only after the timeout', function (): void {
     [$step] = makeStepFor('stop-vm');
 
     $power = Mockery::mock(ProxmoxPowerClient::class);
@@ -234,7 +234,7 @@ it('shuts a graceful stop\'s guest down once, with Proxmox killing it only after
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
-it('asks Proxmox for a shutdown that ends in a kill', function () {
+it('asks Proxmox for a shutdown that ends in a kill', function (): void {
     fakeProxmox();
     [, , $server] = createServerModel();
 
@@ -245,7 +245,7 @@ it('asks Proxmox for a shutdown that ends in a kill', function () {
         && $request->data() === ['timeout' => 120, 'forceStop' => true]);
 });
 
-it('waits past the shutdown timeout before giving up on a graceful stop', function () {
+it('waits past the shutdown timeout before giving up on a graceful stop', function (): void {
     [$step] = makeStepFor('stop-vm');
 
     // Ten minutes for a node that doesn't answer, after the shutdown.
@@ -253,7 +253,7 @@ it('waits past the shutdown timeout before giving up on a graceful stop', functi
         ->toBeGreaterThan(StopVmJob::SHUTDOWN_TIMEOUT + 600);
 });
 
-it('fails the step with Proxmox\'s reason when the stop task fails', function (ServerStateData $state) {
+it('fails the step with Proxmox\'s reason when the stop task fails', function (ServerStateData $state): void {
     [$step] = makeStepFor('stop-vm');
 
     $power = Mockery::mock(ProxmoxPowerClient::class);
@@ -277,7 +277,7 @@ it('fails the step with Proxmox\'s reason when the stop task fails', function (S
     'a backup holds it paused' => [fn () => new ServerStateData(PowerState::STOPPED, 0.0, 0, 0, 0, isHeldPaused: true)],
 ]);
 
-it('treats an already-gone guest as already stopped', function () {
+it('treats an already-gone guest as already stopped', function (): void {
     [$step] = makeStepFor('stop-vm');
 
     $power = Mockery::mock(ProxmoxPowerClient::class);
@@ -290,7 +290,7 @@ it('treats an already-gone guest as already stopped', function () {
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
-it('leaves a guest that is not the server\'s alone', function (string $name, VmidOwner $owner, bool $isDone) {
+it('leaves a guest that is not the server\'s alone', function (string $name, VmidOwner $owner, bool $isDone): void {
     [$step] = makeStepFor($name);
 
     $power = Mockery::mock(ProxmoxPowerClient::class);
@@ -314,7 +314,7 @@ it('leaves a guest that is not the server\'s alone', function (string $name, Vmi
     'cannot tell' => [VmidOwner::UNKNOWN, false],
 ]);
 
-it('does not stop the guest of a rebuild once its cluster has lost quorum', function () {
+it('does not stop the guest of a rebuild once its cluster has lost quorum', function (): void {
     [$step] = makeStepFor('stop-vm');
     $step->deployment->update(['type' => DeploymentType::REINSTALL]);
 
@@ -330,7 +330,7 @@ it('does not stop the guest of a rebuild once its cluster has lost quorum', func
     expect($step->fresh()->error_code)->toBe(FailureCause::NoQuorum->value);
 });
 
-it('says why a guest was not recognized without the queue\'s message', function () {
+it('says why a guest was not recognized without the queue\'s message', function (): void {
     [$step] = makeStepFor('delete-vm');
 
     (new DeleteVmJob($step))->failed(new GuestIdentityException(VmidOwner::UNKNOWN, 100));
@@ -340,7 +340,7 @@ it('says why a guest was not recognized without the queue\'s message', function 
         ->error_message->toContain('VMID 100');
 });
 
-it('destroys the guest once, then completes when it is gone', function (?string $exitStatus, array $isDeleted) {
+it('destroys the guest once, then completes when it is gone', function (?string $exitStatus, array $isDeleted): void {
     [$step] = makeStepFor('delete-vm');
 
     $service = Mockery::mock(ServerBuildService::class);
@@ -361,7 +361,7 @@ it('destroys the guest once, then completes when it is gone', function (?string 
     'its task is over' => ['OK', [false]],
 ]);
 
-it('fails the step with Proxmox\'s reason when the delete task fails', function () {
+it('fails the step with Proxmox\'s reason when the delete task fails', function (): void {
     [$step] = makeStepFor('delete-vm');
 
     $service = Mockery::mock(ServerBuildService::class);
@@ -378,7 +378,7 @@ it('fails the step with Proxmox\'s reason when the delete task fails', function 
         ->handle($service, deleteTask("can't remove VM 100 - protection mode enabled"), ownGuest(), app(MigrationLeftoverService::class));
 });
 
-it('treats an already-gone guest as already deleted', function () {
+it('treats an already-gone guest as already deleted', function (): void {
     [$step] = makeStepFor('delete-vm');
 
     $service = Mockery::mock(ServerBuildService::class);
@@ -401,19 +401,19 @@ function vmidTakenError(int $vmid): RequestException
 /** Tasks that are all still running. */
 function idleTasks(): ProxmoxTaskWatcher
 {
-    return tap(Mockery::mock(ProxmoxTaskWatcher::class), function ($tasks) {
+    return tap(Mockery::mock(ProxmoxTaskWatcher::class), function ($tasks): void {
         $tasks->shouldReceive('finished')->andReturn(null);
     });
 }
 
 function importResidency(): ImageResidencyService
 {
-    return tap(Mockery::mock(ImageResidencyService::class), function ($residency) {
+    return tap(Mockery::mock(ImageResidencyService::class), function ($residency): void {
         $residency->shouldReceive('volids')->andReturn(['system' => 'local:import/image.qcow2']);
     });
 }
 
-it('moves the server to a new VMID and creates it there when another guest took its own', function () {
+it('moves the server to a new VMID and creates it there when another guest took its own', function (): void {
     [$step, $server] = makeStepFor('import');
     $server->forceFill(['vmid' => 150])->save();
 
@@ -449,7 +449,7 @@ it('moves the server to a new VMID and creates it there when another guest took 
  * worker stopped before it recorded the task. The guest at the VMID is the server's own. Moving
  * the server would leave that guest behind with nothing to delete it, and build a second one.
  */
-it('resumes a create that is already running instead of moving the server', function () {
+it('resumes a create that is already running instead of moving the server', function (): void {
     [$step, $server] = makeStepFor('import');
     $server->forceFill(['vmid' => 150])->save();
 
@@ -474,7 +474,7 @@ it('resumes a create that is already running instead of moving the server', func
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
-it('starts over when the create it resumed turns out to be another guest\'s', function () {
+it('starts over when the create it resumed turns out to be another guest\'s', function (): void {
     [$step] = makeStepFor('import');
     $step->update(['status' => DeploymentStatus::RUNNING, 'task_upid' => 'UPID:import:theirs']);
 
@@ -489,7 +489,7 @@ it('starts over when the create it resumed turns out to be another guest\'s', fu
     expect($step->fresh())->task_upid->toBeNull()->status->toBe(DeploymentStatus::RUNNING);
 });
 
-it('keeps the VMID when it cannot tell whose the guest there is', function () {
+it('keeps the VMID when it cannot tell whose the guest there is', function (): void {
     [$step, $server] = makeStepFor('import');
     $server->forceFill(['vmid' => 150])->save();
 
@@ -505,7 +505,7 @@ it('keeps the VMID when it cannot tell whose the guest there is', function () {
     expect($server->fresh()->vmid)->toBe(150);
 });
 
-it('tells whose guest is at the VMID from the guest\'s own config', function (array|string $config, VmidOwner $owner) {
+it('tells whose guest is at the VMID from the guest\'s own config', function (array|string $config, VmidOwner $owner): void {
     [, , $server] = createServerModel();
     $server->forceFill(['hostname' => 'web1', 'smbios_uuid' => '6a1b2c3d-0000-4000-8000-000000000001'])->save();
     fakeProxmox(['*/config' => is_array($config)
@@ -528,7 +528,7 @@ it('tells whose guest is at the VMID from the guest\'s own config', function (ar
     'an error' => ['internal error', VmidOwner::UNKNOWN],
 ]);
 
-it('fails the import with Proxmox\'s reason when the create task fails', function () {
+it('fails the import with Proxmox\'s reason when the create task fails', function (): void {
     [$step] = makeStepFor('import');
     $step->update(['status' => DeploymentStatus::RUNNING, 'task_upid' => 'UPID:import:abc']);
     fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'storage is full']))]);
@@ -546,8 +546,8 @@ it('fails the import with Proxmox\'s reason when the create task fails', functio
  * The download step only watched for the file, so a download that had failed sat at 100% until
  * the step's three hours ran out.
  */
-describe('a finished image download whose file is missing', function () {
-    beforeEach(function () {
+describe('a finished image download whose file is missing', function (): void {
+    beforeEach(function (): void {
         [$this->step] = makeStepFor('import');
         $this->step->update(['name' => 'fetch-image', 'status' => DeploymentStatus::RUNNING, 'task_upid' => 'UPID:download']);
 
@@ -559,7 +559,7 @@ describe('a finished image download whose file is missing', function () {
         $this->run = fn () => app()->call([(new FetchImageJob($this->step))->setJob($this->queueJob), 'handle']);
     });
 
-    it('fails with the reason when the download failed', function () {
+    it('fails with the reason when the download failed', function (): void {
         fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'download failed: 404 Not Found']))]);
         $this->queueJob->shouldReceive('fail')->once()->with(Mockery::on(
             fn (Throwable $e) => $e->getMessage() === "The node couldn't download the image: download failed: 404 Not Found",
@@ -569,7 +569,7 @@ describe('a finished image download whose file is missing', function () {
         ($this->run)();
     });
 
-    it('does not fail for a download that ended because the rebuild was canceled', function () {
+    it('does not fail for a download that ended because the rebuild was canceled', function (): void {
         fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'unexpected status']))]);
         $this->step->deployment->forceFill(['context->cancel_requested' => true])->save();
         $this->queueJob->shouldNotReceive('fail');
@@ -578,7 +578,7 @@ describe('a finished image download whose file is missing', function () {
         ($this->run)();
     });
 
-    it('says what the node got instead of the image', function () {
+    it('says what the node got instead of the image', function (): void {
         fakeProxmox([
             '*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => "checksum mismatch: got 'a' != expect 'b'"])),
             '*/tasks/*/log*' => Http::response(['data' => [['n' => 1, 't' => 'Length: 2954 (2.9K) [text/html]']]]),
@@ -590,7 +590,7 @@ describe('a finished image download whose file is missing', function () {
         ($this->run)();
     });
 
-    it('gives a download that succeeded a moment for the image\'s other disk, then fails', function () {
+    it('gives a download that succeeded a moment for the image\'s other disk, then fails', function (): void {
         fakeProxmox();
         $this->queueJob->shouldReceive('release')->once();
         $this->queueJob->shouldReceive('fail')->once();
@@ -601,7 +601,7 @@ describe('a finished image download whose file is missing', function () {
     });
 });
 
-it('fails the create, rather than renumber, for any other error', function () {
+it('fails the create, rather than renumber, for any other error', function (): void {
     [$step, $server] = makeStepFor('import');
 
     $service = Mockery::mock(ServerBuildService::class);

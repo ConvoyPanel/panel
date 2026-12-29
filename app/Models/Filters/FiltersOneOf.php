@@ -37,7 +37,7 @@ class FiltersOneOf implements ChecksValue, Filter
 
     public function __invoke(Builder $query, mixed $value, string $property): void
     {
-        $query->where(function (Builder $either) use ($value) {
+        $query->where(function (Builder $either) use ($value): void {
             foreach (self::texts($value) as $text) {
                 $either->orWhere(fn (Builder $query) => ($this->apply)($query, $text));
             }

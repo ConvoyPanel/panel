@@ -9,12 +9,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             // Network shares get one as well: two nodes with the same share see the same backups.
             $table->renameColumn('pbs_target', 'remote_target');
         });
 
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             // The node it was made on. A server that moves leaves it there.
             $table->foreignId('node_id')->nullable()->constrained()->nullOnDelete();
         });
@@ -35,11 +35,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('node_id');
         });
 
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->renameColumn('remote_target', 'pbs_target');
         });
     }

@@ -1,6 +1,6 @@
 <?php
 
-it('serves the app shell without a third-party analytics script', function () {
+it('serves the app shell without a third-party analytics script', function (): void {
     $this->withoutVite()
         ->get('/')
         ->assertOk()

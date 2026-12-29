@@ -75,7 +75,7 @@ class BackupSchedule extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (self $schedule) {
+        static::creating(function (self $schedule): void {
             $schedule->uuid ??= (string) Str::uuid();
         });
     }

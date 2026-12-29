@@ -6,7 +6,7 @@ use App\Models\Storage;
 
 const GIB = 1024 * 1024 * 1024;
 
-it('sums disk usage from server_disks per storage, spanning multiple storages', function () {
+it('sums disk usage from server_disks per storage, spanning multiple storages', function (): void {
     $storageA = Storage::factory()->create();
     $storageB = Storage::factory()->create();
     $server = Server::factory()->create();
@@ -28,7 +28,7 @@ it('sums disk usage from server_disks per storage, spanning multiple storages', 
     expect($b->server_usage)->toBe(10 * GIB);
 });
 
-it('adds multiple disks on the same storage', function () {
+it('adds multiple disks on the same storage', function (): void {
     $storage = Storage::factory()->create();
     $server = Server::factory()->create();
 
@@ -43,7 +43,7 @@ it('adds multiple disks on the same storage', function () {
     expect($loaded->server_usage)->toBe(25 * GIB);
 });
 
-it('exposes primaryDisk and disks relations on the server', function () {
+it('exposes primaryDisk and disks relations on the server', function (): void {
     $storage = Storage::factory()->create();
     $server = Server::factory()->create();
 

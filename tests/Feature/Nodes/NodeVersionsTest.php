@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Queue;
  * the ones with an update. It reads only what the background checks recorded.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     $this->admin = User::factory()->create(['is_root_admin' => true]);
 });
@@ -74,8 +74,8 @@ function installedPackages(string $runningKernel, array $packages): PromiseInter
     ]]);
 }
 
-describe('recording a node', function () {
-    it('keeps its Proxmox VE version and the update its repositories offer', function () {
+describe('recording a node', function (): void {
+    it('keeps its Proxmox VE version and the update its repositories offer', function (): void {
         $node = Node::factory()->create();
         fakeNodeVersion('9.2.2', Http::response(['data' => [
             ['Package' => 'qemu-server', 'Version' => '9.1.4', 'OldVersion' => '9.1.2'],
@@ -90,7 +90,7 @@ describe('recording a node', function () {
             ->pve_updates_count->toBe(2);
     });
 
-    it('keeps the kernel and QEMU they offer', function (array $packages, ?string $kernel, ?string $qemu) {
+    it('keeps the kernel and QEMU they offer', function (array $packages, ?string $kernel, ?string $qemu): void {
         $node = Node::factory()->create();
         fakeNodeVersion('9.3.1', Http::response(['data' => array_map(
             fn (string $name, string $version) => ['Package' => $name, 'Version' => $version],
@@ -126,7 +126,7 @@ describe('recording a node', function () {
         'packages that are neither' => [['proxmox-kernel-helper' => '9.2.4', 'pve-firmware' => '3.18-11'], null, null],
     ]);
 
-    it('reports no update while only other packages have one', function () {
+    it('reports no update while only other packages have one', function (): void {
         $node = Node::factory()->create(['pve_version' => '9.2.4']);
         fakeNodeVersion('9.2.4', Http::response(['data' => [
             ['Package' => 'libc6', 'Version' => '2.41-13', 'OldVersion' => '2.41-12'],
@@ -139,7 +139,7 @@ describe('recording a node', function () {
             ->pve_updates_count->toBe(1);
     });
 
-    it('drops the update once the node runs a new version, even when it cannot list packages', function () {
+    it('drops the update once the node runs a new version, even when it cannot list packages', function (): void {
         $node = Node::factory()->create([
             'pve_version' => '9.2.2', 'pve_update_version' => '9.2.4', 'pve_kernel_update_version' => '7.0.14-36',
             'pve_qemu_update_version' => '11.1.3-5', 'pve_updates_count' => 23,
@@ -156,7 +156,7 @@ describe('recording a node', function () {
             ->pve_updates_count->toBeNull();
     });
 
-    it('keeps what it knew when the node does not answer', function () {
+    it('keeps what it knew when the node does not answer', function (): void {
         $node = Node::factory()->create(['pve_version' => '9.2.2', 'pve_update_version' => '9.2.4', 'pve_updates_count' => 23]);
         Http::fake(['*' => Http::failedConnection()]);
 
@@ -167,7 +167,7 @@ describe('recording a node', function () {
             ->pve_update_version->toBe('9.2.4');
     });
 
-    it('notices a kernel that is installed and not running', function (string $running, array $packages, ?string $current, ?string $pending) {
+    it('notices a kernel that is installed and not running', function (string $running, array $packages, ?string $current, ?string $pending): void {
         $this->freezeSecond();
         $node = Node::factory()->create();
         fakeNodeVersion('9.2.4', Http::response(['data' => []]), installedPackages($running, $packages));
@@ -204,7 +204,7 @@ describe('recording a node', function () {
         ], null, null],
     ]);
 
-    it('notices a node that gets no Proxmox updates', function (array $components, string $subscription, bool $has) {
+    it('notices a node that gets no Proxmox updates', function (array $components, string $subscription, bool $has): void {
         $node = Node::factory()->create();
         fakeNodeVersion('9.2.4', Http::response(['data' => []]), repositories: aptRepositories($components), subscription: $subscription);
 
@@ -220,7 +220,7 @@ describe('recording a node', function () {
         'one turned off' => [['pve-no-subscription' => false], 'notfound', false],
     ]);
 
-    it('keeps the rest when the node refuses one of the questions', function () {
+    it('keeps the rest when the node refuses one of the questions', function (): void {
         $node = Node::factory()->create(['pve_has_repository' => false]);
         fakeNodeVersion('9.2.4', Http::response(['data' => null], 403), Http::response(['data' => null], 501), Http::response(['data' => null], 403));
 
@@ -233,7 +233,7 @@ describe('recording a node', function () {
             ->pve_checked_at->not->toBeNull();
     });
 
-    it('asks only the nodes the status poll reaches', function () {
+    it('asks only the nodes the status poll reaches', function (): void {
         Queue::fake();
         Node::factory()->create(['status' => NodeStatus::ONLINE]);
         Node::factory()->create(['status' => NodeStatus::UNREACHABLE]);
@@ -243,7 +243,7 @@ describe('recording a node', function () {
         Queue::assertPushed(RefreshNodeVersionJob::class, 1);
     });
 
-    it('asks a node just added on its first poll, and not again on the next', function () {
+    it('asks a node just added on its first poll, and not again on the next', function (): void {
         Queue::fake();
         $node = Node::factory()->create();
         $poll = $this->mock(NodeStatusPollService::class);
@@ -257,8 +257,8 @@ describe('recording a node', function () {
     });
 });
 
-describe('the Anchor update', function () {
-    it('is the newest release for the kind of release the node runs', function (string $runs, ?string $offered) {
+describe('the Anchor update', function (): void {
+    it('is the newest release for the kind of release the node runs', function (string $runs, ?string $offered): void {
         anchorReleases('1.1.0-beta.10', '1.0.2');
 
         expect(app(AnchorReleaseService::class)->updateFor($runs)?->version)->toBe($offered);
@@ -272,7 +272,7 @@ describe('the Anchor update', function () {
         'a build of an older one' => ['1.1.0-beta.9+abc123', '1.1.0-beta.10'],
     ]);
 
-    it('is for security below the release that checks the panel', function () {
+    it('is for security below the release that checks the panel', function (): void {
         anchorReleases('0.1.0-alpha.6');
         $releases = app(AnchorReleaseService::class);
 
@@ -280,7 +280,7 @@ describe('the Anchor update', function () {
             ->and($releases->updateFor('0.1.0-alpha.4'))->isSecurityUpdate->toBeFalse();
     });
 
-    it('names a security update before the releases have been read', function () {
+    it('names a security update before the releases have been read', function (): void {
         $releases = app(AnchorReleaseService::class);
 
         expect($releases->updateFor('0.1.0-alpha.3'))
@@ -290,8 +290,8 @@ describe('the Anchor update', function () {
     });
 });
 
-describe('the nodes list', function () {
-    beforeEach(function () {
+describe('the nodes list', function (): void {
+    beforeEach(function (): void {
         anchorReleases('0.1.0-alpha.10');
         Node::factory()->create(['display_name' => 'current', 'agent_version' => '0.1.0-alpha.10', 'pve_version' => '9.2.4']);
         Node::factory()->create(['display_name' => 'old-anchor', 'agent_version' => '0.1.0-alpha.9', 'pve_version' => '9.2.4']);
@@ -303,7 +303,7 @@ describe('the nodes list', function () {
         Node::factory()->withoutAgent()->create(['display_name' => 'no-anchor']);
     });
 
-    it('sends both versions and what each can move to, without asking anyone', function () {
+    it('sends both versions and what each can move to, without asking anyone', function (): void {
         Http::fake();
 
         $nodes = collect($this->actingAs($this->admin)->getJson('/api/admin/nodes')->assertOk()->json('data'))->keyBy('display_name');
@@ -324,7 +324,7 @@ describe('the nodes list', function () {
         Http::assertNothingSent();
     });
 
-    it('filters to the nodes with an update', function (string $filter, array $names) {
+    it('filters to the nodes with an update', function (string $filter, array $names): void {
         $response = $this->actingAs($this->admin)->getJson("/api/admin/nodes?filter[updates]={$filter}")->assertOk();
 
         expect(collect($response->json('data'))->pluck('display_name')->sort()->values()->all())->toBe($names);
@@ -337,7 +337,7 @@ describe('the nodes list', function () {
         'any of several' => ['anchor,proxmox,kernel', ['insecure-anchor', 'old-anchor', 'old-kernel', 'old-proxmox', 'waits-for-restart']],
     ]);
 
-    it('counts them for the filter', function () {
+    it('counts them for the filter', function (): void {
         $this->actingAs($this->admin)->getJson('/api/admin/nodes/updates')
             ->assertOk()
             ->assertExactJson(['data' => ['anchor' => 2, 'anchor_security' => 1, 'proxmox' => 1, 'kernel' => 2, 'qemu' => 0]]);

@@ -4,7 +4,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 
-it('creates a non-admin user when the admin option is false', function () {
+it('creates a non-admin user when the admin option is false', function (): void {
     $this->artisan('users:create', [
         '--email' => 'cli@example.com',
         '--name' => 'CLI User',
@@ -18,7 +18,7 @@ it('creates a non-admin user when the admin option is false', function () {
         ->and(Hash::check('correct horse battery', $user->password))->toBeTrue();
 });
 
-it('rejects invalid admin option values', function () {
+it('rejects invalid admin option values', function (): void {
     $this->artisan('users:create', [
         '--email' => 'invalid-admin@example.com',
         '--name' => 'Invalid Admin',
@@ -29,7 +29,7 @@ it('rejects invalid admin option values', function () {
     expect(User::where('email', 'invalid-admin@example.com')->exists())->toBeFalse();
 });
 
-it('stores the email lowercase', function () {
+it('stores the email lowercase', function (): void {
     $this->artisan('users:create', [
         '--email' => 'CLI@Example.com',
         '--name' => 'CLI User',
@@ -40,7 +40,7 @@ it('stores the email lowercase', function () {
     expect(User::where('email', 'cli@example.com')->exists())->toBeTrue();
 });
 
-it('refuses an email another account has in another case', function () {
+it('refuses an email another account has in another case', function (): void {
     User::factory()->create(['email' => 'cli@example.com']);
 
     $this->artisan('users:create', [
@@ -53,7 +53,7 @@ it('refuses an email another account has in another case', function () {
     expect(User::query()->count())->toBe(1);
 });
 
-it('asks whether the user is an administrator, answering no by default', function () {
+it('asks whether the user is an administrator, answering no by default', function (): void {
     $this->artisan('users:create', [
         '--email' => 'prompted@example.com',
         '--name' => 'Prompted',
@@ -69,7 +69,7 @@ it('asks whether the user is an administrator, answering no by default', functio
  * With no terminal, an unanswered admin question took its default, and every other prompt
  * failed with a bare "Required.". The command names what's missing instead.
  */
-it('names the options it needs when there is no terminal to ask in', function () {
+it('names the options it needs when there is no terminal to ask in', function (): void {
     $this->artisan('users:create', [
         '--email' => 'piped@example.com',
         '--password' => 'correct horse battery',
@@ -81,7 +81,7 @@ it('names the options it needs when there is no terminal to ask in', function ()
     expect(User::where('email', 'piped@example.com')->exists())->toBeFalse();
 });
 
-it('creates the user with no terminal when every option is given', function () {
+it('creates the user with no terminal when every option is given', function (): void {
     $this->artisan('users:create', [
         '--email' => 'piped@example.com',
         '--name' => 'Piped',
@@ -93,7 +93,7 @@ it('creates the user with no terminal when every option is given', function () {
     expect(User::where('email', 'piped@example.com')->firstOrFail()->is_root_admin)->toBeTrue();
 });
 
-it('holds a password to the panel\'s own rules', function () {
+it('holds a password to the panel\'s own rules', function (): void {
     $this->artisan('users:create', [
         '--email' => 'short@example.com',
         '--name' => 'Short',
@@ -106,7 +106,7 @@ it('holds a password to the panel\'s own rules', function () {
     expect(User::where('email', 'short@example.com')->exists())->toBeFalse();
 });
 
-it('makes up a password when none is given, and prints it', function () {
+it('makes up a password when none is given, and prints it', function (): void {
     Artisan::call('users:create', [
         '--email' => 'generated@example.com',
         '--name' => 'Generated',

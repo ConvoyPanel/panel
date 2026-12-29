@@ -16,23 +16,23 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->string('external_id', 191)->nullable()->unique()->after('uuid_short');
         });
 
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->string('external_id', 191)->nullable()->unique()->after('id');
         });
     }
 
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropUnique(['external_id']);
             $table->dropColumn('external_id');
         });
 
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropUnique(['external_id']);
             $table->dropColumn('external_id');
         });

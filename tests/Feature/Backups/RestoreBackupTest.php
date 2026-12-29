@@ -96,8 +96,8 @@ function restoringServer(): array
     return [$server, $deployment, new MonitorBackupRestorationJob($server, 'UPID:node:restore', $backup->id)];
 }
 
-describe('asking for a restore', function () {
-    it('tells Proxmox to restore over a guest whose identity changed', function () {
+describe('asking for a restore', function (): void {
+    it('tells Proxmox to restore over a guest whose identity changed', function (): void {
         fakeRestoreNode();
         Queue::fake();
         [$user, $server, $backup] = restoreRequest();
@@ -116,7 +116,7 @@ describe('asking for a restore', function () {
             ]);
     });
 
-    it('restores without the override on a Proxmox VE that does not know it', function () {
+    it('restores without the override on a Proxmox VE that does not know it', function (): void {
         $restores = [];
         fakeRestoreNode(['*/api2/json/nodes/*/qemu' => function (Request $request) use (&$restores) {
             $restores[] = $request->data();
@@ -136,7 +136,7 @@ describe('asking for a restore', function () {
             ->and($restores[1])->not->toHaveKey('allow-identity-mismatch');
     });
 
-    it('tracks the restore as a deployment the progress screen can show', function () {
+    it('tracks the restore as a deployment the progress screen can show', function (): void {
         fakeRestoreNode();
         Queue::fake();
         [$user, $server, $backup] = restoreRequest();
@@ -164,8 +164,8 @@ describe('asking for a restore', function () {
     });
 });
 
-describe('when the restore task ends', function () {
-    it('finishes the restore when Proxmox did', function () {
+describe('when the restore task ends', function (): void {
+    it('finishes the restore when Proxmox did', function (): void {
         fakeRestoreTask('OK');
         [$server, $deployment, $job] = restoringServer();
 
@@ -177,7 +177,7 @@ describe('when the restore task ends', function () {
             ->and(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_RESTORE_FAILED)->exists())->toBeFalse();
     });
 
-    it('fails the restore with the reason from the log, and says the disks may have changed', function () {
+    it('fails the restore with the reason from the log, and says the disks may have changed', function (): void {
         fakeRestoreTask("command 'set -o pipefail && zstd -q -d -c -- /var/lib/vz/dump/vzdump-qemu-102-2026_12_18-10_15_25.vma.zst | vma extract' failed: exit code 133", TRUNCATED_RESTORE_LOG);
         [$server, $deployment, $job] = restoringServer();
 
@@ -205,7 +205,7 @@ describe('when the restore task ends', function () {
             ->assertJsonPath('data.steps.0.error_message', 'Proxmox could not restore the backup: vma: restore failed - short vma extent (2030592 < 3392000)');
     });
 
-    it('records the failure in the server\'s activity', function () {
+    it('records the failure in the server\'s activity', function (): void {
         fakeRestoreTask('command failed: exit code 133', TRUNCATED_RESTORE_LOG);
         [$server, , $job] = restoringServer();
 
@@ -222,7 +222,7 @@ describe('when the restore task ends', function () {
             ]);
     });
 
-    it('leaves out the warning about the disks when Proxmox refused before touching them', function () {
+    it('leaves out the warning about the disks when Proxmox refused before touching them', function (): void {
         fakeRestoreTask(IDENTITY_MISMATCH, ['TASK ERROR: '.IDENTITY_MISMATCH]);
         [$server, , $job] = restoringServer();
 
@@ -234,7 +234,7 @@ describe('when the restore task ends', function () {
             ->assertJsonPath('data.steps.0.error_reason', 'The backup was taken from a different virtual machine.');
     });
 
-    it('still ends a restore queued before restores were deployments', function () {
+    it('still ends a restore queued before restores were deployments', function (): void {
         fakeRestoreTask('VM is locked (backup)');
         [, $server] = restoreRequest();
         $server->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
@@ -246,7 +246,7 @@ describe('when the restore task ends', function () {
             ->toBe([]);
     });
 
-    it('gives up on a restore that never reported back', function () {
+    it('gives up on a restore that never reported back', function (): void {
         [$server, $deployment] = restoringServer();
         $deployment->update(['started_at' => now()->subDays(2)]);
 
@@ -260,7 +260,7 @@ describe('when the restore task ends', function () {
             ->error_code->toBe('timeout');
     });
 
-    it('reads how far the copy is', function (array $log, int $current, int $total) {
+    it('reads how far the copy is', function (array $log, int $current, int $total): void {
         fakeProxmox([
             '*/tasks/*/status' => Http::response(taskStatusFixture(['status' => 'running', 'exitstatus' => null]), 200),
             '*/tasks/*/log*' => Http::response(['data' => collect($log)
@@ -294,7 +294,7 @@ describe('when the restore task ends', function () {
         ], 125, 200],
     ]);
 
-    it('waits while the task runs', function () {
+    it('waits while the task runs', function (): void {
         fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['status' => 'running', 'exitstatus' => null]), 200)]);
         [$server, $deployment, $job] = restoringServer();
 
@@ -305,8 +305,8 @@ describe('when the restore task ends', function () {
     });
 });
 
-describe('after a failed install', function () {
-    beforeEach(function () {
+describe('after a failed install', function (): void {
+    beforeEach(function (): void {
         Queue::fake();
         [$this->user, $this->server, $this->backup] = restoreRequest();
         $this->server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
@@ -322,7 +322,7 @@ describe('after a failed install', function () {
         fakeRestoreNode(['*/config' => $gone, '*/status/current' => $gone, '*/firewall/*' => $gone]);
     }
 
-    it('brings the server back from a backup', function () {
+    it('brings the server back from a backup', function (): void {
         fakeNodeWithoutGuest();
 
         $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/backups")->assertOk();
@@ -332,7 +332,7 @@ describe('after a failed install', function () {
         expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP);
     });
 
-    it('is a failed install again when the restore fails', function () {
+    it('is a failed install again when the restore fails', function (): void {
         [$server, $deployment, $job] = restoringServer();
         $deployment->update(['context' => ['after_failed_install' => true]]);
         fakeRestoreTask('no space left on device');
@@ -342,7 +342,7 @@ describe('after a failed install', function () {
         expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::INSTALL_FAILED);
     });
 
-    it('stays closed while the server is suspended', function () {
+    it('stays closed while the server is suspended', function (): void {
         $this->server->update(['suspended_at' => now()]);
 
         ($this->restore)()->assertConflict();

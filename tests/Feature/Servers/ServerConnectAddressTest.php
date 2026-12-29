@@ -5,7 +5,7 @@ use App\Models\NetworkInterface;
 use App\Models\PortForward;
 use App\Models\User;
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->node->forceFill(['fqdn' => 'pve-01.example.com'])->save();
     $this->address = fn () => $this->actingAs($this->owner)
@@ -35,7 +35,7 @@ function putBehindNode($server, ?string $publicAddress = null): void
     ])->id]);
 }
 
-it('lists the public IPv4 address first', function () {
+it('lists the public IPv4 address first', function (): void {
     Address::factory()->ipv6()->create(['server_id' => $this->server->id, 'ip' => '2606:2800:220:1::1']);
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '10.0.0.5']);
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '93.184.216.34']);
@@ -43,7 +43,7 @@ it('lists the public IPv4 address first', function () {
     expect(($this->address)())->toBe('93.184.216.34');
 });
 
-it('prefers the primary among several', function () {
+it('prefers the primary among several', function (): void {
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '93.184.216.34']);
     $primary = Address::factory()->create(['server_id' => $this->server->id, 'ip' => '93.184.216.35']);
     $this->server->update(['primary_ipv4_address_id' => $primary->id]);
@@ -51,7 +51,7 @@ it('prefers the primary among several', function () {
     expect(($this->address)())->toBe('93.184.216.35');
 });
 
-it('lists the forwarded address and port of a server behind its node', function () {
+it('lists the forwarded address and port of a server behind its node', function (): void {
     putBehindNode($this->server);
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '10.98.0.5']);
 
@@ -64,11 +64,11 @@ it('lists the forwarded address and port of a server behind its node', function 
     expect(($this->address)())->toBe('pve-01.example.com:20002');
 });
 
-it('leaves the address empty when there is none', function () {
+it('leaves the address empty when there is none', function (): void {
     expect(($this->address)())->toBeNull();
 });
 
-it('has the address on the server itself, and the owner and every address for staff', function () {
+it('has the address on the server itself, and the owner and every address for staff', function (): void {
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '10.0.0.5']);
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '93.184.216.34']);
 
@@ -87,7 +87,7 @@ it('has the address on the server itself, and the owner and every address for st
         ->assertJsonPath('data.owner.name', $this->owner->name);
 });
 
-it('gives staff every address, the one from the customer\'s list first', function () {
+it('gives staff every address, the one from the customer\'s list first', function (): void {
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '10.0.0.5']);
     Address::factory()->ipv6()->create(['server_id' => $this->server->id, 'ip' => '2606:2800:220:1::1']);
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '93.184.216.34']);
@@ -104,7 +104,7 @@ it('gives staff every address, the one from the customer\'s list first', functio
         ->assertJsonMissingPath('data.0.addresses');
 });
 
-it('lists the port forwards that work, the one to sign in through first', function () {
+it('lists the port forwards that work, the one to sign in through first', function (): void {
     putBehindNode($this->server);
     Address::factory()->create(['server_id' => $this->server->id, 'ip' => '10.98.0.5']);
     ($this->forward)(['public_port' => 20001, 'private_port' => 27015, 'protocol' => 'udp']);
@@ -120,7 +120,7 @@ it('lists the port forwards that work, the one to sign in through first', functi
     ]);
 });
 
-it('puts an IPv6 address in brackets before a port', function () {
+it('puts an IPv6 address in brackets before a port', function (): void {
     putBehindNode($this->server, '2606:2800:220:1::1');
     ($this->forward)(['public_port' => 20001, 'private_port' => 22]);
 

@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn('vnc_username');
             $table->dropColumn('vnc_password');
             $table->dropColumn('cloud_init_enabled');
@@ -25,7 +25,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->string('vnc_username')->after('description')->nullable();
             $table->string('vnc_password')->after('vnc_username')->nullable();
             $table->boolean('cloud_init_enabled')->after('vnc_password')->default(true);

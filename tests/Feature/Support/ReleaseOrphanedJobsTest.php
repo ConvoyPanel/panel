@@ -8,7 +8,7 @@ use Laravel\Horizon\MasterSupervisor;
 use Laravel\Horizon\SupervisorOptions;
 use Laravel\Horizon\SupervisorProcess;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->freezeSecond();
     config(['queue.connections.redis' => ['driver' => 'redis', 'connection' => 'default', 'retry_after' => 330]]);
 
@@ -49,7 +49,7 @@ beforeEach(function () {
     $this->loop = fn () => $listener->handle(new MasterSupervisorLooped($master));
 });
 
-it('gives back what was reserved before Horizon started, once the old one is gone', function () {
+it('gives back what was reserved before Horizon started, once the old one is gone', function (): void {
     $this->redis->reserved = ['left behind' => now()->getTimestamp() + 320];
     $this->alive = ['new-abcd', 'old-wxyz'];
 
@@ -66,7 +66,7 @@ it('gives back what was reserved before Horizon started, once the old one is gon
     expect($this->redis->reserved)->toBe(['left behind' => now()->getTimestamp(), 'our own' => $own]);
 });
 
-it('leaves the jobs of another running Horizon alone', function () {
+it('leaves the jobs of another running Horizon alone', function (): void {
     $this->redis->reserved = ['running elsewhere' => $score = now()->getTimestamp() + 320];
     $this->alive = ['new-abcd', 'other-wxyz'];
 

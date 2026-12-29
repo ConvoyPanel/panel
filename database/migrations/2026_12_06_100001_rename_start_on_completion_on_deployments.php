@@ -11,14 +11,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('deployments', function (Blueprint $table) {
+        Schema::table('deployments', function (Blueprint $table): void {
             $table->renameColumn('start_on_completion', 'should_start_on_completion');
         });
     }
 
     public function down(): void
     {
-        Schema::table('deployments', function (Blueprint $table) {
+        Schema::table('deployments', function (Blueprint $table): void {
             $table->renameColumn('should_start_on_completion', 'start_on_completion');
         });
     }

@@ -10,7 +10,7 @@ use App\Models\Storage;
 use App\Models\User;
 use App\Services\Servers\ServerCreationService;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::factory()->create();
     $this->node = Node::factory()->create();
     $this->storage = Storage::factory()->create();
@@ -29,7 +29,7 @@ beforeEach(function () {
     Address::factory()->for($v6)->create(['ip' => '2001:db8::10', 'server_id' => null]);
 });
 
-it('records the allocated addresses as the server primaries', function () {
+it('records the allocated addresses as the server primaries', function (): void {
     // Regression: these were picked with firstWhere('version', 'IPv4') — a string compared against
     // an AddressVersion enum, which never matches, so every server was created with no primaries.
     $server = app(ServerCreationService::class)->handle([

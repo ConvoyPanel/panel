@@ -34,7 +34,7 @@ const CLUSTER_CA = "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ29udm95IHR
  * cache, which outlives the database rollback between tests, so without this a
  * later test fails on a limit an earlier one consumed.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     // Enrolling never calls the node's Proxmox API, only the agent's /health.
     proxmoxAnswers(fn () => throw new LogicException('Nothing should call the node here.'));
@@ -147,7 +147,7 @@ function proxmoxAnswers(Closure $answer): void
     });
 }
 
-it('creates a node from what the host reports', function () {
+it('creates a node from what the host reports', function (): void {
     $token = issueKey();
 
     $response = $this->postJson('/api/anchor/enroll', [
@@ -188,7 +188,7 @@ it('creates a node from what the host reports', function () {
         ->and($key->isUsable())->toBeFalse();
 });
 
-it('gives the node the tags on its key', function () {
+it('gives the node the tags on its key', function (): void {
     $token = issueKey(tags: ['fra', 'nvme']);
 
     $this->postJson('/api/anchor/enroll', [
@@ -200,7 +200,7 @@ it('gives the node the tags on its key', function () {
     expect(Node::sole()->tags)->toBe(['fra', 'nvme']);
 });
 
-it('tells anchor enroll which address reached the node, and why the others did not', function () {
+it('tells anchor enroll which address reached the node, and why the others did not', function (): void {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'agent',
@@ -225,7 +225,7 @@ it('tells anchor enroll which address reached the node, and why the others did n
     ]);
 });
 
-it('keeps the hostname when it answers with a public certificate', function () {
+it('keeps the hostname when it answers with a public certificate', function (): void {
     agentAnswers(fn () => 'ok');
 
     $this->postJson('/api/anchor/enroll', [
@@ -241,7 +241,7 @@ it('keeps the hostname when it answers with a public certificate', function () {
         ->and($node->status)->toBe(NodeStatus::UNKNOWN);
 });
 
-it('tries the name with a domain before the hostname', function () {
+it('tries the name with a domain before the hostname', function (): void {
     agentAnswers(fn (string $host) => $host === 'pve-07.fra.example.com' ? 'ok' : 'dns');
 
     $this->postJson('/api/anchor/enroll', [
@@ -255,7 +255,7 @@ it('tries the name with a domain before the hostname', function () {
         ->and(Node::sole()->display_name)->toBe('pve-07');
 });
 
-it('verifies TLS with the cluster CA when the system trust store rejects the host', function () {
+it('verifies TLS with the cluster CA when the system trust store rejects the host', function (): void {
     agentAnswers(fn (string $host, bool|string $verify) => $verify === true ? 'tls' : 'ok');
 
     $this->postJson('/api/anchor/enroll', [
@@ -270,7 +270,7 @@ it('verifies TLS with the cluster CA when the system trust store rejects the hos
         ->and($GLOBALS['agentTries'])->toBe([['pve-07.example.com', false], ['pve-07.example.com', true]]);
 });
 
-it('enrolls a node no address reached, at the address the request came from, as unreachable', function () {
+it('enrolls a node no address reached, at the address the request came from, as unreachable', function (): void {
     agentAnswers(fn (string $host) => $host === '127.0.0.1' ? 'timeout' : 'dns');
 
     $this->postJson('/api/anchor/enroll', [
@@ -296,7 +296,7 @@ it('enrolls a node no address reached, at the address the request came from, as 
         ->and(AnchorEnrollmentKey::sole()->uses)->toBe(1);
 });
 
-it('says to check the certificate when no address took it', function () {
+it('says to check the certificate when no address took it', function (): void {
     agentAnswers(fn () => 'tls');
 
     $this->postJson('/api/anchor/enroll', [
@@ -311,7 +311,7 @@ it('says to check the certificate when no address took it', function () {
         ->assertJsonPath('reachability.hint', "Check the certificate Proxmox serves on port 8006, or set Address on the node's Settings page in Convoy to another of its addresses.");
 });
 
-it('gives each try of the address check a few seconds at most', function () {
+it('gives each try of the address check a few seconds at most', function (): void {
     agentAnswers(fn () => 'ok');
 
     $this->postJson('/api/anchor/enroll', [
@@ -323,7 +323,7 @@ it('gives each try of the address check a few seconds at most', function () {
     expect($GLOBALS['agentTimeouts'])->toBe([[AgentAddressCheckService::TIMEOUT_SECONDS, AgentAddressCheckService::TIMEOUT_SECONDS]]);
 });
 
-it('refuses an Anchor that cannot answer the address check, without spending the key', function () {
+it('refuses an Anchor that cannot answer the address check, without spending the key', function (): void {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'agent',
@@ -336,7 +336,7 @@ it('refuses an Anchor that cannot answer the address check, without spending the
         ->and($GLOBALS['agentTries'])->toBe([]);
 });
 
-it('refuses an Anchor that cannot carry the Proxmox API calls, without spending the key', function () {
+it('refuses an Anchor that cannot carry the Proxmox API calls, without spending the key', function (): void {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'agent',
@@ -348,7 +348,7 @@ it('refuses an Anchor that cannot carry the Proxmox API calls, without spending 
         ->and(AnchorEnrollmentKey::sole()->uses)->toBe(0);
 });
 
-it('refuses a host that did not report its Proxmox node name', function () {
+it('refuses a host that did not report its Proxmox node name', function (): void {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'agent',
@@ -359,7 +359,7 @@ it('refuses a host that did not report its Proxmox node name', function () {
         ->and(AnchorEnrollmentKey::sole()->uses)->toBe(0);
 });
 
-it('sends a relay to the Relays page instead of enrolling it with a key', function () {
+it('sends a relay to the Relays page instead of enrolling it with a key', function (): void {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'relay',
@@ -370,7 +370,7 @@ it('sends a relay to the Relays page instead of enrolling it with a key', functi
     expect(AnchorEnrollmentKey::sole()->uses)->toBe(0);
 });
 
-it('never lets the report decide anything an admin decides', function () {
+it('never lets the report decide anything an admin decides', function (): void {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(tags: ['fra']),
         'mode' => 'agent',
@@ -393,7 +393,7 @@ it('never lets the report decide anything an admin decides', function () {
         ->and($node->agent_reported_facts['observed_source_ip'])->not->toBeNull();
 });
 
-it('refuses a key that cannot admit the mode presented', function () {
+it('refuses a key that cannot admit the mode presented', function (): void {
     $token = issueKey(mode: AnchorMode::RELAY);
 
     $this->postJson('/api/anchor/enroll', ['token' => $token, 'mode' => 'agent', 'report' => hostReport()])
@@ -405,7 +405,7 @@ it('refuses a key that cannot admit the mode presented', function () {
         ->and(AnchorEnrollmentKey::sole()->uses)->toBe(0);
 });
 
-it('refuses a revoked, expired or exhausted key without saying which', function () {
+it('refuses a revoked, expired or exhausted key without saying which', function (): void {
     foreach (['revoked', 'expired', 'exhausted'] as $state) {
         AnchorEnrollmentKey::factory()->{$state}()->create();
         $token = AnchorEnrollmentKeyFactory::$lastToken;
@@ -421,7 +421,7 @@ it('refuses a revoked, expired or exhausted key without saying which', function 
     expect(Node::count())->toBe(0);
 });
 
-it('gives the reason in JSON to an Anchor that does not ask for it', function () {
+it('gives the reason in JSON to an Anchor that does not ask for it', function (): void {
     // As versions up to alpha.6 post it. A page came back, so all they could print was the status.
     $this->call('POST', '/api/anchor/enroll', server: [
         'CONTENT_TYPE' => 'application/json',
@@ -433,7 +433,7 @@ it('gives the reason in JSON to an Anchor that does not ask for it', function ()
         ->assertJsonPath('message', 'The enrollment token is invalid or expired.');
 });
 
-it('spends a single-use key exactly once', function () {
+it('spends a single-use key exactly once', function (): void {
     $token = issueKey();
 
     $this->postJson('/api/anchor/enroll', ['token' => $token, 'mode' => 'agent', 'report' => hostReport()])->assertOk();
@@ -443,7 +443,7 @@ it('spends a single-use key exactly once', function () {
         ->and(AnchorEnrollmentKey::sole()->uses)->toBe(1);
 });
 
-it('enrolls a whole rack from one reusable key', function () {
+it('enrolls a whole rack from one reusable key', function (): void {
     $token = issueKey(maxUses: 3);
 
     foreach (['pve-01', 'pve-02', 'pve-03'] as $host) {
@@ -469,7 +469,7 @@ function readableCa(): string
     return $pem;
 }
 
-it('refuses a host that is a node already, without spending the key', function (array $node, array $report) {
+it('refuses a host that is a node already, without spending the key', function (array $node, array $report): void {
     $existing = Node::factory()->withAgent()->create([
         'name' => 'pve-07',
         'display_name' => 'us-west',
@@ -496,7 +496,7 @@ it('refuses a host that is a node already, without spending the key', function (
     },
 ]);
 
-it('takes a host that only shares its Proxmox name or its CA with a node', function (array $node) {
+it('takes a host that only shares its Proxmox name or its CA with a node', function (array $node): void {
     $ca = readableCa();
     Node::factory()->withAgent()->create(['fqdn' => '192.0.2.44', ...$node, 'tls_ca' => ($node['tls_ca'] ?? null) === 'same' ? $ca : readableCa()]);
 
@@ -512,7 +512,7 @@ it('takes a host that only shares its Proxmox name or its CA with a node', funct
     'another member of its cluster' => [['name' => 'pve-08', 'tls_ca' => 'same']],
 ]);
 
-it('lets the enroll page find the node a key created', function () {
+it('lets the enroll page find the node a key created', function (): void {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(),
         'mode' => 'agent',
@@ -529,7 +529,7 @@ it('lets the enroll page find the node a key created', function () {
         ->assertJsonPath('data.0.name', 'pve-07');
 });
 
-it('re-keys an existing node', function () {
+it('re-keys an existing node', function (): void {
     [, $node] = createServerModel();
     // At its own address: the factory gives an agent an override.
     $node->update([...Node::factory()->withAgent()->raw(), 'agent_public_url' => null]);
@@ -589,7 +589,7 @@ function checkInWith(string $uuid, string $secret, string $mode = 'agent', bool 
     ], $json);
 }
 
-it('keeps the old secret working until the new one has checked in', function (bool $relay, bool $signed) {
+it('keeps the old secret working until the new one has checked in', function (bool $relay, bool $signed): void {
     $installation = $relay
         ? Relay::factory()->enrolled()->create()
         : Node::factory()->withAgent()->create(['agent_public_url' => 'https://agent.example.net']);
@@ -619,7 +619,7 @@ it('keeps the old secret working until the new one has checked in', function (bo
     checkInWith($uuid, $old, $mode, $signed)->assertUnauthorized();
 })->with(['a node' => false, 'a relay' => true])->with(['signed heartbeats' => true, 'the secret itself' => false]);
 
-it('forgets the secret of an enrollment that never checked in once there is another', function () {
+it('forgets the secret of an enrollment that never checked in once there is another', function (): void {
     $node = Node::factory()->withAgent()->create(['agent_public_url' => 'https://agent.example.net']);
     $old = $node->agent_secret;
 
@@ -634,7 +634,7 @@ it('forgets the secret of an enrollment that never checked in once there is anot
     expect($node->refresh()->agent_secret)->toBe($second);
 });
 
-it('uses the secret of a first enrollment at once', function () {
+it('uses the secret of a first enrollment at once', function (): void {
     $relay = Relay::factory()->create();
 
     $response = $this->postJson('/api/anchor/enroll', [
@@ -647,7 +647,7 @@ it('uses the secret of a first enrollment at once', function () {
         ->and($relay->enrolled_at)->not->toBeNull();
 });
 
-it('reports the address a re-keyed node could not be reached at, and leaves it', function () {
+it('reports the address a re-keyed node could not be reached at, and leaves it', function (): void {
     [, $node] = createServerModel();
     // At its own address: the factory gives an agent an override.
     $node->update([...Node::factory()->withAgent()->raw(), 'agent_public_url' => null]);
@@ -668,7 +668,7 @@ it('reports the address a re-keyed node could not be reached at, and leaves it',
     expect($node->refresh()->fqdn)->toBe($fqdn);
 });
 
-it('takes the certificate from before a node joined a cluster until its Anchor restarts', function (bool $isOldOne) {
+it('takes the certificate from before a node joined a cluster until its Anchor restarts', function (bool $isOldOne): void {
     [, $node] = createServerModel();
     $node->update([
         ...Node::factory()->withAgent()->raw(),
@@ -690,7 +690,7 @@ it('takes the certificate from before a node joined a cluster until its Anchor r
     expect($node->refresh()->tls_ca)->toBe(CLUSTER_CA);
 })->with(['the old one' => [true], 'one nobody knows' => [false]]);
 
-it('does not check a re-keyed node behind an agent address override', function () {
+it('does not check a re-keyed node behind an agent address override', function (): void {
     [, $node] = createServerModel();
     $node->update([...Node::factory()->withAgent()->raw(), 'agent_public_url' => 'https://agent.example.net']);
 
@@ -705,7 +705,7 @@ it('does not check a re-keyed node behind an agent address override', function (
     expect($GLOBALS['agentTries'])->toBe([]);
 });
 
-it('refuses to re-key a node with an Anchor that cannot answer the address check', function () {
+it('refuses to re-key a node with an Anchor that cannot answer the address check', function (): void {
     [, $node] = createServerModel();
     $node->update(Node::factory()->withAgent()->raw());
     $secret = $node->agent_secret;
@@ -725,7 +725,7 @@ it('refuses to re-key a node with an Anchor that cannot answer the address check
         ->and($node->agent_enrollment_token_hash)->toBe(hash('sha256', $token));
 });
 
-it('refuses to re-key a node with an Anchor that cannot carry the Proxmox API calls', function () {
+it('refuses to re-key a node with an Anchor that cannot carry the Proxmox API calls', function (): void {
     [, $node] = createServerModel();
     $node->update(Node::factory()->withAgent()->raw());
     $secret = $node->agent_secret;
@@ -746,7 +746,7 @@ it('refuses to re-key a node with an Anchor that cannot carry the Proxmox API ca
         ->and($node->agent_enrollment_token_hash)->toBe(hash('sha256', $token));
 });
 
-it('stops mirroring the panel-side address into the agent config', function () {
+it('stops mirroring the panel-side address into the agent config', function (): void {
     [, $node] = createServerModel();
     $node->update(Node::factory()->withAgent()->raw());
 
@@ -761,7 +761,7 @@ it('stops mirroring the panel-side address into the agent config', function () {
         ->assertJsonMissingPath('config.public_url');
 });
 
-it('records that a host enrolled itself, and through which key', function () {
+it('records that a host enrolled itself, and through which key', function (): void {
     $this->postJson('/api/anchor/enroll', [
         'token' => issueKey(tags: ['fra']),
         'mode' => 'agent',
@@ -779,7 +779,7 @@ it('records that a host enrolled itself, and through which key', function () {
         ->and($log->actor)->toBeNull();
 });
 
-it('carries a key cut through the admin API, tags and all, to a new node', function () {
+it('carries a key cut through the admin API, tags and all, to a new node', function (): void {
     // The seam between the two halves is the hash: the admin API stores it,
     // enrollment looks it up. Worth one test that crosses it for real.
     $token = $this->actingAs(admin())

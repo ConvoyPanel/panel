@@ -615,7 +615,7 @@ class MigrateServerAction
     /** Reads the power state too: the last one is from before the move, when the server was shut down for it. */
     private function onMoved(Deployment $deployment): callable
     {
-        return function () use ($deployment) {
+        return function () use ($deployment): void {
             $deployment->complete();
 
             rescue(fn () => app(ProxmoxServerClient::class)->setServer($deployment->server()->firstOrFail())->getState(), report: false);
@@ -645,7 +645,7 @@ class MigrateServerAction
     {
         $fail = $this->onFailOrCancel($deployment);
 
-        return function (Throwable $exception) use ($fail, $deployment, $reserved) {
+        return function (Throwable $exception) use ($fail, $deployment, $reserved): void {
             if (UnfinishedMigrationService::isPastPointOfNoReturn($deployment->refresh())) {
                 FinishMigrationJob::dispatchFor($deployment);
 
@@ -680,7 +680,7 @@ class MigrateServerAction
     {
         $fail = $this->onFailOrCancel($deployment);
 
-        return function (Throwable $exception) use ($fail, $deployment, $transfer, $reserved) {
+        return function (Throwable $exception) use ($fail, $deployment, $transfer, $reserved): void {
             if (! $transfer->refresh()->isPastPointOfNoReturn()) {
                 app(AnchorMigrationRollbackService::class)->rollback($transfer, $reserved);
 

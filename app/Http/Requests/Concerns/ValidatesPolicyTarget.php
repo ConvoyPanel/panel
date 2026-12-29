@@ -24,7 +24,7 @@ trait ValidatesPolicyTarget
                 $unlessEverywhere,
                 'array',
                 'max:'.NodeTags::MAX_COUNT,
-                function (string $attribute, mixed $value, $fail) {
+                function (string $attribute, mixed $value, $fail): void {
                     if (filled($value) && filled($this->input('node_tags'))) {
                         $fail(__('A policy can cover tagged nodes or tagged servers, not both.'));
                     }

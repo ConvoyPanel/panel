@@ -21,14 +21,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('image_versions', function (Blueprint $table) {
+        Schema::table('image_versions', function (Blueprint $table): void {
             $table->renameColumn('size', 'size_bytes');
         });
     }
 
     public function down(): void
     {
-        Schema::table('image_versions', function (Blueprint $table) {
+        Schema::table('image_versions', function (Blueprint $table): void {
             $table->renameColumn('size_bytes', 'size');
         });
     }

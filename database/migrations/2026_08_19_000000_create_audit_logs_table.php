@@ -23,7 +23,7 @@ return new class extends Migration
         Schema::dropIfExists('activity_log_subjects');
         Schema::dropIfExists('activity_logs');
 
-        Schema::create('audit_logs', function (Blueprint $table) {
+        Schema::create('audit_logs', function (Blueprint $table): void {
             $table->id();
 
             // Groups the several rows a single user action can produce (a bulk delete, say).
@@ -85,7 +85,7 @@ return new class extends Migration
 
         // Recreated at their final 2022 shape so a rollback lands somewhere coherent, even though
         // nothing reads them any more.
-        Schema::create('activity_logs', function (Blueprint $table) {
+        Schema::create('activity_logs', function (Blueprint $table): void {
             $table->id();
             $table->uuid('batch')->nullable();
             $table->string('event')->index();
@@ -96,7 +96,7 @@ return new class extends Migration
             $table->timestamp('timestamp')->useCurrent();
         });
 
-        Schema::create('activity_log_subjects', function (Blueprint $table) {
+        Schema::create('activity_log_subjects', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('activity_log_id')->constrained()->cascadeOnDelete();
             $table->numericMorphs('subject');

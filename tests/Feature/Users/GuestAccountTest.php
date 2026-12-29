@@ -13,7 +13,7 @@ use Illuminate\Database\QueryException;
  * always tell them apart from real customers, and a guest can reach nothing beyond the servers
  * shared with it.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     fakeProxmox();
 
     // On for the bulk of these: what a guest can and cannot reach is only a question once the
@@ -25,7 +25,7 @@ beforeEach(function () {
     $this->guest->update(['type' => UserType::GUEST]);
 });
 
-it('keeps a guest out of every server but the shared one', function () {
+it('keeps a guest out of every server but the shared one', function (): void {
     [, , $other] = createServerModel();
 
     $this->actingAs($this->guest)
@@ -39,12 +39,12 @@ it('keeps a guest out of every server but the shared one', function () {
         ->assertNotFound();
 });
 
-it('keeps a guest out of the admin area entirely', function () {
+it('keeps a guest out of the admin area entirely', function (): void {
     $this->actingAs($this->guest)->getJson('/api/admin/overview')->assertForbidden();
     $this->actingAs($this->guest)->getJson('/api/admin/users')->assertForbidden();
 });
 
-it('refuses to give a guest an admin role at the database level', function () {
+it('refuses to give a guest an admin role at the database level', function (): void {
     // Enforced by a CHECK constraint, not only by the request layer: this is the one invariant
     // that turns a shared server into a compromised panel if it is ever missed.
     expect(fn () => $this->guest->forceFill([
@@ -52,7 +52,7 @@ it('refuses to give a guest an admin role at the database level', function () {
     ])->saveQuietly())->toThrow(QueryException::class);
 });
 
-it('refuses to give a guest an admin role through the admin API', function () {
+it('refuses to give a guest an admin role through the admin API', function (): void {
     $this->actingAs(admin())
         ->patchJson("/api/admin/users/{$this->guest->id}", [
             'name' => $this->guest->name,
@@ -63,14 +63,14 @@ it('refuses to give a guest an admin role through the admin API', function () {
         ->assertUnprocessable();
 });
 
-it('refuses to make a guest the owner of a server', function () {
+it('refuses to make a guest the owner of a server', function (): void {
     $this->actingAs(admin())
         ->patchJson("/api/admin/servers/{$this->server->id}", ['user_id' => $this->guest->id])
         ->assertStatus(422)
         ->assertJsonPath('errors.user_id.0', 'A guest account cannot own a server.');
 });
 
-it('refuses to mint an SSO link for a guest', function () {
+it('refuses to mint an SSO link for a guest', function (): void {
     // The link signs the operator in *as* the account. There is no billing session for a guest to
     // land in, and one exists only because somebody else shared a server.
     $this->actingAs(admin())
@@ -78,7 +78,7 @@ it('refuses to mint an SSO link for a guest', function () {
         ->assertConflict();
 });
 
-it('separates guests from provisioned accounts in the admin list', function () {
+it('separates guests from provisioned accounts in the admin list', function (): void {
     $admin = admin();
 
     $emails = fn (string $query) => collect(
@@ -95,7 +95,7 @@ it('separates guests from provisioned accounts in the admin list', function () {
     expect($row['type'])->toBe('guest');
 });
 
-it('counts guests apart from customers on the overview', function () {
+it('counts guests apart from customers on the overview', function (): void {
     $summary = $this->actingAs(admin())
         ->getJson('/api/admin/overview')
         ->assertOk()
@@ -105,7 +105,7 @@ it('counts guests apart from customers on the overview', function () {
         ->and($summary['users'])->toBe(User::query()->where('type', 'standard')->count());
 });
 
-it('promotes a guest to a real account', function () {
+it('promotes a guest to a real account', function (): void {
     $this->actingAs(admin())
         ->patchJson("/api/admin/users/{$this->guest->id}", [
             'name' => $this->guest->name,
@@ -118,7 +118,7 @@ it('promotes a guest to a real account', function () {
     expect($this->guest->fresh()->type)->toBe(UserType::STANDARD);
 });
 
-it('refuses to demote an account that owns servers', function () {
+it('refuses to demote an account that owns servers', function (): void {
     $this->actingAs(admin())
         ->patchJson("/api/admin/users/{$this->owner->id}", [
             'name' => $this->owner->name,
@@ -130,7 +130,7 @@ it('refuses to demote an account that owns servers', function () {
     expect($this->owner->fresh()->type)->toBe(UserType::STANDARD);
 });
 
-it('keeps the account when its only shared server goes away', function () {
+it('keeps the account when its only shared server goes away', function (): void {
     // Not auto-deleted: that would take the audit trail with it, and the same person is likely to
     // be invited again.
     $this->server->delete();
@@ -144,12 +144,12 @@ it('keeps the account when its only shared server goes away', function () {
         ->assertJsonCount(0, 'data');
 });
 
-describe('the global switch', function () {
-    beforeEach(function () {
+describe('the global switch', function (): void {
+    beforeEach(function (): void {
         app(PermissionSettings::class)->fill(['allow_guest_accounts' => false])->save();
     });
 
-    it('locks existing guests out while it is off', function () {
+    it('locks existing guests out while it is off', function (): void {
         // Off means off in both directions. A switch that only stopped new guests would leave an
         // operator with no way to close the door on the ones already through.
         $this->actingAs($this->guest)
@@ -157,7 +157,7 @@ describe('the global switch', function () {
             ->assertForbidden();
     });
 
-    it('refuses a password login for a locked-out guest', function () {
+    it('refuses a password login for a locked-out guest', function (): void {
         $this->guest->update(['password' => 'Sup3rSecret!']);
 
         $this->postJson('/api/auth/login', [
@@ -168,7 +168,7 @@ describe('the global switch', function () {
         $this->assertGuest();
     });
 
-    it('lets them back in when it is switched on, with their shares intact', function () {
+    it('lets them back in when it is switched on, with their shares intact', function (): void {
         app(PermissionSettings::class)->fill(['allow_guest_accounts' => true])->save();
 
         // Shares are kept while the switch is off rather than deleted, so flipping it back
@@ -179,14 +179,14 @@ describe('the global switch', function () {
             ->assertJsonPath('data.permissions', ['power.start']);
     });
 
-    it('never touches a provisioned account', function () {
+    it('never touches a provisioned account', function (): void {
         $this->actingAs($this->owner)
             ->getJson("/api/client/v1/servers/{$this->server->uuid}")
             ->assertOk();
     });
 });
 
-it('lets a guest manage its own account', function () {
+it('lets a guest manage its own account', function (): void {
     // Securing the account is the guest's own job: nothing here is a step towards the panel.
     $this->actingAs($this->guest)
         ->patchJson('/api/client/v1/account/profile', ['name' => 'Renamed'])
@@ -195,7 +195,7 @@ it('lets a guest manage its own account', function () {
     expect($this->guest->fresh()->name)->toBe('Renamed');
 });
 
-it('never lets the client server list leak a server it was not shared', function () {
+it('never lets the client server list leak a server it was not shared', function (): void {
     Server::query()->whereKey($this->server->id)->update(['user_id' => User::factory()->create()->id]);
 
     // The share survives an owner change made directly in the database; what the guest can see is

@@ -183,7 +183,7 @@ class NatNetworkService
             throw new SdnChangeFailedException($this->reason($e), $e);
         }
 
-        $this->connection->transaction(function () use ($interface) {
+        $this->connection->transaction(function () use ($interface): void {
             $pools = $interface->addressBlockGroups()
                 ->withCount('networkInterfaces')
                 ->get()

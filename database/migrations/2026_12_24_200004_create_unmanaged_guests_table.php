@@ -12,7 +12,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('unmanaged_guests', function (Blueprint $table) {
+        Schema::create('unmanaged_guests', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('node_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('vmid');

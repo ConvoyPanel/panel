@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('unmanaged_guests', function (Blueprint $table) {
+        Schema::table('unmanaged_guests', function (Blueprint $table): void {
             $table->uuid('smbios_uuid')->nullable()->after('name')->index();
         });
 

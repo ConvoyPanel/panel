@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 
-beforeEach(function () {
+beforeEach(function (): void {
     // PasswordPolicy checks HIBP's range API; an empty 200 is "not breached".
     Http::fake(['https://api.pwnedpasswords.com/*' => Http::response('', 200)]);
     Notification::fake();
@@ -52,7 +52,7 @@ function resetBody(string $password = 'a brand new passphrase'): array
     ];
 }
 
-it('emails a reset link to the address that asked', function () {
+it('emails a reset link to the address that asked', function (): void {
     $this->postJson('/api/auth/password-reset', ['email' => 'ada@example.com'])
         ->assertNoContent();
 
@@ -71,14 +71,14 @@ it('emails a reset link to the address that asked', function () {
         ->toBe($this->user->id);
 });
 
-it('answers an unknown address exactly like a known one', function () {
+it('answers an unknown address exactly like a known one', function (): void {
     $this->postJson('/api/auth/password-reset', ['email' => 'nobody@example.com'])
         ->assertNoContent();
 
     Notification::assertNothingSent();
 });
 
-it('is off until an admin turns it on', function () {
+it('is off until an admin turns it on', function (): void {
     setPasswordResets(false);
 
     $this->postJson('/api/auth/password-reset', ['email' => 'ada@example.com'])->assertNotFound();
@@ -87,7 +87,7 @@ it('is off until an admin turns it on', function () {
     Notification::assertNothingSent();
 });
 
-it('is off when the panel has no mail relay', function () {
+it('is off when the panel has no mail relay', function (): void {
     $mail = app(MailSettings::class);
     $mail->host = '';
     $mail->save();
@@ -96,7 +96,7 @@ it('is off when the panel has no mail relay', function () {
     $this->postJson('/api/auth/password-reset', ['email' => 'ada@example.com'])->assertNotFound();
 });
 
-it('tells the sign-in page whether to offer it', function () {
+it('tells the sign-in page whether to offer it', function (): void {
     $this->get('/auth/login')->assertSee('"passwordResets":true', false);
 
     setPasswordResets(false);
@@ -104,7 +104,7 @@ it('tells the sign-in page whether to offer it', function () {
     $this->get('/auth/login')->assertSee('"passwordResets":false', false);
 });
 
-it('sends nothing to an account that may not change its password', function () {
+it('sends nothing to an account that may not change its password', function (): void {
     // Otherwise a reset would be the way around the operator's policy.
     setPasswordResets(true, allowPasswordChange: false);
 
@@ -117,7 +117,7 @@ it('sends nothing to an account that may not change its password', function () {
     expect(DB::table('password_reset_tokens')->count())->toBe(0);
 });
 
-it('still lets an admin reset when users may not change their password', function () {
+it('still lets an admin reset when users may not change their password', function (): void {
     // Admins are exempt from the self-service policy everywhere else, so here too.
     setPasswordResets(true, allowPasswordChange: false);
     $admin = User::factory()->create(['email' => 'root@example.com', 'is_root_admin' => true]);
@@ -127,14 +127,14 @@ it('still lets an admin reset when users may not change their password', functio
     Notification::assertSentTo($admin, PasswordResetRequested::class);
 });
 
-it('sends one link a minute per account', function () {
+it('sends one link a minute per account', function (): void {
     $this->postJson('/api/auth/password-reset', ['email' => 'ada@example.com'])->assertNoContent();
     $this->postJson('/api/auth/password-reset', ['email' => 'ada@example.com'])->assertNoContent();
 
     Notification::assertSentToTimes($this->user, PasswordResetRequested::class, 1);
 });
 
-it('caps how many links one client can ask for', function () {
+it('caps how many links one client can ask for', function (): void {
     foreach (range(1, 5) as $i) {
         $this->postJson('/api/auth/password-reset', ['email' => "user{$i}@example.com"])->assertNoContent();
     }
@@ -142,7 +142,7 @@ it('caps how many links one client can ask for', function () {
     $this->postJson('/api/auth/password-reset', ['email' => 'user6@example.com'])->assertTooManyRequests();
 });
 
-it('says whether a link still works', function () {
+it('says whether a link still works', function (): void {
     $token = Password::broker()->createToken($this->user);
 
     $this->getJson("/api/auth/password-reset/{$token}?email=ada@example.com")->assertNoContent();
@@ -150,7 +150,7 @@ it('says whether a link still works', function () {
     $this->getJson("/api/auth/password-reset/{$token}?email=someone@example.com")->assertNotFound();
 });
 
-it('sets the new password and signs every session out', function () {
+it('sets the new password and signs every session out', function (): void {
     $token = Password::broker()->createToken($this->user);
     $rememberToken = $this->user->remember_token;
 
@@ -175,7 +175,7 @@ it('sets the new password and signs every session out', function () {
     expect(AuditLog::query()->where('event', AuditEvent::AUTH_PASSWORD_RESET_COMPLETED)->count())->toBe(1);
 });
 
-it('deletes the account\'s API keys', function () {
+it('deletes the account\'s API keys', function (): void {
     $this->user->createToken('cli', ApiKeyType::ACCOUNT);
     $token = Password::broker()->createToken($this->user);
 
@@ -184,7 +184,7 @@ it('deletes the account\'s API keys', function () {
     expect($this->user->apiKeys()->count())->toBe(0);
 });
 
-it('works only once', function () {
+it('works only once', function (): void {
     $token = Password::broker()->createToken($this->user);
 
     $this->postJson("/api/auth/password-reset/{$token}", resetBody())->assertNoContent();
@@ -194,7 +194,7 @@ it('works only once', function () {
     expect(Hash::check('a brand new passphrase', $this->user->fresh()->password))->toBeTrue();
 });
 
-it('refuses a wrong token', function () {
+it('refuses a wrong token', function (): void {
     Password::broker()->createToken($this->user);
 
     $this->postJson('/api/auth/password-reset/not-the-token', resetBody())->assertNotFound();
@@ -202,7 +202,7 @@ it('refuses a wrong token', function () {
     expect(Hash::check('old password that is long', $this->user->fresh()->password))->toBeTrue();
 });
 
-it('checks the policy again when the link is used', function () {
+it('checks the policy again when the link is used', function (): void {
     // The email may sit in an inbox while the operator narrows the policy.
     $token = Password::broker()->createToken($this->user);
 
@@ -213,7 +213,7 @@ it('checks the policy again when the link is used', function () {
     expect(Hash::check('old password that is long', $this->user->fresh()->password))->toBeTrue();
 });
 
-it('holds the new password to the usual policy', function () {
+it('holds the new password to the usual policy', function (): void {
     $token = Password::broker()->createToken($this->user);
 
     $this->postJson("/api/auth/password-reset/{$token}", resetBody('short'))
@@ -221,7 +221,7 @@ it('holds the new password to the usual policy', function () {
         ->assertJsonValidationErrors('password');
 });
 
-it('stops an outstanding invite from setting the password again', function () {
+it('stops an outstanding invite from setting the password again', function (): void {
     app(UserInviteService::class)->issue($this->user);
     $token = Password::broker()->createToken($this->user);
 
@@ -230,7 +230,7 @@ it('stops an outstanding invite from setting the password again', function () {
     expect(UserInvite::query()->count())->toBe(0);
 });
 
-it('emails a reset link however the address was capitalized', function () {
+it('emails a reset link however the address was capitalized', function (): void {
     $this->postJson('/api/auth/password-reset', ['email' => 'Ada@Example.com'])
         ->assertNoContent();
 

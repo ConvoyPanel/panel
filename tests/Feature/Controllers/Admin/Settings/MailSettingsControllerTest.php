@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::factory()->create(['is_root_admin' => true]);
 });
 
@@ -49,7 +49,7 @@ function importMailSettingsFromEnvironment(): void
     app()->forgetInstance(MailSettings::class);
 }
 
-it('adopts the environment SMTP settings when it is installed', function () {
+it('adopts the environment SMTP settings when it is installed', function (): void {
     // The suite pins MAIL_MAILER=array so no test can send, and the import declines to run
     // against anything but smtp -- so by the time RefreshDatabase has migrated, the import this
     // test is about has already skipped itself. Asserting on the state it left behind was
@@ -78,7 +78,7 @@ it('adopts the environment SMTP settings when it is installed', function () {
         ->assertJsonPath('data.configured', true);
 });
 
-it('reports that nothing can deliver once the form is cleared', function () {
+it('reports that nothing can deliver once the form is cleared', function (): void {
     // `array` accepts every message and delivers none, which is exactly the state the screen
     // must not describe as working.
     blankMailSettings();
@@ -92,7 +92,7 @@ it('reports that nothing can deliver once the form is cleared', function () {
         ->assertJsonPath('data.configured', false);
 });
 
-it('does not fall back to MAIL_* once the form is cleared', function () {
+it('does not fall back to MAIL_* once the form is cleared', function (): void {
     // The install migration imported whatever MAIL_* held, so the form is the only place SMTP
     // comes from. A blank host with MAIL_HOST still set in the environment means the operator
     // cleared it deliberately — reading it back would restore the second source of truth this
@@ -108,7 +108,7 @@ it('does not fall back to MAIL_* once the form is cleared', function () {
         ->assertJsonPath('data.configured', false);
 });
 
-it('counts a transport this screen does not own as configured', function () {
+it('counts a transport this screen does not own as configured', function (): void {
     // ses/postmark/resend carry credentials there are no fields for here. Reporting "not
     // configured" would send an operator to fix an outage they do not have.
     blankMailSettings();
@@ -120,7 +120,7 @@ it('counts a transport this screen does not own as configured', function () {
         ->assertJsonPath('data.configured', true);
 });
 
-it('does not count a non-delivering transport as configured', function () {
+it('does not count a non-delivering transport as configured', function (): void {
     // `log` writes to a file and reports success. Treating it as working would be the
     // single most misleading thing this screen could say.
     blankMailSettings();
@@ -132,7 +132,7 @@ it('does not count a non-delivering transport as configured', function () {
         ->assertJsonPath('data.configured', false);
 });
 
-it('stores what it was given', function () {
+it('stores what it was given', function (): void {
     $this->actingAs($this->user)
         ->putJson('/api/admin/settings/mail', [
             'host' => 'smtp.example.com',
@@ -156,7 +156,7 @@ it('stores what it was given', function () {
         ->and($settings->isConfigured())->toBeTrue();
 });
 
-it('never returns the password it stores', function () {
+it('never returns the password it stores', function (): void {
     $this->actingAs($this->user)->putJson('/api/admin/settings/mail', [
         'host' => 'smtp.example.com',
         'port' => 587,
@@ -174,7 +174,7 @@ it('never returns the password it stores', function () {
         ->and(json_encode($body))->not->toContain('hunter2');
 });
 
-it('keeps the stored password when the key is absent', function () {
+it('keeps the stored password when the key is absent', function (): void {
     $settings = app(MailSettings::class);
     $settings->host = 'smtp.example.com';
     $settings->password = 'hunter2';
@@ -195,7 +195,7 @@ it('keeps the stored password when the key is absent', function () {
     expect(app(MailSettings::class)->refresh()->password)->toBe('hunter2');
 });
 
-it('clears the credential along with the host', function () {
+it('clears the credential along with the host', function (): void {
     $settings = app(MailSettings::class);
     $settings->host = 'smtp.example.com';
     $settings->password = 'hunter2';
@@ -214,7 +214,7 @@ it('clears the credential along with the host', function () {
     expect(app(MailSettings::class)->refresh()->password)->toBe('');
 });
 
-it('stores the encryption mode as its backing value', function () {
+it('stores the encryption mode as its backing value', function (): void {
     // laravel-settings resolves an EnumCast for a typed enum property on its own, so the
     // column keeps holding the same string a plain `string` property would have.
     $this->actingAs($this->user)->putJson('/api/admin/settings/mail', [
@@ -228,7 +228,7 @@ it('stores the encryption mode as its backing value', function () {
     expect(app(MailSettings::class)->refresh()->encryption)->toBe(MailEncryption::NONE);
 });
 
-it('rejects an encryption mode that is not one of the three', function () {
+it('rejects an encryption mode that is not one of the three', function (): void {
     $this->actingAs($this->user)
         ->putJson('/api/admin/settings/mail', [
             'host' => 'smtp.example.com',
@@ -241,14 +241,14 @@ it('rejects an encryption mode that is not one of the three', function () {
         ->assertJsonValidationErrors(['encryption']);
 });
 
-it('requires the rest of the form once a host is given', function () {
+it('requires the rest of the form once a host is given', function (): void {
     $this->actingAs($this->user)
         ->putJson('/api/admin/settings/mail', ['host' => 'smtp.example.com'])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['port', 'encryption', 'from_address', 'from_name']);
 });
 
-it('records the change without the password', function () {
+it('records the change without the password', function (): void {
     $this->actingAs($this->user)->putJson('/api/admin/settings/mail', [
         'host' => 'smtp.example.com',
         'port' => 587,
@@ -269,7 +269,7 @@ it('records the change without the password', function () {
         ->and($entry->subject_id)->toBeNull();
 });
 
-it('sends a test message to the acting admin by default', function () {
+it('sends a test message to the acting admin by default', function (): void {
     Mail::fake();
 
     $this->actingAs($this->user)
@@ -288,7 +288,7 @@ it('sends a test message to the acting admin by default', function () {
     Mail::assertSent(TestMailMessage::class);
 });
 
-it('tests the submitted settings without saving them', function () {
+it('tests the submitted settings without saving them', function (): void {
     Mail::fake();
     blankMailSettings();
 
@@ -305,7 +305,7 @@ it('tests the submitted settings without saving them', function () {
     expect(app(MailSettings::class)->refresh()->isConfigured())->toBeFalse();
 });
 
-it('does not use the stored password for another host', function () {
+it('does not use the stored password for another host', function (): void {
     Mail::fake();
     $settings = app(MailSettings::class);
     $settings->host = 'smtp.example.com';
@@ -327,8 +327,8 @@ it('does not use the stored password for another host', function () {
     expect(app(MailSettings::class)->refresh()->password)->toBe('other');
 });
 
-it('says in plain words why a test message was not sent', function (Throwable $failure, string $says) {
-    $this->mock(MailConfigurator::class, function ($mock) use ($failure) {
+it('says in plain words why a test message was not sent', function (Throwable $failure, string $says): void {
+    $this->mock(MailConfigurator::class, function ($mock) use ($failure): void {
         $mock->shouldReceive('buildTransportConfig')->andReturn([]);
         $mock->shouldReceive('sendTest')->andThrow($failure);
         $mock->shouldIgnoreMissing();
@@ -364,7 +364,7 @@ it('says in plain words why a test message was not sent', function (Throwable $f
     ],
 ]);
 
-it('encrypts as the setting says, whatever the server offers', function (string $encryption, array $expected) {
+it('encrypts as the setting says, whatever the server offers', function (string $encryption, array $expected): void {
     $this->actingAs($this->user)->putJson('/api/admin/settings/mail', [
         'host' => 'smtp.example.com',
         'port' => 587,
@@ -383,7 +383,7 @@ it('encrypts as the setting says, whatever the server offers', function (string 
     'never' => ['none', [false, false, false]],
 ]);
 
-it('accepts a self-signed certificate if told to', function () {
+it('accepts a self-signed certificate if told to', function (): void {
     $form = [
         'host' => 'smtp.example.com',
         'port' => 587,
@@ -403,14 +403,14 @@ it('accepts a self-signed certificate if told to', function () {
     $this->putJson('/api/admin/settings/mail', $form)->assertJsonPath('data.accept_self_signed_certificate', false);
 });
 
-it('turns mail off without a port', function () {
+it('turns mail off without a port', function (): void {
     $this->actingAs($this->user)
         ->putJson('/api/admin/settings/mail', ['host' => '', 'port' => null, 'encryption' => 'tls'])
         ->assertOk()
         ->assertJsonPath('data.host', '');
 });
 
-it('is closed to a non-admin', function () {
+it('is closed to a non-admin', function (): void {
     $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson('/api/admin/settings/mail')
         ->assertForbidden();

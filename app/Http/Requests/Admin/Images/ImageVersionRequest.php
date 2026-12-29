@@ -40,7 +40,7 @@ class ImageVersionRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function ($validator) {
+            function ($validator): void {
                 $roles = collect($this->input('disks', []))->pluck('role');
 
                 if ($roles->filter(fn ($role) => $role === ImageDiskRole::SYSTEM->value)->count() !== 1) {

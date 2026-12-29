@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('vlans', function (Blueprint $table) {
+        Schema::create('vlans', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('network_interface_id')
                 ->constrained('network_interfaces')

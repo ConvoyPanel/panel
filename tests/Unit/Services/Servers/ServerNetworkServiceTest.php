@@ -7,7 +7,7 @@ use App\Models\NetworkInterface;
 use App\Services\Servers\ServerNetworkService;
 use Illuminate\Support\Facades\Http;
 
-it('does not rewrite NICs that are already in the desired state', function () {
+it('does not rewrite NICs that are already in the desired state', function (): void {
     // A config with one already-firewalled NIC (net0) and one that still needs
     // it (net1). The server has no primary address, so mac/bridge are left
     // alone and the firewall flag is the only thing that can differ.
@@ -39,7 +39,7 @@ it('does not rewrite NICs that are already in the desired state', function () {
         && isset($request['net0']));
 });
 
-it('writes the selected interface default VLAN tag to NICs', function () {
+it('writes the selected interface default VLAN tag to NICs', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture([
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr0,firewall=1',
@@ -68,7 +68,7 @@ it('writes the selected interface default VLAN tag to NICs', function () {
         && str_contains($request['net0'], 'tag=42'));
 });
 
-it('uses a server VLAN override before the interface default', function () {
+it('uses a server VLAN override before the interface default', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture([
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=1,tag=42',
@@ -100,7 +100,7 @@ it('uses a server VLAN override before the interface default', function () {
         && ! str_contains($request['net0'], 'tag=42'));
 });
 
-it('clears a NIC VLAN tag when the selected interface has no desired tag', function () {
+it('clears a NIC VLAN tag when the selected interface has no desired tag', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture([
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=1,tag=42',
@@ -133,7 +133,7 @@ it('clears a NIC VLAN tag when the selected interface has no desired tag', funct
  * server's tag. Stripping it from the NIC would put the guest on the untagged
  * network, so the tag is left as the NIC has it.
  */
-it('leaves the NIC tag of a tagged server on a bridge that stopped being VLAN-aware', function () {
+it('leaves the NIC tag of a tagged server on a bridge that stopped being VLAN-aware', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture([
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=0,tag=205',
@@ -159,7 +159,7 @@ it('leaves the NIC tag of a tagged server on a bridge that stopped being VLAN-aw
         && str_contains($request['net0'], 'tag=205'));
 });
 
-it('clears a NIC tag on a bridge that is not VLAN-aware when the server has none', function () {
+it('clears a NIC tag on a bridge that is not VLAN-aware when the server has none', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture([
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=1,tag=42',
@@ -185,7 +185,7 @@ it('clears a NIC tag on a bridge that is not VLAN-aware when the server has none
         && ! str_contains($request['net0'], 'tag='));
 });
 
-it('preserves existing NIC VLAN tags when no network interface is selected or inferred', function () {
+it('preserves existing NIC VLAN tags when no network interface is selected or inferred', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture([
             'net0' => 'virtio=66:87:C3:0D:86:13,bridge=vmbr1,firewall=0,tag=42',
@@ -210,7 +210,7 @@ it('preserves existing NIC VLAN tags when no network interface is selected or in
  * Proxmox compares the old and new MAC as strings, so a NIC rewritten only to
  * change their case is unplugged from the running guest and plugged back in.
  */
-it('leaves a NIC alone when its MAC differs from the address block\'s only in case', function () {
+it('leaves a NIC alone when its MAC differs from the address block\'s only in case', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture([
             'net0' => 'virtio=bc:24:11:87:bf:59,bridge=vmbr0,firewall=1',

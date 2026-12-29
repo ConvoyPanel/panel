@@ -4,7 +4,7 @@ use App\Enums\Server\ServerFlagReason;
 use App\Models\Node;
 use App\Models\Server;
 
-it("lists the servers whose VM isn't on the node anymore", function () {
+it("lists the servers whose VM isn't on the node anymore", function (): void {
     $node = Node::factory()->create();
     $gone = Server::factory()->create(['node_id' => $node->id, 'vmid' => 122, 'name' => 'web']);
     $gone->raiseFlag(ServerFlagReason::GUEST_MISSING, ['vmid' => 122, 'node' => $node->name]);

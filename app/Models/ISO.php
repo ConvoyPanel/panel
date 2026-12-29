@@ -89,7 +89,7 @@ class ISO extends Model
     {
         parent::boot();
 
-        static::creating(function (ISO $iso) {
+        static::creating(function (ISO $iso): void {
             $iso->uuid = Str::uuid()->toString();
         });
     }

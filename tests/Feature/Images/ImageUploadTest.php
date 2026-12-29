@@ -65,12 +65,12 @@ function uploadWholeFile(User $admin, string $body, int $chunkSize = 1024, strin
         ->json('data');
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Storage::fake('local');
     Storage::fake('artifacts');
 });
 
-it('describes the assembled file rather than merely storing it', function () {
+it('describes the assembled file rather than merely storing it', function (): void {
     $body = fakeQcow(4096, 5 * 1024 ** 3);
 
     $described = uploadWholeFile(admin(), $body);
@@ -90,7 +90,7 @@ it('describes the assembled file rather than merely storing it', function () {
     expect(Storage::disk('artifacts')->get($described['path']))->toBe($body);
 });
 
-it('advertises a chunk size that fits through a proxy', function () {
+it('advertises a chunk size that fits through a proxy', function (): void {
     $state = beginUpload(admin(), fakeQcow());
 
     expect($state['offset'])->toBe(0)
@@ -100,7 +100,7 @@ it('advertises a chunk size that fits through a proxy', function () {
         ->and($state['chunk_size'])->toBeGreaterThan(0);
 });
 
-it('never advertises a chunk PHP itself would refuse', function () {
+it('never advertises a chunk PHP itself would refuse', function (): void {
     // `ValidatePostSize` rejects any request whose Content-Length exceeds
     // `post_max_size`, PUT included, and a stock php.ini sets that to 8M.
     config()->set('convoy.artifacts.upload_chunk_bytes', 64 * 1024 * 1024);
@@ -113,7 +113,7 @@ it('never advertises a chunk PHP itself would refuse', function () {
         ->and($ceiling === 0 || $chunk < $ceiling)->toBeTrue();
 });
 
-it('resumes from the offset the server reports', function () {
+it('resumes from the offset the server reports', function (): void {
     $admin = admin();
     $body = fakeQcow(3000);
     $state = beginUpload($admin, $body);
@@ -136,7 +136,7 @@ it('resumes from the offset the server reports', function () {
     expect($described['sha256'])->toBe(hash('sha256', $body));
 });
 
-it('refuses a chunk sent at the wrong place', function () {
+it('refuses a chunk sent at the wrong place', function (): void {
     $admin = admin();
     $body = fakeQcow(3000);
     $state = beginUpload($admin, $body);
@@ -152,7 +152,7 @@ it('refuses a chunk sent at the wrong place', function () {
         ->assertJsonPath('data.offset', 1000);
 });
 
-it('will not finish an upload that is still short', function () {
+it('will not finish an upload that is still short', function (): void {
     $admin = admin();
     $body = fakeQcow(3000);
     $state = beginUpload($admin, $body);
@@ -166,7 +166,7 @@ it('will not finish an upload that is still short', function () {
     expect(ImageUpload::count())->toBe(1);
 });
 
-it('rejects a file that is not what the client said it was', function () {
+it('rejects a file that is not what the client said it was', function (): void {
     $admin = admin();
     $body = fakeQcow(2048);
     $state = beginUpload($admin, $body, sha256: str_repeat('a', 64));
@@ -183,7 +183,7 @@ it('rejects a file that is not what the client said it was', function () {
     Storage::disk('local')->assertDirectoryEmpty('image-uploads');
 });
 
-it('refuses to open an upload for something that is not a disk image', function () {
+it('refuses to open an upload for something that is not a disk image', function (): void {
     $this->actingAs(admin())
         ->postJson('/api/admin/images/uploads', [
             'file_name' => 'notes.txt',
@@ -192,7 +192,7 @@ it('refuses to open an upload for something that is not a disk image', function 
         ->assertStatus(422);
 });
 
-it('stores one file when the same image is uploaded twice', function () {
+it('stores one file when the same image is uploaded twice', function (): void {
     $admin = admin();
     $body = fakeQcow(2048);
 
@@ -204,7 +204,7 @@ it('stores one file when the same image is uploaded twice', function () {
         ->and(Storage::disk('artifacts')->files())->toHaveCount(1);
 });
 
-it('treats a raw image as its own provisioned size', function () {
+it('treats a raw image as its own provisioned size', function (): void {
     $body = str_repeat('z', 2048);
 
     $described = uploadWholeFile(admin(), $body, name: 'disk.img');
@@ -214,7 +214,7 @@ it('treats a raw image as its own provisioned size', function () {
         ->and($described['path'])->toBe('image-'.hash('sha256', $body).'.raw');
 });
 
-it('gives back the disk when an upload is canceled', function () {
+it('gives back the disk when an upload is canceled', function (): void {
     $admin = admin();
     $body = fakeQcow(2048);
     $state = beginUpload($admin, $body);
@@ -229,7 +229,7 @@ it('gives back the disk when an upload is canceled', function () {
     Storage::disk('local')->assertDirectoryEmpty('image-uploads');
 });
 
-it('sweeps uploads nobody came back to finish', function () {
+it('sweeps uploads nobody came back to finish', function (): void {
     $admin = admin();
     $state = beginUpload($admin, fakeQcow(2048));
 
@@ -243,19 +243,19 @@ it('sweeps uploads nobody came back to finish', function () {
     Storage::disk('local')->assertDirectoryEmpty('image-uploads');
 });
 
-it('keeps one admin from appending to another admin’s upload', function () {
+it('keeps one admin from appending to another admin’s upload', function (): void {
     $state = beginUpload(admin(), fakeQcow(2048));
 
     sendChunk(admin(), $state['uuid'], 'nope', 0)->assertForbidden();
 });
 
-it('is closed to anyone who is not an admin', function () {
+it('is closed to anyone who is not an admin', function (): void {
     $this->actingAs(User::factory()->create())
         ->postJson('/api/admin/images/uploads', ['file_name' => 'disk.qcow2', 'size' => 1])
         ->assertForbidden();
 });
 
-it('refuses more bytes than the upload was started with, however they are sent', function () {
+it('refuses more bytes than the upload was started with, however they are sent', function (): void {
     $admin = admin();
     $state = beginUpload($admin, str_repeat('a', 1024));
     $stream = fopen('php://temp', 'w+b');

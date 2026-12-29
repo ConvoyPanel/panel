@@ -40,7 +40,7 @@ function nodeOnKey(?PanelKey $key): Node
     ]);
 }
 
-it('signs the rotation statement the way the vectors do', function () {
+it('signs the rotation statement the way the vectors do', function (): void {
     [$old, $new] = rotatingPanel();
     $vector = rotationVectors()['rotation'];
 
@@ -48,7 +48,7 @@ it('signs the rotation statement the way the vectors do', function () {
         ->and(app(PanelIdentity::class)->rotationFor($old))->toBe($vector['object']);
 });
 
-it('hands the statement to an installation on the old key, signed with that key', function () {
+it('hands the statement to an installation on the old key, signed with that key', function (): void {
     [$old] = rotatingPanel();
     $nonce = bin2hex(random_bytes(16));
 
@@ -62,7 +62,7 @@ it('hands the statement to an installation on the old key, signed with that key'
         ->and($response->json('rotation'))->toBe(rotationVectors()['rotation']['object']);
 });
 
-it('answers an installation on the new key with the new key and no statement', function () {
+it('answers an installation on the new key with the new key and no statement', function (): void {
     [, $new] = rotatingPanel();
 
     $response = $this->getJson('/api/anchor/identity', [AnchorProtocol::PANEL_KEY_HEADER => $new->keyId()]);
@@ -72,13 +72,13 @@ it('answers an installation on the new key with the new key and no statement', f
         ->and($response->json('rotation'))->toBeNull();
 });
 
-it('answers an installation that names no key with the new one', function () {
+it('answers an installation that names no key with the new one', function (): void {
     [, $new] = rotatingPanel();
 
     assertSignedBy($this->getJson('/api/anchor/identity'), $new);
 });
 
-it('starts a rotation', function () {
+it('starts a rotation', function (): void {
     $directory = panelKeys();
     $old = app(PanelIdentity::class)->current();
 
@@ -103,7 +103,7 @@ it('starts a rotation', function () {
     $this->artisan('anchor:panel-key rotate')->assertFailed();
 });
 
-it('tells which installations are on which key', function () {
+it('tells which installations are on which key', function (): void {
     [$old, $new] = rotatingPanel();
     $moved = nodeOnKey($new);
     $waiting = nodeOnKey($old);
@@ -123,7 +123,7 @@ it('tells which installations are on which key', function () {
         ->assertSuccessful();
 });
 
-it('waits for every installation before it retires the old key', function () {
+it('waits for every installation before it retires the old key', function (): void {
     [$old, $new, $directory] = rotatingPanel();
     $waiting = nodeOnKey($old);
 
@@ -144,7 +144,7 @@ it('waits for every installation before it retires the old key', function () {
         ->and($waiting->refresh()->anchorPanelKeyStatus())->toBe(PanelKeyStatus::PINNED);
 });
 
-it('retires it anyway with --force, and lists who has to enroll again', function () {
+it('retires it anyway with --force, and lists who has to enroll again', function (): void {
     [$old, $new] = rotatingPanel();
     $waiting = nodeOnKey($old);
 
@@ -157,13 +157,13 @@ it('retires it anyway with --force, and lists who has to enroll again', function
         ->and($waiting->refresh()->anchorPanelKeyStatus())->toBe(PanelKeyStatus::RETIRED);
 });
 
-it('has no rotation to retire when none started', function () {
+it('has no rotation to retire when none started', function (): void {
     panelKeys();
 
     $this->artisan('anchor:panel-key retire')->assertFailed();
 });
 
-it('replaces the key only when told nothing is cut off, or with --force', function () {
+it('replaces the key only when told nothing is cut off, or with --force', function (): void {
     $directory = panelKeys(rotationVectors()['keys']['old']['seed_hex']);
     $old = app(PanelIdentity::class)->current();
     $pinned = nodeOnKey($old);
@@ -184,7 +184,7 @@ it('replaces the key only when told nothing is cut off, or with --force', functi
         ->toBe($identity->fingerprint());
 });
 
-it('replaces a key nobody has pinned without asking', function () {
+it('replaces a key nobody has pinned without asking', function (): void {
     panelKeys();
     $old = app(PanelIdentity::class)->fingerprint();
     nodeOnKey(null);
@@ -195,7 +195,7 @@ it('replaces a key nobody has pinned without asking', function () {
     expect(app(PanelIdentity::class)->fingerprint())->not->toBe($old);
 });
 
-it('prints the fingerprint alone for scripts', function () {
+it('prints the fingerprint alone for scripts', function (): void {
     panelKeys();
 
     $this->artisan('anchor:panel-key --fingerprint')

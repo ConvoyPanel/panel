@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use phpseclib3\Crypt\EC;
 
-it('can rename servers', function () {
+it('can rename servers', function (): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -29,7 +29,7 @@ it('can rename servers', function () {
         ->assertJsonPath('data.hostname', 'advinservers.com');
 });
 
-it('can change nameservers', function () {
+it('can change nameservers', function (): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -44,7 +44,7 @@ it('can change nameservers', function () {
     $response->assertOk();
 });
 
-it('names the nameserver that is not an address', function () {
+it('names the nameserver that is not an address', function (): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -54,7 +54,7 @@ it('names the nameserver that is not an address', function () {
         ->assertJsonValidationErrors(['nameservers.1' => "1.1.1 isn't an IP address."]);
 });
 
-it('offers only the groups with an image to install', function () {
+it('offers only the groups with an image to install', function (): void {
     [$user, $_, $server] = createServerModel();
 
     $installable = installableImage();
@@ -69,7 +69,7 @@ it('offers only the groups with an image to install', function () {
     expect($groups)->toBe([$installable->group->uuid]);
 });
 
-it('says so when the image was deleted while the form was open', function () {
+it('says so when the image was deleted while the form was open', function (): void {
     [$user, $_, $server] = createServerModel();
     $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
 
@@ -82,7 +82,7 @@ it('says so when the image was deleted while the form was open', function () {
         ->assertJsonValidationErrors(['image_uuid' => "This image isn't available any more. Choose another."]);
 });
 
-it('can fetch sshkeys', function () {
+it('can fetch sshkeys', function (): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -94,7 +94,7 @@ it('can fetch sshkeys', function () {
     $response->assertOk();
 });
 
-it('can change server passwords', function () {
+it('can change server passwords', function (): void {
     fakeProxmox(['*/agent/*' => Http::response(['data' => null, 'message' => 'VM 104 is not running'], 500)]);
 
     [$user, $_, $server] = createServerModel();
@@ -112,7 +112,7 @@ it('can change server passwords', function () {
     expect(sentCipassword())->toBeTrue();
 });
 
-it('cannot change server passwords without a confirmed identity', function () {
+it('cannot change server passwords without a confirmed identity', function (): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -128,7 +128,7 @@ it('cannot change server passwords without a confirmed identity', function () {
     $response->assertForbidden();
 });
 
-it('does not gate ssh keys behind identity confirmation', function () {
+it('does not gate ssh keys behind identity confirmation', function (): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -144,7 +144,7 @@ it('does not gate ssh keys behind identity confirmation', function () {
     $response->assertOk();
 });
 
-it('accepts ssh keys separated by either kind of line break', function () {
+it('accepts ssh keys separated by either kind of line break', function (): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -158,7 +158,7 @@ it('accepts ssh keys separated by either kind of line break', function () {
     )->assertOk();
 });
 
-it('says which key is wrong, and names a private key', function (string $wrong, string $message) {
+it('says which key is wrong, and names a private key', function (string $wrong, string $message): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -176,7 +176,7 @@ it('says which key is wrong, and names a private key', function (string $wrong, 
     ],
 ]);
 
-it('rejects anything that is not a list of OpenSSH public keys', function (mixed $keys) {
+it('rejects anything that is not a list of OpenSSH public keys', function (mixed $keys): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -194,7 +194,7 @@ it('rejects anything that is not a list of OpenSSH public keys', function (mixed
     'a list' => [['not a string']],
 ]);
 
-it('rejects passwords the guest OS policy would not accept', function () {
+it('rejects passwords the guest OS policy would not accept', function (): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -243,7 +243,7 @@ function sentCipassword(): bool
         && isset($request->data()['cipassword']))->isNotEmpty();
 }
 
-it('sets a Windows password at once through the guest agent', function () {
+it('sets a Windows password at once through the guest agent', function (): void {
     fakeProxmox(['*/agent/set-user-password' => Http::response(['data' => ['result' => []]])]);
     [$user, $server] = windowsServer();
 
@@ -260,7 +260,7 @@ it('sets a Windows password at once through the guest agent', function () {
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/cloudinit') && $request->method() === 'PUT');
 });
 
-it('saves a Windows password for the next boot when the guest agent is not running', function (string $message) {
+it('saves a Windows password for the next boot when the guest agent is not running', function (string $message): void {
     fakeProxmox(['*/agent/set-user-password' => Http::response(['data' => null, 'message' => $message], 500)]);
     [$user, $server] = windowsServer();
 
@@ -276,7 +276,7 @@ it('saves a Windows password for the next boot when the guest agent is not runni
     'agent off in the config' => "No QEMU guest agent configured\n",
 ]);
 
-it('tries a timed-out guest agent once more', function () {
+it('tries a timed-out guest agent once more', function (): void {
     $timeout = ['data' => null, 'message' => "VM 104 qmp command 'guest-set-user-password' failed - got timeout\n"];
     fakeProxmox(['*/agent/set-user-password' => Http::sequence()
         ->push($timeout, 500)
@@ -288,7 +288,7 @@ it('tries a timed-out guest agent once more', function () {
     expect(Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/agent/set-user-password')))->toHaveCount(2);
 });
 
-it('falls back to the next boot when the guest agent times out twice', function () {
+it('falls back to the next boot when the guest agent times out twice', function (): void {
     $timeout = ['data' => null, 'message' => "VM 104 qmp command 'guest-set-user-password' failed - got timeout\n"];
     fakeProxmox(['*/agent/set-user-password' => Http::sequence()
         ->push($timeout, 500)
@@ -302,7 +302,7 @@ it('falls back to the next boot when the guest agent times out twice', function 
         ->and(sentCipassword())->toBeTrue();
 });
 
-it('does not store a password Windows refuses', function () {
+it('does not store a password Windows refuses', function (): void {
     fakeProxmox(['*/agent/set-user-password' => Http::response([
         'data' => null,
         'message' => "Agent error: failed to set password: The password does not meet the password policy requirements.\n",
@@ -316,7 +316,7 @@ it('does not store a password Windows refuses', function () {
     expect(sentCipassword())->toBeFalse();
 });
 
-it('checks a Windows password against Windows rules before setting it', function () {
+it('checks a Windows password against Windows rules before setting it', function (): void {
     fakeProxmox();
     [$user, $server] = windowsServer();
 
@@ -327,7 +327,7 @@ it('checks a Windows password against Windows rules before setting it', function
     Http::assertNothingSent();
 });
 
-it('can fetch available ISOs', function () {
+it('can fetch available ISOs', function (): void {
     fakeProxmox(['*/pending' => Http::response(['data' => []])]);
 
     [$user, $_, $server] = createServerModel();
@@ -341,7 +341,7 @@ it('can fetch available ISOs', function () {
     $response->assertOk();
 });
 
-it('can\'t mount hidden ISOs as non-admin user', function () {
+it('can\'t mount hidden ISOs as non-admin user', function (): void {
     [$user, $_, $server] = createServerModel();
 
     $iso = ISO::factory()->create(['is_admin_only' => true]);
@@ -353,7 +353,7 @@ it('can\'t mount hidden ISOs as non-admin user', function () {
     $response->assertStatus(403);
 });
 
-it('can\'t unmount a hidden ISO as a non-admin user', function () {
+it('can\'t unmount a hidden ISO as a non-admin user', function (): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -365,7 +365,7 @@ it('can\'t unmount a hidden ISO as a non-admin user', function () {
     )->assertStatus(403);
 });
 
-it('returns every device with the boot ordering over them', function () {
+it('returns every device with the boot ordering over them', function (): void {
     // Nested DataCollections inherit the global `data` wrap, which would hand the
     // client {"data": [...]} where it expects a list to iterate over.
     fakeProxmox();
@@ -389,7 +389,7 @@ it('returns every device with the boot ordering over them', function () {
         ->and($response->json('data.boot_order'))->toBeList();
 });
 
-it('reads back every device in a multi-device boot order', function () {
+it('reads back every device in a multi-device boot order', function (): void {
     // PVE separates the devices inside `order=` with `;` and ends the property
     // with `,`. Reading only as far as the first `;` returned a one-device boot
     // order no matter what was saved, so switching a second device on and
@@ -407,7 +407,7 @@ it('reads back every device in a multi-device boot order', function () {
         ->assertJsonPath('data.boot_order', ['ide0', 'sata0']);
 });
 
-it('keeps the boot order when a legacy entry precedes it', function () {
+it('keeps the boot order when a legacy entry precedes it', function (): void {
     fakeProxmox([
         '*/config' => Http::response(serverConfigFixture(['boot' => 'legacy=dc,order=sata0;ide0']), 200),
     ]);
@@ -421,7 +421,7 @@ it('keeps the boot order when a legacy entry precedes it', function () {
         ->assertJsonPath('data.boot_order', ['sata0', 'ide0']);
 });
 
-it('narrows a device down to the fields the client can act on', function () {
+it('narrows a device down to the fields the client can act on', function (): void {
     fakeProxmox();
 
     [$user, $_, $server] = createServerModel();
@@ -443,7 +443,7 @@ it('narrows a device down to the fields the client can act on', function () {
         ->not->toHaveKeys(['wwn', 'serial', 'vendor', 'model']);
 });
 
-it('marks the cloud-init drive rather than calling it a CD-ROM', function () {
+it('marks the cloud-init drive rather than calling it a CD-ROM', function (): void {
     // `ide0: local-lvm:vm-608782004-cloudinit,media=cdrom,size=4M` -- the 4 MiB
     // device that shows up unexplained on nearly every server.
     fakeProxmox();
@@ -460,7 +460,7 @@ it('marks the cloud-init drive rather than calling it a CD-ROM', function () {
         ->assertJsonPath('data.devices.1.media_name', null);
 });
 
-it('marks the cloud-init drive on a directory storage too', function () {
+it('marks the cloud-init drive on a directory storage too', function (): void {
     fakeProxmox(['*/config' => Http::response(serverConfigFixture([
         'ide0' => 'local:102/vm-102-cloudinit.qcow2,media=cdrom,size=4M',
     ]))]);

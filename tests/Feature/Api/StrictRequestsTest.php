@@ -21,13 +21,13 @@ use Tests\Support\OpenApiDocument;
  * What a program sends by mistake is refused, instead of being ignored.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->token = app(CreateApplicationTokenService::class)->handle(null, 'strict')->plainTextToken;
     $this->withToken($this->token);
 });
 
-describe('filters', function () {
-    it('refuses an empty one rather than listing everything', function (string $query, string $field) {
+describe('filters', function (): void {
+    it('refuses an empty one rather than listing everything', function (string $query, string $field): void {
         User::factory()->count(2)->create();
 
         $this->getJson("/api/application/v1/{$query}")
@@ -44,30 +44,30 @@ describe('filters', function () {
         ['users?filter=someone@example.com', 'filter'],
     ]);
 
-    it('refuses an empty one from the panel too', function () {
+    it('refuses an empty one from the panel too', function (): void {
         $this->flushHeaders()->actingAs(admin())
             ->getJson('/api/admin/users?filter[external_id]=')
             ->assertUnprocessable();
     });
 
-    it('takes an empty one that means none', function () {
+    it('takes an empty one that means none', function (): void {
         $this->getJson('/api/application/v1/nodes?filter[relay_id]=')->assertOk();
     });
 
-    it('keeps 0 as a value', function () {
+    it('keeps 0 as a value', function (): void {
         $this->getJson('/api/application/v1/users?filter[external_id]=0')
             ->assertOk()
             ->assertJsonPath('pagination.total', 0);
     });
 
-    it('refuses filters and sorts a list never reads', function () {
+    it('refuses filters and sorts a list never reads', function (): void {
         $this->getJson('/api/application/v1/webhooks?filter[url]=x')->assertUnprocessable();
         $this->getJson('/api/application/v1/server-presets?sort=shoe_size')->assertUnprocessable();
     });
 });
 
-describe('policies', function () {
-    it('takes a node that exists, and refuses any other filter or sort', function (string $list, string $class) {
+describe('policies', function (): void {
+    it('takes a node that exists, and refuses any other filter or sort', function (string $list, string $class): void {
         $node = Node::factory()->create(['tags' => ['fra']]);
         $everywhere = $class::factory()->create(['applies_to_all_nodes' => true]);
         $class::factory()->create(['applies_to_all_nodes' => false, 'node_tags' => ['ams']]);
@@ -95,7 +95,7 @@ describe('policies', function () {
     ]);
 });
 
-it('looks after the endpoints that read no filter at all', function () {
+it('looks after the endpoints that read no filter at all', function (): void {
     [, , $server] = createServerModel();
     $disks = "/servers/{$server->uuid}/disks";
 
@@ -116,7 +116,7 @@ it('looks after the endpoints that read no filter at all', function () {
     expect($unguarded->all())->toBe([]);
 });
 
-it('refuses a list parameter it does not know', function () {
+it('refuses a list parameter it does not know', function (): void {
     $this->getJson('/api/application/v1/users?external_id=whmcs-1&perpage=5')
         ->assertUnprocessable()
         ->assertJsonPath('code', 'unknown_parameter')
@@ -128,11 +128,11 @@ it('refuses a list parameter it does not know', function () {
         ->assertOk();
 });
 
-it('refuses a page that is not a number', function (string $query, string $field) {
+it('refuses a page that is not a number', function (string $query, string $field): void {
     $this->getJson("/api/application/v1/users?{$query}")->assertUnprocessable()->assertJsonValidationErrors($field);
 })->with([['per_page=abc', 'per_page'], ['page=next', 'page'], ['page[]=1', 'page']]);
 
-it('refuses fields the endpoint does not take', function () {
+it('refuses fields the endpoint does not take', function (): void {
     $body = ['name' => 'Ada', 'email' => 'ada@example.com', 'externalId' => 'whmcs-1', 'password' => 'correct horse battery staple'];
 
     $this->postJson('/api/application/v1/users', $body)
@@ -147,7 +147,7 @@ it('refuses fields the endpoint does not take', function () {
         ->assertCreated();
 });
 
-it('tells an unknown field from one a rule covers', function (array $input, array $rules, array $unknown) {
+it('tells an unknown field from one a rule covers', function (array $input, array $rules, array $unknown): void {
     expect(app(UnknownFields::class)->in($input, $rules))->toBe($unknown);
 })->with([
     'nested' => [['limits' => ['cpu' => 1, 'ram' => 2]], ['limits' => 'array', 'limits.cpu' => 'integer'], ['limits.ram']],
@@ -158,8 +158,8 @@ it('tells an unknown field from one a rule covers', function (array $input, arra
     'an empty object' => [['settings' => []], ['settings.cpu' => 'integer'], []],
 ]);
 
-describe('a write that takes no fields', function () {
-    it('refuses the ones it gets', function (array $body, string $query) {
+describe('a write that takes no fields', function (): void {
+    it('refuses the ones it gets', function (array $body, string $query): void {
         $user = User::factory()->create(['suspended_at' => now()]);
 
         $this->postJson("/api/application/v1/users/{$user->id}/unsuspend{$query}", $body)
@@ -173,13 +173,13 @@ describe('a write that takes no fields', function () {
         'in the query' => [[], '?reason=paid'],
     ]);
 
-    it('works without them', function () {
+    it('works without them', function (): void {
         $user = User::factory()->create(['suspended_at' => now()]);
 
         $this->postJson("/api/application/v1/users/{$user->id}/unsuspend")->assertOk();
     });
 
-    it('takes them from the panel, whose pages are changed together with it', function () {
+    it('takes them from the panel, whose pages are changed together with it', function (): void {
         $user = User::factory()->create(['suspended_at' => now()]);
 
         $this->flushHeaders()->actingAs(admin())
@@ -188,8 +188,8 @@ describe('a write that takes no fields', function () {
     });
 });
 
-describe('a body it cannot read', function () {
-    it('says so', function (string $type, string $body, int $status, string $code) {
+describe('a body it cannot read', function (): void {
+    it('says so', function (string $type, string $body, int $status, string $code): void {
         $this->call('POST', '/api/application/v1/users', server: [
             'CONTENT_TYPE' => $type, 'HTTP_AUTHORIZATION' => "Bearer {$this->token}",
         ], content: $body)->assertStatus($status)->assertJsonPath('code', $code);
@@ -201,7 +201,7 @@ describe('a body it cannot read', function () {
         'bytes' => ['application/octet-stream', '{"name": "Ada"}', 415, 'unsupported_media_type'],
     ]);
 
-    it('says so for a form of either API', function (string $type) {
+    it('says so for a form of either API', function (string $type): void {
         [$owner, , $server] = createServerModel();
         $headers = ['CONTENT_TYPE' => $type, 'HTTP_ACCEPT' => 'application/json'];
 
@@ -215,7 +215,7 @@ describe('a body it cannot read', function () {
         expect($server->fresh()->name)->toBe($server->name);
     })->with(['application/x-www-form-urlencoded', 'multipart/form-data; boundary=x']);
 
-    it('leaves uploads their own types', function (string $path, string $type) {
+    it('leaves uploads their own types', function (string $path, string $type): void {
         $refusal = fn () => (new RefuseMalformedInput)->handle(
             Request::create("/{$path}", 'PUT', server: ['CONTENT_TYPE' => $type], content: 'bytes'),
             fn () => new Response('read'),
@@ -228,20 +228,20 @@ describe('a body it cannot read', function () {
         ['api/client/v1/account/avatar', 'multipart/form-data; boundary=x'],
     ]);
 
-    it('takes an empty one', function () {
+    it('takes an empty one', function (): void {
         $this->call('GET', '/api/application/v1/users', server: [
             'CONTENT_TYPE' => 'application/json', 'HTTP_AUTHORIZATION' => "Bearer {$this->token}",
         ])->assertOk();
     });
 
-    it('refuses a NUL character', function () {
+    it('refuses a NUL character', function (): void {
         $this->postJson('/api/application/v1/users', ['name' => "Ada\0Lovelace", 'email' => 'ada@example.com'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('name');
     });
 });
 
-it('changes a user by the fields that change', function (string $method) {
+it('changes a user by the fields that change', function (string $method): void {
     $user = User::factory()->create(['name' => 'Ada', 'email' => 'ada@example.com', 'external_id' => 'whmcs-1']);
 
     $this->json($method, "/api/application/v1/users/{$user->id}", ['external_id' => 'whmcs-2'])
@@ -255,7 +255,7 @@ it('changes a user by the fields that change', function (string $method) {
     expect($user->fresh())->name->toBe('Ada')->email->toBe('ada@example.com');
 })->with(['PUT', 'PATCH']);
 
-it('deletes a server from Convoy alone when asked in the address or the body, and refuses what it can\'t read', function () {
+it('deletes a server from Convoy alone when asked in the address or the body, and refuses what it can\'t read', function (): void {
     Http::fake();
     [, $node, $first] = createServerModel();
     $second = Server::factory()->for($node)->create(['user_id' => $first->user_id, 'storage_id' => $first->storage_id]);
@@ -274,7 +274,7 @@ it('deletes a server from Convoy alone when asked in the address or the body, an
     Http::assertNothingSent();
 });
 
-it('describes what a delete takes', function (string $operation, string $flag) {
+it('describes what a delete takes', function (string $operation, string $flag): void {
     expect(collect(OpenApiDocument::for()->operations()[$operation]['parameters'])->firstWhere('name', $flag))
         ->toMatchArray(['in' => 'query', 'schema' => ['type' => 'boolean']])
         ->description->not->toBeEmpty();

@@ -6,11 +6,11 @@ use App\Models\User;
 use App\Settings\AccountSettings;
 use App\Settings\AuditSettings;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::factory()->create(['is_root_admin' => true]);
 });
 
-it('starts permissive on every switch', function () {
+it('starts permissive on every switch', function (): void {
     // The self-service screen shipped before this policy did, so an install that
     // upgrades into it must find nothing taken away.
     $this->actingAs($this->user)
@@ -25,7 +25,7 @@ it('starts permissive on every switch', function () {
         ->assertJsonPath('data.send_server_ready_email', true);
 });
 
-it('stores the policy it was given', function () {
+it('stores the policy it was given', function (): void {
     $this->actingAs($this->user)
         ->putJson('/api/admin/settings/account', [
             'allow_name_change' => false,
@@ -56,7 +56,7 @@ it('stores the policy it was given', function () {
         ->and(app(AuditSettings::class)->refresh()->reveal_staff_identity)->toBeTrue();
 });
 
-it('records what the policy was changed to', function () {
+it('records what the policy was changed to', function (): void {
     $this->actingAs($this->user)->putJson('/api/admin/settings/account', [
         'allow_name_change' => false,
         'allow_email_change' => true,
@@ -75,7 +75,7 @@ it('records what the policy was changed to', function () {
         ->and($entry->subject_id)->toBeNull();
 });
 
-it('refuses a partial policy', function () {
+it('refuses a partial policy', function (): void {
     // One form over the whole policy: a body missing a switch is a broken
     // caller, not a request to leave that one alone.
     $this->actingAs($this->user)
@@ -91,7 +91,7 @@ it('refuses a partial policy', function () {
         ]);
 });
 
-it('is closed to a non-admin', function () {
+it('is closed to a non-admin', function (): void {
     $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson('/api/admin/settings/account')
         ->assertForbidden();

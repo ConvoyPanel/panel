@@ -32,12 +32,12 @@ function fakeISOContent(array $volids, ?callable $onDownload = null, int $size =
     ]);
 }
 
-it('fetches an ISO the node has never seen', function () {
+it('fetches an ISO the node has never seen', function (): void {
     [, $node] = createServerModel();
     isoStorageOn($node);
 
     $sent = null;
-    fakeISOContent([], function ($request) use (&$sent) {
+    fakeISOContent([], function ($request) use (&$sent): void {
         $sent = $request->data();
     });
 
@@ -55,7 +55,7 @@ it('fetches an ISO the node has never seen', function () {
         ->and($sent['checksum-algorithm'])->toBe('sha256');
 });
 
-it('gives the node what the link ends at', function () {
+it('gives the node what the link ends at', function (): void {
     [, $node] = createServerModel();
     isoStorageOn($node);
     fakeRedirects(['https://example.invalid/latest' => 'https://cdn.example.invalid/debian-13.iso?signature=abc']);
@@ -66,7 +66,7 @@ it('gives the node what the link ends at', function () {
     Http::assertSent(fn ($request) => ($request->data()['url'] ?? null) === 'https://cdn.example.invalid/debian-13.iso?signature=abc');
 });
 
-it('does nothing when the node already has the file', function () {
+it('does nothing when the node already has the file', function (): void {
     [, $node] = createServerModel();
     $storage = isoStorageOn($node);
 
@@ -79,7 +79,7 @@ it('does nothing when the node already has the file', function () {
         ->and($service->ensureResident($node, $iso))->toBeNull();
 });
 
-it('leaves a file alone that may be somebody else\'s ISO', function () {
+it('leaves a file alone that may be somebody else\'s ISO', function (): void {
     [, $node] = createServerModel();
     isoStorageOn($node);
     fakeISOContent(['local:iso/debian-12.iso'], size: 60 * 1048576);
@@ -90,7 +90,7 @@ it('leaves a file alone that may be somebody else\'s ISO', function () {
     ))->toBeNull();
 });
 
-it('replaces a copy that is too small to be the ISO', function (int $size) {
+it('replaces a copy that is too small to be the ISO', function (int $size): void {
     // What a link that has expired leaves on a node: the page that says so, under the ISO's name.
     [, $node] = createServerModel();
     isoStorageOn($node);
@@ -110,14 +110,14 @@ it('replaces a copy that is too small to be the ISO', function (int $size) {
     ]);
 })->with(['a web page' => 2048, 'a long one' => 300 * 1024]);
 
-it('sends no checksum when the library has no hash', function () {
+it('sends no checksum when the library has no hash', function (): void {
     // A hash is optional -- an operator may only have a link -- and sending an
     // empty one would make Proxmox reject a download that would have worked.
     [, $node] = createServerModel();
     isoStorageOn($node);
 
     $sent = null;
-    fakeISOContent([], function ($request) use (&$sent) {
+    fakeISOContent([], function ($request) use (&$sent): void {
         $sent = $request->data();
     });
 
@@ -129,7 +129,7 @@ it('sends no checksum when the library has no hash', function () {
     expect($sent)->not->toHaveKey('checksum');
 });
 
-it('names the volume a mount will point at', function () {
+it('names the volume a mount will point at', function (): void {
     [, $node] = createServerModel();
     $storage = isoStorageOn($node);
 
@@ -139,7 +139,7 @@ it('names the volume a mount will point at', function () {
         ->toBe("{$storage->name}:iso/debian-12.iso");
 });
 
-it('refuses when the node has nowhere to put an ISO', function () {
+it('refuses when the node has nowhere to put an ISO', function (): void {
     [, $node] = createServerModel();
     Storage::query()->update(['pve_content' => 'images']);
 

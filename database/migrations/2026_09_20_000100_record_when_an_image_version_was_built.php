@@ -29,7 +29,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('image_versions', function (Blueprint $table) {
+        Schema::table('image_versions', function (Blueprint $table): void {
             $table->timestamp('built_at')->nullable()->after('source');
         });
 
@@ -62,7 +62,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('image_versions', function (Blueprint $table) {
+        Schema::table('image_versions', function (Blueprint $table): void {
             $table->dropColumn('built_at');
         });
 

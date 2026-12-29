@@ -29,7 +29,7 @@ function addressOf(Route $route): string
     }, $route->uri()), '/');
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     $file = storage_path('framework/testing/routes-'.Str::random(12).'.php');
     $_SERVER['APP_ROUTES_CACHE'] = $_ENV['APP_ROUTES_CACHE'] = $file;
 
@@ -43,7 +43,7 @@ beforeEach(function () {
     }
 });
 
-it('answers every address with its own route', function () {
+it('answers every address with its own route', function (): void {
     $routes = app('router')->getRoutes();
 
     $shadowed = collect($routes->getRoutes())
@@ -57,7 +57,7 @@ it('answers every address with its own route', function () {
         ->and($shadowed->all())->toBe([]);
 });
 
-it('gives a node the uploaded file behind a signed link', function () {
+it('gives a node the uploaded file behind a signed link', function (): void {
     $path = 'cached-routes-'.Str::random(12).'.iso';
     Storage::disk('artifacts')->put($path, 'an ISO');
 
@@ -71,6 +71,6 @@ it('gives a node the uploaded file behind a signed link', function () {
     }
 });
 
-it('refuses a link to an uploaded file without a signature', function () {
+it('refuses a link to an uploaded file without a signature', function (): void {
     $this->get('/storage/some.iso')->assertForbidden();
 });

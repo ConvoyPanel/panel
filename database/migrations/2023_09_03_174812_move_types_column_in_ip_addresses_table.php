@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('ip_addresses', function (Blueprint $table) {
+        Schema::table('ip_addresses', function (Blueprint $table): void {
             // Modify the 'type' column to be after 'server_id' with all necessary attributes
             $table->string('type', 255)->after('server_id')->change();
         });
@@ -22,7 +22,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('ip_addresses', function (Blueprint $table) {
+        Schema::table('ip_addresses', function (Blueprint $table): void {
             // Move the 'type' column to be after 'mac_address' with all necessary attributes
             $table->string('type', 255)->after('mac_address')->change();
         });

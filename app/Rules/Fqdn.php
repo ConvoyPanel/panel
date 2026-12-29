@@ -77,7 +77,7 @@ class Fqdn implements DataAwareRule, ValidationRule
      */
     public static function make(?string $schemeField = null): self
     {
-        return tap(new self, function ($fqdn) use ($schemeField) {
+        return tap(new self, function ($fqdn) use ($schemeField): void {
             $fqdn->schemeField = $schemeField;
         });
     }

@@ -12,7 +12,7 @@ use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
 use Symfony\Component\Finder\Finder;
 
-it('has every message in lang/en.json', function () {
+it('has every message in lang/en.json', function (): void {
     $committed = file_get_contents(lang_path('en.json'));
 
     try {
@@ -29,7 +29,7 @@ it('has every message in lang/en.json', function () {
  * Finds English handed straight to something that shows it: an HTTP exception, a validation
  * failure or a policy's refusal. What the person reads from there never went through `__()`.
  */
-it('translates every message a response shows', function () {
+it('translates every message a response shows', function (): void {
     // Read by Anchor, by the provisioner scripts, or matched on their English.
     $english = '~^(Console|Http/Controllers/(Anchor|Provisioning)|Http/Middleware/AnchorAuthenticate|Services/Anchor/Anchor(SelfRegistration|Identity|Enrollment)|Exceptions/(Proxmox/AgentUnavailable|Http/Api|Service/(Api|Image/ImageDownloadFailed|Server/GuestCreationFailed)|Model))~';
     $parser = (new ParserFactory)->createForHostVersion();
@@ -85,7 +85,7 @@ it('translates every message a response shows', function () {
     expect($missed)->toBe([]);
 });
 
-it('answers in the language of the person asking, and tokens in English', function () {
+it('answers in the language of the person asking, and tokens in English', function (): void {
     config(['app.debug' => true]);
     app()->forgetInstance('translator');
     Route::middleware('web')->get('/api/__message', fn () => __('The storage ":storage" does not have enough disk space available.', ['storage' => 'local']));
@@ -99,7 +99,7 @@ it('answers in the language of the person asking, and tokens in English', functi
         ->assertContent('Ţĥē śţōŕàĝē "local" ďōēś ńōţ ĥàvē ēńōũĝĥ ďĩśk śpàćē àvàĩĺàbĺē.');
 });
 
-it('accents every kind of message in the pseudo-locale and keeps its placeholders', function () {
+it('accents every kind of message in the pseudo-locale and keeps its placeholders', function (): void {
     $base = app('translator');
     $translator = new PseudoTranslator($base->getLoader(), 'en_XA');
     $translator->setFallback('en');
@@ -112,7 +112,7 @@ it('accents every kind of message in the pseudo-locale and keeps its placeholder
         ->and($translator->get('validation.custom.email.required'))->toBe('validation.custom.email.required');
 });
 
-it('writes an email in the recipient’s language', function () {
+it('writes an email in the recipient’s language', function (): void {
     config(['app.debug' => true]);
     app()->forgetInstance('translator');
     $user = User::factory()->create(['name' => 'Ada', 'locale' => Locales::PSEUDO]);

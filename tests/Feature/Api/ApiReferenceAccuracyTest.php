@@ -44,7 +44,7 @@ function expectDocumented(string $api, string $prefix, array $requests): void
     expect($problems)->toBe([]);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->token = app(CreateApplicationTokenService::class)->handle(null, 'reference');
 
@@ -57,7 +57,7 @@ beforeEach(function () {
     $this->backup = Backup::factory()->for($this->server)->create();
 });
 
-it('describes what the application API answers', function () {
+it('describes what the application API answers', function (): void {
     // The node is offline; its storages are listed without their live figures.
     Http::fake(fn () => throw new ConnectionException('node down'));
     $image = installableImage();
@@ -162,7 +162,7 @@ it('describes what the application API answers', function () {
     ]);
 });
 
-it('describes what the client API answers', function () {
+it('describes what the client API answers', function (): void {
     BackupSchedule::factory()->for($this->server)->create();
     $server = "/servers/{$this->server->uuid}";
 
@@ -183,7 +183,7 @@ it('describes what the client API answers', function () {
     ]);
 });
 
-it('describes what is read from the node', function (string $api, string $prefix) {
+it('describes what is read from the node', function (string $api, string $prefix): void {
     fakeProxmox([
         '*/config' => Http::response(serverConfigFixture(['vmid' => $this->server->vmid])),
         '*/status/current' => Http::response(['data' => serverStateFixture()]),
@@ -215,7 +215,7 @@ it('describes what is read from the node', function (string $api, string $prefix
     'client' => ['client', '/api/client/v1'],
 ]);
 
-it('describes a field with keys of its own as an object', function () {
+it('describes a field with keys of its own as an object', function (): void {
     $schemas = OpenApiDocument::for()->spec['components']['schemas'];
 
     expect([
@@ -228,7 +228,7 @@ it('describes a field with keys of its own as an object', function () {
         ->additionalProperties->toBe(['type' => 'string']));
 });
 
-it('answers what the reference says when something is created', function () {
+it('answers what the reference says when something is created', function (): void {
     $document = OpenApiDocument::for();
     $this->withToken($this->token->plainTextToken);
 
@@ -256,7 +256,7 @@ it('answers what the reference says when something is created', function () {
  * from the reference. Ask each list for a sort and a filter it doesn't have: the error names the
  * ones it does.
  */
-it('names every filter and sort a list takes', function (string $api, string $prefix) {
+it('names every filter and sort a list takes', function (string $api, string $prefix): void {
     $webhook = Webhook::create(['url' => 'https://a.test', 'events' => ['*'], 'secret' => Webhook::generateSecret()]);
     $group = installableImage()->group;
     $token = $api === 'default' ? $this->token : app(CreateAccountTokenService::class)->handle($this->owner, 'mine');
@@ -305,7 +305,7 @@ it('names every filter and sort a list takes', function (string $api, string $pr
     'client' => ['client', '/api/client/v1'],
 ]);
 
-it('refuses a filter, sort or include a list does not have, on every list', function (string $api, string $prefix) {
+it('refuses a filter, sort or include a list does not have, on every list', function (string $api, string $prefix): void {
     config(['convoy.api.rate_limit' => 0]);
     Http::fake([
         '*/config*' => Http::response(serverConfigFixture()),
@@ -361,7 +361,7 @@ it('refuses a filter, sort or include a list does not have, on every list', func
     'client' => ['client', '/api/client/v1'],
 ]);
 
-it('names every endpoint, and describes none with a note about the code', function (string $api) {
+it('names every endpoint, and describes none with a note about the code', function (string $api): void {
     $document = OpenApiDocument::for($api);
 
     expect(collect($document->operations())->filter(fn (array $operation) => blank($operation['summary'] ?? null))->keys()->all())->toBe([]);
@@ -372,7 +372,7 @@ it('names every endpoint, and describes none with a note about the code', functi
 
     $internal = [];
     $spec = $document->spec;
-    array_walk_recursive($spec, function (mixed $value, string|int $key) use (&$internal) {
+    array_walk_recursive($spec, function (mixed $value, string|int $key) use (&$internal): void {
         if ($key === 'description' && preg_match('/\{@|::|->|\(\)|\bUI\b|[a-z](?:Controller|Service|Request)\b/', (string) $value)) {
             $internal[] = $value;
         }
@@ -381,7 +381,7 @@ it('names every endpoint, and describes none with a note about the code', functi
     expect($internal)->toBe([]);
 })->with(['default', 'client']);
 
-it('takes a field under the name it answers with', function (string $api) {
+it('takes a field under the name it answers with', function (string $api): void {
     $document = OpenApiDocument::for($api);
     $names = function (array $schema, array $seen = []) use (&$names, $document): array {
         $ref = $schema['$ref'] ?? null;
@@ -418,12 +418,12 @@ it('takes a field under the name it answers with', function (string $api) {
     expect($sent)->not->toBeEmpty()->and(array_values($renamed))->toBe([]);
 })->with(['default', 'client']);
 
-it('has no text for an endpoint or a field that is gone', function () {
+it('has no text for an endpoint or a field that is gone', function (): void {
     $documents = [OpenApiDocument::for(), OpenApiDocument::for('client')];
     $endpoints = array_merge(...array_map(fn (OpenApiDocument $document) => array_keys($document->operations()), $documents));
     $fields = [];
 
-    $walk = function (array $schema, string $at) use (&$walk, &$fields) {
+    $walk = function (array $schema, string $at) use (&$walk, &$fields): void {
         $fields[] = $at;
         isset($schema['items']) && $walk($schema['items'], $at);
 

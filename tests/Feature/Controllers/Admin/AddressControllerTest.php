@@ -10,7 +10,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 
-it('records only the fields an address update changed', function () {
+it('records only the fields an address update changed', function (): void {
     $group = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->for($group)->create([
         'base_ip' => '192.0.2.0',

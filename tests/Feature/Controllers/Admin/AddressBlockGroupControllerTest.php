@@ -11,7 +11,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\User;
 
-it('can filter address block groups by node', function () {
+it('can filter address block groups by node', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $node = Node::factory()->create();
     $otherNode = Node::factory()->create();
@@ -50,7 +50,7 @@ it('can filter address block groups by node', function () {
         ->assertJsonMissing(['id' => $unattachedGroup->id]);
 });
 
-it('records only the fields a pool update changed', function () {
+it('records only the fields a pool update changed', function (): void {
     $group = AddressBlockGroup::factory()->create(['name' => 'Before', 'description' => null]);
 
     $this->travel(5)->seconds();
@@ -64,7 +64,7 @@ it('records only the fields a pool update changed', function () {
         ->toBe(['name']);
 });
 
-it('detaches a pool from one bridge and leaves the node\'s other bridges on it', function () {
+it('detaches a pool from one bridge and leaves the node\'s other bridges on it', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $node = Node::factory()->create();
     $pool = AddressBlockGroup::factory()->create();
@@ -95,7 +95,7 @@ it('detaches a pool from one bridge and leaves the node\'s other bridges on it',
     expect($pool->networkInterfaces()->pluck('network_interfaces.id')->all())->toBe([$elsewhere->id]);
 });
 
-it('sets the nameservers a pool\'s servers get', function () {
+it('sets the nameservers a pool\'s servers get', function (): void {
     $group = AddressBlockGroup::factory()->create();
 
     $this->actingAs(admin())->putJson("/api/admin/address-block-groups/{$group->id}", [
@@ -109,7 +109,7 @@ it('sets the nameservers a pool\'s servers get', function () {
     ])->assertJsonValidationErrorFor('nameservers');
 });
 
-it('lists the networks of a pool, and finds it by one or by an address in it', function (string $search, bool $found) {
+it('lists the networks of a pool, and finds it by one or by an address in it', function (string $search, bool $found): void {
     $pool = AddressBlockGroup::factory()->create(['name' => 'public', 'description' => null]);
     foreach (['2001:db8::' => 64, '203.0.113.0' => 24] as $base => $prefix) {
         AddressBlock::factory()->for($pool)->create([
@@ -133,8 +133,8 @@ it('lists the networks of a pool, and finds it by one or by an address in it', f
     ['203.0.113.*', false],
 ]);
 
-describe('a new pool in one request', function () {
-    beforeEach(function () {
+describe('a new pool in one request', function (): void {
+    beforeEach(function (): void {
         $this->actingAs(User::factory()->create(['is_root_admin' => true]));
         $this->bridge = NetworkInterface::create([
             'node_id' => Node::factory()->create()->id,
@@ -144,7 +144,7 @@ describe('a new pool in one request', function () {
         $this->pool = fn (array $fields) => $this->postJson('/api/admin/address-block-groups', ['name' => 'Public', ...$fields]);
     });
 
-    it('comes with its addresses and the bridge that uses them', function () {
+    it('comes with its addresses and the bridge that uses them', function (): void {
         $id = ($this->pool)([
             // Not the network's first address: it is normalized.
             'cidr' => '203.0.113.7/24',
@@ -170,7 +170,7 @@ describe('a new pool in one request', function () {
         }
     });
 
-    it('takes an IPv6 network and hands out what it is told to', function (array $fields, int $prefix) {
+    it('takes an IPv6 network and hands out what it is told to', function (array $fields, int $prefix): void {
         ($this->pool)(['cidr' => '2001:db8::/48', ...$fields])->assertCreated();
 
         expect(AddressBlock::query()->sole()->prefix_length_to)->toBe($prefix);
@@ -179,7 +179,7 @@ describe('a new pool in one request', function () {
         'a /64' => [['prefix_length_to' => 64, 'gateway' => '2001:db8::1'], 64],
     ]);
 
-    it('can still be only a name', function () {
+    it('can still be only a name', function (): void {
         ($this->pool)([])->assertCreated()->assertJsonPath('data.address_blocks_count', 0);
 
         // As the form sends it when nothing else was entered.
@@ -187,7 +187,7 @@ describe('a new pool in one request', function () {
         expect(AddressBlock::query()->count())->toBe(0);
     });
 
-    it('refuses what a block or an attachment can\'t be, and creates nothing', function (array $fields, string $field) {
+    it('refuses what a block or an attachment can\'t be, and creates nothing', function (array $fields, string $field): void {
         ($this->pool)($fields)->assertStatus(422)->assertJsonValidationErrors($field);
 
         expect(AddressBlockGroup::query()->count())->toBe(0);
@@ -203,7 +203,7 @@ describe('a new pool in one request', function () {
         'a bridge that is gone' => [['cidr' => '203.0.113.0/24', 'network_interface_id' => 999_999], 'network_interface_id'],
     ]);
 
-    it('refuses addresses another pool on the node has', function () {
+    it('refuses addresses another pool on the node has', function (): void {
         ($this->pool)(['cidr' => '203.0.113.0/24', 'network_interface_id' => $this->bridge->id])->assertCreated();
 
         ($this->pool)(['cidr' => '203.0.113.128/25', 'network_interface_id' => $this->bridge->id])
@@ -216,7 +216,7 @@ describe('a new pool in one request', function () {
         ($this->pool)(['cidr' => '10.0.0.0/24', 'network_interface_id' => $this->bridge->id, 'vlan_tag' => 10])->assertStatus(422);
     });
 
-    it('refuses a VLAN on a bridge without them, and a NAT network', function () {
+    it('refuses a VLAN on a bridge without them, and a NAT network', function (): void {
         $this->bridge->update(['is_vlan_aware' => false]);
         ($this->pool)(['network_interface_id' => $this->bridge->id, 'vlan_tag' => 10])->assertStatus(422)->assertJsonValidationErrors('vlan_tag');
 
@@ -225,7 +225,7 @@ describe('a new pool in one request', function () {
     });
 });
 
-it('gives a role that may not see servers only the names of those a pool can serve', function () {
+it('gives a role that may not see servers only the names of those a pool can serve', function (): void {
     $owner = User::factory()->create(['email' => 'customer@example.com']);
     $node = Node::factory()->create();
     $pool = AddressBlockGroup::factory()->create();

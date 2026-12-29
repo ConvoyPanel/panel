@@ -82,7 +82,7 @@ function capturedCreatePayload(callable $build): array
     return $captured;
 }
 
-it('assembles the guest from the stored profile instead of cloning', function () {
+it('assembles the guest from the stored profile instead of cloning', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion();
 
@@ -99,7 +99,7 @@ it('assembles the guest from the stored profile instead of cloning', function ()
         ->and($payload['bios'])->toBe('seabios');
 });
 
-it('imports the system disk at the source size and lets the resize grow it', function () {
+it('imports the system disk at the source size and lets the resize grow it', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion();
 
@@ -113,7 +113,7 @@ it('imports the system disk at the source size and lets the resize grow it', fun
         ->and($payload['boot'])->toBe('order=scsi0');
 });
 
-it('ships the varstore verbatim for an OVMF image', function () {
+it('ships the varstore verbatim for an OVMF image', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion(ostype: 'win11', withVarstore: true);
 
@@ -130,7 +130,7 @@ it('ships the varstore verbatim for an OVMF image', function () {
         ->and($payload['bios'])->toBe('ovmf');
 });
 
-it('omits the varstore entirely when the image has none', function () {
+it('omits the varstore entirely when the image has none', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion();
 
@@ -141,7 +141,7 @@ it('omits the varstore entirely when the image has none', function () {
     expect($payload)->not->toHaveKey('efidisk0');
 });
 
-it('gives the guest a cloud-init drive on the slot the profile names', function () {
+it('gives the guest a cloud-init drive on the slot the profile names', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion(['cloudinit_slot' => 'ide2']);
 
@@ -156,7 +156,7 @@ it('gives the guest a cloud-init drive on the slot the profile names', function 
         ->and($payload)->not->toHaveKey('boot_disk_slot');
 });
 
-it('lets a definition override a default it disagrees with', function () {
+it('lets a definition override a default it disagrees with', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion(['scsihw' => 'virtio-scsi-pci', 'boot_disk_slot' => 'virtio0']);
 
@@ -169,7 +169,7 @@ it('lets a definition override a default it disagrees with', function () {
         ->and($payload['boot'])->toBe('order=virtio0');
 });
 
-it('refuses to build a version with no system disk', function () {
+it('refuses to build a version with no system disk', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion();
 
@@ -179,7 +179,7 @@ it('refuses to build a version with no system disk', function () {
         ->toThrow(RefusedException::class);
 });
 
-it('passes on the settings the image itself was built with', function () {
+it('passes on the settings the image itself was built with', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion(
         ostype: 'win11',
@@ -217,7 +217,7 @@ it('passes on the settings the image itself was built with', function () {
  * requires a TPM to boot, and a guest that silently has none fails at first
  * power-on, long after the import that caused it.
  */
-it('allocates a fresh tpmstate volume when the profile asks for a TPM', function () {
+it('allocates a fresh tpmstate volume when the profile asks for a TPM', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion(['tpm' => 'v2.0'], ostype: 'win11');
 
@@ -232,7 +232,7 @@ it('allocates a fresh tpmstate volume when the profile asks for a TPM', function
         ->and($payload)->not->toHaveKey('tpm');
 });
 
-it('gives a guest no tpmstate when the profile does not ask for one', function () {
+it('gives a guest no tpmstate when the profile does not ask for one', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion();
 
@@ -249,7 +249,7 @@ it('gives a guest no tpmstate when the profile does not ask for one', function (
  * call gives it, and the configure step's network sync has no NIC to correct.
  * Without these the guest is built, boots, and has no network.
  */
-it('creates the guest with a NIC on the server\'s bridge', function () {
+it('creates the guest with a NIC on the server\'s bridge', function (): void {
     [, $node, $server] = createServerModel();
     $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr1']);
     $server->update(['network_interface_id' => $interface->id]);
@@ -261,7 +261,7 @@ it('creates the guest with a NIC on the server\'s bridge', function () {
     expect($payload['net0'])->toBe('virtio,bridge=vmbr1,firewall=1');
 });
 
-it('tags the NIC the way the network sync would on a VLAN-aware bridge', function () {
+it('tags the NIC the way the network sync would on a VLAN-aware bridge', function (): void {
     [, $node, $server] = createServerModel();
     $interface = NetworkInterface::create([
         'node_id' => $node->id,
@@ -278,7 +278,7 @@ it('tags the NIC the way the network sync would on a VLAN-aware bridge', functio
     expect($payload['net0'])->toBe('virtio,bridge=vmbr1,tag=123,firewall=1');
 });
 
-it('puts the NIC on the bridge of the address\'s pool, with its MAC', function () {
+it('puts the NIC on the bridge of the address\'s pool, with its MAC', function (): void {
     [, $node, $server] = createServerModel();
     $interface = NetworkInterface::create(['node_id' => $node->id, 'name' => 'vmbr0']);
     $group = AddressBlockGroup::factory()->create();
@@ -296,7 +296,7 @@ it('puts the NIC on the bridge of the address\'s pool, with its MAC', function (
     expect($payload['net0'])->toBe('virtio=BC:24:11:87:BF:59,bridge=vmbr0,firewall=1');
 });
 
-it('records the slot the system disk is imported into on the primary disk', function () {
+it('records the slot the system disk is imported into on the primary disk', function (): void {
     [, , $server] = createServerModel();
     $server->disks()->create(['storage_id' => $server->storage_id, 'size' => $server->disk, 'is_primary' => true, 'disk_index' => 0]);
     $version = makeImageVersion(hardware: ['boot_disk_slot' => 'virtio0']);
@@ -309,7 +309,7 @@ it('records the slot the system disk is imported into on the primary disk', func
         ->and($server->disks()->where('is_primary', true)->value('interface'))->toBe('virtio0');
 });
 
-it('creates no NIC when the server has no bridge to attach one to', function () {
+it('creates no NIC when the server has no bridge to attach one to', function (): void {
     [, , $server] = createServerModel();
     $version = makeImageVersion();
 
@@ -323,7 +323,7 @@ it('creates no NIC when the server has no bridge to attach one to', function () 
  * Without `purge` a destroyed guest's VMID stays in the backup jobs, replication jobs and HA
  * resources that named it, and the next guest given that VMID inherits them.
  */
-it('purges a deleted guest\'s VMID from Proxmox\'s jobs, through the query string', function () {
+it('purges a deleted guest\'s VMID from Proxmox\'s jobs, through the query string', function (): void {
     [, , $server] = createServerModel();
     Http::fake(['*/config' => Http::response(serverConfigFixture()), '*' => Http::response(['data' => 'UPID:destroy'], 200)]);
 

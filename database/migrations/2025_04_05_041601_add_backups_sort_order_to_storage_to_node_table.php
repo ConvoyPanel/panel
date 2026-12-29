@@ -9,12 +9,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('storage_to_node', function (Blueprint $table) {
+        Schema::table('storage_to_node', function (Blueprint $table): void {
             $table->integer('backup_order')->nullable()->after('node_id');
         });
 
         // automatically add the backup_order column to existing records that can store backups. make sure to scope by node
-        DB::transaction(function () {
+        DB::transaction(function (): void {
             // Get all nodes to scope by node
             $nodes = DB::table('nodes')->get(['id']);
 
@@ -44,7 +44,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('storage_to_node', function (Blueprint $table) {
+        Schema::table('storage_to_node', function (Blueprint $table): void {
             $table->dropColumn('backup_order');
         });
     }

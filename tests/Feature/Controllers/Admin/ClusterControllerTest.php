@@ -7,7 +7,7 @@ use App\Models\Cluster;
 use App\Models\Node;
 use App\Models\User;
 
-it('confirms a cluster by adopting the members it reports', function () {
+it('confirms a cluster by adopting the members it reports', function (): void {
     $cluster = Cluster::factory()->create([
         'member_names' => ['b'],
         'flagged_at' => now(),
@@ -29,7 +29,7 @@ it('confirms a cluster by adopting the members it reports', function () {
     expect(AuditLog::query()->where('event', AuditEvent::ADMIN_CLUSTER_UNFLAGGED)->exists())->toBeTrue();
 });
 
-it('refuses a non-admin', function () {
+it('refuses a non-admin', function (): void {
     $cluster = Cluster::factory()->create(['flagged_at' => now()]);
     $user = User::factory()->create(['is_root_admin' => false]);
 
@@ -40,7 +40,7 @@ it('refuses a non-admin', function () {
     expect($cluster->fresh()->flagged_at)->not->toBeNull();
 });
 
-it('gives the confirmed members a cluster of their own when others are recorded in the same row', function () {
+it('gives the confirmed members a cluster of their own when others are recorded in the same row', function (): void {
     $cluster = Cluster::factory()->create([
         'name' => 'prod',
         'fingerprint' => 'FF:AA',

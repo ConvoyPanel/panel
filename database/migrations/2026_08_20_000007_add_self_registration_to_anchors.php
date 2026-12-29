@@ -41,7 +41,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('anchors', function (Blueprint $table) {
+        Schema::table('anchors', function (Blueprint $table): void {
             $table->foreignId('enrollment_key_id')
                 ->nullable()
                 ->after('relay_id')
@@ -56,7 +56,7 @@ return new class extends Migration
             'approved_at' => DB::raw('created_at'),
         ]);
 
-        Schema::table('anchors', function (Blueprint $table) {
+        Schema::table('anchors', function (Blueprint $table): void {
             $table->string('public_url')->nullable()->change();
         });
     }
@@ -69,7 +69,7 @@ return new class extends Migration
         // that was never established.
         DB::table('anchors')->whereNull('public_url')->update(['public_url' => '']);
 
-        Schema::table('anchors', function (Blueprint $table) {
+        Schema::table('anchors', function (Blueprint $table): void {
             $table->string('public_url')->nullable(false)->change();
             $table->dropColumn(['reported_facts', 'approved_at']);
             $table->dropConstrainedForeignId('enrollment_key_id');

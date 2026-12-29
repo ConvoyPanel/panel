@@ -11,14 +11,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('webhooks', function (Blueprint $table) {
+        Schema::table('webhooks', function (Blueprint $table): void {
             $table->renameColumn('enabled', 'is_enabled');
         });
     }
 
     public function down(): void
     {
-        Schema::table('webhooks', function (Blueprint $table) {
+        Schema::table('webhooks', function (Blueprint $table): void {
             $table->renameColumn('is_enabled', 'enabled');
         });
     }

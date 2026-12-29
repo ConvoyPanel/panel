@@ -56,7 +56,7 @@ class SuspensionEnforcer
             ->get()
             // The guest under this VMID may not be this server.
             ->reject(fn (Server $server) => $server->placementInDoubt())
-            ->each(function (Server $server) {
+            ->each(function (Server $server): void {
                 try {
                     $this->identity->assertNotReplaced($server);
 

@@ -221,7 +221,7 @@ class UserController
 
         $request->authorizeRoleGrant($roleId, $user);
 
-        DB::transaction(function () use ($request, $user, $roleId, $type) {
+        DB::transaction(function () use ($request, $user, $roleId, $type): void {
             $previousRole = $user->adminRole?->name;
             $previousType = $user->type;
             $roleChanged = $roleId !== $user->admin_role_id;

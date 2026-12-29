@@ -9,7 +9,7 @@ use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
 
@@ -56,7 +56,7 @@ function addressIndexUrl(AddressBlock $block): string
         ."/address-blocks/{$block->id}/addresses";
 }
 
-it('answers a change with the counts, and leaves them out where nothing is counted', function () {
+it('answers a change with the counts, and leaves them out where nothing is counted', function (): void {
     $this->actingAs($this->admin);
     $url = blockIndexUrl($this->group)."/{$this->block->id}";
 
@@ -76,7 +76,7 @@ it('answers a change with the counts, and leaves them out where nothing is count
         ->assertJsonMissingPath('data.0.address_block.capacity');
 });
 
-it('counts a node’s servers for the node, and not inside its server', function () {
+it('counts a node’s servers for the node, and not inside its server', function (): void {
     $server = Server::query()->sole();
 
     $this->actingAs($this->admin)->getJson("/api/admin/nodes/{$server->node_id}")->assertJsonPath('data.servers_count', 1);
@@ -86,7 +86,7 @@ it('counts a node’s servers for the node, and not inside its server', function
         ->assertJsonMissingPath('data.node.servers_count');
 });
 
-it('reports a block’s capacity split by state', function () {
+it('reports a block’s capacity split by state', function (): void {
     $response = $this->actingAs($this->admin)
         ->getJson(blockIndexUrl($this->group))
         ->assertSuccessful();
@@ -102,7 +102,7 @@ it('reports a block’s capacity split by state', function () {
         ->and($capacity['available_count'])->toBe(5);
 });
 
-it('rolls a block’s capacity up onto its pool', function () {
+it('rolls a block’s capacity up onto its pool', function (): void {
     $response = $this->actingAs($this->admin)
         ->getJson('/api/admin/address-block-groups')
         ->assertSuccessful();
@@ -116,7 +116,7 @@ it('rolls a block’s capacity up onto its pool', function () {
         ->and($capacity['available_count'])->toBe(5);
 });
 
-it('reports no total for a sparse block rather than a made-up one', function () {
+it('reports no total for a sparse block rather than a made-up one', function (): void {
     // A /64 handing out /128s is 2^64 units — past a PHP int, and never materialized.
     $sparse = AddressBlock::factory()->for($this->group)->create([
         'base_ip' => '2001:db8::',
@@ -136,7 +136,7 @@ it('reports no total for a sparse block rather than a made-up one', function () 
         ->and($capacity['is_sparse'])->toBeTrue();
 });
 
-it('measures a pool by its sized blocks and names the sparse ones', function () {
+it('measures a pool by its sized blocks and names the sparse ones', function (): void {
     // A sparse block beside a /24 must not erase the /24's answer — that is the thing the screen
     // was opened for. It is counted and named instead.
     $sparse = AddressBlock::factory()->for($this->group)->create([
@@ -163,7 +163,7 @@ it('measures a pool by its sized blocks and names the sparse ones', function () 
         ->and($capacity['reserved_count'])->toBe(2);
 });
 
-it('reports no pool total when every block is sparse', function () {
+it('reports no pool total when every block is sparse', function (): void {
     $allSparse = AddressBlockGroup::factory()->create();
     AddressBlock::factory()->for($allSparse)->create([
         'base_ip' => '2001:db8:1::',
@@ -182,7 +182,7 @@ it('reports no pool total when every block is sparse', function () {
         ->and($capacity['sparse_block_count'])->toBe(1);
 });
 
-it('filters addresses by the four states an operator sees', function () {
+it('filters addresses by the four states an operator sees', function (): void {
     $url = addressIndexUrl($this->block);
 
     $available = $this->actingAs($this->admin)->getJson($url.'?filter[state]=available')
@@ -205,7 +205,7 @@ it('filters addresses by the four states an operator sees', function () {
     expect($system)->toHaveCount(3);
 });
 
-it('accepts several states at once, the way a faceted filter sends them', function () {
+it('accepts several states at once, the way a faceted filter sends them', function (): void {
     $items = $this->actingAs($this->admin)
         ->getJson(addressIndexUrl($this->block).'?filter[state][]=available&filter[state][]=assigned')
         ->assertSuccessful()
@@ -214,13 +214,13 @@ it('accepts several states at once, the way a faceted filter sends them', functi
     expect($items)->toHaveCount(9);
 });
 
-it('refuses a state it does not know', function () {
+it('refuses a state it does not know', function (): void {
     $this->actingAs($this->admin)
         ->getJson(addressIndexUrl($this->block).'?filter[state]=bogus')
         ->assertJsonValidationErrors(['filter.state' => 'This filter takes available, assigned, reserved, system.']);
 });
 
-it('searches addresses by a partial ip, not just an exact one', function () {
+it('searches addresses by a partial ip, not just an exact one', function (): void {
     $items = $this->actingAs($this->admin)
         ->getJson(addressIndexUrl($this->block).'?filter[ip]=.8')
         ->assertSuccessful()
@@ -230,7 +230,7 @@ it('searches addresses by a partial ip, not just an exact one', function () {
         ->toBe(['192.0.2.88', '192.0.2.89']);
 });
 
-it('summarizes every pool, not just the page on screen', function () {
+it('summarizes every pool, not just the page on screen', function (): void {
     $summary = $this->actingAs($this->admin)
         ->getJson('/api/admin/address-block-groups/summary')
         ->assertSuccessful()
@@ -246,7 +246,7 @@ it('summarizes every pool, not just the page on screen', function () {
         ->and($summary['fullest_block'])->toBeNull();
 });
 
-it('names the block that is about to fill up', function () {
+it('names the block that is about to fill up', function (): void {
     $full = AddressBlock::factory()->for($this->group)->create([
         'base_ip' => '198.51.100.0',
         'gateway' => null,
@@ -272,7 +272,7 @@ it('names the block that is about to fill up', function () {
         ->and($summary['fullest_block']['id'])->toBe($full->id);
 });
 
-it('does not call an ungenerated block nearly full', function () {
+it('does not call an ungenerated block nearly full', function (): void {
     AddressBlock::factory()->for($this->group)->create([
         'base_ip' => '198.51.100.0',
         'gateway' => null,

@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('anchors', function (Blueprint $table) {
+        Schema::create('anchors', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->string('name');
@@ -27,7 +27,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('coterm_id');
             $table->foreignId('anchor_id')->nullable()->constrained()->nullOnDelete();
         });
@@ -37,7 +37,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::create('coterms', function (Blueprint $table) {
+        Schema::create('coterms', function (Blueprint $table): void {
             $table->id();
             $table->string('name');
             $table->boolean('is_tls_enabled')->default(true);
@@ -48,7 +48,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('anchor_id');
             $table->foreignId('coterm_id')->nullable()->constrained()->nullOnDelete();
         });

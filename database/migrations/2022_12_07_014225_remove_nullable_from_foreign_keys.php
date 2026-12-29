@@ -11,15 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('templates', function (Blueprint $table) {
+        Schema::table('templates', function (Blueprint $table): void {
             $table->unsignedBigInteger('server_id')->nullable(false)->change();
         });
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->unsignedBigInteger('user_id')->nullable(false)->change();
         });
 
-        Schema::table('ip_addresses', function (Blueprint $table) {
+        Schema::table('ip_addresses', function (Blueprint $table): void {
             $table->unsignedBigInteger('node_id')->nullable(false)->change();
         });
     }
@@ -29,15 +29,15 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('templates', function (Blueprint $table) {
+        Schema::table('templates', function (Blueprint $table): void {
             $table->unsignedBigInteger('server_id')->nullable()->change();
         });
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->unsignedBigInteger('user_id')->nullable()->change();
         });
 
-        Schema::table('ip_addresses', function (Blueprint $table) {
+        Schema::table('ip_addresses', function (Blueprint $table): void {
             $table->unsignedBigInteger('node_id')->nullable()->change();
         });
     }

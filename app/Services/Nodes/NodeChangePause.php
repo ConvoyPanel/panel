@@ -99,7 +99,7 @@ class NodeChangePause
      */
     public function deferImport(Server $server, array $removedInterfaces): void
     {
-        DB::transaction(function () use ($server, $removedInterfaces) {
+        DB::transaction(function () use ($server, $removedInterfaces): void {
             // Two imports at once may not lose one.
             $this->query()->lockForUpdate()->first();
             $this->isRead = false;

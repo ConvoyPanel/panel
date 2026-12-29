@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
  * types answer text of the wrong shape with an error, so every lookup has to check the shape first.
  */
 
-it('answers 404, not 500, for a route value that isn\'t a uuid', function (string $path) {
+it('answers 404, not 500, for a route value that isn\'t a uuid', function (string $path): void {
     [$user, , $server] = createServerModel();
 
     $this->actingAs(admin())
@@ -20,14 +20,14 @@ it('answers 404, not 500, for a route value that isn\'t a uuid', function (strin
     'a storage backup' => '/api/admin/backups/not-a-uuid',
 ]);
 
-it('answers 404 for a server named by something that is none of its keys', function (string $value) {
+it('answers 404 for a server named by something that is none of its keys', function (string $value): void {
     $this->actingAs(admin())->getJson("/api/admin/servers/{$value}")->assertNotFound();
 })->with([
     'not a uuid' => 'not-a-uuid-at-all',
     'a number too large for an id' => '123456789012345678901234',
 ]);
 
-it('answers 404, not 500, for an ID that isn\'t a number', function (string $path) {
+it('answers 404, not 500, for an ID that isn\'t a number', function (string $path): void {
     $this->actingAs(admin())->getJson($path)->assertNotFound();
 })->with([
     'a user' => '/api/admin/users/not-a-number',
@@ -36,7 +36,7 @@ it('answers 404, not 500, for an ID that isn\'t a number', function (string $pat
     'a number too large for an id' => '/api/admin/users/123456789012345678901234',
 ]);
 
-it('still finds a server by short uuid, uuid or id, in any case', function () {
+it('still finds a server by short uuid, uuid or id, in any case', function (): void {
     [, , $server] = createServerModel();
 
     foreach ([$server->uuid_short, strtoupper($server->uuid_short), $server->uuid, strtoupper($server->uuid), (string) $server->id] as $value) {
@@ -47,7 +47,7 @@ it('still finds a server by short uuid, uuid or id, in any case', function () {
     }
 });
 
-it('searches servers by part of the uuid', function () {
+it('searches servers by part of the uuid', function (): void {
     [, , $server] = createServerModel();
 
     $this->actingAs(admin())
@@ -56,7 +56,7 @@ it('searches servers by part of the uuid', function () {
         ->assertJsonPath('data.0.id', $server->id);
 });
 
-it('keeps the audit log\'s IP as an address, in one form', function () {
+it('keeps the audit log\'s IP as an address, in one form', function (): void {
     $log = AuditLog::query()->forceCreate([
         'event' => AuditEvent::ADMIN_USER_CREATED,
         'ip' => '2001:DB8:0:0::1',
@@ -66,7 +66,7 @@ it('keeps the audit log\'s IP as an address, in one form', function () {
     expect(DB::table('audit_logs')->where('id', $log->id)->value('ip'))->toBe('2001:db8::1');
 });
 
-it('stops the migration, naming them, when a row holds a uuid that isn\'t one', function () {
+it('stops the migration, naming them, when a row holds a uuid that isn\'t one', function (): void {
     $migration = require database_path('migrations/2026_12_11_000004_store_uuids_and_audit_ips_natively.php');
     [$user] = createServerModel();
 

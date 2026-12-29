@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Notification;
 /**
  * Handing out, editing and taking back access to a server.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     fakeProxmox();
     Notification::fake();
 
@@ -21,7 +21,7 @@ beforeEach(function () {
     $this->endpoint = "/api/client/v1/servers/{$this->server->uuid}/subusers";
 });
 
-it('shares a server with an account that already exists', function () {
+it('shares a server with an account that already exists', function (): void {
     $invitee = User::factory()->create(['email' => 'ada@example.test']);
 
     $this->actingAs($this->owner)
@@ -40,7 +40,7 @@ it('shares a server with an account that already exists', function () {
     Notification::assertNothingSent();
 });
 
-it('finds an existing account whatever the caller capitalized', function () {
+it('finds an existing account whatever the caller capitalized', function (): void {
     User::factory()->create(['email' => 'ada@example.test']);
 
     $this->actingAs($this->owner)
@@ -50,7 +50,7 @@ it('finds an existing account whatever the caller capitalized', function () {
     expect(User::query()->count())->toBe(2);
 });
 
-it('refuses an unknown address while guest accounts are switched off', function () {
+it('refuses an unknown address while guest accounts are switched off', function (): void {
     $this->actingAs($this->owner)
         ->postJson($this->endpoint, ['email' => 'stranger@example.test', 'permissions' => []])
         ->assertStatus(422)
@@ -59,7 +59,7 @@ it('refuses an unknown address while guest accounts are switched off', function 
     expect(User::query()->where('email', 'stranger@example.test')->exists())->toBeFalse();
 });
 
-it('creates and invites a guest when guest accounts are switched on', function () {
+it('creates and invites a guest when guest accounts are switched on', function (): void {
     app(PermissionSettings::class)->fill(['allow_guest_accounts' => true])->save();
 
     $this->actingAs($this->owner)
@@ -80,7 +80,7 @@ it('creates and invites a guest when guest accounts are switched on', function (
         ->and(UserInvite::query()->where('user_id', $guest->id)->exists())->toBeTrue();
 });
 
-it('emails the invitation when mail is configured', function () {
+it('emails the invitation when mail is configured', function (): void {
     app(PermissionSettings::class)->fill(['allow_guest_accounts' => true])->save();
 
     // `MailConfigurator::isConfigured()` reads MailSettings, not the mail config:
@@ -100,14 +100,14 @@ it('emails the invitation when mail is configured', function () {
     Notification::assertSentTo($guest, UserInvited::class);
 });
 
-it('refuses to share a server with its own owner', function () {
+it('refuses to share a server with its own owner', function (): void {
     $this->actingAs($this->owner)
         ->postJson($this->endpoint, ['email' => $this->owner->email, 'permissions' => []])
         ->assertStatus(422)
         ->assertJsonPath('errors.email.0', 'This account already owns the server.');
 });
 
-it('refuses to share the same server twice with one account', function () {
+it('refuses to share the same server twice with one account', function (): void {
     $invitee = subuser($this->server, []);
 
     $this->actingAs($this->owner)
@@ -116,7 +116,7 @@ it('refuses to share the same server twice with one account', function () {
         ->assertJsonPath('errors.email.0', 'This server is already shared with that account.');
 });
 
-it('rejects a permission that is not in the catalog', function () {
+it('rejects a permission that is not in the catalog', function (): void {
     $invitee = User::factory()->create();
 
     $this->actingAs($this->owner)
@@ -128,7 +128,7 @@ it('rejects a permission that is not in the catalog', function () {
         ->assertJsonValidationErrorFor('permissions.0');
 });
 
-it('edits and revokes a grant', function () {
+it('edits and revokes a grant', function (): void {
     $invitee = subuser($this->server, [ServerPermission::POWER_START]);
     $grant = $this->server->subusers()->where('user_id', $invitee->id)->firstOrFail();
 
@@ -148,7 +148,7 @@ it('edits and revokes a grant', function () {
     expect($this->server->subusers()->count())->toBe(0);
 });
 
-it('keeps sharing out of a sub-user\'s reach whatever they hold', function () {
+it('keeps sharing out of a sub-user\'s reach whatever they hold', function (): void {
     // Every permission in the catalog, and still not this one: a permission to grant permissions
     // would be a permission to grant every permission.
     $invitee = subuser($this->server, ServerPermission::cases());
@@ -159,7 +159,7 @@ it('keeps sharing out of a sub-user\'s reach whatever they hold', function () {
         ->assertForbidden();
 });
 
-it('lets an operator who manages servers unpick a share', function () {
+it('lets an operator who manages servers unpick a share', function (): void {
     $invitee = subuser($this->server, []);
     $grant = $this->server->subusers()->where('user_id', $invitee->id)->firstOrFail();
 
@@ -170,7 +170,7 @@ it('lets an operator who manages servers unpick a share', function () {
     $this->actingAs($manager)->deleteJson("{$this->endpoint}/{$grant->uuid}")->assertNoContent();
 });
 
-it('does not resolve a grant belonging to another server', function () {
+it('does not resolve a grant belonging to another server', function (): void {
     [, , $other] = createServerModel();
     $elsewhere = subuser($other, []);
     $grant = $other->subusers()->where('user_id', $elsewhere->id)->firstOrFail();
@@ -180,7 +180,7 @@ it('does not resolve a grant belonging to another server', function () {
         ->assertNotFound();
 });
 
-it('drops every grant when a server changes hands', function () {
+it('drops every grant when a server changes hands', function (): void {
     subuser($this->server, [ServerPermission::POWER_START]);
     $newOwner = User::factory()->create();
 
@@ -191,7 +191,7 @@ it('drops every grant when a server changes hands', function () {
     expect($this->server->subusers()->count())->toBe(0);
 });
 
-it('drops every grant when a server is deleted', function () {
+it('drops every grant when a server is deleted', function (): void {
     $invitee = subuser($this->server, []);
 
     $this->server->delete();
@@ -200,7 +200,7 @@ it('drops every grant when a server is deleted', function () {
         ->and($invitee->serverShares()->count())->toBe(0);
 });
 
-it('limits how often a server can be shared, which says whether an email has an account', function () {
+it('limits how often a server can be shared, which says whether an email has an account', function (): void {
     app(PermissionSettings::class)->fill(['allow_guest_accounts' => false])->save();
     $share = fn (int $i) => $this->actingAs($this->owner)
         ->postJson($this->endpoint, ['email' => "nobody{$i}@example.test", 'permissions' => []]);

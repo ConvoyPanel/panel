@@ -88,7 +88,7 @@ class ApplyRestoredSettingsJob implements ShouldBeUnique, ShouldQueue
                 fn () => $guest->finish($server, RestorePlan::fromArray($this->deployment->context['restore'])),
             );
 
-            DB::transaction(function () use ($server) {
+            DB::transaction(function () use ($server): void {
                 // The firewall rules in it are on the guest again.
                 $this->deployment->update(['context' => Arr::only($this->deployment->context, ['backup'])]);
 
@@ -117,7 +117,7 @@ class ApplyRestoredSettingsJob implements ShouldBeUnique, ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        DB::transaction(function () use ($exception) {
+        DB::transaction(function () use ($exception): void {
             $server = $this->deployment->server;
             $server->raiseFlag(ServerFlagReason::RESTORE_INCOMPLETE, []);
             $server->update(['lifecycle' => ServerLifecycle::READY]);

@@ -126,7 +126,7 @@ class RestoreFromBackupService
         $guestConfig = $hasGuest ? $this->configClient->setServer($server)->getRawConfig() : [];
         $plan = $this->plan($server, $backup, $contents, $guestConfig, $this->unfinished($server));
 
-        $this->connection->transaction(function () use ($server, $backup, $archive, $plan, $hasGuest, $isRunning, $guestConfig) {
+        $this->connection->transaction(function () use ($server, $backup, $archive, $plan, $hasGuest, $isRunning, $guestConfig): void {
             $hasFailedInstall = $server->lifecycle === ServerLifecycle::INSTALL_FAILED;
 
             // Two requests can both have come this far.
@@ -437,7 +437,7 @@ class RestoreFromBackupService
      */
     public function applySettingsAgain(Server $server): void
     {
-        $this->connection->transaction(function () use ($server) {
+        $this->connection->transaction(function () use ($server): void {
             $locked = Server::query()->lockForUpdate()->findOrFail($server->id);
             $deployment = $locked->deployments()->latest('id')->first();
 

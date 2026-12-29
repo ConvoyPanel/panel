@@ -47,7 +47,7 @@ function rebuild(User $user, string $uuid, array $body = []): void
         ->assertAccepted();
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->user, , $this->server] = createServerModel();
     fakeProxmox(['*/firewall/ipset*' => Http::response(['data' => []]), '*/config' => Http::response(serverConfigFixture([
         'sshkeys' => rawurlencode(KEPT_KEY),
@@ -55,7 +55,7 @@ beforeEach(function () {
     ]))]);
 });
 
-it('keeps the SSH keys and nameservers of the guest it replaces', function () {
+it('keeps the SSH keys and nameservers of the guest it replaces', function (): void {
     rebuild($this->user, $this->server->uuid);
 
     $jobs = chainedJobs();
@@ -65,7 +65,7 @@ it('keeps the SSH keys and nameservers of the guest it replaces', function () {
         ->toBe(['9.9.9.9', '149.112.112.112']);
 });
 
-it('hands the kept SSH keys to another try when the rebuild fails', function () {
+it('hands the kept SSH keys to another try when the rebuild fails', function (): void {
     rebuild($this->user, $this->server->uuid);
 
     $this->server->deployments()->sole()->fail(ServerLifecycle::INSTALL_FAILED);
@@ -75,19 +75,19 @@ it('hands the kept SSH keys to another try when the rebuild fails', function () 
         ->assertJsonPath('data.settings.ssh_keys', [KEPT_KEY]);
 });
 
-it('clears the SSH keys when it is sent an empty list', function () {
+it('clears the SSH keys when it is sent an empty list', function (): void {
     rebuild($this->user, $this->server->uuid, ['ssh_keys' => []]);
 
     expect(chainedJobs()->contains(fn (object $job) => $job instanceof UpdateSshKeysJob))->toBeFalse();
 });
 
-it('needs no password while there are keys to keep', function () {
+it('needs no password while there are keys to keep', function (): void {
     rebuild($this->user, $this->server->uuid, ['account_password' => null]);
 
     expect(chainedJobs()->firstWhere(fn (object $job) => $job instanceof UpdateSshKeysJob)?->keys)->toBe(KEPT_KEY);
 });
 
-it('refuses to install a server nobody could sign in to', function (string $guestKeys, array $body, bool $isWindows) {
+it('refuses to install a server nobody could sign in to', function (string $guestKeys, array $body, bool $isWindows): void {
     Http::swap(new Factory);
     fakeProxmox(['*/config' => Http::response(serverConfigFixture(['sshkeys' => rawurlencode($guestKeys)]))]);
     $image = installableImage();
@@ -108,7 +108,7 @@ it('refuses to install a server nobody could sign in to', function (string $gues
     'Windows, which the keys do not open' => [KEPT_KEY, [], true],
 ]);
 
-it('has nothing to keep on a server that was never installed', function () {
+it('has nothing to keep on a server that was never installed', function (): void {
     $this->server->forceFill(['smbios_uuid' => null, 'lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION])->save();
 
     rebuild($this->user, $this->server->uuid);
@@ -116,7 +116,7 @@ it('has nothing to keep on a server that was never installed', function () {
     Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/config'));
 });
 
-it('gives the new guest the nameservers it was handed rather than the node\'s', function () {
+it('gives the new guest the nameservers it was handed rather than the node\'s', function (): void {
     $this->server->node->update(['nameservers' => ['1.1.1.1']]);
 
     app(VmSyncService::class)->handle($this->server->refresh(), freshGuest: true, nameservers: ['9.9.9.9']);
@@ -131,7 +131,7 @@ function chainedNames(): array
     return chainedJobs()->map(fn (object $job) => class_basename($job))->all();
 }
 
-it('downloads the image before it touches the old server', function () {
+it('downloads the image before it touches the old server', function (): void {
     $this->server->forceFill(['host_keys' => [['type' => 'ed25519']]])->save();
     $old = $this->server->image_definition_id;
 
@@ -158,7 +158,7 @@ it('downloads the image before it touches the old server', function () {
         ->host_keys->toBeNull();
 });
 
-it('leaves the server as it was when the rebuild fails before the old one is deleted', function (string $step, ServerLifecycle $lifecycle) {
+it('leaves the server as it was when the rebuild fails before the old one is deleted', function (string $step, ServerLifecycle $lifecycle): void {
     rebuild($this->user, $this->server->uuid);
 
     $deployment = $this->server->deployments()->sole();
@@ -173,7 +173,7 @@ it('leaves the server as it was when the rebuild fails before the old one is del
     'deleting' => ['delete-vm', ServerLifecycle::INSTALL_FAILED],
 ]);
 
-it('stops and deletes nothing on a first install', function () {
+it('stops and deletes nothing on a first install', function (): void {
     $this->server->forceFill(['smbios_uuid' => null, 'lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION])->save();
 
     rebuild($this->user, $this->server->uuid);
@@ -194,7 +194,7 @@ it('stops and deletes nothing on a first install', function () {
     expect($this->server->deployments()->latest('id')->first()->steps()->pluck('name'))->not->toContain('delete-vm');
 });
 
-it('clears away what a failed install left', function () {
+it('clears away what a failed install left', function (): void {
     $this->server->forceFill(['smbios_uuid' => null, 'lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION])->save();
     rebuild($this->user, $this->server->uuid);
 
@@ -208,7 +208,7 @@ it('clears away what a failed install left', function () {
     expect($this->server->deployments()->latest('id')->first()->steps()->pluck('name'))->toContain('delete-vm');
 });
 
-it('says what a node lacks for an image only to staff', function () {
+it('says what a node lacks for an image only to staff', function (): void {
     $image = installableImage();
     $this->server->node->storages()->update(['pve_content' => 'images']);
     $refusal = fn (User $user) => $this->actingAs($user)->withSession(confirmedSession())
@@ -229,7 +229,7 @@ it('says what a node lacks for an image only to staff', function () {
         ->and($refusal(admin())[0])->toContain($this->server->node->name);
 });
 
-it('refuses a second install while the first one runs', function () {
+it('refuses a second install while the first one runs', function (): void {
     $this->server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
     rebuild($this->user, $this->server->uuid);
     $name = $this->server->deployments()->sole()->imageDefinition->name;
@@ -247,7 +247,7 @@ it('refuses a second install while the first one runs', function () {
     expect($this->server->deployments()->count())->toBe(1);
 });
 
-it('refuses to rebuild a server whose node is away', function () {
+it('refuses to rebuild a server whose node is away', function (): void {
     $this->server->node->update(['cluster_id' => null]);
     fakeProxmox(['*' => Http::failedConnection()]);
 
@@ -263,7 +263,7 @@ it('refuses to rebuild a server whose node is away', function () {
         ->and($this->server->deployments()->count())->toBe(0);
 });
 
-it('lists every disk it erases, before and in its answer', function (string $url, bool $isStaff) {
+it('lists every disk it erases, before and in its answer', function (string $url, bool $isStaff): void {
     Http::swap(new Factory);
     fakeProxmox(['*/config' => Http::response(['data' => ['digest' => 'abc', 'boot' => 'order=scsi1', 'smbios1' => 'uuid='.FIXTURE_GUEST_UUID,
         'ide2' => 'local:iso/debian.iso,media=cdrom,size=600M',
@@ -289,7 +289,7 @@ it('lists every disk it erases, before and in its answer', function (string $url
     'admin' => ['/api/admin/servers/%s', true],
 ]);
 
-it('lists the disks on record while the node does not answer', function () {
+it('lists the disks on record while the node does not answer', function (): void {
     Http::swap(new Factory);
     Http::fake(['*' => Http::response('', 595)]);
     $this->server->disks()->createMany([
@@ -302,7 +302,7 @@ it('lists the disks on record while the node does not answer', function () {
         ->assertJsonPath('data.erased_disks.*.size', [10 * 1024 ** 3, 20 * 1024 ** 3]);
 });
 
-it('has no disks to erase on a server without a system', function () {
+it('has no disks to erase on a server without a system', function (): void {
     $this->server->forceFill(['smbios_uuid' => null, 'lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION])->save();
 
     $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall")
@@ -310,31 +310,31 @@ it('has no disks to erase on a server without a system', function () {
         ->assertJsonPath('data.erased_disks', []);
 });
 
-it('shows what a rebuild erases only to someone who may rebuild', function () {
+it('shows what a rebuild erases only to someone who may rebuild', function (): void {
     $this->actingAs(subuser($this->server, [ServerPermission::POWER_START]))
         ->getJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall")
         ->assertForbidden();
 });
 
-describe('canceling', function () {
+describe('canceling', function (): void {
     /** Whether the job gets past the check for a canceled rebuild. */
     function goesOn(object $job): bool
     {
         $ran = false;
-        (new StopWithRebuild)->handle($job, function () use (&$ran) {
+        (new StopWithRebuild)->handle($job, function () use (&$ran): void {
             $ran = true;
         });
 
         return $ran;
     }
 
-    beforeEach(function () {
+    beforeEach(function (): void {
         rebuild($this->user, $this->server->uuid);
         $this->deployment = $this->server->deployments()->sole();
         $this->step = fn (string $name) => $this->deployment->steps()->where('name', $name)->sole();
     });
 
-    it('stops the download and gives the server back as it was', function (string $url, bool $isStaff) {
+    it('stops the download and gives the server back as it was', function (string $url, bool $isStaff): void {
         ($this->step)('fetch-image')->update(['status' => DeploymentStatus::RUNNING, 'task_upid' => 'UPID:download']);
         $fetch = new FetchImageJob(($this->step)('fetch-image'));
         $fetch->chained = ['the rest of the rebuild'];
@@ -356,7 +356,7 @@ describe('canceling', function () {
         'admin' => ['/api/admin/servers/%s/settings/reinstall', true],
     ]);
 
-    it('is over even if the node does not answer', function () {
+    it('is over even if the node does not answer', function (): void {
         ($this->step)('fetch-image')->update(['status' => DeploymentStatus::RUNNING, 'task_upid' => 'UPID:download']);
         Http::swap(new Factory);
         fakeProxmox(['*' => Http::failedConnection()]);
@@ -366,7 +366,7 @@ describe('canceling', function () {
         expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
     });
 
-    it('is offered until the old system is being stopped, and refused after that', function () {
+    it('is offered until the old system is being stopped, and refused after that', function (): void {
         $url = "/api/client/v1/servers/{$this->server->uuid}";
         ($this->step)('fetch-image')->markRunning();
         $this->getJson("{$url}/deployment")->assertOk()->assertJsonPath('data.is_cancelable', true);
@@ -381,7 +381,7 @@ describe('canceling', function () {
         expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::INSTALLING);
     });
 
-    it('leaves the next rebuild alone when a job of the canceled one fails late', function () {
+    it('leaves the next rebuild alone when a job of the canceled one fails late', function (): void {
         $this->deleteJson("/api/client/v1/servers/{$this->server->uuid}/settings/reinstall")->assertNoContent();
         rebuild($this->user, $this->server->uuid);
 
@@ -390,7 +390,7 @@ describe('canceling', function () {
         expect($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::INSTALLING);
     });
 
-    it('is refused without a rebuild, and to someone who may not rebuild', function () {
+    it('is refused without a rebuild, and to someone who may not rebuild', function (): void {
         $url = "/api/client/v1/servers/{$this->server->uuid}/settings/reinstall";
         $this->actingAs(subuser($this->server, [ServerPermission::POWER_START]))->deleteJson($url)->assertForbidden();
 

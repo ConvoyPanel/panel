@@ -18,7 +18,7 @@ class UserPruneService
             return str_starts_with($user->username, 'convoy-') && $user->expiresAt?->isPast();
         });
 
-        $users->each(function (UserData $user) {
+        $users->each(function (UserData $user): void {
             $this->client->deleteUser($user->username, $user->realmType);
         });
     }

@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn('installing');
             $table->integer('bandwidth_usage')->after('disk')->unsigned();
             $table->timestamp('hydrated_at')->after('bandwidth_limit')->nullable();
@@ -23,7 +23,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->boolean('installing')->after('status')->default(false);
             $table->dropColumn(['hydrated_at', 'bandwidth_usage']);
         });

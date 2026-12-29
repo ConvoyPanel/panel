@@ -36,7 +36,7 @@ class AddressFactory extends Factory
      */
     public function configure(): static
     {
-        return $this->afterMaking(function (Address $address) {
+        return $this->afterMaking(function (Address $address): void {
             if ($address->server_id !== null && $address->state === AddressState::Available) {
                 $address->state = AddressState::Assigned;
             }

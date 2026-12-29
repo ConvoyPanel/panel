@@ -76,7 +76,7 @@ class FirewallPolicyRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 if (filled($this->input('exempt_servers')) && $this->willTargetServerTags()) {
                     $validator->errors()->add('exempt_servers', __('Take the tag off a server instead of exempting it.'));
                 }

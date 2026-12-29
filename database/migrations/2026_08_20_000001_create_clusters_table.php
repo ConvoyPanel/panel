@@ -33,7 +33,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('clusters', function (Blueprint $table) {
+        Schema::create('clusters', function (Blueprint $table): void {
             $table->id();
             $table->string('fingerprint')->nullable()->unique();
             // Display label from /cluster/status; carries no identity.

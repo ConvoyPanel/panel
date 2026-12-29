@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Queue;
 /**
  * Tags on a server: setting them, who sees them, and their copy in Proxmox.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->endpoint = "/api/admin/servers/{$this->server->uuid}";
 });
@@ -56,8 +56,8 @@ function tagWrites(): array
         ->all();
 }
 
-describe('one server', function () {
-    it('saves the tags, normalized, and queues their copy', function () {
+describe('one server', function (): void {
+    it('saves the tags, normalized, and queues their copy', function (): void {
         $this->actingAs(admin())
             ->patchJson($this->endpoint, ['tags' => ['noMail ', 'managed', 'nomail']])
             ->assertOk()
@@ -69,7 +69,7 @@ describe('one server', function () {
         Queue::assertNotPushed(SyncServerFirewallPoliciesJob::class);
     });
 
-    it("syncs the server's firewall policies when one covers tagged servers", function () {
+    it("syncs the server's firewall policies when one covers tagged servers", function (): void {
         FirewallPolicy::factory()->forServerTags(['nomail'])->create();
 
         $this->actingAs(admin())->patchJson($this->endpoint, ['tags' => ['nomail']])->assertOk();
@@ -77,7 +77,7 @@ describe('one server', function () {
         Queue::assertPushed(SyncServerFirewallPoliciesJob::class, 1);
     });
 
-    it('does nothing when the tags stay as they were', function () {
+    it('does nothing when the tags stay as they were', function (): void {
         $this->server->update(['tags' => ['nomail']]);
 
         $this->actingAs(admin())->patchJson($this->endpoint, ['tags' => ['nomail']])->assertOk();
@@ -86,7 +86,7 @@ describe('one server', function () {
         expect(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_TAGS_UPDATED)->exists())->toBeFalse();
     });
 
-    it('keeps the tags when the request leaves them out', function () {
+    it('keeps the tags when the request leaves them out', function (): void {
         $this->server->update(['tags' => ['nomail']]);
 
         $this->actingAs(admin())->patchJson($this->endpoint, ['name' => 'renamed'])->assertOk();
@@ -94,13 +94,13 @@ describe('one server', function () {
         expect($this->server->fresh()->tags)->toBe(['nomail']);
     });
 
-    it('refuses a tag with a space', function () {
+    it('refuses a tag with a space', function (): void {
         $this->actingAs(admin())
             ->patchJson($this->endpoint, ['tags' => ['no mail']])
             ->assertJsonValidationErrors('tags.0');
     });
 
-    it('records the change where only admins see it', function () {
+    it('records the change where only admins see it', function (): void {
         $this->server->update(['tags' => ['nomail', 'managed']]);
 
         $this->actingAs(admin())->patchJson($this->endpoint, ['tags' => ['managed', 'vip']])->assertOk();
@@ -115,7 +115,7 @@ describe('one server', function () {
             ->assertJsonCount(0, 'data');
     });
 
-    it("never shows a server's tags to its owner", function () {
+    it("never shows a server's tags to its owner", function (): void {
         $this->server->update(['tags' => ['nomail']]);
 
         $this->actingAs($this->owner)
@@ -128,8 +128,8 @@ describe('one server', function () {
     });
 });
 
-describe('several servers', function () {
-    it('adds and takes off tags, leaving the others', function () {
+describe('several servers', function (): void {
+    it('adds and takes off tags, leaving the others', function (): void {
         $this->server->update(['tags' => ['managed', 'old']]);
         $other = sibling(['tags' => ['nomail', 'vip']]);
         $untouched = sibling(['tags' => ['old']]);
@@ -150,9 +150,9 @@ describe('several servers', function () {
         Queue::assertPushed(SyncServerProxmoxTagsJob::class, 1);
     });
 
-    it('counts a change another admin made since the servers were read', function () {
+    it('counts a change another admin made since the servers were read', function (): void {
         // As if their request had been waiting for the lock of ours.
-        DB::listen(function ($query) {
+        DB::listen(function ($query): void {
             if (str_contains($query->sql, 'for update')) {
                 expect($query->sql)->toContain('"servers"');
                 $this->locked = true;
@@ -169,7 +169,7 @@ describe('several servers', function () {
             ->and($this->server->fresh()->tags)->toBe(['nomail', 'vip']);
     });
 
-    it('is one line in the audit log, with the servers behind it, and one webhook event each', function () {
+    it('is one line in the audit log, with the servers behind it, and one webhook event each', function (): void {
         $webhook = Webhook::create([
             'url' => 'https://hooks.example.com/convoy',
             'secret' => 'whsec_test',
@@ -213,7 +213,7 @@ describe('several servers', function () {
             ->and($webhook->deliveries()->first()->payload['data']['subject']['type'])->toBe('server');
     });
 
-    it('tells webhooks which servers were updated, and when', function () {
+    it('tells webhooks which servers were updated, and when', function (): void {
         $webhook = Webhook::create(['url' => 'https://hooks.example.com', 'secret' => 'whsec_test', 'events' => ['server.updated']]);
         $untouched = sibling(['tags' => ['nomail']]);
         CarbonImmutable::setTestNow('2026-12-24 15:52:37.250');
@@ -231,7 +231,7 @@ describe('several servers', function () {
             ->data->changed->toBe(['tags']);
     });
 
-    it('changes nothing when one of the servers is gone', function () {
+    it('changes nothing when one of the servers is gone', function (): void {
         $this->actingAs(admin())
             ->patchJson('/api/admin/servers/tags', [
                 'servers' => [$this->server->uuid, fake()->uuid()],
@@ -242,7 +242,7 @@ describe('several servers', function () {
         expect($this->server->fresh()->tags)->toBe([]);
     });
 
-    it('refuses more tags than a server can have', function () {
+    it('refuses more tags than a server can have', function (): void {
         $this->server->update(['tags' => array_map(fn (int $i) => "tag-{$i}", range(1, 32))]);
 
         $this->actingAs(admin())
@@ -250,14 +250,14 @@ describe('several servers', function () {
             ->assertJsonValidationErrors('add');
     });
 
-    it('is closed to clients', function () {
+    it('is closed to clients', function (): void {
         $this->actingAs($this->owner)
             ->patchJson('/api/admin/servers/tags', ['servers' => [$this->server->uuid], 'add' => ['nomail']])
             ->assertForbidden();
     });
 });
 
-it('lists the tags in use and filters servers by them', function () {
+it('lists the tags in use and filters servers by them', function (): void {
     $this->server->update(['tags' => ['managed', 'nomail']]);
     sibling(['tags' => ['nomail']]);
     sibling();
@@ -277,8 +277,8 @@ it('lists the tags in use and filters servers by them', function () {
         ->assertJsonPath('data.0.uuid', $this->server->uuid);
 });
 
-describe('the copy in Proxmox', function () {
-    it('is made again when the node is back or the guest was locked too long', function () {
+describe('the copy in Proxmox', function (): void {
+    it('is made again when the node is back or the guest was locked too long', function (): void {
         $this->server->update(['lifecycle' => ServerLifecycle::READY]);
         app(ServerTagService::class)->set($this->server, ['nomail']);
         expect($this->server->fresh()->proxmox_tags_pending)->toBeTrue();
@@ -302,7 +302,7 @@ describe('the copy in Proxmox', function () {
         Queue::assertNotPushed(SyncServerProxmoxTagsJob::class);
     });
 
-    it('takes off the tags a restored backup brought back', function () {
+    it('takes off the tags a restored backup brought back', function (): void {
         $tags = app(ServerTagService::class);
         $this->server->refresh();
         $tags->set($this->server, ['late', 'nomail']);
@@ -317,7 +317,7 @@ describe('the copy in Proxmox', function () {
             ->and($this->server->fresh()->proxmox_tags)->toBe(['nomail']);
     });
 
-    it('waits for a server that has no guest yet', function () {
+    it('waits for a server that has no guest yet', function (): void {
         $this->server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
 
         app(ServerTagService::class)->set($this->server, ['nomail']);
@@ -325,7 +325,7 @@ describe('the copy in Proxmox', function () {
         Queue::assertNotPushed(SyncServerProxmoxTagsJob::class);
     });
 
-    it('adds the tags beside the ones already there', function () {
+    it('adds the tags beside the ones already there', function (): void {
         $this->server->update(['tags' => ['nomail']]);
         fakeGuestTags('byhand');
 
@@ -335,7 +335,7 @@ describe('the copy in Proxmox', function () {
             ->and($this->server->fresh()->proxmox_tags)->toBe(['nomail']);
     });
 
-    it('takes off only the tags Convoy put there', function () {
+    it('takes off only the tags Convoy put there', function (): void {
         $this->server->forceFill(['tags' => [], 'proxmox_tags' => ['nomail']])->save();
         fakeGuestTags('byhand;nomail');
 
@@ -345,7 +345,7 @@ describe('the copy in Proxmox', function () {
             ->and($this->server->fresh()->proxmox_tags)->toBe([]);
     });
 
-    it('clears the setting when no tag is left', function () {
+    it('clears the setting when no tag is left', function (): void {
         $this->server->forceFill(['tags' => [], 'proxmox_tags' => ['nomail']])->save();
         fakeGuestTags('nomail');
 
@@ -354,7 +354,7 @@ describe('the copy in Proxmox', function () {
         expect(tagWrites())->toBe([['delete' => 'tags']]);
     });
 
-    it('leaves a tag somebody else added, even after Convoy drops the same one', function () {
+    it('leaves a tag somebody else added, even after Convoy drops the same one', function (): void {
         $this->server->update(['tags' => ['nomail']]);
         fakeGuestTags('nomail');
         $tags = app(ServerTagService::class);
@@ -366,7 +366,7 @@ describe('the copy in Proxmox', function () {
         expect(tagWrites())->toBe([]);
     });
 
-    it('goes on when Proxmox refuses the tags', function () {
+    it('goes on when Proxmox refuses the tags', function (): void {
         $this->server->update(['tags' => ['nomail']]);
         fakeGuestTags(null, 403);
 
@@ -377,7 +377,7 @@ describe('the copy in Proxmox', function () {
             ->proxmox_tags->toBe([]);
     });
 
-    it('asks Proxmox nothing about a server with no tags', function () {
+    it('asks Proxmox nothing about a server with no tags', function (): void {
         fakeGuestTags(null);
 
         app(ServerTagService::class)->syncToProxmox($this->server);
@@ -385,7 +385,7 @@ describe('the copy in Proxmox', function () {
         Http::assertNothingSent();
     });
 
-    it('leaves a server that is being deleted alone', function () {
+    it('leaves a server that is being deleted alone', function (): void {
         $this->server->update(['lifecycle' => ServerLifecycle::DELETING]);
 
         app(ServerTagService::class)->set($this->server, ['nomail']);

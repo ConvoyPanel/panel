@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Models\Vlan;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Http::fake([
         '*/api2/json/cluster/nextid*' => Http::response(['data' => 12345]),
         '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),
@@ -51,7 +51,7 @@ $payload = function ($test, array $limits) {
     ];
 };
 
-it('rejects a server on a VLAN that was never declared', function () use ($payload) {
+it('rejects a server on a VLAN that was never declared', function () use ($payload): void {
     $this->actingAs($this->user)
         ->postJson('/api/admin/servers', $payload($this, [
             'network_interface_id' => $this->trunk->id,
@@ -60,7 +60,7 @@ it('rejects a server on a VLAN that was never declared', function () use ($paylo
         ->assertJsonValidationErrorFor('limits.vlan_tag');
 });
 
-it('accepts a server on a declared VLAN', function () use ($payload) {
+it('accepts a server on a declared VLAN', function () use ($payload): void {
     Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
 
     $this->actingAs($this->user)
@@ -73,7 +73,7 @@ it('accepts a server on a declared VLAN', function () use ($payload) {
     $this->assertDatabaseHas('servers', ['vlan_tag' => 205]);
 });
 
-it('rejects a VLAN declared on a different bridge', function () use ($payload) {
+it('rejects a VLAN declared on a different bridge', function () use ($payload): void {
     $other = NetworkInterface::factory()->for($this->node)->trunk()->create();
     Vlan::factory()->for($other, 'networkInterface')->create(['tag' => 205]);
 
@@ -85,7 +85,7 @@ it('rejects a VLAN declared on a different bridge', function () use ($payload) {
         ->assertJsonValidationErrorFor('limits.vlan_tag');
 });
 
-it('still allows no VLAN at all', function () use ($payload) {
+it('still allows no VLAN at all', function () use ($payload): void {
     $this->actingAs($this->user)
         ->postJson('/api/admin/servers', $payload($this, [
             'network_interface_id' => $this->trunk->id,
@@ -98,7 +98,7 @@ it('still allows no VLAN at all', function () use ($payload) {
  * The tag can sit untouched in the payload while the interface moves under it,
  * so the build endpoint has to re-check an unchanged tag against the new bridge.
  */
-it('rejects moving a server to a bridge where its tag is not declared', function () {
+it('rejects moving a server to a bridge where its tag is not declared', function (): void {
     Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
 
     $server = Server::factory()->for($this->node)->for($this->user)->for($this->storage)->create([
@@ -116,7 +116,7 @@ it('rejects moving a server to a bridge where its tag is not declared', function
         ->assertJsonValidationErrorFor('limits.vlan_tag');
 });
 
-it('rejects a declared VLAN the bridge does not allow in Proxmox', function () use ($payload) {
+it('rejects a declared VLAN the bridge does not allow in Proxmox', function () use ($payload): void {
     Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
     fakeNodeBridges([['iface' => $this->trunk->name, 'bridge_vlan_aware' => 1, 'bridge_vids' => '100-200']]);
 
@@ -130,7 +130,7 @@ it('rejects a declared VLAN the bridge does not allow in Proxmox', function () u
         ]);
 });
 
-it('rejects a VLAN on a bridge Proxmox no longer reports as VLAN-aware', function () use ($payload) {
+it('rejects a VLAN on a bridge Proxmox no longer reports as VLAN-aware', function () use ($payload): void {
     Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
     fakeNodeBridges([['iface' => $this->trunk->name]]);
 

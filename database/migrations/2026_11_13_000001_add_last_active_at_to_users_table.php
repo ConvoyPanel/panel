@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             // The last signed-in request from a browser session. Session records can't answer
             // "who was active this month": they are deleted at logout and when they expire.
             $table->timestamp('last_active_at')->nullable()->index()->after('remember_token');
@@ -19,7 +19,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropIndex(['last_active_at']);
             $table->dropColumn('last_active_at');
         });

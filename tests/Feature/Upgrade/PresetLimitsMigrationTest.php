@@ -3,7 +3,7 @@
 use App\Models\ServerPreset;
 use Illuminate\Support\Facades\DB;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->migration = require database_path('migrations/2026_12_24_600005_give_presets_the_limits_of_new_servers.php');
     $this->saved = function (array $settings) {
         $preset = ServerPreset::factory()->create();
@@ -13,7 +13,7 @@ beforeEach(function () {
     };
 });
 
-it('gives saved presets the names and units of a new server, and back', function (array $before, array $after) {
+it('gives saved presets the names and units of a new server, and back', function (array $before, array $after): void {
     $preset = ($this->saved)($before);
 
     $this->migration->up();

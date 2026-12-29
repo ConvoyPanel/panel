@@ -67,7 +67,7 @@ class ServerPreset extends Model
     {
         parent::boot();
 
-        static::creating(function (self $model) {
+        static::creating(function (self $model): void {
             $model->uuid = Uuid::uuid4()->toString();
         });
     }

@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Queue;
 const OTHER_GUEST = 'ffffffff-0000-4000-8000-000000000009';
 const IDENTITY_ARCHIVE = 'vzdump-qemu-100-2026_12_24-03_00_05.vma.zst';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Queue::fake();
 
     [$this->user, $this->node, $this->server] = createServerModel();
@@ -63,7 +63,7 @@ const OTHER_GUEST_CONFIG = 'name: db-prod
 ipconfig0: ip=203.0.113.9/24,gw=203.0.113.1
 smbios1: uuid='.OTHER_GUEST;
 
-it('does not restore another VM\'s backup for a customer', function (array $body) {
+it('does not restore another VM\'s backup for a customer', function (array $body): void {
     fakeArchivedGuest(OTHER_GUEST_CONFIG);
 
     $response = $this->actingAs($this->user)->postJson($this->restoreUrl, $body)
@@ -82,7 +82,7 @@ it('does not restore another VM\'s backup for a customer', function (array $body
     'claiming it is theirs' => [['confirm_guest' => true]],
 ]);
 
-it('takes the VM\'s name and address for no proof', function () {
+it('takes the VM\'s name and address for no proof', function (): void {
     // The customer chooses the name, and Convoy used to write both to whatever VM was there.
     $this->server->update(['hostname' => 'db-prod']);
     fakeArchivedGuest(OTHER_GUEST_CONFIG);
@@ -91,7 +91,7 @@ it('takes the VM\'s name and address for no proof', function () {
     assertNothingRestored();
 });
 
-it('tells an administrator whose VM it is, and restores it once they confirm', function () {
+it('tells an administrator whose VM it is, and restores it once they confirm', function (): void {
     fakeArchivedGuest(OTHER_GUEST_CONFIG);
 
     $response = $this->actingAs($this->admin)->postJson($this->restoreUrl)
@@ -120,7 +120,7 @@ it('tells an administrator whose VM it is, and restores it once they confirm', f
     $this->actingAs($this->user)->postJson($this->restoreUrl)->assertNoContent();
 });
 
-it('lets an integration confirm it', function () {
+it('lets an integration confirm it', function (): void {
     fakeArchivedGuest(OTHER_GUEST_CONFIG);
     $token = app(CreateApplicationTokenService::class)->handle($this->admin, 'billing', ['*'])->plainTextToken;
     $url = "/api/application/v1/servers/{$this->server->uuid}/backups/{$this->backup->uuid}/restore";
@@ -129,7 +129,7 @@ it('lets an integration confirm it', function () {
     $this->withToken($token)->postJson($url, ['confirm_guest' => true])->assertNoContent();
 });
 
-it('still restores what was backed up before an administrator took another VM as the server\'s', function () {
+it('still restores what was backed up before an administrator took another VM as the server\'s', function (): void {
     $this->server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, ['vmid' => 100, 'node' => $this->node->name]);
     fakeArchivedGuest('smbios1: uuid='.FIXTURE_GUEST_UUID, overrides: [
         '*/config' => Http::response(serverConfigFixture(['smbios1' => 'uuid='.OTHER_GUEST])),
@@ -141,7 +141,7 @@ it('still restores what was backed up before an administrator took another VM as
     $this->actingAs($this->user)->postJson($this->restoreUrl)->assertNoContent();
 });
 
-it('does not guess about a backup without a UUID', function () {
+it('does not guess about a backup without a UUID', function (): void {
     fakeArchivedGuest('name: web-01');
 
     $this->actingAs($this->user)->postJson($this->restoreUrl)->assertJsonPath('code', 'backup_not_recognized');
@@ -152,7 +152,7 @@ it('does not guess about a backup without a UUID', function () {
     $this->postJson($this->restoreUrl, ['confirm_guest' => true])->assertNoContent();
 });
 
-it('does not guess for a server whose VM is gone and never had its UUID recorded', function () {
+it('does not guess for a server whose VM is gone and never had its UUID recorded', function (): void {
     $this->server->forceFill(['smbios_uuid' => null, 'former_smbios_uuids' => null])->save();
     fakeArchivedGuest(OTHER_GUEST_CONFIG, overrides: [
         '*/config' => Http::response(['data' => null, 'message' => "Configuration file 'nodes/pve/qemu-server/100.conf' does not exist\n"], 500),
@@ -161,7 +161,7 @@ it('does not guess for a server whose VM is gone and never had its UUID recorded
     $this->actingAs($this->user)->postJson($this->restoreUrl)->assertJsonPath('code', 'backup_not_recognized');
 });
 
-it('restores nothing when the archive\'s config can\'t be read, and says why to an administrator', function (string $config, ?string $error, string $reason) {
+it('restores nothing when the archive\'s config can\'t be read, and says why to an administrator', function (string $config, ?string $error, string $reason): void {
     fakeArchivedGuest($config, $error);
 
     $response = $this->actingAs($this->user)->postJson($this->restoreUrl)->assertConflict()->assertJsonPath('code', 'backup_unreadable');
@@ -175,7 +175,7 @@ it('restores nothing when the archive\'s config can\'t be read, and says why to 
     'empty' => ['', null, 'no VM configuration'],
 ]);
 
-it('does not blame the backup when the node\'s Proxmox does not answer', function () {
+it('does not blame the backup when the node\'s Proxmox does not answer', function (): void {
     fakeArchivedGuest('', 'Connection refused', 595);
 
     $this->actingAs($this->user)->postJson($this->restoreUrl)
@@ -183,7 +183,7 @@ it('does not blame the backup when the node\'s Proxmox does not answer', functio
         ->assertJsonPath('code', fn (string $code) => $code !== 'backup_unreadable');
 });
 
-it('records whose VM it is when the backup is made', function () {
+it('records whose VM it is when the backup is made', function (): void {
     $this->backup->update(['file_name' => null, 'completed_at' => null]);
     fakeArchivedGuest(OTHER_GUEST_CONFIG, overrides: [
         '*/content?content=backup*' => Http::response(['data' => [[
@@ -199,7 +199,7 @@ it('records whose VM it is when the backup is made', function () {
         ->isOfUnknownGuest()->toBeTrue();
 });
 
-it('looks up whose VM older backups are of, and asks once a day about one that does not say', function () {
+it('looks up whose VM older backups are of, and asks once a day about one that does not say', function (): void {
     $check = fn () => app()->call([new CheckBackupArchivesJob($this->server->storage_id), 'handle']);
     $reads = fn () => Http::recorded(fn (Request $request) => str_contains($request->url(), 'extractconfig'))->count();
 

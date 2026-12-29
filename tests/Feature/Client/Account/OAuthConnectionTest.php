@@ -2,7 +2,7 @@
 
 use App\Models\User;
 
-it('lists only the authenticated user oauth connections', function () {
+it('lists only the authenticated user oauth connections', function (): void {
     config(['oauth.providers.google.label' => 'Google']);
     $user = User::factory()->create();
     $user->oauthConnections()->create([
@@ -23,7 +23,7 @@ it('lists only the authenticated user oauth connections', function () {
         ->assertJsonPath('data.0.email', 'me@example.com');
 });
 
-it('unlinks a connection the user owns', function () {
+it('unlinks a connection the user owns', function (): void {
     $user = User::factory()->create();
     $connection = $user->oauthConnections()->create(['provider' => 'google', 'provider_id' => '1']);
 
@@ -35,7 +35,7 @@ it('unlinks a connection the user owns', function () {
     $this->assertDatabaseMissing('oauth_connections', ['id' => $connection->id]);
 });
 
-it('refuses to unlink without a confirmed identity', function () {
+it('refuses to unlink without a confirmed identity', function (): void {
     $user = User::factory()->create();
     $connection = $user->oauthConnections()->create(['provider' => 'google', 'provider_id' => '1']);
 
@@ -51,7 +51,7 @@ it('refuses to unlink without a confirmed identity', function () {
     $this->assertDatabaseHas('oauth_connections', ['id' => $connection->id]);
 });
 
-it('404s when unlinking someone else connection', function () {
+it('404s when unlinking someone else connection', function (): void {
     $owner = User::factory()->create();
     $connection = $owner->oauthConnections()->create(['provider' => 'google', 'provider_id' => '1']);
     $intruder = User::factory()->create();

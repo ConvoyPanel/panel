@@ -17,7 +17,7 @@ return new class extends Migration
     {
         DB::table('nodes')->whereNull('port')->update(['port' => 8006]);
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->integer('port')->nullable(false)->change();
         });
     }

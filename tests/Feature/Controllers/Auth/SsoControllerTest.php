@@ -16,7 +16,7 @@ function ssoLink(User $user, ?string $nonce = null, string $expires = '+60 secon
     ]));
 }
 
-it('logs the target user in when a valid signed link is consumed', function () {
+it('logs the target user in when a valid signed link is consumed', function (): void {
     $user = User::factory()->create();
 
     $this->get(ssoLink($user))
@@ -25,7 +25,7 @@ it('logs the target user in when a valid signed link is consumed', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-it('opens the page the link was made for', function () {
+it('opens the page the link was made for', function (): void {
     $user = User::factory()->create();
 
     $this->get(ssoLink($user, redirect: '/servers/1a2b3c4d?tab=backups'))
@@ -34,7 +34,7 @@ it('opens the page the link was made for', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-it('says on the sign-in page why a link did not work', function (Closure $link, array $query) {
+it('says on the sign-in page why a link did not work', function (Closure $link, array $query): void {
     $user = User::factory()->create();
 
     $this->get($link($user))->assertRedirect(url('/auth/login?'.http_build_query($query)));
@@ -66,7 +66,7 @@ it('says on the sign-in page why a link did not work', function (Closure $link, 
     ],
 ]);
 
-it('works once', function () {
+it('works once', function (): void {
     $user = User::factory()->create();
     $link = ssoLink($user, redirect: '/servers/1a2b3c4d');
 
@@ -80,7 +80,7 @@ it('works once', function () {
     $this->assertGuest();
 });
 
-it('opens its page again in the browser it signed in', function () {
+it('opens its page again in the browser it signed in', function (): void {
     $user = User::factory()->create();
     $link = ssoLink($user, redirect: '/servers/1a2b3c4d');
 
@@ -92,7 +92,7 @@ it('opens its page again in the browser it signed in', function () {
         ->assertRedirect(url('/auth/login?'.http_build_query(['link_error' => 'link_used', 'redirect' => '/servers/1a2b3c4d'])));
 });
 
-it('replaces the session of whoever is already signed in', function () {
+it('replaces the session of whoever is already signed in', function (): void {
     $admin = User::factory()->create();
     $user = User::factory()->create();
 
@@ -103,13 +103,13 @@ it('replaces the session of whoever is already signed in', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-describe('making a link', function () {
-    beforeEach(function () {
+describe('making a link', function (): void {
+    beforeEach(function (): void {
         $this->user = User::factory()->create();
         $this->withToken(app(CreateApplicationTokenService::class)->handle(null, 'billing')->plainTextToken);
     });
 
-    it('takes the page to open', function () {
+    it('takes the page to open', function (): void {
         $link = $this->postJson("/api/application/v1/users/{$this->user->id}/generate-sso-token", ['redirect' => '/servers/1a2b3c4d'])
             ->assertCreated()
             ->assertJsonPath('data.user_id', $this->user->id)
@@ -120,13 +120,13 @@ describe('making a link', function () {
         $this->flushHeaders()->get($link)->assertRedirect(url('/servers/1a2b3c4d'));
     });
 
-    it('refuses another site', function (string $page) {
+    it('refuses another site', function (string $page): void {
         $this->postJson("/api/application/v1/users/{$this->user->id}/generate-sso-token", ['redirect' => $page])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('redirect');
     })->with(['https://evil.test', '//evil.test', '/\\evil.test', 'servers', "/\t/evil.test", 'javascript:alert(1)']);
 
-    it('makes a new one for a repeated idempotency key, since each works once', function () {
+    it('makes a new one for a repeated idempotency key, since each works once', function (): void {
         $make = fn () => $this->postJson("/api/application/v1/users/{$this->user->id}/generate-sso-token", [], ['Idempotency-Key' => 'login-1'])
             ->assertCreated()
             ->json('data.link');

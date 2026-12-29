@@ -18,7 +18,7 @@ function redirects(array $links): void
         : Http::response('the file'));
 }
 
-it('gives the address a link ends at', function () {
+it('gives the address a link ends at', function (): void {
     redirects([
         'https://example.com/latest' => '/releases/13/',
         'https://example.com/releases/13/' => 'https://cdn.example.net/debian-13.iso?signature=a%2Fb',
@@ -29,7 +29,7 @@ it('gives the address a link ends at', function () {
         ->and($follow('https://example.com/debian-12.iso'))->toBe('https://example.com/debian-12.iso');
 });
 
-it('asks nothing of an address that is not public', function (string $location, string $exception) {
+it('asks nothing of an address that is not public', function (string $location, string $exception): void {
     fakeDns(['mirror.internal' => ['10.0.0.5'], 'gone.example' => []]);
     redirects(['https://example.com/latest' => $location]);
 
@@ -43,7 +43,7 @@ it('asks nothing of an address that is not public', function (string $location, 
     'no address' => ['http://:80', BadRedirectException::class],
 ]);
 
-it('checks the link itself too, whose name can lead elsewhere by now', function () {
+it('checks the link itself too, whose name can lead elsewhere by now', function (): void {
     fakeDns(['example.com' => ['127.0.0.1']]);
     Http::fake();
 
@@ -51,19 +51,19 @@ it('checks the link itself too, whose name can lead elsewhere by now', function 
     Http::assertNothingSent();
 });
 
-it('gives up on a link that never ends', function () {
+it('gives up on a link that never ends', function (): void {
     redirects(['https://example.com/a' => '/b', 'https://example.com/b' => '/a']);
 
     app(RedirectFollower::class)->follow('https://example.com/a');
 })->throws(BadRedirectException::class);
 
-it('leaves a link it cannot reach to the node', function () {
+it('leaves a link it cannot reach to the node', function (): void {
     Http::fake(fn () => throw new ConnectionException('timed out'));
 
     expect(app(RedirectFollower::class)->follow('https://example.com/os.iso'))->toBe('https://example.com/os.iso');
 });
 
-it('reads the headers of a real answer, and none of the file', function () {
+it('reads the headers of a real answer, and none of the file', function (): void {
     config(['convoy.outbound.allowed_hosts' => '127.0.0.1']);
     Http::preventStrayRequests(false);
     // Redirects once, and then never stops sending.

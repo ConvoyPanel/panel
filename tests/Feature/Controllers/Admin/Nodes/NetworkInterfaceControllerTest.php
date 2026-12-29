@@ -13,7 +13,7 @@ use App\Models\User;
 use App\Models\Vlan;
 use Illuminate\Support\Facades\Queue;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::factory()->create([
         'is_root_admin' => true,
     ]);
@@ -24,7 +24,7 @@ beforeEach(function () {
     ]);
 });
 
-it('counts the servers attached to each interface', function () {
+it('counts the servers attached to each interface', function (): void {
     Server::factory()->count(2)->for($this->node)->create([
         'network_interface_id' => $this->interface->id,
     ]);
@@ -48,7 +48,7 @@ it('counts the servers attached to each interface', function () {
         ]);
 });
 
-it('lists the interfaces in the order they were added', function () {
+it('lists the interfaces in the order they were added', function (): void {
     $second = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr1']);
     // Postgres writes a changed row to a new place in the table.
     $this->interface->update(['description' => 'Uplink']);
@@ -58,7 +58,7 @@ it('lists the interfaces in the order they were added', function () {
         ->assertJsonPath('data.*.id', [$this->interface->id, $second->id]);
 });
 
-it('returns a zero count for a freshly created interface', function () {
+it('returns a zero count for a freshly created interface', function (): void {
     $response = $this->actingAs($this->user)->postJson(
         "/api/admin/nodes/{$this->node->id}/network-interfaces",
         ['name' => 'vmbr2', 'is_vlan_aware' => false],
@@ -67,7 +67,7 @@ it('returns a zero count for a freshly created interface', function () {
     $response->assertCreated()->assertJsonPath('data.servers_count', 0);
 });
 
-it('creates an interface that is not vlan-aware when the field is left out', function () {
+it('creates an interface that is not vlan-aware when the field is left out', function (): void {
     $response = $this->actingAs($this->user)->postJson(
         "/api/admin/nodes/{$this->node->id}/network-interfaces",
         ['name' => 'vmbr2'],
@@ -80,7 +80,7 @@ it('creates an interface that is not vlan-aware when the field is left out', fun
     expect(NetworkInterface::find($response->json('data.id'))->is_vlan_aware)->toBeFalse();
 });
 
-it('lists declared and undeclared vlans together', function () {
+it('lists declared and undeclared vlans together', function (): void {
     $trunk = NetworkInterface::factory()->for($this->node)->trunk(100)->create();
     Vlan::factory()->for($trunk, 'networkInterface')->create(['tag' => 205, 'name' => 'Customer A']);
     // Declared but empty — the case that made a fresh trunk look broken.
@@ -118,7 +118,7 @@ it('lists declared and undeclared vlans together', function () {
     ]);
 });
 
-it('reports no vlans for a bridge that does not trunk', function () {
+it('reports no vlans for a bridge that does not trunk', function (): void {
     $response = $this->actingAs($this->user)->getJson(
         "/api/admin/nodes/{$this->node->id}/network-interfaces",
     );
@@ -126,7 +126,7 @@ it('reports no vlans for a bridge that does not trunk', function () {
     $response->assertOk()->assertJsonPath('data.0.vlans', []);
 });
 
-it('counts the address pools attached to an interface', function () {
+it('counts the address pools attached to an interface', function (): void {
     $pool = AddressBlockGroup::factory()->create();
     AddressBlockGroupToInterface::create([
         'address_block_group_id' => $pool->id,
@@ -140,7 +140,7 @@ it('counts the address pools attached to an interface', function () {
     $response->assertOk()->assertJsonPath('data.0.address_pools_count', 1);
 });
 
-it('lists the ip ranges of the pools attached to an interface', function () {
+it('lists the ip ranges of the pools attached to an interface', function (): void {
     $pool = AddressBlockGroup::factory()->create();
     $other = AddressBlockGroup::factory()->create();
     foreach ([$pool, $other] as $group) {
@@ -165,7 +165,7 @@ it('lists the ip ranges of the pools attached to an interface', function () {
         ->assertJsonPath('data.0.ip_ranges', ['198.51.100.0/25', '203.0.113.0/24', '2001:db8::/64']);
 });
 
-it('drops declared vlans when an admin turns off VLAN-aware on a bridge Proxmox does not list', function () {
+it('drops declared vlans when an admin turns off VLAN-aware on a bridge Proxmox does not list', function (): void {
     $trunk = NetworkInterface::factory()->for($this->node)->trunk(100)->create();
     Vlan::factory()->for($trunk, 'networkInterface')->create(['tag' => 205]);
     fakeNodeBridges([['iface' => 'vmbr0']]);
@@ -186,7 +186,7 @@ it('drops declared vlans when an admin turns off VLAN-aware on a bridge Proxmox 
  * edit that omitted the count would blank out the servers already on the
  * bridge until the next refetch.
  */
-it('keeps the count on the update response', function () {
+it('keeps the count on the update response', function (): void {
     Server::factory()->count(3)->for($this->node)->create([
         'network_interface_id' => $this->interface->id,
     ]);
@@ -199,7 +199,7 @@ it('keeps the count on the update response', function () {
     $response->assertOk()->assertJsonPath('data.servers_count', 3);
 });
 
-it('records only the fields an interface update changed', function () {
+it('records only the fields an interface update changed', function (): void {
     $this->travel(5)->seconds();
 
     $this->actingAs($this->user)->putJson(
@@ -211,7 +211,7 @@ it('records only the fields an interface update changed', function () {
         ->toBe(['description']);
 });
 
-it('lists the bridges the node reports', function () {
+it('lists the bridges the node reports', function (): void {
     Http::fake([
         '*/network*' => Http::response([
             'data' => [
@@ -278,7 +278,7 @@ it('lists the bridges the node reports', function () {
     Http::assertSent(fn ($request) => str_contains($request->url(), '/network?type=any_bridge'));
 });
 
-it('takes the VLAN settings of a bridge the node lists from Proxmox', function () {
+it('takes the VLAN settings of a bridge the node lists from Proxmox', function (): void {
     fakeNodeBridges([
         ['iface' => 'vmbr5', 'bridge_vlan_aware' => 1, 'bridge_vids' => '100-200 10 20'],
     ]);
@@ -294,7 +294,7 @@ it('takes the VLAN settings of a bridge the node lists from Proxmox', function (
         ->assertJsonPath('data.vlan_tag', 150);
 });
 
-it('refuses a VLAN-aware setting that Proxmox contradicts', function () {
+it('refuses a VLAN-aware setting that Proxmox contradicts', function (): void {
     fakeNodeBridges([['iface' => 'vmbr5']]);
 
     $this->actingAs($this->user)
@@ -309,7 +309,7 @@ it('refuses a VLAN-aware setting that Proxmox contradicts', function () {
     expect(NetworkInterface::query()->where('name', 'vmbr5')->exists())->toBeFalse();
 });
 
-it('keeps the admin’s VLAN setting for a bridge the node does not list', function () {
+it('keeps the admin’s VLAN setting for a bridge the node does not list', function (): void {
     fakeNodeBridges([['iface' => 'vmbr0']]);
 
     $this->actingAs($this->user)
@@ -323,7 +323,7 @@ it('keeps the admin’s VLAN setting for a bridge the node does not list', funct
         ->assertJsonPath('data.vlan_tag', 300);
 });
 
-it('refuses a default tag the bridge does not allow', function () {
+it('refuses a default tag the bridge does not allow', function (): void {
     $trunk = NetworkInterface::factory()->for($this->node)->trunk()->create(['name' => 'vmbr5']);
     fakeNodeBridges([
         ['iface' => 'vmbr5', 'bridge_vlan_aware' => 1, 'bridge_vids' => '10 20 100-200'],
@@ -339,7 +339,7 @@ it('refuses a default tag the bridge does not allow', function () {
         ]);
 });
 
-it('brings the saved interfaces up to date when the node’s bridges are read', function () {
+it('brings the saved interfaces up to date when the node’s bridges are read', function (): void {
     $trunk = NetworkInterface::factory()->for($this->node)->trunk(100)->create(['name' => 'vmbr5']);
     $narrowed = NetworkInterface::factory()->for($this->node)->trunk()->create(['name' => 'vmbr6']);
     Vlan::factory()->for($trunk, 'networkInterface')->create(['tag' => 205]);
@@ -386,7 +386,7 @@ it('brings the saved interfaces up to date when the node’s bridges are read', 
         ->toBe([[15, true], [30, false]]);
 });
 
-it('keeps the default tag when a bridge Proxmox stopped reporting as VLAN-aware is saved', function () {
+it('keeps the default tag when a bridge Proxmox stopped reporting as VLAN-aware is saved', function (): void {
     $trunk = NetworkInterface::factory()->for($this->node)->trunk(100)->create(['name' => 'vmbr5']);
     $server = Server::factory()->for($this->node)->create([
         'network_interface_id' => $trunk->id,

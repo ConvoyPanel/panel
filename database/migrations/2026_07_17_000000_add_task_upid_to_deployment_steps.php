@@ -15,14 +15,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('deployment_steps', function (Blueprint $table) {
+        Schema::table('deployment_steps', function (Blueprint $table): void {
             $table->string('task_upid')->nullable()->after('status');
         });
     }
 
     public function down(): void
     {
-        Schema::table('deployment_steps', function (Blueprint $table) {
+        Schema::table('deployment_steps', function (Blueprint $table): void {
             $table->dropColumn('task_upid');
         });
     }

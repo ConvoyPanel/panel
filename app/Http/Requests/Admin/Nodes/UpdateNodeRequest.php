@@ -47,7 +47,7 @@ class UpdateNodeRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 if (! $this->hasAny(['memory', 'memory_overallocate'])) {
                     return;
                 }

@@ -14,7 +14,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('addresses', function (Blueprint $table) {
+        Schema::table('addresses', function (Blueprint $table): void {
             $table->string('state')->default('available')->after('server_id');
         });
 
@@ -31,7 +31,7 @@ return new class extends Migration
         DB::statement('DROP INDEX IF EXISTS addresses_available_by_block_ip_idx');
         DB::statement('CREATE INDEX addresses_free_by_block_ip_idx ON addresses (address_block_id, ip) WHERE server_id IS NULL');
 
-        Schema::table('addresses', function (Blueprint $table) {
+        Schema::table('addresses', function (Blueprint $table): void {
             $table->dropColumn('state');
         });
     }

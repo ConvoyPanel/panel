@@ -68,7 +68,7 @@ function testListFirewallRules(
     bool $useSecondUser = false,
     bool $secondUserIsAdmin = false,
 ): Closure {
-    return function () use ($useSecondUser, $secondUserIsAdmin) {
+    return function () use ($useSecondUser, $secondUserIsAdmin): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -103,7 +103,7 @@ function testCreateFirewallRule(
     bool $useSecondUser = false,
     bool $secondUserIsAdmin = false,
 ): Closure {
-    return function () use ($useSecondUser, $secondUserIsAdmin) {
+    return function () use ($useSecondUser, $secondUserIsAdmin): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -162,7 +162,7 @@ function testDeleteFirewallRule(
     bool $useSecondUser = false,
     bool $secondUserIsAdmin = false,
 ): Closure {
-    return function () use ($useSecondUser, $secondUserIsAdmin) {
+    return function () use ($useSecondUser, $secondUserIsAdmin): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -192,20 +192,20 @@ it('can list firewall rules', testListFirewallRules());
 it('can create a firewall rule', testCreateFirewallRule());
 it('can delete a firewall rule', testDeleteFirewallRule());
 
-describe('admin', function () {
+describe('admin', function (): void {
     it('can list firewall rules', testListFirewallRules(true, true));
     it('can create a firewall rule', testCreateFirewallRule(true, true));
     it('can delete a firewall rule', testDeleteFirewallRule(true, true));
 });
 
-describe('unauthorized users', function () {
+describe('unauthorized users', function (): void {
     it("can't list firewall rules", testListFirewallRules(true));
     it("can't create a firewall rule", testCreateFirewallRule(true));
     it("can't delete a firewall rule", testDeleteFirewallRule(true));
 });
 
-describe('rules', function () {
-    it('names dropped fields in the delete list rather than omitting them', function () {
+describe('rules', function (): void {
+    it('names dropped fields in the delete list rather than omitting them', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -236,7 +236,7 @@ describe('rules', function () {
         });
     });
 
-    it('moves a rule without sending any other field', function () {
+    it('moves a rule without sending any other field', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -257,7 +257,7 @@ describe('rules', function () {
         });
     });
 
-    it('offsets a downward move to account for the rule leaving its own slot', function () {
+    it('offsets a downward move to account for the rule leaving its own slot', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -274,7 +274,7 @@ describe('rules', function () {
             && $request['moveto'] === 2);
     });
 
-    it('404s on a position that does not exist', function () {
+    it('404s on a position that does not exist', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -284,7 +284,7 @@ describe('rules', function () {
         )->assertNotFound();
     });
 
-    it('rejects a macro combined with a protocol', function () {
+    it('rejects a macro combined with a protocol', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -301,7 +301,7 @@ describe('rules', function () {
         )->assertJsonValidationErrorFor('macro');
     });
 
-    it('rejects an icmp type on a non-icmp rule', function () {
+    it('rejects an icmp type on a non-icmp rule', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -319,8 +319,8 @@ describe('rules', function () {
     });
 });
 
-describe('options', function () {
-    it('applies Proxmox defaults to options the response omits', function () {
+describe('options', function (): void {
+    it('applies Proxmox defaults to options the response omits', function (): void {
         fakeFirewallHttp([
             // A firewall that has never been configured returns almost nothing.
             '*/firewall/options' => Http::response(['data' => ['enable' => 1]], 200),
@@ -339,7 +339,7 @@ describe('options', function () {
             ->assertJsonPath('data.has_ip_filter', false);
     });
 
-    it('says whether the node enforces the firewall', function () {
+    it('says whether the node enforces the firewall', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -355,7 +355,7 @@ describe('options', function () {
             ->assertJsonPath('data.is_enforced', false);
     });
 
-    it('never writes the Convoy-managed options', function () {
+    it('never writes the Convoy-managed options', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -386,7 +386,7 @@ describe('options', function () {
     });
 });
 
-describe('the activity of options', function () {
+describe('the activity of options', function (): void {
     $save = function (object $test, array $before, array $after): Server {
         fakeFirewallHttp([
             '*/firewall/options' => Http::sequence()
@@ -411,22 +411,22 @@ describe('the activity of options', function () {
     };
     $saved = ['policy_in' => 'DROP', 'policy_out' => 'ACCEPT', 'log_level_in' => 'info', 'log_level_out' => 'nolog'];
 
-    it('records a change', function () use ($save, $saved) {
+    it('records a change', function () use ($save, $saved): void {
         $save($this, ['policy_in' => 'ACCEPT'] + $saved, $saved);
 
         expect(AuditLog::query()->where('event', AuditEvent::SERVER_FIREWALL_OPTIONS_UPDATED)->count())->toBe(1);
     });
 
     // Proxmox leaves out what has its default, which is what gets saved here.
-    it('leaves out a save that changed nothing', function () use ($save, $saved) {
+    it('leaves out a save that changed nothing', function () use ($save, $saved): void {
         $save($this, ['log_level_in' => 'info'], $saved);
 
         expect(AuditLog::query()->where('event', AuditEvent::SERVER_FIREWALL_OPTIONS_UPDATED)->count())->toBe(0);
     });
 });
 
-describe('rule concurrency', function () {
-    it('sends the digest on a delete so a stale position cannot hit the wrong rule', function () {
+describe('rule concurrency', function (): void {
+    it('sends the digest on a delete so a stale position cannot hit the wrong rule', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -444,7 +444,7 @@ describe('rule concurrency', function () {
             && $request->data() === []);
     });
 
-    it('turns a rejected stale delete into a conflict', function () {
+    it('turns a rejected stale delete into a conflict', function (): void {
         fakeFirewallHttp([
             // The GET that resolves the position succeeds; the DELETE does not.
             '*/firewall/rules/*' => Http::response(
@@ -462,8 +462,8 @@ describe('rule concurrency', function () {
     });
 });
 
-describe('options concurrency', function () {
-    it('round-trips the digest so a stale edit is rejected', function () {
+describe('options concurrency', function (): void {
+    it('round-trips the digest so a stale edit is rejected', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();
@@ -484,7 +484,7 @@ describe('options concurrency', function () {
             && $request['digest'] === 'abc123');
     });
 
-    it('reports a digest mismatch as a conflict rather than a raw Proxmox error', function () {
+    it('reports a digest mismatch as a conflict rather than a raw Proxmox error', function (): void {
         fakeFirewallHttp([
             // The options are read before they're written, and the write is
             // refused; the read-back after it never happens.
@@ -509,8 +509,8 @@ describe('options concurrency', function () {
     });
 });
 
-describe('log', function () {
-    it('drops the sentinel Proxmox returns instead of an empty list', function () {
+describe('log', function (): void {
+    it('drops the sentinel Proxmox returns instead of an empty list', function (): void {
         // A firewall with logging off answers with one line reading
         // "no content" -- rendering that verbatim would look like an entry.
         fakeFirewallHttp([
@@ -529,7 +529,7 @@ describe('log', function () {
             ->assertJsonCount(0, 'data');
     });
 
-    it('pages from the newest line', function () {
+    it('pages from the newest line', function (): void {
         // Proxmox counts from the oldest one.
         $lines = array_map(fn (int $n) => ['n' => $n, 't' => "line {$n}"], range(1, 7));
 
@@ -553,7 +553,7 @@ describe('log', function () {
             ->and($raw(0, 50))->toHaveCount(7);
     });
 
-    it('parses a raw iptables line into readable fields', function () {
+    it('parses a raw iptables line into readable fields', function (): void {
         fakeFirewallHttp();
 
         [$user, $_, $server] = createServerModel();

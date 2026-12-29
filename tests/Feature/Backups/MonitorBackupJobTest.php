@@ -57,7 +57,7 @@ function archive(string $filename, array $extra = []): array
     ];
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     [, , $server] = createServerModel();
     $this->backup = Backup::factory()->for($server)->create([
@@ -76,7 +76,7 @@ function monitor(Backup $backup): void
 
 afterEach(fn () => Sleep::fake(false));
 
-it('records the last percent vzdump reported while the backup runs', function () {
+it('records the last percent vzdump reported while the backup runs', function (): void {
     fakeBackupTask('running', [
         "INFO: creating vzdump archive '/mnt/dump/vzdump-qemu-100-2026_12_17-03_00_00.vma.zst'",
         'INFO: started backup task',
@@ -92,7 +92,7 @@ it('records the last percent vzdump reported while the backup runs', function ()
         ->completed_at->toBeNull();
 });
 
-it('leaves progress empty until vzdump writes a progress line', function () {
+it('leaves progress empty until vzdump writes a progress line', function (): void {
     fakeBackupTask('running', ['INFO: starting new backup job: vzdump 100']);
 
     monitor($this->backup);
@@ -100,7 +100,7 @@ it('leaves progress empty until vzdump writes a progress line', function () {
     expect($this->backup->fresh()->progress)->toBeNull();
 });
 
-it('tells that another node uses the namespace, from what a backup server says', function (string $error) {
+it('tells that another node uses the namespace, from what a backup server says', function (string $error): void {
     fakeBackupTask('stopped', [
         "INFO: creating Proxmox Backup Server archive 'vm/100/2026-12-24T05:06:01Z'",
         "ERROR: VM 100 qmp command 'backup' failed - backup connect failed: command error: {$error}",
@@ -119,7 +119,7 @@ it('tells that another node uses the namespace, from what a backup server says',
     'different users' => ['backup owner check failed (west@pbs != east@pbs)'],
 ]);
 
-it('says that the storage couldn\'t be reached, and which one, to an administrator', function (array $lines, string $exitStatus) {
+it('says that the storage couldn\'t be reached, and which one, to an administrator', function (array $lines, string $exitStatus): void {
     fakeBackupTask('stopped', $lines, $exitStatus);
 
     app()->call([(new MonitorBackupJob($this->backup, 'UPID:node:1'))->withFakeQueueInteractions(), 'handle']);
@@ -144,7 +144,7 @@ it('says that the storage couldn\'t be reached, and which one, to an administrat
     'a network share that\'s down' => [[], "could not activate storage 'share': storage 'share' is not online"],
 ]);
 
-it('finds the error line past the first hundred lines of a long log', function () {
+it('finds the error line past the first hundred lines of a long log', function (): void {
     $lines = ["INFO: creating vzdump archive '/mnt/dump/vzdump-qemu-100-2026_12_17-03_00_00.vma.zst'"];
     foreach (range(0, 150) as $i) {
         $lines[] = sprintf('INFO: %3d%% (1.0 GiB of 32.0 GiB) in %ds', min($i, 99), $i);
@@ -159,7 +159,7 @@ it('finds the error line past the first hundred lines of a long log', function (
         ->completed_at->not->toBeNull();
 });
 
-it('follows a backup again once its job is gone, and only then', function () {
+it('follows a backup again once its job is gone, and only then', function (): void {
     $this->backup->forceFill(['task_upid' => 'dummy-upid', 'created_at' => now()->subMinutes(10)])->save();
 
     // It still has its job, which holds the lock.
@@ -179,13 +179,13 @@ it('follows a backup again once its job is gone, and only then', function () {
     Queue::assertPushedTimes(MonitorBackupJob::class, 2);
 });
 
-describe('one that takes very long', function () {
-    beforeEach(function () {
+describe('one that takes very long', function (): void {
+    beforeEach(function (): void {
         $this->backup->forceFill(['task_upid' => 'dummy-upid', 'created_at' => now()->subHours(7)])->save();
         $this->prune = fn () => $this->artisan('maintenance:prune-backups', ['--prune-age' => 360])->assertSuccessful();
     });
 
-    it('is left alone while Proxmox is still at it', function () {
+    it('is left alone while Proxmox is still at it', function (): void {
         $this->backup->forceFill(['created_at' => now()->subHours(40)])->save();
         fakeBackupTask('running', []);
 
@@ -194,7 +194,7 @@ describe('one that takes very long', function () {
         expect($this->backup->fresh()->completed_at)->toBeNull();
     });
 
-    it('is marked as failed when Proxmox knows nothing of it', function (?string $upid) {
+    it('is marked as failed when Proxmox knows nothing of it', function (?string $upid): void {
         $this->backup->update(['task_upid' => $upid]);
         fakeProxmox(['*/tasks/*/status' => Http::response(['data' => null, 'message' => 'unable to parse worker upid'], 400)]);
 
@@ -205,13 +205,13 @@ describe('one that takes very long', function () {
             ->completed_at->not->toBeNull();
     })->with(['a task that is gone' => 'dummy-upid', 'no task' => null]);
 
-    it('gets a day when the node does not answer', function (int $hours, bool $isFailed) {
+    it('gets a day when the node does not answer', function (int $hours, bool $isFailed): void {
         $this->backup->forceFill(['created_at' => now()->subHours($hours)])->save();
         // The second one on the node isn't asked about.
         Backup::factory()->for($this->backup->server)->create(['storage_id' => $this->backup->storage_id, 'completed_at' => null])
             ->forceFill(['task_upid' => 'dummy-upid', 'created_at' => $this->backup->created_at])->save();
         $asked = 0;
-        Http::fake(function () use (&$asked) {
+        Http::fake(function () use (&$asked): void {
             $asked++;
 
             throw new ConnectionException('Connection refused');
@@ -222,7 +222,7 @@ describe('one that takes very long', function () {
         expect(Backup::query()->failed()->count())->toBe($isFailed ? 2 : 0)->and($asked)->toBe(1);
     })->with(['seven hours' => [7, false], 'more than a day' => [25, true]]);
 
-    it('can be used once it has succeeded, though it was marked as failed', function () {
+    it('can be used once it has succeeded, though it was marked as failed', function (): void {
         $this->backup->update(['error_code' => BackupErrorCode::TIMEOUT, 'error_message' => 'Backup did not complete in time.', 'completed_at' => now()]);
         fakeBackupTask('stopped', ["INFO: creating vzdump archive '/mnt/dump/".FILE_ARCHIVE."'"], archives: [archive(FILE_ARCHIVE)]);
 
@@ -235,7 +235,7 @@ describe('one that takes very long', function () {
             ->and(Backup::query()->successful()->count())->toBe(1);
     });
 
-    it('is put right when that happened on an older version', function () {
+    it('is put right when that happened on an older version', function (): void {
         $late = ['error_code' => BackupErrorCode::TIMEOUT, 'error_message' => 'Backup did not complete in time and was marked as failed.', 'completed_at' => now()];
         $this->backup->update([...$late, 'file_name' => FILE_ARCHIVE, 'size' => 1234]);
         $lost = Backup::factory()->for($this->backup->server)->create([...$late, 'storage_id' => $this->backup->storage_id, 'file_name' => null, 'size' => 0]);
@@ -248,8 +248,8 @@ describe('one that takes very long', function () {
     });
 });
 
-describe('the archive', function () {
-    it('is named after the file on an ordinary storage', function () {
+describe('the archive', function (): void {
+    it('is named after the file on an ordinary storage', function (): void {
         fakeBackupTask('stopped', ["INFO: creating vzdump archive '/mnt/dump/".FILE_ARCHIVE."'"], archives: [
             archive('vzdump-qemu-100-2026_12_16-03_00_00.vma.zst', ['size' => 5]),
             archive(FILE_ARCHIVE, ['size' => 1234]),
@@ -264,7 +264,7 @@ describe('the archive', function () {
             ->completed_at->not->toBeNull();
     });
 
-    it('keeps the whole path on a backup server, and takes the size from the storage', function (string $line) {
+    it('keeps the whole path on a backup server, and takes the size from the storage', function (string $line): void {
         fakeBackupTask('stopped', [$line, 'INFO: 100% (32.0 GiB of 32.0 GiB) in 40s'], archives: [
             // Another node's VM 100, on the same datastore.
             archive('vm/100/2026-12-17T03:00:04Z', ['size' => 5]),
@@ -282,7 +282,7 @@ describe('the archive', function () {
         'a storage plugin' => "INFO: creating Example Vault archive '".PBS_ARCHIVE."'",
     ]);
 
-    it('records what a backup added to a backup server', function () {
+    it('records what a backup added to a backup server', function (): void {
         fakeBackupTask('stopped', [
             "INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'",
             'INFO: backup was done incrementally, reused 31.90 GiB (99%)',
@@ -297,7 +297,7 @@ describe('the archive', function () {
             ->and($this->backup->server->nonFailedBackupSize())->toBe((int) ceil(96.005 * 1024 ** 2));
     });
 
-    it('counts the full size when the log does not say what was added, or it is a file', function (string $name) {
+    it('counts the full size when the log does not say what was added, or it is a file', function (string $name): void {
         fakeBackupTask('stopped', [
             str_contains($name, '/')
                 ? "INFO: creating Proxmox Backup Server archive '{$name}'"
@@ -311,7 +311,7 @@ describe('the archive', function () {
             ->and($this->backup->server->nonFailedBackupSize())->toBe(32 * 1024 ** 3);
     })->with([PBS_ARCHIVE, FILE_ARCHIVE]);
 
-    it('counts a backup that ended with warnings', function () {
+    it('counts a backup that ended with warnings', function (): void {
         fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], 'WARNINGS: 1', [archive(PBS_ARCHIVE)]);
 
         monitor($this->backup);
@@ -319,7 +319,7 @@ describe('the archive', function () {
         expect($this->backup->fresh())->file_name->toBe(PBS_ARCHIVE)->error_code->toBeNull();
     });
 
-    it('fails a backup whose archive is not on the storage', function (array $archives) {
+    it('fails a backup whose archive is not on the storage', function (array $archives): void {
         fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], archives: array_map(
             fn (array $archive) => archive(...$archive),
             $archives,
@@ -338,7 +338,7 @@ describe('the archive', function () {
         'another guest with the same VMID' => [[['vm/100/2026-12-17T03:00:04Z']]],
     ]);
 
-    it('waits for the storage to answer before it calls the backup finished', function () {
+    it('waits for the storage to answer before it calls the backup finished', function (): void {
         fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], overrides: [
             '*/content?*' => Http::response(['message' => "error listing snapshots - 500 Can't connect"], 500),
         ]);
@@ -347,7 +347,7 @@ describe('the archive', function () {
             ->and($this->backup->fresh()->completed_at)->toBeNull();
     });
 
-    it('keeps a good archive when the task fails after writing it', function () {
+    it('keeps a good archive when the task fails after writing it', function (): void {
         fakeBackupTask('stopped', [
             "INFO: creating vzdump archive '/mnt/dump/".FILE_ARCHIVE."'",
             'INFO: archive file size: 1.20GB',
@@ -359,7 +359,7 @@ describe('the archive', function () {
         expect($this->backup->fresh())->file_name->toBe(FILE_ARCHIVE)->size->toBe(1234)->error_code->toBeNull();
     });
 
-    it('goes by the time and the guest when the log does not name it', function () {
+    it('goes by the time and the guest when the log does not name it', function (): void {
         $this->backup->server->update(['vmid' => 100, 'smbios_uuid' => '11fe2c20-4b5e-48b5-bc59-83a7ce139fbd']);
         fakeBackupTask('stopped', ['INFO: something new'], archives: [
             archive('vm/100/2026-12-10T03:00:05Z', ['ctime' => now()->subWeek()->timestamp]),
@@ -373,7 +373,7 @@ describe('the archive', function () {
         expect($this->backup->fresh())->file_name->toBe(PBS_ARCHIVE)->error_code->toBeNull();
     });
 
-    it('is protected in Proxmox when the backup is locked', function () {
+    it('is protected in Proxmox when the backup is locked', function (): void {
         $this->backup->update(['is_locked' => true]);
         fakeBackupTask('stopped', ["INFO: creating Proxmox Backup Server archive '".PBS_ARCHIVE."'"], archives: [archive(PBS_ARCHIVE)]);
 

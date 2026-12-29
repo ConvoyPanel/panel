@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * On a VLAN-aware bridge each VLAN is its own network. A pool attached for one VLAN only gives
  * addresses to servers on that VLAN; one attached for any VLAN gives them to every server there.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->node = Node::factory()->create();
     $this->bridge = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr0', 'is_vlan_aware' => true]);
@@ -34,7 +34,7 @@ beforeEach(function () {
     $attach($this->vlan20, 20);
 });
 
-it('allocates from the pool for the server\'s VLAN only', function () {
+it('allocates from the pool for the server\'s VLAN only', function (): void {
     foreach ([$this->vlan10, $this->vlan20] as $pool) {
         $block = $pool->addressBlocks()->first();
         foreach ([2, 3] as $host) {
@@ -54,7 +54,7 @@ it('allocates from the pool for the server\'s VLAN only', function () {
     expect(app(AddressAvailabilityService::class)->hasSufficientAddresses($this->bridge->id, 1, 0))->toBeTrue();
 });
 
-it('treats an address from another VLAN\'s pool as unreachable', function () {
+it('treats an address from another VLAN\'s pool as unreachable', function (): void {
     $address = Address::factory()->for($this->vlan10->addressBlocks()->first())->create(['ip' => '10.10.0.3']);
     $reachability = app(AddressReachabilityService::class);
 
@@ -67,7 +67,7 @@ it('treats an address from another VLAN\'s pool as unreachable', function () {
     expect($reachability->unreachableGroupsFor($server, $this->bridge)->pluck('name')->all())->toBe(['VLAN 10']);
 });
 
-it('lists only the addresses a server on that VLAN can take', function () {
+it('lists only the addresses a server on that VLAN can take', function (): void {
     Address::factory()->for($this->vlan10->addressBlocks()->first())->create(['ip' => '10.10.0.3']);
     Address::factory()->for($this->vlan20->addressBlocks()->first())->create(['ip' => '10.20.0.3']);
 
@@ -77,7 +77,7 @@ it('lists only the addresses a server on that VLAN can take', function () {
         ->assertJsonPath('data.*.ip', ['10.20.0.3']);
 });
 
-it('says which VLAN a pool is kept to, and keeps a VLAN off a bridge that isn\'t VLAN-aware', function () {
+it('says which VLAN a pool is kept to, and keeps a VLAN off a bridge that isn\'t VLAN-aware', function (): void {
     $this->actingAs($this->admin)
         ->getJson("/api/admin/address-block-groups/{$this->vlan10->id}/nodes")
         ->assertOk()
@@ -90,7 +90,7 @@ it('says which VLAN a pool is kept to, and keeps a VLAN off a bridge that isn\'t
         ->assertJsonValidationErrorFor('vlan_tag');
 });
 
-it('won\'t move a server onto a VLAN its addresses don\'t come from', function () {
+it('won\'t move a server onto a VLAN its addresses don\'t come from', function (): void {
     fakeProxmox();
     $this->bridge->vlans()->createMany([['tag' => 10], ['tag' => 20]]);
     [$_owner, $_node, $server] = createServerModel();

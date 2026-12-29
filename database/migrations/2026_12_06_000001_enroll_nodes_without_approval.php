@@ -16,11 +16,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->text('tls_ca')->nullable();
         });
 
-        Schema::table('anchor_enrollment_keys', function (Blueprint $table) {
+        Schema::table('anchor_enrollment_keys', function (Blueprint $table): void {
             $table->jsonb('tags')->default('[]');
         });
 
@@ -29,7 +29,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::create('anchor_enrollments', function (Blueprint $table) {
+        Schema::create('anchor_enrollments', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->string('name');
@@ -47,11 +47,11 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::table('anchor_enrollment_keys', function (Blueprint $table) {
+        Schema::table('anchor_enrollment_keys', function (Blueprint $table): void {
             $table->dropColumn('tags');
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn('tls_ca');
         });
     }

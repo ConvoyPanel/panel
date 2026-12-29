@@ -15,14 +15,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('anchors', function (Blueprint $table) {
+        Schema::table('anchors', function (Blueprint $table): void {
             $table->string('panel_url_override', 2048)->nullable()->after('public_url');
         });
     }
 
     public function down(): void
     {
-        Schema::table('anchors', function (Blueprint $table) {
+        Schema::table('anchors', function (Blueprint $table): void {
             $table->dropColumn('panel_url_override');
         });
     }

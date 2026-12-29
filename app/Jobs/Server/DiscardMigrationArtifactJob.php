@@ -66,7 +66,7 @@ class DiscardMigrationArtifactJob implements ShouldQueue
     {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
 
-        $this->step->run(function () use ($anchor, $transfer) {
+        $this->step->run(function () use ($anchor, $transfer): void {
             if ($transfer->artifact === null) {
                 return;
             }

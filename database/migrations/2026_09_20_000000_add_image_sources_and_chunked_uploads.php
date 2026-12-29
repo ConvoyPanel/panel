@@ -23,17 +23,17 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('image_groups', function (Blueprint $table) {
+        Schema::table('image_groups', function (Blueprint $table): void {
             // Which catalogue entry this group mirrors. Unique so a re-import
             // finds the group it made last time instead of making another.
             $table->string('registry_slug')->nullable()->unique();
         });
 
-        Schema::table('image_definitions', function (Blueprint $table) {
+        Schema::table('image_definitions', function (Blueprint $table): void {
             $table->string('registry_slug')->nullable()->unique();
         });
 
-        Schema::table('image_versions', function (Blueprint $table) {
+        Schema::table('image_versions', function (Blueprint $table): void {
             // manual: disks the operator uploaded. url: origins they gave us.
             // registry: imported from a catalogue, and the only one of the
             // three for which "a newer build exists" is a question with an
@@ -41,7 +41,7 @@ return new class extends Migration
             $table->string('source')->default('manual');
         });
 
-        Schema::create('image_uploads', function (Blueprint $table) {
+        Schema::create('image_uploads', function (Blueprint $table): void {
             $table->id();
             $table->uuid();
 
@@ -69,16 +69,16 @@ return new class extends Migration
     {
         Schema::dropIfExists('image_uploads');
 
-        Schema::table('image_versions', function (Blueprint $table) {
+        Schema::table('image_versions', function (Blueprint $table): void {
             $table->dropColumn('source');
         });
 
-        Schema::table('image_definitions', function (Blueprint $table) {
+        Schema::table('image_definitions', function (Blueprint $table): void {
             $table->dropUnique(['registry_slug']);
             $table->dropColumn('registry_slug');
         });
 
-        Schema::table('image_groups', function (Blueprint $table) {
+        Schema::table('image_groups', function (Blueprint $table): void {
             $table->dropUnique(['registry_slug']);
             $table->dropColumn('registry_slug');
         });

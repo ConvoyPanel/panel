@@ -70,7 +70,7 @@ function fakeCertificates(string $fingerprint, bool $savedCaVerifies = true): vo
     });
 }
 
-it('changes nothing while the fingerprint matches', function () {
+it('changes nothing while the fingerprint matches', function (): void {
     Http::fake();
     $node = caAgent();
 
@@ -83,7 +83,7 @@ it('changes nothing while the fingerprint matches', function () {
     Http::assertNothingSent();
 });
 
-it('treats an agent that reports no fingerprint as unchanged', function () {
+it('treats an agent that reports no fingerprint as unchanged', function (): void {
     Http::fake();
     $node = caAgent();
 
@@ -92,7 +92,7 @@ it('treats an agent that reports no fingerprint as unchanged', function () {
     expect($node->refresh()->tls_ca)->toBe(clusterCa('old'));
 });
 
-it('asks for the CA when the fingerprint changes', function () {
+it('asks for the CA when the fingerprint changes', function (): void {
     Http::fake();
     $node = caAgent();
 
@@ -108,7 +108,7 @@ it('asks for the CA when the fingerprint changes', function () {
         ->and($node->pending_tls_ca)->toBeNull();
 });
 
-it('takes a new CA that Proxmox confirms over the saved CA', function () {
+it('takes a new CA that Proxmox confirms over the saved CA', function (): void {
     fakeCertificates(NEW_CA_FINGERPRINT);
     // Off for the node itself: the check verifies anyway.
     $node = caAgent(['should_verify_tls' => false]);
@@ -128,7 +128,7 @@ it('takes a new CA that Proxmox confirms over the saved CA', function () {
         ]);
 });
 
-it('holds a new CA it can\'t verify and keeps using the saved one', function (Closure $fake) {
+it('holds a new CA it can\'t verify and keeps using the saved one', function (Closure $fake): void {
     $fake();
     $node = caAgent();
 
@@ -149,7 +149,7 @@ it('holds a new CA it can\'t verify and keeps using the saved one', function (Cl
     'Proxmox reports another CA' => [fn () => fakeCertificates(OLD_CA_FINGERPRINT)],
 ]);
 
-it('holds a new CA for a node behind an agent address override', function () {
+it('holds a new CA for a node behind an agent address override', function (): void {
     fakeCertificates(NEW_CA_FINGERPRINT);
     $node = caAgent(['agent_public_url' => 'https://agent.example.net']);
 
@@ -159,7 +159,7 @@ it('holds a new CA for a node behind an agent address override', function () {
         ->and($node->pending_tls_ca)->toBe(clusterCa('new'));
 });
 
-it('drops a held CA when the cluster goes back to the saved one', function () {
+it('drops a held CA when the cluster goes back to the saved one', function (): void {
     Http::fake();
     $node = caAgent(['pending_tls_ca' => clusterCa('new'), 'pending_tls_ca_at' => now()]);
 
@@ -168,7 +168,7 @@ it('drops a held CA when the cluster goes back to the saved one', function () {
     expect($node->refresh()->pending_tls_ca)->toBeNull();
 });
 
-it('leaves a node it verifies nothing on without a CA', function () {
+it('leaves a node it verifies nothing on without a CA', function (): void {
     Http::fake();
     $node = caAgent(['tls_ca' => null, 'should_verify_tls' => false]);
 
@@ -177,7 +177,7 @@ it('leaves a node it verifies nothing on without a CA', function () {
     expect($node->refresh()->tls_ca)->toBeNull();
 });
 
-it('gives a node known by a public certificate its cluster CA once Proxmox confirms it', function (bool $confirmed) {
+it('gives a node known by a public certificate its cluster CA once Proxmox confirms it', function (bool $confirmed): void {
     // Saved without one when it was enrolled. It needs it when it serves its Proxmox certificate again.
     $node = caAgent(['tls_ca' => null]);
     Http::fake(['*' => Http::response(['data' => [[
@@ -192,7 +192,7 @@ it('gives a node known by a public certificate its cluster CA once Proxmox confi
         ->and($node->pending_tls_ca)->toBeNull();
 })->with([true, false]);
 
-it('lets an admin approve a held CA', function () {
+it('lets an admin approve a held CA', function (): void {
     $node = caAgent(['pending_tls_ca' => clusterCa('new'), 'pending_tls_ca_at' => now()]);
 
     $this->actingAs(admin())
@@ -211,7 +211,7 @@ it('lets an admin approve a held CA', function () {
         ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_NODE_CLUSTER_CA_APPROVED)->sole()->actor_id)->toBe($admin->id);
 });
 
-it('has nothing to approve without a held CA', function () {
+it('has nothing to approve without a held CA', function (): void {
     $node = caAgent();
 
     $this->actingAs(admin())
@@ -219,8 +219,8 @@ it('has nothing to approve without a held CA', function () {
         ->assertConflict();
 });
 
-describe('re-enrollment', function () {
-    beforeEach(function () {
+describe('re-enrollment', function (): void {
+    beforeEach(function (): void {
         // Enrollment is throttled per IP, and the limiter outlives the rollback.
         Cache::flush();
     });
@@ -253,7 +253,7 @@ describe('re-enrollment', function () {
         });
     }
 
-    it('gives a node without a CA the one its agent sent', function () {
+    it('gives a node without a CA the one its agent sent', function (): void {
         fakeAgentTrust(systemStorePasses: false);
         $node = caAgent(['tls_ca' => null, 'should_verify_tls' => false]);
 
@@ -262,7 +262,7 @@ describe('re-enrollment', function () {
         expect($node->refresh()->tls_ca)->toBe(clusterCa('new'));
     });
 
-    it('gives a verified node without a CA the one its agent sent when only that verifies it', function () {
+    it('gives a verified node without a CA the one its agent sent when only that verifies it', function (): void {
         fakeAgentTrust(systemStorePasses: false);
         $node = caAgent(['tls_ca' => null]);
 
@@ -271,7 +271,7 @@ describe('re-enrollment', function () {
         expect($node->refresh()->tls_ca)->toBe(clusterCa('new'));
     });
 
-    it('keeps the CA of a node that serves a public certificate too', function () {
+    it('keeps the CA of a node that serves a public certificate too', function (): void {
         fakeAgentTrust(systemStorePasses: true);
         $node = caAgent(['tls_ca' => null]);
 
@@ -280,7 +280,7 @@ describe('re-enrollment', function () {
         expect($node->refresh()->tls_ca)->toBe(clusterCa('new'));
     });
 
-    it('replaces the saved CA and drops one that was held', function () {
+    it('replaces the saved CA and drops one that was held', function (): void {
         fakeAgentTrust(systemStorePasses: false);
         $node = caAgent(['pending_tls_ca' => clusterCa('new'), 'pending_tls_ca_at' => now()]);
 

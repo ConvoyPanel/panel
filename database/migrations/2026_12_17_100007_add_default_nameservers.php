@@ -12,22 +12,22 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('address_block_groups', function (Blueprint $table) {
+        Schema::table('address_block_groups', function (Blueprint $table): void {
             $table->json('nameservers')->nullable();
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->json('nameservers')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('address_block_groups', function (Blueprint $table) {
+        Schema::table('address_block_groups', function (Blueprint $table): void {
             $table->dropColumn('nameservers');
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn('nameservers');
         });
     }

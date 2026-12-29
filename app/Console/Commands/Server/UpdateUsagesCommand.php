@@ -30,7 +30,7 @@ class UpdateUsagesCommand extends Command
 
         $nodes = Node::all()->reject(SkipIfNodeIsDown::isDown(...));
 
-        $nodes->each(function (Node $node) {
+        $nodes->each(function (Node $node): void {
             (new Task($this->output))->render("Node {$node->fqdn}", function () use ($node) {
                 SyncServerUsagesJob::dispatch($node->id)->onQueue(JobQueue::SYNC);
 

@@ -104,7 +104,7 @@ class NodeReachability
 
     public function markUp(Node $node): void
     {
-        $this->cache(function () use ($node) {
+        $this->cache(function () use ($node): void {
             Cache::forget($this->key($node, 'failures'));
             Cache::forget($this->key($node, 'down'));
         });
@@ -291,7 +291,7 @@ class NodeReachability
             return;
         }
 
-        $this->cache(function () use ($node, $error, $reason, $held) {
+        $this->cache(function () use ($node, $error, $reason, $held): void {
             // Right after a failed call there's no point in letting another one through.
             Cache::put($this->key($node, 'retry'), true, self::RETRY_SECONDS);
             Cache::put($this->key($node, 'down'), [

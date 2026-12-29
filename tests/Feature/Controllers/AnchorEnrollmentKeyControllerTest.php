@@ -8,7 +8,7 @@ use App\Models\AuditLog;
 use App\Services\Anchor\AnchorEnrollmentKeyService;
 use App\Services\Api\CreateApplicationTokenService;
 
-it('shows the token once, at creation, and never again', function () {
+it('shows the token once, at creation, and never again', function (): void {
     $response = $this->actingAs(admin())
         ->postJson('/api/admin/anchors/enrollment-keys', ['name' => 'Rack 4'])
         ->assertCreated();
@@ -29,7 +29,7 @@ it('shows the token once, at creation, and never again', function () {
         ->and($index->json('data.0'))->not->toHaveKey('tokenHash');
 });
 
-it('defaults to a single-use, short-lived key', function () {
+it('defaults to a single-use, short-lived key', function (): void {
     $this->actingAs(admin())
         ->postJson('/api/admin/anchors/enrollment-keys', ['name' => 'One box'])
         ->assertCreated()
@@ -43,7 +43,7 @@ it('defaults to a single-use, short-lived key', function () {
         ->toEqualWithDelta(-AnchorEnrollmentKeyService::DEFAULT_TTL_MINUTES, 1);
 });
 
-it('makes the dangerous shape reachable only by asking for it explicitly', function () {
+it('makes the dangerous shape reachable only by asking for it explicitly', function (): void {
     // An unlimited, never-expiring key is expressible -- a machine image needs
     // one -- but you cannot arrive at it by omitting a parameter.
     $this->actingAs(admin())
@@ -59,7 +59,7 @@ it('makes the dangerous shape reachable only by asking for it explicitly', funct
     expect(AnchorEnrollmentKey::sole()->status())->toBe(EnrollmentKeyStatus::ACTIVE);
 });
 
-it('scopes a key to one mode when asked', function () {
+it('scopes a key to one mode when asked', function (): void {
     $this->actingAs(admin())
         ->postJson('/api/admin/anchors/enrollment-keys', ['name' => 'Relays only', 'mode' => 'relay'])
         ->assertCreated()
@@ -78,14 +78,14 @@ it('scopes a key to one mode when asked', function () {
         ->and($open->permits(AnchorMode::RELAY))->toBeTrue();
 });
 
-it('derives every terminal status without anyone writing to the row', function () {
+it('derives every terminal status without anyone writing to the row', function (): void {
     expect(AnchorEnrollmentKey::factory()->create()->status())->toBe(EnrollmentKeyStatus::ACTIVE)
         ->and(AnchorEnrollmentKey::factory()->revoked()->create()->status())->toBe(EnrollmentKeyStatus::REVOKED)
         ->and(AnchorEnrollmentKey::factory()->expired()->create()->status())->toBe(EnrollmentKeyStatus::EXPIRED)
         ->and(AnchorEnrollmentKey::factory()->exhausted()->create()->status())->toBe(EnrollmentKeyStatus::EXHAUSTED);
 });
 
-it('keeps the usable scope and status() in agreement', function () {
+it('keeps the usable scope and status() in agreement', function (): void {
     // They are two implementations of one question -- SQL and PHP -- so the
     // only thing worth asserting is that they never disagree.
     AnchorEnrollmentKey::factory()->create();
@@ -103,7 +103,7 @@ it('keeps the usable scope and status() in agreement', function () {
         ->and($usableIds)->toHaveCount(2);
 });
 
-it('withdraws a key without erasing what it admitted', function () {
+it('withdraws a key without erasing what it admitted', function (): void {
     $key = AnchorEnrollmentKey::factory()->create(['uses' => 3, 'max_uses' => null]);
 
     $this->actingAs(admin())
@@ -120,7 +120,7 @@ it('withdraws a key without erasing what it admitted', function () {
         ->and($key->revoked_at)->not->toBeNull();
 });
 
-it('refuses to delete a key that can still admit a machine', function () {
+it('refuses to delete a key that can still admit a machine', function (): void {
     $key = AnchorEnrollmentKey::factory()->create();
 
     // Deleting an active key would be a quieter revocation, and the quiet path
@@ -142,7 +142,7 @@ it('refuses to delete a key that can still admit a machine', function () {
     expect(AnchorEnrollmentKey::find($key->id))->toBeNull();
 });
 
-it('records the terms of a key but never its token', function () {
+it('records the terms of a key but never its token', function (): void {
     $response = $this->actingAs(admin())
         ->postJson('/api/admin/anchors/enrollment-keys', [
             'name' => 'Rack 4',
@@ -159,14 +159,14 @@ it('records the terms of a key but never its token', function () {
         ->and(json_encode($log->properties))->not->toContain($response->json('data.token'));
 });
 
-it('rejects a key request that only an admin may make', function () {
+it('rejects a key request that only an admin may make', function (): void {
     $this->postJson('/api/admin/anchors/enrollment-keys', ['name' => 'No auth'])
         ->assertUnauthorized();
 
     expect(AnchorEnrollmentKey::count())->toBe(0);
 });
 
-it('validates the terms it is given', function () {
+it('validates the terms it is given', function (): void {
     $this->actingAs(admin())
         ->postJson('/api/admin/anchors/enrollment-keys', ['name' => ''])
         ->assertJsonValidationErrors('name');
@@ -184,7 +184,7 @@ it('validates the terms it is given', function () {
         ->assertJsonValidationErrors('expires_in_minutes');
 });
 
-it('changes the tags on a key that can still be used', function () {
+it('changes the tags on a key that can still be used', function (): void {
     $key = app(AnchorEnrollmentKeyService::class)->issue(name: 'Rack 4', tags: ['fra'])->key;
 
     $this->actingAs(admin())
@@ -197,7 +197,7 @@ it('changes the tags on a key that can still be used', function () {
         ->toBe(['ams', 'nvme']);
 });
 
-it('refuses to change the tags on a key that is used up', function () {
+it('refuses to change the tags on a key that is used up', function (): void {
     $key = AnchorEnrollmentKey::factory()->exhausted()->create();
 
     $this->actingAs(admin())
@@ -207,7 +207,7 @@ it('refuses to change the tags on a key that is used up', function () {
     expect($key->fresh()->tags)->toBe([]);
 });
 
-it('rejects a tag that is not lowercase letters, digits and hyphens', function () {
+it('rejects a tag that is not lowercase letters, digits and hyphens', function (): void {
     $key = app(AnchorEnrollmentKeyService::class)->issue(name: 'Rack 4')->key;
 
     $this->actingAs(admin())
@@ -216,7 +216,7 @@ it('rejects a tag that is not lowercase letters, digits and hyphens', function (
         ->assertJsonValidationErrors('tags.0');
 });
 
-it('gives an application token a key', function () {
+it('gives an application token a key', function (): void {
     $token = app(CreateApplicationTokenService::class)->handle(admin(), 'ci')->plainTextToken;
 
     $this->withToken($token)
@@ -227,7 +227,7 @@ it('gives an application token a key', function () {
     expect(AnchorEnrollmentKey::sole()->created_by)->toBeNull();
 });
 
-it('prunes the keys that ended without letting anything in', function () {
+it('prunes the keys that ended without letting anything in', function (): void {
     $key = fn (string $name, array $attributes) => AnchorEnrollmentKey::factory()->create(['name' => $name, ...$attributes]);
 
     $key('expired', ['uses' => 0, 'expires_at' => now()->subDays(2)]);

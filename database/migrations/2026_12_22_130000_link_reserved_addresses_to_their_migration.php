@@ -12,14 +12,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('addresses', function (Blueprint $table) {
+        Schema::table('addresses', function (Blueprint $table): void {
             $table->foreignId('migration_deployment_id')->nullable()->index()->constrained('deployments')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::table('addresses', function (Blueprint $table) {
+        Schema::table('addresses', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('migration_deployment_id');
         });
     }

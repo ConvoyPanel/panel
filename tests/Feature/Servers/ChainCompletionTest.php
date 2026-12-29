@@ -15,7 +15,7 @@ use Illuminate\Queue\QueueServiceProvider;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Queue;
 
-it('flips the server to ready once the chain finishes', function () {
+it('flips the server to ready once the chain finishes', function (): void {
     fakeProxmox();
     app()->register(QueueServiceProvider::class, true);
     Queue::clearResolvedInstance('queue');

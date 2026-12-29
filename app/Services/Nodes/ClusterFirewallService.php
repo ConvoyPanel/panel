@@ -93,7 +93,7 @@ class ClusterFirewallService
             }
         }
 
-        $this->servers($cluster)->each(function (Server $server) {
+        $this->servers($cluster)->each(function (Server $server): void {
             try {
                 $this->serverFirewall->seedDefaultPolicies($server);
             } catch (RequestException $e) {

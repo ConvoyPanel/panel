@@ -12,7 +12,7 @@ use App\Services\Servers\ServerAddressChangeService;
 use App\Settings\MailSettings;
 use Illuminate\Support\Facades\Notification;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Notification::fake();
 
     $mail = app(MailSettings::class);
@@ -29,7 +29,7 @@ function addressChange(string $from, string $to): AddressChangeData
     return new AddressChangeData(str_contains($from, ':') ? AddressVersion::IPv6 : AddressVersion::IPv4, $from, $to);
 }
 
-it('emails the owner, shows it on the server\'s page and records an event', function () {
+it('emails the owner, shows it on the server\'s page and records an event', function (): void {
     $this->travelTo('2026-12-23 12:00');
 
     $this->changes->record($this->server, [
@@ -62,7 +62,7 @@ it('emails the owner, shows it on the server\'s page and records an event', func
     expect($event->properties['addresses'][0])->toBe(['version' => 'ipv4', 'from' => '203.0.113.24', 'to' => '198.51.100.24']);
 });
 
-it('says so when only ports changed, and which stopped working', function () {
+it('says so when only ports changed, and which stopped working', function (): void {
     $this->changes->record($this->server, [], [
         new PortChangeData(PortForwardProtocol::TCP, 22, '203.0.113.5:20001', '198.51.100.7:20004'),
         new PortChangeData(PortForwardProtocol::TCP, 80, '203.0.113.5:20002', null),
@@ -82,7 +82,7 @@ it('says so when only ports changed, and which stopped working', function () {
     });
 });
 
-it('sends nothing when the move changed nothing, or when mail isn\'t set up', function () {
+it('sends nothing when the move changed nothing, or when mail isn\'t set up', function (): void {
     $this->changes->record($this->server, [], []);
 
     expect($this->server->fresh()->address_change)->toBeNull();
@@ -96,7 +96,7 @@ it('sends nothing when the move changed nothing, or when mail isn\'t set up', fu
     expect($this->server->fresh()->address_change)->not->toBeNull();
 });
 
-it('shows what changed since the notice was last dismissed', function () {
+it('shows what changed since the notice was last dismissed', function (): void {
     $this->changes->record($this->server, [
         addressChange('203.0.113.24', '198.51.100.24'),
         addressChange('203.0.113.25', '198.51.100.25'),
@@ -117,7 +117,7 @@ it('shows what changed since the notice was last dismissed', function () {
     expect($this->server->fresh()->address_change)->toBeNull();
 });
 
-it('lets the owner dismiss the notice, and nobody they shared the server with', function () {
+it('lets the owner dismiss the notice, and nobody they shared the server with', function (): void {
     $this->changes->record($this->server, [addressChange('203.0.113.24', '198.51.100.24')], []);
 
     $subuser = User::factory()->create();

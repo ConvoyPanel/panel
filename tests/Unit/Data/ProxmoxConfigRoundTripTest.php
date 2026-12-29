@@ -9,7 +9,7 @@ use App\Extensions\Spatie\Data\Proxmox\PropertyList;
  * emit (NetworkDeviceData, TpmStateDiskData): parsing a real PVE string,
  * re-emitting it, and parsing again must not silently drop fields.
  */
-it('round-trips real PVE net device strings without dropping fields', function (string $raw) {
+it('round-trips real PVE net device strings without dropping fields', function (string $raw): void {
     $emit = fn (string $line) => NetworkDeviceData::fromRaw(['net0' => $line])->first()->toProxmoxString()[1];
 
     $e1 = $emit($raw);
@@ -32,7 +32,7 @@ it('round-trips real PVE net device strings without dropping fields', function (
     'unmodeled keys preserved' => ['virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,mtu=1500,mystery=42,another_unknown=foo'],
 ]);
 
-it('round-trips real PVE tpmstate strings, preserving version and unmodeled keys', function (string $raw) {
+it('round-trips real PVE tpmstate strings, preserving version and unmodeled keys', function (string $raw): void {
     $e1 = TpmStateDiskData::fromRaw($raw)->toProxmoxString();
     $e2 = TpmStateDiskData::fromRaw($e1)->toProxmoxString();
 

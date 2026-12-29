@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Http;
  * node it left. Starting one is covered in PowerCommandTest, and the move that
  * leaves it like this in ServerMigrationAnchorTest.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     [, , $this->server] = createServerModel();
     $this->deployment = $this->server->deployments()->create([
         'type' => DeploymentType::MIGRATE,
@@ -36,7 +36,7 @@ beforeEach(function () {
         ->map(fn (array $pair) => $pair[0][$key])->values()->all();
 });
 
-it('stays suspended, because lifting that would start it', function () {
+it('stays suspended, because lifting that would start it', function (): void {
     $this->server->update(['suspended_at' => now(), 'is_started_on_unsuspend' => true]);
 
     $this->actingAs(admin())->postJson("{$this->path}/settings/unsuspend")
@@ -50,7 +50,7 @@ it('stays suspended, because lifting that would start it', function () {
     $this->postJson("{$this->path}/settings/unsuspend")->assertNoContent();
 });
 
-it('gets start on boot with its network, so that its node does not start it before', function () {
+it('gets start on boot with its network, so that its node does not start it before', function (): void {
     $this->actingAs(admin())->getJson("{$this->path}/settings/hardware")->assertJsonPath('data.start_on_boot', true);
     $this->patchJson("{$this->path}/settings/hardware", ['start_on_boot' => false])->assertOk();
     expect($this->server->fresh())->pending_network->starts_on_boot->toBeFalse();
@@ -64,7 +64,7 @@ it('gets start on boot with its network, so that its node does not start it befo
     expect(($this->writes)('onboot'))->toBe([1]);
 });
 
-it('can start once its network is written in another way', function (Closure $write, array $onboot) {
+it('can start once its network is written in another way', function (Closure $write, array $onboot): void {
     $write($this->server->fresh());
 
     expect($this->server->fresh()->isNetworkPending())->toBeFalse()
@@ -74,13 +74,13 @@ it('can start once its network is written in another way', function (Closure $wr
     'its plan is changed' => [fn ($server) => app(VmSyncService::class)->handle($server), [1]],
     // The image or the backup says whether that one starts with its node.
     'it is rebuilt' => [fn ($server) => app(VmSyncService::class)->handle($server, freshGuest: true), []],
-    'a backup is restored' => [function ($server) {
+    'a backup is restored' => [function ($server): void {
         $server->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
         app(VmSyncService::class)->handle($server);
     }, []],
 ]);
 
-it('keeps the migration it can go on with, however old it is', function () {
+it('keeps the migration it can go on with, however old it is', function (): void {
     $this->artisan('maintenance:prune-deployments')->assertSuccessful();
     expect(Deployment::find($this->deployment->id))->not->toBeNull();
 

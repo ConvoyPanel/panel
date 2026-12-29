@@ -55,7 +55,7 @@ trait ValidatesBlockGeometry
 
     protected function validateBlockGeometry(Validator $validator, AddressVersion $version): void
     {
-        $validator->after(function (Validator $validator) use ($version) {
+        $validator->after(function (Validator $validator) use ($version): void {
             // The per-field rules run first; without numeric prefixes there is nothing to compare.
             if ($validator->errors()->hasAny(['prefix_length_from', 'prefix_length_to'])) {
                 return;

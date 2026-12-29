@@ -8,8 +8,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
-            $table->after('disk', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
+            $table->after('disk', function (Blueprint $table): void {
                 $table->foreignId('primary_ipv4_address_id')
                     ->nullable()
                     ->constrained('addresses')
@@ -25,7 +25,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('primary_ipv4_address_id');
             $table->dropConstrainedForeignId('primary_ipv6_address_id');
         });

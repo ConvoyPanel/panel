@@ -23,7 +23,7 @@ class PollNodeStatusesCommand extends Command
     {
         $this->info('Queuing node status polls.');
 
-        Node::query()->each(function (Node $node) {
+        Node::query()->each(function (Node $node): void {
             (new Task($this->output))->render("Node {$node->fqdn}", function () use ($node) {
                 PollNodeStatusJob::dispatch($node->id);
 

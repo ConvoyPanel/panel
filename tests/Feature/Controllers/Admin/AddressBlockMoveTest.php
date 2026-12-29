@@ -12,7 +12,7 @@ use App\Models\Node;
 use App\Models\Server;
 use Illuminate\Support\Facades\Bus;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Bus::fake([BatchSyncNetworkSettingsJob::class]);
 
     $this->node = Node::factory()->create();
@@ -48,7 +48,7 @@ function serverInBlock(AddressBlock $block, ?NetworkInterface $bridge, Node $nod
     return $server;
 }
 
-it('moves a block and its addresses to another pool', function () {
+it('moves a block and its addresses to another pool', function (): void {
     $address = Address::factory()->for($this->block)->create();
 
     moveBlock($this->block, $this->target)
@@ -63,7 +63,7 @@ it('moves a block and its addresses to another pool', function () {
     Bus::assertDispatched(BatchSyncNetworkSettingsJob::class, fn ($job) => $job->addressBlock->is($this->block));
 });
 
-it('moves a block in use when the target pool reaches its servers', function () {
+it('moves a block in use when the target pool reaches its servers', function (): void {
     $this->bridge->addressBlockGroups()->attach([$this->source->id, $this->target->id]);
     $server = serverInBlock($this->block, $this->bridge, $this->node);
 
@@ -72,7 +72,7 @@ it('moves a block in use when the target pool reaches its servers', function () 
     expect($server->addresses()->sole()->addressBlock->address_block_group_id)->toBe($this->target->id);
 });
 
-it('refuses a move that leaves a server without a path to its addresses', function () {
+it('refuses a move that leaves a server without a path to its addresses', function (): void {
     $this->bridge->addressBlockGroups()->attach($this->source->id);
     // On the node, but another bridge than the server's.
     NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr1'])
@@ -89,7 +89,7 @@ it('refuses a move that leaves a server without a path to its addresses', functi
     Bus::assertNotDispatched(BatchSyncNetworkSettingsJob::class);
 });
 
-it('refuses a move to a pool kept to another VLAN on the server\'s bridge', function () {
+it('refuses a move to a pool kept to another VLAN on the server\'s bridge', function (): void {
     $this->bridge->update(['is_vlan_aware' => true]);
     $this->bridge->addressBlockGroups()->attach($this->source->id);
     $this->bridge->addressBlockGroups()->attach($this->target->id, ['vlan_tag' => 20]);
@@ -98,7 +98,7 @@ it('refuses a move to a pool kept to another VLAN on the server\'s bridge', func
     moveBlock($this->block, $this->target)->assertJsonValidationErrorFor('address_block_group_id');
 });
 
-it('checks the node of a server with no bridge on record', function () {
+it('checks the node of a server with no bridge on record', function (): void {
     $this->bridge->addressBlockGroups()->attach($this->source->id);
     serverInBlock($this->block, null, $this->node);
 
@@ -109,7 +109,7 @@ it('checks the node of a server with no bridge on record', function () {
     moveBlock($this->block, $this->target)->assertOk();
 });
 
-it('names a few stranded servers and counts the rest', function () {
+it('names a few stranded servers and counts the rest', function (): void {
     foreach (['a', 'b', 'c', 'd', 'e'] as $name) {
         serverInBlock($this->block, $this->bridge, $this->node, ['name' => $name]);
     }
@@ -120,11 +120,11 @@ it('names a few stranded servers and counts the rest', function () {
         ->toContain('their networks');
 });
 
-it('refuses a move to the pool the block is already in', function () {
+it('refuses a move to the pool the block is already in', function (): void {
     moveBlock($this->block, $this->source)->assertJsonValidationErrorFor('address_block_group_id');
 });
 
-it('refuses to move a NAT network\'s block or move a block into one', function () {
+it('refuses to move a NAT network\'s block or move a block into one', function (): void {
     $nat = NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'natnet']);
     $natPool = AddressBlockGroup::factory()->create(['nat_network_id' => $nat->id]);
     $natBlock = AddressBlock::factory()->for($natPool)->create([
@@ -141,7 +141,7 @@ it('refuses to move a NAT network\'s block or move a block into one', function (
         ->and($this->block->fresh()->address_block_group_id)->toBe($this->source->id);
 });
 
-it('needs a target pool that exists', function () {
+it('needs a target pool that exists', function (): void {
     $this->actingAs(admin())
         ->postJson("/api/admin/address-block-groups/{$this->source->id}/address-blocks/{$this->block->id}/move", [
             'address_block_group_id' => 999999,
@@ -149,7 +149,7 @@ it('needs a target pool that exists', function () {
         ->assertJsonValidationErrorFor('address_block_group_id');
 });
 
-it('needs permission to manage pools', function () {
+it('needs permission to manage pools', function (): void {
     moveBlock($this->block, $this->target, operator([AdminPermission::ADDRESS_BLOCK_GROUPS_READ]))->assertForbidden();
     moveBlock($this->block, $this->target, operator([AdminPermission::ADDRESS_BLOCK_GROUPS_MANAGE]))->assertOk();
 });

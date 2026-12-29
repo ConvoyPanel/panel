@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     $this->uuid = Str::uuid()->toString();
     [$this->owner, $this->east, $this->server] = createServerModel();
@@ -62,7 +62,7 @@ function beginMove(array $transfer = []): void
     ]);
 }
 
-it("lists the VMs with a missing server's UUID", function () {
+it("lists the VMs with a missing server's UUID", function (): void {
     $location = ['node_id' => $this->west->id, 'node_name' => 'us-west', 'vmid' => 161, 'state' => 'running'];
     $path = "/api/admin/servers/{$this->server->uuid}";
     $this->actingAs(admin());
@@ -92,7 +92,7 @@ it("lists the VMs with a missing server's UUID", function () {
     $this->getJson($path)->assertJsonPath('data.guest_locations', []);
 });
 
-it('goes by the UUID only', function () {
+it('goes by the UUID only', function (): void {
     $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, []);
     $this->actingAs(admin());
     pollWest(Str::uuid()->toString());
@@ -105,7 +105,7 @@ it('goes by the UUID only', function () {
     $this->getJson("/api/admin/servers/{$this->server->uuid}")->assertJsonPath('data.guest_locations', []);
 });
 
-it("doesn't tell the customer", function () {
+it("doesn't tell the customer", function (): void {
     $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, []);
     pollWest($this->uuid);
 
@@ -116,7 +116,7 @@ it("doesn't tell the customer", function () {
         ->assertJsonMissingPath('data.guest_locations');
 });
 
-it('finds the copy that an interrupted move left while changes are paused', function (array $transfer, array $onEast, ?int $foundOn) {
+it('finds the copy that an interrupted move left while changes are paused', function (array $transfer, array $onEast, ?int $foundOn): void {
     beginMove($transfer);
     app(NodeChangePause::class)->begin();
     app(GuestStateCache::class)->put($this->east, $onEast);
@@ -134,7 +134,7 @@ it('finds the copy that an interrupted move left while changes are paused', func
     'one that the move goes on with' => [['source_destroy_requested_at' => '2026-12-24 09:00:00'], [], null],
 ]);
 
-it('leaves a server alone whose failed move only has to go on', function () {
+it('leaves a server alone whose failed move only has to go on', function (): void {
     beginMove(['source_destroy_requested_at' => now()]);
     $deployment = $this->server->deployments()->sole();
     $deployment->update(['status' => DeploymentStatus::FAILED, 'completed_at' => now()]);
@@ -148,7 +148,7 @@ it('leaves a server alone whose failed move only has to go on', function () {
         ->assertJsonPath('data.guest_locations', []);
 });
 
-it("doesn't keep the VMID of a failed move that can't go on", function (array $transfer, bool $isKept) {
+it("doesn't keep the VMID of a failed move that can't go on", function (array $transfer, bool $isKept): void {
     beginMove(['source_destroy_requested_at' => now(), ...$transfer]);
     $this->server->deployments()->sole()->update(['status' => DeploymentStatus::FAILED, 'completed_at' => now()]);
     $this->server->update(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
@@ -163,14 +163,14 @@ it("doesn't keep the VMID of a failed move that can't go on", function (array $t
     'an earlier one of a server that has moved since' => [['source_vmid' => 140], false],
 ]);
 
-it("leaves the copy of a move out of the VMs without a server when changes aren't paused", function () {
+it("leaves the copy of a move out of the VMs without a server when changes aren't paused", function (): void {
     beginMove();
     pollWest($this->uuid);
 
     expect(UnmanagedGuest::query()->count())->toBe(0);
 });
 
-it('offers the VM of an interrupted move for import only while changes are paused', function () {
+it('offers the VM of an interrupted move for import only while changes are paused', function (): void {
     beginMove();
     app(GuestStateCache::class)->put($this->east, [100 => 'running']);
     pollWest($this->uuid);
@@ -186,7 +186,7 @@ it('offers the VM of an interrupted move for import only while changes are pause
     expect($reason())->toBe(ImportBlockReason::VmidTaken);
 });
 
-it("recognizes the VM of an interrupted move once it's imported, and not as the old server's", function () {
+it("recognizes the VM of an interrupted move once it's imported, and not as the old server's", function (): void {
     beginMove();
     pollWest($this->uuid);
     $imported = Server::factory()->create([

@@ -12,7 +12,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('queued_migrations', function (Blueprint $table) {
+        Schema::create('queued_migrations', function (Blueprint $table): void {
             $table->id();
             $table->uuid('batch')->index();
             $table->foreignId('server_id')->unique()->constrained()->cascadeOnDelete();

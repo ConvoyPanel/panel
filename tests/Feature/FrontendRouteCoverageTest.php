@@ -174,7 +174,7 @@ function frontendRouteActions(): array
     return $called;
 }
 
-it('calls every panel and client route from the frontend', function () {
+it('calls every panel and client route from the frontend', function (): void {
     $called = frontendRouteActions();
 
     $uncalled = collect(panelRouteActions())
@@ -187,7 +187,7 @@ it('calls every panel and client route from the frontend', function () {
     expect($uncalled)->toBe([]);
 });
 
-it('lists only routes that exist and still have no caller', function () {
+it('lists only routes that exist and still have no caller', function (): void {
     $routes = array_flip(panelRouteActions());
     $called = frontendRouteActions();
 

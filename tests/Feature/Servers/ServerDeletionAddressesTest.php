@@ -5,7 +5,7 @@ use App\Enums\Network\AddressStateReason;
 use App\Models\Address;
 use App\Models\AddressBlock;
 
-it('frees its addresses when a server is deleted', function () {
+it('frees its addresses when a server is deleted', function (): void {
     [$_, $_, $server] = createServerModel();
     $block = AddressBlock::factory()->create(['base_ip' => '192.0.2.0']);
     $assigned = Address::factory()->for($block)->create([
@@ -38,7 +38,7 @@ it('frees its addresses when a server is deleted', function () {
     expect($other->refresh()->state)->toBe(AddressState::Reserved);
 });
 
-it('frees the addresses earlier deletions left assigned', function () {
+it('frees the addresses earlier deletions left assigned', function (): void {
     $block = AddressBlock::factory()->create(['base_ip' => '192.0.2.0']);
     $stuck = Address::factory()->for($block)->create([
         'ip' => '192.0.2.10',

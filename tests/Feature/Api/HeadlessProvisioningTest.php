@@ -20,7 +20,7 @@ use phpseclib3\Crypt\EC;
  * What an integration needs to create servers and accounts on its own: ids it can find them
  * by again, retries that do not double up, and placement it does not have to work out.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     Http::fake([
         '*/api2/json/cluster/nextid*' => Http::response(['data' => 12345]),
         // No guests yet, so the first VMID is nextid's.
@@ -65,7 +65,7 @@ function nodeWithParts(array $attributes = []): Node
     return $node;
 }
 
-it('refuses a disk that is not a whole number of GiB', function (array $limits, string $field) {
+it('refuses a disk that is not a whole number of GiB', function (array $limits, string $field): void {
     $node = nodeWithParts();
 
     $this->withToken($this->token)
@@ -78,8 +78,8 @@ it('refuses a disk that is not a whole number of GiB', function (array $limits, 
     'a data disk in GiB' => [['disks' => [['storage_id' => 1, 'size' => 50]]], 'limits.disks.0.size'],
 ]);
 
-describe('external ids', function () {
-    it('stores a server external id and finds the server by it', function () {
+describe('external ids', function (): void {
+    it('stores a server external id and finds the server by it', function (): void {
         $node = nodeWithParts();
 
         $this->withToken($this->token)
@@ -94,7 +94,7 @@ describe('external ids', function () {
             ->assertJsonPath('data.0.external_id', 'whmcs-42');
     });
 
-    it('refuses a second server with the same external id', function () {
+    it('refuses a second server with the same external id', function (): void {
         $node = nodeWithParts();
         Server::factory()->for($node)->create(['external_id' => 'whmcs-42']);
 
@@ -103,7 +103,7 @@ describe('external ids', function () {
             ->assertJsonValidationErrorFor('external_id');
     });
 
-    it('hides a server external id from its owner', function () {
+    it('hides a server external id from its owner', function (): void {
         $node = nodeWithParts();
         $server = Server::factory()->for($node)->for($this->owner)->create(['external_id' => 'whmcs-42']);
 
@@ -113,7 +113,7 @@ describe('external ids', function () {
             ->assertJsonPath('data.external_id', null);
     });
 
-    it('stores, filters and updates a user external id', function () {
+    it('stores, filters and updates a user external id', function (): void {
         $this->withToken($this->token)
             ->postJson('/api/application/v1/users', [
                 'name' => 'Ada',
@@ -143,8 +143,8 @@ describe('external ids', function () {
     });
 });
 
-describe('idempotency keys', function () {
-    it('replays the first response to a retried create', function () {
+describe('idempotency keys', function (): void {
+    it('replays the first response to a retried create', function (): void {
         $key = (string) Str::uuid();
 
         $first = $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
@@ -160,7 +160,7 @@ describe('idempotency keys', function () {
             ->and(Relay::query()->where('name', 'fra')->count())->toBe(1);
     });
 
-    it('refuses a key reused for a different request', function () {
+    it('refuses a key reused for a different request', function (): void {
         $key = (string) Str::uuid();
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
@@ -173,7 +173,7 @@ describe('idempotency keys', function () {
             ->assertJsonPath('code', 'idempotency_key_reused');
     });
 
-    it('counts the query string as part of the request', function () {
+    it('counts the query string as part of the request', function (): void {
         $body = ['name' => 'fra', 'public_url' => 'https://fra.example.com'];
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', 'k1')
@@ -185,7 +185,7 @@ describe('idempotency keys', function () {
             ->assertJsonPath('code', 'idempotency_key_reused');
     });
 
-    it('does not remember a request that failed', function () {
+    it('does not remember a request that failed', function (): void {
         $key = (string) Str::uuid();
 
         $this->withToken($this->token)->withHeader('Idempotency-Key', $key)
@@ -199,7 +199,7 @@ describe('idempotency keys', function () {
             ->assertHeaderMissing('Idempotent-Replayed');
     });
 
-    it('keeps keys apart between tokens', function () {
+    it('keeps keys apart between tokens', function (): void {
         $admin = User::factory()->create(['is_root_admin' => true]);
         $other = app(CreateApplicationTokenService::class)->handle($admin, 'other')->plainTextToken;
 
@@ -217,7 +217,7 @@ describe('idempotency keys', function () {
     });
 });
 
-it('creates a server with tags of its own', function () {
+it('creates a server with tags of its own', function (): void {
     $node = nodeWithParts();
 
     $this->withToken($this->token)
@@ -228,8 +228,8 @@ it('creates a server with tags of its own', function () {
     expect(Server::query()->sole()->tags)->toBe(['nomail']);
 });
 
-describe('placement', function () {
-    it('picks the emptiest node carrying the tags, with its storage and bridge', function () {
+describe('placement', function (): void {
+    it('picks the emptiest node carrying the tags, with its storage and bridge', function (): void {
         $busy = nodeWithParts(['tags' => ['fra', 'nvme']]);
         Server::factory()->for($busy)->create(['memory' => 60 * 1024 * 1024 * 1024]);
         $idle = nodeWithParts(['tags' => ['fra', 'nvme']]);
@@ -245,7 +245,7 @@ describe('placement', function () {
             ->and($server->network_interface_id)->toBe($idle->networkInterfaces()->first()->id);
     });
 
-    it('picks from every node when the tag list is empty', function () {
+    it('picks from every node when the tag list is empty', function (): void {
         $node = nodeWithParts();
 
         $this->withToken($this->token)
@@ -254,7 +254,7 @@ describe('placement', function () {
             ->assertJsonPath('data.node_id', $node->id);
     });
 
-    it('reports a missing group once, and only what the request has to have', function () {
+    it('reports a missing group once, and only what the request has to have', function (): void {
         $errors = fn (array $body) => array_keys($this->withToken($this->token)
             ->postJson('/api/application/v1/servers', $body)
             ->assertUnprocessable()
@@ -268,7 +268,7 @@ describe('placement', function () {
             ->and($errors([...Arr::except($payload, 'node_tags'), 'limits' => ['cpu' => 1]]))->toContain('node_id')->not->toContain('storage_id', 'limits.network_interface_id');
     });
 
-    it('names a nested field as the request does', function () {
+    it('names a nested field as the request does', function (): void {
         $payload = provisioningPayload(['node_tags' => []]);
         Arr::set($payload, 'limits.speed_limit', 'fast');
 
@@ -276,7 +276,7 @@ describe('placement', function () {
             ->assertJsonValidationErrors(['limits.speed_limit' => 'The limits.speed_limit must be an integer.']);
     });
 
-    it('says so when no node with the tags has room', function () {
+    it('says so when no node with the tags has room', function (): void {
         nodeWithParts(['tags' => ['fra'], 'cpu_count' => 1]);
         nodeWithParts(['tags' => ['ams']]);
 
@@ -286,7 +286,7 @@ describe('placement', function () {
             ->assertJsonMissingValidationErrors(['node_id', 'storage_id', 'limits.network_interface_id']);
     });
 
-    it('fills in the storage and bridge for a named node', function () {
+    it('fills in the storage and bridge for a named node', function (): void {
         $node = nodeWithParts();
 
         $this->withToken($this->token)
@@ -297,8 +297,8 @@ describe('placement', function () {
     });
 });
 
-describe('presets', function () {
-    it('fills in the limits a create leaves out', function () {
+describe('presets', function (): void {
+    it('fills in the limits a create leaves out', function (): void {
         $node = nodeWithParts();
         $preset = ServerPreset::factory()->create([
             'settings' => [
@@ -332,7 +332,7 @@ describe('presets', function () {
             ->and($server->speed_limit)->toBe(100_000_000);
     });
 
-    it('places a server on a node carrying the preset tags', function () {
+    it('places a server on a node carrying the preset tags', function (): void {
         nodeWithParts(['tags' => ['ams']]);
         $fra = nodeWithParts(['tags' => ['fra']]);
         $preset = ServerPreset::factory()->create(['settings' => ['node_tags' => ['fra']]]);
@@ -343,7 +343,7 @@ describe('presets', function () {
             ->assertJsonPath('data.node_id', $fra->id);
     });
 
-    it('gives a server the preset tags unless the request names its own', function () {
+    it('gives a server the preset tags unless the request names its own', function (): void {
         nodeWithParts(['tags' => ['fra']]);
         $preset = ServerPreset::factory()->create(['settings' => ['node_tags' => ['fra'], 'tags' => ['nomail']]]);
         $create = fn (array $extra) => $this->withToken($this->token)
@@ -357,7 +357,7 @@ describe('presets', function () {
         expect(Server::query()->latest('id')->first()->tags)->toBe(['managed']);
     });
 
-    it('lets a node named in the request win over the preset tags', function () {
+    it('lets a node named in the request win over the preset tags', function (): void {
         $ams = nodeWithParts(['tags' => ['ams']]);
         nodeWithParts(['tags' => ['fra']]);
         $preset = ServerPreset::factory()->create(['settings' => ['node_tags' => ['fra']]]);
@@ -369,8 +369,8 @@ describe('presets', function () {
     });
 });
 
-describe('node and storage limits', function () {
-    it('creates nothing on a node that is not taking servers', function () {
+describe('node and storage limits', function (): void {
+    it('creates nothing on a node that is not taking servers', function (): void {
         $closed = nodeWithParts(['tags' => ['fra'], 'is_accepting_servers' => false]);
 
         $this->withToken($this->token)
@@ -389,7 +389,7 @@ describe('node and storage limits', function () {
             ->assertJsonPath('data.node_id', $open->id);
     });
 
-    it('holds a node to its vCPU overallocation', function () {
+    it('holds a node to its vCPU overallocation', function (): void {
         $node = nodeWithParts(['cpu_count' => 4, 'cpu_overallocate' => 50]);
         Server::factory()->for($node)->create(['cpu' => 4]);
 
@@ -403,7 +403,7 @@ describe('node and storage limits', function () {
             ->assertCreated();
     });
 
-    it('leaves vCPUs unlimited on a node with no overallocation set', function () {
+    it('leaves vCPUs unlimited on a node with no overallocation set', function (): void {
         $node = nodeWithParts(['cpu_count' => 4]);
         Server::factory()->for($node)->create(['cpu' => 40]);
 
@@ -412,7 +412,7 @@ describe('node and storage limits', function () {
             ->assertCreated();
     });
 
-    it('holds a storage to its overallocation, which live free space does not show on thin storage', function () {
+    it('holds a storage to its overallocation, which live free space does not show on thin storage', function (): void {
         $gib = 1024 * 1024 * 1024;
         $node = Node::factory()->create();
         $storage = Storage::factory()->create(['size' => 100 * $gib, 'overallocate' => 20]);
@@ -436,7 +436,7 @@ describe('node and storage limits', function () {
             ->assertCreated();
     });
 
-    it('passes over a bridge kept out of placement unless it is named', function () {
+    it('passes over a bridge kept out of placement unless it is named', function (): void {
         $node = Node::factory()->create(['tags' => ['fra']]);
         $node->storages()->attach(Storage::factory()->create());
         $nat = NetworkInterface::factory()->for($node)->create(['name' => 'natnet', 'is_placement_target' => false]);
@@ -458,7 +458,7 @@ describe('node and storage limits', function () {
         expect(Server::query()->latest('id')->value('network_interface_id'))->toBe($nat->id);
     });
 
-    it('places on a full storage only when no other has room, and never on one kept out of placement', function () {
+    it('places on a full storage only when no other has room, and never on one kept out of placement', function (): void {
         $gib = 1024 * 1024 * 1024;
         $node = Node::factory()->create(['tags' => ['fra']]);
         $full = Storage::factory()->create(['size' => 10 * $gib, 'overallocate' => 0]);
@@ -488,7 +488,7 @@ describe('node and storage limits', function () {
             ->assertCreated();
     });
 
-    it('leaves the storage backups go to for last', function () {
+    it('leaves the storage backups go to for last', function (): void {
         $node = Node::factory()->create(['tags' => ['fra']]);
         // A network share: plenty of room, which is what used to win.
         $share = Storage::factory()->create(['size' => 9000 * 1024 ** 3, 'pve_content' => 'images,backup']);
@@ -509,7 +509,7 @@ describe('node and storage limits', function () {
     });
 });
 
-it('installs ssh keys with the build and lets them stand in for a password', function () {
+it('installs ssh keys with the build and lets them stand in for a password', function (): void {
     $node = nodeWithParts();
     $image = installableImage();
     $key = EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH');
@@ -530,7 +530,7 @@ it('installs ssh keys with the build and lets them stand in for a password', fun
         ->not->toContain('update-password');
 });
 
-it('builds the virtual machine whatever the retired should_create_vm says', function () {
+it('builds the virtual machine whatever the retired should_create_vm says', function (): void {
     $node = nodeWithParts();
     $image = installableImage();
 
@@ -551,7 +551,7 @@ it('builds the virtual machine whatever the retired should_create_vm says', func
         ->toBe(['fetch-image', 'import', 'configure']);
 });
 
-it('needs an image unless the owner picks the OS', function () {
+it('needs an image unless the owner picks the OS', function (): void {
     $node = nodeWithParts();
 
     // `should_create_vm: false` used to make this a server with no VM, which
@@ -568,7 +568,7 @@ it('needs an image unless the owner picks the OS', function () {
     expect(Server::query()->count())->toBe(0);
 });
 
-it('keeps the image a server was built from on the server', function () {
+it('keeps the image a server was built from on the server', function (): void {
     $node = nodeWithParts();
     $image = installableImage();
 
@@ -589,7 +589,7 @@ it('keeps the image a server was built from on the server', function () {
         ->and($server->image_version_id)->toBe($image->latestVersion()->id);
 });
 
-it('rejects something that is not an ssh key', function () {
+it('rejects something that is not an ssh key', function (): void {
     $node = nodeWithParts();
 
     $this->withToken($this->token)
@@ -600,7 +600,7 @@ it('rejects something that is not an ssh key', function () {
         ->assertJsonValidationErrorFor('ssh_keys.0');
 });
 
-it('refuses a hostname Proxmox would refuse', function (string $hostname) {
+it('refuses a hostname Proxmox would refuse', function (string $hostname): void {
     $this->withToken($this->token)
         ->postJson('/api/application/v1/servers', provisioningPayload(['node_id' => nodeWithParts()->id, 'hostname' => $hostname]))
         ->assertJsonValidationErrors('hostname');

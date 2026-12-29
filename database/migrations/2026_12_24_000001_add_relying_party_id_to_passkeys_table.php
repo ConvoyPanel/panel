@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('passkeys', function (Blueprint $table) {
+        Schema::table('passkeys', function (Blueprint $table): void {
             // The host name the passkey was made at, the only one browsers offer it at.
             $table->string('relying_party_id')->nullable()->after('credential_id');
         });
@@ -21,7 +21,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('passkeys', function (Blueprint $table) {
+        Schema::table('passkeys', function (Blueprint $table): void {
             $table->dropColumn('relying_party_id');
         });
     }

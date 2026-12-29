@@ -56,7 +56,7 @@ final class PasswordPolicy
      */
     public static function withinByteCeiling(): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) {
+        return function (string $attribute, mixed $value, Closure $fail): void {
             if (is_string($value) && strlen($value) > self::MAX_BYTES) {
                 $fail(__('Passwords may be at most :bytes bytes long.', ['bytes' => self::MAX_BYTES]));
             }

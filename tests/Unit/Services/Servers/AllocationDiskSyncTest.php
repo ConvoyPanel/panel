@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Http;
 
 const DISK_GIB = 1024 * 1024 * 1024;
 
-it('allocates a secondary disk on the next free scsi slot, with the digest', function () {
+it('allocates a secondary disk on the next free scsi slot, with the digest', function (): void {
     fakeProxmox();
     [, , $server] = createServerModel();
 
@@ -29,7 +29,7 @@ it('allocates a secondary disk on the next free scsi slot, with the digest', fun
     expect($server->disks()->where('is_primary', false)->first()->interface)->toBe('scsi0');
 });
 
-it('batches multiple secondary disks into one write, as qcow2 where a disk is a file', function () {
+it('batches multiple secondary disks into one write, as qcow2 where a disk is a file', function (): void {
     fakeProxmox();
     [, , $server] = createServerModel();
 
@@ -46,7 +46,7 @@ it('batches multiple secondary disks into one write, as qcow2 where a disk is a 
         && ($request['scsi1'] ?? null) === 'hdd:20,discard=on,ssd=1,format=qcow2');
 });
 
-it('skips a disk already present on the VM (idempotent)', function () {
+it('skips a disk already present on the VM (idempotent)', function (): void {
     // The disk is already on scsi0 in the live config, and the row records it.
     fakeProxmox(['*/config' => Http::response(
         serverConfigFixture(['scsi0' => 'fast-nvme:vm-1-disk-1,size=50G']),
@@ -67,7 +67,7 @@ it('skips a disk already present on the VM (idempotent)', function () {
         && $request->method() === 'POST');
 });
 
-it('does nothing (no config read) when there are no secondary disks', function () {
+it('does nothing (no config read) when there are no secondary disks', function (): void {
     fakeProxmox();
     [, , $server] = createServerModel();
 

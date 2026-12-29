@@ -26,7 +26,7 @@ function pageFor(Throwable $exception): TestResponse
     );
 }
 
-it('says which service is down instead of "Server Error"', function (Throwable $cause, string $service, string $code) {
+it('says which service is down instead of "Server Error"', function (Throwable $cause, string $service, string $code): void {
     Log::spy();
     Route::get('/api/outage', fn () => throw $cause);
 
@@ -50,14 +50,14 @@ it('says which service is down instead of "Server Error"', function (Throwable $
     'Redis' => [fn () => new RedisException('Connection refused'), 'redis', 'redis_unreachable'],
 ]);
 
-it('leaves an ordinary database error alone', function () {
+it('leaves an ordinary database error alone', function (): void {
     expect(ServiceOutage::behind(new PDOException('SQLSTATE[23505]: Unique violation: 7 ERROR: duplicate key')))->toBeNull()
         ->and(ServiceOutage::behind(new RedisException('WRONGTYPE Operation against a key')))->toBeNull()
         ->and(ServiceOutage::behind(new RuntimeException('x', previous: databaseDown())))->toBeInstanceOf(ServiceOutage::class)
         ->and(ServiceOutage::behind(new RedisException('MISCONF Redis is configured to save RDB snapshots, but it\'s currently unable to persist to disk')))->toBeInstanceOf(ServiceOutage::class);
 });
 
-it('fails the health check while Redis takes no writes', function () {
+it('fails the health check while Redis takes no writes', function (): void {
     $this->get('/up')->assertOk();
 
     // In debug mode the route throws instead.
@@ -67,7 +67,7 @@ it('fails the health check while Redis takes no writes', function () {
     $this->get('/up')->assertInternalServerError();
 });
 
-it('leaves a mistyped command out of the log', function () {
+it('leaves a mistyped command out of the log', function (): void {
     Exceptions::fake();
 
     report(new CommandNotFoundException('Command "nosuch" is not defined.'));
@@ -75,7 +75,7 @@ it('leaves a mistyped command out of the log', function () {
     Exceptions::assertNothingReported();
 });
 
-it('shows an unexpected error and maintenance in the panel\'s own look', function () {
+it('shows an unexpected error and maintenance in the panel\'s own look', function (): void {
     config(['app.debug' => false]);
 
     pageFor(new LogicException('secret detail'))

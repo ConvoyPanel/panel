@@ -92,7 +92,7 @@ class AppServiceProvider extends ServiceProvider
         // Drop a session's metadata row and close its consoles when it logs out. The Logout event fires before the session
         // is invalidated, so the id is still the one that was recorded. The event carries no request,
         // so read the session off the current one via the helper.
-        Event::listen([Logout::class, CurrentDeviceLogout::class], function () {
+        Event::listen([Logout::class, CurrentDeviceLogout::class], function (): void {
             $session = session();
 
             if ($session->isStarted()) {
@@ -159,7 +159,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function bootMail(): void
     {
-        $this->app->afterResolving(MailManager::class, function () {
+        $this->app->afterResolving(MailManager::class, function (): void {
             try {
                 $this->app->make(MailConfigurator::class)->apply();
             } catch (\Throwable) {
@@ -177,7 +177,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function bootOAuth(): void
     {
-        $this->app->afterResolving(OAuthAuthenticationService::class, function () {
+        $this->app->afterResolving(OAuthAuthenticationService::class, function (): void {
             try {
                 $this->app->make(OAuthConfigurator::class)->apply();
             } catch (\Throwable) {
@@ -266,7 +266,7 @@ class AppServiceProvider extends ServiceProvider
     public function bootStrictTokenRequests(): void
     {
         // Runs after Laravel's own callback, which has validated the request by then.
-        $this->app->afterResolving(FormRequest::class, function (FormRequest $request) {
+        $this->app->afterResolving(FormRequest::class, function (FormRequest $request): void {
             if (TokenRequest::is($request)) {
                 $this->app->make(UnknownFields::class)->refuse($request);
             }
@@ -290,7 +290,7 @@ class AppServiceProvider extends ServiceProvider
         // than a miss.
         Route::bind('server', function (string $value) {
             return Server::query()
-                ->where(function (Builder $query) use ($value) {
+                ->where(function (Builder $query) use ($value): void {
                     $query->whereRaw('false')
                         // Stored lowercase, as a UUID prints; the full UUID matches in any case as a `uuid`.
                         ->when(strlen($value) === 8, fn (Builder $query) => $query->orWhere('uuid_short', strtolower($value)))

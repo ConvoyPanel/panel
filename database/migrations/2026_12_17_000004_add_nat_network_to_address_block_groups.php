@@ -16,7 +16,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('address_block_groups', function (Blueprint $table) {
+        Schema::table('address_block_groups', function (Blueprint $table): void {
             $table->foreignId('nat_network_id')
                 ->nullable()
                 ->unique()
@@ -27,7 +27,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('address_block_groups', function (Blueprint $table) {
+        Schema::table('address_block_groups', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('nat_network_id');
         });
     }

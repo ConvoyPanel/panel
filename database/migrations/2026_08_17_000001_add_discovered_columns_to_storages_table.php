@@ -26,7 +26,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             // PVE's `plugintype`: dir, lvmthin, zfspool, nfs, cifs, rbd, cephfs, pbs, ...
             $table->string('pve_type')->nullable()->after('name');
             // PVE's own `shared` flag -- the authority `is_shareable` only guesses at.
@@ -45,7 +45,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->dropColumn([
                 'pve_type',
                 'pve_shared',

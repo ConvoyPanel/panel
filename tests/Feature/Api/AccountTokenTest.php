@@ -15,7 +15,7 @@ function mintAccountToken(User $user, array $abilities = ['*'], string $name = '
     return app(CreateAccountTokenService::class)->handle($user, $name, $abilities)->plainTextToken;
 }
 
-it('mints an account token owned by the user', function () {
+it('mints an account token owned by the user', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -32,7 +32,7 @@ it('mints an account token owned by the user', function () {
         ->and($token->type)->toBe(ApiKeyType::ACCOUNT);
 });
 
-it('lists only the current user\'s account tokens', function () {
+it('lists only the current user\'s account tokens', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
 
@@ -46,7 +46,7 @@ it('lists only the current user\'s account tokens', function () {
         ->assertJsonPath('data.0.name', 'mine');
 });
 
-it('reaches the owner\'s servers with a bearer token', function () {
+it('reaches the owner\'s servers with a bearer token', function (): void {
     $user = User::factory()->create();
     $token = mintAccountToken($user, ['servers:read']);
 
@@ -55,7 +55,7 @@ it('reaches the owner\'s servers with a bearer token', function () {
         ->assertOk();
 });
 
-it('says that the application API takes another kind of token', function () {
+it('says that the application API takes another kind of token', function (): void {
     $token = mintAccountToken(User::factory()->create());
 
     $this->withToken($token)->getJson('/api/application/v1/servers')
@@ -66,7 +66,7 @@ it('says that the application API takes another kind of token', function () {
         ]);
 });
 
-it('denies a read-scoped token from a write on servers', function () {
+it('denies a read-scoped token from a write on servers', function (): void {
     $user = User::factory()->create();
     $server = Server::factory()->create(['user_id' => $user->id]);
     $token = mintAccountToken($user, ['servers:read']);
@@ -76,7 +76,7 @@ it('denies a read-scoped token from a write on servers', function () {
         ->assertForbidden();
 });
 
-it('forbids an account token from managing the account', function () {
+it('forbids an account token from managing the account', function (): void {
     $user = User::factory()->create();
     $token = mintAccountToken($user, ['*']);
 
@@ -90,7 +90,7 @@ it('forbids an account token from managing the account', function () {
         ->assertForbidden();
 });
 
-it('only lets a token delete its owner\'s tokens', function () {
+it('only lets a token delete its owner\'s tokens', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
     mintAccountToken($other, name: 'victim');
@@ -104,7 +104,7 @@ it('only lets a token delete its owner\'s tokens', function () {
     expect(PersonalAccessToken::query()->whereKey($victim->id)->exists())->toBeTrue();
 });
 
-it('deletes the current user\'s own token', function () {
+it('deletes the current user\'s own token', function (): void {
     $user = User::factory()->create();
     mintAccountToken($user, name: 'temp');
     $token = PersonalAccessToken::query()->latest('id')->firstOrFail();
@@ -117,7 +117,7 @@ it('deletes the current user\'s own token', function () {
     expect(PersonalAccessToken::query()->whereKey($token->id)->exists())->toBeFalse();
 });
 
-it('rejects an unknown ability at mint time', function () {
+it('rejects an unknown ability at mint time', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -132,7 +132,7 @@ it('rejects an unknown ability at mint time', function () {
  * one. Without this the security surface was inconsistent: the same session that
  * could not view a 2FA QR code could mint a full-access bearer token.
  */
-it('refuses to mint a token without a confirmed identity', function () {
+it('refuses to mint a token without a confirmed identity', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -142,7 +142,7 @@ it('refuses to mint a token without a confirmed identity', function () {
     expect(PersonalAccessToken::query()->where('name', 'unconfirmed')->exists())->toBeFalse();
 });
 
-it('refuses to revoke a token without a confirmed identity', function () {
+it('refuses to revoke a token without a confirmed identity', function (): void {
     $user = User::factory()->create();
     $token = app(CreateAccountTokenService::class)->handle($user, 'existing')->accessToken;
 
@@ -153,7 +153,7 @@ it('refuses to revoke a token without a confirmed identity', function () {
     expect(PersonalAccessToken::query()->whereKey($token->id)->exists())->toBeTrue();
 });
 
-it('still lists tokens without a confirmed identity, so the page renders', function () {
+it('still lists tokens without a confirmed identity, so the page renders', function (): void {
     $user = User::factory()->create();
     app(CreateAccountTokenService::class)->handle($user, 'existing');
 
@@ -163,7 +163,7 @@ it('still lists tokens without a confirmed identity, so the page renders', funct
         ->assertJsonCount(1, 'data');
 });
 
-it('lets identity confirmation expire after the 300s window', function () {
+it('lets identity confirmation expire after the 300s window', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)

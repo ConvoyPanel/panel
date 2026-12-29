@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('ip_addresses', function (Blueprint $table) {
+        Schema::table('ip_addresses', function (Blueprint $table): void {
             $table->dropForeign(['user_id']);
             $table->dropColumn('user_id');
             $table->foreignId('server_id')->after('id')->nullable()->constrained()->onDelete('cascade');
@@ -24,7 +24,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('ip_addresses', function (Blueprint $table) {
+        Schema::table('ip_addresses', function (Blueprint $table): void {
             $table->dropForeign(['server_id', 'node_id']);
             $table->dropColumn(['server_id', 'node_id']);
             $table->foreignId('user_id')->after('id')->nullable()->constrained()->onDelete('cascade');

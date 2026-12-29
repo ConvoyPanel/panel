@@ -23,7 +23,7 @@ class StoreAddressBlockRequest extends BaseApiRequest
             $this->validateBlockGeometry($validator, $version);
         }
 
-        $validator->after(function (Validator $validator) {
+        $validator->after(function (Validator $validator): void {
             $pool = $this->route('address_block_group');
             $refusal = $pool instanceof AddressBlockGroup
                 ? $pool->natPoolRefusal(AddressBlockGroup::natBlocksFixed())
@@ -57,7 +57,7 @@ class StoreAddressBlockRequest extends BaseApiRequest
         // Override base_ip validation to ensure it matches the version (IPv4 or IPv6)
         $rules['base_ip'] = [
             'required',
-            function (string $attribute, mixed $value, \Closure $fail) {
+            function (string $attribute, mixed $value, \Closure $fail): void {
                 $version = request()->input('version');
 
                 if ($version === 'ipv4' && ! filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
@@ -72,7 +72,7 @@ class StoreAddressBlockRequest extends BaseApiRequest
 
         $rules['gateway'] = [
             'nullable',
-            function (string $attribute, mixed $value, \Closure $fail) {
+            function (string $attribute, mixed $value, \Closure $fail): void {
                 if (empty($value)) {
                     return;
                 }

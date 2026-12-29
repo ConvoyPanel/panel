@@ -43,7 +43,7 @@ class PortForwardSyncService
             ->with(['server.primaryIPv4Address', 'server.addresses', 'server.networkInterface'])
             ->orderBy('public_port')
             ->get()
-            ->each(function (PortForward $forward) use (&$entries, $takesAddress) {
+            ->each(function (PortForward $forward) use (&$entries, $takesAddress): void {
                 $server = $forward->server;
                 $address = $server->primaryIPv4Address
                     ?? $server->addresses->first(fn (Address $address) => $address->version === AddressVersion::IPv4);
@@ -115,7 +115,7 @@ class PortForwardSyncService
             ->whereHas('server', fn ($query) => $query->where('node_id', $node->id))
             ->when($reasons->isEmpty(), fn ($query) => $query->whereNotNull('refused_reason'))
             ->get()
-            ->each(function (PortForward $forward) use ($reasons) {
+            ->each(function (PortForward $forward) use ($reasons): void {
                 $reason = collect($forward->protocol->transports())
                     ->map(fn (PortForwardProtocol $transport) => $reasons->get("{$transport->value}:{$forward->public_port}"))
                     ->first(fn (?string $reason) => $reason !== null);

@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
  * open -- but it is also silent, so a group added without being classified would quietly be
  * unreachable for every narrower role. This is what makes that a failing build instead.
  */
-it('resolves every admin route to a catalog permission', function () {
+it('resolves every admin route to a catalog permission', function (): void {
     $unclassified = collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route) => Str::startsWith($route->uri(), 'api/admin/'))
         ->reject(fn (RoutingRoute $route) => AdminPermissions::requiredFor(
@@ -32,7 +32,7 @@ it('resolves every admin route to a catalog permission', function () {
     expect($unclassified)->toBe([]);
 });
 
-it('derives the action from the method', function () {
+it('derives the action from the method', function (): void {
     $required = fn (string $method, string $uri) => AdminPermissions::requiredFor(
         Request::create("/api/admin/{$uri}", $method),
     )?->value;
@@ -43,7 +43,7 @@ it('derives the action from the method', function () {
         ->and($required('DELETE', 'isos/1'))->toBe('isos.manage');
 });
 
-it('carves out the two permissions that are not their resource', function () {
+it('carves out the two permissions that are not their resource', function (): void {
     $required = fn (string $method, string $uri) => AdminPermissions::requiredFor(
         Request::create("/api/admin/{$uri}", $method),
     )?->value;
@@ -55,19 +55,19 @@ it('carves out the two permissions that are not their resource', function () {
         ->and($required('POST', 'users/12/invite'))->toBe('users.manage');
 });
 
-it('resolves the same permission under both prefixes', function () {
+it('resolves the same permission under both prefixes', function (): void {
     // The admin panel and the Application API share one route file; a permission that depended on
     // which prefix the request arrived under would be a hole in exactly one of them.
     expect(AdminPermissions::requiredFor(Request::create('/api/application/v1/nodes', 'GET')))
         ->toBe(AdminPermissions::requiredFor(Request::create('/api/admin/nodes', 'GET')));
 });
 
-it('requires an unrestricted role for a path outside the catalog', function () {
+it('requires an unrestricted role for a path outside the catalog', function (): void {
     expect(AdminPermissions::requiredFor(Request::create('/api/admin/something-new', 'GET')))
         ->toBeNull();
 });
 
-it('reads a token as holding a permission when it covers every segment the permission governs', function () {
+it('reads a token as holding a permission when it covers every segment the permission governs', function (): void {
     $holds = fn (array $abilities, AdminPermission $permission) => AdminPermissions::grantedByToken($abilities, $permission);
 
     expect(AdminPermissions::segmentsFor(AdminPermission::NODES_MANAGE))->toEqualCanonicalizing(['nodes', 'storages', 'clusters'])

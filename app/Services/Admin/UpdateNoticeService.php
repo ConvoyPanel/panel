@@ -50,7 +50,7 @@ class UpdateNoticeService
     public function dismiss(User $user, UpdateNoticeKind $kind, string $version, array $nodeIds = []): void
     {
         // Locked, so dismissing two notices at once keeps both.
-        DB::transaction(function () use ($user, $kind, $version, $nodeIds) {
+        DB::transaction(function () use ($user, $kind, $version, $nodeIds): void {
             $row = User::query()->lockForUpdate()->findOrFail($user->id);
             $dismissed = $row->dismissed_update_notices ?? [];
             $key = self::key($kind, $version);

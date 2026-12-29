@@ -72,7 +72,7 @@ class RedirectFollower
                 ->timeout(10)
                 ->withoutRedirecting()
                 ->withOptions([
-                    'on_headers' => function (ResponseInterface $response) use (&$head) {
+                    'on_headers' => function (ResponseInterface $response) use (&$head): void {
                         $head = $response;
 
                         throw new RuntimeException('Only the headers are needed.');

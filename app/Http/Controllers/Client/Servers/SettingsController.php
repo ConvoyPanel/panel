@@ -65,7 +65,7 @@ class SettingsController
 
     public function rename(RenameServerRequest $request, Server $server)
     {
-        $this->connection->transaction(function () use ($server, $request) {
+        $this->connection->transaction(function () use ($server, $request): void {
             $this->cloudinitService->setHostname($server, $request->hostname);
 
             $server->update($request->validated());
@@ -134,7 +134,7 @@ class SettingsController
             ]);
         }
 
-        $this->connection->transaction(function () use ($server, $request, $kept, $sshKeys) {
+        $this->connection->transaction(function () use ($server, $request, $kept, $sshKeys): void {
             // Somebody else the server is shared with may have been faster.
             $server = Server::query()->lockForUpdate()->findOrFail($server->id);
             $this->rebuildServerAction->assertAvailable($server);
@@ -206,7 +206,7 @@ class SettingsController
         $names = ISO::namesOf($devices->pluck('mediaName')->filter());
 
         return new ServerStorageData(
-            devices: $devices->each(function (StorageDeviceData $device) use ($names) {
+            devices: $devices->each(function (StorageDeviceData $device) use ($names): void {
                 $device->mediaName = $names[$device->mediaName] ?? $device->mediaName;
             }),
             bootOrder: $config->bootOrder

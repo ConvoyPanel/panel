@@ -29,7 +29,7 @@ function testCreateBackup(
     bool $useSecondUser = false,
     bool $secondUserIsAdmin = false,
 ): Closure {
-    return function () use ($useSecondUser, $secondUserIsAdmin) {
+    return function () use ($useSecondUser, $secondUserIsAdmin): void {
         Http::fake([
             '*/config' => Http::response(serverConfigFixture()),
             '*' => Http::response(['data' => 'upid'], 200),
@@ -74,7 +74,7 @@ function testRestoreBackups(
     bool $useSecondUser = false,
     bool $secondUserIsAdmin = false,
 ): Closure {
-    return function () use ($useSecondUser, $secondUserIsAdmin) {
+    return function () use ($useSecondUser, $secondUserIsAdmin): void {
         fakeStoppedServer();
 
         [$user, $_, $server] = createServerModel();
@@ -111,7 +111,7 @@ function testDeleteBackups(
     bool $useSecondUser = false,
     bool $secondUserIsAdmin = false,
 ): Closure {
-    return function () use ($useSecondUser, $secondUserIsAdmin) {
+    return function () use ($useSecondUser, $secondUserIsAdmin): void {
         fakeProxmox();
 
         [$user, $_, $server] = createServerModel();
@@ -143,7 +143,7 @@ function testDeleteBackups(
 
 it('can create backups', testCreateBackup());
 
-it('persists the requested backup lock', function () {
+it('persists the requested backup lock', function (): void {
     Http::fake([
         '*/config' => Http::response(serverConfigFixture()),
         '*' => Http::response(['data' => 'upid'], 200),
@@ -183,8 +183,8 @@ it('can delete backups', testDeleteBackups());
  * {server}, so these tests assert the 404 *and* that nothing reached Proxmox —
  * a status code alone wouldn't catch a regression that 404s after acting.
  */
-describe('other servers', function () {
-    beforeEach(function () {
+describe('other servers', function (): void {
+    beforeEach(function (): void {
         [$_, $_, $server] = createServerModel();
 
         // Restorable and unlocked, so a passing test can only mean the request
@@ -196,7 +196,7 @@ describe('other servers', function () {
         ]);
     });
 
-    it("can't restore another's backup", function () {
+    it("can't restore another's backup", function (): void {
         fakeStoppedServer();
 
         [$user, $_, $server] = createServerModel();
@@ -212,7 +212,7 @@ describe('other servers', function () {
         expect($server->refresh()->status)->toBeNull();
     });
 
-    it("can't delete another's backup", function () {
+    it("can't delete another's backup", function (): void {
         Http::fake([
             '*/config' => Http::response(serverConfigFixture()),
             '*' => Http::response(['data' => 'upid'], 200),
@@ -236,8 +236,8 @@ describe('other servers', function () {
  * ServerPolicy both pass — only the scoped binding rejects the mismatched
  * {backup}. That isolates the control the cases above depend on.
  */
-describe('another server owned by the same user', function () {
-    beforeEach(function () {
+describe('another server owned by the same user', function (): void {
+    beforeEach(function (): void {
         [$user, $node, $server] = createServerModel();
 
         $this->user = $user;
@@ -256,7 +256,7 @@ describe('another server owned by the same user', function () {
         ]);
     });
 
-    it("can't restore a backup belonging to the user's other server", function () {
+    it("can't restore a backup belonging to the user's other server", function (): void {
         fakeStoppedServer();
 
         $response = $this->actingAs($this->user)->postJson(
@@ -270,7 +270,7 @@ describe('another server owned by the same user', function () {
         expect($this->server->refresh()->status)->toBeNull();
     });
 
-    it("can't delete a backup belonging to the user's other server", function () {
+    it("can't delete a backup belonging to the user's other server", function (): void {
         Http::fake([
             '*/config' => Http::response(serverConfigFixture()),
             '*' => Http::response(['data' => 'upid'], 200),
@@ -287,7 +287,7 @@ describe('another server owned by the same user', function () {
     });
 });
 
-describe('admin', function () {
+describe('admin', function (): void {
     it('can create backups', testCreateBackup(true, true));
 
     it('can restore backups', testRestoreBackups(true, true));
@@ -295,7 +295,7 @@ describe('admin', function () {
     it('can delete backups', testDeleteBackups(true, true));
 });
 
-describe('unauthorized users', function () {
+describe('unauthorized users', function (): void {
     it("can't create backups", testCreateBackup(true));
 
     it("can't restore backups", testRestoreBackups(true));
@@ -303,8 +303,8 @@ describe('unauthorized users', function () {
     it("can't delete backups", testDeleteBackups(true));
 });
 
-describe('index quota totals', function () {
-    it('reports count and size across every non-failed backup, not just the page', function () {
+describe('index quota totals', function (): void {
+    it('reports count and size across every non-failed backup, not just the page', function (): void {
         [$user, $_, $server] = createServerModel();
 
         Backup::factory()->count(2)->create([
@@ -333,7 +333,7 @@ describe('index quota totals', function () {
     });
 });
 
-it('says how far a backup is only while it runs', function (?string $completedAt, ?int $progress) {
+it('says how far a backup is only while it runs', function (?string $completedAt, ?int $progress): void {
     [$user, , $server] = createServerModel();
     Backup::factory()->for($server)->create(['completed_at' => $completedAt, 'progress' => 83]);
 
@@ -345,18 +345,18 @@ it('says how far a backup is only while it runs', function (?string $completedAt
     'finished' => ['2026-12-24 03:00:00', null],
 ]);
 
-describe('limits', function () {
+describe('limits', function (): void {
     $store = fn () => test()->actingAs(test()->user)->postJson(
         '/api/client/v1/servers/'.test()->server->uuid.'/backups',
         ['name' => 'One more', 'mode' => 'snapshot', 'compression_type' => 'zstd', 'is_locked' => false],
     );
 
-    beforeEach(function () {
+    beforeEach(function (): void {
         Http::fake(['*/config' => Http::response(serverConfigFixture()), '*' => Http::response(['data' => 'upid'], 200)]);
         [$this->user, , $this->server] = createServerModel();
     });
 
-    it('refuses a backup once the storage allowance is used', function () use ($store) {
+    it('refuses a backup once the storage allowance is used', function () use ($store): void {
         $this->server->update(['backup_size_limit' => 10 * 1024 ** 3]);
         Backup::factory()->for($this->server)->create(['size' => 10 * 1024 ** 3]);
 
@@ -365,7 +365,7 @@ describe('limits', function () {
         Http::assertNothingSent();
     });
 
-    it('refuses a backup at the limit of backups', function (int $limit, string $message) use ($store) {
+    it('refuses a backup at the limit of backups', function (int $limit, string $message) use ($store): void {
         $this->server->update(['backup_count_limit' => $limit]);
         Backup::factory()->count($limit)->for($this->server)->create(['created_at' => now()->subDay()]);
 
@@ -377,7 +377,7 @@ describe('limits', function () {
         [2, 'Cannot create a new backup, this server has reached its limit of 2 backups.'],
     ]);
 
-    it('allows one while there is room, and without a limit', function () use ($store) {
+    it('allows one while there is room, and without a limit', function () use ($store): void {
         Backup::factory()->for($this->server)->create(['size' => 9 * 1024 ** 3, 'created_at' => now()->subDay()]);
 
         $this->server->update(['backup_size_limit' => 10 * 1024 ** 3]);
@@ -387,14 +387,14 @@ describe('limits', function () {
         $store()->assertCreated();
     });
 
-    it('does not count a failed backup', function () use ($store) {
+    it('does not count a failed backup', function () use ($store): void {
         $this->server->update(['backup_size_limit' => 10 * 1024 ** 3]);
         Backup::factory()->for($this->server)->create(['size' => 10 * 1024 ** 3, 'error_code' => 'other']);
 
         $store()->assertCreated();
     });
 
-    it('checks the limits with the server locked, so parallel requests are counted one by one', function () use ($store) {
+    it('checks the limits with the server locked, so parallel requests are counted one by one', function () use ($store): void {
         DB::enableQueryLog();
 
         $store()->assertCreated();
@@ -408,15 +408,15 @@ describe('limits', function () {
     });
 });
 
-describe('locking', function () {
-    beforeEach(function () {
+describe('locking', function (): void {
+    beforeEach(function (): void {
         fakeProxmox();
         [$this->user, , $this->server] = createServerModel();
         $this->backup = Backup::factory()->for($this->server)->create(['is_locked' => true]);
         $this->url = "/api/client/v1/servers/{$this->server->uuid}/backups/{$this->backup->uuid}";
     });
 
-    it('unlocks a locked backup, which can then be deleted', function () {
+    it('unlocks a locked backup, which can then be deleted', function (): void {
         $this->actingAs($this->user)->deleteJson($this->url)->assertConflict()->assertJsonPath('code', 'backup_locked');
 
         $this->patchJson($this->url, ['is_locked' => false])
@@ -429,7 +429,7 @@ describe('locking', function () {
             ->toBe([AuditEvent::SERVER_BACKUP_UNLOCKED, AuditEvent::SERVER_BACKUP_DELETED]);
     });
 
-    it('locks one again', function () {
+    it('locks one again', function (): void {
         $this->backup->update(['is_locked' => false]);
 
         $this->actingAs($this->user)->patchJson($this->url, ['is_locked' => true])->assertOk();
@@ -437,14 +437,14 @@ describe('locking', function () {
         expect($this->backup->fresh()->is_locked)->toBeTrue();
     });
 
-    it('needs the permission to delete backups', function () {
+    it('needs the permission to delete backups', function (): void {
         $this->actingAs(subuser($this->server, [ServerPermission::BACKUP_READ, ServerPermission::BACKUP_CREATE]))
             ->patchJson($this->url, ['is_locked' => false])
             ->assertForbidden();
     });
 });
 
-it('deletes a failed backup that never got a file, without asking Proxmox', function () {
+it('deletes a failed backup that never got a file, without asking Proxmox', function (): void {
     Http::fake();
     [$user, , $server] = createServerModel();
     $backup = Backup::factory()->for($server)->create(['file_name' => null, 'error_code' => 'other', 'is_locked' => false]);
@@ -457,7 +457,7 @@ it('deletes a failed backup that never got a file, without asking Proxmox', func
     $this->assertDatabaseMissing('backups', ['id' => $backup->id]);
 });
 
-it('counts deleted backups toward the throttle', function () {
+it('counts deleted backups toward the throttle', function (): void {
     config(['backups.throttles.limit' => 2, 'backups.throttles.period' => 600]);
     fakeProxmox();
     [$user, , $server] = createServerModel();

@@ -69,7 +69,7 @@ class WebhookDelivery extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (self $delivery) {
+        static::creating(function (self $delivery): void {
             $delivery->uuid ??= (string) Str::uuid();
         });
     }

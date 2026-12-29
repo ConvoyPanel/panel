@@ -37,7 +37,7 @@ use Illuminate\Support\Facades\Queue;
  * are gone.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     Queue::fake();
 
@@ -72,14 +72,14 @@ beforeEach(function () {
 function reaches(object $job): bool
 {
     $ran = false;
-    (new StopWithMigration)->handle($job, function () use (&$ran) {
+    (new StopWithMigration)->handle($job, function () use (&$ran): void {
         $ran = true;
     });
 
     return $ran;
 }
 
-it('ends the chain at its next job, but not while Proxmox is at the guest', function () {
+it('ends the chain at its next job, but not while Proxmox is at the guest', function (): void {
     ($this->transfer)();
     $this->deployment->forceFill(['context->cancel_requested' => true])->save();
 
@@ -91,7 +91,7 @@ it('ends the chain at its next job, but not while Proxmox is at the guest', func
     $export->assertFailedWith(MigrationCanceledException::class);
 });
 
-it("can't be canceled once the old VM is being deleted", function () {
+it("can't be canceled once the old VM is being deleted", function (): void {
     ($this->transfer)(['source_destroy_requested_at' => now()]);
 
     $this->actingAs(admin())->deleteJson($this->url)
@@ -101,7 +101,7 @@ it("can't be canceled once the old VM is being deleted", function () {
     expect($this->deployment->fresh()->isCancelRequested())->toBeFalse();
 });
 
-it('has nothing to cancel on a server that is not being migrated', function () {
+it('has nothing to cancel on a server that is not being migrated', function (): void {
     $this->deployment->update(['status' => DeploymentStatus::COMPLETED]);
 
     $this->actingAs(admin())->deleteJson($this->url)
@@ -109,7 +109,7 @@ it('has nothing to cancel on a server that is not being migrated', function () {
         ->assertJsonPath('code', 'no_running_migration');
 });
 
-it("stops Proxmox's own migration task, and lets the job that follows it see that", function () {
+it("stops Proxmox's own migration task, and lets the job that follows it see that", function (): void {
     Http::fake(['*' => Http::response(['data' => null])]);
     $step = ($this->step)('migrate-vm', ['task_upid' => 'UPID:migrate']);
     DeploymentPulse::beat($this->deployment->id);
@@ -122,7 +122,7 @@ it("stops Proxmox's own migration task, and lets the job that follows it see tha
     expect(reaches((new MigrateVmJob($step->fresh(), 1, true))->withFakeQueueInteractions()))->toBeTrue();
 });
 
-it('keeps a job that turns up late from going on with a move that is over', function () {
+it('keeps a job that turns up late from going on with a move that is over', function (): void {
     $this->deployment->update(['status' => DeploymentStatus::FAILED]);
 
     $job = (new ExportGuestJob(($this->step)('export-guest'), 1))->withFakeQueueInteractions();
@@ -132,7 +132,7 @@ it('keeps a job that turns up late from going on with a move that is over', func
     $job->assertNotFailed();
 });
 
-it("says which node a step waits for, and leaves the node's name out for customers", function () {
+it("says which node a step waits for, and leaves the node's name out for customers", function (): void {
     $transfer = ($this->transfer)();
     $job = (new ExportGuestJob(($this->step)('export-guest'), $transfer->id))->withFakeQueueInteractions();
     $unanswered = new ConnectionException('cURL error 28: Connection timed out');
@@ -156,7 +156,7 @@ it("says which node a step waits for, and leaves the node's name out for custome
     expect($wait())->toBeNull();
 });
 
-it('undoes a migration that has no job anymore, once it is sure', function () {
+it('undoes a migration that has no job anymore, once it is sure', function (): void {
     ($this->transfer)();
     $this->travel(14)->minutes();
     $this->artisan('maintenance:undo-lost-migrations')->assertSuccessful();
@@ -186,7 +186,7 @@ it('undoes a migration that has no job anymore, once it is sure', function () {
     Queue::assertPushed(RestartSourceGuestJob::class);
 });
 
-it('finishes a lost migration on its destination when the old VM may be gone', function () {
+it('finishes a lost migration on its destination when the old VM may be gone', function (): void {
     $destroy = ($this->step)('destroy-source');
     ($this->step)('rebind-network', ['status' => DeploymentStatus::PENDING]);
     $start = ($this->step)('start-vm', ['status' => DeploymentStatus::PENDING]);
@@ -227,7 +227,7 @@ it('finishes a lost migration on its destination when the old VM may be gone', f
     Queue::assertPushedWithChain(StartMigratedGuestJob::class, [CallQueuedClosure::class]);
 });
 
-it('waits for a migration Proxmox still runs, and restarts a guest that was stopped for one that failed', function () {
+it('waits for a migration Proxmox still runs, and restarts a guest that was stopped for one that failed', function (): void {
     $status = 'running';
     Http::fake(['*/tasks/*/status' => function () use (&$status) {
         return Http::response(taskStatusFixture($status === 'running' ? ['status' => 'running', 'exitstatus' => null] : ['exitstatus' => 'aborted']));
@@ -235,7 +235,7 @@ it('waits for a migration Proxmox still runs, and restarts a guest that was stop
     ($this->step)('stop-vm', ['status' => DeploymentStatus::COMPLETED]);
     ($this->step)('migrate-vm', ['task_upid' => 'UPID:migrate']);
 
-    $run = function () {
+    $run = function (): void {
         $job = (new UndoLostMigrationJob($this->deployment->id))->withFakeQueueInteractions();
         $job->job->attempts = 2;
         $job->handle(app(LostMigrationService::class));
@@ -250,7 +250,7 @@ it('waits for a migration Proxmox still runs, and restarts a guest that was stop
     Queue::assertPushed(RestartSourceGuestJob::class);
 });
 
-it('finishes a lost migration that Proxmox was done with on its new node', function (DeploymentStatus $migrate) {
+it('finishes a lost migration that Proxmox was done with on its new node', function (DeploymentStatus $migrate): void {
     Http::fake(['*/tasks/*/status' => Http::response(taskStatusFixture())]);
     ($this->step)('stop-vm', ['status' => DeploymentStatus::COMPLETED]);
     $step = ($this->step)('migrate-vm', ['task_upid' => 'UPID:migrate', 'status' => $migrate]);
@@ -281,7 +281,7 @@ it('finishes a lost migration that Proxmox was done with on its new node', funct
     'without its job seeing that' => DeploymentStatus::RUNNING,
 ]);
 
-it('undoes a lost migration at once when an admin cancels it', function () {
+it('undoes a lost migration at once when an admin cancels it', function (): void {
     ($this->transfer)();
 
     $this->actingAs(admin())->deleteJson($this->url)->assertNoContent();

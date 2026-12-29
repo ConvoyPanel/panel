@@ -19,7 +19,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('audit_logs', function (Blueprint $table) {
+        Schema::table('audit_logs', function (Blueprint $table): void {
             $table->string('api_token_name')->nullable()->after('api_token_id');
         });
 
@@ -34,7 +34,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('audit_logs', function (Blueprint $table) {
+        Schema::table('audit_logs', function (Blueprint $table): void {
             $table->dropColumn('api_token_name');
         });
     }

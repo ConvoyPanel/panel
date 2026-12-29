@@ -11,7 +11,7 @@ function windowsPasswordErrors(string $password): array
     )->errors()->get('password');
 }
 
-it('accepts passwords Windows and the cloud-config both take', function (string $password) {
+it('accepts passwords Windows and the cloud-config both take', function (string $password): void {
     expect(windowsPasswordErrors($password))->toBeEmpty();
 })->with([
     'four classes' => 'Correct-Horse-9!',
@@ -24,7 +24,7 @@ it('accepts passwords Windows and the cloud-config both take', function (string 
     'the longest' => 'Aa1'.str_repeat('x', WindowsPassword::MAX_LENGTH - 3),
 ]);
 
-it('rejects passwords Windows refuses', function (string $password, string $message) {
+it('rejects passwords Windows refuses', function (string $password, string $message): void {
     expect(windowsPasswordErrors($password))->toBe([$message]);
 })->with([
     'the account name' => ['MyAdministrator-9', "Can't contain the account name Administrator"],
@@ -35,7 +35,7 @@ it('rejects passwords Windows refuses', function (string $password, string $mess
     'too long' => ['Aa1'.str_repeat('x', WindowsPassword::MAX_LENGTH - 2), 'Must be at most 127 characters on Windows'],
 ]);
 
-it('rejects characters that do not survive the trip to the guest', function (string $password, string $message) {
+it('rejects characters that do not survive the trip to the guest', function (string $password, string $message): void {
     expect(windowsPasswordErrors($password))->toBe([$message]);
 })->with([
     // Can't be typed at the console, and PVE's base64 call for the agent dies on it.
@@ -46,7 +46,7 @@ it('rejects characters that do not survive the trip to the guest', function (str
     'a trailing space' => ['Correct-Horse9 ', "Can't start or end with a space"],
 ]);
 
-it('rejects passwords that break the cloud-config they are written into', function (string $password, string $message) {
+it('rejects passwords that break the cloud-config they are written into', function (string $password, string $message): void {
     expect(windowsPasswordErrors($password))->toBe([$message]);
 })->with([
     'a leading exclamation mark' => ['!Correct-Horse9', "Can't start with any of these on Windows: - ? : , [ ] { } # & * ! | > ' \" % @ `"],

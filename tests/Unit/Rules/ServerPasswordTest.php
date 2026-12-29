@@ -6,7 +6,7 @@ use App\Http\Requests\Client\Servers\Settings\UpdateAuthSettingsRequest;
 use App\Rules\Password;
 use Illuminate\Support\Facades\Validator;
 
-it('takes any symbol, and needs each kind of character', function (string $password, bool $passes) {
+it('takes any symbol, and needs each kind of character', function (string $password, bool $passes): void {
     $validator = Validator::make(['password' => $password], ['password' => Password::rules()]);
 
     expect($validator->passes())->toBe($passes);
@@ -25,6 +25,6 @@ it('takes any symbol, and needs each kind of character', function (string $passw
     'too long' => ['Correct-9'.str_repeat('a', 183), false],
 ]);
 
-it('is the one rule for a new server, a rebuild and a change', function (string $request) {
+it('is the one rule for a new server, a rebuild and a change', function (string $request): void {
     expect(file_get_contents((new ReflectionClass($request))->getFileName()))->toContain('...Password::rules()');
 })->with([StoreServerRequest::class, ReinstallServerRequest::class, UpdateAuthSettingsRequest::class]);

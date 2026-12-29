@@ -25,7 +25,7 @@ class UndoLostMigrationsCommand extends Command
             ->where('requested_at', '<=', now()->subMinutes(self::MINUTES))
             ->pluck('id')
             ->reject(fn (int $id) => DeploymentPulse::isBeating($id))
-            ->each(function (int $id) {
+            ->each(function (int $id): void {
                 $this->warn("Undoing migration {$id}, which has no job anymore.");
 
                 UndoLostMigrationJob::dispatch($id);

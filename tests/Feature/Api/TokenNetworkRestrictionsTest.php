@@ -25,14 +25,14 @@ function callApplicationFrom(string $token, string $ip)
         ->getJson('/api/application/v1/isos');
 }
 
-it('keeps an empty application-token allowlist unrestricted', function () {
+it('keeps an empty application-token allowlist unrestricted', function (): void {
     $token = networkRestrictedToken([]);
 
     callApplicationFrom($token, '198.51.100.10')->assertOk();
     callApplicationFrom($token, '2001:db8::10')->assertOk();
 });
 
-it('allows exact addresses and CIDR ranges from either IP family', function (array $rules, string $ip) {
+it('allows exact addresses and CIDR ranges from either IP family', function (array $rules, string $ip): void {
     callApplicationFrom(networkRestrictedToken($rules), $ip)->assertOk();
 })->with([
     'exact IPv4' => [['198.51.100.10'], '198.51.100.10'],
@@ -42,7 +42,7 @@ it('allows exact addresses and CIDR ranges from either IP family', function (arr
     'one of multiple rules' => [['192.0.2.10', '198.51.100.0/24'], '198.51.100.42'],
 ]);
 
-it('returns a stable forbidden error outside the token allowlist', function () {
+it('returns a stable forbidden error outside the token allowlist', function (): void {
     $token = networkRestrictedToken(['198.51.100.0/24', '2001:db8::/48']);
 
     callApplicationFrom($token, '203.0.113.10')
@@ -53,7 +53,7 @@ it('returns a stable forbidden error outside the token allowlist', function () {
         ]);
 });
 
-it('does not trust a forwarded client address from an untrusted proxy', function () {
+it('does not trust a forwarded client address from an untrusted proxy', function (): void {
     $token = networkRestrictedToken(['198.51.100.10']);
 
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
@@ -63,7 +63,7 @@ it('does not trust a forwarded client address from an untrusted proxy', function
         ->assertForbidden();
 });
 
-it('uses the forwarded client address when the immediate proxy is trusted', function () {
+it('uses the forwarded client address when the immediate proxy is trusted', function (): void {
     config()->set('trustedproxy.proxies', ['203.0.113.10']);
     $token = networkRestrictedToken(['198.51.100.10']);
 
@@ -74,7 +74,7 @@ it('uses the forwarded client address when the immediate proxy is trusted', func
         ->assertOk();
 });
 
-it('stores normalized network restrictions when creating a token', function () {
+it('stores normalized network restrictions when creating a token', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)->withSession(confirmedSession())->postJson('/api/admin/tokens', [
@@ -87,7 +87,7 @@ it('stores normalized network restrictions when creating a token', function () {
         ->toBe(['198.51.100.10', '2001:db8::/48']);
 });
 
-it('rejects invalid addresses and CIDR ranges when creating a token', function (string $rule) {
+it('rejects invalid addresses and CIDR ranges when creating a token', function (string $rule): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)->withSession(confirmedSession())->postJson('/api/admin/tokens', [
@@ -103,7 +103,7 @@ it('rejects invalid addresses and CIDR ranges when creating a token', function (
     'negative prefix' => '198.51.100.0/-1',
 ]);
 
-it('applies edited restrictions immediately and can clear them', function () {
+it('applies edited restrictions immediately and can clear them', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $newToken = app(CreateApplicationTokenService::class)
         ->handle($admin, 'rotating-integration', ['isos:read'], ['198.51.100.10']);
@@ -133,7 +133,7 @@ it('applies edited restrictions immediately and can clear them', function () {
     callApplicationFrom($newToken->plainTextToken, '192.0.2.200')->assertOk();
 });
 
-it('does not allow the admin token endpoint to edit an account PAT', function () {
+it('does not allow the admin token endpoint to edit an account PAT', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $accountToken = app(CreateAccountTokenService::class)->handle($admin, 'account');
 
@@ -146,7 +146,7 @@ it('does not allow the admin token endpoint to edit an account PAT', function ()
     ])->assertNotFound();
 });
 
-it('does not apply application-token network restrictions to account PATs', function () {
+it('does not apply application-token network restrictions to account PATs', function (): void {
     $user = User::factory()->create();
     $accountToken = app(CreateAccountTokenService::class)
         ->handle($user, 'account', ['servers:read']);
@@ -158,7 +158,7 @@ it('does not apply application-token network restrictions to account PATs', func
         ->assertOk();
 });
 
-it('refuses a range that allows every address', function (string $network) {
+it('refuses a range that allows every address', function (string $network): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)->withSession(confirmedSession())
@@ -169,7 +169,7 @@ it('refuses a range that allows every address', function (string $network) {
         ]);
 })->with(['0.0.0.0/0', '::/0', '10.0.0.0/0', '0.0.0.0/00']);
 
-it('keeps the rate limit on a token saved with a range that allows every address', function () {
+it('keeps the rate limit on a token saved with a range that allows every address', function (): void {
     config(['convoy.api.rate_limit' => 1]);
     $token = networkRestrictedToken(['198.51.100.10', '0.0.0.0/0']);
 

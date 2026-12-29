@@ -38,7 +38,7 @@ class AttachNodeRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 /** @var AddressBlockGroup $pool */
                 $pool = $this->route('address_block_group');
                 $refusal = $pool->natPoolRefusal(__('It can’t be attached anywhere else.'));

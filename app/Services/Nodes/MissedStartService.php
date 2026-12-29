@@ -80,7 +80,7 @@ class MissedStartService
         $ran = $hasRestarted ? $this->ranBefore($node, $bootedAt) : [];
         $servers = $node->servers()->pluck('vmid', 'id')->all();
 
-        DB::transaction(function () use ($node, $guests, $bootedAt, $hasRestarted, $ran, $servers) {
+        DB::transaction(function () use ($node, $guests, $bootedAt, $hasRestarted, $ran, $servers): void {
             if ($hasRestarted) {
                 $this->expect($node, $bootedAt, array_values(array_intersect($ran, array_keys($servers))));
             }
@@ -275,7 +275,7 @@ class MissedStartService
             default => MissedStartCause::UNKNOWN,
         };
 
-        DB::transaction(function () use ($missed, $server, $cause, $error) {
+        DB::transaction(function () use ($missed, $server, $cause, $error): void {
             $missed->update(['cause' => $cause, 'error' => $error, 'settled_at' => now()]);
 
             Audit::record(

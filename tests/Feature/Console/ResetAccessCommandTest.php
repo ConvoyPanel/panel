@@ -12,14 +12,14 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use PragmaRX\Google2FA\Google2FA;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $mail = app(MailSettings::class);
     $mail->host = 'smtp.example.com';
     $mail->from_address = 'panel@example.com';
     $mail->save();
 });
 
-it('prints a new password that works, and ends what the old one opened', function () {
+it('prints a new password that works, and ends what the old one opened', function (): void {
     Notification::fake();
     $user = User::factory()->create(['email' => 'owner@example.com']);
     $user->createToken('ci', ApiKeyType::ACCOUNT);
@@ -39,7 +39,7 @@ it('prints a new password that works, and ends what the old one opened', functio
     Notification::assertSentTo($user, PasswordChanged::class);
 });
 
-it('turns off the second factor only when asked', function () {
+it('turns off the second factor only when asked', function (): void {
     $user = User::factory()->create();
     $user->forceFill([
         'two_factor_secret' => encrypt(app(Google2FA::class)->generateSecretKey()),
@@ -61,7 +61,7 @@ it('turns off the second factor only when asked', function () {
         ->and($user->password)->toBe($password);
 });
 
-it('makes the account a superadmin', function () {
+it('makes the account a superadmin', function (): void {
     $user = User::factory()->create(['is_root_admin' => false]);
 
     $this->artisan('users:reset-access', ['email' => $user->email, '--admin' => true])->assertSuccessful();
@@ -70,7 +70,7 @@ it('makes the account a superadmin', function () {
         ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_USER_ROLE_CHANGED)->exists())->toBeTrue();
 });
 
-it('names the superadmins when the address is wrong', function () {
+it('names the superadmins when the address is wrong', function (): void {
     User::factory()->create(['email' => 'boss@example.com', 'is_root_admin' => true]);
 
     $this->artisan('users:reset-access', ['email' => 'bos@example.com'])
@@ -78,13 +78,13 @@ it('names the superadmins when the address is wrong', function () {
         ->assertFailed();
 });
 
-it('says when there is nothing to do', function () {
+it('says when there is nothing to do', function (): void {
     $user = User::factory()->create();
 
     $this->artisan('users:reset-access', ['email' => $user->email, '--keep-password' => true])->assertFailed();
 });
 
-it('sends nothing about a password change on a panel without a mail server', function () {
+it('sends nothing about a password change on a panel without a mail server', function (): void {
     $mail = app(MailSettings::class);
     $mail->host = '';
     $mail->save();

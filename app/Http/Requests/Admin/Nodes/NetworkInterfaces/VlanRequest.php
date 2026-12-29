@@ -31,7 +31,7 @@ class VlanRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 $interface = $this->networkInterface();
                 $bridge = app(BridgeSyncService::class)->refresh($interface);
 

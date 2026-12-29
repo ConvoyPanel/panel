@@ -10,14 +10,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('network_interfaces', function (Blueprint $table) {
+        Schema::table('network_interfaces', function (Blueprint $table): void {
             $table->boolean('is_node_block_waiting')->default(false);
             $table->jsonb('node_block_waits')->nullable();
             $table->jsonb('node_access_allowed')->nullable();
             $table->jsonb('node_interfaces')->nullable();
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->jsonb('network_addresses')->nullable();
             $table->jsonb('agent_tailnet_exposed')->nullable();
         });
@@ -29,11 +29,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('network_interfaces', function (Blueprint $table) {
+        Schema::table('network_interfaces', function (Blueprint $table): void {
             $table->dropColumn(['is_node_block_waiting', 'node_block_waits', 'node_access_allowed', 'node_interfaces']);
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn(['network_addresses', 'agent_tailnet_exposed']);
         });
     }

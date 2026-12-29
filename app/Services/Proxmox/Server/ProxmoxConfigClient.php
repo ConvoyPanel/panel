@@ -114,7 +114,7 @@ class ProxmoxConfigClient extends ProxmoxClient
      */
     public function modify(callable $changes): void
     {
-        retry(self::MODIFY_ATTEMPTS, function () use ($changes) {
+        retry(self::MODIFY_ATTEMPTS, function () use ($changes): void {
             $config = $this->getConfig();
             $payload = $changes($config);
 

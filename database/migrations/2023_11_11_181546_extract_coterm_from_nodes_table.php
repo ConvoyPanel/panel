@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropUnique(['coterm_token_id']);
             $table->dropColumn(
                 ['coterm_enabled', 'coterm_tls_enabled', 'coterm_fqdn', 'coterm_port', 'coterm_token_id', 'coterm_token'],
@@ -20,8 +20,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
-            $table->after('network', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
+            $table->after('network', function (Blueprint $table): void {
                 $table->boolean('coterm_enabled')->default(false);
                 $table->boolean('coterm_tls_enabled')->default(true);
                 $table->string('coterm_fqdn')->nullable();

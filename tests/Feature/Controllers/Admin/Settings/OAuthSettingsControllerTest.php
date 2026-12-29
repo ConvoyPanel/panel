@@ -7,7 +7,7 @@ use App\Services\Auth\OAuthAuthenticationService;
 use App\Settings\OAuthSettings;
 use Illuminate\Support\Facades\DB;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
 });
 
@@ -28,7 +28,7 @@ function oauthPayload(array $providers = [], array $extra = []): array
     ];
 }
 
-it('turns a provider on for sign-in, and never sends its secret back', function () {
+it('turns a provider on for sign-in, and never sends its secret back', function (): void {
     $this->actingAs($this->admin)
         ->putJson('/api/admin/settings/oauth', oauthPayload([
             'github' => ['enabled' => true, 'client_id' => 'gh-id', 'client_secret' => 'gh-secret'],
@@ -48,7 +48,7 @@ it('turns a provider on for sign-in, and never sends its secret back', function 
         ->and(json_encode($log->properties))->not->toContain('gh-secret');
 });
 
-it('keeps the stored secret when the form leaves it out', function () {
+it('keeps the stored secret when the form leaves it out', function (): void {
     oauthSettings(['google_enabled' => true, 'google_client_id' => 'g-id', 'google_client_secret' => 'g-secret']);
 
     $this->actingAs($this->admin)
@@ -68,7 +68,7 @@ it('keeps the stored secret when the form leaves it out', function () {
         ->assertJsonPath('data.providers.google.client_secret_set', false);
 });
 
-it('needs an issuer or all three endpoints for OpenID Connect', function () {
+it('needs an issuer or all three endpoints for OpenID Connect', function (): void {
     $oidc = ['oidc' => ['enabled' => true, 'client_id' => 'id', 'client_secret' => 'secret']];
 
     $this->actingAs($this->admin)
@@ -86,7 +86,7 @@ it('needs an issuer or all three endpoints for OpenID Connect', function () {
         ->and(config('services.oidc.base_url'))->toBe('https://sso.example.com/realms/main');
 });
 
-it('trusts email addresses per provider', function () {
+it('trusts email addresses per provider', function (): void {
     $this->actingAs($this->admin)
         ->putJson('/api/admin/settings/oauth', oauthPayload([
             'gitlab' => ['enabled' => true, 'client_id' => 'gl-id', 'client_secret' => 'gl-secret', 'trust_email' => true],
@@ -108,7 +108,7 @@ it('trusts email addresses per provider', function () {
         ->assertJsonValidationErrors(['providers.google.trust_email']);
 });
 
-it('turns email trust off for every provider on upgrade, whatever the old switch said', function () {
+it('turns email trust off for every provider on upgrade, whatever the old switch said', function (): void {
     $migration = require database_path('settings/2026_12_18_130000_move_oauth_email_trust_to_providers.php');
 
     // The panel as alpha.4 left it: one switch, on.

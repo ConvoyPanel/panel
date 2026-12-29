@@ -39,7 +39,7 @@ use Lcobucci\JWT\Validation\Validator as TokenValidator;
 /** A standalone host: `/cluster/status` lists members but carries no `type=cluster` row. */
 const STANDALONE_STATUS = [['type' => 'node', 'name' => 'pve', 'local' => 1, 'online' => 1]];
 
-beforeEach(function () {
+beforeEach(function (): void {
     // The array cache is not torn down between tests, but the database is --
     // so node ids restart and a previous test's `node:1:vm-states` is still
     // sitting there under the new node's key. Without this flush, a test that
@@ -180,7 +180,7 @@ function nodeResourceRow(string $nodeName, array $overrides = []): array
     ];
 }
 
-it('records a reachable node as online', function () {
+it('records a reachable node as online', function (): void {
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
 
     expect($this->service->handle($this->node))->toBe(NodeStatus::ONLINE);
@@ -192,7 +192,7 @@ it('records a reachable node as online', function () {
         ->and($this->node->consecutive_failures)->toBe(0);
 });
 
-it('records why an unreachable node failed', function () {
+it('records why an unreachable node failed', function (): void {
     Http::fake(['*/api2/json/cluster/resources' => fn () => throw new ConnectionException(
         'cURL error 60: SSL certificate problem: unable to get local issuer certificate',
     )]);
@@ -205,7 +205,7 @@ it('records why an unreachable node failed', function () {
         ->and($this->node->status_message)->toContain('SSL certificate problem');
 });
 
-it('files a 401 from Proxmox through Anchor under Anchor\'s token, whatever it says', function (string $reason) {
+it('files a 401 from Proxmox through Anchor under Anchor\'s token, whatever it says', function (string $reason): void {
     // After a node joins a cluster, the cluster's token.cfg replaces its own and
     // Proxmox answers every call Anchor forwards with a 401. The wording didn't
     // match anything the panel knew, so the node page said it didn't recognize
@@ -225,7 +225,7 @@ it('files a 401 from Proxmox through Anchor under Anchor\'s token, whatever it s
     "no such token 'convoy' for user 'convoy@pve'",
 ]);
 
-it('leaves a 401 from Anchor itself under the agent', function () {
+it('leaves a 401 from Anchor itself under the agent', function (): void {
     // Anchor refusing the panel's own token is an enrollment problem with the
     // agent, not Proxmox refusing Anchor. It carries no Proxmox reason header.
     Http::fake(['*/api2/json/cluster/resources' => Http::response(
@@ -238,7 +238,7 @@ it('leaves a 401 from Anchor itself under the agent', function () {
     expect($this->node->refresh()->status_code)->toBe(ConnectionErrorCode::AGENT_UNAVAILABLE);
 });
 
-it('uses the secret of the last enrollment once Anchor refuses the one before', function (bool $enrolledAgain) {
+it('uses the secret of the last enrollment once Anchor refuses the one before', function (bool $enrolledAgain): void {
     // Its heartbeats would have said so, but don't have to get through.
     $new = str_repeat('n', 64);
     $old = $this->node->agent_secret;
@@ -258,7 +258,7 @@ it('uses the secret of the last enrollment once Anchor refuses the one before', 
         ->and($this->node->agent_pending_secret)->toBe($enrolledAgain ? null : $new);
 })->with(['it runs with the new one' => true, 'the enrollment failed' => false]);
 
-it('counts consecutive failures and resets them on recovery', function () {
+it('counts consecutive failures and resets them on recovery', function (): void {
     // Slice 3 debounces alerting on this counter, so a flap must not reset it
     // and a recovery must. `Http::fake` merges stubs rather than replacing them,
     // so the node's health is flipped through a closure instead.
@@ -282,7 +282,7 @@ it('counts consecutive failures and resets them on recovery', function () {
         ->and($this->node->status)->toBe(NodeStatus::ONLINE);
 });
 
-it('records once that a node is gone, at the second failed poll, and once that it is back', function () {
+it('records once that a node is gone, at the second failed poll, and once that it is back', function (): void {
     $reachable = false;
     Http::fake(['*/api2/json/cluster/resources' => function () use (&$reachable) {
         if (! $reachable) {
@@ -291,7 +291,7 @@ it('records once that a node is gone, at the second failed poll, and once that i
 
         return Http::response(['data' => pollStatusPayload()], 200);
     }]);
-    $poll = function (bool $answers) use (&$reachable) {
+    $poll = function (bool $answers) use (&$reachable): void {
         $reachable = $answers;
         $this->service->handle($this->node->refresh());
     };
@@ -319,7 +319,7 @@ it('records once that a node is gone, at the second failed poll, and once that i
         ->and($recorded()->map->actor->every(fn ($actor) => $actor->is(SystemActor::instance())))->toBeTrue();
 });
 
-it('keeps last_seen_at pointing at the last successful contact', function () {
+it('keeps last_seen_at pointing at the last successful contact', function (): void {
     $reachable = true;
     Http::fake(['*/api2/json/cluster/resources' => function () use (&$reachable) {
         if (! $reachable) {
@@ -343,7 +343,7 @@ it('keeps last_seen_at pointing at the last successful contact', function () {
         ->and($this->node->status_checked_at->timestamp)->toBeGreaterThan($seenAt->timestamp);
 });
 
-it('degrades a remembered status to unknown once it goes stale', function () {
+it('degrades a remembered status to unknown once it goes stale', function (): void {
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
     $this->service->handle($this->node);
 
@@ -357,11 +357,11 @@ it('degrades a remembered status to unknown once it goes stale', function () {
         ->and($this->node->status)->toBe(NodeStatus::ONLINE);
 });
 
-it('reads unknown before it has ever been polled', function () {
+it('reads unknown before it has ever been polled', function (): void {
     expect($this->node->currentStatus())->toBe(NodeStatus::UNKNOWN);
 });
 
-it('records each guest power state from the same response', function () {
+it('records each guest power state from the same response', function (): void {
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload([
         guestRow(100, 'running', $this->node->name),
         guestRow(101, 'stopped', $this->node->name),
@@ -373,7 +373,7 @@ it('records each guest power state from the same response', function () {
         ->toBe([100 => 'running', 101 => 'stopped']);
 });
 
-it('records current resources for this node from the same response', function () {
+it('records current resources for this node from the same response', function (): void {
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
         guests: [],
         nodes: [
@@ -396,7 +396,7 @@ it('records current resources for this node from the same response', function ()
         ->and($snapshot->uptimeInSeconds)->toBe(86400);
 });
 
-it('records every datastore on this node, fullest first', function () {
+it('records every datastore on this node, fullest first', function (): void {
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
         nodes: [nodeResourceRow($this->node->name)],
         storages: [
@@ -423,7 +423,7 @@ it('records every datastore on this node, fullest first', function () {
         ->and($datastores[2]->shared)->toBeFalse();
 });
 
-it('ignores datastores belonging to another node in the cluster', function () {
+it('ignores datastores belonging to another node in the cluster', function (): void {
     // Same trap as the guest map: /cluster/resources answers for every member,
     // and a shared store is reported once per node that mounts it. Unfiltered,
     // a neighbor's datastores are attributed to this node.
@@ -443,7 +443,7 @@ it('ignores datastores belonging to another node in the cluster', function () {
     ))->toBe(['mine']);
 });
 
-it('sums the datastores into one storage figure for the dashboard', function () {
+it('sums the datastores into one storage figure for the dashboard', function (): void {
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
         nodes: [nodeResourceRow($this->node->name)],
         storages: [
@@ -466,7 +466,7 @@ it('sums the datastores into one storage figure for the dashboard', function () 
         ->and($snapshot->unreadableDatastores)->toBe(1);
 });
 
-it('says since when a storage is offline, on the storage pages and the dashboard', function () {
+it('says since when a storage is offline, on the storage pages and the dashboard', function (): void {
     $storage = Storage::factory()->create(['name' => 'nas', 'pve_content' => 'images', 'cluster_id' => $this->node->cluster_id]);
     $this->node->storages()->attach($storage);
     $server = Server::factory()->create(['node_id' => $this->node->id, 'storage_id' => $storage->id]);
@@ -479,7 +479,7 @@ it('says since when a storage is offline, on the storage pages and the dashboard
         )]);
     }, "*/qemu/{$server->vmid}/config" => Http::response(['data' => ['name' => $server->hostname]])]);
     $this->actingAs(User::factory()->create(['is_root_admin' => true]));
-    $poll = function (string $next) use (&$status) {
+    $poll = function (string $next) use (&$status): void {
         $status = $next;
         $this->travel(1)->minutes();
         $this->service->handle($this->node->refresh());
@@ -506,7 +506,7 @@ it('says since when a storage is offline, on the storage pages and the dashboard
     expect(linkFor($this->node, $storage)->offline_since)->toBeNull();
 });
 
-it('calls a shared storage offline on the nodes that can\'t read it, and in the whole when none can', function () {
+it('calls a shared storage offline on the nodes that can\'t read it, and in the whole when none can', function (): void {
     $storage = Storage::factory()->create(['pve_content' => 'images', 'is_pve_shared' => true]);
     $other = Node::factory()->create();
     foreach ([[$this->node, now()], [$other, null]] as [$node, $offlineSince]) {
@@ -526,7 +526,7 @@ it('calls a shared storage offline on the nodes that can\'t read it, and in the 
     expect($isOnline('storages'))->toBeFalse();
 });
 
-it('reports zero storage rather than dividing by zero when nothing is readable', function () {
+it('reports zero storage rather than dividing by zero when nothing is readable', function (): void {
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
         nodes: [nodeResourceRow($this->node->name)],
         storages: [storageRow('nfs-dead', $this->node->name, status: 'unknown')],
@@ -541,7 +541,7 @@ it('reports zero storage rather than dividing by zero when nothing is readable',
         ->and($snapshot->unreadableDatastores)->toBe(1);
 });
 
-it('marks a datastore it could not read as offline rather than empty', function () {
+it('marks a datastore it could not read as offline rather than empty', function (): void {
     // An unmounted NFS export still appears in the listing, reporting zeroes.
     // "0% used" is a comfortable lie; the row has to say it is unreadable.
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
@@ -558,7 +558,7 @@ it('marks a datastore it could not read as offline rather than empty', function 
         ->and($datastores[0]->usage->percent)->toBe(0.0);
 });
 
-it('leaves the last resource snapshot alone when a poll fails', function () {
+it('leaves the last resource snapshot alone when a poll fails', function (): void {
     $reachable = true;
     Http::fake(['*/api2/json/cluster/resources' => function () use (&$reachable) {
         if (! $reachable) {
@@ -580,7 +580,7 @@ it('leaves the last resource snapshot alone when a poll fails', function () {
         ->toEqual($observedAt);
 });
 
-it('ignores guests belonging to another node in the cluster', function () {
+it('ignores guests belonging to another node in the cluster', function (): void {
     // /cluster/resources answers for every member. vmids are unique per cluster,
     // not per node, so an unfiltered map silently attributes a neighbor's guest
     // to this node -- and the number looks perfectly plausible.
@@ -594,7 +594,7 @@ it('ignores guests belonging to another node in the cluster', function () {
     expect(app(GuestStateCache::class)->for($this->node))->toBe([100 => 'running']);
 });
 
-it('leaves the last known guest states alone when a poll fails', function () {
+it('leaves the last known guest states alone when a poll fails', function (): void {
     $reachable = true;
     Http::fake(['*/api2/json/cluster/resources' => function () use (&$reachable) {
         if (! $reachable) {
@@ -616,7 +616,7 @@ it('leaves the last known guest states alone when a poll fails', function () {
     expect(app(GuestStateCache::class)->for($this->node))->toBe([100 => 'running']);
 });
 
-it('says unknown rather than stopped for a guest it cannot vouch for', function () {
+it('says unknown rather than stopped for a guest it cannot vouch for', function (): void {
     $server = Server::factory()->for($this->node)->create(['vmid' => 100]);
     $cache = app(GuestStateCache::class);
 
@@ -632,7 +632,7 @@ it('says unknown rather than stopped for a guest it cannot vouch for', function 
     expect($cache->stateFor($server))->toBe(PowerState::RUNNING);
 });
 
-it('expires the guest map with the node status it was observed alongside', function () {
+it('expires the guest map with the node status it was observed alongside', function (): void {
     // Asserted on the expiry handed to the cache rather than by traveling past
     // it: `ArrayStore` (the test driver) expires entries against `microtime()`,
     // so `$this->travel()` -- which only moves Carbon's clock -- never ages a
@@ -660,7 +660,7 @@ it('expires the guest map with the node status it was observed alongside', funct
     );
 });
 
-it('records what Proxmox says about a registered storage', function () {
+it('records what Proxmox says about a registered storage', function (): void {
     $storage = Storage::factory()->create(['name' => 'local-lvm']);
     $this->node->storages()->attach($storage);
 
@@ -692,7 +692,7 @@ it('records what Proxmox says about a registered storage', function () {
         ->and($link->discovered_at)->not->toBeNull();
 });
 
-it('adopts the content types Proxmox reports, correcting a stale answer', function () {
+it('adopts the content types Proxmox reports, correcting a stale answer', function (): void {
     // The flags used to be tick boxes on the edit form, so a storage could carry
     // an answer PVE disagreed with -- here, one that has since stopped accepting
     // backups and started accepting containers. The poll settles it.
@@ -726,7 +726,7 @@ it('adopts the content types Proxmox reports, correcting a stale answer', functi
         ->stores_snippets->toBeFalse();
 });
 
-it('leaves the content flags alone when the row carried no content list', function () {
+it('leaves the content flags alone when the row carried no content list', function (): void {
     // No list is a report that did not say, not a storage that holds nothing.
     // Deriving from it would strip every flag and quietly take the storage out
     // of every allocation the panel offers.
@@ -756,7 +756,7 @@ it('leaves the content flags alone when the row carried no content list', functi
         ->stores_backups->toBeTrue();
 });
 
-it('identifies a Proxmox Backup Server datastore by its type alone', function () {
+it('identifies a Proxmox Backup Server datastore by its type alone', function (): void {
     // PBS needs no model of its own: it arrives as an ordinary storage row whose
     // plugintype says `pbs`, marked shared by PVE, carrying backups only.
     $storage = Storage::factory()->create(['name' => 'pbs-main']);
@@ -783,7 +783,7 @@ it('identifies a Proxmox Backup Server datastore by its type alone', function ()
         ->pve_content->toBe('backup');
 });
 
-it('keeps the last known capacity when a storage stops reporting', function () {
+it('keeps the last known capacity when a storage stops reporting', function (): void {
     $storage = Storage::factory()->create(['name' => 'nfs-flaky']);
     $this->node->storages()->attach($storage);
 
@@ -814,7 +814,7 @@ it('keeps the last known capacity when a storage stops reporting', function () {
         ->and($link->discovered_total)->toBe(1000);
 });
 
-it('leaves storages registered on another node alone', function () {
+it('leaves storages registered on another node alone', function (): void {
     $mine = Storage::factory()->create(['name' => 'shared-name']);
     $theirs = Storage::factory()->create(['name' => 'shared-name']);
     $otherNode = Node::factory()->create();
@@ -834,7 +834,7 @@ it('leaves storages registered on another node alone', function () {
         ->and(linkFor($otherNode, $theirs)->discovered_used)->toBeNull();
 });
 
-it('records the PVE cluster a node belongs to, identified by its CA', function () {
+it('records the PVE cluster a node belongs to, identified by its CA', function (): void {
     $this->clusterStatus = clusteredStatus('prod-cluster', [$this->node->name]);
     $this->caFingerprint = 'AA:BB:CC';
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
@@ -848,7 +848,7 @@ it('records the PVE cluster a node belongs to, identified by its CA', function (
         ->and($cluster->member_names)->toBe([$this->node->name]);
 });
 
-it('never confuses two clusters that share a name', function () {
+it('never confuses two clusters that share a name', function (): void {
     // Somebody else's cluster, also called `proxmox`. The name used to be the
     // identity, which glued these together and offered pools across them.
     $other = Cluster::factory()->create([
@@ -869,7 +869,7 @@ it('never confuses two clusters that share a name', function () {
         ->and($other->refresh()->member_names)->toBe(['their-pve']);
 });
 
-it('gives a standalone host its own scope without asking for a certificate', function () {
+it('gives a standalone host its own scope without asking for a certificate', function (): void {
     // No `type=cluster` row is how PVE says "not clustered" -- not an error.
     // Standalone scopes are keyed to the node, never to its CA: a node
     // separated from a cluster without a reinstall still carries the old
@@ -887,7 +887,7 @@ it('gives a standalone host its own scope without asking for a certificate', fun
     Http::assertNotSent(fn ($request) => str_contains($request->url(), '/certificates/info'));
 });
 
-it('keeps the known cluster when only the cluster lookup fails', function () {
+it('keeps the known cluster when only the cluster lookup fails', function (): void {
     $this->clusterStatus = clusteredStatus('prod-cluster', [$this->node->name]);
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
     $this->service->handle($this->node);
@@ -905,7 +905,7 @@ it('keeps the known cluster when only the cluster lookup fails', function () {
         ->and($this->node->status_code)->toBe(ConnectionErrorCode::PROXMOX_UNREACHABLE);
 });
 
-it('leaves a node unresolved when the certificate lookup fails', function () {
+it('leaves a node unresolved when the certificate lookup fails', function (): void {
     $this->clusterStatus = clusteredStatus('prod-cluster', [$this->node->name]);
     $this->caFingerprint = false;
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
@@ -918,7 +918,7 @@ it('leaves a node unresolved when the certificate lookup fails', function () {
         ->and($this->node->status)->toBe(NodeStatus::ONLINE);
 });
 
-it('does not refetch the certificate once the cluster is known', function () {
+it('does not refetch the certificate once the cluster is known', function (): void {
     $this->clusterStatus = clusteredStatus('prod-cluster', [$this->node->name]);
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
 
@@ -930,7 +930,7 @@ it('does not refetch the certificate once the cluster is known', function () {
     Http::assertSentCount(5); // 2 x (resources + status) + 1 x certificates
 });
 
-it('does not ask for the cluster when the node is unreachable', function () {
+it('does not ask for the cluster when the node is unreachable', function (): void {
     Http::fake(['*/api2/json/cluster/resources' => fn () => throw new ConnectionException('refused')]);
 
     $this->service->handle($this->node);
@@ -939,7 +939,7 @@ it('does not ask for the cluster when the node is unreachable', function () {
     Http::assertNotSent(fn ($request) => str_contains($request->url(), '/cluster/status'));
 });
 
-it('attaches a shared pool to every clustered node Proxmox reports it on', function () {
+it('attaches a shared pool to every clustered node Proxmox reports it on', function (): void {
     $cluster = Cluster::factory()->create([
         'name' => 'prod',
         'fingerprint' => 'FF:00',
@@ -971,7 +971,7 @@ it('attaches a shared pool to every clustered node Proxmox reports it on', funct
         ->toBe(collect([$this->node->name, 'pve-2'])->sort()->values()->all());
 });
 
-it('never links a local storage that merely shares a name', function () {
+it('never links a local storage that merely shares a name', function (): void {
     $cluster = Cluster::factory()->create([
         'name' => 'prod',
         'fingerprint' => 'FF:00',
@@ -1003,7 +1003,7 @@ it('never links a local storage that merely shares a name', function () {
         ->and($peer->storages()->count())->toBe(0);
 });
 
-it('does not link a shared pool onto a node in another cluster', function () {
+it('does not link a shared pool onto a node in another cluster', function (): void {
     // A stranger whose node name collides with a member of this cluster --
     // the strongest version of the trap, and why peers are resolved through
     // the scope rather than by name alone.
@@ -1038,7 +1038,7 @@ it('does not link a shared pool onto a node in another cluster', function () {
     expect($stranger->storages()->count())->toBe(0);
 });
 
-it('links nothing beyond itself for a standalone host', function () {
+it('links nothing beyond itself for a standalone host', function (): void {
     $storage = Storage::factory()->create(['name' => 'ceph-vm']);
     $this->node->storages()->attach($storage);
 
@@ -1052,7 +1052,7 @@ it('links nothing beyond itself for a standalone host', function () {
     expect($storage->refresh()->nodes()->count())->toBe(1);
 });
 
-it('folds per-node rows into one definition when the cluster is discovered', function () {
+it('folds per-node rows into one definition when the cluster is discovered', function (): void {
     // The shape the v4 upgrade migration leaves behind: every node in its own
     // singleton scope, each with its own `ceph-vm` row linked to itself --
     // which was also v4's answer to registering one pool through three nodes.
@@ -1087,7 +1087,7 @@ it('folds per-node rows into one definition when the cluster is discovered', fun
         ->and(Cluster::query()->whereNull('fingerprint')->count())->toBe(0);
 });
 
-it('moves a node that left its cluster into a fresh scope and severs its links', function () {
+it('moves a node that left its cluster into a fresh scope and severs its links', function (): void {
     // `pvecm delnode` -- or the discouraged separate-without-reinstall, whose
     // stale certificate is exactly why standalone scopes are never keyed by CA.
     $cluster = Cluster::factory()->create([
@@ -1112,7 +1112,7 @@ it('moves a node that left its cluster into a fresh scope and severs its links',
         ->and($shared->refresh()->cluster_id)->toBe($cluster->id);
 });
 
-it('flags a cluster whose reported members share nothing with the record', function () {
+it('flags a cluster whose reported members share nothing with the record', function (): void {
     // Same CA, wholly different members: either every node was renamed at
     // once, or a dirty-separated node re-clustered on the old certificate.
     // Both deserve a human; neither should silently rewrite the record.
@@ -1140,7 +1140,7 @@ it('flags a cluster whose reported members share nothing with the record', funct
         ->and($cluster->member_names)->toBe(['old-1', 'old-2']);
 });
 
-it('clears the cluster flag once the reported members overlap the record again', function () {
+it('clears the cluster flag once the reported members overlap the record again', function (): void {
     $cluster = Cluster::factory()->create([
         'name' => 'prod',
         'fingerprint' => 'FF:AA',
@@ -1163,7 +1163,7 @@ it('clears the cluster flag once the reported members overlap the record again',
         ->member_names->toBe([$this->node->name, 'new-2']);
 });
 
-it('severs a confirmed link the cluster no longer reports', function () {
+it('severs a confirmed link the cluster no longer reports', function (): void {
     $cluster = Cluster::factory()->create([
         'name' => 'prod',
         'fingerprint' => 'FF:00',
@@ -1192,7 +1192,7 @@ it('severs a confirmed link the cluster no longer reports', function () {
     expect($storage->refresh()->nodes()->pluck('name')->all())->toBe([$this->node->name]);
 });
 
-it('leaves links alone when unconfirmed or when the member is not vouched for', function () {
+it('leaves links alone when unconfirmed or when the member is not vouched for', function (): void {
     $cluster = Cluster::factory()->create([
         'name' => 'prod',
         'fingerprint' => 'FF:00',
@@ -1240,7 +1240,7 @@ function serverWithUnconfirmedSource(Node $source): Server
     return $server;
 }
 
-it('clears the flag once the node a migration left answers without the old VMID', function () {
+it('clears the flag once the node a migration left answers without the old VMID', function (): void {
     $server = serverWithUnconfirmedSource($this->node);
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
         guests: [guestRow(108, 'running', 'pve')],
@@ -1251,7 +1251,7 @@ it('clears the flag once the node a migration left answers without the old VMID'
     expect($server->fresh())->flagged_at->toBeNull()->flag_reason->toBeNull();
 });
 
-it('keeps the flag while the node still has the old VMID', function () {
+it('keeps the flag while the node still has the old VMID', function (): void {
     $server = serverWithUnconfirmedSource($this->node);
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload(
         guests: [guestRow(107, 'stopped', 'pve')],
@@ -1264,7 +1264,7 @@ it('keeps the flag while the node still has the old VMID', function () {
         ->flag_properties->toBe(['node' => $this->node->name, 'node_id' => $this->node->id, 'vmid' => 107]);
 });
 
-it('says when the old VMID is running beside the server that replaced it', function () {
+it('says when the old VMID is running beside the server that replaced it', function (): void {
     $server = serverWithUnconfirmedSource($this->node);
     $flag = ['node' => $this->node->name, 'node_id' => $this->node->id, 'vmid' => 107];
     $status = 'running';
@@ -1280,7 +1280,7 @@ it('says when the old VMID is running beside the server that replaced it', funct
     expect($server->fresh()->flag_properties)->toBe($flag);
 });
 
-it('leaves the flag to the poll of the node the copy was left on', function () {
+it('leaves the flag to the poll of the node the copy was left on', function (): void {
     $server = serverWithUnconfirmedSource(Node::factory()->create(['name' => 'elsewhere']));
     Http::fake(['*/api2/json/cluster/resources' => Http::response(['data' => pollStatusPayload()], 200)]);
 
@@ -1291,7 +1291,7 @@ it('leaves the flag to the poll of the node the copy was left on', function () {
     expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
 });
 
-it('files a cluster founded by a separated node apart from the one it left, on the same CA', function (bool $isPolledInBetween) {
+it('files a cluster founded by a separated node apart from the one it left, on the same CA', function (bool $isPolledInBetween): void {
     // `pvecm delnode` without a reinstall, then `pvecm create`: the node keeps
     // the old cluster's CA.
     $old = Cluster::factory()->create(['name' => 'prod', 'fingerprint' => 'FF:AA', 'member_names' => [$this->node->name, 'pve-2']]);
@@ -1322,7 +1322,7 @@ it('files a cluster founded by a separated node apart from the one it left, on t
         ->fingerprint->toBe('FF:AA');
 })->with(['seen on its own first' => true, 'never seen on its own' => false]);
 
-it('keeps the local storages of a node that leaves its cluster', function () {
+it('keeps the local storages of a node that leaves its cluster', function (): void {
     $cluster = Cluster::factory()->create(['name' => 'prod', 'fingerprint' => 'FF:AA', 'member_names' => [$this->node->name, 'pve-2']]);
     $peer = Node::factory()->create(['name' => 'pve-2', 'cluster_id' => $cluster->id]);
     $this->node->forceFill(['cluster_id' => $cluster->id])->save();
@@ -1360,7 +1360,7 @@ it('keeps the local storages of a node that leaves its cluster', function () {
         ->and($peer->storages()->count())->toBe(2);
 });
 
-it('keeps a shared storage a node still reaches after it leaves its cluster, with its backups', function () {
+it('keeps a shared storage a node still reaches after it leaves its cluster, with its backups', function (): void {
     $cluster = Cluster::factory()->create(['name' => 'prod', 'fingerprint' => 'FF:AA', 'member_names' => [$this->node->name, 'pve-2']]);
     $peer = Node::factory()->create(['name' => 'pve-2', 'cluster_id' => $cluster->id]);
     $this->node->forceFill(['cluster_id' => $cluster->id])->save();
@@ -1396,7 +1396,7 @@ it('keeps a shared storage a node still reaches after it leaves its cluster, wit
         ->and($peer->storages()->count())->toBe(3);
 });
 
-it('keeps a joining node its own limits for a local storage, and counts only its own servers against them', function () {
+it('keeps a joining node its own limits for a local storage, and counts only its own servers against them', function (): void {
     $cluster = Cluster::factory()->create(['name' => 'prod', 'fingerprint' => 'FF:AA', 'member_names' => ['pve-2']]);
     $peer = Node::factory()->create(['name' => 'pve-2', 'cluster_id' => $cluster->id]);
     $theirs = Storage::factory()->create([
@@ -1437,7 +1437,7 @@ it('keeps a joining node its own limits for a local storage, and counts only its
         ->and($capacity->rejects($peer, $storage, 20 * 1024 ** 3))->toContain('overallocation');
 });
 
-it('stops offering a NAT network that Proxmox no longer has', function () {
+it('stops offering a NAT network that Proxmox no longer has', function (): void {
     $nat = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'natnet', 'sdn_zone' => 'natnet']);
     // Bridges Proxmox leaves out of its list can work, so only Convoy's own count as gone.
     $bridge = NetworkInterface::create(['node_id' => $this->node->id, 'name' => 'vmbr9']);
@@ -1461,7 +1461,7 @@ it('stops offering a NAT network that Proxmox no longer has', function () {
         ->and($refusal())->toContain('no longer in Proxmox');
 });
 
-it('does not call a stopped guest running while a backup of it is made', function (?PowerState $before, string $qmpStatus, PowerState $after) {
+it('does not call a stopped guest running while a backup of it is made', function (?PowerState $before, string $qmpStatus, PowerState $after): void {
     $server = Server::factory()->create(['node_id' => $this->node->id, 'vmid' => 101]);
     if ($before !== null) {
         app(GuestStateCache::class)->observe($server, $before);

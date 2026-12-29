@@ -15,7 +15,7 @@ function applicationToken(bool $admin = true): string
     return $user->createToken('test', ApiKeyType::APPLICATION)->plainTextToken;
 }
 
-it('lets an application token reach shared admin endpoints', function () {
+it('lets an application token reach shared admin endpoints', function (): void {
     $token = applicationToken();
 
     $this->withHeader('Authorization', "Bearer {$token}")
@@ -23,7 +23,7 @@ it('lets an application token reach shared admin endpoints', function () {
         ->assertOk();
 });
 
-it('forbids an application token from managing tokens', function () {
+it('forbids an application token from managing tokens', function (): void {
     $token = applicationToken();
 
     $this->withHeader('Authorization', "Bearer {$token}")
@@ -31,7 +31,7 @@ it('forbids an application token from managing tokens', function () {
         ->assertForbidden();
 });
 
-it('still lets a session admin manage tokens', function () {
+it('still lets a session admin manage tokens', function (): void {
     $user = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($user)
@@ -39,7 +39,7 @@ it('still lets a session admin manage tokens', function () {
         ->assertOk();
 });
 
-it('rejects a non-admin application token', function () {
+it('rejects a non-admin application token', function (): void {
     $token = applicationToken(admin: false);
 
     $this->withHeader('Authorization', "Bearer {$token}")

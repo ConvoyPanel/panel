@@ -18,10 +18,10 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
 /** What the lists and the API say about a server between two polls of its node. */
-beforeEach(function () {
+beforeEach(function (): void {
     [, , $this->server] = createServerModel();
     $this->server->refresh();
-    $this->answers = function (string $status, array $task = []) {
+    $this->answers = function (string $status, array $task = []): void {
         Http::swap(new Factory);
         fakeProxmox([
             '*/status/current' => Http::response(['data' => ['status' => $status, 'uptime' => 5, 'cpu' => 0, 'maxmem' => 1, 'mem' => 0]]),
@@ -46,7 +46,7 @@ beforeEach(function () {
     app(GuestStateCache::class)->observe($this->server, PowerState::STOPPED);
 });
 
-it('is read again after a server is suspended, unsuspended or sent a power command', function (Closure $act) {
+it('is read again after a server is suspended, unsuspended or sent a power command', function (Closure $act): void {
     Queue::fake();
     ($this->answers)('running');
 
@@ -57,7 +57,7 @@ it('is read again after a server is suspended, unsuspended or sent a power comma
         && $job->delay === ReadGuestStateJob::DELAY_SECONDS);
 })->with([
     'suspend' => [fn () => app(ServerSuspensionService::class)->toggle($this->server)],
-    'unsuspend' => [function () {
+    'unsuspend' => [function (): void {
         $this->server->update(['suspended_at' => now(), 'is_started_on_unsuspend' => true]);
         app(ServerSuspensionService::class)->toggle($this->server, SuspensionAction::UNSUSPEND);
     }],
@@ -66,7 +66,7 @@ it('is read again after a server is suspended, unsuspended or sent a power comma
         ->assertNoContent()],
 ]);
 
-it('is not read during a restart, when the guest is off for a moment', function () {
+it('is not read during a restart, when the guest is off for a moment', function (): void {
     Queue::fake();
     ($this->answers)('running');
 
@@ -77,7 +77,7 @@ it('is not read during a restart, when the guest is off for a moment', function 
     Queue::assertNotPushed(ReadGuestStateJob::class);
 });
 
-it('waits for the task that starts the guest', function () {
+it('waits for the task that starts the guest', function (): void {
     ($this->answers)('running', ['status' => 'running', 'exitstatus' => null]);
     $job = (new ReadGuestStateJob($this->server->id, 'UPID:start'))->withFakeQueueInteractions();
 
@@ -92,7 +92,7 @@ it('waits for the task that starts the guest', function () {
     expect(($this->listed)())->toBe(PowerState::RUNNING);
 });
 
-it('looks again when the start has ended and the guest does not run yet', function () {
+it('looks again when the start has ended and the guest does not run yet', function (): void {
     ($this->answers)('stopped', ['type' => 'qmstart']);
     $job = (new ReadGuestStateJob($this->server->id, 'UPID:start'))->withFakeQueueInteractions();
 
@@ -109,7 +109,7 @@ it('looks again when the start has ended and the guest does not run yet', functi
     $job->assertNotReleased();
 });
 
-it('waits for the start at the end of an install or a restore', function (DeploymentType $type) {
+it('waits for the start at the end of an install or a restore', function (DeploymentType $type): void {
     Queue::fake();
     fakeProxmox(['*/status/start*' => Http::response(['data' => 'UPID:start'])]);
     [$deployment, $step] = ($this->starting)($type);
@@ -123,7 +123,7 @@ it('waits for the start at the end of an install or a restore', function (Deploy
     expect(($this->listed)())->toBe(PowerState::RUNNING);
 })->with([DeploymentType::INSTALL, DeploymentType::RESTORE]);
 
-it('does not say that a restored guest runs when its start was refused', function () {
+it('does not say that a restored guest runs when its start was refused', function (): void {
     Queue::fake();
     [$deployment] = ($this->starting)(DeploymentType::RESTORE);
 
@@ -133,7 +133,7 @@ it('does not say that a restored guest runs when its start was refused', functio
     Queue::assertPushed(ReadGuestStateJob::class, fn (ReadGuestStateJob $job) => $job->upid === null);
 });
 
-it('leaves it to the next poll when the node does not answer', function () {
+it('leaves it to the next poll when the node does not answer', function (): void {
     fakeProxmox(['*' => Http::failedConnection()]);
 
     app()->call([new ReadGuestStateJob($this->server->id), 'handle']);
@@ -141,7 +141,7 @@ it('leaves it to the next poll when the node does not answer', function () {
     expect(($this->listed)())->toBe(PowerState::STOPPED);
 });
 
-it('says that a moved server runs once it does', function () {
+it('says that a moved server runs once it does', function (): void {
     ($this->answers)('running');
     [$deployment, $step] = ($this->starting)(DeploymentType::MIGRATE, false);
 
@@ -155,7 +155,7 @@ it('says that a moved server runs once it does', function () {
     Queue::assertPushed(ReadGuestStateJob::class);
 });
 
-it('has the node polled once a server whose VM was gone has one again', function (DeploymentType $type) {
+it('has the node polled once a server whose VM was gone has one again', function (DeploymentType $type): void {
     Queue::fake();
     [$deployment] = ($this->starting)($type, starts: false);
     $deployment->complete();

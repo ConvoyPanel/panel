@@ -23,7 +23,7 @@ return new class extends Migration
     public function up(): void
     {
         if (! Schema::hasColumn('users', 'two_factor_confirmed_at')) {
-            Schema::table('users', function (Blueprint $table) {
+            Schema::table('users', function (Blueprint $table): void {
                 $table->timestamp('two_factor_confirmed_at')
                     ->after('two_factor_recovery_codes')
                     ->nullable();
@@ -47,7 +47,7 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropColumn('two_factor_confirmed_at');
         });
     }

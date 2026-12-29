@@ -4,7 +4,7 @@ use App\Models\BackupPolicy;
 use App\Models\Node;
 use Illuminate\Support\Facades\DB;
 
-it('gives each policy limited to nodes a tag that covers the same nodes', function () {
+it('gives each policy limited to nodes a tag that covers the same nodes', function (): void {
     $migration = require database_path('migrations/2026_12_08_000001_target_backup_policies_at_node_tags.php');
 
     $first = Node::factory()->create(['tags' => ['fra']]);

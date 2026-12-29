@@ -58,8 +58,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
-        then: function () {
-            Route::middleware('web')->group(function () {
+        then: function (): void {
+            Route::middleware('web')->group(function (): void {
                 Route::prefix('/api/auth')
                     ->group(base_path('routes/api-auth.php'));
 
@@ -100,7 +100,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->group(base_path('routes/api-admin.php'));
             });
 
-            Route::middleware(['api'])->group(function () {
+            Route::middleware(['api'])->group(function (): void {
                 // The Application API (external Bearer-token clients) shares the
                 // exact same route definitions as the admin panel — one source
                 // of truth. Session vs. token access is differentiated at the
@@ -148,7 +148,7 @@ return Application::configure(basePath: dirname(__DIR__))
             });
         }
     )
-    ->withMiddleware(function (Middleware $middleware) {
+    ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(FailFastOnDownNodes::class);
 
         // The panel has no route named `login`, which is where Laravel sends a page load whose
@@ -207,7 +207,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->append(RefuseMalformedInput::class);
     })
-    ->withExceptions(function (Exceptions $exceptions) {
+    ->withExceptions(function (Exceptions $exceptions): void {
         // A mistyped command or option. Artisan prints what's wrong with it, and in the containers,
         // which log to the terminal, a report put a stack trace above that.
         $exceptions->dontReport(ConsoleException::class);

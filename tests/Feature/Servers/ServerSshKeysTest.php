@@ -7,7 +7,7 @@ use Illuminate\Support\Sleep;
 const LAPTOP_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1vFWsSen5FX4a/2p1vDsxDM6/D+YXymHqaMSsRdHcT me@laptop';
 const OLD_KEY = 'ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBCRKhcea98q0ab992AkUGe4cJRV7OHoJ+8cOl39mLXj6e5TMI7Pp9N5Pjd0dOiG3dPR6tH+zLaL4G8kKmfpDNMA= me@old-laptop';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     [$this->user, $this->node, $this->server] = createServerModel();
     $this->url = "/api/client/v1/servers/{$this->server->uuid}/settings/auth";
@@ -24,7 +24,7 @@ function guestWithKeys(array $overrides = []): void
     ]))]);
 }
 
-it('lists the keys the guest has and the account they sign in to', function () {
+it('lists the keys the guest has and the account they sign in to', function (): void {
     guestWithKeys();
 
     $this->actingAs($this->user)->getJson($this->url)
@@ -33,7 +33,7 @@ it('lists the keys the guest has and the account they sign in to', function () {
         ->assertJsonPath('data.username', 'admin');
 });
 
-it('takes a removed key out of the guest through its agent', function () {
+it('takes a removed key out of the guest through its agent', function (): void {
     guestWithKeys([
         '*/agent/exec' => Http::response(['data' => ['pid' => 42]]),
         '*/agent/exec-status*' => Http::response(['data' => ['exited' => 1, 'exitcode' => 0]]),
@@ -48,7 +48,7 @@ it('takes a removed key out of the guest through its agent', function () {
         && $request['input-data'] === "AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBCRKhcea98q0ab992AkUGe4cJRV7OHoJ+8cOl39mLXj6e5TMI7Pp9N5Pjd0dOiG3dPR6tH+zLaL4G8kKmfpDNMA=\n");
 });
 
-it('says when a removed key still works in the guest', function () {
+it('says when a removed key still works in the guest', function (): void {
     guestWithKeys(['*/agent/exec' => Http::response(['data' => null, 'message' => 'QEMU guest agent is not running'], 500)]);
 
     ($this->save)('')->assertOk()->assertJsonPath('data.is_removed_from_guest', false);
@@ -57,7 +57,7 @@ it('says when a removed key still works in the guest', function () {
         && ($request->data()['delete'] ?? null) === 'sshkeys');
 });
 
-it('removes nothing from the guest when keys are only added', function () {
+it('removes nothing from the guest when keys are only added', function (): void {
     guestWithKeys([
         '*/agent/exec' => Http::response(['data' => ['pid' => 42]]),
         '*/agent/exec-status*' => Http::response(['data' => ['exited' => 1, 'exitcode' => 0]]),
@@ -74,7 +74,7 @@ it('removes nothing from the guest when keys are only added', function () {
         ->and($commands->first()[0]['input-data'])->toStartWith('ssh-rsa ')->not->toContain('laptop');
 });
 
-it('goes back to the default nameservers when a server\'s own are cleared', function () {
+it('goes back to the default nameservers when a server\'s own are cleared', function (): void {
     fakeProxmox();
     $this->node->update(['nameservers' => ['9.9.9.9']]);
 
@@ -86,7 +86,7 @@ it('goes back to the default nameservers when a server\'s own are cleared', func
         && ($request->data()['nameserver'] ?? null) === '9.9.9.9');
 });
 
-it('takes at most the three nameservers a resolver reads', function () {
+it('takes at most the three nameservers a resolver reads', function (): void {
     $this->actingAs($this->user)
         ->putJson("/api/client/v1/servers/{$this->server->uuid}/settings/network", [
             'nameservers' => ['1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4'],

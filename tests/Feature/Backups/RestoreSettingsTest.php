@@ -40,7 +40,7 @@ use Tests\Support\FakeGuest;
 
 const RESTORE_GIB = 1024 ** 3;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     Queue::fake();
 
@@ -111,8 +111,8 @@ function restoreToTheEnd(): void
     test()->server->refresh();
 }
 
-describe('disks', function () {
-    it('keeps a disk added after the backup, in its old slot', function () {
+describe('disks', function (): void {
+    it('keeps a disk added after the backup, in its old slot', function (): void {
         $added = secondaryDisk($this->server, 'scsi1', 10, now()->subHour());
         $guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,discard=on,size=10G'],
@@ -134,7 +134,7 @@ describe('disks', function () {
             ->context->toBe(['backup' => ['id' => $this->backup->id, 'uuid' => $this->backup->uuid, 'name' => $this->backup->name]]);
     });
 
-    it('says before a restore whether a disk was added after the backup', function (int $hours, bool $expected) {
+    it('says before a restore whether a disk was added after the backup', function (int $hours, bool $expected): void {
         secondaryDisk($this->server, 'scsi1', 10, $this->backup->created_at->addHours($hours));
 
         $this->actingAs($this->user)->getJson("/api/client/v1/servers/{$this->server->uuid}/backups")
@@ -145,7 +145,7 @@ describe('disks', function () {
         'added before' => [-1, false],
     ]);
 
-    it('moves a newer disk to the next slot when the backup has another one in its slot', function () {
+    it('moves a newer disk to the next slot when the backup has another one in its slot', function (): void {
         // The first one was deleted after the backup, and a new one took its slot and,
         // on LVM, its volume name.
         $added = secondaryDisk($this->server, 'scsi1', 10, now()->subHour());
@@ -166,7 +166,7 @@ describe('disks', function () {
             ->and($this->server->disks()->where('interface', 'scsi1')->sole()->size)->toBe(5 * RESTORE_GIB);
     });
 
-    it('lists a disk that was deleted after the backup again', function () {
+    it('lists a disk that was deleted after the backup again', function (): void {
         $guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
             backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=5G'],
@@ -191,7 +191,7 @@ describe('disks', function () {
             ->and($this->server->disks()->count())->toBe(2);
     });
 
-    it('grows a disk that was resized after the backup back to its current size', function () {
+    it('grows a disk that was resized after the backup back to its current size', function (): void {
         $data = secondaryDisk($this->server, 'scsi1', 30, now()->subWeek());
         $guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=30G'],
@@ -208,7 +208,7 @@ describe('disks', function () {
             ->and($this->server->disk)->toBe(20 * RESTORE_GIB);
     });
 
-    it('records a system disk that was larger in the backup, and deletes the one it replaced elsewhere', function () {
+    it('records a system disk that was larger in the backup, and deletes the one it replaced elsewhere', function (): void {
         $guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
             backup: ['virtio0' => 'local-lvm:vm-100-disk-9,size=40G', 'boot' => 'order=virtio0'],
@@ -225,7 +225,7 @@ describe('disks', function () {
             ->size->toBe(40 * RESTORE_GIB);
     });
 
-    it('takes an older disk for the backup\'s only when the volume is the same', function () {
+    it('takes an older disk for the backup\'s only when the volume is the same', function (): void {
         secondaryDisk($this->server, 'scsi1', 5, null);
         $guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-2,size=5G'],
@@ -239,8 +239,8 @@ describe('disks', function () {
     });
 });
 
-describe('plan, network and firewall', function () {
-    it('gives the server its own back', function () {
+describe('plan, network and firewall', function (): void {
+    it('gives the server its own back', function (): void {
         $address = Address::factory()->create(['server_id' => $this->server->id, 'state' => AddressState::Assigned]);
         $this->server->update(['primary_ipv4_address_id' => $address->id]);
 
@@ -284,7 +284,7 @@ describe('plan, network and firewall', function () {
             ->and($guest->firewall['options'])->toEqual(['enable' => 1, 'ipfilter' => 1, 'policy_in' => 'DROP', 'policy_out' => 'ACCEPT']);
     });
 
-    it('puts hardware settings an administrator changed back', function () {
+    it('puts hardware settings an administrator changed back', function (): void {
         $this->server->update(['hardware_overrides' => ['cpu' => 'host']]);
         $guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'cpu' => 'host'],
@@ -297,8 +297,8 @@ describe('plan, network and firewall', function () {
     });
 });
 
-describe('refusals', function () {
-    it('refuses a restore whose disks would not fit, before touching the server', function () {
+describe('refusals', function (): void {
+    it('refuses a restore whose disks would not fit, before touching the server', function (): void {
         $guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
             backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=50G'],
@@ -314,7 +314,7 @@ describe('refusals', function () {
             ->and($this->server->deployments()->count())->toBe(0);
     });
 
-    it('refuses a backup with a disk on a storage the node does not have', function () {
+    it('refuses a backup with a disk on a storage the node does not have', function (): void {
         $guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
             backup: ['scsi0' => 'gone:vm-100-disk-0,size=20G'],
@@ -325,7 +325,7 @@ describe('refusals', function () {
         expect($guest->calls)->toBe([]);
     });
 
-    it('says when the backup was left on the node the server moved from', function () {
+    it('says when the backup was left on the node the server moved from', function (): void {
         $this->node->storages()->detach($this->backup->storage_id);
         $guest = (new FakeGuest(['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'], ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G']))->fake();
 
@@ -336,7 +336,7 @@ describe('refusals', function () {
         expect($guest->calls)->toBe([]);
     });
 
-    it('says the same when both nodes have a storage by that name', function () {
+    it('says the same when both nodes have a storage by that name', function (): void {
         $guest = (new FakeGuest(['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'], ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G']))->fake();
         $guest->refuse = ['GET /vzdump/extractconfig' => "no such volume 'local:backup/x.vma.zst'"];
 
@@ -345,7 +345,7 @@ describe('refusals', function () {
         expect($guest->calls)->toBe([]);
     });
 
-    it('puts a detached disk back when the restore does not start', function () {
+    it('puts a detached disk back when the restore does not start', function (): void {
         secondaryDisk($this->server, 'scsi1', 10, now()->subHour());
         $guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=10G'],
@@ -363,8 +363,8 @@ describe('refusals', function () {
     });
 });
 
-describe('when the settings cannot be applied', function () {
-    beforeEach(function () {
+describe('when the settings cannot be applied', function (): void {
+    beforeEach(function (): void {
         $this->guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
             backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'cores' => 8],
@@ -385,7 +385,7 @@ describe('when the settings cannot be applied', function () {
         }
     });
 
-    it('keeps the server restoring while it retries', function () {
+    it('keeps the server restoring while it retries', function (): void {
         expect($this->error)->not->toBeNull()
             ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::RESTORING_BACKUP)
             ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::RUNNING);
@@ -403,7 +403,7 @@ describe('when the settings cannot be applied', function () {
             ->flag_reason->toBeNull();
     });
 
-    it('fails the deployment, flags the server and will not start it', function () {
+    it('fails the deployment, flags the server and will not start it', function (): void {
         $this->job->failed($this->error);
 
         expect($this->server->fresh())
@@ -423,7 +423,7 @@ describe('when the settings cannot be applied', function () {
         expect(collect($this->guest->calls)->filter(fn (string $call) => str_contains($call, 'status/start')))->toBeEmpty();
     });
 
-    it('applies them when an administrator asks again', function () {
+    it('applies them when an administrator asks again', function (): void {
         $this->job->failed($this->error);
         $this->guest->refuse = [];
         Queue::fake();
@@ -444,7 +444,7 @@ describe('when the settings cannot be applied', function () {
         $this->postJson("/api/admin/servers/{$this->server->uuid}/backups/apply-settings")->assertConflict();
     });
 
-    it('keeps the server\'s own firewall when it is restored again', function () {
+    it('keeps the server\'s own firewall when it is restored again', function (): void {
         $this->job->failed($this->error);
         $this->guest->refuse = [];
         $this->guest->firewall['rules'] = [];
@@ -456,7 +456,7 @@ describe('when the settings cannot be applied', function () {
             ->and($this->server->flag_reason)->toBeNull();
     });
 
-    it('flags a server whose follow-up job was lost', function () {
+    it('flags a server whose follow-up job was lost', function (): void {
         $this->server->deployments()->sole()->update(['started_at' => now()->subDays(2)]);
 
         $this->artisan('maintenance:prune-deployments', ['--stuck-age' => 1440, '--retention-period' => 0])->assertSuccessful();
@@ -467,8 +467,8 @@ describe('when the settings cannot be applied', function () {
     });
 });
 
-describe('a server whose VM is gone', function () {
-    beforeEach(function () {
+describe('a server whose VM is gone', function (): void {
+    beforeEach(function (): void {
         $this->data = secondaryDisk($this->server, 'scsi1', 30, now()->subWeek());
         $this->lost = secondaryDisk($this->server, 'scsi2', 5, now()->subHour());
         $this->guest = (new FakeGuest(
@@ -479,7 +479,7 @@ describe('a server whose VM is gone', function () {
         $this->guest->backupFirewall['rules'] = [['type' => 'in', 'action' => 'ACCEPT', 'comment' => 'from the backup']];
     });
 
-    it('is made again from the backup', function () {
+    it('is made again from the backup', function (): void {
         restoreToTheEnd();
 
         Http::assertSent(fn (Request $request) => $request->method() === 'POST'
@@ -498,7 +498,7 @@ describe('a server whose VM is gone', function () {
             ->and($this->guest->firewall['rules'])->toHaveCount(1);
     });
 
-    it('is left alone when something else has its VMID', function () {
+    it('is left alone when something else has its VMID', function (): void {
         $this->guest->refuse = ['POST /qemu' => "unable to restore VM 100 - VM 100 already exists on node 'other'"];
 
         requestRestore()->assertConflict()->assertJsonPath('code', 'vmid_in_use');
@@ -508,8 +508,8 @@ describe('a server whose VM is gone', function () {
     });
 });
 
-describe('a running server', function () {
-    beforeEach(function () {
+describe('a running server', function (): void {
+    beforeEach(function (): void {
         $this->guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
             backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
@@ -522,14 +522,14 @@ describe('a running server', function () {
             ->map(fn (DeploymentStep $step) => [$step->name, $step->status->value])->all();
     });
 
-    it('has to be shut down first', function () {
+    it('has to be shut down first', function (): void {
         requestRestore()->assertConflict()->assertJsonPath('code', 'server_not_stopped');
         requestRestore(['shut_down' => false])->assertConflict();
 
         expect(($this->powerCalls)())->toBe([]);
     });
 
-    it('is not shut down while it is paused, and stays as it is', function () {
+    it('is not shut down while it is paused, and stays as it is', function (): void {
         $this->guest->isPaused = true;
 
         requestRestore(['shut_down' => true])->assertConflict()->assertJsonPath('code', 'server_paused');
@@ -539,7 +539,7 @@ describe('a running server', function () {
             ->and(($this->powerCalls)())->toBe([]);
     });
 
-    it('shuts down, is restored and starts again', function () {
+    it('shuts down, is restored and starts again', function (): void {
         $this->guest->shutsDown = false;
 
         requestRestore(['shut_down' => true])->assertNoContent();
@@ -573,7 +573,7 @@ describe('a running server', function () {
             ->assertJsonPath('data.should_start_on_completion', true);
     });
 
-    it('restores only once when the job runs twice', function () {
+    it('restores only once when the job runs twice', function (): void {
         requestRestore(['shut_down' => true])->assertNoContent();
         ($this->run)(ShutDownForRestoreJob::class);
         ($this->run)(ShutDownForRestoreJob::class);
@@ -581,7 +581,7 @@ describe('a running server', function () {
         expect(array_filter($this->guest->calls, fn (string $call) => str_ends_with($call, '/qemu')))->toHaveCount(1);
     });
 
-    it('is not restored when it does not shut down in time', function () {
+    it('is not restored when it does not shut down in time', function (): void {
         $this->guest->shutsDown = false;
         requestRestore(['shut_down' => true])->assertNoContent();
 
@@ -602,7 +602,7 @@ describe('a running server', function () {
         Queue::assertNotPushed(MonitorBackupRestorationJob::class);
     });
 
-    it('is not restored when its shutdown fails, and says why', function () {
+    it('is not restored when its shutdown fails, and says why', function (): void {
         $this->guest->shutsDown = false;
         requestRestore(['shut_down' => true])->assertNoContent();
 
@@ -619,7 +619,7 @@ describe('a running server', function () {
         expect(($this->powerCalls)())->toBe(['POST status/shutdown']);
     });
 
-    it('starts again when the backup is gone by the time it is off', function () {
+    it('starts again when the backup is gone by the time it is off', function (): void {
         requestRestore(['shut_down' => true])->assertNoContent();
         $this->backup->delete();
 
@@ -634,7 +634,7 @@ describe('a running server', function () {
         expect($reason)->toEndWith('Nothing was restored.');
     });
 
-    it('starts again when Proxmox refuses the restore', function () {
+    it('starts again when Proxmox refuses the restore', function (): void {
         requestRestore(['shut_down' => true])->assertNoContent();
         $this->guest->restoreExit = "can't lock file '/var/lock/qemu-server/lock-100.conf' - got timeout";
         ($this->run)(ShutDownForRestoreJob::class);
@@ -644,7 +644,7 @@ describe('a running server', function () {
             ->and(($this->steps)())->toBe([['shut-down-vm', 'completed'], ['restore-backup', 'failed']]);
     });
 
-    it('is not touched when another VM took its place while it shut down', function () {
+    it('is not touched when another VM took its place while it shut down', function (): void {
         requestRestore(['shut_down' => true])->assertNoContent();
         $this->guest->config['smbios1'] = 'uuid=99999999-4b5e-48b5-bc59-83a7ce139fbd';
 
@@ -655,7 +655,7 @@ describe('a running server', function () {
             ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::READY);
     });
 
-    it('can be forced off while it shuts down, but not started', function () {
+    it('can be forced off while it shuts down, but not started', function (): void {
         $this->guest->shutsDown = false;
         requestRestore(['shut_down' => true])->assertNoContent();
         $url = "/api/client/v1/servers/{$this->server->uuid}/power";
@@ -667,7 +667,7 @@ describe('a running server', function () {
         Queue::assertPushed(MonitorBackupRestorationJob::class);
     });
 
-    it('needs the permission to stop it', function () {
+    it('needs the permission to stop it', function (): void {
         $this->user = subuser($this->server, [ServerPermission::BACKUP_READ, ServerPermission::BACKUP_RESTORE]);
 
         requestRestore(['shut_down' => true])->assertForbidden();
@@ -675,8 +675,8 @@ describe('a running server', function () {
     });
 });
 
-describe('a restore whose request is not answered', function () {
-    beforeEach(function () {
+describe('a restore whose request is not answered', function (): void {
+    beforeEach(function (): void {
         secondaryDisk($this->server, 'scsi1', 10, now()->subHour());
         $this->guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=10G'],
@@ -686,7 +686,7 @@ describe('a restore whose request is not answered', function () {
         $this->restoresAsked = fn () => count(array_filter($this->guest->calls, fn (string $call) => str_ends_with($call, '/qemu')));
     });
 
-    it('is followed when Proxmox started it all the same', function () {
+    it('is followed when Proxmox started it all the same', function (): void {
         $this->guest->startsUnanswered = true;
 
         requestRestore()->assertNoContent();
@@ -705,7 +705,7 @@ describe('a restore whose request is not answered', function () {
             ->and($this->server->deployments()->sole()->status)->toBe(DeploymentStatus::COMPLETED);
     });
 
-    it('is given up when Proxmox has not started it after two minutes', function () {
+    it('is given up when Proxmox has not started it after two minutes', function (): void {
         // An earlier one isn't mistaken for it.
         restoreToTheEnd();
         $this->travel(1)->minutes();
@@ -731,7 +731,7 @@ describe('a restore whose request is not answered', function () {
             ->assertJsonPath('data.steps.0.error_reason', "Convoy couldn't reach the server's node. Nothing was restored.");
     });
 
-    it('keeps the server closed for as long as the node cannot say', function () {
+    it('keeps the server closed for as long as the node cannot say', function (): void {
         $this->guest->startsUnanswered = true;
         requestRestore()->assertNoContent();
 
@@ -747,7 +747,7 @@ describe('a restore whose request is not answered', function () {
         Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job) => $job->upid === 'UPID:node:restore:1');
     });
 
-    it('is not asked for again when the server was shut down for it', function (bool $starts) {
+    it('is not asked for again when the server was shut down for it', function (bool $starts): void {
         $this->guest->isRunning = true;
         $this->guest->startsUnanswered = $starts;
         requestRestore(['shut_down' => true])->assertNoContent();
@@ -770,21 +770,21 @@ describe('a restore whose request is not answered', function () {
     })->with(['started' => true, 'not started' => false]);
 });
 
-describe('a restore whose job was lost', function () {
-    beforeEach(function () {
+describe('a restore whose job was lost', function (): void {
+    beforeEach(function (): void {
         $this->guest = (new FakeGuest(
             config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G'],
             backup: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'cores' => 8],
         ))->fake();
         // Redis lost its data, and the locks of the jobs with it.
-        $this->loseJobs = function () {
+        $this->loseJobs = function (): void {
             Queue::fake();
             Cache::flush();
         };
         $this->resume = fn () => $this->artisan('maintenance:resume-lost-restores')->assertSuccessful();
     });
 
-    it('is taken on from every step', function () {
+    it('is taken on from every step', function (): void {
         $this->guest->isRunning = true;
         requestRestore(['shut_down' => true])->assertNoContent();
 
@@ -821,7 +821,7 @@ describe('a restore whose job was lost', function () {
         Queue::assertNothingPushed();
     });
 
-    it('is followed again by the job that started it', function () {
+    it('is followed again by the job that started it', function (): void {
         $this->guest->isRunning = true;
         requestRestore(['shut_down' => true])->assertNoContent();
         runRestoreJob(ShutDownForRestoreJob::class);
@@ -834,7 +834,7 @@ describe('a restore whose job was lost', function () {
         Queue::assertPushed(MonitorBackupRestorationJob::class, fn ($job) => $job->upid === 'UPID:node:restore:1');
     });
 
-    it('is seen to its end only once', function () {
+    it('is seen to its end only once', function (): void {
         requestRestore()->assertNoContent();
         runRestoreJob(MonitorBackupRestorationJob::class);
         Cache::flush();
@@ -843,7 +843,7 @@ describe('a restore whose job was lost', function () {
         Queue::assertPushedTimes(ApplyRestoredSettingsJob::class, 1);
     });
 
-    it('leaves a server that cannot be started when it is given up after a day', function (bool $isAnswered) {
+    it('leaves a server that cannot be started when it is given up after a day', function (bool $isAnswered): void {
         $this->guest->startsUnanswered = $isAnswered ? null : true;
         requestRestore()->assertNoContent();
         $this->travel(2)->days();
@@ -857,7 +857,7 @@ describe('a restore whose job was lost', function () {
             ->assertJsonPath('data.steps.0.error_reason', "The node didn't finish in time. The server's disks may have been changed.");
     })->with(['followed' => true, 'never found' => false]);
 
-    it('does not begin long after it was asked for', function () {
+    it('does not begin long after it was asked for', function (): void {
         $this->guest->isRunning = true;
         requestRestore(['shut_down' => true])->assertNoContent();
         expect($this->guest->isRunning)->toBeFalse();
@@ -877,7 +877,7 @@ describe('a restore whose job was lost', function () {
             ->assertJsonPath('data.steps.0.error_reason', "The node didn't finish in time. Nothing was restored.");
     });
 
-    it('leaves a server alone that was never restored', function () {
+    it('leaves a server alone that was never restored', function (): void {
         $this->guest->isRunning = true;
         $this->guest->shutsDown = false;
         requestRestore(['shut_down' => true])->assertNoContent();
@@ -891,7 +891,7 @@ describe('a restore whose job was lost', function () {
     });
 });
 
-it('puts newer disks and the firewall back after a restore that failed', function () {
+it('puts newer disks and the firewall back after a restore that failed', function (): void {
     $added = secondaryDisk($this->server, 'scsi1', 10, now()->subHour());
     $guest = (new FakeGuest(
         config: ['scsi0' => 'local-lvm:vm-100-disk-0,size=20G', 'scsi1' => 'local-lvm:vm-100-disk-1,size=10G'],
@@ -911,8 +911,8 @@ it('puts newer disks and the firewall back after a restore that failed', functio
     Queue::assertNotPushed(ApplyRestoredSettingsJob::class);
 });
 
-describe('reading a backup\'s config', function () {
-    it('lists only the disks the archive holds, with the storage they came from', function () {
+describe('reading a backup\'s config', function (): void {
+    it('lists only the disks the archive holds, with the storage they came from', function (): void {
         $contents = BackupContents::fromConfig(<<<'CONFIG'
             #a note
             boot: order=ide2;virtio0

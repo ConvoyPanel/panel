@@ -9,7 +9,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
-beforeEach(function () {
+beforeEach(function (): void {
     [, $this->node, $this->server] = createServerModel();
 
     $this->save = fn (array $changes) => $this->actingAs(admin())
@@ -28,7 +28,7 @@ function refusingProxmox(string $message): void
     ]);
 }
 
-it('saves nothing when Proxmox refuses the change, and says why', function (string $refusal, string $message) {
+it('saves nothing when Proxmox refuses the change, and says why', function (string $refusal, string $message): void {
     refusingProxmox($refusal);
 
     ($this->save)(['limits.cpu' => $this->server->cpu + 1])
@@ -48,7 +48,7 @@ it('saves nothing when Proxmox refuses the change, and says why', function (stri
     ],
 ]);
 
-it('saves a limit only the panel reads without asking the node', function () {
+it('saves a limit only the panel reads without asking the node', function (): void {
     fakeProxmox();
 
     ($this->save)(['limits.bandwidth' => 5 * 1024 ** 4])->assertOk();
@@ -57,7 +57,7 @@ it('saves a limit only the panel reads without asking the node', function () {
     expect($this->server->fresh()->bandwidth_limit)->toBe(5 * 1024 ** 4);
 });
 
-it('saves the limits of a server with no guest without asking the node', function () {
+it('saves the limits of a server with no guest without asking the node', function (): void {
     $this->server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
 
     ($this->save)(['limits.cpu' => $this->server->cpu + 1])->assertOk();
@@ -66,7 +66,7 @@ it('saves the limits of a server with no guest without asking the node', functio
     expect($this->server->fresh()->cpu)->toBe($this->server->cpu + 1);
 });
 
-it('takes no more vCPUs than the node has threads', function () {
+it('takes no more vCPUs than the node has threads', function (): void {
     fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []])]);
     $this->node->update(['cpu_count' => 4, 'cpu_overallocate' => null, 'display_name' => 'us-west']);
 
@@ -80,7 +80,7 @@ it('takes no more vCPUs than the node has threads', function () {
     ($this->save)(['limits.cpu' => 6])->assertOk();
 });
 
-it('gives a server at least 128 MiB of memory', function () {
+it('gives a server at least 128 MiB of memory', function (): void {
     fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []])]);
 
     ($this->save)(['limits.memory' => 127 * 1024 ** 2])->assertJsonValidationErrors([
@@ -89,7 +89,7 @@ it('gives a server at least 128 MiB of memory', function () {
     ($this->save)(['limits.memory' => 128 * 1024 ** 2])->assertOk();
 });
 
-it('applies a new speed limit or quota right away', function (array $changes, bool $isApplied) {
+it('applies a new speed limit or quota right away', function (array $changes, bool $isApplied): void {
     fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []])]);
 
     ($this->save)($changes)->assertOk();
@@ -101,7 +101,7 @@ it('applies a new speed limit or quota right away', function (array $changes, bo
     'backups' => [['limits.backups.count' => 9], false],
 ]);
 
-it('checks the node\'s memory only when a server is given more', function () {
+it('checks the node\'s memory only when a server is given more', function (): void {
     fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []])]);
     // Two servers with 4 GiB each on a node with 6 GiB, which it can hand out once.
     $this->node->update(['memory' => 6 * 1024 ** 3, 'memory_overallocate' => 0]);
@@ -115,7 +115,7 @@ it('checks the node\'s memory only when a server is given more', function () {
         ->assertJsonValidationErrors(['limits.memory' => 'The node has handed out all the memory its overallocation allows.']);
 });
 
-it('grows a disk to a whole number of GiB', function () {
+it('grows a disk to a whole number of GiB', function (): void {
     // What an imported disk can be, which saving anything else must not refuse.
     $imported = 10 * 1024 ** 3 + 512 * 1024 ** 2;
     $this->server->update(['disk' => $imported]);

@@ -140,7 +140,7 @@ class ServerController
 
     public function update(UpdateGeneralInfoRequest $request, Server $server)
     {
-        $this->connection->transaction(function () use ($request, $server) {
+        $this->connection->transaction(function () use ($request, $server): void {
             // Without a guest there is nowhere to write it. The install does.
             if ($request->hostname !== $server->hostname && ! empty($request->hostname)) {
                 // What works on the guest right now may have read the old one already.
@@ -296,7 +296,7 @@ class ServerController
 
     public function destroy(DeleteServerRequest $request, Server $server)
     {
-        $this->connection->transaction(function () use ($server, $request) {
+        $this->connection->transaction(function () use ($server, $request): void {
             // A failed deletion can be run again; one still running can't. The row is locked so
             // two requests can't both start one.
             $locked = Server::query()->lockForUpdate()->findOrFail($server->id);

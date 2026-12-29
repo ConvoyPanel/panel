@@ -7,7 +7,7 @@ use App\Models\ImageDefinition;
 use App\Models\ImageGroup;
 use App\Models\Provisioner;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = admin();
 });
 
@@ -24,7 +24,7 @@ function provisionerPayload(array $overrides = []): array
     ], $overrides);
 }
 
-it('creates a provisioner', function () {
+it('creates a provisioner', function (): void {
     $this->actingAs($this->admin)
         ->postJson('/api/admin/provisioners', provisionerPayload())
         ->assertCreated()
@@ -44,7 +44,7 @@ it('creates a provisioner', function () {
     expect(AuditLog::query()->where('event', AuditEvent::ADMIN_PROVISIONER_CREATED)->exists())->toBeTrue();
 });
 
-it('lists, shows, updates and deletes provisioners', function () {
+it('lists, shows, updates and deletes provisioners', function (): void {
     $provisioner = Provisioner::factory()->create(['name' => 'Monitoring']);
 
     $this->actingAs($this->admin)
@@ -69,7 +69,7 @@ it('lists, shows, updates and deletes provisioners', function () {
     expect(Provisioner::query()->exists())->toBeFalse();
 });
 
-it('records only the fields a provisioner update changed', function () {
+it('records only the fields a provisioner update changed', function (): void {
     $this->actingAs($this->admin)->postJson('/api/admin/provisioners', provisionerPayload())->assertCreated();
     $provisioner = Provisioner::query()->sole();
 
@@ -83,7 +83,7 @@ it('records only the fields a provisioner update changed', function () {
         ->toBe(['name']);
 });
 
-it('refuses field keys that cannot be an environment variable', function (string $key) {
+it('refuses field keys that cannot be an environment variable', function (string $key): void {
     $this->actingAs($this->admin)
         ->postJson('/api/admin/provisioners', provisionerPayload([
             'fields' => [['key' => $key, 'label' => 'Bad', 'required' => false]],
@@ -99,7 +99,7 @@ it('refuses field keys that cannot be an environment variable', function (string
     'too long' => str_repeat('a', 33),
 ]);
 
-it('refuses two fields with the same key', function () {
+it('refuses two fields with the same key', function (): void {
     $this->actingAs($this->admin)
         ->postJson('/api/admin/provisioners', provisionerPayload([
             'fields' => [
@@ -111,7 +111,7 @@ it('refuses two fields with the same key', function () {
         ->assertJsonValidationErrors('fields.1.key');
 });
 
-it('refuses a duplicate name', function () {
+it('refuses a duplicate name', function (): void {
     Provisioner::factory()->create(['name' => 'Docker']);
 
     $this->actingAs($this->admin)
@@ -120,7 +120,7 @@ it('refuses a duplicate name', function () {
         ->assertJsonValidationErrors('name');
 });
 
-it('is governed by the image permissions', function () {
+it('is governed by the image permissions', function (): void {
     $reader = operator([AdminPermission::IMAGE_GROUPS_READ]);
     $manager = operator([AdminPermission::IMAGE_GROUPS_MANAGE]);
     $other = operator([AdminPermission::SERVERS_MANAGE]);
@@ -142,7 +142,7 @@ function imageDefinition(string $ostype = 'l26'): ImageDefinition
     ]);
 }
 
-it('attaches provisioners to an image in order and merges their fields', function () {
+it('attaches provisioners to an image in order and merges their fields', function (): void {
     $image = imageDefinition();
 
     $web = Provisioner::factory()->withFields([
@@ -189,7 +189,7 @@ it('attaches provisioners to an image in order and merges their fields', functio
         ->assertJsonPath('data.provisioner_uuids', []);
 });
 
-it('refuses provisioners on a Windows image', function () {
+it('refuses provisioners on a Windows image', function (): void {
     $image = imageDefinition('win11');
     $provisioner = Provisioner::factory()->create();
 
@@ -203,7 +203,7 @@ it('refuses provisioners on a Windows image', function () {
         ->assertJsonValidationErrors('provisioner_uuids');
 });
 
-it('counts the images that run a provisioner', function () {
+it('counts the images that run a provisioner', function (): void {
     $provisioner = Provisioner::factory()->create();
     imageDefinition()->provisioners()->attach($provisioner, ['position' => 0]);
     imageDefinition()->provisioners()->attach($provisioner, ['position' => 0]);
@@ -213,7 +213,7 @@ it('counts the images that run a provisioner', function () {
         ->assertJsonPath('data.0.image_count', 2);
 });
 
-it('records only the fields an image update changed', function () {
+it('records only the fields an image update changed', function (): void {
     $image = imageDefinition();
     $provisioner = Provisioner::factory()->create();
 
@@ -231,7 +231,7 @@ it('records only the fields an image update changed', function () {
         ->toBe(['name', 'provisioners']);
 });
 
-it('lists every image and whether it runs the provisioner', function () {
+it('lists every image and whether it runs the provisioner', function (): void {
     $provisioner = Provisioner::factory()->create();
     $runs = imageDefinition();
     $runs->provisioners()->attach($provisioner, ['position' => 0]);
@@ -245,7 +245,7 @@ it('lists every image and whether it runs the provisioner', function () {
         ->assertJsonFragment(['uuid' => $other->uuid, 'attached' => false, 'ostype' => 'win11']);
 });
 
-it('attaches a provisioner to images from its side, after their own', function () {
+it('attaches a provisioner to images from its side, after their own', function (): void {
     $provisioner = Provisioner::factory()->create();
     $first = Provisioner::factory()->create();
     $image = imageDefinition();
@@ -264,7 +264,7 @@ it('attaches a provisioner to images from its side, after their own', function (
         ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_IMAGE_UPDATED)->count())->toBe(2);
 });
 
-it('refuses to add a provisioner to a Windows image or a full one', function () {
+it('refuses to add a provisioner to a Windows image or a full one', function (): void {
     $provisioner = Provisioner::factory()->create();
     $windows = imageDefinition('win11');
     $full = imageDefinition();
@@ -280,7 +280,7 @@ it('refuses to add a provisioner to a Windows image or a full one', function () 
     expect($provisioner->images()->count())->toBe(0);
 });
 
-it('lets only image managers change where a provisioner runs', function () {
+it('lets only image managers change where a provisioner runs', function (): void {
     $provisioner = Provisioner::factory()->create();
     $reader = operator([AdminPermission::IMAGE_GROUPS_READ]);
 

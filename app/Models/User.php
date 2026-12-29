@@ -417,13 +417,13 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
     {
         parent::boot();
 
-        static::creating(function (User $user) {
+        static::creating(function (User $user): void {
             $user->uuid = Str::uuid()->toString();
         });
 
         // Somebody else may have asked for the address that waits. Whoever takes the account back
         // sets a password or corrects the email, and the link must not undo that.
-        static::updating(function (User $user) {
+        static::updating(function (User $user): void {
             if ($user->pending_email !== null && $user->isDirty(['email', 'password'])) {
                 $user->forceFill([
                     'pending_email' => null,

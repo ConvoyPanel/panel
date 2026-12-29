@@ -3,7 +3,7 @@
 use App\Models\Address;
 use App\Models\AddressBlock;
 
-it('gives addresses stored at /32 or /128 their block\'s prefix', function () {
+it('gives addresses stored at /32 or /128 their block\'s prefix', function (): void {
     $v4 = AddressBlock::factory()->create([
         'base_ip' => '10.10.0.0',
         'gateway' => '10.10.0.1',

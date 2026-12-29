@@ -15,13 +15,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->jsonb('tags')->default('[]');
             $table->jsonb('proxmox_tags')->default('[]');
         });
 
         foreach (['firewall_policies', 'backup_policies'] as $policies) {
-            Schema::table($policies, function (Blueprint $table) {
+            Schema::table($policies, function (Blueprint $table): void {
                 // Ignored when the policy applies to all nodes, and never filled together with `node_tags`.
                 $table->jsonb('server_tags')->default('[]');
             });
@@ -31,12 +31,12 @@ return new class extends Migration
     public function down(): void
     {
         foreach (['firewall_policies', 'backup_policies'] as $policies) {
-            Schema::table($policies, function (Blueprint $table) {
+            Schema::table($policies, function (Blueprint $table): void {
                 $table->dropColumn('server_tags');
             });
         }
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn(['tags', 'proxmox_tags']);
         });
     }

@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use PragmaRX\Google2FA\Google2FA;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
 
     // PasswordPolicy checks HIBP's range API. An empty 200 is "this prefix matched nothing",
@@ -25,7 +25,7 @@ beforeEach(function () {
     Http::fake(['https://api.pwnedpasswords.com/*' => Http::response('', 200)]);
 });
 
-it('creates an account without a password and hands back a link', function () {
+it('creates an account without a password and hands back a link', function (): void {
     Notification::fake();
 
     // `emailed` reports whether the panel has a relay, and the suite starts without one: the
@@ -59,7 +59,7 @@ it('creates an account without a password and hands back a link', function () {
     Notification::assertSentTo(User::where('email', 'ada@example.com')->sole(), UserInvited::class);
 });
 
-it('leaves an invited account unusable until the link is redeemed', function () {
+it('leaves an invited account unusable until the link is redeemed', function (): void {
     Notification::fake();
 
     $this->actingAs($this->admin)->postJson('/api/admin/users', [
@@ -75,7 +75,7 @@ it('leaves an invited account unusable until the link is redeemed', function () 
         ->and(Hash::check('password', $user->password))->toBeFalse();
 });
 
-it('still creates with a password when one is given', function () {
+it('still creates with a password when one is given', function (): void {
     Notification::fake();
 
     $this->actingAs($this->admin)
@@ -92,7 +92,7 @@ it('still creates with a password when one is given', function () {
     Notification::assertNothingSent();
 });
 
-it('returns the link but does not email it when mail is off', function () {
+it('returns the link but does not email it when mail is off', function (): void {
     Notification::fake();
 
     // The state a fresh self-hosted install is in. User creation must not depend on a relay.
@@ -114,7 +114,7 @@ it('returns the link but does not email it when mail is off', function () {
     Notification::assertNothingSent();
 });
 
-it('describes the invite to the person holding the link', function () {
+it('describes the invite to the person holding the link', function (): void {
     $user = User::factory()->create(['name' => 'Ada', 'email' => 'ada@example.com']);
     $token = app(UserInviteService::class)->issue($user);
 
@@ -124,7 +124,7 @@ it('describes the invite to the person holding the link', function () {
         ->assertJsonPath('data.email', 'ada@example.com');
 });
 
-it('answers the same way for an unknown, spent or expired token', function () {
+it('answers the same way for an unknown, spent or expired token', function (): void {
     $user = User::factory()->create();
     $token = app(UserInviteService::class)->issue($user);
 
@@ -137,7 +137,7 @@ it('answers the same way for an unknown, spent or expired token', function () {
     $this->getJson('/api/auth/invite/'.str_repeat('a', 48))->assertNotFound();
 });
 
-it('sets the password, burns the invite and signs them in', function () {
+it('sets the password, burns the invite and signs them in', function (): void {
     $user = User::factory()->create();
     $token = app(UserInviteService::class)->issue($user);
 
@@ -151,7 +151,7 @@ it('sets the password, burns the invite and signs them in', function () {
         ->and(auth()->id())->toBe($user->id);
 });
 
-it('ends the sessions and API keys of an account that was already in use', function () {
+it('ends the sessions and API keys of an account that was already in use', function (): void {
     $user = User::factory()->create();
     $user->createToken('cli', ApiKeyType::ACCOUNT);
     SessionRecord::query()->create([
@@ -170,7 +170,7 @@ it('ends the sessions and API keys of an account that was already in use', funct
         ->and(SessionRecord::query()->where('session_id', 'old-device')->exists())->toBeFalse();
 });
 
-it('refuses to redeem the same link twice', function () {
+it('refuses to redeem the same link twice', function (): void {
     $user = User::factory()->create();
     $token = app(UserInviteService::class)->issue($user);
 
@@ -185,7 +185,7 @@ it('refuses to redeem the same link twice', function () {
     ])->assertNotFound();
 });
 
-it('holds an invited password to the same policy as any other', function () {
+it('holds an invited password to the same policy as any other', function (): void {
     $user = User::factory()->create();
     $token = app(UserInviteService::class)->issue($user);
 
@@ -195,7 +195,7 @@ it('holds an invited password to the same policy as any other', function () {
     ])->assertStatus(422)->assertJsonValidationErrors(['password']);
 });
 
-it('invalidates the previous link when a new one is issued', function () {
+it('invalidates the previous link when a new one is issued', function (): void {
     $user = User::factory()->create();
     $invites = app(UserInviteService::class);
 
@@ -208,7 +208,7 @@ it('invalidates the previous link when a new one is issued', function () {
     $this->getJson('/api/auth/invite/'.$second)->assertOk();
 });
 
-it('lets an admin revoke an outstanding invite', function () {
+it('lets an admin revoke an outstanding invite', function (): void {
     $user = User::factory()->create();
     $token = app(UserInviteService::class)->issue($user);
 
@@ -222,7 +222,7 @@ it('lets an admin revoke an outstanding invite', function () {
         ->toBeTrue();
 });
 
-it('records the acceptance against the account itself', function () {
+it('records the acceptance against the account itself', function (): void {
     $user = User::factory()->create();
     $token = app(UserInviteService::class)->issue($user);
 
@@ -236,7 +236,7 @@ it('records the acceptance against the account itself', function () {
     expect($entry->subject_id)->toBe($user->id);
 });
 
-it('is closed to a non-admin', function () {
+it('is closed to a non-admin', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs(User::factory()->create(['is_root_admin' => false]))
@@ -244,8 +244,8 @@ it('is closed to a non-admin', function () {
         ->assertForbidden();
 });
 
-describe('an account that already has a second factor', function () {
-    it('sets the password but sends them to the challenge', function () {
+describe('an account that already has a second factor', function (): void {
+    it('sets the password but sends them to the challenge', function (): void {
         $secret = app(TwoFactorAuthenticationProvider::class)->generateSecretKey();
         $user = User::factory()->create([
             'two_factor_secret' => encrypt($secret),
@@ -274,7 +274,7 @@ describe('an account that already has a second factor', function () {
         $this->assertAuthenticatedAs($user);
     });
 
-    it('treats a passkey as a second factor too', function () {
+    it('treats a passkey as a second factor too', function (): void {
         $user = User::factory()->create();
         secondFactorPasskey($user);
         $token = app(UserInviteService::class)->issue($user);
@@ -287,7 +287,7 @@ describe('an account that already has a second factor', function () {
         $this->assertGuest();
     });
 
-    it('signs out whoever was signed in on the browser', function () {
+    it('signs out whoever was signed in on the browser', function (): void {
         $user = User::factory()->create();
         secondFactorPasskey($user);
         $token = app(UserInviteService::class)->issue($user);
@@ -305,7 +305,7 @@ describe('an account that already has a second factor', function () {
     });
 });
 
-it('starts the invited account on a session of its own', function () {
+it('starts the invited account on a session of its own', function (): void {
     $user = User::factory()->create();
     $token = app(UserInviteService::class)->issue($user);
 
@@ -323,7 +323,7 @@ it('starts the invited account on a session of its own', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-it('refuses a suspended account before spending the invite', function () {
+it('refuses a suspended account before spending the invite', function (): void {
     $user = User::factory()->create(['suspended_at' => now()]);
     $password = $user->password;
     $token = app(UserInviteService::class)->issue($user);

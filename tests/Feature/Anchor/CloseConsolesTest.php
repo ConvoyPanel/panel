@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
  * ends, the panel tells the agent to close it.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     Queue::fake();
     [$this->owner, $this->node, $this->server] = createServerModel();
     enrolledForConsoles($this->node);
@@ -58,7 +58,7 @@ function consoleTokenClaims(string $token): array
     return json_decode(base64_decode(strtr(explode('.', $token)[1], '-_', '+/')), true);
 }
 
-it('names the sign-in in the console token, without its session id', function () {
+it('names the sign-in in the console token, without its session id', function (): void {
     fakeProxmox();
     $create = fn (?string $session) => consoleTokenClaims(app(AnchorSessionService::class)
         ->create($this->server->fresh(), $this->owner, ConsoleType::NOVNC, $session)->token);
@@ -69,7 +69,7 @@ it('names the sign-in in the console token, without its session id', function ()
         ->and($create(null))->not->toHaveKey('session');
 });
 
-it('closes a session\'s consoles on every node that can when it is revoked', function () {
+it('closes a session\'s consoles on every node that can when it is revoked', function (): void {
     $other = Node::factory()->create();
     enrolledForConsoles($other);
     enrolledForConsoles(Node::factory()->create(), []);
@@ -81,14 +81,14 @@ it('closes a session\'s consoles on every node that can when it is revoked', fun
     expect(closed())->toEqualCanonicalizing([[$this->node->id, $selector], [$other->id, $selector]]);
 });
 
-it('closes them when the person signs out', function () {
+it('closes them when the person signs out', function (): void {
     $this->actingAs($this->owner)->post('/api/auth/logout');
 
     expect(closed())->toHaveCount(1)
         ->and(closed()[0][1])->toHaveKey('session');
 });
 
-it('closes everything a suspended account has open', function () {
+it('closes everything a suspended account has open', function (): void {
     $user = User::factory()->create();
 
     app(UserSuspensionService::class)->suspend($user);
@@ -96,7 +96,7 @@ it('closes everything a suspended account has open', function () {
     expect(closed())->toBe([[$this->node->id, ['subject' => $user->uuid]]]);
 });
 
-it('closes a server\'s consoles when it is suspended or changes hands', function () {
+it('closes a server\'s consoles when it is suspended or changes hands', function (): void {
     Http::fake([
         '*/status/current' => Http::response(file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json'))),
         '*/config' => Http::response(serverConfigFixture()),
@@ -110,7 +110,7 @@ it('closes a server\'s consoles when it is suspended or changes hands', function
     expect(closed())->toBe([$selector, $selector]);
 });
 
-it('closes a subuser\'s consoles on that server when they lose the console or the server', function () {
+it('closes a subuser\'s consoles on that server when they lose the console or the server', function (): void {
     $user = subuser($this->server, [ServerPermission::CONSOLE_SESSION, ServerPermission::BACKUP_READ]);
     $subuser = $this->server->subusers()->sole();
     $url = "/api/client/v1/servers/{$this->server->uuid}/subusers/{$subuser->getRouteKey()}";
@@ -127,7 +127,7 @@ it('closes a subuser\'s consoles on that server when they lose the console or th
     expect(closed())->toBe([$selector, $selector]);
 });
 
-it('asks the agent, with what to close in the token', function () {
+it('asks the agent, with what to close in the token', function (): void {
     Http::fake(['*' => Http::response(['closed' => 1])]);
 
     (new CloseConsolesJob($this->node->id, ['subject' => 'someone', 'vm_id' => 104], 1766400000.25))
@@ -142,7 +142,7 @@ it('asks the agent, with what to close in the token', function () {
     });
 });
 
-it('leaves an agent that cannot close consoles alone', function () {
+it('leaves an agent that cannot close consoles alone', function (): void {
     enrolledForConsoles($this->node, []);
     Http::fake();
 

@@ -13,7 +13,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('firewall_policy_syncs', function (Blueprint $table) {
+        Schema::create('firewall_policy_syncs', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('firewall_policy_id')->constrained()->cascadeOnDelete();
             $table->foreignId('node_id')->constrained()->cascadeOnDelete();

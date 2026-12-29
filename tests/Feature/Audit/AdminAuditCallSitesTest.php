@@ -7,7 +7,7 @@ use App\Models\Relay;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 
-it('records a suspension against the server so the owner can see it', function () {
+it('records a suspension against the server so the owner can see it', function (): void {
     [, , $server] = createServerModel();
     fakeProxmox(['*/status/current' => Http::response(['data' => [
         'status' => 'running', 'uptime' => 60, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0,
@@ -25,7 +25,7 @@ it('records a suspension against the server so the owner can see it', function (
         ->and($log->event->visibility())->toBe(AuditVisibility::CLIENT);
 });
 
-it('survives the deletion of the admin who performed the action', function () {
+it('survives the deletion of the admin who performed the action', function (): void {
     $staff = admin();
     $staff->forceFill(['name' => 'Departing Admin'])->save();
 
@@ -44,7 +44,7 @@ it('survives the deletion of the admin who performed the action', function () {
         ->and($log->properties['name'])->toBe($relay->name);
 });
 
-it('never records the plaintext value of an application token', function () {
+it('never records the plaintext value of an application token', function (): void {
     $response = $this->actingAs(admin())
         ->withSession(confirmedSession())
         ->postJson('/api/admin/tokens', ['name' => 'deploy-bot'])
@@ -60,7 +60,7 @@ it('never records the plaintext value of an application token', function () {
         ->and($log->properties['name'])->toBe('deploy-bot');
 });
 
-it('records which fields a user update touched without recording their values', function () {
+it('records which fields a user update touched without recording their values', function (): void {
     $target = User::factory()->create(['email' => 'before@example.com']);
 
     $this->actingAs(admin())
@@ -79,7 +79,7 @@ it('records which fields a user update touched without recording their values', 
         ->and(json_encode($log->getAttributes()))->not->toContain('Brand-New-Passw0rd!');
 });
 
-it('keeps a deleted user record forever', function () {
+it('keeps a deleted user record forever', function (): void {
     $target = User::factory()->create(['name' => 'Removed Person']);
 
     $this->actingAs(admin())

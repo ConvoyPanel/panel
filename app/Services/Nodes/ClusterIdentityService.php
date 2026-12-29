@@ -229,7 +229,7 @@ class ClusterIdentityService
     {
         $reported = array_values($cluster->flag_properties['reported'] ?? []);
 
-        $this->connection->transaction(function () use ($cluster, $reported) {
+        $this->connection->transaction(function () use ($cluster, $reported): void {
             [$confirmed, $others] = $cluster->nodes()->get()
                 ->partition(fn (Node $node) => in_array($node->name, $reported, true));
 
@@ -310,7 +310,7 @@ class ClusterIdentityService
     {
         $previous = $node->cluster;
 
-        $this->connection->transaction(function () use ($node, $cluster, $previous, $stillReached) {
+        $this->connection->transaction(function () use ($node, $cluster, $previous, $stillReached): void {
             $node->forceFill(['cluster_id' => $cluster->id])->save();
             // The one read above is the scope it left, and the rest of the poll goes by this one.
             $node->setRelation('cluster', $cluster);

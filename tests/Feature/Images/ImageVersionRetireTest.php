@@ -38,7 +38,7 @@ function retireChain(): array
     ];
 }
 
-it('retires and restores a version with only the flag', function () {
+it('retires and restores a version with only the flag', function (): void {
     [$url, $definition, $version] = retireChain();
 
     $this->actingAs(admin())
@@ -57,7 +57,7 @@ it('retires and restores a version with only the flag', function () {
     expect($definition->latestVersion()?->is($version))->toBeTrue();
 });
 
-it('needs the flag to update a version', function () {
+it('needs the flag to update a version', function (): void {
     [$url] = retireChain();
 
     $this->actingAs(admin())

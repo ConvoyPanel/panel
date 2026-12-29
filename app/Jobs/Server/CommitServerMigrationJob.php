@@ -130,7 +130,7 @@ class CommitServerMigrationJob implements ShouldQueue
         $previous = $server->node;
         $before = (clone $server)->loadMissing('networkInterface');
 
-        DB::transaction(function () use ($deployment, $server, $target, $previous, $before, $network, $forwards, $onboot, $changes) {
+        DB::transaction(function () use ($deployment, $server, $target, $previous, $before, $network, $forwards, $onboot, $changes): void {
             $addresses = $this->replacedAddresses($server);
 
             if ($this->releasedAddressIds !== []) {

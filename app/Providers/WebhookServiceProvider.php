@@ -41,7 +41,7 @@ class WebhookServiceProvider extends ServiceProvider
             'bandwidth' => [...BandwidthUsageData::current($server)->toArray(), 'to' => now()->toAtomString()],
         ]));
 
-        Server::updated(function (Server $server) {
+        Server::updated(function (Server $server): void {
             $changed = array_values(array_intersect(self::SERVER_SETTINGS, $server->getChangedAttributeNames()));
 
             if ($changed !== []) {
@@ -52,7 +52,7 @@ class WebhookServiceProvider extends ServiceProvider
         $jobs = $this->app->make(FailingJobs::class);
         $jobs->listen();
 
-        Deployment::updated(function (Deployment $deployment) use ($jobs) {
+        Deployment::updated(function (Deployment $deployment) use ($jobs): void {
             if ($deployment->wasChanged('status') && $deployment->status->isTerminal()) {
                 // The update that ends a restore can clear the context too.
                 $backup = $deployment->getOriginal('context')['backup'] ?? null;
@@ -62,14 +62,14 @@ class WebhookServiceProvider extends ServiceProvider
         });
 
         // A backup is finished once, when completed_at is first set; error_code says how.
-        Backup::updated(function (Backup $backup) {
+        Backup::updated(function (Backup $backup): void {
             if ($backup->wasChanged('completed_at') && $backup->getOriginal('completed_at') === null) {
                 $this->backupEnded($backup);
             }
         });
 
         // A scheduled backup that couldn't start. One that was found on a storage isn't news.
-        Backup::created(function (Backup $backup) {
+        Backup::created(function (Backup $backup): void {
             if ($backup->completed_at !== null && $backup->error_code !== null) {
                 $this->backupEnded($backup);
             }

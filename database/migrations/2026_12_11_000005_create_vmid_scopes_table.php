@@ -14,7 +14,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('vmid_scopes', function (Blueprint $table) {
+        Schema::create('vmid_scopes', function (Blueprint $table): void {
             $table->id();
             $table->string('scope_type', 16);
             $table->unsignedBigInteger('scope_id');

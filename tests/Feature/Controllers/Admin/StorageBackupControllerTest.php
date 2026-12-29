@@ -7,7 +7,7 @@ use App\Models\Storage;
 use App\Models\User;
 use App\Services\Backups\BackupDeletionService;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     $node = Node::factory()->create();
     $this->storage = Storage::factory()->create();
@@ -15,7 +15,7 @@ beforeEach(function () {
     $this->server = Server::factory()->for($node)->for($this->admin)->create();
 });
 
-it('deletes a backup without going through its server', function () {
+it('deletes a backup without going through its server', function (): void {
     // The point of the route: an operator clearing a full disk should not have to
     // find the owning server first.
     $backup = Backup::factory()->for($this->server)->create([
@@ -34,7 +34,7 @@ it('deletes a backup without going through its server', function () {
         ->assertNoContent();
 });
 
-it('refuses to delete a locked backup', function () {
+it('refuses to delete a locked backup', function (): void {
     $backup = Backup::factory()->for($this->server)->create([
         'storage_id' => $this->storage->id,
         'is_locked' => true,
@@ -50,7 +50,7 @@ it('refuses to delete a locked backup', function () {
         ->assertJsonValidationErrors('backup');
 });
 
-it('requires an admin user', function () {
+it('requires an admin user', function (): void {
     $backup = Backup::factory()->for($this->server)->create([
         'storage_id' => $this->storage->id,
     ]);

@@ -9,7 +9,7 @@ function destination(string $url): ?string
     return app(DestinationGuard::class)->addressFor($url);
 }
 
-it('refuses an address that is not public', function (string $host) {
+it('refuses an address that is not public', function (string $host): void {
     destination("http://{$host}/");
 })->throws(BlockedDestinationException::class)->with([
     '0.0.0.0', '10.0.0.1', '100.64.0.1', '100.127.255.254', '127.0.0.1', '169.254.169.254', '172.16.0.1',
@@ -21,7 +21,7 @@ it('refuses an address that is not public', function (string $host) {
     'Teredo' => '[2001::1]',
 ]);
 
-it('lets a public address through', function (string $host, string $address) {
+it('lets a public address through', function (string $host, string $address): void {
     expect(destination("https://{$host}:8443/hook"))->toBe($address);
 })->with([
     ['1.1.1.1', '1.1.1.1'],
@@ -29,7 +29,7 @@ it('lets a public address through', function (string $host, string $address) {
     ['example.com', '93.184.216.34'],
 ]);
 
-it('refuses a name that leads somewhere private, or nowhere', function () {
+it('refuses a name that leads somewhere private, or nowhere', function (): void {
     // What the system resolver makes of these spellings of 127.0.0.1.
     fakeDns(['2130706433' => ['127.0.0.1'], '0x7f.1' => ['127.0.0.1'], 'web' => ['172.18.0.3'], 'gone.example' => []]);
 
@@ -40,7 +40,7 @@ it('refuses a name that leads somewhere private, or nowhere', function () {
     expect(fn () => destination('http://gone.example/'))->toThrow(UnresolvedHostException::class);
 });
 
-it('allows what the operator listed', function () {
+it('allows what the operator listed', function (): void {
     config(['convoy.outbound.allowed_hosts' => 'Billing.internal, 10.20.0.0/16,fd00:1::/32, 192.168.1.9']);
     fakeDns(['other.internal' => ['10.21.0.1'], 'erp.internal' => ['10.20.3.4']]);
 

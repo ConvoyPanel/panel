@@ -36,7 +36,7 @@ class FiltersServerWildcard implements Filter
             return;
         }
 
-        $query->where(function (Builder $query) use ($value) {
+        $query->where(function (Builder $query) use ($value): void {
             $query->whereLike('servers.hostname', "%{$value}%")
                 ->orWhereLike('servers.name', "%{$value}%")
                 // A uuid has no LIKE of its own.

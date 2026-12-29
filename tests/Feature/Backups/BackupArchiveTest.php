@@ -31,7 +31,7 @@ const GROUP_GONE_REFUSAL = 'proxmox-backup-client failed: Error: unable to read 
 
 const GUEST_UUID = '11fe2c20-4b5e-48b5-bc59-83a7ce139fbd';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     [$this->user, $this->node, $this->server] = createServerModel();
     $this->server->update(['vmid' => 100, 'smbios_uuid' => GUEST_UUID]);
@@ -125,8 +125,8 @@ function fakeArchives(array $nodes, string $deleteExit = 'OK', string $config = 
     return $state;
 }
 
-describe('deleting', function () {
-    it('deletes the snapshot by its whole path, and nothing else', function () {
+describe('deleting', function (): void {
+    it('deletes the snapshot by its whole path, and nothing else', function (): void {
         $state = fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT, 'vm/100/2026-12-17T03:00:04Z']]]);
 
         $this->actingAs($this->user)->deleteJson($this->url)->assertNoContent();
@@ -136,7 +136,7 @@ describe('deleting', function () {
             ->and($this->backup->fresh())->toBeNull();
     });
 
-    it('keeps the backup when Proxmox refuses, and says why to staff', function () {
+    it('keeps the backup when Proxmox refuses, and says why to staff', function (): void {
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], deleteExit: PROTECTED_REFUSAL);
 
         $this->actingAs($this->user)->deleteJson($this->url)
@@ -152,7 +152,7 @@ describe('deleting', function () {
             ->and(AuditLog::query()->where('event', AuditEvent::SERVER_BACKUP_DELETED)->exists())->toBeFalse();
     });
 
-    it('leaves a slow one to the queue', function () {
+    it('leaves a slow one to the queue', function (): void {
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], 'busy', overrides: [
             '*/tasks/*/status' => Http::response(taskStatusFixture(['status' => 'running', 'exitstatus' => null])),
         ]);
@@ -164,7 +164,7 @@ describe('deleting', function () {
             && $job->upid === 'UPID:delete' && $job->nodeId === $this->node->id);
     });
 
-    it('drops the record of one on a storage that no longer exists', function () {
+    it('drops the record of one on a storage that no longer exists', function (): void {
         $state = fakeArchives([$this->node->name => ['pbs' => "storage 'pbs' does not exist"]]);
 
         $this->actingAs($this->user)->deleteJson($this->url)->assertNoContent();
@@ -172,7 +172,7 @@ describe('deleting', function () {
         expect($state->deleted)->toBe([])->and($this->backup->fresh())->toBeNull();
     });
 
-    it('drops the record of one that an ordinary storage no longer lists', function () {
+    it('drops the record of one that an ordinary storage no longer lists', function (): void {
         $this->storage->update(['pve_type' => 'dir']);
         $this->backup->update(['file_name' => 'vzdump-qemu-100-2026_12_17-03_00_05.vma.zst']);
         $state = fakeArchives([$this->node->name => ['pbs' => ['vzdump-qemu-100-2026_12_16-03_00_05.vma.zst']]]);
@@ -182,7 +182,7 @@ describe('deleting', function () {
         expect($state->deleted)->toBe([])->and($this->backup->fresh())->toBeNull();
     });
 
-    it('takes it as deleted when it went first', function () {
+    it('takes it as deleted when it went first', function (): void {
         // The list still had it, and somebody pruned it a moment later.
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], deleteExit: GONE_REFUSAL);
 
@@ -191,7 +191,7 @@ describe('deleting', function () {
         expect($this->backup->fresh())->toBeNull();
     });
 
-    it('asks for it by name when the backup server does not list it', function (array $listed, string $exit, bool $isGone) {
+    it('asks for it by name when the backup server does not list it', function (array $listed, string $exit, bool $isGone): void {
         $this->backup->update(['missing_since' => now()]);
         $state = fakeArchives([$this->node->name => ['pbs' => $listed]], deleteExit: $exit);
 
@@ -215,7 +215,7 @@ describe('deleting', function () {
         'not allowed to delete' => ['proxmox-backup-client failed: Error: permission check failed - missing Datastore.Modify|Datastore.Prune on /datastore/one/one', false],
     ]);
 
-    it('refuses while the storage cannot be read, and names it only to staff', function () {
+    it('refuses while the storage cannot be read, and names it only to staff', function (): void {
         fakeArchives([$this->node->name => ['pbs' => "error listing snapshots - 500 Can't connect to 192.0.2.4:8007"]]);
 
         $this->actingAs($this->user)->deleteJson($this->url)
@@ -229,7 +229,7 @@ describe('deleting', function () {
         expect($this->backup->fresh())->not->toBeNull();
     });
 
-    it('deletes a file the server left on the node it moved from', function () {
+    it('deletes a file the server left on the node it moved from', function (): void {
         $old = Node::factory()->create(['name' => 'old']);
         $this->storage->update(['name' => 'local', 'pve_type' => 'dir', 'is_pve_shared' => false]);
         $old->storages()->attach($this->storage);
@@ -241,10 +241,10 @@ describe('deleting', function () {
     });
 });
 
-describe('deleting one that still runs', function () {
+describe('deleting one that still runs', function (): void {
     beforeEach(fn () => $this->backup->update(['file_name' => null, 'completed_at' => null]));
 
-    it('is refused, for the customer and for an administrator', function () {
+    it('is refused, for the customer and for an administrator', function (): void {
         $state = fakeArchives([$this->node->name => ['pbs' => []]]);
 
         $this->actingAs($this->user)->deleteJson($this->url)
@@ -257,7 +257,7 @@ describe('deleting one that still runs', function () {
         expect($this->backup->fresh())->not->toBeNull()->and($state->deleted)->toBe([]);
     });
 
-    it('stops it when the whole server goes', function () {
+    it('stops it when the whole server goes', function (): void {
         $stopped = [];
         fakeArchives([$this->node->name => ['pbs' => []]], overrides: [
             '*/tasks?*' => function () use (&$stopped) {
@@ -290,7 +290,7 @@ describe('deleting one that still runs', function () {
         expect($batch->added)->toBe([]);
     });
 
-    it('leaves out one that failed, unless it may have an archive', function (array $attributes, bool $isPurged) {
+    it('leaves out one that failed, unless it may have an archive', function (array $attributes, bool $isPurged): void {
         $this->backup->update(['file_name' => null, 'completed_at' => now(), ...$attributes]);
 
         [$purge, $batch] = (new BatchPurgeServerBackupsJob($this->server))->withFakeBatch();
@@ -303,7 +303,7 @@ describe('deleting one that still runs', function () {
         'nobody saw it end' => [['error_code' => 'timeout', 'task_upid' => 'UPID:backup'], true],
     ]);
 
-    it('deletes the archive when it finished before it could be stopped', function () {
+    it('deletes the archive when it finished before it could be stopped', function (): void {
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], overrides: ['*/tasks?*' => Http::response(['data' => []])]);
         $this->backup->update(['file_name' => SNAPSHOT, 'completed_at' => now()]);
 
@@ -314,8 +314,8 @@ describe('deleting one that still runs', function () {
     });
 });
 
-describe('locking', function () {
-    it('protects the archive in Proxmox, and unlocking takes that back', function () {
+describe('locking', function (): void {
+    it('protects the archive in Proxmox, and unlocking takes that back', function (): void {
         $state = fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]]);
 
         $this->actingAs($this->user)->patchJson($this->url, ['is_locked' => true])->assertOk();
@@ -328,7 +328,7 @@ describe('locking', function () {
         expect($this->backup->fresh())->toBeNull();
     });
 
-    it('does not say locked when Proxmox refused', function () {
+    it('does not say locked when Proxmox refused', function (): void {
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], overrides: [
             '*/storage/*/content/*' => Http::response(['data' => null, 'message' => 'permission check failed'], 500),
         ]);
@@ -344,7 +344,7 @@ describe('locking', function () {
         expect($this->backup->fresh()->is_locked)->toBeFalse();
     });
 
-    it('still locks in Convoy on a storage that has no protection', function () {
+    it('still locks in Convoy on a storage that has no protection', function (): void {
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], overrides: [
             '*/storage/*/content/*' => Http::response(['data' => null, 'message' => "attribute 'protected' is not supported for storage type 'vault'"], 500),
         ]);
@@ -355,8 +355,8 @@ describe('locking', function () {
     });
 });
 
-describe('deleting with the server', function () {
-    it('takes locked backups along', function () {
+describe('deleting with the server', function (): void {
+    it('takes locked backups along', function (): void {
         $this->backup->update(['is_locked' => true]);
         $state = fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]]);
         $state->protected = ['pbs:backup/'.SNAPSHOT];
@@ -368,7 +368,7 @@ describe('deleting with the server', function () {
         expect($this->backup->fresh())->toBeNull()->and($state->nodes[$this->node->name]['pbs'])->toBe([]);
     });
 
-    it('fails with the reason when Proxmox refuses', function () {
+    it('fails with the reason when Proxmox refuses', function (): void {
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], deleteExit: PROTECTED_REFUSAL);
 
         [$job, $batch] = (new DeleteBackupJob($this->backup))->withFakeBatch();
@@ -381,7 +381,7 @@ describe('deleting with the server', function () {
         expect($this->backup->fresh())->not->toBeNull();
     });
 
-    it('drops the record once the archive is gone', function () {
+    it('drops the record once the archive is gone', function (): void {
         fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]]);
 
         [$job, $batch] = (new DeleteBackupJob($this->backup))->withFakeBatch();
@@ -391,7 +391,7 @@ describe('deleting with the server', function () {
         expect($this->backup->fresh())->toBeNull();
     });
 
-    it('keeps the record of one the backup server does not list and refuses to delete', function () {
+    it('keeps the record of one the backup server does not list and refuses to delete', function (): void {
         fakeArchives([$this->node->name => ['pbs' => ['vm/200/2026-12-17T03:00:05Z']]], deleteExit: 'proxmox-backup-client failed: Error: backup owner check failed (west@pbs != east@pbs)');
 
         [$job, $batch] = (new DeleteBackupJob($this->backup))->withFakeBatch();
@@ -403,7 +403,7 @@ describe('deleting with the server', function () {
         expect($this->backup->fresh())->not->toBeNull();
     });
 
-    it('passes over a backup whose storage no longer exists', function () {
+    it('passes over a backup whose storage no longer exists', function (): void {
         $state = fakeArchives([$this->node->name => []]);
 
         [$job, $batch] = (new DeleteBackupJob($this->backup))->withFakeBatch();
@@ -415,8 +415,8 @@ describe('deleting with the server', function () {
     });
 });
 
-describe('waiting for a deletion on a backup server that does not list the backup', function () {
-    it('goes by the task', function (array $listed, array $task, string $outcome) {
+describe('waiting for a deletion on a backup server that does not list the backup', function (): void {
+    it('goes by the task', function (array $listed, array $task, string $outcome): void {
         fakeArchives([$this->node->name => ['pbs' => $listed]], overrides: [
             '*/tasks/*/status' => Http::response(taskStatusFixture(['type' => 'imgdel', ...$task])),
         ]);
@@ -441,8 +441,8 @@ describe('waiting for a deletion on a backup server that does not list the backu
     ]);
 });
 
-describe('restoring', function () {
-    it('does not call it gone when the backup server lists nothing', function () {
+describe('restoring', function (): void {
+    it('does not call it gone when the backup server lists nothing', function (): void {
         fakeArchives([$this->node->name => ['pbs' => []]]);
 
         $this->actingAs(admin())->postJson("{$this->url}/restore")
@@ -451,7 +451,7 @@ describe('restoring', function () {
             ->assertJsonPath('message', fn (string $message) => str_starts_with($message, 'Proxmox lists no backups on pbs.'));
     });
 
-    it('names the snapshot by its whole path', function () {
+    it('names the snapshot by its whole path', function (): void {
         $state = fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT, 'vm/100/2026-12-17T03:00:04Z']]]);
 
         $this->actingAs($this->user)->postJson("{$this->url}/restore")->assertNoContent();
@@ -463,7 +463,7 @@ describe('restoring', function () {
         Queue::assertPushed(MonitorBackupRestorationJob::class);
     });
 
-    it('finds it on the other name a new node has for the same backup server', function () {
+    it('finds it on the other name a new node has for the same backup server', function (): void {
         $new = Node::factory()->create(['name' => 'new']);
         $other = Storage::factory()->create(['name' => 'backups', 'pve_type' => 'pbs', 'is_pve_shared' => true, 'pve_content' => 'backup']);
         $new->storages()->attach([$other->id, $this->server->storage_id]);
@@ -480,7 +480,7 @@ describe('restoring', function () {
         Http::assertSent(fn (Request $request) => str_contains($request->url(), 'vmid=100'));
     });
 
-    it('says when it is on the node the server moved from, and when it is gone', function (bool $isThere, string $code) {
+    it('says when it is on the node the server moved from, and when it is gone', function (bool $isThere, string $code): void {
         $new = Node::factory()->create(['name' => 'new']);
         $this->server->update(['node_id' => $new->id]);
         fakeArchives([$this->node->name => ['pbs' => $isThere ? [SNAPSHOT] : ['vm/200/2026-12-17T03:00:05Z']]]);
@@ -495,7 +495,7 @@ describe('restoring', function () {
         'gone' => [false, 'backup_missing'],
     ]);
 
-    it('says when the node does not have the key of an encrypted one, before the server is shut down', function () {
+    it('says when the node does not have the key of an encrypted one, before the server is shut down', function (): void {
         fakeArchives([], overrides: [
             '*/status/current' => Http::response(file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetRunningServerStatusData.json'))),
             '*/content?content=backup*' => Http::response(['data' => [[
@@ -511,10 +511,10 @@ describe('restoring', function () {
     });
 });
 
-describe('a backup from before archive names were read on a backup server', function () {
+describe('a backup from before archive names were read on a backup server', function (): void {
     beforeEach(fn () => $this->backup->update(['file_name' => null, 'size' => 0]));
 
-    it('is found by its guest and time', function () {
+    it('is found by its guest and time', function (): void {
         $state = fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT, 'vm/100/2026-12-16T03:00:05Z']]], config: 'smbios1: uuid='.GUEST_UUID.",manufacturer=x\n");
 
         $this->actingAs($this->user)->deleteJson($this->url)->assertNoContent();
@@ -523,7 +523,7 @@ describe('a backup from before archive names were read on a backup server', func
             ->and($this->backup->fresh())->toBeNull();
     });
 
-    it('is not guessed at', function (array $archives, string $uuid) {
+    it('is not guessed at', function (array $archives, string $uuid): void {
         $state = fakeArchives([$this->node->name => ['pbs' => $archives]], config: "smbios1: uuid={$uuid}\n");
 
         $this->actingAs($this->user)->postJson("{$this->url}/restore")->assertConflict()->assertJsonPath('code', 'backup_missing');
@@ -535,7 +535,7 @@ describe('a backup from before archive names were read on a backup server', func
         'none from that time' => [['vm/100/2026-12-16T03:00:05Z'], GUEST_UUID],
     ]);
 
-    it('does not take the archive of another backup', function () {
+    it('does not take the archive of another backup', function (): void {
         Backup::factory()->for($this->server)->create(['storage_id' => $this->storage->id, 'file_name' => SNAPSHOT]);
         $state = fakeArchives([$this->node->name => ['pbs' => [SNAPSHOT]]], config: 'smbios1: uuid='.GUEST_UUID."\n");
 

@@ -18,7 +18,7 @@ Route::post('/telemetry/page-views', Client\PageViewController::class)
 
 // The whole account/security surface is session-only: an end-user API token must never be able to
 // change the account it belongs to (password, 2FA, passkeys) or mint/revoke further tokens.
-Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function () {
+Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function (): void {
     Route::put('/password', [Client\PasswordController::class, 'update'])
         ->middleware('throttle:identity');
 
@@ -30,7 +30,7 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
     Route::delete('/avatar', [Client\Account\AvatarController::class, 'destroy']);
     Route::patch('/locale', [Client\Account\LocaleController::class, 'update']);
 
-    Route::middleware(RequireIdentityConfirmation::class)->group(function () {
+    Route::middleware(RequireIdentityConfirmation::class)->group(function (): void {
         Route::patch('/email', [Client\Account\ProfileController::class, 'updateEmail'])
             ->middleware('throttle:email-change');
     });
@@ -42,20 +42,20 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
     // so they need the same identity confirmation as passkeys and 2FA. Without
     // it a live session alone (unattended browser, stolen cookie) could mint a
     // persistent credential while being unable to so much as view a 2FA QR code.
-    Route::prefix('/api-keys')->group(function () {
+    Route::prefix('/api-keys')->group(function (): void {
         Route::get('/', [Client\Account\ApiKeyController::class, 'index']);
 
-        Route::middleware(RequireIdentityConfirmation::class)->group(function () {
+        Route::middleware(RequireIdentityConfirmation::class)->group(function (): void {
             Route::post('/', [Client\Account\ApiKeyController::class, 'store']);
             Route::delete('/{apiKey}', [Client\Account\ApiKeyController::class, 'destroy'])
                 ->withoutScopedBindings();
         });
     });
 
-    Route::prefix('/ssh-keys')->group(function () {
+    Route::prefix('/ssh-keys')->group(function (): void {
         Route::get('/', [Client\Account\SSHKeyController::class, 'index']);
 
-        Route::middleware(RequireIdentityConfirmation::class)->group(function () {
+        Route::middleware(RequireIdentityConfirmation::class)->group(function (): void {
             Route::post('/', [Client\Account\SSHKeyController::class, 'store']);
             Route::delete('/{sshKey}', [Client\Account\SSHKeyController::class, 'destroy'])
                 ->withoutScopedBindings();
@@ -64,10 +64,10 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
 
     // Revoking signs a device out, the owner's own included if this cookie is the stolen one, so
     // it needs a confirmed identity. The list stays ungated: it renders onto the security page.
-    Route::prefix('/sessions')->group(function () {
+    Route::prefix('/sessions')->group(function (): void {
         Route::get('/', [Client\Account\SessionRecordController::class, 'index']);
 
-        Route::middleware(RequireIdentityConfirmation::class)->group(function () {
+        Route::middleware(RequireIdentityConfirmation::class)->group(function (): void {
             Route::delete('/', [Client\Account\SessionRecordController::class, 'destroyOthers']);
             Route::delete('/{sessionRecord}', [Client\Account\SessionRecordController::class, 'destroy'])
                 ->withoutScopedBindings();
@@ -77,10 +77,10 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
     // Federated (OAuth/OIDC) identities linked to the account. Linking itself is a browser redirect
     // flow (Auth\OAuthController), which checks the same confirmation before it starts — only
     // listing/unlinking are JSON here. Unlinking is gated like removing any other credential.
-    Route::prefix('/oauth-connections')->group(function () {
+    Route::prefix('/oauth-connections')->group(function (): void {
         Route::get('/', [Client\Account\OAuthConnectionController::class, 'index']);
 
-        Route::middleware(RequireIdentityConfirmation::class)->group(function () {
+        Route::middleware(RequireIdentityConfirmation::class)->group(function (): void {
             Route::delete('/{oauthConnection}', [Client\Account\OAuthConnectionController::class, 'destroy'])
                 ->withoutScopedBindings();
         });
@@ -88,12 +88,12 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
 
     Route::prefix('/passkeys')
         ->middleware(RequireIdentityConfirmation::class)
-        ->group(function () {
+        ->group(function (): void {
             Route::get('/', [Client\PasskeyController::class, 'index']);
             Route::get('/registration-options', [Client\PasskeyController::class, 'create']);
             Route::post('/verify-registration', [Client\PasskeyController::class, 'store']);
 
-            Route::middleware('can:update,passkey')->group(function () {
+            Route::middleware('can:update,passkey')->group(function (): void {
                 Route::post('/{passkey}/rename', [Client\PasskeyController::class, 'rename']);
                 Route::delete('/{passkey}', [Client\PasskeyController::class, 'destroy']);
             });
@@ -102,7 +102,7 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
     Route::get('/authenticator/status', [Client\AuthenticatorController::class, 'status']);
     Route::prefix('/authenticator')
         ->middleware(RequireIdentityConfirmation::class)
-        ->group(function () {
+        ->group(function (): void {
             Route::post('/enable', [TwoFactorAuthenticationController::class, 'store']);
             Route::post('/disable', [TwoFactorAuthenticationController::class, 'destroy']);
             // Proves the user actually scanned the secret. `enable` only mints
@@ -117,7 +117,7 @@ Route::prefix('/account')->middleware(DenyApiTokenAccess::class)->group(function
     Route::get('/recovery-codes/status', [Client\RecoveryCodeController::class, 'status']);
     Route::prefix('/recovery-codes')
         ->middleware(RequireIdentityConfirmation::class)
-        ->group(function () {
+        ->group(function (): void {
             Route::get('/', [Client\RecoveryCodeController::class, 'index']);
             Route::post('/regenerate', [Client\RecoveryCodeController::class, 'store']);
         });
@@ -127,7 +127,7 @@ Route::get('/servers', [Client\Servers\ServerController::class, 'index']);
 
 Route::prefix('/servers/{server}')->middleware(
     [AuthenticateServerAccess::class],
-)->group(function () {
+)->group(function (): void {
     Route::get('/', [Client\Servers\ServerController::class, 'show'])
         ->name('servers.show');
 
@@ -174,7 +174,7 @@ Route::prefix('/servers/{server}')->middleware(
     Route::get('/host-keys', Client\Servers\HostKeyController::class)
         ->name('servers.show.host-keys');
 
-    Route::prefix('/backups')->group(function () {
+    Route::prefix('/backups')->group(function (): void {
         Route::get('/', [Client\Servers\BackupController::class, 'index'])
             ->name('servers.show.backups')
             ->middleware('can:viewBackups,server');
@@ -199,7 +199,7 @@ Route::prefix('/servers/{server}')->middleware(
     // Reading them rides with listing backups; anything that changes one needs
     // backup.schedule. A policy is the admin's, so it is reached by uuid rather
     // than through the server, and the controller checks it covers this one.
-    Route::prefix('/backup-schedules')->group(function () {
+    Route::prefix('/backup-schedules')->group(function (): void {
         Route::get('/', [Client\Servers\BackupScheduleController::class, 'index'])
             ->middleware('can:viewBackups,server');
         Route::post('/', [Client\Servers\BackupScheduleController::class, 'store']);
@@ -209,7 +209,7 @@ Route::prefix('/servers/{server}')->middleware(
     });
 
     // Opted out route by route: on the group, the file-wide scopeBindings() wins.
-    Route::prefix('/backup-policies/{backupPolicy}')->group(function () {
+    Route::prefix('/backup-policies/{backupPolicy}')->group(function (): void {
         Route::put('/', [Client\Servers\BackupPolicyOverrideController::class, 'update'])
             ->withoutScopedBindings();
         Route::post('/reset', [Client\Servers\BackupPolicyOverrideController::class, 'reset'])
@@ -220,7 +220,7 @@ Route::prefix('/servers/{server}')->middleware(
     // Read and written straight through to Proxmox -- a rule's position is an
     // index into the remote ruleset, not a Convoy model, so nothing here can
     // be scope-bound to the server.
-    Route::prefix('/firewall')->withoutScopedBindings()->group(function () {
+    Route::prefix('/firewall')->withoutScopedBindings()->group(function (): void {
         Route::get('/options', [Client\Servers\FirewallController::class, 'options'])
             ->middleware('can:viewFirewall,server');
         Route::put('/options', [Client\Servers\FirewallController::class, 'updateOptions']);
@@ -249,7 +249,7 @@ Route::prefix('/servers/{server}')->middleware(
         Route::put('/policies/{firewallPolicy}', [Client\Servers\FirewallPolicyController::class, 'update'])
             ->withoutScopedBindings();
 
-        Route::middleware('can:viewFirewall,server')->group(function () {
+        Route::middleware('can:viewFirewall,server')->group(function (): void {
             Route::get('/refs', [Client\Servers\FirewallController::class, 'refs']);
             Route::get('/macros', [Client\Servers\FirewallController::class, 'macros']);
             Route::get('/log', [Client\Servers\FirewallController::class, 'log']);
@@ -261,7 +261,7 @@ Route::prefix('/servers/{server}')->middleware(
      * so they sit under the firewall permissions. `{port_forward}` is scope-
      * bound through `{server}`.
      */
-    Route::prefix('/port-forwards')->group(function () {
+    Route::prefix('/port-forwards')->group(function (): void {
         Route::get('/', [Client\Servers\PortForwardController::class, 'index'])
             ->middleware('can:viewFirewall,server');
         Route::post('/', [Client\Servers\PortForwardController::class, 'store']);
@@ -274,14 +274,14 @@ Route::prefix('/servers/{server}')->middleware(
      * but ownership (or `servers.manage`) satisfies, so there is no sub-user grant that reaches
      * this group. `{subuser}` scopes through `{server}`, so a grant on another server 404s.
      */
-    Route::prefix('/subusers')->middleware('can:manageSubusers,server')->group(function () {
+    Route::prefix('/subusers')->middleware('can:manageSubusers,server')->group(function (): void {
         Route::get('/', [Client\Servers\SubuserController::class, 'index']);
         Route::post('/', [Client\Servers\SubuserController::class, 'store'])->middleware('throttle:sharing');
         Route::patch('/{subuser}', [Client\Servers\SubuserController::class, 'update']);
         Route::delete('/{subuser}', [Client\Servers\SubuserController::class, 'destroy']);
     });
 
-    Route::prefix('/settings')->group(function () {
+    Route::prefix('/settings')->group(function (): void {
         Route::post(
             '/rename',
             [Client\Servers\SettingsController::class, 'rename'],

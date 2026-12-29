@@ -21,7 +21,7 @@ return new class extends Migration
 
     private function renameKey(string $from, string $to): void
     {
-        DB::table('server_presets')->orderBy('id')->each(function (object $preset) use ($from, $to) {
+        DB::table('server_presets')->orderBy('id')->each(function (object $preset) use ($from, $to): void {
             $settings = json_decode($preset->settings, true);
 
             if (! is_array($settings) || ! array_key_exists($from, $settings)) {

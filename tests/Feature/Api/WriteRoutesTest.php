@@ -83,7 +83,7 @@ function writeProblems(string $prefix, array $records): array
     return $problems;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->withoutMiddleware(ThrottleRequests::class);
     // The node is offline, so nothing here changes one.
     Http::fake(fn () => throw new ConnectionException('node down'));
@@ -140,7 +140,7 @@ beforeEach(function () {
     ];
 });
 
-it('never answers a write of the application API with a 500', function () {
+it('never answers a write of the application API with a 500', function (): void {
     $token = app(CreateApplicationTokenService::class)->handle(admin(), 'walk');
     $this->withToken($token->plainTextToken);
 
@@ -148,7 +148,7 @@ it('never answers a write of the application API with a 500', function () {
         ->and(writeProblems('api/application/v1', [...$this->records, 'token' => $token->accessToken->getKey()]))->toBe([]);
 });
 
-it('never answers a write of the client API with a 500', function () {
+it('never answers a write of the client API with a 500', function (): void {
     $this->withToken(app(CreateAccountTokenService::class)->handle($this->owner, 'walk')->plainTextToken);
 
     expect(writeRoutes('api/client/v1'))->not->toBeEmpty()

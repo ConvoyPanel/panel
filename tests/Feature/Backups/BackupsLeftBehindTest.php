@@ -9,7 +9,7 @@ use App\Models\User;
 use App\Services\Servers\ServerMigrationService;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     [, , $server] = createServerModel();
     $this->server = $server;
     $this->east = $server->node;
@@ -33,7 +33,7 @@ function backupOnWest(array $storage, bool $isOnEast = false): Backup
     ]);
 }
 
-it('says that a backup stayed behind when its server moved, and on which node to staff', function () {
+it('says that a backup stayed behind when its server moved, and on which node to staff', function (): void {
     $local = backupOnWest(['is_pve_shared' => false]);
     $clusterLocal = backupOnWest(['is_pve_shared' => false], isOnEast: true);
     $shared = backupOnWest(['is_pve_shared' => true], isOnEast: true);
@@ -59,7 +59,7 @@ it('says that a backup stayed behind when its server moved, and on which node to
         ->and($list($this->server->user)->pluck('left_on_node')->filter()->all())->toBe([]);
 });
 
-it('knows a share or a backup server that both nodes use', function (string $type, ?string $target, bool $isReadable) {
+it('knows a share or a backup server that both nodes use', function (string $type, ?string $target, bool $isReadable): void {
     $backup = backupOnWest(['pve_type' => $type, 'remote_target' => $target]);
     $this->east->storages()->attach(Storage::factory()->create([
         'pve_type' => $type,
@@ -75,7 +75,7 @@ it('knows a share or a backup server that both nodes use', function (string $typ
     'not known yet' => ['nfs', null, false],
 ]);
 
-it('counts the backups a move leaves behind', function () {
+it('counts the backups a move leaves behind', function (): void {
     $cluster = Cluster::factory()->create();
     Node::query()->whereKey([$this->west->id, $this->east->id])->update(['cluster_id' => $cluster->id]);
     $this->server->update(['node_id' => $this->west->id]);

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  * what a row loads for itself is an error.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->pool = AddressBlockGroup::factory()->create();
     $this->servers = collect(range(1, 3))->map(function () {
@@ -27,7 +27,7 @@ beforeEach(function () {
 
 afterEach(fn () => Model::preventLazyLoading(false));
 
-it('loads the nodes of a list together', function (string $url) {
+it('loads the nodes of a list together', function (string $url): void {
     $this->actingAs($this->admin)
         ->getJson(str_replace('{pool}', $this->pool->id, $url))
         ->assertOk()
@@ -38,7 +38,7 @@ it('loads the nodes of a list together', function (string $url) {
     'the nodes of a pool' => '/api/admin/address-block-groups/{pool}/nodes',
 ]);
 
-it('gives the figures of a pool\'s nodes', function () {
+it('gives the figures of a pool\'s nodes', function (): void {
     $this->actingAs($this->admin)
         ->getJson("/api/admin/address-block-groups/{$this->pool->id}/nodes")
         ->assertJsonPath('data.0.node.memory_allocated', 512 * 1048576)

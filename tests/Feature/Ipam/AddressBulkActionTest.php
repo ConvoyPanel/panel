@@ -9,7 +9,7 @@ use App\Models\Server;
 use App\Models\Storage;
 use App\Models\User;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
     $this->block = AddressBlock::factory()->for($this->group)->create([
@@ -26,7 +26,7 @@ function bulkUrl(AddressBlock $block): string
         ."/address-blocks/{$block->id}/addresses/bulk";
 }
 
-it('never releases a system reservation', function () {
+it('never releases a system reservation', function (): void {
     $system = Address::factory()->for($this->block)->systemReserved()->create(['ip' => '192.0.2.0']);
     $held = Address::factory()->for($this->block)->create([
         'ip' => '192.0.2.30',
@@ -47,7 +47,7 @@ it('never releases a system reservation', function () {
         ->and($system->refresh()->state)->toBe(AddressState::Reserved);
 });
 
-it('never deletes a system reservation', function () {
+it('never deletes a system reservation', function (): void {
     $system = Address::factory()->for($this->block)->systemReserved()->create(['ip' => '192.0.2.0']);
     $free = Address::factory()->for($this->block)->create(['ip' => '192.0.2.30']);
 
@@ -63,7 +63,7 @@ it('never deletes a system reservation', function () {
         ->and($free->fresh())->toBeNull();
 });
 
-it('leaves an assigned address alone when deleting a selection', function () {
+it('leaves an assigned address alone when deleting a selection', function (): void {
     $server = Server::factory()
         ->for(Node::factory())
         ->for(Storage::factory())
@@ -89,7 +89,7 @@ it('leaves an assigned address alone when deleting a selection', function () {
         ->and(Address::find($assigned->id))->not->toBeNull();
 });
 
-it('will not touch an address from another block named in the body', function () {
+it('will not touch an address from another block named in the body', function (): void {
     $otherBlock = AddressBlock::factory()->for($this->group)->create([
         'base_ip' => '198.51.100.0',
         'gateway' => null,
@@ -110,7 +110,7 @@ it('will not touch an address from another block named in the body', function ()
         ->and(Address::find($outsider->id))->not->toBeNull();
 });
 
-it('rejects an action it does not know', function () {
+it('rejects an action it does not know', function (): void {
     $address = Address::factory()->for($this->block)->create(['ip' => '192.0.2.50']);
 
     $this->actingAs($this->admin)

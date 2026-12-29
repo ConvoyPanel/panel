@@ -17,7 +17,7 @@ use App\Services\Servers\MigrationQueueService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Queue::fake();
     $this->cluster = Cluster::factory()->create();
     [$this->source, $this->target] = collect(['pve1', 'pve2'])->map(fn (string $name) => Node::factory()
@@ -46,14 +46,14 @@ beforeEach(function () {
     $this->advance = fn () => app(MigrationQueueService::class)->advance();
     $this->moving = fn () => Server::query()->where('lifecycle', ServerLifecycle::MIGRATING)->pluck('name')->all();
     /** The move that runs now is over. */
-    $this->finish = function (bool $works = true) {
+    $this->finish = function (bool $works = true): void {
         $deployment = QueuedMigration::query()->whereNotNull('deployment_id')->sole()->deployment;
         $works ? $deployment->server->update(['node_id' => $this->target->id]) : null;
         $works ? $deployment->complete() : $deployment->fail();
     };
 });
 
-it('moves servers one after another, in the order given', function () {
+it('moves servers one after another, in the order given', function (): void {
     ($this->add)()->assertNoContent();
     Queue::assertPushed(StartQueuedMigrationsJob::class);
 
@@ -75,7 +75,7 @@ it('moves servers one after another, in the order given', function () {
     expect(QueuedMigration::count())->toBe(0);
 });
 
-it('starts the next one as soon as a move is over', function () {
+it('starts the next one as soon as a move is over', function (): void {
     ($this->add)();
     ($this->advance)();
     Queue::fake();
@@ -85,7 +85,7 @@ it('starts the next one as soon as a move is over', function () {
     Queue::assertPushed(StartQueuedMigrationsJob::class);
 });
 
-it('says in the servers list what waits to move, and records who asked for it', function () {
+it('says in the servers list what waits to move, and records who asked for it', function (): void {
     ($this->add)();
     ($this->advance)();
 
@@ -100,7 +100,7 @@ it('says in the servers list what waits to move, and records who asked for it', 
         ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATED)->sole()->actor_id)->toBe($this->admin->id);
 });
 
-it('records why a server could not move at its turn and goes on', function (Closure $change, string $reason) {
+it('records why a server could not move at its turn and goes on', function (Closure $change, string $reason): void {
     ($this->add)();
     $change($this->servers[0], $this->source);
 
@@ -125,7 +125,7 @@ it('records why a server could not move at its turn and goes on', function (Clos
     ],
 ]);
 
-it('lets a busy server wait and takes the next one', function () {
+it('lets a busy server wait and takes the next one', function (): void {
     ($this->add)();
     $this->servers[0]->update(['lifecycle' => ServerLifecycle::RESTORING_BACKUP]);
 
@@ -138,10 +138,10 @@ it('lets a busy server wait and takes the next one', function () {
     expect(($this->moving)())->toBe(['web']);
 });
 
-it('lets a server wait that got busy while the nodes were asked', function () {
+it('lets a server wait that got busy while the nodes were asked', function (): void {
     ($this->add)();
     $web = $this->servers[0];
-    Server::retrieved(function (Server $server) use ($web) {
+    Server::retrieved(function (Server $server) use ($web): void {
         // Between the look at the queue and the start of the move.
         if ($server->is($web) && DB::transactionLevel() > 1) {
             $server->lifecycle = ServerLifecycle::RESTORING_BACKUP;
@@ -155,7 +155,7 @@ it('lets a server wait that got busy while the nodes were asked', function () {
         ->and(($this->moving)())->toBe(['mail']);
 });
 
-it('waits for a node that is cut off from its cluster', function () {
+it('waits for a node that is cut off from its cluster', function (): void {
     ($this->add)();
     $this->target->forceFill(['has_quorum' => false])->save();
 
@@ -164,7 +164,7 @@ it('waits for a node that is cut off from its cluster', function () {
     expect(($this->moving)())->toBe([])->and(QueuedMigration::count())->toBe(3);
 });
 
-it('takes servers out of the queue, but not the one that is moving', function () {
+it('takes servers out of the queue, but not the one that is moving', function (): void {
     ($this->add)();
     ($this->advance)();
 
@@ -174,7 +174,7 @@ it('takes servers out of the queue, but not the one that is moving', function ()
         ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_MIGRATION_CANCELED)->count())->toBe(2);
 });
 
-it('leaves out servers that are on the node already, and one that moves by hand', function () {
+it('leaves out servers that are on the node already, and one that moves by hand', function (): void {
     $this->servers[2]->update(['node_id' => $this->target->id]);
     ($this->add)();
     expect(QueuedMigration::count())->toBe(2);
@@ -184,7 +184,7 @@ it('leaves out servers that are on the node already, and one that moves by hand'
     expect(QueuedMigration::query()->sole()->server_id)->toBe($this->servers[0]->id);
 });
 
-it('refuses the node the servers are on', function () {
+it('refuses the node the servers are on', function (): void {
     ($this->add)(['node_id' => $this->source->id])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['node_id' => 'The servers are already on pve1.']);
@@ -197,7 +197,7 @@ it('refuses the node the servers are on', function () {
         ->and($this->servers[0]->deployments()->count())->toBe(0);
 });
 
-it('refuses a node that takes no servers, and a storage it does not have', function () {
+it('refuses a node that takes no servers, and a storage it does not have', function (): void {
     $other = Storage::factory()->create();
     ($this->add)(['storage_id' => $other->id])->assertJsonValidationErrorFor('storage_id');
 
@@ -207,7 +207,7 @@ it('refuses a node that takes no servers, and a storage it does not have', funct
     expect(QueuedMigration::count())->toBe(0);
 });
 
-it('moves nothing while changes to nodes are paused', function () {
+it('moves nothing while changes to nodes are paused', function (): void {
     ($this->add)();
     app(NodeChangePause::class)->begin();
 

@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Storage as Filesystem;
  * that Postgres or a typed argument answers with.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     Http::fake(['*' => Http::response(['data' => []])]);
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->token = app(CreateApplicationTokenService::class)->handle(null, 'fuzz')->plainTextToken;
@@ -27,7 +27,7 @@ function wrongTypes(): array
     return ['abc', '1.5', '1e3', 1.5, 1e30, '99999999999999999999', "a\0b", ['a'], ['a' => 1]];
 }
 
-it('refuses a wrong type when creating a server', function (string $field) {
+it('refuses a wrong type when creating a server', function (string $field): void {
     foreach (wrongTypes() as $value) {
         $body = [
             'name' => 'Web', 'hostname' => 'web-1', 'user_id' => $this->owner->id,
@@ -48,7 +48,7 @@ it('refuses a wrong type when creating a server', function (string $field) {
     'limits.disk', 'limits.network_interface_id', 'limits.disks', 'limits.disks.0.storage_id', 'limits.addresses.0',
 ]);
 
-it('refuses a wrong type in a server preset', function (string $field) {
+it('refuses a wrong type in a server preset', function (string $field): void {
     foreach (wrongTypes() as $value) {
         $body = ['name' => 'Small', 'settings' => ['node_id' => $this->node->id]];
         Arr::set($body, $field, $value);
@@ -63,7 +63,7 @@ it('refuses a wrong type in a server preset', function (string $field) {
     'settings.limits.network_interface_id', 'settings.limits.disks.0.storage_id', 'settings.limits.disks.0.size',
 ]);
 
-it('refuses a wrong type when changing a server', function () {
+it('refuses a wrong type when changing a server', function (): void {
     $build = buildBody($this->server);
     $this->withToken($this->token);
 
@@ -92,7 +92,7 @@ it('refuses a wrong type when changing a server', function () {
     }
 });
 
-it('refuses a wrong type when looking up an address', function () {
+it('refuses a wrong type when looking up an address', function (): void {
     $this->withToken($this->token);
     $url = "/api/application/v1/nodes/{$this->node->id}/addresses/resolve";
 
@@ -101,7 +101,7 @@ it('refuses a wrong type when looking up an address', function () {
     $this->postJson($url, ['ip' => "10.0.0.1\0b"])->assertUnprocessable();
 });
 
-it('refuses a wrong type on a server\'s own pages', function () {
+it('refuses a wrong type on a server\'s own pages', function (): void {
     $url = "/api/client/v1/servers/{$this->server->uuid}";
     $this->actingAs($this->owner)->withSession(confirmedSession());
 
@@ -129,7 +129,7 @@ it('refuses a wrong type on a server\'s own pages', function () {
         ->assertForbidden();
 });
 
-it('puts what Proxmox refuses in a firewall rule on its field', function () {
+it('puts what Proxmox refuses in a firewall rule on its field', function (): void {
     Http::swap(new Factory);
     Http::fake(fn ($request) => $request->method() === 'POST'
         ? Http::response(['data' => null, 'errors' => ['source' => "no such alias 'myalias'\n", 'dport' => "invalid port 'no-service'"]], 400)
@@ -146,7 +146,7 @@ it('puts what Proxmox refuses in a firewall rule on its field', function () {
         ]);
 });
 
-it('refuses a wrong type on the account pages', function () {
+it('refuses a wrong type on the account pages', function (): void {
     $this->actingAs($this->owner)->withSession(confirmedSession());
 
     $this->postJson('/api/client/v1/account/api-keys', ['name' => 'x', 'expires_at' => 1e20])
@@ -154,7 +154,7 @@ it('refuses a wrong type on the account pages', function () {
     $this->postJson('/api/client/v1/account/passkeys/verify-registration', [])->assertConflict();
 });
 
-it('opens an image upload for an application token', function () {
+it('opens an image upload for an application token', function (): void {
     Filesystem::fake('local');
 
     $this->withToken($this->token)
@@ -164,14 +164,14 @@ it('opens an image upload for an application token', function () {
     expect(ImageUpload::query()->sole()->user_id)->toBeNull();
 });
 
-it('keeps a page to at least one item and at most the list\'s limit', function (string $perPage, int $expected) {
+it('keeps a page to at least one item and at most the list\'s limit', function (string $perPage, int $expected): void {
     $this->withToken($this->token)
         ->getJson("/api/application/v1/users?per_page={$perPage}")
         ->assertOk()
         ->assertJsonPath('pagination.per_page', $expected);
 })->with([['-1', 1], ['0', 1], ['1000', 100], ['', 50], ['7', 7]]);
 
-it('gives a server\'s backups and activity as many a page as any other list', function (string $list) {
+it('gives a server\'s backups and activity as many a page as any other list', function (string $list): void {
     [$owner, , $server] = createServerModel();
 
     $this->withToken(app(CreateAccountTokenService::class)->handle($owner, 'mine')->plainTextToken)

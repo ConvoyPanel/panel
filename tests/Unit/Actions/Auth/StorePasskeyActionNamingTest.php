@@ -49,7 +49,7 @@ function registerPasskey(HasPasskeys $user, string $aaguid): string
         ->name;
 }
 
-it('names a passkey after the authenticator that created it', function (string $aaguid, string $expected) {
+it('names a passkey after the authenticator that created it', function (string $aaguid, string $expected): void {
     $user = User::factory()->create();
 
     expect(registerPasskey($user, $aaguid))->toBe($expected);
@@ -61,7 +61,7 @@ it('names a passkey after the authenticator that created it', function (string $
     'YubiKey' => ['cb69481e-8ff7-4039-93ec-0a2729a154a8', 'YubiKey 5 Series'],
 ]);
 
-it('falls back to a datestamp when the authenticator is unidentifiable', function (string $aaguid) {
+it('falls back to a datestamp when the authenticator is unidentifiable', function (string $aaguid): void {
     $user = User::factory()->create();
 
     expect(registerPasskey($user, $aaguid))->toBe('Passkey '.now()->format('Y-m-d'));
@@ -71,7 +71,7 @@ it('falls back to a datestamp when the authenticator is unidentifiable', functio
     'absent from the snapshot' => ['3a1b7c9d-0000-4000-8000-abcdefabcdef'],
 ]);
 
-it('suffixes repeat registrations from the same authenticator', function () {
+it('suffixes repeat registrations from the same authenticator', function (): void {
     $user = User::factory()->create();
     $onePassword = 'bada5566-a7aa-401f-bd96-45619a55120d';
 
@@ -80,7 +80,7 @@ it('suffixes repeat registrations from the same authenticator', function () {
         ->and(registerPasskey($user, $onePassword))->toBe('1Password (3)');
 });
 
-it('lets the caller override the derived name', function () {
+it('lets the caller override the derived name', function (): void {
     $user = User::factory()->create();
 
     $passkey = storeActionReporting('bada5566-a7aa-401f-bd96-45619a55120d')
@@ -89,7 +89,7 @@ it('lets the caller override the derived name', function () {
     expect($passkey->name)->toBe('Work laptop');
 });
 
-it('keeps every mapped name within the length a rename would accept', function () {
+it('keeps every mapped name within the length a rename would accept', function (): void {
     expect(AuthenticatorAaguids::names())->not->toBeEmpty();
 
     foreach (AuthenticatorAaguids::names() as $aaguid => $name) {

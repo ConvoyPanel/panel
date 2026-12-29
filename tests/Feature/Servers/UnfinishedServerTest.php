@@ -53,7 +53,7 @@ function unfinishedPayloads(object $test): array
     ];
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Queue::fake();
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->server->update(['smbios_uuid' => FIXTURE_GUEST_UUID]);
@@ -194,7 +194,7 @@ it('answers every endpoint of an unfinished server without touching its VM', fun
     ?array $config,
     array $forAdmins,
     array $forCustomers,
-) {
+): void {
     $this->server->update(['lifecycle' => $lifecycle]);
     $this->config = $config;
 
@@ -224,7 +224,7 @@ it('answers every endpoint of an unfinished server without touching its VM', fun
         ->and($changes)->toBe($isStopped ? ['POST /settings/suspend'] : []);
 })->with(['api/client/v1', 'api/admin', 'api/application/v1'])->with(UNFINISHED);
 
-it('changes what only the panel has of a server that is busy, and nothing that its VM has', function (ServerLifecycle $lifecycle, bool $takesQuota) {
+it('changes what only the panel has of a server that is busy, and nothing that its VM has', function (ServerLifecycle $lifecycle, bool $takesQuota): void {
     $this->config = ['smbios1' => 'uuid='.FIXTURE_GUEST_UUID];
     $this->server->update(['lifecycle' => $lifecycle]);
     $this->actingAs($this->admin);
@@ -246,7 +246,7 @@ it('changes what only the panel has of a server that is busy, and nothing that i
     'migrating' => [ServerLifecycle::MIGRATING, true],
 ]);
 
-it('asks to wait for a VM that is still being created before it is replaced', function () {
+it('asks to wait for a VM that is still being created before it is replaced', function (): void {
     $this->server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
     $this->config = ['lock' => 'create'];
 

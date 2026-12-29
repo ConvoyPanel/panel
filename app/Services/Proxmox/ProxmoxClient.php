@@ -172,7 +172,7 @@ abstract class ProxmoxClient
                 'Bearer '.self::tokenFor($node, $request),
             ))
             ->withResponseMiddleware(fn (ResponseInterface $response) => self::withProxmoxReason($response))
-            ->throw(function (Response $response) {
+            ->throw(function (Response $response): void {
                 throw new RequestException($response);
             });
     }

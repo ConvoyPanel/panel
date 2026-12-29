@@ -13,7 +13,7 @@ use App\Models\Storage;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Queue::fake();
 
     $node = Node::factory()->create();
@@ -35,7 +35,7 @@ function assignAddress(string $ip, Server $server): TestResponse
     );
 }
 
-it('gives a server an address that has no row yet', function () {
+it('gives a server an address that has no row yet', function (): void {
     assignAddress('2001:db8::50', $this->server)
         ->assertSuccessful()
         ->assertJsonPath('data.ip', '2001:db8::50')
@@ -46,7 +46,7 @@ it('gives a server an address that has no row yet', function () {
     Queue::assertPushed(SyncNetworkSettingsJob::class, 1);
 });
 
-it('refuses an address that is taken', function (array $row, string $message) {
+it('refuses an address that is taken', function (array $row, string $message): void {
     Address::factory()->for($this->block)->create(['ip' => '2001:db8::50', ...value($row['with'] ?? fn () => $row)]);
 
     assignAddress('2001:db8::50', $this->server)
@@ -59,7 +59,7 @@ it('refuses an address that is taken', function (array $row, string $message) {
     'in use' => [['with' => fn () => ['server_id' => Server::factory()->for(Node::factory())->for(Storage::factory())->create()->id]], '2001:db8::50 is in use by another server.'],
 ]);
 
-it('leaves no row behind when the server cannot reach the pool', function () {
+it('leaves no row behind when the server cannot reach the pool', function (): void {
     $elsewhere = Server::factory()->for(Node::factory())->for(Storage::factory())->create();
 
     assignAddress('2001:db8::50', $elsewhere)->assertUnprocessable()->assertJsonValidationErrors('server_id');

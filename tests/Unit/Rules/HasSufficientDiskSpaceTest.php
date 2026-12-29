@@ -6,7 +6,7 @@ use App\Rules\HasSufficientDiskSpace;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
 
     $this->node = Node::factory()->create();
@@ -41,14 +41,14 @@ function runRule(array $data): array
 {
     $rule = (new HasSufficientDiskSpace)->setData($data);
     $failures = [];
-    $rule->validate('limits.disk', $data['limits']['disk'] ?? 0, function (string $message) use (&$failures) {
+    $rule->validate('limits.disk', $data['limits']['disk'] ?? 0, function (string $message) use (&$failures): void {
         $failures[] = $message;
     });
 
     return $failures;
 }
 
-it('rejects a primary disk larger than free-for-Convoy (physicalFree − reserve)', function () {
+it('rejects a primary disk larger than free-for-Convoy (physicalFree − reserve)', function (): void {
     fakeStorageAvails([$this->storageA->name => 1024 * 1048576]);
     $free = 1024 * 1048576 - 100 * 1048576;
 
@@ -58,7 +58,7 @@ it('rejects a primary disk larger than free-for-Convoy (physicalFree − reserve
     expect(runRule($base + ['limits' => ['disk' => $free]]))->toBeEmpty();
 });
 
-it('sums the primary and a secondary disk on the SAME storage', function () {
+it('sums the primary and a secondary disk on the SAME storage', function (): void {
     fakeStorageAvails([$this->storageA->name => 1000 * 1048576]);
     $free = 1000 * 1048576 - 100 * 1048576; // 900 MiB
 
@@ -79,7 +79,7 @@ it('sums the primary and a secondary disk on the SAME storage', function () {
     expect($failures[0])->toContain($this->storageA->name);
 });
 
-it('checks a secondary disk against its own (different) storage', function () {
+it('checks a secondary disk against its own (different) storage', function (): void {
     // A has room; B does not.
     fakeStorageAvails([
         $this->storageA->name => 1000 * 1048576,
@@ -102,7 +102,7 @@ it('checks a secondary disk against its own (different) storage', function () {
     expect($failures[0])->toContain($this->storageB->name);
 });
 
-it('fails open when the node is offline', function () {
+it('fails open when the node is offline', function (): void {
     Http::fake(fn () => throw new ConnectionException('node down'));
 
     $data = [
@@ -114,7 +114,7 @@ it('fails open when the node is offline', function () {
     expect(runRule($data))->toBeEmpty();
 });
 
-it('goes by what the poll recorded, without asking the node', function () {
+it('goes by what the poll recorded, without asking the node', function (): void {
     $this->node->storages()->updateExistingPivot($this->storageB->id, [
         'discovered_total' => 1000,
         'discovered_used' => 400,

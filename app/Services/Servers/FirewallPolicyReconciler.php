@@ -42,7 +42,7 @@ class FirewallPolicyReconciler
     {
         // New rows rather than updated ones: a pass that is already running
         // read the policy before this, and clears only the rows it started with.
-        DB::transaction(function () use ($policy, $nodeIds) {
+        DB::transaction(function () use ($policy, $nodeIds): void {
             FirewallPolicySync::query()->where('firewall_policy_id', $policy->id)->whereIn('node_id', $nodeIds)->delete();
 
             foreach ($nodeIds as $nodeId) {

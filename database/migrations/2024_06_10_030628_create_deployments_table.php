@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('deployments', function (Blueprint $table) {
+        Schema::create('deployments', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('server_id')->constrained()->cascadeOnDelete();
             $table->foreignId('template_id')->nullable()->constrained()->cascadeOnDelete();

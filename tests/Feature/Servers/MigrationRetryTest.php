@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Http;
  * it is given up on.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->server = Server::factory()->create(['smbios_uuid' => FIXTURE_GUEST_UUID]);
     $this->deployment = $this->server->deployments()->create([
         'type' => DeploymentType::MIGRATE,
@@ -54,13 +54,13 @@ function proxmoxError(int $status, string $message): RequestException
     return new RequestException(new Response(new PsrResponse($status, [], json_encode(['message' => $message]))));
 }
 
-it('fails at once when the node gave a final answer', function () {
+it('fails at once when the node gave a final answer', function (): void {
     attempt($this->job, new RuntimeException('Proxmox could not migrate this guest: storage error'));
 
     $this->job->assertFailedWith(new RuntimeException('Proxmox could not migrate this guest: storage error'));
 });
 
-it('retries a node that is out of reach for ten minutes, counted from the last attempt that worked', function () {
+it('retries a node that is out of reach for ten minutes, counted from the last attempt that worked', function (): void {
     $down = new ConnectionException('cURL error 28: Connection timed out');
 
     attempt($this->job, $down);
@@ -78,17 +78,17 @@ it('retries a node that is out of reach for ten minutes, counted from the last a
     $this->job->assertFailedWith($down);
 });
 
-it('follows a move for a day, which is what terabytes take', function () {
+it('follows a move for a day, which is what terabytes take', function (): void {
     $this->freezeTime();
 
     expect($this->job->retryUntil()->equalTo(now()->addDay()))->toBeTrue();
 });
 
-it('waits between attempts', function () {
+it('waits between attempts', function (): void {
     expect($this->job->backoff())->toBe([5, 15, 30]);
 });
 
-it('stores what the last attempt failed with when the queue gives up first', function () {
+it('stores what the last attempt failed with when the queue gives up first', function (): void {
     attempt($this->job, new ConnectionException('Failed to connect to pve1 port 8006'));
 
     $this->job->failed(new MaxAttemptsExceededException('App\Jobs\Server\MigrateVmJob has been attempted too many times.'));
@@ -98,7 +98,7 @@ it('stores what the last attempt failed with when the queue gives up first', fun
         ->error_message->toContain('Failed to connect to pve1');
 });
 
-it('tells a condition that passes from an answer', function (Closure $exception, bool $isTransient) {
+it('tells a condition that passes from an answer', function (Closure $exception, bool $isTransient): void {
     expect(TransientFailure::is($exception()))->toBe($isTransient);
 })->with([
     'the node is down' => [fn () => new ConnectionException('timed out'), true],
@@ -124,7 +124,7 @@ function fakePowerState(string $status): void
     ]);
 }
 
-it('starts the guest again after a failed migration, once its node answers', function () {
+it('starts the guest again after a failed migration, once its node answers', function (): void {
     fakePowerState('stopped');
 
     app()->call([new RestartSourceGuestJob($this->deployment->id, $this->server->node_id), 'handle']);
@@ -132,7 +132,7 @@ it('starts the guest again after a failed migration, once its node answers', fun
     Http::assertSent(fn ($request) => str_ends_with($request->url(), '/status/start'));
 });
 
-it('has a server that was suspended during the move start once that is lifted', function () {
+it('has a server that was suspended during the move start once that is lifted', function (): void {
     fakePowerState('stopped');
     // It was off by then, for the move.
     $this->server->update(['suspended_at' => now(), 'is_started_on_unsuspend' => false]);
@@ -142,7 +142,7 @@ it('has a server that was suspended during the move start once that is lifted', 
     expect($this->server->fresh()->is_started_on_unsuspend)->toBeTrue();
 });
 
-it('leaves the guest alone when it was off before, or something happened to the server since', function (Closure $change) {
+it('leaves the guest alone when it was off before, or something happened to the server since', function (Closure $change): void {
     fakePowerState('stopped');
     $nodeId = $this->server->node_id;
     $change($this->server);

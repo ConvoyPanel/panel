@@ -20,7 +20,7 @@ function readFactoryProperty(CeremonyStepManagerFactory $factory, string $proper
     return $reflection->getValue($factory);
 }
 
-it('does not restrict allowed origins on a local canary build', function () {
+it('does not restrict allowed origins on a local canary build', function (): void {
     app()->detectEnvironment(fn () => 'local');
     config()->set('app.version', 'canary');
 
@@ -31,7 +31,7 @@ it('does not restrict allowed origins on a local canary build', function () {
     expect(readFactoryProperty($factory, 'allowedOrigins'))->toBeEmpty();
 });
 
-it('marks localhost as a secured relying party on a local canary build', function () {
+it('marks localhost as a secured relying party on a local canary build', function (): void {
     app()->detectEnvironment(fn () => 'local');
     config()->set('app.version', 'canary');
 
@@ -42,7 +42,7 @@ it('marks localhost as a secured relying party on a local canary build', functio
     expect(readFactoryProperty($factory, 'securedRelyingPartyId'))->toContain('localhost');
 });
 
-it('leaves the ceremony untouched outside a local canary build', function () {
+it('leaves the ceremony untouched outside a local canary build', function (): void {
     app()->detectEnvironment(fn () => 'production');
     config()->set('app.version', 'canary');
 

@@ -76,8 +76,8 @@ function keyedHeartbeat(Node|Relay $installation, array $body = [], array $heade
     ], $json);
 }
 
-describe('enrollment commands', function () {
-    it('pins the panel key in a node\'s command', function () {
+describe('enrollment commands', function (): void {
+    it('pins the panel key in a node\'s command', function (): void {
         $node = enrolledNode();
         $fingerprint = app(PanelIdentity::class)->fingerprint();
 
@@ -92,7 +92,7 @@ describe('enrollment commands', function () {
             ->and($fingerprint)->toMatch('/^sha256:[0-9a-f]{64}$/');
     });
 
-    it('pins it in a relay\'s command', function () {
+    it('pins it in a relay\'s command', function (): void {
         $relay = Relay::factory()->enrolled()->create();
 
         $command = $this->actingAs(admin())
@@ -103,7 +103,7 @@ describe('enrollment commands', function () {
         expect($command)->toEndWith(' --panel-key '.app(PanelIdentity::class)->fingerprint());
     });
 
-    it('pins it in an enrollment key\'s command', function () {
+    it('pins it in an enrollment key\'s command', function (): void {
         $command = $this->actingAs(admin())
             ->postJson('/api/admin/anchors/enrollment-keys', ['name' => 'Rack 4'])
             ->assertCreated()
@@ -112,7 +112,7 @@ describe('enrollment commands', function () {
         expect($command)->toEndWith(' --panel-key '.app(PanelIdentity::class)->fingerprint());
     });
 
-    it('says to check the key when the panel\'s certificate is not from a CA', function (string $url, bool $selfServed, bool $check) {
+    it('says to check the key when the panel\'s certificate is not from a CA', function (string $url, bool $selfServed, bool $check): void {
         config(['app.url' => $url, 'convoy.panel_identity.self_served' => $selfServed]);
 
         $this->actingAs(admin())
@@ -130,8 +130,8 @@ describe('enrollment commands', function () {
     ]);
 });
 
-describe('the enrollment gate', function () {
-    it('refuses a host whose Anchor does not check the panel key, without spending the key', function () {
+describe('the enrollment gate', function (): void {
+    it('refuses a host whose Anchor does not check the panel key, without spending the key', function (): void {
         $token = app(AnchorEnrollmentKeyService::class)->issue(name: 'Rack 4')->token;
 
         $this->postJson('/api/anchor/enroll', ['token' => $token, 'mode' => 'agent', 'report' => keyReport(false)])
@@ -142,7 +142,7 @@ describe('the enrollment gate', function () {
             ->and(AnchorEnrollmentKey::sole()->uses)->toBe(0);
     });
 
-    it('refuses to re-key a node with it, and the command still works afterwards', function () {
+    it('refuses to re-key a node with it, and the command still works afterwards', function (): void {
         $node = enrolledNode();
         $secret = $node->agent_secret;
         $token = $this->actingAs(admin())->postJson("/api/admin/nodes/{$node->id}/agent/enrollment")->json('data.token');
@@ -156,7 +156,7 @@ describe('the enrollment gate', function () {
             ->and($node->agent_enrollment_token_hash)->toBe(hash('sha256', $token));
     });
 
-    it('gives a node upgraded from 5.x an installation id, and keeps it when it enrolls again', function () {
+    it('gives a node upgraded from 5.x an installation id, and keeps it when it enrolls again', function (): void {
         Http::fake(['*' => Http::response(['status' => 'ok'])]);
         [, $node] = createServerModel();
         $node->update(Node::factory()->withoutAgent()->raw());
@@ -177,7 +177,7 @@ describe('the enrollment gate', function () {
             ->and($enroll())->toBe($id);
     });
 
-    it('refuses to re-key a relay with it', function () {
+    it('refuses to re-key a relay with it', function (): void {
         $relay = Relay::factory()->enrolled()->create();
         $token = $this->actingAs(admin())->postJson("/api/admin/relays/{$relay->id}/enrollment")->json('data.token');
 
@@ -188,7 +188,7 @@ describe('the enrollment gate', function () {
         expect($relay->refresh()->enrollment_token_hash)->toBe(hash('sha256', $token));
     });
 
-    it('refuses the bundled relay with it', function () {
+    it('refuses the bundled relay with it', function (): void {
         config(['convoy.relay.token' => 'bundled-relay-token']);
 
         $this->postJson('/api/anchor/enroll', [
@@ -202,8 +202,8 @@ describe('the enrollment gate', function () {
     });
 });
 
-describe('replies', function () {
-    it('describes the key in the enroll reply, signed with the key Anchor pinned', function () {
+describe('replies', function (): void {
+    it('describes the key in the enroll reply, signed with the key Anchor pinned', function (): void {
         config(['convoy.relay.token' => 'bundled-relay-token']);
         $key = app(PanelIdentity::class)->current();
         $nonce = bin2hex(random_bytes(16));
@@ -226,7 +226,7 @@ describe('replies', function () {
         ]);
     });
 
-    it('records what a heartbeat says about the panel key and the connection', function () {
+    it('records what a heartbeat says about the panel key and the connection', function (): void {
         $node = enrolledNode();
         $key = app(PanelIdentity::class)->current();
         $certificate = str_repeat('ef', 32);
@@ -246,7 +246,7 @@ describe('replies', function () {
             ->and($node->agent_panel_certificate_sha256)->toBe($certificate);
     });
 
-    it('records a relay\'s too', function () {
+    it('records a relay\'s too', function (): void {
         $relay = Relay::factory()->enrolled()->create();
         $key = app(PanelIdentity::class)->current();
 
@@ -261,7 +261,7 @@ describe('replies', function () {
             ->and($relay->panel_certificate_sha256)->toBeNull();
     });
 
-    it('takes an Anchor that sends no key to have none pinned, and keeps the last connection report', function (array $body) {
+    it('takes an Anchor that sends no key to have none pinned, and keeps the last connection report', function (array $body): void {
         $node = enrolledNode();
         $certificate = str_repeat('ab', 32);
         $node->update([
@@ -284,7 +284,7 @@ describe('replies', function () {
         'a null connection report' => [['panel_key' => null, 'panel_tls' => null]],
     ]);
 
-    it('keeps them through a liveness probe', function () {
+    it('keeps them through a liveness probe', function (): void {
         $node = enrolledNode();
         $node->update(['agent_panel_key' => '0123456789abcdef', 'agent_panel_tls_mode' => PanelTlsMode::CA]);
 
@@ -293,7 +293,7 @@ describe('replies', function () {
         expect($node->refresh()->agent_panel_key)->toBe('0123456789abcdef');
     });
 
-    it('refuses a report it cannot read, signed', function (array $body) {
+    it('refuses a report it cannot read, signed', function (array $body): void {
         $nonce = bin2hex(random_bytes(16));
 
         $response = keyedHeartbeat(enrolledNode(), $body, [AnchorProtocol::NONCE_HEADER => $nonce])
@@ -306,7 +306,7 @@ describe('replies', function () {
         'a certificate that is not a SHA-256' => [['panel_tls' => ['mode' => 'ca', 'certificate_sha256' => 'abc']]],
     ]);
 
-    it('signs a reply for a key it does not hold with the primary key', function () {
+    it('signs a reply for a key it does not hold with the primary key', function (): void {
         $node = enrolledNode();
 
         $response = keyedHeartbeat($node, ['panel_key' => '0123456789abcdef'], [

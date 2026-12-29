@@ -4,7 +4,7 @@ use App\Exceptions\Http\Server\ConfigModifiedException;
 use App\Services\Servers\ServerNetworkBandwidthService;
 use Illuminate\Support\Facades\Http;
 
-it('surfaces a proxmox digest mismatch as a ConfigModifiedException', function () {
+it('surfaces a proxmox digest mismatch as a ConfigModifiedException', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::sequence()
             // getConfig() — carries the digest we will echo back
