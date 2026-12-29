@@ -11,7 +11,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery as FrameworkPrev
  * of both CSRF middleware classes with that check removed. Whichever class the `web` group holds
  * then verifies tokens the way it does in production.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->app->bind(
         FrameworkPreventRequestForgery::class,
         fn (Application $app) => new class($app, $app->make(Encrypter::class)) extends FrameworkPreventRequestForgery
@@ -35,7 +35,7 @@ beforeEach(function () {
     );
 });
 
-it('accepts a write with a personal access token and no CSRF token', function () {
+it('accepts a write with a personal access token and no CSRF token', function (): void {
     fakeProxmox();
     [$user, , $server] = createServerModel();
     $token = app(CreateAccountTokenService::class)->handle($user, 'ci', ['servers:write'])->plainTextToken;
@@ -48,7 +48,7 @@ it('accepts a write with a personal access token and no CSRF token', function ()
         ->assertCreated();
 });
 
-it('rejects a session write without a CSRF token', function () {
+it('rejects a session write without a CSRF token', function (): void {
     [$user, , $server] = createServerModel();
 
     $this->actingAs($user)
@@ -59,7 +59,7 @@ it('rejects a session write without a CSRF token', function () {
         ->assertStatus(419);
 });
 
-it('rejects a session write that adds a bearer token that does not exist', function () {
+it('rejects a session write that adds a bearer token that does not exist', function (): void {
     [$user, , $server] = createServerModel();
 
     $this->actingAs($user)

@@ -38,13 +38,13 @@ function installOf(Server $server, array $attributes = []): Deployment
     ]);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->server->update(['smbios_uuid' => null, 'lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
     $this->url = "/api/client/v1/servers/{$this->server->uuid}";
 });
 
-it('hands the settings of a failed install back, but not the password', function () {
+it('hands the settings of a failed install back, but not the password', function (): void {
     fakeProxmox();
     $this->actingAs($this->owner)->withSession(confirmedSession())
         ->postJson("{$this->url}/settings/reinstall", [
@@ -67,7 +67,7 @@ it('hands the settings of a failed install back, but not the password', function
         ->and((string) DB::table('deployments')->value('context'))->not->toContain('Correct-Horse')->not->toContain('ssh-ed25519');
 });
 
-it('shows the settings only to people who may install, and the values only to who filled them in', function () {
+it('shows the settings only to people who may install, and the values only to who filled them in', function (): void {
     $colleague = subuser($this->server, [ServerPermission::SETTINGS_REINSTALL]);
     $deployment = installOf($this->server, [
         'status' => DeploymentStatus::FAILED,
@@ -85,7 +85,7 @@ it('shows the settings only to people who may install, and the values only to wh
         ->and($fields($this->owner))->toBe(['license_key' => null]);
 });
 
-it('gives a new owner nothing of what the previous one filled in', function () {
+it('gives a new owner nothing of what the previous one filled in', function (): void {
     $deployment = installOf($this->server, [
         'status' => DeploymentStatus::FAILED,
         'context' => [
@@ -105,7 +105,7 @@ it('gives a new owner nothing of what the previous one filled in', function () {
     expect($deployment->fresh()->context)->toBe(['other' => 'kept']);
 });
 
-it('forgets the settings and applies the speed limit once the install succeeds', function () {
+it('forgets the settings and applies the speed limit once the install succeeds', function (): void {
     $deployment = installOf($this->server, ['context' => new InstallSettingsData(null, [], ['license_key' => 'AAAA'])->toContext($this->owner)]);
 
     app()->call([new CompleteDeploymentJob($deployment), 'handle']);
@@ -115,19 +115,19 @@ it('forgets the settings and applies the speed limit once the install succeeds',
     Queue::assertPushed(SyncServerRateLimitJob::class, 1);
 });
 
-it('leaves the tags of a server without a VM for its build', function () {
+it('leaves the tags of a server without a VM for its build', function (): void {
     app()->call([new SyncServerProxmoxTagsJob($this->server->id), 'handle']);
 
     Http::assertNothingSent();
 });
 
-it('knows whether the server runs when its install ends', function (bool $starts, PowerState $state) {
+it('knows whether the server runs when its install ends', function (bool $starts, PowerState $state): void {
     app()->call([new CompleteDeploymentJob(installOf($this->server, ['should_start_on_completion' => $starts])), 'handle']);
 
     expect(app(GuestStateCache::class)->stateFor($this->server->fresh()))->toBe($state);
 })->with([[true, PowerState::RUNNING], [false, PowerState::STOPPED]]);
 
-it('reports a failed install with what the server is now and why', function () {
+it('reports a failed install with what the server is now and why', function (): void {
     Webhook::create(['url' => 'https://hooks.example.test', 'events' => [WebhookEvents::SERVER_INSTALLATION_FAILED], 'secret' => Webhook::generateSecret()]);
     $deployment = installOf($this->server);
     $deployment->addSteps([
@@ -147,7 +147,7 @@ it('reports a failed install with what the server is now and why', function () {
         ]);
 });
 
-it('offers no group without anything to install', function () {
+it('offers no group without anything to install', function (): void {
     $image = installableImage();
     ImageGroup::create(['name' => 'Empty']);
 
@@ -164,7 +164,7 @@ function deletesVm(): bool
         ->contains(fn (object $job) => $job instanceof StopVmJob || $job instanceof DeleteVmJob);
 }
 
-it('deletes a server that never had a VM without asking for one', function () {
+it('deletes a server that never had a VM without asking for one', function (): void {
     Http::fake();
 
     $this->actingAs(admin())->deleteJson("/api/admin/servers/{$this->server->uuid}")->assertSuccessful();
@@ -172,7 +172,7 @@ it('deletes a server that never had a VM without asking for one', function () {
     expect(deletesVm())->toBeFalse();
 });
 
-it('looks for a VM when an install from 5.x failed, which has no deployment', function () {
+it('looks for a VM when an install from 5.x failed, which has no deployment', function (): void {
     Http::fake();
     $this->server->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
 
@@ -181,7 +181,7 @@ it('looks for a VM when an install from 5.x failed, which has no deployment', fu
     expect(deletesVm())->toBeTrue();
 });
 
-it('creates no VM for a server that is deleted while its image downloads', function () {
+it('creates no VM for a server that is deleted while its image downloads', function (): void {
     Http::fake();
     $this->server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
     $step = installOf($this->server)->addSteps([
@@ -201,7 +201,7 @@ it('creates no VM for a server that is deleted while its image downloads', funct
     Http::assertNothingSent();
 });
 
-it('has a deletion look for the VM once its creation has started', function () {
+it('has a deletion look for the VM once its creation has started', function (): void {
     Http::fake(['*' => Http::response(['data' => null, 'message' => 'internal error'], 500)]);
     $this->server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
     $step = installOf($this->server, ['image_version_id' => installableImage()->versions()->sole()->id])
@@ -215,7 +215,7 @@ it('has a deletion look for the VM once its creation has started', function () {
     expect(deletesVm())->toBeTrue();
 });
 
-it('saves the hostname of a server that has no VM, and does not migrate it', function () {
+it('saves the hostname of a server that has no VM, and does not migrate it', function (): void {
     Http::fake();
     $this->actingAs(admin());
 
@@ -229,7 +229,7 @@ it('saves the hostname of a server that has no VM, and does not migrate it', fun
     Http::assertNothingSent();
 });
 
-it('gives up on a rebuild and a deletion whose jobs are gone', function (DeploymentType $type, ServerLifecycle $busy, ServerLifecycle $after) {
+it('gives up on a rebuild and a deletion whose jobs are gone', function (DeploymentType $type, ServerLifecycle $busy, ServerLifecycle $after): void {
     $this->server->update(['lifecycle' => $busy]);
     $deployment = installOf($this->server, ['type' => $type, 'started_at' => now()->subDays(2), 'requested_at' => now()->subDays(2)]);
 

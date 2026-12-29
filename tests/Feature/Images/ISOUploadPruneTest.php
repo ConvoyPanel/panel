@@ -16,7 +16,7 @@ function storedISO(string $digit, int $hoursAgo): string
     return $path;
 }
 
-it('deletes an uploaded ISO that was never added, a day later', function () {
+it('deletes an uploaded ISO that was never added, a day later', function (): void {
     $abandoned = storedISO('a', 25);
     $recent = storedISO('b', 2);
     $added = storedISO('c', 25);
@@ -31,7 +31,7 @@ it('deletes an uploaded ISO that was never added, a day later', function () {
     Storage::disk('artifacts')->assertExists([$recent, $added, 'image.qcow2']);
 });
 
-it('starts the day again when the same ISO is uploaded again', function () {
+it('starts the day again when the same ISO is uploaded again', function (): void {
     Storage::fake('local');
     // The start of an ISO 9660 disc: its volume descriptor is in the 17th sector.
     $disc = str_pad(str_repeat("\0", 32769).'CD001', 40_000, 'a');

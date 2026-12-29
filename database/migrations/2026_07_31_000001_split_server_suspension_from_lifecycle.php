@@ -22,7 +22,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->timestamp('suspended_at')->nullable()->after('status');
         });
 
@@ -39,14 +39,14 @@ return new class extends Migration
 
         // Postgres carries the NOT NULL and the `ready` default across a rename, so the column's
         // shape is unchanged -- only its name and the set of values it can hold.
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->renameColumn('status', 'lifecycle');
         });
     }
 
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->renameColumn('lifecycle', 'status');
         });
 
@@ -56,7 +56,7 @@ return new class extends Migration
             ->whereNotNull('suspended_at')
             ->update(['status' => 'suspended']);
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn('suspended_at');
         });
     }

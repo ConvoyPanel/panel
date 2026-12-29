@@ -16,22 +16,22 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('server_disks', function (Blueprint $table) {
+        Schema::table('server_disks', function (Blueprint $table): void {
             $table->timestamp('created_at')->nullable();
         });
 
-        Schema::table('deployments', function (Blueprint $table) {
+        Schema::table('deployments', function (Blueprint $table): void {
             $table->json('context')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('server_disks', function (Blueprint $table) {
+        Schema::table('server_disks', function (Blueprint $table): void {
             $table->dropColumn('created_at');
         });
 
-        Schema::table('deployments', function (Blueprint $table) {
+        Schema::table('deployments', function (Blueprint $table): void {
             $table->dropColumn('context');
         });
     }

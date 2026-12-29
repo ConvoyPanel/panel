@@ -3,7 +3,7 @@
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
-it('hashes raw passwords when they are assigned', function () {
+it('hashes raw passwords when they are assigned', function (): void {
     $user = User::factory()->create([
         'password' => 'Password1!',
     ]);
@@ -12,7 +12,7 @@ it('hashes raw passwords when they are assigned', function () {
         ->and(Hash::check('Password1!', $user->password))->toBeTrue();
 });
 
-it('does not rehash already hashed passwords', function () {
+it('does not rehash already hashed passwords', function (): void {
     $hash = Hash::make('Password1!');
 
     $user = User::factory()->create([

@@ -50,12 +50,12 @@ function fakeImportContent(array $volids, ?callable $onDownload = null): void
     ]);
 }
 
-it('downloads a disk the node does not have', function () {
+it('downloads a disk the node does not have', function (): void {
     [, $node, $server] = createServerModel();
     $node->storages()->first()->update(['pve_content' => 'images,import']);
 
     $sent = null;
-    fakeImportContent([], function ($request) use (&$sent) {
+    fakeImportContent([], function ($request) use (&$sent): void {
         $sent = $request->data();
     });
 
@@ -70,7 +70,7 @@ it('downloads a disk the node does not have', function () {
         ->and($sent['filename'])->toBe('image-'.SYSTEM_SHA.'.qcow2');
 });
 
-it('does nothing when the node already holds that exact build', function () {
+it('does nothing when the node already holds that exact build', function (): void {
     [, $node] = createServerModel();
     $storage = $node->storages()->first();
     $storage->update(['pve_content' => 'images,import']);
@@ -85,7 +85,7 @@ it('does nothing when the node already holds that exact build', function () {
         ->and($service->ensureResident($node, $version))->toBeEmpty();
 });
 
-it('treats a different build of the same image as absent', function () {
+it('treats a different build of the same image as absent', function (): void {
     [, $node] = createServerModel();
     $storage = $node->storages()->first();
     $storage->update(['pve_content' => 'images,import']);
@@ -95,7 +95,7 @@ it('treats a different build of the same image as absent', function () {
     expect(app(ImageResidencyService::class)->isResident($node, makeVersionFor()))->toBeFalse();
 });
 
-it('names the volid qm create will import from', function () {
+it('names the volid qm create will import from', function (): void {
     [, $node] = createServerModel();
     $storage = $node->storages()->first();
     $storage->update(['pve_content' => 'images,import']);
@@ -106,7 +106,7 @@ it('names the volid qm create will import from', function () {
         ->toBe("{$storage->name}:import/image-".SYSTEM_SHA.'.qcow2');
 });
 
-it('says what to fix when no storage accepts images', function () {
+it('says what to fix when no storage accepts images', function (): void {
     [, $node] = createServerModel();
     Storage::query()->update(['pve_content' => 'images']);
 
@@ -116,7 +116,7 @@ it('says what to fix when no storage accepts images', function () {
         ->toThrow(RefusedException::class, 'Add `Import` to a storage');
 });
 
-it('stores a version size in exact bytes', function () {
+it('stores a version size in exact bytes', function (): void {
     $group = ImageGroup::create(['name' => 'Sized']);
     $definition = ImageDefinition::create([
         'image_group_id' => $group->id,
@@ -144,7 +144,7 @@ it('stores a version size in exact bytes', function () {
         ->and($version->size)->toBe(623145472);
 });
 
-it('keeps the plan floor exact rather than rounding it to whole mebibytes', function () {
+it('keeps the plan floor exact rather than rounding it to whole mebibytes', function (): void {
     // virtual_size lives in the disks JSON, which no cast reaches into. That is
     // deliberate: understating this floor hands a tenant a larger disk than
     // they bought, silently.
@@ -173,7 +173,7 @@ it('keeps the plan floor exact rather than rounding it to whole mebibytes', func
     expect($version->fresh()->minimumDiskSize())->toBe(8589934593);
 });
 
-it('picks the newest version by its number, not by insertion order', function () {
+it('picks the newest version by its number, not by insertion order', function (): void {
     // The triple these sort on is derived on write. It sat at 0/0/0 for a while
     // because the listener that fills it was hung off `saving`, which the base
     // model halts -- so this pins the behavior, not just the arithmetic.
@@ -203,7 +203,7 @@ it('picks the newest version by its number, not by insertion order', function ()
     expect($definition->latestVersion()->version)->toBe('1.10.0');
 });
 
-it('never hands out a retired version as the latest', function () {
+it('never hands out a retired version as the latest', function (): void {
     $group = ImageGroup::create(['name' => 'Retired']);
     $definition = ImageDefinition::create([
         'image_group_id' => $group->id,
@@ -228,7 +228,7 @@ it('never hands out a retired version as the latest', function () {
     expect($definition->latestVersion()->version)->toBe('1.0.0');
 });
 
-it('says what a node without an image storage is missing', function () {
+it('says what a node without an image storage is missing', function (): void {
     [, $node] = createServerModel();
     $node->storages()->first()->update(['pve_content' => 'images']);
     $ensure = fn () => app(ImageResidencyService::class)->ensureResident($node->fresh(), makeVersionFor());

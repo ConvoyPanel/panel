@@ -3,7 +3,7 @@
 use App\Data\Server\Proxmox\Config\NetworkDeviceData;
 use App\Enums\Server\NetworkDeviceModel;
 
-it('parses every modeled tail field into a typed value', function () {
+it('parses every modeled tail field into a typed value', function (): void {
     $raw = ['net3' => 'virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr1,tag=42,firewall=1,rate=10,queues=4,mtu=9000,link_down=1,trunks=10;20'];
 
     $device = NetworkDeviceData::fromRaw($raw)->first();
@@ -23,7 +23,7 @@ it('parses every modeled tail field into a typed value', function () {
         ->and($device->extraProperties)->toBe([]);
 });
 
-it('round-trips every modeled tail field back to the PVE format', function () {
+it('round-trips every modeled tail field back to the PVE format', function (): void {
     $raw = 'virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr1,tag=42,firewall=1,rate=10,queues=4,mtu=9000,link_down=1,trunks=10;20';
 
     $device = NetworkDeviceData::fromRaw(['net0' => $raw])->first();
@@ -37,7 +37,7 @@ it('round-trips every modeled tail field back to the PVE format', function () {
     expect(explode(',', $value))->toHaveCount(count(explode(',', $raw)));
 });
 
-it('emits pve booleans as 1/0 and omits unset fields', function () {
+it('emits pve booleans as 1/0 and omits unset fields', function (): void {
     $device = NetworkDeviceData::fromRaw(['net0' => 'virtio=AA:BB:CC:DD:EE:FF,firewall=0'])->first();
 
     expect($device->isFirewallEnabled)->toBeFalse();
@@ -47,7 +47,7 @@ it('emits pve booleans as 1/0 and omits unset fields', function () {
     expect($value)->toBe('virtio=AA:BB:CC:DD:EE:FF,firewall=0');
 });
 
-it('preserves sub-keys it does not model through a round-trip', function () {
+it('preserves sub-keys it does not model through a round-trip', function (): void {
     // `some_future_option` is not one of the keys we parse into typed fields.
     $raw = ['net0' => 'virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,firewall=1,some_future_option=xyz'];
 
@@ -64,7 +64,7 @@ it('preserves sub-keys it does not model through a round-trip', function () {
         ->toContain('firewall=1');
 });
 
-it('round-trips a device that has no extra keys without inventing any', function () {
+it('round-trips a device that has no extra keys without inventing any', function (): void {
     $device = NetworkDeviceData::fromRaw(['net0' => 'virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0'])->first();
 
     expect($device->extraProperties)->toBe([]);

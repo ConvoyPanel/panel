@@ -45,7 +45,7 @@ class PseudoTranslator extends Translator
         }
 
         if (is_array($line)) {
-            array_walk_recursive($line, function (&$text) use ($replace) {
+            array_walk_recursive($line, function (&$text) use ($replace): void {
                 $text = $this->makeReplacements(self::accent((string) $text), $replace);
             });
 

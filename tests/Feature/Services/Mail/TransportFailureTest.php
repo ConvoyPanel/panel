@@ -15,7 +15,7 @@ function transportFailure(string $message, MailEncryption $encryption = MailEncr
     return TransportFailure::describe($exception, 'smtp.example.com', $port, $encryption);
 }
 
-it('names the right encryption when the wrong one was picked', function () {
+it('names the right encryption when the wrong one was picked', function (): void {
     // The messages are what symfony/mailer says about each server.
     expect(transportFailure('Connection to "smtp.example.com:465" timed out.', port: 465))
         ->toBe('This port expects Implicit TLS.')
@@ -27,7 +27,7 @@ it('names the right encryption when the wrong one was picked', function () {
         ))->toStartWith('smtp.example.com doesn\'t use this encryption on port 587.');
 });
 
-it('says what to set when the mail server and the setting disagree', function () {
+it('says what to set when the mail server and the setting disagree', function (): void {
     expect(transportFailure('TLS required but neither TLS or STARTTLS are in use.'))
         ->toBe('smtp.example.com doesn\'t offer STARTTLS, so nothing was sent. Turn on STARTTLS there, or set encryption to None.')
         ->and(transportFailure(
@@ -38,7 +38,7 @@ it('says what to set when the mail server and the setting disagree', function ()
         ->toBe('The certificate of smtp.example.com isn\'t valid for that name, or isn\'t trusted. Use the name the certificate was made for, or accept a self-signed certificate.');
 });
 
-it('gives the server\'s own words for a refused sign-in, once', function () {
+it('gives the server\'s own words for a refused sign-in, once', function (): void {
     $refused = 'Failed to authenticate on SMTP server with username "a" using the following authenticators: "PLAIN", "LOGIN".'
         .' Authenticator "PLAIN" returned "Expected response code "235" but got code "535", with message "%s".".'
         .' Authenticator "LOGIN" returned "Expected response code "334" but got code "535", with message "535 5.7.8 No".".';
@@ -50,7 +50,7 @@ it('gives the server\'s own words for a refused sign-in, once', function () {
         ->toBe($says.'535 5.7.8 Username and Password not accepted. For more, go to https://support.google.com/mail');
 });
 
-it('tells the ways a server doesn\'t answer apart', function (string $message, string $debug, string $says) {
+it('tells the ways a server doesn\'t answer apart', function (string $message, string $debug, string $says): void {
     expect(transportFailure($message, debug: $debug))->toBe($says);
 })->with([
     'a closed port' => [

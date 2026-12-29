@@ -72,7 +72,7 @@ class VerifyMigratedGuestJob implements ShouldQueue
     {
         $transfer = ServerMigrationTransfer::findOrFail($this->transferId);
 
-        $this->step->run(function () use ($client, $identity, $transfer) {
+        $this->step->run(function () use ($client, $identity, $transfer): void {
             $destination = $client->getGuestConfig($transfer->destinationNode, $transfer->destination_vmid);
 
             if ($destination === []) {

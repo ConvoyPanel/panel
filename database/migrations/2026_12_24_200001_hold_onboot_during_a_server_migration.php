@@ -12,14 +12,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('server_migration_transfers', function (Blueprint $table) {
+        Schema::table('server_migration_transfers', function (Blueprint $table): void {
             $table->boolean('holds_onboot')->default(false)->after('was_running');
         });
     }
 
     public function down(): void
     {
-        Schema::table('server_migration_transfers', function (Blueprint $table) {
+        Schema::table('server_migration_transfers', function (Blueprint $table): void {
             $table->dropColumn('holds_onboot');
         });
     }

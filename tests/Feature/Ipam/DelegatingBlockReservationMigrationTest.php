@@ -8,7 +8,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Models\Storage;
 
-it('requalifies system reservations on blocks that delegate sub-blocks', function () {
+it('requalifies system reservations on blocks that delegate sub-blocks', function (): void {
     // Delegating block whose gateway is *not* in the base unit, so the old and new reservations
     // land on different rows.
     $delegating = AddressBlock::factory()->create([
@@ -68,7 +68,7 @@ it('requalifies system reservations on blocks that delegate sub-blocks', functio
         ->and($state($host))->toBe('available:-');
 });
 
-it('leaves an assigned address alone even if it should now be system-reserved', function () {
+it('leaves an assigned address alone even if it should now be system-reserved', function (): void {
     $block = AddressBlock::factory()->create([
         'base_ip' => '192.0.2.0',
         'gateway' => '192.0.2.100',

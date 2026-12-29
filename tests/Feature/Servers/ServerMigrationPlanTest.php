@@ -18,7 +18,7 @@ use App\Services\Servers\ServerMigrationService;
 use App\Support\Anchor\AnchorSnippetProtocol;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->cluster = Cluster::factory()->create();
     $this->source = Node::factory()
         ->create(['name' => 'pve1', 'display_name' => 'pve1', 'cluster_id' => $this->cluster->id]);
@@ -57,7 +57,7 @@ beforeEach(function () {
     $this->service = app(ServerMigrationService::class);
 });
 
-it('preserves the addresses when the destination bridge carries the same pool', function () {
+it('preserves the addresses when the destination bridge carries the same pool', function (): void {
     fakeMigrationPreflight();
 
     $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
@@ -71,7 +71,7 @@ it('preserves the addresses when the destination bridge carries the same pool', 
         ->and($plan->candidates[0]->bridgeName)->toBe('vmbr0');
 });
 
-it('blocks a destination that is not taking new servers', function () {
+it('blocks a destination that is not taking new servers', function (): void {
     fakeMigrationPreflight();
 
     $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
@@ -84,7 +84,7 @@ it('blocks a destination that is not taking new servers', function () {
         ->and($plan->candidates[0]->blockedReason)->toBe("This node isn't taking new servers.");
 });
 
-it('blocks when the destination has a same-named bridge that is not attached to the pool', function () {
+it('blocks when the destination has a same-named bridge that is not attached to the pool', function (): void {
     // The topology model is incomplete rather than genuinely different, and PVE
     // treats the two vmbr0s as one network. Guessing between those is the
     // failure mode the whole design exists to avoid.
@@ -100,7 +100,7 @@ it('blocks when the destination has a same-named bridge that is not attached to 
         ->toContain('vmbr0');
 });
 
-it('reallocates when the destination fronts genuinely different networks', function () {
+it('reallocates when the destination fronts genuinely different networks', function (): void {
     fakeMigrationPreflight();
 
     $otherPool = AddressBlockGroup::factory()->create(['name' => 'Rack B /24']);
@@ -121,7 +121,7 @@ it('reallocates when the destination fronts genuinely different networks', funct
         ->and($plan->candidates[0]->canMigrateOnline)->toBeFalse();
 });
 
-it('shows the addresses the server would lose and gain before anything is committed', function () {
+it('shows the addresses the server would lose and gain before anything is committed', function (): void {
     fakeMigrationPreflight();
 
     $otherPool = AddressBlockGroup::factory()->create(['name' => 'Rack B /24']);
@@ -141,7 +141,7 @@ it('shows the addresses the server would lose and gain before anything is commit
         ->and($preview->isShortOnAddresses)->toBeFalse();
 });
 
-it('leaves the previewed address free, having only looked at it', function () {
+it('leaves the previewed address free, having only looked at it', function (): void {
     // The preview runs the real allocator and rolls it back, so what it shows is
     // what a commit would hand out. It must not be a reservation.
     fakeMigrationPreflight();
@@ -159,7 +159,7 @@ it('leaves the previewed address free, having only looked at it', function () {
     expect($free->fresh())->state->toBe(AddressState::Available)->server_id->toBeNull();
 });
 
-it('blocks a destination that has no bridge with free addresses', function () {
+it('blocks a destination that has no bridge with free addresses', function (): void {
     fakeMigrationPreflight();
 
     // A bridge with no pool on it can carry nothing.
@@ -171,7 +171,7 @@ it('blocks a destination that has no bridge with free addresses', function () {
         ->and($plan->candidates[0]->blockedReason)->toBe('No bridge on pve2 has an address pool for this server. Attach one in IPAM.');
 });
 
-it('passes on what Proxmox itself refuses rather than re-deriving it', function () {
+it('passes on what Proxmox itself refuses rather than re-deriving it', function (): void {
     fakeMigrationPreflight([
         'allowed_nodes' => ['pve1'],
         'not_allowed_nodes' => ['pve2' => ['unavailable_storages' => ['local-lvm']]],
@@ -186,7 +186,7 @@ it('passes on what Proxmox itself refuses rather than re-deriving it', function 
         ->and($plan->candidates[0]->blockedReason)->toContain('local-lvm');
 });
 
-it('offers a member that Proxmox 9.3 accepts, although it also lists it under not_allowed_nodes', function () {
+it('offers a member that Proxmox 9.3 accepts, although it also lists it under not_allowed_nodes', function (): void {
     // PVE 9.3 adds an empty entry for every member it checks. An empty one
     // means nothing is in the way.
     fakeMigrationPreflight([
@@ -204,7 +204,7 @@ it('offers a member that Proxmox 9.3 accepts, although it also lists it under no
         ->and($candidate->blockedReason)->toBeNull();
 });
 
-it('offers a member of a cluster whose preflight sends no allowed_nodes', function () {
+it('offers a member of a cluster whose preflight sends no allowed_nodes', function (): void {
     fakeMigrationPreflight(['allowed_nodes' => null, 'not_allowed_nodes' => null]);
 
     $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
@@ -213,7 +213,7 @@ it('offers a member of a cluster whose preflight sends no allowed_nodes', functi
     expect($this->service->plan($this->server)->candidates[0]->disposition)->toBe(MigrationDisposition::Preserve);
 });
 
-it('blocks every destination while a device is passed through to the guest', function () {
+it('blocks every destination while a device is passed through to the guest', function (): void {
     fakeMigrationPreflight(['local_resources' => ['hostpci0']]);
 
     $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
@@ -226,7 +226,7 @@ it('blocks every destination while a device is passed through to the guest', fun
         ->and($plan->candidates[0]->blockedReason)->toContain('hostpci0');
 });
 
-it('offers a standalone node the Anchor transport rather than nothing', function () {
+it('offers a standalone node the Anchor transport rather than nothing', function (): void {
     fakeMigrationPreflight();
     $standalone = Cluster::factory()->standalone()->create();
     $this->source->forceFill(['cluster_id' => $standalone->id])->save();
@@ -241,7 +241,7 @@ it('offers a standalone node the Anchor transport rather than nothing', function
         ->and($plan->emptyReason)->toBeNull();
 });
 
-it('says so plainly when no other node is registered at all', function () {
+it('says so plainly when no other node is registered at all', function (): void {
     $this->target->delete();
 
     $plan = $this->service->plan($this->server->fresh());
@@ -253,7 +253,7 @@ it('says so plainly when no other node is registered at all', function () {
     Http::assertNothingSent();
 });
 
-it('blocks a server on a VLAN when the bridge there does not carry it', function () {
+it('blocks a server on a VLAN when the bridge there does not carry it', function (): void {
     fakeMigrationPreflight();
     $this->sourceBridge->forceFill(['is_vlan_aware' => true])->save();
     $this->server->update(['vlan_tag' => 100]);
@@ -272,7 +272,7 @@ it('blocks a server on a VLAN when the bridge there does not carry it', function
     expect($candidate()->disposition)->toBe(MigrationDisposition::Preserve);
 });
 
-it('only moves a server on a VLAN onto another bridge that carries it', function () {
+it('only moves a server on a VLAN onto another bridge that carries it', function (): void {
     fakeMigrationPreflight();
     $this->sourceBridge->forceFill(['is_vlan_aware' => true])->save();
     $this->server->update(['vlan_tag' => 100]);
@@ -297,7 +297,7 @@ it('only moves a server on a VLAN onto another bridge that carries it', function
         ->bridgeName->toBe('vmbr1');
 });
 
-it('says when the destination has no pool for the server, rather than too few addresses', function (?int $serverTag, ?int $poolTag, string $reason, string $networkReason) {
+it('says when the destination has no pool for the server, rather than too few addresses', function (?int $serverTag, ?int $poolTag, string $reason, string $networkReason): void {
     fakeMigrationPreflight();
     $this->sourceBridge->forceFill(['is_vlan_aware' => true])->save();
     $this->server->update(['vlan_tag' => $serverTag]);
@@ -319,7 +319,7 @@ it('says when the destination has no pool for the server, rather than too few ad
     'none at all' => [null, null, 'No bridge on pve2 has an address pool for this server. Attach one in IPAM.', 'No address pool is attached to it.'],
 ]);
 
-it('refuses new addresses on a node that cannot keep cloud-init from resetting the guest', function () {
+it('refuses new addresses on a node that cannot keep cloud-init from resetting the guest', function (): void {
     fakeMigrationPreflight();
     $pool = AddressBlockGroup::factory()->create(['name' => 'Rack B']);
     $block = AddressBlock::factory()->for($pool, 'addressBlockGroup')
@@ -334,7 +334,7 @@ it('refuses new addresses on a node that cannot keep cloud-init from resetting t
         ->blockedReason->toContain('pve2 has no storage with the Snippets content type');
 });
 
-it('does not offer qm migrate inside a cluster whose members are in doubt', function () {
+it('does not offer qm migrate inside a cluster whose members are in doubt', function (): void {
     fakeMigrationPreflight();
     $bridge = NetworkInterface::create(['node_id' => $this->target->id, 'name' => 'vmbr0']);
     $bridge->addressBlockGroups()->attach($this->pool->id);

@@ -32,7 +32,7 @@ function placementGuest(int $vmid, string $nodeName, array $extra = []): ServerR
     ], $extra));
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     // Same trap as NodeStatusPollServiceTest: the array cache outlives the
     // database between tests, so a previous test's per-cluster placement lock
     // would make this test's reconcile a silent no-op.
@@ -47,7 +47,7 @@ beforeEach(function () {
     $this->service = app(ServerPlacementService::class);
 });
 
-it('re-homes a server whose guest is reported on another registered member', function () {
+it('re-homes a server whose guest is reported on another registered member', function (): void {
     $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
 
     $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve2')]));
@@ -59,7 +59,7 @@ it('re-homes a server whose guest is reported on another registered member', fun
     expect(AuditLog::query()->where('event', AuditEvent::ADMIN_SERVER_REHOMED)->exists())->toBeTrue();
 });
 
-it('gives a server Proxmox moved the firewall policies of its new node', function () {
+it('gives a server Proxmox moved the firewall policies of its new node', function (): void {
     FirewallPolicy::factory()->create();
     $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
 
@@ -68,7 +68,7 @@ it('gives a server Proxmox moved the firewall policies of its new node', functio
     Queue::assertPushed(SyncServerFirewallPoliciesJob::class, fn ($job) => $job->uniqueId() === (string) $server->id);
 });
 
-it('leaves a server alone when the guest is on the recorded node or absent', function () {
+it('leaves a server alone when the guest is on the recorded node or absent', function (): void {
     $inPlace = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
     $absent = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 151]);
 
@@ -78,7 +78,7 @@ it('leaves a server alone when the guest is on the recorded node or absent', fun
     expect($absent->fresh())->node_id->toBe($this->nodeA->id)->flagged_at->toBeNull();
 });
 
-it('moves the interface link to the same-named bridge on the new node', function () {
+it('moves the interface link to the same-named bridge on the new node', function (): void {
     $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr0']);
     $bridgeB = NetworkInterface::factory()->create(['node_id' => $this->nodeB->id, 'name' => 'vmbr0']);
     $server = Server::factory()->create([
@@ -95,7 +95,7 @@ it('moves the interface link to the same-named bridge on the new node', function
         ->flagged_at->toBeNull();
 });
 
-it('clears the interface link and flags when the new node has no such bridge', function () {
+it('clears the interface link and flags when the new node has no such bridge', function (): void {
     $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr0']);
     $server = Server::factory()->create([
         'node_id' => $this->nodeA->id,
@@ -113,7 +113,7 @@ it('clears the interface link and flags when the new node has no such bridge', f
         ->flag_properties->toBe(['node' => 'pve2', 'bridge' => 'vmbr0']);
 });
 
-it('flags instead of re-homing when the guest is on a member Convoy does not manage', function () {
+it('flags instead of re-homing when the guest is on a member Convoy does not manage', function (): void {
     $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
 
     $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve9')]));
@@ -125,7 +125,7 @@ it('flags instead of re-homing when the guest is on a member Convoy does not man
         ->flag_properties->toBe(['vmid' => 150, 'node' => 'pve9']);
 });
 
-it('waits out a guest that is mid-migration', function () {
+it('waits out a guest that is mid-migration', function (): void {
     $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
 
     $this->service->reconcile($this->cluster, collect([
@@ -135,7 +135,7 @@ it('waits out a guest that is mid-migration', function () {
     expect($server->fresh())->node_id->toBe($this->nodeA->id)->flagged_at->toBeNull();
 });
 
-it('flags every holder of an ambiguous vmid instead of guessing which one moved', function () {
+it('flags every holder of an ambiguous vmid instead of guessing which one moved', function (): void {
     $one = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
     $other = Server::factory()->create(['node_id' => $this->nodeB->id, 'vmid' => 150]);
 
@@ -149,7 +149,7 @@ it('flags every holder of an ambiguous vmid instead of guessing which one moved'
     expect($other->fresh())->node_id->toBe($this->nodeB->id)->flag_reason->toBe(ServerFlagReason::DUPLICATE_VMID);
 });
 
-it('does nothing for standalone or flagged scopes', function () {
+it('does nothing for standalone or flagged scopes', function (): void {
     $standalone = Cluster::factory()->standalone()->create();
     $this->nodeA->forceFill(['cluster_id' => $standalone->id])->save();
     $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
@@ -164,7 +164,7 @@ it('does nothing for standalone or flagged scopes', function () {
     expect($server->fresh())->node_id->toBe($this->nodeA->id);
 });
 
-it('confirms a stamped identity against the target config before re-homing', function () {
+it('confirms a stamped identity against the target config before re-homing', function (): void {
     $uuid = 'd9c9d5f0-5c60-4a6e-9c69-000000000001';
     $server = Server::factory()->create([
         'node_id' => $this->nodeA->id,
@@ -183,7 +183,7 @@ it('confirms a stamped identity against the target config before re-homing', fun
     expect($server->fresh())->node_id->toBe($this->nodeB->id)->flagged_at->toBeNull();
 });
 
-it('flags a stamped server whose target guest carries a different identity', function () {
+it('flags a stamped server whose target guest carries a different identity', function (): void {
     $server = Server::factory()->create([
         'node_id' => $this->nodeA->id,
         'vmid' => 150,
@@ -205,7 +205,7 @@ it('flags a stamped server whose target guest carries a different identity', fun
         ->flag_properties->toBe(['vmid' => 150, 'node' => 'pve2']);
 });
 
-it('re-homes an unstamped server without asking the target anything', function () {
+it('re-homes an unstamped server without asking the target anything', function (): void {
     Http::fake();
 
     $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
@@ -216,7 +216,7 @@ it('re-homes an unstamped server without asking the target anything', function (
     Http::assertNothingSent();
 });
 
-it('clears a standing flag when a clean re-home resolves it', function () {
+it('clears a standing flag when a clean re-home resolves it', function (): void {
     $server = Server::factory()->create([
         'node_id' => $this->nodeA->id,
         'vmid' => 150,
@@ -234,7 +234,7 @@ it('clears a standing flag when a clean re-home resolves it', function () {
         ->flag_properties->toBeNull();
 });
 
-it('scopes vmid uniqueness to the cluster for clustered nodes', function () {
+it('scopes vmid uniqueness to the cluster for clustered nodes', function (): void {
     Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
 
     // Same cluster, different node: taken.
@@ -276,7 +276,7 @@ function serverOnPool(Node $node, NetworkInterface $bridge, AddressBlockGroup $p
     return $server;
 }
 
-it('keeps the re-home clean when the destination bridge carries the same pool', function () {
+it('keeps the re-home clean when the destination bridge carries the same pool', function (): void {
     $pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr0']);
     $bridgeB = NetworkInterface::factory()->create(['node_id' => $this->nodeB->id, 'name' => 'vmbr0']);
@@ -292,7 +292,7 @@ it('keeps the re-home clean when the destination bridge carries the same pool', 
         ->flagged_at->toBeNull();
 });
 
-it('flags a re-home onto a same-named bridge that carries a different pool', function () {
+it('flags a re-home onto a same-named bridge that carries a different pool', function (): void {
     $pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $otherPool = AddressBlockGroup::factory()->create(['name' => 'Rack B /24']);
 
@@ -314,7 +314,7 @@ it('flags a re-home onto a same-named bridge that carries a different pool', fun
         ->flag_properties->toBe(['node' => 'pve2', 'bridge' => 'vmbr0', 'pools' => ['Public /24']]);
 });
 
-it('flags a re-home onto a same-named bridge with no pools attached at all', function () {
+it('flags a re-home onto a same-named bridge with no pools attached at all', function (): void {
     $pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr0']);
     NetworkInterface::factory()->create(['node_id' => $this->nodeB->id, 'name' => 'vmbr0']);
@@ -328,7 +328,7 @@ it('flags a re-home onto a same-named bridge with no pools attached at all', fun
         ->flag_properties->pools->toBe(['Public /24']);
 });
 
-it('names every stranded pool when the server holds addresses from more than one', function () {
+it('names every stranded pool when the server holds addresses from more than one', function (): void {
     $public = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $private = AddressBlockGroup::factory()->create(['name' => 'Private /16']);
 
@@ -350,7 +350,7 @@ it('names every stranded pool when the server holds addresses from more than one
         ->flag_properties->pools->toBe(['Private /16']);
 });
 
-it('re-homes an addressless server onto a bare bridge without flagging', function () {
+it('re-homes an addressless server onto a bare bridge without flagging', function (): void {
     $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr0']);
     $bridgeB = NetworkInterface::factory()->create(['node_id' => $this->nodeB->id, 'name' => 'vmbr0']);
 
@@ -378,7 +378,7 @@ it('re-homes an addressless server onto a bare bridge without flagging', functio
 |
 */
 
-it('clears a move flag once the guest is back on the recorded node', function (ServerFlagReason $reason) {
+it('clears a move flag once the guest is back on the recorded node', function (ServerFlagReason $reason): void {
     $server = Server::factory()->create([
         'node_id' => $this->nodeA->id,
         'vmid' => 150,
@@ -395,7 +395,7 @@ it('clears a move flag once the guest is back on the recorded node', function (S
     ServerFlagReason::UNREGISTERED_NODE,
 ]);
 
-it('clears an identity flag only once the recorded node has the server\'s own guest', function (string $uuid, bool $isCleared) {
+it('clears an identity flag only once the recorded node has the server\'s own guest', function (string $uuid, bool $isCleared): void {
     $server = Server::factory()->create([
         'node_id' => $this->nodeA->id,
         'vmid' => 150,
@@ -421,7 +421,7 @@ it('clears an identity flag only once the recorded node has the server\'s own gu
     'another guest' => ['ffffffff-ffff-ffff-ffff-ffffffffffff', false],
 ]);
 
-it('clears a duplicate VMID flag once the duplicate row is gone', function () {
+it('clears a duplicate VMID flag once the duplicate row is gone', function (): void {
     $one = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
     $stale = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
 
@@ -435,7 +435,7 @@ it('clears a duplicate VMID flag once the duplicate row is gone', function () {
     expect($one->fresh())->node_id->toBe($this->nodeB->id)->flagged_at->toBeNull();
 });
 
-it('keeps the first flag time while the same condition stands', function () {
+it('keeps the first flag time while the same condition stands', function (): void {
     $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
 
     $this->service->reconcile($this->cluster, collect([placementGuest(150, 'pve9')]));
@@ -448,7 +448,7 @@ it('keeps the first flag time while the same condition stands', function () {
     expect($server->fresh()->flagged_at->equalTo($first))->toBeTrue();
 });
 
-it('links the bridge and clears a missing bridge flag once the node has it', function () {
+it('links the bridge and clears a missing bridge flag once the node has it', function (): void {
     $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr1']);
     $server = Server::factory()->create([
         'node_id' => $this->nodeA->id,
@@ -473,7 +473,7 @@ it('links the bridge and clears a missing bridge flag once the node has it', fun
         ->flagged_at->toBeNull();
 });
 
-it('swaps a missing bridge flag for an unreachable one when the new bridge lacks the pool', function () {
+it('swaps a missing bridge flag for an unreachable one when the new bridge lacks the pool', function (): void {
     $pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr1']);
     $server = serverOnPool($this->nodeA, $bridgeA, $pool);
@@ -490,7 +490,7 @@ it('swaps a missing bridge flag for an unreachable one when the new bridge lacks
         ->flag_properties->toBe(['node' => 'pve2', 'bridge' => 'vmbr1', 'pools' => ['Public /24']]);
 });
 
-it('clears an unreachable addresses flag once the pool is attached to the bridge', function () {
+it('clears an unreachable addresses flag once the pool is attached to the bridge', function (): void {
     $pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $bridgeA = NetworkInterface::factory()->create(['node_id' => $this->nodeA->id, 'name' => 'vmbr0']);
     $bridgeB = NetworkInterface::factory()->create(['node_id' => $this->nodeB->id, 'name' => 'vmbr0']);
@@ -506,7 +506,7 @@ it('clears an unreachable addresses flag once the pool is attached to the bridge
     expect($server->fresh())->flagged_at->toBeNull();
 });
 
-it('keeps the flag about a copy left on a migration source through a clean re-home', function () {
+it('keeps the flag about a copy left on a migration source through a clean re-home', function (): void {
     $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
     $server->raiseFlag(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED, [
         'node' => 'pve0', 'node_id' => Node::factory()->create(['name' => 'pve0'])->id, 'vmid' => 140,
@@ -526,8 +526,8 @@ it('keeps the flag about a copy left on a migration source through a clean re-ho
     expect($server->fresh()->flag_reason)->toBe(ServerFlagReason::MIGRATION_SOURCE_UNCONFIRMED);
 });
 
-describe('a VM that is gone', function () {
-    beforeEach(function () {
+describe('a VM that is gone', function (): void {
+    beforeEach(function (): void {
         $this->alone = Node::factory()->create(['name' => 'solo', 'cluster_id' => Cluster::factory()->standalone()->create()->id]);
         $this->server = Server::factory()->create([
             'node_id' => $this->alone->id,
@@ -540,7 +540,7 @@ describe('a VM that is gone', function () {
             : Http::response(['data' => $this->config])]);
     });
 
-    it('flags the server when its node answers without the VM', function () {
+    it('flags the server when its node answers without the VM', function (): void {
         // Another node's 122 isn't this server's.
         $this->service->settleMissingGuests($this->alone, $this->alone->cluster, collect([placementGuest(122, 'pve1')]));
 
@@ -551,7 +551,7 @@ describe('a VM that is gone', function () {
             ->placementInDoubt()->toBeFalse();
     });
 
-    it("doesn't flag a server its node still has a config for", function () {
+    it("doesn't flag a server its node still has a config for", function (): void {
         $this->config = ['smbios1' => 'uuid=8d5d6c0a-4b1f-4e0e-9a53-3b1f0f2b7c11'];
 
         $this->service->settleMissingGuests($this->alone, $this->alone->cluster, collect());
@@ -559,7 +559,7 @@ describe('a VM that is gone', function () {
         expect($this->server->fresh()->flagged_at)->toBeNull();
     });
 
-    it("leaves a server alone that isn't supposed to have a VM right now", function (ServerLifecycle $lifecycle) {
+    it("leaves a server alone that isn't supposed to have a VM right now", function (ServerLifecycle $lifecycle): void {
         $this->server->update(['lifecycle' => $lifecycle]);
 
         $this->service->settleMissingGuests($this->alone, $this->alone->cluster, collect());
@@ -568,7 +568,7 @@ describe('a VM that is gone', function () {
         Http::assertNothingSent();
     })->with([ServerLifecycle::INSTALLING, ServerLifecycle::RESTORING_BACKUP, ServerLifecycle::MIGRATING, ServerLifecycle::DELETING]);
 
-    it('clears the flag once the VM is back, and says when it is another one', function (string $uuid, ?ServerFlagReason $flag) {
+    it('clears the flag once the VM is back, and says when it is another one', function (string $uuid, ?ServerFlagReason $flag): void {
         $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, ['vmid' => 122, 'node' => 'solo']);
         $this->config = ['smbios1' => "uuid={$uuid}", 'name' => 'other'];
 
@@ -580,7 +580,7 @@ describe('a VM that is gone', function () {
         'a new VM' => ['11111111-1111-4111-8111-111111111111', ServerFlagReason::IDENTITY_MISMATCH],
     ]);
 
-    it('clears the flag when the VM turns up on another member of the cluster', function () {
+    it('clears the flag when the VM turns up on another member of the cluster', function (): void {
         $server = Server::factory()->create(['node_id' => $this->nodeA->id, 'vmid' => 150]);
         $server->raiseFlag(ServerFlagReason::GUEST_MISSING, ['vmid' => 150, 'node' => 'pve1']);
 

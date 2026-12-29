@@ -228,7 +228,7 @@ class Deployment extends Model
      */
     private function end(DeploymentStatus $status, ServerLifecycle $lifecycle): void
     {
-        DB::transaction(function () use ($status, $lifecycle) {
+        DB::transaction(function () use ($status, $lifecycle): void {
             $current = Server::query()->lockForUpdate()->find($this->server_id)?->lifecycle;
 
             // The server is the deletion's by now, and stays that when the deletion failed.

@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\DB;
  * The common events (App\Enums\Webhook\WebhookEvent): when each is sent, and what it carries.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->user, $this->node, $this->server] = createServerModel();
     $this->server->update(['external_id' => 'service-7']);
     $this->user->update(['external_id' => 'client-9']);
@@ -77,7 +77,7 @@ function endDeployment(Server $server, DeploymentType $type, DeploymentStatus $s
     }
 }
 
-it('names the server and its owner with their external IDs', function () {
+it('names the server and its owner with their external IDs', function (): void {
     listenTo(WebhookEvent::SERVER_READY);
 
     endDeployment($this->server, DeploymentType::REINSTALL, DeploymentStatus::COMPLETED);
@@ -94,7 +94,7 @@ it('names the server and its owner with their external IDs', function () {
         ->deployment->type->toBe('reinstall');
 });
 
-it('names the new owner when a server changes hands', function () {
+it('names the new owner when a server changes hands', function (): void {
     listenTo(WebhookEvent::SERVER_UPDATED);
     $owner = User::factory()->create(['external_id' => 'client-10']);
 
@@ -108,7 +108,7 @@ it('names the new owner when a server changes hands', function () {
         ->user->external_id->toBe('client-10');
 });
 
-it('says how background work ended', function (DeploymentType $type, DeploymentStatus $status, ?string $event) {
+it('says how background work ended', function (DeploymentType $type, DeploymentStatus $status, ?string $event): void {
     listenTo(...WebhookEvent::cases());
 
     endDeployment($this->server, $type, $status);
@@ -136,7 +136,7 @@ it('says how background work ended', function (DeploymentType $type, DeploymentS
     [DeploymentType::DELETE, DeploymentStatus::FAILED, 'server.delete_failed'],
 ]);
 
-it("doesn't call a canceled rebuild a failed one", function () {
+it("doesn't call a canceled rebuild a failed one", function (): void {
     listenTo('server.*');
 
     $deployment = $this->server->deployments()->create([
@@ -155,7 +155,7 @@ it("doesn't call a canceled rebuild a failed one", function () {
         ->deployment->id->toBe($deployment->id);
 });
 
-it('says when a server nears and reaches its bandwidth limit, and what happens then', function () {
+it('says when a server nears and reaches its bandwidth limit, and what happens then', function (): void {
     listenTo('bandwidth.*');
     $this->server->update(['bandwidth_limit' => 1000, 'overage_penalty' => new OveragePenaltyData(OveragePenaltyAction::THROTTLE, 125_000)]);
 
@@ -174,7 +174,7 @@ it('says when a server nears and reaches its bandwidth limit, and what happens t
         ->and($exceeded['data']['bandwidth']['usage'])->toBe(1000);
 });
 
-it('says which addresses and ports a move changed', function () {
+it('says which addresses and ports a move changed', function (): void {
     listenTo(WebhookEvent::SERVER_ADDRESSES_CHANGED);
 
     app(ServerAddressChangeService::class)->record(
@@ -189,7 +189,7 @@ it('says which addresses and ports a move changed', function () {
         ->user->external_id->toBe('client-9');
 });
 
-it('says when a node stops answering and when it answers again', function () {
+it('says when a node stops answering and when it answers again', function (): void {
     listenTo('node.*');
 
     Audit::record(AuditEvent::ADMIN_NODE_UNREACHABLE, $this->node, ['name' => 'a', 'code' => 'timeout', 'message' => 'Took too long']);
@@ -203,7 +203,7 @@ it('says when a node stops answering and when it answers again', function () {
         ->and($back['data'])->toEqual(['node' => $node]);
 });
 
-it('says which node a server moved to, and which backup it was restored from', function () {
+it('says which node a server moved to, and which backup it was restored from', function (): void {
     listenTo(WebhookEvent::SERVER_MOVED, WebhookEvent::BACKUP_RESTORED);
 
     endDeployment($this->server, DeploymentType::MIGRATE, DeploymentStatus::COMPLETED);
@@ -215,7 +215,7 @@ it('says which node a server moved to, and which backup it was restored from', f
         ->and($restored['data']['backup'])->toBe(['uuid' => 'b-1', 'name' => 'Nightly']);
 });
 
-it('says when Proxmox moved a server by itself, and a migration only once', function () {
+it('says when Proxmox moved a server by itself, and a migration only once', function (): void {
     listenTo(WebhookEvent::SERVER_MOVED);
 
     Audit::record(AuditEvent::ADMIN_SERVER_REHOMED, $this->server, ['from' => 'a', 'to' => 'b', 'disposition' => 'preserve']);
@@ -225,7 +225,7 @@ it('says when Proxmox moved a server by itself, and a migration only once', func
     expect(sentEvents())->toBe(['server.moved']);
 });
 
-it('says how a backup ended', function (?string $error, string $event) {
+it('says how a backup ended', function (?string $error, string $event): void {
     listenTo('backup.*');
     $backup = Backup::factory()->for($this->server)->create(['completed_at' => null]);
 
@@ -241,7 +241,7 @@ it('says how a backup ended', function (?string $error, string $event) {
     ['timeout', 'backup.failed'],
 ]);
 
-it('follows a server from its creation to its deletion', function () {
+it('follows a server from its creation to its deletion', function (): void {
     listenTo('server.created', 'server.updated', 'server.deleted');
 
     $server = Server::factory()->create([
@@ -264,7 +264,7 @@ it('follows a server from its creation to its deletion', function () {
         ->user->external_id->toBe('client-9');
 });
 
-it('says when an event happened to the millisecond, with IDs that sort the same way', function () {
+it('says when an event happened to the millisecond, with IDs that sort the same way', function (): void {
     listenTo('server.updated');
 
     foreach (['12:00:00.900', '12:00:01.001', '12:00:01.001', '12:00:01.002'] as $i => $time) {
@@ -282,10 +282,10 @@ it('says when an event happened to the millisecond, with IDs that sort the same 
         ->and(WebhookDelivery::query()->orderBy('id')->pluck('uuid')->all())->toBe($payloads->pluck('id')->all());
 });
 
-it('sends nothing for a change that was rolled back', function () {
+it('sends nothing for a change that was rolled back', function (): void {
     listenTo('server.updated');
 
-    rescue(fn () => DB::transaction(function () {
+    rescue(fn () => DB::transaction(function (): void {
         $this->server->update(['cpu' => 9]);
 
         throw new RuntimeException('Proxmox refused it');
@@ -294,7 +294,7 @@ it('sends nothing for a change that was rolled back', function () {
     expect(sentEvents())->toBe([]);
 });
 
-it('says when a server is suspended, also with its owner', function () {
+it('says when a server is suspended, also with its owner', function (): void {
     listenTo('server.suspended', 'server.unsuspended');
     // Without a guest there is no node to ask.
     $this->server->update(['lifecycle' => 'deferred_os_selection']);
@@ -312,7 +312,7 @@ it('says when a server is suspended, also with its owner', function () {
         ->server->suspended->toBeTrue();
 });
 
-it('gives an audit event the IDs of the server or the account it is about', function () {
+it('gives an audit event the IDs of the server or the account it is about', function (): void {
     listenTo('admin.server.updated', 'admin.user.updated', 'admin.node.updated');
 
     Audit::record(AuditEvent::ADMIN_SERVER_UPDATED, $this->server);
@@ -328,7 +328,7 @@ it('gives an audit event the IDs of the server or the account it is about', func
         ->and($node)->not->toHaveKeys(['server', 'user']);
 });
 
-it('keeps sending the names from before', function () {
+it('keeps sending the names from before', function (): void {
     listenTo(...WebhookEvents::former());
 
     endDeployment($this->server, DeploymentType::INSTALL, DeploymentStatus::COMPLETED);
@@ -341,7 +341,7 @@ it('keeps sending the names from before', function () {
     expect(sentEvents())->toBe(WebhookEvents::former());
 });
 
-it('lists the common events first, and each name once', function () {
+it('lists the common events first, and each name once', function (): void {
     $listed = $this->actingAs(admin())
         ->getJson('/api/admin/webhooks/events')
         ->assertOk()
@@ -352,7 +352,7 @@ it('lists the common events first, and each name once', function () {
         ->and(array_unique($listed))->toHaveCount(count($listed));
 });
 
-it('explains every common event in the API docs', function () {
+it('explains every common event in the API docs', function (): void {
     $docs = file_get_contents(base_path('docs/api.md'));
 
     foreach (WebhookEvent::cases() as $event) {

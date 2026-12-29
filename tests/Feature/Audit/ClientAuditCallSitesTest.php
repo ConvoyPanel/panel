@@ -5,7 +5,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 
-beforeEach(function () {
+beforeEach(function (): void {
     // The power lock lives in the (array) cache, which persists across a run; a lock left behind
     // by another test would 409 this one. Same reason as tests/Feature/Servers/PowerActionLockTest.
     Cache::flush();
@@ -22,7 +22,7 @@ function auditRowFor(AuditEvent $event): AuditLog
     return AuditLog::query()->forEvent($event)->sole();
 }
 
-it('records a power command with the signal that was sent', function () {
+it('records a power command with the signal that was sent', function (): void {
     [$user, , $server] = createServerModel();
     fakeProxmox();
 
@@ -38,7 +38,7 @@ it('records a power command with the signal that was sent', function () {
         ->and($log->ip)->not->toBeNull();
 });
 
-it('records a rename against the server', function () {
+it('records a rename against the server', function (): void {
     [$user, , $server] = createServerModel();
     fakeProxmox();
 
@@ -55,7 +55,7 @@ it('records a rename against the server', function () {
         ->and($log->properties['hostname'])->toBe('renamed-box');
 });
 
-it('never records the password when server auth settings change', function () {
+it('never records the password when server auth settings change', function (): void {
     [$user, , $server] = createServerModel();
     fakeProxmox();
 
@@ -76,7 +76,7 @@ it('never records the password when server auth settings change', function () {
         ->and($log->properties['type'])->toBe('password');
 });
 
-it('records an api key being created and destroyed against the account', function () {
+it('records an api key being created and destroyed against the account', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -90,7 +90,7 @@ it('records an api key being created and destroyed against the account', functio
         ->and($created->actor->is($user))->toBeTrue();
 });
 
-it('never records the plaintext token when an api key is created', function () {
+it('never records the plaintext token when an api key is created', function (): void {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user)
@@ -108,7 +108,7 @@ it('never records the plaintext token when an api key is created', function () {
         ->not->toContain($token);
 });
 
-it('records an ssh key being added', function () {
+it('records an ssh key being added', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -122,7 +122,7 @@ it('records an ssh key being added', function () {
     expect(auditRowFor(AuditEvent::ACCOUNT_SSH_KEY_CREATED)->properties['name'])->toBe('laptop');
 });
 
-it('records a password change without recording the password', function () {
+it('records a password change without recording the password', function (): void {
     $user = User::factory()->create(['password' => 'old-password-value']);
 
     $this->actingAs($user)

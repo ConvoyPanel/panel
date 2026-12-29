@@ -9,14 +9,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('port_forwards', function (Blueprint $table) {
+        Schema::table('port_forwards', function (Blueprint $table): void {
             $table->string('refused_reason')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('port_forwards', function (Blueprint $table) {
+        Schema::table('port_forwards', function (Blueprint $table): void {
             $table->dropColumn('refused_reason');
         });
     }

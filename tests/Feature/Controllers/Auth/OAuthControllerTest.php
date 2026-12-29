@@ -69,12 +69,12 @@ function linkRequiredRedirect(string $provider, string $email): string
     return '/auth/login?'.http_build_query(['oauth_link' => $provider, 'email' => $email]);
 }
 
-it('redirects an unknown/disabled provider to a 404', function () {
+it('redirects an unknown/disabled provider to a 404', function (): void {
     // google not enabled in config for this test
     $this->get('/api/auth/oauth/google/redirect')->assertNotFound();
 });
 
-it('starts the provider handshake and remembers the intended path', function () {
+it('starts the provider handshake and remembers the intended path', function (): void {
     enableProvider();
 
     $driver = Mockery::mock(AbstractProvider::class);
@@ -87,7 +87,7 @@ it('starts the provider handshake and remembers the intended path', function () 
     expect(session('oauth.intended'))->toBe('/servers');
 });
 
-it('ignores an absolute intended URL (open-redirect guard)', function () {
+it('ignores an absolute intended URL (open-redirect guard)', function (): void {
     enableProvider();
 
     $driver = Mockery::mock(AbstractProvider::class);
@@ -99,7 +99,7 @@ it('ignores an absolute intended URL (open-redirect guard)', function () {
     expect(session('oauth.intended'))->toBe('/');
 });
 
-it('logs in through an existing connection', function () {
+it('logs in through an existing connection', function (): void {
     enableProvider();
     $user = User::factory()->create();
     $user->oauthConnections()->create([
@@ -113,7 +113,7 @@ it('logs in through an existing connection', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-it('sends an admin without servers to the admin console', function () {
+it('sends an admin without servers to the admin console', function (): void {
     enableProvider();
     [$admin, , $server] = createServerModel();
     $admin->update(['admin_role_id' => User::superadminRoleId()]);
@@ -135,7 +135,7 @@ it('sends an admin without servers to the admin console', function () {
         ->assertRedirect('/account');
 });
 
-it('asks an account with a second factor for it after the provider', function () {
+it('asks an account with a second factor for it after the provider', function (): void {
     enableProvider();
     [$user, $secret] = userWithAuthenticator();
     $user->oauthConnections()->create(['provider' => 'google', 'provider_id' => '1001']);
@@ -157,7 +157,7 @@ it('asks an account with a second factor for it after the provider', function ()
     $this->assertAuthenticatedAs($user);
 });
 
-it('asks an account with a passkey for it after a provider trusted by email', function () {
+it('asks an account with a passkey for it after a provider trusted by email', function (): void {
     enableProvider();
     oauthSettings(['google_trust_email' => true]);
     $user = User::factory()->create(['email' => 'jane@example.com']);
@@ -169,7 +169,7 @@ it('asks an account with a passkey for it after a provider trusted by email', fu
     $this->assertGuest();
 });
 
-it('signs in and links by verified email when the provider\'s email addresses are trusted', function () {
+it('signs in and links by verified email when the provider\'s email addresses are trusted', function (): void {
     enableProvider();
     oauthSettings(['google_trust_email' => true]);
     // No exception for admins: trusting a provider's email addresses covers every account.
@@ -191,7 +191,7 @@ it('signs in and links by verified email when the provider\'s email addresses ar
         ->and($log->properties)->toMatchArray(['provider' => 'google', 'method' => 'trusted-email']);
 });
 
-it('trusts email addresses only from the providers it is turned on for', function () {
+it('trusts email addresses only from the providers it is turned on for', function (): void {
     enableProvider();
     oauthSettings(['github_trust_email' => true]);
     User::factory()->create(['email' => 'jane@example.com']);
@@ -203,7 +203,7 @@ it('trusts email addresses only from the providers it is turned on for', functio
     $this->assertGuest();
 });
 
-it('does not link by email when the provider email is unverified', function () {
+it('does not link by email when the provider email is unverified', function (): void {
     enableProvider();
     oauthSettings(['google_trust_email' => true, 'registration' => false]);
     User::factory()->create(['email' => 'jane@example.com']);
@@ -215,7 +215,7 @@ it('does not link by email when the provider email is unverified', function () {
     $this->assertGuest();
 });
 
-it('refuses an unknown identity when registration is disabled', function () {
+it('refuses an unknown identity when registration is disabled', function (): void {
     enableProvider();
     oauthSettings(['registration' => false]);
 
@@ -227,7 +227,7 @@ it('refuses an unknown identity when registration is disabled', function () {
     $this->assertDatabaseCount('users', 0);
 });
 
-it('provisions a new non-admin user when registration is enabled', function () {
+it('provisions a new non-admin user when registration is enabled', function (): void {
     enableProvider();
     oauthSettings(['registration' => true]);
 
@@ -248,7 +248,7 @@ it('provisions a new non-admin user when registration is enabled', function () {
         ->and($user->isAdmin())->toBeFalse();
 });
 
-it('does not provision from an unverified email even with registration on', function () {
+it('does not provision from an unverified email even with registration on', function (): void {
     enableProvider();
     oauthSettings(['registration' => true]);
 
@@ -260,7 +260,7 @@ it('does not provision from an unverified email even with registration on', func
     $this->assertDatabaseCount('users', 0);
 });
 
-it('sends the user back to login on invalid oauth state', function () {
+it('sends the user back to login on invalid oauth state', function (): void {
     enableProvider();
 
     fakeSocialiteCallback(new InvalidStateException);
@@ -270,8 +270,8 @@ it('sends the user back to login on invalid oauth state', function () {
     $this->assertGuest();
 });
 
-describe('connecting a provider from the account page', function () {
-    it('needs a confirmed identity to start', function () {
+describe('connecting a provider from the account page', function (): void {
+    it('needs a confirmed identity to start', function (): void {
         enableProvider();
         $user = User::factory()->create();
         Socialite::shouldReceive('driver')->never();
@@ -283,7 +283,7 @@ describe('connecting a provider from the account page', function () {
         expect(session()->has('oauth.link'))->toBeFalse();
     });
 
-    it('links a provider to the signed-in user', function () {
+    it('links a provider to the signed-in user', function (): void {
         enableProvider();
         $user = User::factory()->create();
 
@@ -307,7 +307,7 @@ describe('connecting a provider from the account page', function () {
             ->toMatchArray(['provider' => 'google', 'method' => 'account']);
     });
 
-    it('links nothing on a callback that no confirmed start asked for', function () {
+    it('links nothing on a callback that no confirmed start asked for', function (): void {
         enableProvider();
         $user = User::factory()->create();
 
@@ -322,7 +322,7 @@ describe('connecting a provider from the account page', function () {
         $this->assertDatabaseCount('oauth_connections', 0);
     });
 
-    it('links nothing once the start has lapsed', function () {
+    it('links nothing once the start has lapsed', function (): void {
         enableProvider();
         $user = User::factory()->create();
 
@@ -340,7 +340,7 @@ describe('connecting a provider from the account page', function () {
         $this->assertDatabaseCount('oauth_connections', 0);
     });
 
-    it('conflicts when linking an identity already owned by another user', function () {
+    it('conflicts when linking an identity already owned by another user', function (): void {
         enableProvider();
         $owner = User::factory()->create();
         $owner->oauthConnections()->create(['provider' => 'google', 'provider_id' => '2002']);
@@ -363,7 +363,7 @@ describe('connecting a provider from the account page', function () {
     });
 });
 
-it('links by verified email whatever case the provider sends it in', function () {
+it('links by verified email whatever case the provider sends it in', function (): void {
     enableProvider();
     oauthSettings(['google_trust_email' => true]);
     $user = User::factory()->create(['email' => 'jane@example.com']);
@@ -375,8 +375,8 @@ it('links by verified email whatever case the provider sends it in', function ()
     $this->assertDatabaseHas('oauth_connections', ['user_id' => $user->id, 'email' => 'jane@example.com']);
 });
 
-describe('an identity whose email matches an account it is not linked to', function () {
-    it('gets no session, even asserting a Superadmin\'s verified email', function () {
+describe('an identity whose email matches an account it is not linked to', function (): void {
+    it('gets no session, even asserting a Superadmin\'s verified email', function (): void {
         // The QA case: an identity provider the operator turned on asserts root's address.
         enableProvider('oidc');
         [$root] = userWithAuthenticator(['email' => 'root@example.com', 'is_root_admin' => true]);
@@ -397,7 +397,7 @@ describe('an identity whose email matches an account it is not linked to', funct
         ]);
     });
 
-    it('is linked once the account signs in with its password and authenticator code', function () {
+    it('is linked once the account signs in with its password and authenticator code', function (): void {
         enableProvider();
         [$user, $secret] = userWithAuthenticator(['email' => 'jane@example.com']);
 
@@ -433,7 +433,7 @@ describe('an identity whose email matches an account it is not linked to', funct
         $this->assertGuest();
     });
 
-    it('is linked by a password sign-in on an account with no second factor', function () {
+    it('is linked by a password sign-in on an account with no second factor', function (): void {
         enableProvider();
         $user = User::factory()->create(['email' => 'jane@example.com']);
 
@@ -448,7 +448,7 @@ describe('an identity whose email matches an account it is not linked to', funct
         $this->assertDatabaseHas('oauth_connections', ['user_id' => $user->id, 'provider_id' => '1001']);
     });
 
-    it('is linked by a passkey sign-in', function () {
+    it('is linked by a passkey sign-in', function (): void {
         enableProvider();
         $user = User::factory()->create(['email' => 'jane@example.com']);
         $passkey = secondFactorPasskey($user);
@@ -468,7 +468,7 @@ describe('an identity whose email matches an account it is not linked to', funct
         $this->assertDatabaseHas('oauth_connections', ['user_id' => $user->id, 'provider_id' => '1001']);
     });
 
-    it('is linked by a passkey answering the second-factor challenge', function () {
+    it('is linked by a passkey answering the second-factor challenge', function (): void {
         enableProvider();
         $user = User::factory()->create(['email' => 'jane@example.com']);
         $passkey = secondFactorPasskey($user);
@@ -492,7 +492,7 @@ describe('an identity whose email matches an account it is not linked to', funct
         $this->assertDatabaseHas('oauth_connections', ['user_id' => $user->id, 'provider_id' => '1001']);
     });
 
-    it('is dropped, not linked, by a sign-in to another account', function () {
+    it('is dropped, not linked, by a sign-in to another account', function (): void {
         enableProvider();
         $jane = User::factory()->create(['email' => 'jane@example.com']);
         $bob = User::factory()->create(['email' => 'bob@example.com']);
@@ -516,7 +516,7 @@ describe('an identity whose email matches an account it is not linked to', funct
         $this->assertDatabaseCount('oauth_connections', 0);
     });
 
-    it('waits 10 minutes for the sign-in', function () {
+    it('waits 10 minutes for the sign-in', function (): void {
         enableProvider();
         $user = User::factory()->create(['email' => 'jane@example.com']);
 
@@ -533,7 +533,7 @@ describe('an identity whose email matches an account it is not linked to', funct
         $this->assertDatabaseCount('oauth_connections', 0);
     });
 
-    it('is dropped by a sign-in through an identity that is already linked', function () {
+    it('is dropped by a sign-in through an identity that is already linked', function (): void {
         enableProvider();
         enableProvider('github');
         $user = User::factory()->create(['email' => 'jane@example.com']);
@@ -550,7 +550,7 @@ describe('an identity whose email matches an account it is not linked to', funct
         expect(session()->has(PendingOAuthLink::SESSION_KEY))->toBeFalse();
     });
 
-    it('keeps the path the sign-in started from', function () {
+    it('keeps the path the sign-in started from', function (): void {
         enableProvider();
         User::factory()->create(['email' => 'jane@example.com']);
 
@@ -563,7 +563,7 @@ describe('an identity whose email matches an account it is not linked to', funct
         );
     });
 
-    it('asks for the sign-in rather than failing when registration is on', function () {
+    it('asks for the sign-in rather than failing when registration is on', function (): void {
         enableProvider();
         oauthSettings(['registration' => true]);
         User::factory()->create(['email' => 'jane@example.com']);
@@ -575,7 +575,7 @@ describe('an identity whose email matches an account it is not linked to', funct
         $this->assertDatabaseCount('users', 1);
     });
 
-    it('turns a suspended account away', function () {
+    it('turns a suspended account away', function (): void {
         enableProvider();
         User::factory()->create(['email' => 'jane@example.com', 'suspended_at' => now()]);
 

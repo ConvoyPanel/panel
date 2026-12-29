@@ -42,7 +42,7 @@ class StoreBackupScheduleRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 if ($validator->errors()->isNotEmpty() || ! $this->claimsSlots()) {
                     return;
                 }

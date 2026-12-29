@@ -13,7 +13,7 @@ class MigrateServerRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'node_id' => ['required', 'integer', 'exists:nodes,id', function (string $attribute, mixed $value, Closure $fail) {
+            'node_id' => ['required', 'integer', 'exists:nodes,id', function (string $attribute, mixed $value, Closure $fail): void {
                 if ((int) $value === $this->parameter('server', Server::class)->node_id) {
                     $fail(__('The server is already on this node.'));
                 }

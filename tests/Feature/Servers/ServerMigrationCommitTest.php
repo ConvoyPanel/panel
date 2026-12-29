@@ -40,7 +40,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->cluster = Cluster::factory()->create();
     $this->source = Node::factory()->create(['name' => 'pve1', 'display_name' => 'pve1', 'cluster_id' => $this->cluster->id]);
     $this->target = Node::factory()->create(['name' => 'pve2', 'display_name' => 'pve2', 'cluster_id' => $this->cluster->id]);
@@ -113,7 +113,7 @@ function reallocatingDestination(Node $target): array
     return [$bridge, $free];
 }
 
-it('queues a migrate deployment and marks the server migrating', function () {
+it('queues a migrate deployment and marks the server migrating', function (): void {
     Bus::fake();
     fakeMigrationPreflight();
     preservingDestination($this->target, $this->pool);
@@ -128,7 +128,7 @@ it('queues a migrate deployment and marks the server migrating', function () {
     expect($deployment->steps()->pluck('name')->all())->toBe(['migrate-vm', 'rebind-network']);
 });
 
-it('refuses a reallocation that was not acknowledged', function () {
+it('refuses a reallocation that was not acknowledged', function (): void {
     Bus::fake();
     fakeMigrationPreflight();
     reallocatingDestination($this->target);
@@ -137,7 +137,7 @@ it('refuses a reallocation that was not acknowledged', function () {
         ->toThrow(MigrationRefusedException::class);
 });
 
-it('reserves the destination address before the task is issued, and leaves the old one assigned', function () {
+it('reserves the destination address before the task is issued, and leaves the old one assigned', function (): void {
     fakeMigrationPreflight();
     // Neutron's rule: the destination binding exists and is validated before
     // the guest is committed to the move, and the source is not released until
@@ -157,7 +157,7 @@ it('reserves the destination address before the task is issued, and leaves the o
         ->server_id->toBe($this->server->id);
 });
 
-it('stops and restarts a running guest whose addresses cannot follow', function () {
+it('stops and restarts a running guest whose addresses cannot follow', function (): void {
     Bus::fake();
     fakeMigrationPreflight(['running' => true]);
     reallocatingDestination($this->target);
@@ -178,7 +178,7 @@ it('stops and restarts a running guest whose addresses cannot follow', function 
     ]);
 });
 
-it('ejects an ISO only the old node has before it asks Proxmox to move the guest', function (bool $isShared) {
+it('ejects an ISO only the old node has before it asks Proxmox to move the guest', function (bool $isShared): void {
     fakeProxmox([
         '*/qemu/*/migrate*' => fn (Request $request) => $request->method() === 'POST'
             ? Http::response(['data' => 'dummy-upid'])
@@ -207,7 +207,7 @@ it('ejects an ISO only the old node has before it asks Proxmox to move the guest
         ->and($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 })->with(['on local storage' => [false], 'on shared storage' => [true]]);
 
-it('commits the rebind only once the guest has landed', function () {
+it('commits the rebind only once the guest has landed', function (): void {
     fakeMigrationPreflight();
 
     $bridge = preservingDestination($this->target, $this->pool);
@@ -224,7 +224,7 @@ it('commits the rebind only once the guest has landed', function () {
     expect($this->held->fresh())->server_id->toBe($this->server->id)->state->toBe(AddressState::Assigned);
 });
 
-it('gives a moved server the firewall policies of its new node, also when it keeps its addresses', function () {
+it('gives a moved server the firewall policies of its new node, also when it keeps its addresses', function (): void {
     fakeMigrationPreflight();
     FirewallPolicy::factory()->create();
 
@@ -237,7 +237,7 @@ it('gives a moved server the firewall policies of its new node, also when it kee
     Queue::assertPushed(SyncServerFirewallPoliciesJob::class, fn ($job) => $job->uniqueId() === (string) $this->server->id);
 });
 
-it('swaps the addresses over on a reallocating commit', function () {
+it('swaps the addresses over on a reallocating commit', function (): void {
     // The commit rewrites the guest's NIC and ipconfig0 on the destination, so
     // the whole config surface has to answer, not just the migrate preflight.
     fakeProxmox([
@@ -279,7 +279,7 @@ it('swaps the addresses over on a reallocating commit', function () {
         ->and($change->ports)->toBe([]);
 });
 
-it('keeps cloud-init from setting the guest up again when its addresses change', function (array $config, bool $isWritten) {
+it('keeps cloud-init from setting the guest up again when its addresses change', function (array $config, bool $isWritten): void {
     fakeProxmox([
         '*/qemu/*/migrate*' => Http::response(migratePreconditions(['running' => true]), 200),
         '*/firewall/ipset*' => Http::response(['data' => []], 200),
@@ -315,7 +315,7 @@ it('keeps cloud-init from setting the guest up again when its addresses change',
     'a guest with cloud-init data of its own' => [['cicustom' => 'user=local:snippets/mine.yaml'], false],
 ]);
 
-it('frees the reservation when the rebind fails for good', function () {
+it('frees the reservation when the rebind fails for good', function (): void {
     Bus::fake();
     fakeMigrationPreflight();
     [, $free] = reallocatingDestination($this->target);
@@ -332,7 +332,7 @@ it('frees the reservation when the rebind fails for good', function () {
         ->server_id->toBeNull();
 });
 
-it('refuses to stack a migration on a server that is already busy', function () {
+it('refuses to stack a migration on a server that is already busy', function (): void {
     fakeMigrationPreflight();
     preservingDestination($this->target, $this->pool);
     $admin = User::factory()->create(['is_root_admin' => true]);
@@ -343,7 +343,7 @@ it('refuses to stack a migration on a server that is already busy', function () 
         ->assertStatus(409);
 });
 
-it('refuses a server that got busy while the nodes were asked', function () {
+it('refuses a server that got busy while the nodes were asked', function (): void {
     preservingDestination($this->target, $this->pool);
     Http::fake([
         '*/qemu/*/migrate*' => function () {
@@ -364,7 +364,7 @@ it('refuses a server that got busy while the nodes were asked', function () {
         ->and($this->server->deployments()->count())->toBe(0);
 });
 
-it('refuses to migrate a server whose placement is flagged', function () {
+it('refuses to migrate a server whose placement is flagged', function (): void {
     // Every Proxmox URL a migration builds comes from `node_id`, and a flag is
     // the panel saying it is not sure that column is true.
     fakeMigrationPreflight();
@@ -384,7 +384,7 @@ it('refuses to migrate a server whose placement is flagged', function () {
         ->assertStatus(409);
 });
 
-it('clears a flag a mid-flight poll left behind when it commits', function () {
+it('clears a flag a mid-flight poll left behind when it commits', function (): void {
     // A poll landing between the PVE task finishing and the rebind sees the
     // guest on the destination, re-homes it itself, and flags it because the
     // destination bridge does not carry a pool the server still holds. That
@@ -419,7 +419,7 @@ it('clears a flag a mid-flight poll left behind when it commits', function () {
         ->node_id->toBe($this->target->id);
 });
 
-it('serves the plan and the preview over the admin API', function () {
+it('serves the plan and the preview over the admin API', function (): void {
     fakeMigrationPreflight();
     preservingDestination($this->target, $this->pool);
     $admin = User::factory()->create(['is_root_admin' => true]);
@@ -438,7 +438,7 @@ it('serves the plan and the preview over the admin API', function () {
         ->assertJsonPath('data.preserved.0.ip', '192.0.2.10');
 });
 
-it('gives the addresses back and starts the guest again when Proxmox refuses the move', function () {
+it('gives the addresses back and starts the guest again when Proxmox refuses the move', function (): void {
     runQueueInline();
     $stopped = false;
     Http::fake([
@@ -480,7 +480,7 @@ it('gives the addresses back and starts the guest again when Proxmox refuses the
         ->toContain('no such cluster node');
 });
 
-it('refuses to delete, start or unsuspend a server while it is being migrated', function () {
+it('refuses to delete, start or unsuspend a server while it is being migrated', function (): void {
     Http::fake();
     $this->server->update(['lifecycle' => ServerLifecycle::MIGRATING, 'suspended_at' => now()]);
     $this->actingAs(admin());
@@ -496,7 +496,7 @@ it('refuses to delete, start or unsuspend a server while it is being migrated', 
     Http::assertNothingSent();
 });
 
-it('keeps a server usable after a failed migration, and lets an admin dismiss it', function () {
+it('keeps a server usable after a failed migration, and lets an admin dismiss it', function (): void {
     $this->server->update(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
 
     // In the client area it is a server like any other, for its owner and for staff.
@@ -521,7 +521,7 @@ it('keeps a server usable after a failed migration, and lets an admin dismiss it
     $this->deleteJson("/api/admin/servers/{$this->server->uuid}/migration/failure")->assertStatus(409);
 });
 
-it('does not dismiss a failure whose last steps somebody has just tried again', function () {
+it('does not dismiss a failure whose last steps somebody has just tried again', function (): void {
     $this->server->update(['lifecycle' => ServerLifecycle::MIGRATION_FAILED]);
     Server::query()->whereKey($this->server->id)->update(['lifecycle' => ServerLifecycle::MIGRATING]);
 
@@ -529,7 +529,7 @@ it('does not dismiss a failure whose last steps somebody has just tried again', 
         ->and($this->server->fresh()->lifecycle)->toBe(ServerLifecycle::MIGRATING);
 });
 
-it('releases addresses left reserved by a migration that is over, and only those', function () {
+it('releases addresses left reserved by a migration that is over, and only those', function (): void {
     $address = fn (string $ip, ?int $deployment) => Address::factory()->for($this->block)->create([
         'ip' => $ip,
         'server_id' => null,
@@ -564,7 +564,7 @@ it('releases addresses left reserved by a migration that is over, and only those
     expect($unlinked->fresh()->state)->toBe(AddressState::Available);
 });
 
-it('gives up on a migration whose jobs are gone', function (DeploymentStatus $status) {
+it('gives up on a migration whose jobs are gone', function (DeploymentStatus $status): void {
     $this->server->update(['lifecycle' => ServerLifecycle::MIGRATING]);
     $deployment = $this->server->deployments()->create([
         'type' => DeploymentType::MIGRATE,
@@ -580,7 +580,7 @@ it('gives up on a migration whose jobs are gone', function (DeploymentStatus $st
         ->and($deployment->fresh()->status)->toBe(DeploymentStatus::FAILED);
 })->with([DeploymentStatus::PENDING, DeploymentStatus::RUNNING]);
 
-it('gives a moved server a free public port when its own is out of range or taken', function () {
+it('gives a moved server a free public port when its own is out of range or taken', function (): void {
     Queue::fake();
     $bridge = NetworkInterface::create([
         'node_id' => $this->target->id,

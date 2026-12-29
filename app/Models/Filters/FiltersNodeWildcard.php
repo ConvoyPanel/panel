@@ -15,7 +15,7 @@ class FiltersNodeWildcard implements Filter
             return;
         }
 
-        $query->where(function (Builder $query) use ($value) {
+        $query->where(function (Builder $query) use ($value): void {
             $query->whereLike('fqdn', "%{$value}%")
                 ->orWhereLike('display_name', "%{$value}%");
         });

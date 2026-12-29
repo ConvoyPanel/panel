@@ -17,7 +17,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn(['token_id', 'token_secret', 'port']);
             $table->json('address_candidates')->nullable()->after('fqdn');
         });
@@ -26,7 +26,7 @@ return new class extends Migration
     public function down(): void
     {
         // The tokens are gone; the columns come back empty.
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn('address_candidates');
             $table->integer('port')->default(8006);
             $table->string('token_id')->default('');

@@ -142,7 +142,7 @@ class StoreServerRequest extends BaseApiRequest
             'limits.addresses' => 'sometimes|array',
             'limits.addresses.*' => [
                 'integer',
-                function ($attribute, $value, $fail) use ($reachability, $unmanagedGuests) {
+                function ($attribute, $value, $fail) use ($reachability, $unmanagedGuests): void {
                     $address = Address::with('addressBlock')->find($value);
 
                     if (! $address) {

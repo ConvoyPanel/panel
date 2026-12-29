@@ -15,7 +15,7 @@ const NEW_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1vFWsSen5FX4a/2p1vDsxDM6/
 
 const FILE_READ_REFUSED = 'Agent error: Command guest-file-open has been disabled';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     [$this->user, $this->node, $this->server] = createServerModel();
     $this->server->update(['lifecycle' => ServerLifecycle::READY, 'pending_changes' => null]);
@@ -36,7 +36,7 @@ beforeEach(function () {
     };
 });
 
-it('lists a changed hostname until the server restarts', function () {
+it('lists a changed hostname until the server restarts', function (): void {
     ($this->running)();
     $this->travelTo(now()->startOfSecond());
 
@@ -64,7 +64,7 @@ it('lists a changed hostname until the server restarts', function () {
     expect(($this->waiting)())->toBe([]);
 });
 
-it('forgets a hostname that was changed back', function () {
+it('forgets a hostname that was changed back', function (): void {
     ($this->running)();
     $this->server->update(['pending_changes' => [
         ['change' => 'hostname', 'changed_at' => now()->toJSON(), 'from' => 'new-name'],
@@ -75,7 +75,7 @@ it('forgets a hostname that was changed back', function () {
     expect(($this->waiting)())->toBe([]);
 });
 
-it('lists nothing for a server that is off, or once it is', function () {
+it('lists nothing for a server that is off, or once it is', function (): void {
     ($this->running)(['*/status/current' => Http::response(['data' => serverStateFixture(['status' => 'stopped', 'uptime' => 0])])]);
 
     $this->postJson("{$this->url}/settings/rename", ['name' => 'web', 'hostname' => 'new-name'])->assertSuccessful();
@@ -88,7 +88,7 @@ it('lists nothing for a server that is off, or once it is', function () {
     expect(($this->waiting)())->toBe([]);
 });
 
-it('saves a change even when the node can\'t say whether the server runs', function () {
+it('saves a change even when the node can\'t say whether the server runs', function (): void {
     ($this->running)(['*/status/current' => Http::response(['data' => null, 'message' => 'no'], 500)]);
 
     $this->postJson("{$this->url}/settings/rename", ['name' => 'web', 'hostname' => 'new-name'])->assertSuccessful();
@@ -96,7 +96,7 @@ it('saves a change even when the node can\'t say whether the server runs', funct
     expect(($this->waiting)())->toBe([]);
 });
 
-it('sets a password through the agent of a Linux server, for the account cloud-init sets up', function (array $config, array $agent, ?string $account) {
+it('sets a password through the agent of a Linux server, for the account cloud-init sets up', function (array $config, array $agent, ?string $account): void {
     ($this->running)([
         '*/config' => Http::response(serverConfigFixture($config)),
         '*/agent/set-user-password' => Http::response(['data' => ['result' => (object) []]]),
@@ -139,7 +139,7 @@ it('sets a password through the agent of a Linux server, for the account cloud-i
     'one nobody can name' => [[], ['*/agent/file-read*' => [['data' => ['content' => 'users: []']]]], null],
 ]);
 
-it('waits for a restart when the agent of a Linux server refuses the password', function () {
+it('waits for a restart when the agent of a Linux server refuses the password', function (): void {
     ($this->running)([
         '*/agent/set-user-password' => Http::response(['data' => null, 'message' => 'Agent error: child process has failed'], 500),
     ]);
@@ -153,7 +153,7 @@ it('waits for a restart when the agent of a Linux server refuses the password', 
     expect(json_encode($this->server->fresh()->pending_changes))->not->toContain('Correct');
 });
 
-it('adds an SSH key through the agent, as the account it is for', function (bool $works) {
+it('adds an SSH key through the agent, as the account it is for', function (bool $works): void {
     ($this->running)($works ? [
         '*/agent/exec' => Http::response(['data' => ['pid' => 7]]),
         '*/agent/exec-status*' => Http::response(['data' => ['exited' => 1, 'exitcode' => 0]]),
@@ -171,7 +171,7 @@ it('adds an SSH key through the agent, as the account it is for', function (bool
         && $request['input-data'] === NEW_KEY."\n");
 })->with(['agent' => true, 'no agent' => false]);
 
-it('lists what Proxmox keeps back until the VM starts again', function () {
+it('lists what Proxmox keeps back until the VM starts again', function (): void {
     ($this->running)(['*/pending' => Http::response(['data' => [
         ['key' => 'memory', 'value' => '2048', 'pending' => '4096'],
         ['key' => 'cores', 'value' => 2, 'pending' => 4],
@@ -183,7 +183,7 @@ it('lists what Proxmox keeps back until the VM starts again', function () {
     expect(($this->waiting)())->toBe(['memory', 'cpu']);
 });
 
-it('sees a restart from inside the guest', function () {
+it('sees a restart from inside the guest', function (): void {
     $this->server->update(['pending_changes' => [
         ['change' => 'password', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => null],
         ['change' => 'memory', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => null],
@@ -200,7 +200,7 @@ it('sees a restart from inside the guest', function () {
     expect(($this->waiting)())->toBe(['memory']);
 });
 
-it('sees one in a guest whose agent reads no files but runs commands', function () {
+it('sees one in a guest whose agent reads no files but runs commands', function (): void {
     $this->server->update(['pending_changes' => [
         ['change' => 'password', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => null],
     ]]);
@@ -222,7 +222,7 @@ it('sees one in a guest whose agent reads no files but runs commands', function 
     expect(($this->waiting)())->toBe([]);
 });
 
-it('takes a new hostname from a guest whose agent only says its name', function (string $from, string $hostname, string $guest, bool $isApplied) {
+it('takes a new hostname from a guest whose agent only says its name', function (string $from, string $hostname, string $guest, bool $isApplied): void {
     $this->server->update(['hostname' => $hostname, 'pending_changes' => [
         ['change' => 'hostname', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => $from],
         ['change' => 'password', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => null],
@@ -246,7 +246,7 @@ it('takes a new hostname from a guest whose agent only says its name', function 
     'one of which only the domain is new' => ['web.example.com', 'web.example.net', 'web.example.net', true],
 ]);
 
-it('leaves a guest alone whose agent doesn\'t run', function () {
+it('leaves a guest alone whose agent doesn\'t run', function (): void {
     $this->server->update(['pending_changes' => [
         ['change' => 'password', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => null],
     ]]);
@@ -258,7 +258,7 @@ it('leaves a guest alone whose agent doesn\'t run', function () {
     Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/agent/exec'));
 });
 
-it('keeps the hardware a VM still waits for after it moved to another node', function () {
+it('keeps the hardware a VM still waits for after it moved to another node', function (): void {
     $this->server->update(['pending_changes' => [
         ['change' => 'memory', 'changed_at' => now()->subMinutes(10)->toJSON(), 'from' => null],
     ]]);
@@ -272,7 +272,7 @@ it('keeps the hardware a VM still waits for after it moved to another node', fun
     expect(($this->waiting)())->toBe(['memory']);
 });
 
-it('looks at every server that waits, for one nobody has open', function () {
+it('looks at every server that waits, for one nobody has open', function (): void {
     Bus::fake([CheckPendingChangesJob::class]);
 
     $this->artisan('servers:check-pending-changes')->assertSuccessful();

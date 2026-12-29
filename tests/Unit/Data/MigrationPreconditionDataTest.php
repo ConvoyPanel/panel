@@ -8,7 +8,7 @@ function preconditionsFromJson(string $json): MigrationPreconditionData
     return MigrationPreconditionData::fromRaw(json_decode($json, true));
 }
 
-it('reads the empty entry PVE 9.3 adds for an allowed node as no refusal', function () {
+it('reads the empty entry PVE 9.3 adds for an allowed node as no refusal', function (): void {
     // GET /nodes/us-west/qemu/115/migrate on PVE 9.3.1, as the QA cluster answered it.
     $preconditions = preconditionsFromJson(<<<'JSON'
         {
@@ -28,7 +28,7 @@ it('reads the empty entry PVE 9.3 adds for an allowed node as no refusal', funct
         ->and($preconditions->notAllowedNodes)->toBe([]);
 });
 
-it('keeps a refusal that names a storage', function () {
+it('keeps a refusal that names a storage', function (): void {
     // The shape before 9.3: only refused nodes have an entry.
     $preconditions = preconditionsFromJson(<<<'JSON'
         {
@@ -44,7 +44,7 @@ it('keeps a refusal that names a storage', function () {
         ->and($preconditions->blockerFor('pve3')?->summary())->toBe('Storage local-lvm is not available there.');
 });
 
-it('keeps a refusal from an HA rule', function () {
+it('keeps a refusal from an HA rule', function (): void {
     $preconditions = preconditionsFromJson(<<<'JSON'
         {
             "allowed_nodes": [],
@@ -55,7 +55,7 @@ it('keeps a refusal from an HA rule', function () {
     expect($preconditions->blockerFor('pve3')?->summary())->toBe('Held by HA rules on vm:101.');
 });
 
-it('tells an accepted member from a refused one in the same 9.3 answer', function () {
+it('tells an accepted member from a refused one in the same 9.3 answer', function (): void {
     $preconditions = preconditionsFromJson(<<<'JSON'
         {
             "allowed_nodes": ["pve2"],
@@ -68,7 +68,7 @@ it('tells an accepted member from a refused one in the same 9.3 answer', functio
         ->and(array_keys($preconditions->notAllowedNodes))->toBe(['pve3']);
 });
 
-it('still refuses a node whose entry has a reason it does not know', function () {
+it('still refuses a node whose entry has a reason it does not know', function (): void {
     // A later PVE may add a key the panel can't summarize. The node is still
     // refused; it just gets the generic sentence.
     $preconditions = preconditionsFromJson('{"not_allowed_nodes": {"pve3": {"some-new-check": ["x"]}}}');
@@ -77,7 +77,7 @@ it('still refuses a node whose entry has a reason it does not know', function ()
         ->and($preconditions->blockerFor('pve3')->summary())->toBeNull();
 });
 
-it('reads an entry whose lists are all empty as no refusal', function () {
+it('reads an entry whose lists are all empty as no refusal', function (): void {
     $preconditions = preconditionsFromJson(
         '{"not_allowed_nodes": {"pve3": {"unavailable_storages": [], "blocking-ha-resources": []}}}',
     );
@@ -85,7 +85,7 @@ it('reads an entry whose lists are all empty as no refusal', function () {
     expect($preconditions->blockerFor('pve3'))->toBeNull();
 });
 
-it('does not refuse a node PVE lists as allowed', function () {
+it('does not refuse a node PVE lists as allowed', function (): void {
     $preconditions = preconditionsFromJson(
         '{"allowed_nodes": ["pve2"], "not_allowed_nodes": {"pve2": {"unavailable_storages": ["local-lvm"]}}}',
     );
@@ -93,7 +93,7 @@ it('does not refuse a node PVE lists as allowed', function () {
     expect($preconditions->blockerFor('pve2'))->toBeNull();
 });
 
-it('reads a single-member cluster that sends neither list', function () {
+it('reads a single-member cluster that sends neither list', function (): void {
     // No other member to judge, so PVE leaves both lists out.
     $preconditions = preconditionsFromJson('{"running": 0, "local_disks": [], "local_resources": []}');
 

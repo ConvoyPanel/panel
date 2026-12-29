@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('server_migration_transfers', function (Blueprint $table) {
+        Schema::table('server_migration_transfers', function (Blueprint $table): void {
             // Null for a migration that an older version of the panel started.
             $table->string('disposition')->nullable()->after('destination_storage');
             $table->foreignId('destination_interface_id')->nullable()->after('disposition')
@@ -21,7 +21,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('server_migration_transfers', function (Blueprint $table) {
+        Schema::table('server_migration_transfers', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('destination_interface_id');
             $table->dropColumn('disposition');
         });

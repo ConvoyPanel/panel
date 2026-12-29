@@ -30,7 +30,7 @@ class StoreISORequest extends BaseApiRequest
             // deleted with the ISO, so it can't be left to name another file on the disk.
             'path' => [
                 'bail', 'nullable', 'required_without:url', 'prohibits:url', 'string',
-                function (string $attribute, mixed $value, Closure $fail) {
+                function (string $attribute, mixed $value, Closure $fail): void {
                     if (! ISO::isUploadPath($value) || ! app(ISOService::class)->hasUpload($value)) {
                         $fail(__('Upload the file again. No uploaded ISO has this path.'));
                     }
@@ -45,7 +45,7 @@ class StoreISORequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 if ($validator->errors()->has('file_name')) {
                     return;
                 }

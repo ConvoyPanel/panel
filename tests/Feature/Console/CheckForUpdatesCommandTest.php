@@ -6,7 +6,7 @@ use App\Services\Anchor\AnchorReleaseService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
 });
 
@@ -28,7 +28,7 @@ function fakeReleases(array ...$releases): void
     Http::fake(['api.github.com/*' => Http::response($releases ?: [githubRelease('v4.7.0')])]);
 }
 
-it('reports an update when the latest release is newer than the running version', function () {
+it('reports an update when the latest release is newer than the running version', function (): void {
     config()->set('app.version', '4.6.1');
     fakeReleases();
 
@@ -45,7 +45,7 @@ it('reports an update when the latest release is newer than the running version'
         ->and($status->releaseUrl)->toBe('https://github.com/ConvoyPanel/panel/releases/tag/v4.7.0');
 });
 
-it('reports up to date when the running version matches the latest release', function () {
+it('reports up to date when the running version matches the latest release', function (): void {
     config()->set('app.version', '4.7.0');
     fakeReleases();
 
@@ -57,7 +57,7 @@ it('reports up to date when the running version matches the latest release', fun
         ->and($status->updateAvailable)->toBeFalse();
 });
 
-it('offers the stable release to a panel running a release candidate', function () {
+it('offers the stable release to a panel running a release candidate', function (): void {
     config()->set('app.version', '4.7.0-rc.1');
     fakeReleases();
 
@@ -66,7 +66,7 @@ it('offers the stable release to a panel running a release candidate', function 
     expect($status->status)->toBe(UpdateStatus::UPDATE_AVAILABLE);
 });
 
-it('cannot compare a source checkout, but still records the latest release', function () {
+it('cannot compare a source checkout, but still records the latest release', function (): void {
     // `canary` is what a git tree reports; only the release workflow rewrites it.
     config()->set('app.version', 'canary');
     fakeReleases();
@@ -80,7 +80,7 @@ it('cannot compare a source checkout, but still records the latest release', fun
         ->and($status->latestVersion)->toBe('4.7.0');
 });
 
-it('keeps the last known release when a check fails', function () {
+it('keeps the last known release when a check fails', function (): void {
     config()->set('app.version', '4.6.1');
 
     // A sequence, not two `Http::fake()` calls: stubs accumulate and the first
@@ -100,7 +100,7 @@ it('keeps the last known release when a check fails', function () {
         ->and($status->latestVersion)->toBe('4.7.0');
 });
 
-it('reports unknown before any check has completed', function () {
+it('reports unknown before any check has completed', function (): void {
     config()->set('app.version', '4.6.1');
 
     $status = app(UpdateCheckService::class)->status();
@@ -110,13 +110,13 @@ it('reports unknown before any check has completed', function () {
         ->and($status->checkedAt)->toBeNull();
 });
 
-it('names the repository it watches', function () {
+it('names the repository it watches', function (): void {
     $status = app(UpdateCheckService::class)->status();
 
     expect($status->repository)->toBe(config('convoy.updates.repository'));
 });
 
-it('checks the repository named in configuration', function () {
+it('checks the repository named in configuration', function (): void {
     config()->set('convoy.updates.repository', 'ExampleFork/panel');
     fakeReleases();
 
@@ -125,7 +125,7 @@ it('checks the repository named in configuration', function () {
     Http::assertSent(fn ($request) => $request->url() === 'https://api.github.com/repos/ExampleFork/panel/releases?per_page=100');
 });
 
-it('offers a prerelease panel the newest release of any kind', function () {
+it('offers a prerelease panel the newest release of any kind', function (): void {
     config()->set('app.version', '6.0.0-alpha.7');
     fakeReleases(
         // Published after the prereleases, for the older major version.
@@ -141,7 +141,7 @@ it('offers a prerelease panel the newest release of any kind', function () {
         ->and($status->latestVersion)->toBe('6.0.0-alpha.10');
 });
 
-it('does not call an older stable release the latest on a prerelease panel', function () {
+it('does not call an older stable release the latest on a prerelease panel', function (): void {
     config()->set('app.version', '6.0.0-alpha.7');
     fakeReleases(githubRelease('v5.0.2'));
 
@@ -153,7 +153,7 @@ it('does not call an older stable release the latest on a prerelease panel', fun
         ->and($status->checkedAt)->not->toBeNull();
 });
 
-it('keeps prereleases from a stable panel', function () {
+it('keeps prereleases from a stable panel', function (): void {
     config()->set('app.version', '5.0.2');
     fakeReleases(
         githubRelease('v6.0.0-alpha.7', ['prerelease' => true]),
@@ -168,14 +168,14 @@ it('keeps prereleases from a stable panel', function () {
         ->and($status->latestVersion)->toBe('5.0.2');
 });
 
-it('fails the check when nothing can be compared', function () {
+it('fails the check when nothing can be compared', function (): void {
     config()->set('app.version', '5.0.2');
     fakeReleases(githubRelease('v6.0.0-alpha.7', ['prerelease' => true]));
 
     $this->artisan('updates:check')->assertFailed();
 });
 
-it('checks Anchor even when the panel check fails', function () {
+it('checks Anchor even when the panel check fails', function (): void {
     config()->set('app.version', '6.0.0-alpha.7');
     Http::fake([
         'api.github.com/repos/ConvoyPanel/panel/*' => Http::response(status: 503),
@@ -190,7 +190,7 @@ it('checks Anchor even when the panel check fails', function () {
     expect(app(AnchorReleaseService::class)->updateFor('0.1.0-alpha.9')?->version)->toBe('0.1.0-alpha.10');
 });
 
-it('fails when the Anchor releases cannot be read, and keeps the ones it had', function () {
+it('fails when the Anchor releases cannot be read, and keeps the ones it had', function (): void {
     config()->set('app.version', '4.6.1');
     Http::fake(['api.github.com/repos/ConvoyPanel/panel/*' => Http::response([githubRelease('v4.7.0')])]);
     Http::fakeSequence('api.github.com/repos/ConvoyPanel/anchor/*')

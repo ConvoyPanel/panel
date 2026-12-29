@@ -42,7 +42,7 @@ function failedInstall(ServerLifecycle $lifecycle = ServerLifecycle::INSTALL_FAI
     return [$server, $step];
 }
 
-it('stores the cleaned message and its cause when a step fails', function () {
+it('stores the cleaned message and its cause when a step fails', function (): void {
     [, $step] = failedInstall();
 
     $step->markFailed(new RuntimeException(
@@ -56,7 +56,7 @@ it('stores the cleaned message and its cause when a step fails', function () {
         ->error_message->toBe('Anchor could not install this guest on pve2: error sending request for url (https://pve1.example.com:2115/api/v1/migrations/artifacts/0f0f)');
 });
 
-it('gives the owner a sentence and no detail', function () {
+it('gives the owner a sentence and no detail', function (): void {
     [$server, $step] = failedInstall();
     $step->markFailed(new RuntimeException(missingConfigMessage()));
 
@@ -68,7 +68,7 @@ it('gives the owner a sentence and no detail', function () {
         ->assertJsonPath('data.steps.0.error_message', null);
 });
 
-it('also gives an admin what the node said, without its JSON', function () {
+it('also gives an admin what the node said, without its JSON', function (): void {
     [$server, $step] = failedInstall();
     $step->markFailed(new RuntimeException(missingConfigMessage()));
 
@@ -79,7 +79,7 @@ it('also gives an admin what the node said, without its JSON', function () {
         ->assertJsonPath('data.steps.0.error_message', "Configuration file 'nodes/us-west/qemu-server/109.conf' does not exist");
 });
 
-it('gives an application token the detail too', function () {
+it('gives an application token the detail too', function (): void {
     [$server, $step] = failedInstall();
     $step->markFailed(new RuntimeException('VM is locked (backup)'));
     $token = app(CreateApplicationTokenService::class)->handle(admin(), 'billing')->plainTextToken;
@@ -91,7 +91,7 @@ it('gives an application token the detail too', function () {
         ->assertJsonPath('data.steps.0.error_message', 'VM is locked (backup)');
 });
 
-it('cleans a message stored raw before messages were cleaned', function () {
+it('cleans a message stored raw before messages were cleaned', function (): void {
     [$server, $step] = failedInstall();
     $step->update([
         'status' => DeploymentStatus::FAILED,
@@ -108,7 +108,7 @@ it('cleans a message stored raw before messages were cleaned', function () {
     expect($response->getContent())->not->toContain(ARTIFACT_TOKEN);
 });
 
-it('says nothing about a step that did not fail', function () {
+it('says nothing about a step that did not fail', function (): void {
     [$server, $step] = failedInstall();
     $step->update(['status' => DeploymentStatus::COMPLETED, 'error_message' => 'left over']);
 
@@ -120,7 +120,7 @@ it('says nothing about a step that did not fail', function () {
         ->assertJsonPath('data.steps.0.error_message', null);
 });
 
-it('lets an admin read why a deletion failed', function () {
+it('lets an admin read why a deletion failed', function (): void {
     [$server, $step] = failedInstall(ServerLifecycle::DELETION_FAILED);
     $step->deployment->update(['type' => DeploymentType::DELETE]);
     $step->markFailed(new RuntimeException('Proxmox could not stop this guest: VM is locked (backup)'));

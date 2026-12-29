@@ -11,7 +11,7 @@ use App\Models\Webhook;
 use App\Services\Users\UserSuspensionService;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     [$this->owner, $this->node, $this->server] = createServerModel();
 });
@@ -28,7 +28,7 @@ function suspendAccount(User $admin, User $user)
     return test()->actingAs($admin)->postJson("/api/admin/users/{$user->id}/suspend");
 }
 
-it('suspends the account, signs it out and suspends its servers', function () {
+it('suspends the account, signs it out and suspends its servers', function (): void {
     fakeRunningGuest();
     SessionRecord::query()->create([
         'session_id' => 'owner-device',
@@ -51,7 +51,7 @@ it('suspends the account, signs it out and suspends its servers', function () {
         ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_USER_SUSPENDED)->exists())->toBeTrue();
 });
 
-it('lifts only the server suspensions that came with the account', function () {
+it('lifts only the server suspensions that came with the account', function (): void {
     fakeRunningGuest();
     $other = Server::factory()->create(['user_id' => $this->owner->id, 'node_id' => $this->node->id, 'suspended_at' => now()]);
 
@@ -66,7 +66,7 @@ it('lifts only the server suspensions that came with the account', function () {
         ->and($other->fresh()->isSuspended())->toBeTrue();
 });
 
-it('gives the reason to the owner on each server, and to webhooks', function () {
+it('gives the reason to the owner on each server, and to webhooks', function (): void {
     fakeRunningGuest();
     [, , $other] = createServerModel(['user_id' => $this->owner->id]);
     $other->update(['suspended_at' => now(), 'suspension_reason' => 'Port scanning.']);
@@ -94,7 +94,7 @@ it('gives the reason to the owner on each server, and to webhooks', function () 
         ->and($other->fresh()->suspension_reason)->toBe('Port scanning.');
 });
 
-it('reports a server that is being moved instead of starting it with the account', function () {
+it('reports a server that is being moved instead of starting it with the account', function (): void {
     fakeRunningGuest();
     suspendAccount($this->admin, $this->owner)->assertOk();
     $this->server->refresh()->update(['lifecycle' => ServerLifecycle::MIGRATING]);
@@ -108,7 +108,7 @@ it('reports a server that is being moved instead of starting it with the account
     Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/status/start'));
 });
 
-it('reports a server whose node did not take the suspension', function () {
+it('reports a server whose node did not take the suspension', function (): void {
     Http::fake(['*' => Http::response(['errors' => 'down'], 500)]);
 
     suspendAccount($this->admin, $this->owner)
@@ -119,7 +119,7 @@ it('reports a server whose node did not take the suspension', function () {
         ->and($this->server->fresh()->isSuspended())->toBeFalse();
 });
 
-it('suspends a server with no guest without asking its node', function () {
+it('suspends a server with no guest without asking its node', function (): void {
     Http::fake(['*' => Http::response(['errors' => 'down'], 500)]);
     $this->server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
 
@@ -130,7 +130,7 @@ it('suspends a server with no guest without asking its node', function () {
     expect($this->server->fresh()->isSuspended())->toBeTrue();
 });
 
-it('turns a suspended account away from the API and the login form', function () {
+it('turns a suspended account away from the API and the login form', function (): void {
     fakeRunningGuest();
     $this->owner->update(['password' => 'Sup3rSecret!']);
     $token = $this->owner->createToken('cli', ApiKeyType::ACCOUNT)->plainTextToken;
@@ -148,7 +148,7 @@ it('turns a suspended account away from the API and the login form', function ()
     $this->withToken($token)->getJson('/api/client/v1/servers')->assertForbidden();
 });
 
-it('says an account is suspended only once the password was right', function () {
+it('says an account is suspended only once the password was right', function (): void {
     $user = User::factory()->create(['password' => 'Sup3rSecret!', 'suspended_at' => now()]);
     secondFactorPasskey($user);
 
@@ -163,7 +163,7 @@ it('says an account is suspended only once the password was right', function () 
         ->assertSessionMissing('login.id');
 });
 
-it('will not give a server to a suspended account', function () {
+it('will not give a server to a suspended account', function (): void {
     fakeRunningGuest();
     $other = User::factory()->create(['suspended_at' => now()]);
 
@@ -172,11 +172,11 @@ it('will not give a server to a suspended account', function () {
         ->assertJsonValidationErrors('user_id');
 });
 
-it('refuses to suspend the signed-in admin', function () {
+it('refuses to suspend the signed-in admin', function (): void {
     suspendAccount($this->admin, $this->admin)->assertConflict();
 });
 
-it('lists and revokes an account sessions', function () {
+it('lists and revokes an account sessions', function (): void {
     $user = User::factory()->create();
     $handler = app('session')->getHandler();
 

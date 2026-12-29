@@ -25,7 +25,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::factory()->create([
         'is_root_admin' => true,
     ]);
@@ -83,19 +83,19 @@ function liveNodeStatusPayload(): array
     ];
 }
 
-it('can fetch nodes', function () {
+it('can fetch nodes', function (): void {
     $response = $this->actingAs($this->user)->getJson('/api/admin/nodes');
 
     $response->assertOk();
 });
 
-it('can fetch a node', function () {
+it('can fetch a node', function (): void {
     $response = $this->actingAs($this->user)->getJson("/api/admin/nodes/{$this->node->id}");
 
     $response->assertOk();
 });
 
-it('can fetch live node status', function () {
+it('can fetch live node status', function (): void {
     Http::fake([
         '*/api2/json/nodes/*/status' => Http::response(['data' => liveNodeStatusPayload()], 200),
     ]);
@@ -113,7 +113,7 @@ it('can fetch live node status', function () {
         ->assertJsonPath('data.uptime_seconds', 90_061);
 });
 
-it('handles optional live node status fields', function () {
+it('handles optional live node status fields', function (): void {
     $payload = liveNodeStatusPayload();
     unset(
         $payload['cpuinfo']['flags'],
@@ -137,7 +137,7 @@ it('handles optional live node status fields', function () {
         ->assertJsonPath('data.boot.secure_boot', null);
 });
 
-it('reports why live node status could not be read', function () {
+it('reports why live node status could not be read', function (): void {
     // The overview can only name a cause if the endpoint sends one, so an
     // unreachable node must classify rather than 500 anonymously.
     Http::fake([
@@ -153,7 +153,7 @@ it('reports why live node status could not be read', function () {
     $response->assertStatus(503)->assertJsonPath('code', 'tls_error');
 });
 
-it('classifies a rejected token separately from an unreachable host', function () {
+it('classifies a rejected token separately from an unreachable host', function (): void {
     // No Proxmox-Reason header, so this didn't come from Proxmox through Anchor
     // and the message decides.
     Http::fake([
@@ -170,7 +170,7 @@ it('classifies a rejected token separately from an unreachable host', function (
     $response->assertStatus(503)->assertJsonPath('code', 'token_invalid');
 });
 
-it('classifies any 401 Proxmox sends through Anchor as Anchor\'s token rejected', function () {
+it('classifies any 401 Proxmox sends through Anchor as Anchor\'s token rejected', function (): void {
     Http::fake([
         '*/api2/json/nodes/*/status' => Http::response(
             ['data' => null],
@@ -195,7 +195,7 @@ it('classifies any 401 Proxmox sends through Anchor as Anchor\'s token rejected'
         ->assertJsonPath('data.error_code', 'anchor_token_rejected');
 });
 
-it('tests an edited address on an unsaved copy of the node, through its agent', function () {
+it('tests an edited address on an unsaved copy of the node, through its agent', function (): void {
     $this->node->update([
         'name' => 'stored-node',
         'fqdn' => 'stored.example.test',
@@ -229,7 +229,7 @@ it('tests an edited address on an unsaved copy of the node, through its agent', 
         ->and($this->node->should_verify_tls)->toBeTrue();
 });
 
-it('can update a node', function () {
+it('can update a node', function (): void {
     $response = $this->actingAs($this->user)->putJson(
         "/api/admin/nodes/{$this->node->id}",
         nodePayload(),
@@ -238,7 +238,7 @@ it('can update a node', function () {
     $response->assertOk();
 });
 
-it('refuses an address the panel cannot resolve', function (string $fqdn, string $message) {
+it('refuses an address the panel cannot resolve', function (string $fqdn, string $message): void {
     $this->actingAs($this->user)
         ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['fqdn' => $fqdn]))
         ->assertStatus(422)
@@ -255,7 +255,7 @@ it('refuses an address the panel cannot resolve', function (string $fqdn, string
     'any other name' => ['nowhere.example.com', 'or a name in public DNS.'],
 ]);
 
-it('stores tags lowercased, de-duplicated and sorted', function () {
+it('stores tags lowercased, de-duplicated and sorted', function (): void {
     $this->actingAs($this->user)
         ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['tags' => ['NVMe', ' fra ', 'fra']]))
         ->assertOk()
@@ -264,13 +264,13 @@ it('stores tags lowercased, de-duplicated and sorted', function () {
     expect($this->node->fresh()->tags)->toBe(['fra', 'nvme']);
 });
 
-it('refuses a tag with spaces or symbols', function () {
+it('refuses a tag with spaces or symbols', function (): void {
     $this->actingAs($this->user)
         ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['tags' => ['frankfurt 1']]))
         ->assertJsonValidationErrors('tags.0');
 });
 
-it('filters nodes by every tag given, and lists the tags in use', function () {
+it('filters nodes by every tag given, and lists the tags in use', function (): void {
     $fra = Node::factory()->create(['tags' => ['fra', 'nvme']]);
     Node::factory()->create(['tags' => ['fra']]);
     Node::factory()->create(['tags' => ['ams', 'nvme']]);
@@ -287,7 +287,7 @@ it('filters nodes by every tag given, and lists the tags in use', function () {
         ->assertExactJson(['data' => ['ams', 'fra', 'nvme']]);
 });
 
-it('persists a per-node overage penalty override', function () {
+it('persists a per-node overage penalty override', function (): void {
     $response = $this->actingAs($this->user)->putJson(
         "/api/admin/nodes/{$this->node->id}",
         nodePayload(['overage_penalty' => ['action' => 'disconnect', 'rate' => null]]),
@@ -300,7 +300,7 @@ it('persists a per-node overage penalty override', function () {
         ->toBe(OveragePenaltyAction::DISCONNECT);
 });
 
-it('clears a per-node overage penalty override back to inherit', function () {
+it('clears a per-node overage penalty override back to inherit', function (): void {
     $this->node->update([
         'overage_penalty' => ['action' => 'throttle', 'rate' => 5_000_000],
     ]);
@@ -317,7 +317,7 @@ it('clears a per-node overage penalty override back to inherit', function () {
     expect($this->node->refresh()->overage_penalty)->toBeNull();
 });
 
-it('exposes the node override and the global default it falls back to', function () {
+it('exposes the node override and the global default it falls back to', function (): void {
     $this->node->update([
         'overage_penalty' => ['action' => 'throttle', 'rate' => 5_000_000],
     ]);
@@ -335,7 +335,7 @@ it('exposes the node override and the global default it falls back to', function
         ->assertJsonPath('data.default_overage_penalty.rate', 1_000_000);
 });
 
-it('reports a null override when the node inherits', function () {
+it('reports a null override when the node inherits', function (): void {
     $response = $this->actingAs($this->user)->getJson(
         "/api/admin/nodes/{$this->node->id}",
     );
@@ -345,7 +345,7 @@ it('reports a null override when the node inherits', function () {
         ->assertJsonPath('data.default_overage_penalty.action', 'throttle');
 });
 
-it("can't downsize memory below what's allocated", function () {
+it("can't downsize memory below what's allocated", function (): void {
     $node = Node::factory()->create([
         'memory' => 64 * 1024 * 1024 * 1024, // 64GB
     ]);
@@ -362,7 +362,7 @@ it("can't downsize memory below what's allocated", function () {
     $response->assertStatus(422);
 });
 
-it('can update node without false positive overallocation', function () {
+it('can update node without false positive overallocation', function (): void {
     $node = Node::factory()->create([
         'memory' => 64 * 1024 * 1024 * 1024, // 64GB
     ]);
@@ -379,13 +379,13 @@ it('can update node without false positive overallocation', function () {
     $response->assertOk();
 });
 
-it('can delete a node', function () {
+it('can delete a node', function (): void {
     $response = $this->actingAs($this->user)->deleteJson("/api/admin/nodes/{$this->node->id}");
 
     $response->assertNoContent();
 });
 
-it("can't delete a node with servers", function () {
+it("can't delete a node with servers", function (): void {
     Server::factory()->for($this->node)->for($this->user)->create();
 
     $response = $this->actingAs($this->user)->deleteJson("/api/admin/nodes/{$this->node->id}");
@@ -403,8 +403,8 @@ function nodeMigrationDeployment(Server $server)
     ]);
 }
 
-describe('forcing a node deletion', function () {
-    it('removes the node and its servers from Convoy without contacting it', function () {
+describe('forcing a node deletion', function (): void {
+    it('removes the node and its servers from Convoy without contacting it', function (): void {
         Http::preventStrayRequests();
         $server = Server::factory()->for($this->node)->for($this->user)->create();
         $block = AddressBlock::factory()->for(AddressBlockGroup::factory(), 'addressBlockGroup')->create();
@@ -431,7 +431,7 @@ describe('forcing a node deletion', function () {
         expect($nodeLog->properties)->toMatchArray(['forced' => true, 'servers_deleted' => 1]);
     });
 
-    it('takes the permission to delete servers, but not for a node without any', function () {
+    it('takes the permission to delete servers, but not for a node without any', function (): void {
         $server = Server::factory()->for($this->node)->for($this->user)->create();
         $empty = Node::factory()->create();
         $network = operator([AdminPermission::NODES_MANAGE]);
@@ -450,7 +450,7 @@ describe('forcing a node deletion', function () {
         expect($server->fresh())->toBeNull();
     });
 
-    it('takes the ability to write servers from a token', function () {
+    it('takes the ability to write servers from a token', function (): void {
         Server::factory()->for($this->node)->for($this->user)->create();
         $delete = function (array $abilities) {
             $this->app['auth']->forgetGuards();
@@ -466,7 +466,7 @@ describe('forcing a node deletion', function () {
         $delete(['nodes:write', 'servers:write'])->assertNoContent();
     });
 
-    it('drops finished migrations of servers that moved off the node', function () {
+    it('drops finished migrations of servers that moved off the node', function (): void {
         $other = Node::factory()->create();
         $moved = Server::factory()->for($other)->for($this->user)->create();
         ServerMigrationTransfer::create([
@@ -488,7 +488,7 @@ describe('forcing a node deletion', function () {
             ->and(ServerMigrationTransfer::where('server_id', $moved->id)->exists())->toBeFalse();
     });
 
-    it('refuses while a server is migrating to or from the node', function () {
+    it('refuses while a server is migrating to or from the node', function (): void {
         $other = Node::factory()->create();
         $moving = Server::factory()->for($other)->for($this->user)->create([
             'lifecycle' => ServerLifecycle::MIGRATING,
@@ -514,7 +514,7 @@ describe('forcing a node deletion', function () {
     });
 });
 
-it('records only the fields a node update changed', function () {
+it('records only the fields a node update changed', function (): void {
     $this->actingAs($this->user)
         ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload())
         ->assertOk();
@@ -531,7 +531,7 @@ it('records only the fields a node update changed', function () {
         ->and($entries[1]->properties['changed'])->toBe(['display_name']);
 });
 
-it('leaves the Anchor identity and cluster CA out of a node update', function () {
+it('leaves the Anchor identity and cluster CA out of a node update', function (): void {
     $this->node->update(['agent_uuid' => '11111111-1111-4111-8111-111111111111', 'tls_ca' => 'trusted-ca']);
 
     $this->actingAs($this->user)
@@ -546,7 +546,7 @@ it('leaves the Anchor identity and cluster CA out of a node update', function ()
         ->and($node->tls_ca)->toBe('trusted-ca');
 });
 
-it('closes a node to new servers and sets its vCPU overallocation', function () {
+it('closes a node to new servers and sets its vCPU overallocation', function (): void {
     $this->actingAs($this->user)
         ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload([
             'is_accepting_servers' => false,
@@ -564,7 +564,7 @@ it('closes a node to new servers and sets its vCPU overallocation', function () 
         ->assertJsonPath('data.cpu_overallocate', null);
 });
 
-it('changes only the fields that are given', function () {
+it('changes only the fields that are given', function (): void {
     // More is allocated than the node has, which only a change of its memory has to answer for.
     Server::factory()->for($this->node)->for($this->user)->create(['memory' => $this->node->memory * 2]);
     $attributes = fn () => Arr::except($this->node->fresh()->getAttributes(), 'updated_at');
@@ -584,7 +584,7 @@ it('changes only the fields that are given', function () {
     $patch(['fqdn' => 'nowhere.example.com'])->assertJsonValidationErrorFor('fqdn');
 });
 
-it('sets the nameservers servers built on the node get', function () {
+it('sets the nameservers servers built on the node get', function (): void {
     $this->actingAs($this->user)
         ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['nameservers' => ['9.9.9.9', '2620:fe::fe']]))
         ->assertOk()
@@ -600,7 +600,7 @@ it('sets the nameservers servers built on the node get', function () {
         ->assertJsonPath('data.nameservers', null);
 });
 
-it('takes an address the way it is copied, and says at the field when it is no use', function () {
+it('takes an address the way it is copied, and says at the field when it is no use', function (): void {
     $this->node->update(['agent_public_url' => null]);
     Http::fake(['*' => Http::response(['data' => liveNodeStatusPayload()], 200)]);
     $test = fn (string $address) => $this->actingAs($this->user)->postJson(
@@ -620,7 +620,7 @@ it('takes an address the way it is copied, and says at the field when it is no u
         ->assertJsonPath('data.fqdn', 'saved.example.test');
 });
 
-it('checks a node again right after its address changed', function () {
+it('checks a node again right after its address changed', function (): void {
     $this->actingAs($this->user)
         ->putJson("/api/admin/nodes/{$this->node->id}", nodePayload(['display_name' => 'Renamed', 'fqdn' => $this->node->fqdn, 'name' => $this->node->name, 'should_verify_tls' => $this->node->should_verify_tls]))
         ->assertOk();

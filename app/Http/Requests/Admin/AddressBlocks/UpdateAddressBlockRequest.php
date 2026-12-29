@@ -26,7 +26,7 @@ class UpdateAddressBlockRequest extends BaseApiRequest
 
         // A NAT network's block is its subnet in Proxmox. Its name and
         // description can still change; nothing that moves the range can.
-        $validator->after(function (Validator $validator) use ($addressBlock) {
+        $validator->after(function (Validator $validator) use ($addressBlock): void {
             $refusal = $addressBlock->addressBlockGroup->natPoolRefusal(AddressBlockGroup::natBlocksFixed());
 
             if ($refusal === null) {
@@ -70,7 +70,7 @@ class UpdateAddressBlockRequest extends BaseApiRequest
         $hasAttachedAddresses = $addressBlock->addresses()->whereNotNull('server_id')->exists();
 
         // Add validation for critical fields that can't be changed if IPs are attached to servers
-        $criticalFieldValidation = function (string $attribute, mixed $value, \Closure $fail) use ($addressBlock, $hasAttachedAddresses) {
+        $criticalFieldValidation = function (string $attribute, mixed $value, \Closure $fail) use ($addressBlock, $hasAttachedAddresses): void {
             $unchanged = $attribute === 'base_ip'
                 ? IpAddress::same($value, $addressBlock->base_ip)
                 : $value == $addressBlock->{$attribute};
@@ -85,7 +85,7 @@ class UpdateAddressBlockRequest extends BaseApiRequest
         // and can't be changed if IPs are attached to servers
         $rules['base_ip'] = [
             'required',
-            function (string $attribute, mixed $value, \Closure $fail) use ($addressBlock) {
+            function (string $attribute, mixed $value, \Closure $fail) use ($addressBlock): void {
                 $version = $addressBlock->version;
 
                 if ($version === AddressVersion::IPv4 && ! filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
@@ -105,7 +105,7 @@ class UpdateAddressBlockRequest extends BaseApiRequest
 
         $rules['gateway'] = [
             'nullable',
-            function (string $attribute, mixed $value, \Closure $fail) use ($addressBlock) {
+            function (string $attribute, mixed $value, \Closure $fail) use ($addressBlock): void {
                 if (empty($value)) {
                     return;
                 }

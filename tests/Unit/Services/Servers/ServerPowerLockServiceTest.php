@@ -16,7 +16,7 @@ use App\Services\Servers\SendServerPowerCommand;
 use App\Support\StoredData;
 use Illuminate\Support\Facades\Cache;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
 
     // A bare model is enough — the lock keys only off $server->id, no DB needed.
@@ -28,7 +28,7 @@ beforeEach(function () {
     $this->lock = new ServerPowerLockService($this->activity, Mockery::mock(ProxmoxServerClient::class));
 });
 
-it('records the pending action when the lock is acquired', function () {
+it('records the pending action when the lock is acquired', function (): void {
     expect($this->lock->pending($this->server))->toBeNull();
 
     $pending = $this->lock->acquire($this->server, PowerCommand::RESTART);
@@ -37,7 +37,7 @@ it('records the pending action when the lock is acquired', function () {
         ->and($this->lock->pending($this->server)->command)->toBe(PowerCommand::RESTART);
 });
 
-it('keeps the action pending until a task has been attached', function () {
+it('keeps the action pending until a task has been attached', function (): void {
     // Between acquire() and attachTask() there is no UPID to poll, so resolve()
     // must leave the lock in place — never clear it — until the command's task
     // is on record. The activity client is never touched in this window.
@@ -46,14 +46,14 @@ it('keeps the action pending until a task has been attached', function () {
     expect($this->lock->resolve($this->server)?->command)->toBe(PowerCommand::RESTART);
 });
 
-it('rejects a second acquire while the lock is held', function () {
+it('rejects a second acquire while the lock is held', function (): void {
     $this->lock->acquire($this->server, PowerCommand::START);
 
     expect(fn () => $this->lock->acquire($this->server, PowerCommand::SHUTDOWN))
         ->toThrow(PowerActionInProgressException::class);
 });
 
-it('can be re-acquired after release', function () {
+it('can be re-acquired after release', function (): void {
     $this->lock->acquire($this->server, PowerCommand::START);
     $this->lock->release($this->server);
 
@@ -62,7 +62,7 @@ it('can be re-acquired after release', function () {
         ->toBe(PowerCommand::SHUTDOWN);
 });
 
-it('drops a previous action result when a new action is acquired', function () {
+it('drops a previous action result when a new action is acquired', function (): void {
     // A finished action left its outcome behind; starting a fresh action must
     // clear it so a stale result can't sit alongside the one now in flight.
     $stale = new PowerActionResultData(PowerCommand::SHUTDOWN, now()->toIso8601String(), true, 'OK');
@@ -75,7 +75,7 @@ it('drops a previous action result when a new action is acquired', function () {
     expect($this->lock->result($this->server))->toBeNull();
 });
 
-it('releases the lock when the Proxmox command fails, so it can be retried', function () {
+it('releases the lock when the Proxmox command fails, so it can be retried', function (): void {
     $client = Mockery::mock(ProxmoxPowerClient::class);
     $client->shouldReceive('setServer')->andReturnSelf();
     $client->shouldReceive('send')->once()->andThrow(new RuntimeException('proxmox down'));

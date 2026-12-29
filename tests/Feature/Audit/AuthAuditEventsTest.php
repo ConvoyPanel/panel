@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
  * controllers behind it are Fortify's. These drive the events the way a real sign-in does.
  */
 
-it('records a successful login against the user who logged in', function () {
+it('records a successful login against the user who logged in', function (): void {
     $user = User::factory()->create();
 
     Auth::login($user);
@@ -22,7 +22,7 @@ it('records a successful login against the user who logged in', function () {
         ->and($log->actor_label)->toBe($user->name);
 });
 
-it('records a logout', function () {
+it('records a logout', function (): void {
     $user = User::factory()->create();
 
     Auth::login($user);
@@ -31,7 +31,7 @@ it('records a logout', function () {
     expect(AuditLog::query()->forEvent(AuditEvent::AUTH_LOGOUT)->sole()->actor->is($user))->toBeTrue();
 });
 
-it('records a failed login with the attempted email but never the password', function () {
+it('records a failed login with the attempted email but never the password', function (): void {
     User::factory()->create(['email' => 'target@example.com']);
 
     Auth::attempt(['email' => 'target@example.com', 'password' => 'wrong-password-value']);
@@ -45,7 +45,7 @@ it('records a failed login with the attempted email but never the password', fun
         ->and(json_encode($log->getAttributes()))->not->toContain('wrong-password-value');
 });
 
-it('keeps authentication events forever', function () {
+it('keeps authentication events forever', function (): void {
     $user = User::factory()->create();
     Auth::login($user);
 

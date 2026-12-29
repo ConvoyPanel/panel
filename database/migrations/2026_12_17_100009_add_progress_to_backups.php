@@ -12,14 +12,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->unsignedTinyInteger('progress')->nullable()->after('size');
         });
     }
 
     public function down(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->dropColumn('progress');
         });
     }

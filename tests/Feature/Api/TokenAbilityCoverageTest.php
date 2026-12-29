@@ -36,14 +36,14 @@ function applicationRouteResources(): array
         ->all();
 }
 
-it('has an ability resource for every application API route', function () {
+it('has an ability resource for every application API route', function (): void {
     expect(applicationRouteResources())->each->toBeIn(TokenAbilities::RESOURCES);
 });
 
-it('has no ability resource without a route to serve it', function () {
+it('has no ability resource without a route to serve it', function (): void {
     expect(TokenAbilities::RESOURCES)->each->toBeIn(applicationRouteResources());
 });
 
-it('no longer offers the retired template-groups resource', function () {
+it('no longer offers the retired template-groups resource', function (): void {
     expect(TokenAbilities::all())->not->toContain('template-groups:read');
 });

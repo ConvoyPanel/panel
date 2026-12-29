@@ -6,7 +6,7 @@ use App\Models\NetworkInterface;
 use App\Models\Node;
 use App\Models\User;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::factory()->create([
         'is_root_admin' => true,
     ]);
@@ -22,7 +22,7 @@ beforeEach(function () {
     ]);
 });
 
-it('can fetch addresses', function () {
+it('can fetch addresses', function (): void {
     $response = $this->actingAs($this->user)->getJson(
         "/api/admin/nodes/{$this->node->id}/addresses",
     );

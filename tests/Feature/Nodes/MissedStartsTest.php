@@ -68,7 +68,7 @@ function missedStarts(): array
         ->all();
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     $this->freezeSecond();
 
@@ -110,7 +110,7 @@ function restartNode(array $states = [101 => 'running', 102 => 'stopped']): void
     pollFinds(120, $states);
 }
 
-it('lists a server that ran before the restart and is off now, with the reason', function () {
+it('lists a server that ran before the restart and is off now, with the reason', function (): void {
     Storage::factory()->create(['name' => 'nas', 'display_name' => 'NAS'])->nodes()->attach($this->node);
     $this->tasks['qmstart'] = [
         nodeTask('qmstart', now()->addMinutes(11), 'OK', '101'),
@@ -135,7 +135,7 @@ it('lists a server that ran before the restart and is off now, with the reason',
     Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
 });
 
-it('says why Proxmox did not start it', function (array $tasks, int $onboot, MissedStartCause $cause, ?string $storage) {
+it('says why Proxmox did not start it', function (array $tasks, int $onboot, MissedStartCause $cause, ?string $storage): void {
     $this->onboot = $onboot;
     $this->tasks['qmstart'] = array_map(fn (string $outcome) => nodeTask('qmstart', now()->addMinutes(11), $outcome, '102'), $tasks);
     restartNode();
@@ -149,7 +149,7 @@ it('says why Proxmox did not start it', function (array $tasks, int $onboot, Mis
     'it started and went off' => [['OK'], 1, MissedStartCause::UNKNOWN, null],
 ]);
 
-it('waits until Proxmox is done starting servers', function () {
+it('waits until Proxmox is done starting servers', function (): void {
     $this->tasks['startall'] = [nodeTask('startall', now()->addMinutes(11), null)];
     restartNode();
 
@@ -163,7 +163,7 @@ it('waits until Proxmox is done starting servers', function () {
     expect(MissedStart::query()->count())->toBe(0);
 });
 
-it('waits longer for a node that does not say whether it is done, and for high availability', function (string $case) {
+it('waits longer for a node that does not say whether it is done, and for high availability', function (string $case): void {
     $case === 'silent node' ? $this->tasks = ['startall' => false, 'qmstart' => false] : $this->tasks['startall'] = [nodeTask('startall', now()->addMinutes(11))];
     $haState = $case === 'silent node' ? null : 'started';
 
@@ -176,7 +176,7 @@ it('waits longer for a node that does not say whether it is done, and for high a
     expect(missedStarts())->toHaveKey('db');
 })->with(['silent node', 'high availability']);
 
-it('leaves out a server that somebody turned off before', function () {
+it('leaves out a server that somebody turned off before', function (): void {
     $this->travel(10)->minutes();
     pollFinds(87000, [101 => 'running', 102 => 'stopped']);
     // The node was then shut down in order: Proxmox stops the servers while it still answers.
@@ -189,7 +189,7 @@ it('leaves out a server that somebody turned off before', function () {
     expect(array_keys(missedStarts()))->toBe(['web']);
 });
 
-it('goes by the last poll when the node went down at once', function () {
+it('goes by the last poll when the node went down at once', function (): void {
     $this->travel(5)->minutes();
     pollFinds(86700, [101 => 'stopped', 102 => 'running']);
     restartNode([101 => 'stopped', 102 => 'stopped']);
@@ -197,7 +197,7 @@ it('goes by the last poll when the node went down at once', function () {
     expect(array_keys(missedStarts()))->toBe(['db']);
 });
 
-it('does not take a node that was only away for one that restarted', function () {
+it('does not take a node that was only away for one that restarted', function (): void {
     $this->travel(30)->minutes();
     pollFinds(86400 + 1800, [101 => 'running', 102 => 'stopped']);
 
@@ -205,7 +205,7 @@ it('does not take a node that was only away for one that restarted', function ()
     Http::assertNothingSent();
 });
 
-it('ignores a node that has only just come up', function () {
+it('ignores a node that has only just come up', function (): void {
     $this->travel(12)->minutes();
     pollFinds(0, []);
     expect($this->node->fresh()->running_servers)->toBe([$this->web->id => null, $this->db->id => null]);
@@ -220,7 +220,7 @@ it('ignores a node that has only just come up', function () {
     expect(array_keys(missedStarts()))->toBe(['db']);
 });
 
-it('leaves out one that is off for another reason', function (array $state) {
+it('leaves out one that is off for another reason', function (array $state): void {
     $this->db->forceFill($state)->save();
     restartNode();
 
@@ -231,7 +231,7 @@ it('leaves out one that is off for another reason', function (array $state) {
     'flagged' => [['flagged_at' => '2026-01-01 00:00:00', 'flag_reason' => ServerFlagReason::GUEST_MISSING]],
 ]);
 
-it('takes it off the list once it runs, is suspended or its node is down again', function (Closure $change) {
+it('takes it off the list once it runs, is suspended or its node is down again', function (Closure $change): void {
     restartNode();
     expect(missedStarts())->toHaveKey('db');
 
@@ -240,25 +240,25 @@ it('takes it off the list once it runs, is suspended or its node is down again',
     expect(missedStarts())->toBe([]);
 })->with([
     'started since the last poll' => [fn () => app(GuestStateCache::class)->observe($this->db->fresh(), PowerState::RUNNING)],
-    'seen running' => [function () {
+    'seen running' => [function (): void {
         $this->travel(1)->minutes();
         pollFinds(180, [101 => 'running', 102 => 'running']);
         expect(MissedStart::query()->count())->toBe(0);
     }],
     'suspended' => [fn () => $this->db->forceFill(['suspended_at' => now()])->save()],
-    'rebuilt, and left off' => [function () {
+    'rebuilt, and left off' => [function (): void {
         $this->db->update(['lifecycle' => ServerLifecycle::INSTALLING]);
         pollFinds(180, [101 => 'running', 102 => 'stopped']);
         $this->db->update(['lifecycle' => ServerLifecycle::READY]);
     }],
     'node down' => [fn () => $this->node->refresh()->forceFill(['status' => NodeStatus::UNREACHABLE])->save()],
-    'after a week' => [function () {
+    'after a week' => [function (): void {
         $this->travel(8)->days();
         pollFinds(120 + 8 * 86400, [101 => 'running', 102 => 'stopped']);
     }],
 ]);
 
-it('keeps it on the list over another restart, and asks the node nothing in between', function () {
+it('keeps it on the list over another restart, and asks the node nothing in between', function (): void {
     restartNode();
     Http::assertSentCount(3);
 
@@ -275,7 +275,7 @@ it('keeps it on the list over another restart, and asks the node nothing in betw
         ->and(AuditLog::query()->where('event', AuditEvent::SERVER_START_MISSED)->count())->toBe(1);
 });
 
-it('is in the dashboard\'s answer, uncached', function () {
+it('is in the dashboard\'s answer, uncached', function (): void {
     $admin = admin();
     $overview = fn () => $this->actingAs($admin)->getJson('/api/admin/overview')->assertOk()->json('data.missed_starts');
 
@@ -288,7 +288,7 @@ it('is in the dashboard\'s answer, uncached', function () {
         ->and($overview()[0]['servers'][0])->toMatchArray(['uuid' => $this->db->uuid, 'name' => 'db', 'cause' => 'unknown', 'storage' => null]);
 });
 
-it('names servers on the dashboard only for someone who may see servers', function () {
+it('names servers on the dashboard only for someone who may see servers', function (): void {
     restartNode();
     $this->db->update(['lifecycle' => ServerLifecycle::INSTALL_FAILED]);
     $overview = function (array $abilities) {

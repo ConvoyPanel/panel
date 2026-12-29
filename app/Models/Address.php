@@ -156,14 +156,14 @@ class Address extends Model
 
     public function scopeWithIPv4(Builder $query): Builder
     {
-        return $query->whereHas('addressBlock', function (Builder $query) {
+        return $query->whereHas('addressBlock', function (Builder $query): void {
             $query->where('version', AddressVersion::IPv4);
         });
     }
 
     public function scopeWithIPv6(Builder $query): Builder
     {
-        return $query->whereHas('addressBlock', function (Builder $query) {
+        return $query->whereHas('addressBlock', function (Builder $query): void {
             $query->where('version', AddressVersion::IPv6);
         });
     }

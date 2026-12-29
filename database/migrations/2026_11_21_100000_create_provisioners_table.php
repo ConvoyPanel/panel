@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('provisioners', function (Blueprint $table) {
+        Schema::create('provisioners', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->string('name')->unique();
@@ -19,7 +19,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('image_definition_provisioner', function (Blueprint $table) {
+        Schema::create('image_definition_provisioner', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('image_definition_id')->constrained()->cascadeOnDelete();
             $table->foreignId('provisioner_id')->constrained()->cascadeOnDelete();
@@ -29,7 +29,7 @@ return new class extends Migration
             $table->unique(['image_definition_id', 'provisioner_id']);
         });
 
-        Schema::create('provisioning_runs', function (Blueprint $table) {
+        Schema::create('provisioning_runs', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             // Null once the server is gone. The row stays so the sweeper can

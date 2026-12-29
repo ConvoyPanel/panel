@@ -15,14 +15,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('server_migration_transfers', function (Blueprint $table) {
+        Schema::table('server_migration_transfers', function (Blueprint $table): void {
             $table->timestamp('source_destroy_requested_at')->nullable()->after('verified_at');
         });
     }
 
     public function down(): void
     {
-        Schema::table('server_migration_transfers', function (Blueprint $table) {
+        Schema::table('server_migration_transfers', function (Blueprint $table): void {
             $table->dropColumn('source_destroy_requested_at');
         });
     }

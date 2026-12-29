@@ -207,7 +207,7 @@ class ServerNetworkService
                 /**
                  * @throws RequestException
                  */
-                function (NetworkDeviceData $device) use ($server, $addresses) {
+                function (NetworkDeviceData $device) use ($server, $addresses): void {
                     [$deviceId, $_] = $device->toProxmoxString();
                     $this->firewallService->lockIps(
                         $server,

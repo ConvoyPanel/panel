@@ -27,7 +27,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->foreignId('cluster_id')
                 ->nullable()
                 ->after('name')
@@ -49,14 +49,14 @@ return new class extends Migration
             DB::table('nodes')->where('id', $node->id)->update(['cluster_id' => $clusterId]);
         }
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn('cluster_name');
         });
     }
 
     public function down(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->string('cluster_name')->nullable()->after('name');
         });
 
@@ -67,7 +67,7 @@ return new class extends Migration
             DB::table('nodes')->where('cluster_id', $cluster->id)->update(['cluster_name' => $cluster->name]);
         }
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('cluster_id');
         });
     }

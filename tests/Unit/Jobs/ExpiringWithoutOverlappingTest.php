@@ -18,7 +18,7 @@ function overlappingJob(): object
     };
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     // The middleware takes its lock from whichever cache repository the container hands out.
     // Pinning the default to the array store keeps the timing test deterministic — travel()
     // moves Carbon, which the array store honors and a live Redis TTL does not.
@@ -27,7 +27,7 @@ beforeEach(function () {
     $this->cache = Cache::store('array');
 });
 
-it('expires the lock shortly after the job would have been killed', function () {
+it('expires the lock shortly after the job would have been killed', function (): void {
     $middleware = new ExpiringWithoutOverlapping('7', 60);
 
     // Laravel's default of 0 means a Redis lock that never expires, so a worker killed mid-job
@@ -37,13 +37,13 @@ it('expires the lock shortly after the job would have been killed', function () 
         ->and(ExpiringWithoutOverlapping::EXPIRY_MARGIN)->toBeGreaterThan(0);
 });
 
-it('keeps its locks out of the keyspace the unfixed version used', function () {
+it('keeps its locks out of the keyspace the unfixed version used', function (): void {
     // Locks stranded by an earlier release have no TTL and are still sitting in Valkey. A
     // separate prefix orphans them instead of inheriting them.
     expect((new ExpiringWithoutOverlapping('7', 60))->prefix)->not->toBe('laravel-queue-overlap:');
 });
 
-it('releases the lock when the job throws', function () {
+it('releases the lock when the job throws', function (): void {
     $middleware = new ExpiringWithoutOverlapping('7', 60);
     $job = overlappingJob();
 
@@ -53,14 +53,14 @@ it('releases the lock when the job throws', function () {
     expect($this->cache->lock($middleware->getLockKey($job), 10)->get())->toBeTrue();
 });
 
-it('holds a blocked job off instead of spinning on the lock', function () {
+it('holds a blocked job off instead of spinning on the lock', function (): void {
     $middleware = new ExpiringWithoutOverlapping('7', 60);
     $job = overlappingJob();
 
     $this->cache->lock($middleware->getLockKey($job), $middleware->expiresAfter)->get();
 
     $ran = false;
-    $middleware->handle($job, function () use (&$ran) {
+    $middleware->handle($job, function () use (&$ran): void {
         $ran = true;
     });
 
@@ -71,7 +71,7 @@ it('holds a blocked job off instead of spinning on the lock', function () {
         ->and($job->releasedAfter)->toBeGreaterThan(0);
 });
 
-it('lets a later job through once an abandoned lock has aged out', function () {
+it('lets a later job through once an abandoned lock has aged out', function (): void {
     $middleware = new ExpiringWithoutOverlapping('7', 60);
     $job = overlappingJob();
 
@@ -82,14 +82,14 @@ it('lets a later job through once an abandoned lock has aged out', function () {
     $this->travel($middleware->expiresAfter + 1)->seconds();
 
     $ran = false;
-    $middleware->handle($job, function () use (&$ran) {
+    $middleware->handle($job, function () use (&$ran): void {
         $ran = true;
     });
 
     expect($ran)->toBeTrue();
 });
 
-it('is used by every job that guards against overlap', function () {
+it('is used by every job that guards against overlap', function (): void {
     $offenders = [];
 
     foreach (Finder::create()->files()->in(base_path('app/Jobs'))->name('*.php') as $file) {
@@ -103,7 +103,7 @@ it('is used by every job that guards against overlap', function () {
     expect($offenders)->toBe([]);
 });
 
-it('only guards jobs that set a timeout of their own', function () {
+it('only guards jobs that set a timeout of their own', function (): void {
     $offenders = [];
 
     foreach (Finder::create()->files()->in(base_path('app/Jobs'))->name('*.php') as $file) {

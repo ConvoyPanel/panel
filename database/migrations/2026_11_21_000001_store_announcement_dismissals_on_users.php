@@ -20,7 +20,7 @@ return new class extends Migration
     public function up(): void
     {
         if (! Schema::hasColumn('users', 'dismissed_announcements')) {
-            Schema::table('users', function (Blueprint $table) {
+            Schema::table('users', function (Blueprint $table): void {
                 $table->json('dismissed_announcements')->nullable();
             });
         }
@@ -46,7 +46,7 @@ return new class extends Migration
     public function down(): void
     {
         // 5.x's table isn't recreated: a fresh install never had it.
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropColumn('dismissed_announcements');
         });
     }

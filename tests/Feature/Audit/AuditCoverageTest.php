@@ -84,7 +84,7 @@ function mutatingAuditedRoutes(): array
     return $routes;
 }
 
-it('audits every mutating api route, or exempts it on purpose', function () {
+it('audits every mutating api route, or exempts it on purpose', function (): void {
     $unaudited = [];
 
     // A guard on the guard: if route discovery ever returns nothing, every assertion below passes
@@ -118,7 +118,7 @@ it('audits every mutating api route, or exempts it on purpose', function () {
         .implode("\n  ", $unaudited));
 });
 
-it('keeps the exemption list free of entries nothing uses', function () {
+it('keeps the exemption list free of entries nothing uses', function (): void {
     // A stale exemption is a hole nobody is watching: the route it excused is gone, but the entry
     // would silently excuse any future controller that happens to reuse the name.
     $handlers = array_map(

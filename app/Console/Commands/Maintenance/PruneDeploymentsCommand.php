@@ -93,7 +93,7 @@ class PruneDeploymentsCommand extends Command
         if ($count > 0) {
             $this->info("Marking {$count} stuck deployments as failed.");
 
-            $stuckDeploymentsQuery->with('server')->chunkById(100, function ($deployments) {
+            $stuckDeploymentsQuery->with('server')->chunkById(100, function ($deployments): void {
                 $deploymentIds = $deployments->pluck('id')->toArray();
                 $serverIds = $deployments->pluck('server_id')->unique()->toArray();
 

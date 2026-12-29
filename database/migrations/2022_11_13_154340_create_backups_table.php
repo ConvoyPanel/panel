@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('backups', function (Blueprint $table) {
+        Schema::create('backups', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('server_id')->constrained()->onDelete('cascade');
             $table->boolean('successful')->default(false);

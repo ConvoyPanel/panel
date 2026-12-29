@@ -50,7 +50,7 @@ class BackupArchiveCheckService
             ->whereNull('error_code')
             ->whereNotNull('completed_at')
             ->with(['server', 'storage'])
-            ->chunkById(500, function (Collection $backups) use ($listings, $located, $isComplete) {
+            ->chunkById(500, function (Collection $backups) use ($listings, $located, $isComplete): void {
                 /** @var Collection<int, Backup> $backups */
                 foreach ($backups as $backup) {
                     $this->checkOne($backup, $listings, $located, $isComplete);

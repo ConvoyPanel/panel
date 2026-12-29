@@ -15,7 +15,7 @@ function sshWireString(string $value): string
     return pack('N', strlen($value)).$value;
 }
 
-it('reads the type, size and fingerprint ssh-keygen gives', function (string $line, HostKeyType $type, int $bits, string $fingerprint) {
+it('reads the type, size and fingerprint ssh-keygen gives', function (string $line, HostKeyType $type, int $bits, string $fingerprint): void {
     $key = SshPublicKey::parse($line);
 
     expect($key)->not->toBeNull()
@@ -29,26 +29,26 @@ it('reads the type, size and fingerprint ssh-keygen gives', function (string $li
     'rsa 3072' => [TEST_RSA_3072_KEY, HostKeyType::RSA, 3072, 'SHA256:OeDADjzP5xPltML6h+7zQ/ma5VHpQuIHYNiABusH8OA'],
 ]);
 
-it('reads a key file with its comment and trailing newline', function () {
+it('reads a key file with its comment and trailing newline', function (): void {
     $key = SshPublicKey::parse(TEST_ED25519_KEY." root@web-01\n");
 
     expect($key?->line())->toBe(TEST_ED25519_KEY);
 });
 
-it('refuses a blob that names another algorithm than its line', function () {
+it('refuses a blob that names another algorithm than its line', function (): void {
     // The ed25519 blob behind an RSA label.
     $blob = explode(' ', TEST_ED25519_KEY)[1];
 
     expect(SshPublicKey::parse("ssh-rsa {$blob}"))->toBeNull();
 });
 
-it('refuses an ECDSA blob on another curve than its algorithm', function () {
+it('refuses an ECDSA blob on another curve than its algorithm', function (): void {
     $blob = sshWireString('ecdsa-sha2-nistp384').sshWireString('nistp256').sshWireString(str_repeat("\x04", 65));
 
     expect(SshPublicKey::parse('ecdsa-sha2-nistp384 '.base64_encode($blob)))->toBeNull();
 });
 
-it('refuses what is not a key it shows', function (string $line) {
+it('refuses what is not a key it shows', function (string $line): void {
     expect(SshPublicKey::parse($line))->toBeNull();
 })->with([
     'nothing' => [''],

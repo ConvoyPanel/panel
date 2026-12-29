@@ -13,7 +13,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     [, $this->node, $this->server] = createServerModel();
     $this->server->update(['lifecycle' => ServerLifecycle::READY]);
@@ -29,7 +29,7 @@ beforeEach(function () {
     $this->url = "/api/admin/servers/{$this->server->uuid}/disks/{$this->disk->id}/move";
 });
 
-it('starts the copy, and moves the disk and the server once Proxmox has finished', function () {
+it('starts the copy, and moves the disk and the server once Proxmox has finished', function (): void {
     Queue::fake();
     fakeProxmox([
         '*/storage' => Http::response(['data' => []]),
@@ -59,7 +59,7 @@ it('starts the copy, and moves the disk and the server once Proxmox has finished
         ->and($this->server->refresh()->storage_id)->toBe($this->target->id);
 });
 
-it('leaves the disk where it was when the copy fails', function () {
+it('leaves the disk where it was when the copy fails', function (): void {
     $this->disk->update(['moving_to_storage_id' => $this->target->id]);
     $from = $this->disk->storage_id;
     Http::fake(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'storage full']))]);
@@ -71,7 +71,7 @@ it('leaves the disk where it was when the copy fails', function () {
         ->moving_to_storage_id->toBeNull();
 });
 
-it('refuses a storage on another node, or the one the disk is on', function () {
+it('refuses a storage on another node, or the one the disk is on', function (): void {
     fakeProxmox(['*/storage' => Http::response(['data' => []])]);
     $elsewhere = Storage::factory()->create(['pve_content' => 'images']);
 

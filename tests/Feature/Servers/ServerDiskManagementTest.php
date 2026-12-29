@@ -17,7 +17,7 @@ function fakeProxmoxWithStorage(array $overrides = []): void
     fakeProxmox($overrides + ['*/storage' => Http::response(['data' => []], 200)]);
 }
 
-it('lists a server\'s disks ordered by index', function () {
+it('lists a server\'s disks ordered by index', function (): void {
     [, , $server] = createServerModel();
     ServerDisk::factory()->for($server)->create(['is_primary' => true, 'disk_index' => 0, 'interface' => 'scsi0']);
     ServerDisk::factory()->for($server)->secondary()->create(['disk_index' => 1]);
@@ -30,7 +30,7 @@ it('lists a server\'s disks ordered by index', function () {
         ->assertJsonPath('data.1.is_primary', false);
 });
 
-it('fills in the primary disk\'s slot from the guest for a server built before it was recorded', function () {
+it('fills in the primary disk\'s slot from the guest for a server built before it was recorded', function (): void {
     fakeProxmox();
     [, , $server] = createServerModel();
     ServerDisk::factory()->for($server)->create(['is_primary' => true, 'disk_index' => 0]);
@@ -46,7 +46,7 @@ it('fills in the primary disk\'s slot from the guest for a server built before i
     expect(Http::recorded(fn ($request) => str_contains($request->url(), '/config')))->toHaveCount(1);
 });
 
-it('leaves the primary disk\'s slot empty on a server with no operating system yet', function () {
+it('leaves the primary disk\'s slot empty on a server with no operating system yet', function (): void {
     [, , $server] = createServerModel();
     $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
     ServerDisk::factory()->for($server)->create(['is_primary' => true, 'disk_index' => 0]);
@@ -57,7 +57,7 @@ it('leaves the primary disk\'s slot empty on a server with no operating system y
         ->assertJsonPath('data.0.interface', null);
 });
 
-it('adds a secondary disk and allocates it on Proxmox', function () {
+it('adds a secondary disk and allocates it on Proxmox', function (): void {
     fakeProxmoxWithStorage();
     [, $node, $server] = createServerModel();
     $storage = Storage::factory()->create(['name' => 'fast-nvme']);
@@ -81,7 +81,7 @@ it('adds a secondary disk and allocates it on Proxmox', function () {
         && ($request['scsi0'] ?? null) === 'fast-nvme:50,discard=on,ssd=1');
 });
 
-it('grows a secondary disk that is already on the VM', function () {
+it('grows a secondary disk that is already on the VM', function (): void {
     // The disk lives on scsi1 in the live config and the row records it.
     fakeProxmoxWithStorage(['*/config' => Http::response(
         serverConfigFixture(['scsi1' => 'nvme:vm-1-disk-1,size=10G']),
@@ -106,7 +106,7 @@ it('grows a secondary disk that is already on the VM', function () {
     expect((int) $disk->refresh()->size)->toBe(20 * BYTES_PER_GIB);
 });
 
-it('updates only the row when a pending (unbuilt) disk is resized', function () {
+it('updates only the row when a pending (unbuilt) disk is resized', function (): void {
     fakeProxmoxWithStorage();
     [, , $server] = createServerModel();
     $disk = ServerDisk::factory()->for($server)->secondary()->create([
@@ -124,7 +124,7 @@ it('updates only the row when a pending (unbuilt) disk is resized', function () 
     Http::assertNotSent(fn ($request) => str_contains($request->url(), '/resize'));
 });
 
-it('rejects shrinking a disk', function () {
+it('rejects shrinking a disk', function (): void {
     fakeProxmoxWithStorage();
     [, , $server] = createServerModel();
     $disk = ServerDisk::factory()->for($server)->secondary()->create([
@@ -140,7 +140,7 @@ it('rejects shrinking a disk', function () {
         ->assertJsonPath('code', 'cannot_shrink_disk');
 });
 
-it('rejects resizing the primary disk', function () {
+it('rejects resizing the primary disk', function (): void {
     fakeProxmoxWithStorage();
     [, , $server] = createServerModel();
     $disk = ServerDisk::factory()->for($server)->create([
@@ -157,7 +157,7 @@ it('rejects resizing the primary disk', function () {
         ->assertJsonPath('code', 'cannot_modify_primary_disk');
 });
 
-it('removes a secondary disk, detaching and purging its volume', function () {
+it('removes a secondary disk, detaching and purging its volume', function (): void {
     // Model the two-step PVE removal: `delete=scsiN` only detaches (the volume
     // reappears as `unused0`), which a second `delete=unused0` then destroys.
     // A closure fake (not a sequence) so it's robust to request count/order.
@@ -199,7 +199,7 @@ it('removes a secondary disk, detaching and purging its volume', function () {
     expect(ServerDisk::find($disk->id))->toBeNull();
 });
 
-it('removes an unbuilt secondary disk without touching Proxmox', function () {
+it('removes an unbuilt secondary disk without touching Proxmox', function (): void {
     fakeProxmox();
     [, , $server] = createServerModel();
     $disk = ServerDisk::factory()->for($server)->secondary()->create([
@@ -214,7 +214,7 @@ it('removes an unbuilt secondary disk without touching Proxmox', function () {
     Http::assertNothingSent();
 });
 
-it('rejects removing the primary disk', function () {
+it('rejects removing the primary disk', function (): void {
     fakeProxmox();
     [, , $server] = createServerModel();
     $disk = ServerDisk::factory()->for($server)->create([
@@ -230,7 +230,7 @@ it('rejects removing the primary disk', function () {
     expect(ServerDisk::find($disk->id))->not->toBeNull();
 });
 
-it('scopes the disk to its server (cross-server is a 404)', function () {
+it('scopes the disk to its server (cross-server is a 404)', function (): void {
     fakeProxmoxWithStorage();
     [, , $serverA] = createServerModel();
     [, , $serverB] = createServerModel();
@@ -246,7 +246,7 @@ it('scopes the disk to its server (cross-server is a 404)', function () {
         ->assertNotFound();
 });
 
-it('forbids a non-admin from managing disks', function () {
+it('forbids a non-admin from managing disks', function (): void {
     [$owner, , $server] = createServerModel();
     $storage = Storage::factory()->create();
 
@@ -258,7 +258,7 @@ it('forbids a non-admin from managing disks', function () {
         ->assertForbidden();
 });
 
-it('only records a disk added before the server has a guest', function () {
+it('only records a disk added before the server has a guest', function (): void {
     fakeProxmoxWithStorage();
     [, $node, $server] = createServerModel();
     $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
@@ -271,7 +271,7 @@ it('only records a disk added before the server has a guest', function () {
     Http::assertNotSent(fn ($request) => str_contains($request->url(), '/config'));
 });
 
-it('forgets a disk the node would not allocate, and says why', function () {
+it('forgets a disk the node would not allocate, and says why', function (): void {
     fakeProxmoxWithStorage([
         '*/config' => fn ($request) => Http::response($request->method() === 'POST' ? ['data' => 'UPID:config'] : serverConfigFixture()),
         '*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => 'no space left'])),
@@ -287,7 +287,7 @@ it('forgets a disk the node would not allocate, and says why', function () {
     expect($server->disks()->where('is_primary', false)->exists())->toBeFalse();
 });
 
-it('will not take a storage from another node', function () {
+it('will not take a storage from another node', function (): void {
     fakeProxmoxWithStorage();
     [, , $server] = createServerModel();
     $elsewhere = Storage::factory()->create();
@@ -297,7 +297,7 @@ it('will not take a storage from another node', function () {
         ->assertJsonValidationErrors('storage_id');
 });
 
-it('waits for a moving disk before changing any other', function () {
+it('waits for a moving disk before changing any other', function (): void {
     fakeProxmoxWithStorage();
     [, , $server] = createServerModel();
     $server->disks()->create([
@@ -319,7 +319,7 @@ it('waits for a moving disk before changing any other', function () {
     Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
 });
 
-it('refuses a size that is not a whole number of GiB', function (int|string $size) {
+it('refuses a size that is not a whole number of GiB', function (int|string $size): void {
     fakeProxmoxWithStorage();
     [, $node, $server] = createServerModel();
     $storage = Storage::factory()->create();

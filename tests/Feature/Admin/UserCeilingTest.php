@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
  * Superadmin, or to take one over through its password, its second factor, an invite or an SSO
  * link. A token with `users:write` could do the same.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     Http::fake(['https://api.pwnedpasswords.com/*' => Http::response('', 200)]);
     Notification::fake();
 
@@ -89,7 +89,7 @@ function writesOn(User $target, string $prefix = 'api/admin'): array
         ->all();
 }
 
-it('puts the ceiling on every write route under an account', function () {
+it('puts the ceiling on every write route under an account', function (): void {
     $missing = collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route) => Str::is(['api/admin/users/{user}*', 'api/application/v1/users/{user}*'], $route->uri()))
         ->reject(fn (RoutingRoute $route) => $route->methods() === ['GET', 'HEAD'])
@@ -101,8 +101,8 @@ it('puts the ceiling on every write route under an account', function () {
     expect($missing)->toBe([]);
 });
 
-describe('granting a role', function () {
-    it('refuses to make a Superadmin, however it is asked', function (array $payload) {
+describe('granting a role', function (): void {
+    it('refuses to make a Superadmin, however it is asked', function (array $payload): void {
         $this->actingAs($this->billing)
             ->withSession(confirmedSession())
             ->postJson('/api/admin/users', [
@@ -120,7 +120,7 @@ describe('granting a role', function () {
         'admin_role_id' => [fn () => ['admin_role_id' => AdminRole::superadmin()->id]],
     ]);
 
-    it('refuses to promote an existing account to Superadmin', function () {
+    it('refuses to promote an existing account to Superadmin', function (): void {
         $customer = User::factory()->create();
 
         $this->actingAs($this->billing)
@@ -135,7 +135,7 @@ describe('granting a role', function () {
         expect($customer->fresh()->isAdmin())->toBeFalse();
     });
 
-    it('refuses a role holding a permission the admin lacks', function () {
+    it('refuses a role holding a permission the admin lacks', function (): void {
         $wider = operator([AdminPermission::USERS_READ, AdminPermission::TOKENS_MANAGE])->adminRole;
         $customer = User::factory()->create();
 
@@ -162,7 +162,7 @@ describe('granting a role', function () {
             ->and(User::query()->where('email', 'accomplice@example.test')->exists())->toBeFalse();
     });
 
-    it('assigns a role whose permissions the admin holds', function () {
+    it('assigns a role whose permissions the admin holds', function (): void {
         // `users.manage` covers `users.read`, as it does on the routes.
         $narrower = operator([AdminPermission::USERS_READ, AdminPermission::SERVERS_READ])->adminRole;
         $customer = User::factory()->create();
@@ -190,7 +190,7 @@ describe('granting a role', function () {
             ->toBe($this->billing->admin_role_id);
     });
 
-    it('leaves a full administrator free to make another', function () {
+    it('leaves a full administrator free to make another', function (): void {
         $customer = User::factory()->create();
 
         $this->actingAs(admin())
@@ -206,8 +206,8 @@ describe('granting a role', function () {
     });
 });
 
-describe('acting on an account', function () {
-    it('refuses every write on a Superadmin', function () {
+describe('acting on an account', function (): void {
+    it('refuses every write on a Superadmin', function (): void {
         $root = fortifiedRoot();
         $password = $root->password;
         // Every users permission there is, so a refusal can only come from the ceiling.
@@ -240,7 +240,7 @@ describe('acting on an account', function () {
             ->and($root->invite()->exists())->toBeFalse();
     });
 
-    it('refuses an account whose role has a permission the admin lacks', function () {
+    it('refuses an account whose role has a permission the admin lacks', function (): void {
         $support = User::factory()->create([
             'admin_role_id' => AdminRole::query()->where('name', 'Support')->value('id'),
         ]);
@@ -262,7 +262,7 @@ describe('acting on an account', function () {
             ->and($support->fresh()->isSuspended())->toBeFalse();
     });
 
-    it('refuses to sign in as a Superadmin', function () {
+    it('refuses to sign in as a Superadmin', function (): void {
         $root = fortifiedRoot();
 
         $this->actingAs(operator([AdminPermission::USERS_READ, AdminPermission::USERS_IMPERSONATE]))
@@ -270,7 +270,7 @@ describe('acting on an account', function () {
             ->assertForbidden();
     });
 
-    it('signs in as an account whose role is within the admin\'s own', function () {
+    it('signs in as an account whose role is within the admin\'s own', function (): void {
         $narrower = operator([AdminPermission::USERS_READ]);
 
         $this->actingAs(operator([AdminPermission::USERS_READ, AdminPermission::USERS_IMPERSONATE]))
@@ -278,7 +278,7 @@ describe('acting on an account', function () {
             ->assertSuccessful();
     });
 
-    it('still lets the admin manage a customer', function () {
+    it('still lets the admin manage a customer', function (): void {
         $customer = User::factory()->create([
             'two_factor_secret' => encrypt('secret'),
             'two_factor_recovery_codes' => encrypt(json_encode(['code-one'])),
@@ -301,7 +301,7 @@ describe('acting on an account', function () {
         expect(User::query()->whereKey($customer->id)->exists())->toBeFalse();
     });
 
-    it('lets the admin manage an account whose role is within its own', function () {
+    it('lets the admin manage an account whose role is within its own', function (): void {
         // A subset of Billing's permissions, and Billing itself: an equal is within reach too.
         foreach ([operator([AdminPermission::USERS_READ, AdminPermission::OVERVIEW_READ]), User::factory()->create([
             'admin_role_id' => $this->billing->admin_role_id,
@@ -323,7 +323,7 @@ describe('acting on an account', function () {
         }
     });
 
-    it('leaves a full administrator free to act on another', function () {
+    it('leaves a full administrator free to act on another', function (): void {
         $root = fortifiedRoot();
 
         $this->actingAs(admin())->deleteJson("/api/admin/users/{$root->id}/two-factor")->assertNoContent();
@@ -333,7 +333,7 @@ describe('acting on an account', function () {
             ->and($root->fresh()->isSuspended())->toBeTrue();
     });
 
-    it('404s a passkey addressed through another account', function () {
+    it('404s a passkey addressed through another account', function (): void {
         // The URL names an account in reach; the passkey belongs to one that isn't.
         $root = fortifiedRoot();
         $customer = User::factory()->create();
@@ -347,8 +347,8 @@ describe('acting on an account', function () {
     });
 });
 
-describe('an invite issued by an admin in reach', function () {
-    it('can\'t be used past the account\'s second factor', function () {
+describe('an invite issued by an admin in reach', function (): void {
+    it('can\'t be used past the account\'s second factor', function (): void {
         $customer = User::factory()->create([
             'two_factor_secret' => encrypt('secret'),
             'two_factor_recovery_codes' => encrypt(json_encode(['code-one'])),
@@ -372,7 +372,7 @@ describe('an invite issued by an admin in reach', function () {
         $this->assertGuest();
     });
 
-    it('is still refused for an account out of reach', function () {
+    it('is still refused for an account out of reach', function (): void {
         $root = fortifiedRoot();
 
         $this->actingAs($this->billing)->postJson("/api/admin/users/{$root->id}/invite")->assertForbidden();
@@ -397,8 +397,8 @@ function everyScopedAbility(): array
     return array_map(fn (string $resource) => "{$resource}:*", TokenAbilities::RESOURCES);
 }
 
-describe('an API token', function () {
-    it('can\'t make a Superadmin without full access, however it is asked', function (array $payload) {
+describe('an API token', function (): void {
+    it('can\'t make a Superadmin without full access, however it is asked', function (array $payload): void {
         $this->withToken(ceilingToken(['users:write']))
             ->postJson('/api/application/v1/users', [
                 'name' => 'Escalated',
@@ -426,7 +426,7 @@ describe('an API token', function () {
         'admin_role_id' => [fn () => ['admin_role_id' => AdminRole::superadmin()->id]],
     ]);
 
-    it('can\'t assign a role holding a permission its abilities don\'t cover', function () {
+    it('can\'t assign a role holding a permission its abilities don\'t cover', function (): void {
         // Billing holds `users.manage`, which also governs /admin-roles, and reads beyond users.
         $billing = AdminRole::query()->where('name', 'Billing')->sole();
         $customer = User::factory()->create();
@@ -443,7 +443,7 @@ describe('an API token', function () {
         expect($customer->fresh()->isAdmin())->toBeFalse();
     });
 
-    it('can\'t assign tokens.manage with any scoped ability, since no token reaches /tokens', function () {
+    it('can\'t assign tokens.manage with any scoped ability, since no token reaches /tokens', function (): void {
         $everythingButTokens = operator(array_values(array_filter(
             AdminPermission::cases(),
             fn (AdminPermission $permission) => $permission !== AdminPermission::TOKENS_MANAGE,
@@ -464,7 +464,7 @@ describe('an API token', function () {
         }
     });
 
-    it('refuses every write on a Superadmin without full access', function () {
+    it('refuses every write on a Superadmin without full access', function (): void {
         $root = fortifiedRoot();
         $password = $root->password;
         $token = ceilingToken(everyScopedAbility());
@@ -491,7 +491,7 @@ describe('an API token', function () {
             ->and($root->invite()->exists())->toBeFalse();
     });
 
-    it('assigns a role its abilities cover, and manages the role\'s holders', function () {
+    it('assigns a role its abilities cover, and manages the role\'s holders', function (): void {
         // `users.read` also governs /admin-roles, and `servers.read` every servers group.
         $narrow = operator([AdminPermission::USERS_READ, AdminPermission::SERVERS_READ]);
         $token = ceilingToken([
@@ -534,7 +534,7 @@ describe('an API token', function () {
             ->and($narrow->fresh()->isSuspended())->toBeTrue();
     });
 
-    it('refuses an account whose role has a permission its abilities don\'t cover', function () {
+    it('refuses an account whose role has a permission its abilities don\'t cover', function (): void {
         $network = operator([AdminPermission::USERS_READ, AdminPermission::NODES_READ]);
         $token = ceilingToken(['users:write', 'admin-roles:read']);
 
@@ -553,7 +553,7 @@ describe('an API token', function () {
         expect(Hash::check('password', $network->fresh()->password))->toBeTrue();
     });
 
-    it('can\'t author a role without full access', function () {
+    it('can\'t author a role without full access', function (): void {
         // Otherwise it could widen a role whose holders it reaches, after taking one of them over.
         $role = operator([AdminPermission::USERS_READ])->adminRole;
         $token = ceilingToken(['users:write', 'admin-roles:write']);
@@ -578,7 +578,7 @@ describe('an API token', function () {
         expect($role->fresh()->permissions)->toBe([AdminPermission::USERS_READ->value]);
     });
 
-    it('holds a Superadmin\'s own token to its abilities too', function () {
+    it('holds a Superadmin\'s own token to its abilities too', function (): void {
         $token = admin()->createToken('integration', ApiKeyType::APPLICATION, ['users:write'])->plainTextToken;
 
         $this->withToken($token)
@@ -591,7 +591,7 @@ describe('an API token', function () {
             ->assertJsonPath('message', 'Only a token with full access can assign the Superadmin role.');
     });
 
-    it('leaves a token with full access free to make and act on a Superadmin', function () {
+    it('leaves a token with full access free to make and act on a Superadmin', function (): void {
         $root = fortifiedRoot();
         $customer = User::factory()->create();
         $token = ceilingToken(['*']);

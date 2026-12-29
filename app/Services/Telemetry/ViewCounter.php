@@ -96,7 +96,7 @@ class ViewCounter
      */
     private function index(string $key): void
     {
-        Cache::lock(self::INDEX.':lock', 5)->get(function () use ($key) {
+        Cache::lock(self::INDEX.':lock', 5)->get(function () use ($key): void {
             $index = $this->keys();
 
             if (! in_array($key, $index, true) && count($index) < self::MAX_KEYS) {

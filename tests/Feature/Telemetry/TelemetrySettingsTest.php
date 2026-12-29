@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\TelemetryContract;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'convoy.telemetry.enabled' => true,
         'convoy.telemetry.url' => 'https://console.test/api/v1/telemetry',
@@ -24,14 +24,14 @@ beforeEach(function () {
 
 $settings = fn () => app(TelemetrySettings::class)->refresh();
 
-it('shows whether reports go out', function () {
+it('shows whether reports go out', function (): void {
     $this->actingAs(admin())
         ->getJson('/api/admin/settings/telemetry')
         ->assertOk()
         ->assertExactJson(['data' => ['enabled' => true, 'disabled_by' => null]]);
 });
 
-it('names the environment variable that turned telemetry off', function (array $config, string $variable) {
+it('names the environment variable that turned telemetry off', function (array $config, string $variable): void {
     config($config);
 
     $this->actingAs(admin())
@@ -44,7 +44,7 @@ it('names the environment variable that turned telemetry off', function (array $
     [['convoy.telemetry.url' => ''], 'CONVOY_TELEMETRY_URL'],
 ]);
 
-it('erases the console\'s copy and starts a new installation when turned off', function () use ($settings) {
+it('erases the console\'s copy and starts a new installation when turned off', function () use ($settings): void {
     $before = $settings();
     $installation = $before->installation_id;
     $before->reported_at = CarbonImmutable::now()->subDay();
@@ -70,7 +70,7 @@ it('erases the console\'s copy and starts a new installation when turned off', f
         ->toBe(['enabled' => false]);
 });
 
-it('does not erase again when it is saved off a second time', function () use ($settings) {
+it('does not erase again when it is saved off a second time', function () use ($settings): void {
     $this->actingAs(admin())->putJson('/api/admin/settings/telemetry', ['enabled' => false])->assertOk();
     $installation = $settings()->installation_id;
 
@@ -80,7 +80,7 @@ it('does not erase again when it is saved off a second time', function () use ($
     expect($settings()->installation_id)->toBe($installation);
 });
 
-it('turns back on under the new installation id', function () use ($settings) {
+it('turns back on under the new installation id', function () use ($settings): void {
     // Frozen, so the second can't tick over between the save and the check.
     $this->freezeSecond();
 
@@ -98,7 +98,7 @@ it('turns back on under the new installation id', function () use ($settings) {
         ->and($settings()->counting_since?->toDateTimeString())->toBe(now()->toDateTimeString());
 });
 
-it('cannot be turned on over the environment', function () {
+it('cannot be turned on over the environment', function (): void {
     config(['convoy.telemetry.enabled' => false]);
 
     $this->actingAs(admin())
@@ -107,7 +107,7 @@ it('cannot be turned on over the environment', function () {
         ->assertJsonValidationErrors('enabled');
 });
 
-it('asks the console to erase the installation', function () {
+it('asks the console to erase the installation', function (): void {
     Http::fake(['console.test/*' => Http::response(null, 204)]);
 
     (new EraseTelemetryJob('6f1c2c8e-9b5a-4c1e-8e0f-2a7d3b9c4e51'))->handle(app(TelemetryClient::class));
@@ -117,14 +117,14 @@ it('asks the console to erase the installation', function () {
         && $request->hasHeader('Accept', 'application/json'));
 });
 
-it('retries the erase when the console does not confirm it', function () {
+it('retries the erase when the console does not confirm it', function (): void {
     Http::fake(['console.test/*' => Http::response(null, 503)]);
 
     expect(fn () => (new EraseTelemetryJob('6f1c2c8e-9b5a-4c1e-8e0f-2a7d3b9c4e51'))->handle(app(TelemetryClient::class)))
         ->toThrow(RequestException::class);
 });
 
-it('shows the report it would send, without resetting anything', function () {
+it('shows the report it would send, without resetting anything', function (): void {
     app(ViewCounter::class)->record('admin.nodes.index', 2);
 
     $first = $this->actingAs(admin())->getJson('/api/admin/settings/telemetry/report')->assertOk()->json('data');
@@ -138,7 +138,7 @@ it('shows the report it would send, without resetting anything', function () {
     Http::assertNothingSent();
 });
 
-it('is only for admins', function () {
+it('is only for admins', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)->getJson('/api/admin/settings/telemetry')->assertForbidden();

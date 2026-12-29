@@ -5,11 +5,11 @@ use App\Models\Storage;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::factory()->create(['is_root_admin' => true]);
 });
 
-it('lists every storage across every node', function () {
+it('lists every storage across every node', function (): void {
     $one = Node::factory()->create(['display_name' => 'pve-1']);
     $two = Node::factory()->create(['display_name' => 'pve-2']);
 
@@ -34,7 +34,7 @@ it('lists every storage across every node', function () {
         ->and($byName['ceph-vm']['shared_with'][0]['id'])->toBe($one->id);
 });
 
-it('reads recorded capacity without calling Proxmox', function () {
+it('reads recorded capacity without calling Proxmox', function (): void {
     // A fleet page cannot afford one live call per node: an unreachable node
     // among them would stall the whole list for a full connect timeout.
     Http::preventStrayRequests();
@@ -59,7 +59,7 @@ it('reads recorded capacity without calling Proxmox', function () {
         ->and($row['online'])->toBeTrue();
 });
 
-it('omits a storage no node reaches', function () {
+it('omits a storage no node reaches', function (): void {
     $node = Node::factory()->create();
     $attached = Storage::factory()->create(['name' => 'local']);
     Storage::factory()->create(['name' => 'orphan']);
@@ -75,7 +75,7 @@ it('omits a storage no node reaches', function () {
     expect($names)->toBe(['local']);
 });
 
-it('requires an admin user', function () {
+it('requires an admin user', function (): void {
     $this->actingAs(User::factory()->create(['is_root_admin' => false]))
         ->getJson('/api/admin/storages')
         ->assertForbidden();

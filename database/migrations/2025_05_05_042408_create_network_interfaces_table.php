@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('network_interfaces', function (Blueprint $table) {
+        Schema::create('network_interfaces', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('node_id')->constrained()->cascadeOnDelete();
             $table->string('name');
@@ -17,7 +17,7 @@ return new class extends Migration
         });
 
         // Migrate existing network values to the new network_interfaces table
-        DB::transaction(function () {
+        DB::transaction(function (): void {
             $nodes = DB::table('nodes')->whereNotNull('network')->get();
 
             foreach ($nodes as $node) {
@@ -30,7 +30,7 @@ return new class extends Migration
             }
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn('network');
         });
     }
@@ -38,7 +38,7 @@ return new class extends Migration
     public function down(): void
     {
         // First, get the first network interface for each node and store its name in the network field
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->string('network')->nullable()->after('memory_overallocate');
         });
 
@@ -49,7 +49,7 @@ return new class extends Migration
             ->orderBy('network_interfaces.id')
             ->get()
             ->groupBy('node_id')
-            ->each(function ($nodes) {
+            ->each(function ($nodes): void {
                 $first = $nodes->first();
                 if ($first && isset($first->interface_name)) {
                     DB::table('nodes')
@@ -59,7 +59,7 @@ return new class extends Migration
             });
 
         // Make the network field non-nullable
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->string('network')->nullable(false)->change();
         });
 

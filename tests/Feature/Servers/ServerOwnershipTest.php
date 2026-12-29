@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Notification;
 /**
  * Handing a server to another account through the admin general-info endpoint.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     fakeProxmox();
     Notification::fake();
 
@@ -19,7 +19,7 @@ beforeEach(function () {
     $this->endpoint = "/api/admin/servers/{$this->server->id}";
 });
 
-it('changes the owner and records it once', function () {
+it('changes the owner and records it once', function (): void {
     $this->actingAs(admin())
         ->patchJson($this->endpoint, ['user_id' => $this->newOwner->id])
         ->assertSuccessful()
@@ -34,7 +34,7 @@ it('changes the owner and records it once', function () {
         ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_UPDATED)->exists())->toBeFalse();
 });
 
-it('records the other fields apart from the owner', function () {
+it('records the other fields apart from the owner', function (): void {
     $this->actingAs(admin())
         ->patchJson($this->endpoint, ['user_id' => $this->newOwner->id, 'name' => 'renamed'])
         ->assertSuccessful();
@@ -44,7 +44,7 @@ it('records the other fields apart from the owner', function () {
         ->and(AuditLog::query()->forEvent(AuditEvent::ADMIN_SERVER_OWNER_CHANGED)->exists())->toBeTrue();
 });
 
-it('leaves the owner alone when the same account is sent', function () {
+it('leaves the owner alone when the same account is sent', function (): void {
     $this->actingAs(admin())
         ->patchJson($this->endpoint, ['user_id' => $this->owner->id, 'name' => 'renamed'])
         ->assertSuccessful();
@@ -55,7 +55,7 @@ it('leaves the owner alone when the same account is sent', function () {
         ->toBe(['changed' => ['name']]);
 });
 
-it('drops the grant of a sub-user who becomes the owner', function () {
+it('drops the grant of a sub-user who becomes the owner', function (): void {
     subuser($this->server, [ServerPermission::POWER_START], $this->newOwner);
     subuser($this->server, [ServerPermission::POWER_START]);
 
@@ -68,7 +68,7 @@ it('drops the grant of a sub-user who becomes the owner', function () {
         ->toBe(2);
 });
 
-it('shuts the previous owner out and lets the new one in', function () {
+it('shuts the previous owner out and lets the new one in', function (): void {
     $this->actingAs(admin())
         ->patchJson($this->endpoint, ['user_id' => $this->newOwner->id])
         ->assertSuccessful();
@@ -83,7 +83,7 @@ it('shuts the previous owner out and lets the new one in', function () {
         ->assertJsonPath('data.is_owner', true);
 });
 
-it('starts the new owner\'s activity feed at the change', function () {
+it('starts the new owner\'s activity feed at the change', function (): void {
     Audit::record(AuditEvent::SERVER_POWER_SENT, subject: $this->server, actor: $this->owner);
     Audit::record(AuditEvent::SERVER_SUBUSER_ADDED, subject: $this->server, actor: $this->owner, properties: ['email' => 'friend@example.com']);
 

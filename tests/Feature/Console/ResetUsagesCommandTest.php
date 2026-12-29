@@ -7,7 +7,7 @@ use Illuminate\Support\Carbon;
 
 afterEach(fn () => Carbon::setTestNow());
 
-it('resets only servers whose anchor falls on today', function () {
+it('resets only servers whose anchor falls on today', function (): void {
     Carbon::setTestNow('2026-06-15 00:05:00');
 
     [, , $due] = createServerModel();
@@ -22,7 +22,7 @@ it('resets only servers whose anchor falls on today', function () {
         ->and($notDue->fresh()->bandwidth_usage)->toBe(500 * 1048576);
 });
 
-it('falls back to the creation day when no anchor is stored', function () {
+it('falls back to the creation day when no anchor is stored', function (): void {
     Carbon::setTestNow('2026-06-15 00:05:00');
 
     [, , $server] = createServerModel();
@@ -38,7 +38,7 @@ it('falls back to the creation day when no anchor is stored', function () {
     expect($server->fresh()->bandwidth_usage)->toBe(0);
 });
 
-it('collapses anchors past the month length onto the last day', function () {
+it('collapses anchors past the month length onto the last day', function (): void {
     // 2026 is not a leap year: February has 28 days.
     Carbon::setTestNow('2026-02-28 00:05:00');
 
@@ -54,7 +54,7 @@ it('collapses anchors past the month length onto the last day', function () {
         ->and($day10->fresh()->bandwidth_usage)->toBe(500 * 1048576);
 });
 
-it('keeps what the finished period used and sends it', function () {
+it('keeps what the finished period used and sends it', function (): void {
     Webhook::create(['url' => 'https://hooks.example.test', 'events' => ['bandwidth.*'], 'secret' => Webhook::generateSecret()]);
     [, , $server] = createServerModel();
     $server->forceFill([
@@ -84,7 +84,7 @@ it('keeps what the finished period used and sends it', function () {
         ->bandwidth->toBe(['usage' => 700, 'limit' => 1000, 'from' => '2026-05-15T00:05:00+00:00', 'to' => '2026-06-15T00:05:00+00:00']);
 });
 
-it('makes up for a day the panel was down', function () {
+it('makes up for a day the panel was down', function (): void {
     [, , $server] = createServerModel();
     $server->forceFill(['bandwidth_reset_day' => 15, 'bandwidth_period_started_at' => '2026-05-15 00:05:00', 'bandwidth_usage' => 700])->save();
 
@@ -95,7 +95,7 @@ it('makes up for a day the panel was down', function () {
         ->and($server->fresh()->bandwidthPeriodEnd()->toDateString())->toBe('2026-07-15');
 });
 
-it('knows when a period ends', function (string $start, int $day, string $end) {
+it('knows when a period ends', function (string $start, int $day, string $end): void {
     $server = new Server(['bandwidth_reset_day' => $day]);
     $server->bandwidth_period_started_at = $start;
 
@@ -109,7 +109,7 @@ it('knows when a period ends', function (string $start, int $day, string $end) {
     'over the new year' => ['2026-12-14 00:05:00', 14, '2027-01-14'],
 ]);
 
-it('finds the last reset of the servers there are', function (string $now, string $createdAt, ?int $day, string $start) {
+it('finds the last reset of the servers there are', function (string $now, string $createdAt, ?int $day, string $start): void {
     [, , $server] = createServerModel();
     $server->forceFill(['created_at' => $createdAt, 'bandwidth_reset_day' => $day])->saveQuietly();
 

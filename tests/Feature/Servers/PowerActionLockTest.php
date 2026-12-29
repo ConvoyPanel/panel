@@ -12,7 +12,7 @@ use Illuminate\Support\Sleep;
 /** Reads of a running task's status that sending a power command makes. */
 const POWER_REFUSAL_READS = 3;
 
-beforeEach(function () {
+beforeEach(function (): void {
     // The lock lives in the (array) cache, which persists across tests in a run;
     // start each case from a clean slate so ordering can't leak a held lock.
     Cache::flush();
@@ -100,7 +100,7 @@ function fakeProxmoxTaskFailing(string $exit, string ...$statuses): void
     ]);
 }
 
-it('rejects a second power command while one is already in flight', function () {
+it('rejects a second power command while one is already in flight', function (): void {
     fakeProxmoxTask('running');
 
     [$_owner, $_, $server] = createServerModel();
@@ -122,7 +122,7 @@ it('rejects a second power command while one is already in flight', function () 
     expect(Http::recorded(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), '/status/')))->toHaveCount(1);
 });
 
-it('accepts the next command once the one before has ended, without the state being read', function (string $url) {
+it('accepts the next command once the one before has ended, without the state being read', function (string $url): void {
     fakeProxmoxTask('running', 'stopped');
     [$owner, , $server] = createServerModel();
     $this->actingAs(str_contains($url, '/admin/') ? admin() : $owner);
@@ -137,7 +137,7 @@ it('accepts the next command once the one before has ended, without the state be
     expect(app(ServerPowerLockService::class)->pending($server)->command)->toBe(PowerCommand::KILL);
 })->with(['/api/admin/servers/%s/power', '/api/client/v1/servers/%s/power']);
 
-it('marks the entry of a failed action that the next command found to have ended', function () {
+it('marks the entry of a failed action that the next command found to have ended', function (): void {
     fakeProxmoxTaskFailing("command 'qm shutdown 100' failed: got timeout", 'stopped');
     [, , $server] = createServerModel();
     $this->actingAs(admin());
@@ -149,7 +149,7 @@ it('marks the entry of a failed action that the next command found to have ended
     expect($entry->properties->all())->toMatchArray(['command' => 'shutdown', 'failed' => true]);
 });
 
-it('refuses the next command during a restart until the guest runs again', function () {
+it('refuses the next command during a restart until the guest runs again', function (): void {
     // Proxmox's task has ended, and the guest is off for a moment before it starts.
     $guest = ['status' => 'stopped', 'uptime' => 0];
     fakeProxmoxTask(function () use (&$guest) {
@@ -166,7 +166,7 @@ it('refuses the next command during a restart until the guest runs again', funct
     $send('shutdown')->assertNoContent();
 });
 
-it('surfaces the pending power action on the server state', function () {
+it('surfaces the pending power action on the server state', function (): void {
     // Task still running, so the lock is held across the poll.
     fakeProxmoxTask('running');
 
@@ -190,7 +190,7 @@ it('surfaces the pending power action on the server state', function () {
         ->assertJsonPath('data.pending_power_action.command', 'start');
 });
 
-it('clears the pending action once the Proxmox task finishes', function () {
+it('clears the pending action once the Proxmox task finishes', function (): void {
     // The task is still running on the first poll, finished on the next.
     fakeProxmoxTask('running', 'stopped');
 
@@ -223,7 +223,7 @@ it('clears the pending action once the Proxmox task finishes', function () {
         ->assertNoContent();
 });
 
-it('surfaces a successful outcome once the task finishes, tied to the action that ran', function () {
+it('surfaces a successful outcome once the task finishes, tied to the action that ran', function (): void {
     fakeProxmoxTask('running', 'stopped');
 
     [$_owner, $_, $server] = createServerModel();
@@ -251,7 +251,7 @@ it('surfaces a successful outcome once the task finishes, tied to the action tha
         ->assertJsonPath('data.last_power_action.requested_at', $requestedAt);
 });
 
-it('surfaces a failed outcome with the Proxmox exit string', function () {
+it('surfaces a failed outcome with the Proxmox exit string', function (): void {
     fakeProxmoxTaskFailing("command 'qm shutdown 100' failed: got timeout", 'running', 'stopped');
 
     [$_owner, $_, $server] = createServerModel();
@@ -281,7 +281,7 @@ it('surfaces a failed outcome with the Proxmox exit string', function () {
     expect($entry->properties->all())->toMatchArray(['failed' => true]);
 });
 
-it('clears a reboot as soon as its task finishes and the guest has started again', function () {
+it('clears a reboot as soon as its task finishes and the guest has started again', function (): void {
     // A reboot begins and ends on 'running', and a fast one is never seen off:
     // the guest's uptime is what tells the new start from the old one.
     fakeProxmoxTask(fn () => ['status' => 'running', 'uptime' => 2], 'running', 'stopped');
@@ -304,7 +304,7 @@ it('clears a reboot as soon as its task finishes and the guest has started again
         ->assertJsonPath('data.pending_power_action', null);
 });
 
-it('keeps a restart pending until the guest runs again', function (string $url) {
+it('keeps a restart pending until the guest runs again', function (string $url): void {
     // Proxmox's task ends with the guest off, and the guest starts after that.
     $guest = ['status' => 'running', 'uptime' => 3600];
     fakeProxmoxTask(function () use (&$guest) {
@@ -329,7 +329,7 @@ it('keeps a restart pending until the guest runs again', function (string $url) 
         ->assertJsonPath('data.last_power_action.ok', true);
 })->with(['/api/admin/servers/%s', '/api/client/v1/servers/%s']);
 
-it('stops waiting for a guest that does not come back from a restart', function () {
+it('stops waiting for a guest that does not come back from a restart', function (): void {
     fakeProxmoxTask(fn () => ['status' => 'stopped', 'uptime' => 0], 'stopped');
     [, , $server] = createServerModel();
     $this->actingAs(admin())
@@ -343,7 +343,7 @@ it('stops waiting for a guest that does not come back from a restart', function 
     $state()->assertJsonPath('data.pending_power_action', null);
 });
 
-it('keeps the lock in place when Proxmox cannot report on the task', function () {
+it('keeps the lock in place when Proxmox cannot report on the task', function (): void {
     // The task-status probe fails (Proxmox unreachable, or the task has rotated
     // out of its log). The state read must not fail with it — the lock simply
     // stays until the TTL clears it.
@@ -373,7 +373,7 @@ it('keeps the lock in place when Proxmox cannot report on the task', function ()
         ->assertJsonPath('data.pending_power_action.command', 'shutdown');
 });
 
-it('lets a different server be powered while another holds its lock', function () {
+it('lets a different server be powered while another holds its lock', function (): void {
     fakeProxmox();
 
     [$_owner, $_, $serverA] = createServerModel();
@@ -395,7 +395,7 @@ it('lets a different server be powered while another holds its lock', function (
     expect(app(ServerPowerLockService::class)->pending($serverB))->not->toBeNull();
 });
 
-it('says why when Proxmox refuses the command right away', function (string $exit, string $code, string $message, ?string $forCustomers) {
+it('says why when Proxmox refuses the command right away', function (string $exit, string $code, string $message, ?string $forCustomers): void {
     fakeProxmox(['*/tasks/*/status' => Http::response(taskStatusFixture(['exitstatus' => $exit]))]);
     [, , $server] = createServerModel();
 
@@ -440,7 +440,7 @@ it('says why when Proxmox refuses the command right away', function (string $exi
     ],
 ]);
 
-it('refuses to start a suspended server, and still stops one', function () {
+it('refuses to start a suspended server, and still stops one', function (): void {
     fakeProxmox();
     [, , $server] = createServerModel();
     $server->update(['suspended_at' => now()]);

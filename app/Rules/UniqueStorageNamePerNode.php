@@ -16,10 +16,10 @@ class UniqueStorageNamePerNode implements ValidationRule
     public function validate(string $attribute, mixed $value, \Closure $fail): void
     {
         if (Storage::where('name', $value)
-            ->whereHas('nodes', function (Builder $query) {
+            ->whereHas('nodes', function (Builder $query): void {
                 $query->where('nodes.id', $this->nodeId);
             })
-            ->when($this->ignoreStorageId, function (Builder $query) {
+            ->when($this->ignoreStorageId, function (Builder $query): void {
                 $query->where('id', '!=', $this->ignoreStorageId);
             })
             ->exists()) {

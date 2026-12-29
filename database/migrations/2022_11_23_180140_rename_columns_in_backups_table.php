@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->renameColumn('successful', 'is_successful');
             $table->renameColumn('locked', 'is_locked');
         });
@@ -22,7 +22,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->renameColumn('is_successful', 'successful');
             $table->renameColumn('is_locked', 'locked');
         });

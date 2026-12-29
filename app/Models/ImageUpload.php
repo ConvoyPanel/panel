@@ -75,7 +75,7 @@ class ImageUpload extends Model
     {
         parent::boot();
 
-        static::creating(function (ImageUpload $model) {
+        static::creating(function (ImageUpload $model): void {
             $model->uuid = Uuid::uuid4()->toString();
         });
     }

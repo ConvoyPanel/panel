@@ -28,7 +28,7 @@ function storeSession(string $sessionId): void
 
 beforeEach(fn () => $this->freezeSecond());
 
-it('records the current web session on an authenticated request', function () {
+it('records the current web session on an authenticated request', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)->getJson('/api/client/v1/user')->assertOk();
@@ -36,7 +36,7 @@ it('records the current web session on an authenticated request', function () {
     expect(SessionRecord::query()->where('user_id', $user->id)->count())->toBe(1);
 });
 
-it('records a session whose requests carry a bearer header', function () {
+it('records a session whose requests carry a bearer header', function (): void {
     $user = User::factory()->create();
 
     $this->withCredentials()
@@ -47,7 +47,7 @@ it('records a session whose requests carry a bearer header', function () {
     expect(SessionRecord::query()->where('user_id', $user->id)->count())->toBe(1);
 });
 
-it('does not record the throwaway session of a cookieless request with a bearer header', function () {
+it('does not record the throwaway session of a cookieless request with a bearer header', function (): void {
     $user = User::factory()->create();
 
     $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'], ['Authorization' => 'Bearer junk']);
@@ -55,7 +55,7 @@ it('does not record the throwaway session of a cookieless request with a bearer 
     expect(SessionRecord::query()->count())->toBe(0);
 });
 
-it('makes remember-me cookies useless when one session is revoked', function () {
+it('makes remember-me cookies useless when one session is revoked', function (): void {
     $user = User::factory()->create(['remember_token' => 'stale-remember-token']);
     $record = seedSession($user, 'other-device');
 
@@ -66,11 +66,11 @@ it('makes remember-me cookies useless when one session is revoked', function () 
     expect($user->fresh()->remember_token)->not->toBe('stale-remember-token');
 });
 
-it('answers a signed-out request with a 401 whatever it accepts', function (string $path) {
+it('answers a signed-out request with a 401 whatever it accepts', function (string $path): void {
     $this->get($path)->assertUnauthorized()->assertJsonPath('message', 'Unauthenticated.');
 })->with(['/api/client/v1/user', '/api/admin/users', '/api/auth/identity', '/api/application/v1/users']);
 
-it('marks the account active on a session request, without touching updated_at', function () {
+it('marks the account active on a session request, without touching updated_at', function (): void {
     $user = User::factory()->create(['updated_at' => now()->subWeek()]);
 
     $this->actingAs($user)->getJson('/api/client/v1/user')->assertOk();
@@ -81,7 +81,7 @@ it('marks the account active on a session request, without touching updated_at',
         ->and($user->updated_at->toDateTimeString())->toBe(now()->subWeek()->toDateTimeString());
 });
 
-it('writes the account\'s activity at most once a minute across sessions', function () {
+it('writes the account\'s activity at most once a minute across sessions', function (): void {
     $user = User::factory()->create(['last_active_at' => now()->subSeconds(30)]);
     seedSession($user, 'another-tab', ['last_active_at' => now()->subMinutes(5)]);
 
@@ -90,7 +90,7 @@ it('writes the account\'s activity at most once a minute across sessions', funct
     expect($user->refresh()->last_active_at->toDateTimeString())->toBe(now()->subSeconds(30)->toDateTimeString());
 });
 
-it('does not mark the account active from a bearer-token request', function () {
+it('does not mark the account active from a bearer-token request', function (): void {
     $user = User::factory()->create();
     $plain = app(CreateAccountTokenService::class)
         ->handle($user, 'cli', ['servers:read'])->plainTextToken;
@@ -102,7 +102,7 @@ it('does not mark the account active from a bearer-token request', function () {
     expect($user->refresh()->last_active_at)->toBeNull();
 });
 
-it('does not record a bearer-token (sessionless) request', function () {
+it('does not record a bearer-token (sessionless) request', function (): void {
     $user = User::factory()->create();
     $plain = app(CreateAccountTokenService::class)
         ->handle($user, 'cli', ['servers:read'])->plainTextToken;
@@ -114,7 +114,7 @@ it('does not record a bearer-token (sessionless) request', function () {
     expect(SessionRecord::query()->count())->toBe(0);
 });
 
-it('lists only the current user\'s sessions', function () {
+it('lists only the current user\'s sessions', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
     seedSession($user, 'sess-mine');
@@ -134,7 +134,7 @@ it('lists only the current user\'s sessions', function () {
         ->not->toContain('sess-theirs');
 });
 
-it('prunes rows whose session no longer exists in the store', function () {
+it('prunes rows whose session no longer exists in the store', function (): void {
     $user = User::factory()->create();
     $ghost = seedSession($user, 'evicted-session'); // never written to the store
 
@@ -147,7 +147,7 @@ it('prunes rows whose session no longer exists in the store', function () {
     expect(SessionRecord::query()->whereKey($ghost->id)->exists())->toBeFalse();
 });
 
-it('revokes another session', function () {
+it('revokes another session', function (): void {
     $user = User::factory()->create();
     $record = seedSession($user, 'other-device');
 
@@ -159,7 +159,7 @@ it('revokes another session', function () {
     expect(SessionRecord::query()->whereKey($record->id)->exists())->toBeFalse();
 });
 
-it('needs a confirmed identity to revoke a session', function () {
+it('needs a confirmed identity to revoke a session', function (): void {
     $user = User::factory()->create();
     $record = seedSession($user, 'other-device');
     storeSession('other-device');
@@ -172,7 +172,7 @@ it('needs a confirmed identity to revoke a session', function () {
         ->and(app('session')->getHandler()->read('other-device'))->not->toBe('');
 });
 
-it('only lets a user revoke their own session', function () {
+it('only lets a user revoke their own session', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
     $record = seedSession($other, 'victim-device');
@@ -185,7 +185,7 @@ it('only lets a user revoke their own session', function () {
     expect(SessionRecord::query()->whereKey($record->id)->exists())->toBeTrue();
 });
 
-it('revokes every other session and keeps this one', function () {
+it('revokes every other session and keeps this one', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
     $handler = app('session')->getHandler();
@@ -216,7 +216,7 @@ it('revokes every other session and keeps this one', function () {
         ->and($this->app['auth']->guard('web')->check())->toBeTrue();
 });
 
-it('cycles the remember token when revoking the other sessions', function () {
+it('cycles the remember token when revoking the other sessions', function (): void {
     $user = User::factory()->create([
         'remember_token' => 'stale-remember-token',
         'updated_at' => now()->subWeek(),
@@ -235,7 +235,7 @@ it('cycles the remember token when revoking the other sessions', function () {
         ->and($user->updated_at->toDateTimeString())->toBe(now()->subWeek()->toDateTimeString());
 });
 
-it('needs a confirmed identity to revoke the other sessions', function () {
+it('needs a confirmed identity to revoke the other sessions', function (): void {
     $user = User::factory()->create(['remember_token' => 'stale-remember-token']);
     $record = seedSession($user, 'device-a');
 
@@ -245,7 +245,7 @@ it('needs a confirmed identity to revoke the other sessions', function () {
         ->and($user->refresh()->remember_token)->toBe('stale-remember-token');
 });
 
-it('records how many sessions it revoked', function () {
+it('records how many sessions it revoked', function (): void {
     $user = User::factory()->create();
     seedSession($user, 'device-a');
     seedSession($user, 'device-b');
@@ -259,7 +259,7 @@ it('records how many sessions it revoked', function () {
         ->toBe(['count' => 2]);
 });
 
-it('destroys a user\'s store sessions and rows through the user deletion service', function () {
+it('destroys a user\'s store sessions and rows through the user deletion service', function (): void {
     $user = User::factory()->create();
     seedSession($user, 'device-a');
     storeSession('device-a');
@@ -273,7 +273,7 @@ it('destroys a user\'s store sessions and rows through the user deletion service
         ->and(SessionRecord::query()->where('user_id', $user->id)->exists())->toBeFalse();
 });
 
-it('marks the requesting session as current', function () {
+it('marks the requesting session as current', function (): void {
     $user = User::factory()->create();
     $record = seedSession($user, 'abc123');
 

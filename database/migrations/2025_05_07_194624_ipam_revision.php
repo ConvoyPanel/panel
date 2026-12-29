@@ -18,7 +18,7 @@ return new class extends Migration
         Schema::rename('address_pool_to_node', 'address_block_group_to_network_interface');
         Schema::rename('ip_addresses', 'addresses');
 
-        Schema::table('address_block_group_to_network_interface', function (Blueprint $table) {
+        Schema::table('address_block_group_to_network_interface', function (Blueprint $table): void {
             $table->renameColumn('address_pool_id', 'address_block_group_id');
             $table->unsignedBigInteger('network_interface_id')->nullable()->after('node_id');
             // Use a descriptive but shorter name for the foreign key constraint
@@ -42,7 +42,7 @@ return new class extends Migration
             ->groupBy(function ($item) {
                 return $item->address_block_group_id.'-'.$item->node_id;
             })
-            ->each(function ($records) {
+            ->each(function ($records): void {
                 $first = $records->first();
                 if ($first && isset($first->interface_id)) {
                     DB::table('address_block_group_to_network_interface')
@@ -53,7 +53,7 @@ return new class extends Migration
             });
 
         // Make network_interface_id non-nullable and remove node_id constraint
-        Schema::table('address_block_group_to_network_interface', function (Blueprint $table) {
+        Schema::table('address_block_group_to_network_interface', function (Blueprint $table): void {
             // Make network_interface_id non-nullable
             $table->foreignId('network_interface_id')->nullable(false)->change();
 
@@ -61,11 +61,11 @@ return new class extends Migration
             $table->dropColumn('node_id');
         });
 
-        Schema::table('address_block_groups', function (Blueprint $table) {
+        Schema::table('address_block_groups', function (Blueprint $table): void {
             $table->string('description')->nullable()->after('name');
         });
 
-        Schema::create('address_blocks', function (Blueprint $table) {
+        Schema::create('address_blocks', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('address_block_group_id')->constrained()->cascadeOnDelete();
             $table->string('name')->nullable();
@@ -78,7 +78,7 @@ return new class extends Migration
             $table->integer('prefix_length_to');
         });
 
-        Schema::table('addresses', function (Blueprint $table) {
+        Schema::table('addresses', function (Blueprint $table): void {
             $table->foreignId('address_block_id')->after('address_pool_id')->nullable()->constrained()->cascadeOnDelete();
             $table->renameColumn('address', 'ip');
             $table->renameColumn('cidr', 'prefix_length');
@@ -92,7 +92,7 @@ return new class extends Migration
         // In each former address pool, organize the IPs into address blocks. Then, create a new address block group for each address pool.
         // Please refrain from using raw SQL so that its cross database compatibility is guaranteed. Use the DB facade instead.
 
-        DB::transaction(callback: function () {
+        DB::transaction(callback: function (): void {
             // Define columns needed for selection and grouping
             $selectColumns = ['address_pool_id', 'gateway', 'prefix_length', 'type', 'mac_address', 'ip', 'id'];
             $groupByColumns = ['address_pool_id', 'gateway', 'prefix_length', 'type', 'mac_address'];
@@ -174,7 +174,7 @@ return new class extends Migration
             }
         });
 
-        Schema::table('addresses', function (Blueprint $table) {
+        Schema::table('addresses', function (Blueprint $table): void {
             if (DB::table('addresses')->whereNull('address_block_id')->exists()) {
                 throw new RuntimeException('Migration Error: Not all addresses could be assigned to an address block. Cannot make address_block_id non-nullable..');
             }
@@ -223,7 +223,7 @@ return new class extends Migration
         DB::table('addresses')->truncate();
 
         // --- Reverse Final Schema Cleanup ---
-        Schema::table('addresses', function (Blueprint $table) {
+        Schema::table('addresses', function (Blueprint $table): void {
             // Re-add columns (nullable for safety during rollback)
             $table->foreignId('address_pool_id')->after('id')->constrained('address_block_groups');
             $table->string('type')->nullable();
@@ -244,7 +244,7 @@ return new class extends Migration
         Schema::dropIfExists('address_blocks');
 
         // --- Reverse Preparations ---
-        Schema::table('address_block_groups', function (Blueprint $table) {
+        Schema::table('address_block_groups', function (Blueprint $table): void {
             $table->dropColumn('description');
         });
 
@@ -252,7 +252,7 @@ return new class extends Migration
         DB::table('address_block_group_to_network_interface')->truncate();
 
         // Revert schema changes to address_block_group_to_network_interface
-        Schema::table('address_block_group_to_network_interface', function (Blueprint $table) {
+        Schema::table('address_block_group_to_network_interface', function (Blueprint $table): void {
             // Drop network_interface_id column
             $table->dropConstrainedForeignId('network_interface_id');
 

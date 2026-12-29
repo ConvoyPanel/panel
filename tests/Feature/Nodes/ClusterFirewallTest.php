@@ -53,8 +53,8 @@ function firewallWrites(): array
         ->all();
 }
 
-describe('a guest built from an image', function () {
-    it('gets the policies its firewall page shows', function () {
+describe('a guest built from an image', function (): void {
+    it('gets the policies its firewall page shows', function (): void {
         fakeProxmox([
             '*/firewall/ipset*' => Http::response(['data' => []]),
             '*/firewall/options' => Http::response(['data' => ['enable' => 1, 'ipfilter' => 1]]),
@@ -68,7 +68,7 @@ describe('a guest built from an image', function () {
             && $request->data() === ['policy_in' => 'ACCEPT', 'policy_out' => 'ACCEPT']);
     });
 
-    it('keeps a policy that is already set', function () {
+    it('keeps a policy that is already set', function (): void {
         fakeProxmox([
             '*/firewall/ipset*' => Http::response(['data' => []]),
             '*/firewall/options' => Http::response(['data' => ['enable' => 1, 'policy_in' => 'DROP']]),
@@ -82,7 +82,7 @@ describe('a guest built from an image', function () {
             && $request->data() === ['policy_out' => 'ACCEPT']);
     });
 
-    it('is not touched by a later sync', function () {
+    it('is not touched by a later sync', function (): void {
         fakeProxmox([
             '*/firewall/ipset*' => Http::response(['data' => []]),
             '*/firewall/options' => Http::response(['data' => ['enable' => 1]]),
@@ -95,7 +95,7 @@ describe('a guest built from an image', function () {
             && isset($request->data()['policy_in']));
     });
 
-    it('gets them again after a rebuild, which deletes the old ones with the guest', function () {
+    it('gets them again after a rebuild, which deletes the old ones with the guest', function (): void {
         // What Proxmox has once the rebuild recreated the guest: the options
         // the network sync writes, and no rules or policies.
         fakeProxmox([
@@ -126,8 +126,8 @@ describe('a guest built from an image', function () {
     });
 });
 
-describe('checking', function () {
-    it('records whether the datacenter firewall is on', function (array $options, bool $expected) {
+describe('checking', function (): void {
+    it('records whether the datacenter firewall is on', function (array $options, bool $expected): void {
         [$cluster] = firewallCluster();
         Http::fake(['*/cluster/firewall/options' => Http::response(['data' => $options])]);
 
@@ -142,7 +142,7 @@ describe('checking', function () {
         'on' => [['enable' => 1, 'policy_in' => 'DROP'], true],
     ]);
 
-    it('keeps the last state when no member answers', function () {
+    it('keeps the last state when no member answers', function (): void {
         [$cluster, $node] = firewallCluster();
         $cluster->forceFill(['firewall_enforced' => false])->save();
         $node->forceFill(['status' => NodeStatus::UNREACHABLE])->save();
@@ -153,8 +153,8 @@ describe('checking', function () {
     });
 });
 
-describe('turning it on', function () {
-    beforeEach(function () {
+describe('turning it on', function (): void {
+    beforeEach(function (): void {
         [$this->cluster, $this->node] = firewallCluster();
         $this->server = firewallServer($this->node);
     });
@@ -176,7 +176,7 @@ describe('turning it on', function () {
         ]);
     }
 
-    it('prepares every member and server before it turns the firewall on', function () {
+    it('prepares every member and server before it turns the firewall on', function (): void {
         fakeEnable();
 
         app(ClusterFirewallService::class)->enable($this->cluster);
@@ -196,7 +196,7 @@ describe('turning it on', function () {
             ->firewall_error->toBeNull();
     });
 
-    it('leaves the firewall off when a server cannot be prepared', function () {
+    it('leaves the firewall off when a server cannot be prepared', function (): void {
         fakeEnable([
             '*/qemu/*/firewall/options' => fn (Request $request) => $request->method() === 'PUT'
                 ? Http::response(null, 500, [AnchorProtocol::PVE_REASON_HEADER => 'pve-firewall busy'])
@@ -210,7 +210,7 @@ describe('turning it on', function () {
         expect($this->cluster->fresh()->firewall_enforced)->not->toBeTrue();
     });
 
-    it('skips a server whose guest is not built yet', function () {
+    it('skips a server whose guest is not built yet', function (): void {
         fakeEnable([
             '*/qemu/*/firewall/options' => Http::response(null, 500, [AnchorProtocol::PVE_REASON_HEADER => "Configuration file 'nodes/pve-a/qemu-server/100.conf' does not exist"]),
         ]);
@@ -220,7 +220,7 @@ describe('turning it on', function () {
         expect($this->cluster->fresh()->firewall_enforced)->toBeTrue();
     });
 
-    it('says why it failed', function () {
+    it('says why it failed', function (): void {
         $this->cluster->forceFill(['firewall_enabling_at' => now()])->save();
 
         (new EnableClusterFirewallJob($this->cluster->id))->failed(new RuntimeException('No node in this cluster can be reached.'));
@@ -231,8 +231,8 @@ describe('turning it on', function () {
     });
 });
 
-describe('approving', function () {
-    it('queues the change and records who approved it', function () {
+describe('approving', function (): void {
+    it('queues the change and records who approved it', function (): void {
         Queue::fake();
         [$cluster] = firewallCluster();
         $cluster->forceFill(['firewall_enforced' => false, 'firewall_error' => 'earlier failure'])->save();
@@ -248,7 +248,7 @@ describe('approving', function () {
         expect(AuditLog::query()->where('event', AuditEvent::ADMIN_CLUSTER_FIREWALL_APPROVED)->exists())->toBeTrue();
     });
 
-    it('refuses when the firewall is on or already being turned on', function (array $state) {
+    it('refuses when the firewall is on or already being turned on', function (array $state): void {
         Queue::fake();
         [$cluster] = firewallCluster();
         $cluster->forceFill($state)->save();
@@ -263,7 +263,7 @@ describe('approving', function () {
         'running' => [['firewall_enforced' => false, 'firewall_enabling_at' => now()]],
     ]);
 
-    it('needs nodes.manage', function () {
+    it('needs nodes.manage', function (): void {
         Queue::fake();
         [$cluster] = firewallCluster();
 
@@ -274,7 +274,7 @@ describe('approving', function () {
         Queue::assertNothingPushed();
     });
 
-    it('shows the state on the node', function () {
+    it('shows the state on the node', function (): void {
         [$cluster, $node] = firewallCluster();
         $cluster->forceFill(['firewall_enforced' => false, 'firewall_error' => 'pve-firewall busy'])->save();
 

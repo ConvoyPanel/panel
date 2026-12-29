@@ -2,7 +2,7 @@
 
 use App\Support\FirewallRuleSyntax;
 
-it('writes a rule the way Proxmox does', function () {
+it('writes a rule the way Proxmox does', function (): void {
     expect(FirewallRuleSyntax::normalize([
         'protocol' => ' TCP ',
         'destination_port' => '25, 465 , 587, 8000 - 8100',
@@ -16,7 +16,7 @@ it('writes a rule the way Proxmox does', function () {
     ]);
 });
 
-it('takes what Proxmox takes', function (array $rule) {
+it('takes what Proxmox takes', function (array $rule): void {
     expect(FirewallRuleSyntax::problems($rule))->toBe([]);
 })->with([
     'nothing' => [[]],
@@ -31,7 +31,7 @@ it('takes what Proxmox takes', function (array $rule) {
     'an alias' => [['source_address' => 'dc/office']],
 ]);
 
-it('refuses what Proxmox refuses', function (array $rule, string $field) {
+it('refuses what Proxmox refuses', function (array $rule, string $field): void {
     expect(array_keys(FirewallRuleSyntax::problems($rule)))->toBe([$field]);
 })->with([
     'an unknown protocol' => [['protocol' => 'tpc'], 'protocol'],
@@ -46,7 +46,7 @@ it('refuses what Proxmox refuses', function (array $rule, string $field) {
     'both IP versions' => [['source_address' => '203.0.113.5,2001:db8::1'], 'source_address'],
 ]);
 
-it('suggests the network for the start of an address', function (string $typed, string $network) {
+it('suggests the network for the start of an address', function (string $typed, string $network): void {
     expect(FirewallRuleSyntax::problems(['source_address' => $typed])['source_address'])->toContain($network);
 })->with([
     ['203.0.113', '203.0.113.0/24'],

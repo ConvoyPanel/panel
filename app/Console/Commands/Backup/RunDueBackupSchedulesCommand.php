@@ -59,7 +59,7 @@ class RunDueBackupSchedulesCommand extends Command
             ->where('next_run_at', '<=', $now)
             ->with('server')
             ->lazyById()
-            ->each(function (BackupSchedule $schedule) use ($runAt) {
+            ->each(function (BackupSchedule $schedule) use ($runAt): void {
                 if (! $this->advance($schedule, $runAt)) {
                     return;
                 }
@@ -74,7 +74,7 @@ class RunDueBackupSchedulesCommand extends Command
             ->where('is_enabled', true)
             ->where('next_run_at', '<=', $now)
             ->lazyById()
-            ->each(function (BackupPolicy $policy) use ($runAt) {
+            ->each(function (BackupPolicy $policy) use ($runAt): void {
                 if (! $this->advance($policy, $runAt)) {
                     return;
                 }
@@ -86,7 +86,7 @@ class RunDueBackupSchedulesCommand extends Command
                     // A limit of 0 is backups switched off for that server.
                     ->where('backup_count_limit', '!=', 0)
                     ->lazyById()
-                    ->each(function (Server $server) use ($policy, $overrides, $runAt) {
+                    ->each(function (Server $server) use ($policy, $overrides, $runAt): void {
                         $effective = $policy->effectiveFor($overrides->get($server->id));
 
                         // Turned off by the client, or running on its own clock.
@@ -112,7 +112,7 @@ class RunDueBackupSchedulesCommand extends Command
                 ->where('clients_can_change', true))
             ->with(['policy', 'server'])
             ->lazyById()
-            ->each(function (BackupPolicyOverride $override) use ($runAt) {
+            ->each(function (BackupPolicyOverride $override) use ($runAt): void {
                 if (! $this->advance($override, $runAt)) {
                     return;
                 }

@@ -15,7 +15,7 @@ return new class extends Migration
             ->where('is_successful', 0)
             ->delete();
 
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->string('description')->nullable()->after('name');
             $table->string('errors')->nullable()->after('description');
 
@@ -29,7 +29,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->dropColumn(['description', 'errors']);
 
             // Re-apply all attributes to 'is_locked' in down migration

@@ -40,7 +40,7 @@ class ImageDefinitionRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 $current = $this->route('image_definition');
                 $ostype = $this->input('ostype')
                     ?? ($current instanceof ImageDefinition ? $current->ostype : null);

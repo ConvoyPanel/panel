@@ -3,7 +3,7 @@
 use App\Services\Servers\AllocationService;
 use Illuminate\Support\Facades\Http;
 
-it('skips the hardware write when cores and memory already match the config', function () {
+it('skips the hardware write when cores and memory already match the config', function (): void {
     // Fixture is cores=2, memory=2000 (MiB).
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture(), 200),
@@ -23,7 +23,7 @@ it('skips the hardware write when cores and memory already match the config', fu
         && (isset($request['cores']) || isset($request['memory'])));
 });
 
-it('writes only the hardware fields that changed', function () {
+it('writes only the hardware fields that changed', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture(), 200),
         '*' => Http::response(['data' => 'ok'], 200),
@@ -51,7 +51,7 @@ function configWithoutSerialDevice(): array
     return $config;
 }
 
-it('adds a serial device when the VM has none, so the terminal console can attach', function () {
+it('adds a serial device when the VM has none, so the terminal console can attach', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::response(configWithoutSerialDevice(), 200),
         '*' => Http::response(['data' => 'ok'], 200),
@@ -70,7 +70,7 @@ it('adds a serial device when the VM has none, so the terminal console can attac
         && ($request['serial0'] ?? null) === 'socket');
 });
 
-it('leaves an existing serial device alone', function () {
+it('leaves an existing serial device alone', function (): void {
     Http::fake([
         '*/qemu/*/config' => Http::response(serverConfigFixture(), 200),
         '*' => Http::response(['data' => 'ok'], 200),

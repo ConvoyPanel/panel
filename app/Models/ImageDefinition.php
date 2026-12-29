@@ -208,7 +208,7 @@ class ImageDefinition extends Model
     {
         parent::boot();
 
-        static::creating(function (ImageDefinition $model) {
+        static::creating(function (ImageDefinition $model): void {
             $model->uuid = Uuid::uuid4()->toString();
         });
     }

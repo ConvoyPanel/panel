@@ -10,7 +10,7 @@ use App\Support\Jobs\JobQueue;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Queue;
 
-it('fans out a per-server rate-limit job for each server on a node', function () {
+it('fans out a per-server rate-limit job for each server on a node', function (): void {
     Bus::fake();
 
     [, , $server] = createServerModel();
@@ -22,7 +22,7 @@ it('fans out a per-server rate-limit job for each server on a node', function ()
             && $job->server->is($server)));
 });
 
-it('leaves out a server that waits for its OS', function () {
+it('leaves out a server that waits for its OS', function (): void {
     Bus::fake();
 
     [, , $server] = createServerModel();
@@ -33,7 +33,7 @@ it('leaves out a server that waits for its OS', function () {
     Bus::assertNothingBatched();
 });
 
-it('queues nothing for a node with no servers', function () {
+it('queues nothing for a node with no servers', function (): void {
     Bus::fake();
 
     Node::factory()->create();
@@ -43,7 +43,7 @@ it('queues nothing for a node with no servers', function () {
     Bus::assertNothingBatched();
 });
 
-it('queues no scheduled sync for a node that is unreachable', function () {
+it('queues no scheduled sync for a node that is unreachable', function (): void {
     Bus::fake();
 
     [, $node] = createServerModel();
@@ -57,7 +57,7 @@ it('queues no scheduled sync for a node that is unreachable', function () {
     Bus::assertNothingDispatched();
 });
 
-it('queues the others next to the jobs people wait for', function () {
+it('queues the others next to the jobs people wait for', function (): void {
     createServerModel();
 
     $this->artisan('servers:sync-usages')->assertSuccessful();

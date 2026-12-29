@@ -16,19 +16,19 @@ return new class extends Migration
 
         Schema::dropIfExists('snapshots');
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn(['snapshot_count_limit', 'snapshot_size_limit']);
         });
     }
 
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->integer('snapshot_count_limit')->after('disk');
             $table->integer('snapshot_size_limit')->after('snapshot_count_limit');
         });
 
-        Schema::create('snapshots', function (Blueprint $table) {
+        Schema::create('snapshots', function (Blueprint $table): void {
             $table->id();
             $table->uuid()->unique();
             $table->foreignId('server_id')->constrained()->cascadeOnDelete();

@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('activity_logs', function (Blueprint $table) {
+        Schema::table('activity_logs', function (Blueprint $table): void {
             $table->dropColumn(['upid', 'status', 'updated_at', 'created_at']);
 
             $table->timestamp('timestamp')->after('properties')->useCurrent()->onUpdate(null);
@@ -23,10 +23,10 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('activity_logs', function (Blueprint $table) {
+        Schema::table('activity_logs', function (Blueprint $table): void {
             $table->dropColumn('timestamp');
 
-            $table->after('event', function (Blueprint $table) {
+            $table->after('event', function (Blueprint $table): void {
                 $table->string('upid')->nullable();
                 $table->string('status')->default('ok');
             });

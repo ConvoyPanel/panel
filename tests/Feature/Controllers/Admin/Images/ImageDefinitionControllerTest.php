@@ -2,7 +2,7 @@
 
 use App\Models\ImageGroup;
 
-it('has no vCPU or memory minimum on an image', function () {
+it('has no vCPU or memory minimum on an image', function (): void {
     $group = ImageGroup::create(['name' => 'Debian', 'is_admin_only' => false]);
 
     $this->actingAs(admin())

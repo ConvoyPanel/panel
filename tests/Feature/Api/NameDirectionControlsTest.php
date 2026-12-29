@@ -50,7 +50,7 @@ dataset('names people type', [
     }],
 ]);
 
-it('refuses a name with a direction control', function (Closure $case) {
+it('refuses a name with a direction control', function (Closure $case): void {
     [$actor, $method, $url, $field] = $case();
 
     $this->actingAs($actor)
@@ -60,7 +60,7 @@ it('refuses a name with a direction control', function (Closure $case) {
         ->assertJsonValidationErrors([$field => 'change text direction']);
 })->with('names people type');
 
-it('accepts a right-to-left name', function (Closure $case) {
+it('accepts a right-to-left name', function (Closure $case): void {
     [$actor, $method, $url, $field] = $case();
 
     $this->actingAs($actor)
@@ -70,7 +70,7 @@ it('accepts a right-to-left name', function (Closure $case) {
         ->assertJsonMissingValidationErrors($field);
 })->with('names people type');
 
-it('keeps a name stored before the rule', function () {
+it('keeps a name stored before the rule', function (): void {
     [, , $server] = createServerModel();
     $server->forceFill(['name' => "web-\u{202E}10"])->save();
 
@@ -84,7 +84,7 @@ it('keeps a name stored before the rule', function () {
         ->external_id->toBe('billing-42');
 });
 
-it('refuses a direction control in a role name on update too', function () {
+it('refuses a direction control in a role name on update too', function (): void {
     $role = AdminRole::create(['name' => 'Support desk', 'description' => null, 'permissions' => []]);
 
     $this->actingAs(admin())

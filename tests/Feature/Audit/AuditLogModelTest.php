@@ -4,7 +4,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
 use App\Models\User;
 
-it('hides admin-only events from the client-visible scope', function () {
+it('hides admin-only events from the client-visible scope', function (): void {
     AuditLog::query()->create(['event' => AuditEvent::SERVER_POWER_SENT, 'properties' => []]);
     AuditLog::query()->create(['event' => AuditEvent::ADMIN_USER_SSO_TOKEN_GENERATED, 'properties' => []]);
 
@@ -12,7 +12,7 @@ it('hides admin-only events from the client-visible scope', function () {
         ->toBe([AuditEvent::SERVER_POWER_SENT]);
 });
 
-it('scopes by subject', function () {
+it('scopes by subject', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
 
@@ -27,7 +27,7 @@ it('scopes by subject', function () {
     expect(AuditLog::query()->forSubject($user)->pluck('id')->all())->toBe([$mine->id]);
 });
 
-it('scopes by actor and event', function () {
+it('scopes by actor and event', function (): void {
     $user = User::factory()->create();
 
     $power = new AuditLog(['event' => AuditEvent::SERVER_POWER_SENT, 'properties' => []]);
@@ -43,7 +43,7 @@ it('scopes by actor and event', function () {
         ->toBe([$rename->id]);
 });
 
-it('has no updated_at column to rewrite history with', function () {
+it('has no updated_at column to rewrite history with', function (): void {
     $log = AuditLog::query()->create(['event' => AuditEvent::SERVER_POWER_SENT, 'properties' => []]);
 
     expect(AuditLog::UPDATED_AT)->toBeNull()

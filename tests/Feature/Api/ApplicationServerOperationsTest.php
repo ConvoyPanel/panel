@@ -26,12 +26,12 @@ function serverOpsToken(array $abilities = ['*']): string
         ->plainTextToken;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     fakeProxmox();
     Queue::fake();
 });
 
-it('takes a backup of a customer server with an application token', function () {
+it('takes a backup of a customer server with an application token', function (): void {
     [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken())
@@ -48,7 +48,7 @@ it('takes a backup of a customer server with an application token', function () 
     expect($log->actor)->toBeInstanceOf(SystemActor::class);
 });
 
-it('resets a root password without an identity confirmation', function () {
+it('resets a root password without an identity confirmation', function (): void {
     [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken())
@@ -60,7 +60,7 @@ it('resets a root password without an identity confirmation', function () {
         ->assertJsonPath('data.is_applied', false);
 });
 
-it('sets ssh keys and counts them', function () {
+it('sets ssh keys and counts them', function (): void {
     [, , $server] = createServerModel();
     $keys = collect([1, 2])
         ->map(fn () => EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH'))
@@ -77,7 +77,7 @@ it('sets ssh keys and counts them', function () {
     expect($log->properties['ssh_key_count'])->toBe(2);
 });
 
-it('rebuilds a server without an identity confirmation', function () {
+it('rebuilds a server without an identity confirmation', function (): void {
     [, , $server] = createServerModel();
     $image = installableImage();
 
@@ -92,7 +92,7 @@ it('rebuilds a server without an identity confirmation', function () {
     expect($server->deployments()->count())->toBe(1);
 });
 
-it('checks the password against Windows rules when rebuilding onto Windows', function () {
+it('checks the password against Windows rules when rebuilding onto Windows', function (): void {
     [, , $server] = createServerModel();
     $image = installableImage();
     $image->update(['name' => 'Windows Server 2025', 'ostype' => 'win11']);
@@ -110,7 +110,7 @@ it('checks the password against Windows rules when rebuilding onto Windows', fun
     expect($server->deployments()->count())->toBe(0);
 });
 
-it('reports install progress', function () {
+it('reports install progress', function (): void {
     [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken(['servers:read']))
@@ -118,7 +118,7 @@ it('reports install progress', function () {
         ->assertNoContent();
 });
 
-it('opens a console session for the panel rather than a person', function () {
+it('opens a console session for the panel rather than a person', function (): void {
     [, $node, $server] = createServerModel();
     $node->update(Node::factory()->withoutAgent()->raw());
 
@@ -130,7 +130,7 @@ it('opens a console session for the panel rather than a person', function () {
         ->assertJsonPath('message', "This server's node does not have an Anchor agent installed.");
 });
 
-it('holds a read-only token to reads', function () {
+it('holds a read-only token to reads', function (): void {
     [, , $server] = createServerModel();
     $token = serverOpsToken(['servers:read']);
 
@@ -147,7 +147,7 @@ it('holds a read-only token to reads', function () {
         ->assertForbidden();
 });
 
-it('says why a backup failed, which only staff may read', function () {
+it('says why a backup failed, which only staff may read', function (): void {
     [, , $server] = createServerModel();
     Backup::factory()->for($server)->create(['completed_at' => now(), 'error_code' => 'other', 'error_message' => 'no such volume']);
 
@@ -156,7 +156,7 @@ it('says why a backup failed, which only staff may read', function () {
         ->assertJsonPath('data.0.error_message', 'no such volume');
 });
 
-it('refuses a token scoped to another resource', function () {
+it('refuses a token scoped to another resource', function (): void {
     [, , $server] = createServerModel();
 
     $this->withToken(serverOpsToken(['nodes:*']))
@@ -164,7 +164,7 @@ it('refuses a token scoped to another resource', function () {
         ->assertForbidden();
 });
 
-it('does not reach a backup through a server that does not own it', function () {
+it('does not reach a backup through a server that does not own it', function (): void {
     [, , $server] = createServerModel();
     [, , $other] = createServerModel();
     $backup = Backup::factory()->for($other)->create();
@@ -174,7 +174,7 @@ it('does not reach a backup through a server that does not own it', function () 
         ->assertNotFound();
 });
 
-it('refuses operations on a server that is still installing', function () {
+it('refuses operations on a server that is still installing', function (): void {
     [, , $server] = createServerModel();
     $server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
 
@@ -183,7 +183,7 @@ it('refuses operations on a server that is still installing', function () {
         ->assertStatus(409);
 });
 
-it('still operates on a suspended server', function () {
+it('still operates on a suspended server', function (): void {
     [, , $server] = createServerModel();
     $server->forceFill(['suspended_at' => now()])->save();
 
@@ -192,7 +192,7 @@ it('still operates on a suspended server', function () {
         ->assertOk();
 });
 
-it('lets a personal token set a root password on its own server', function () {
+it('lets a personal token set a root password on its own server', function (): void {
     [$user, , $server] = createServerModel();
     $token = $user->createToken('cli', ApiKeyType::ACCOUNT, ['servers:*'])->plainTextToken;
 
@@ -205,7 +205,7 @@ it('lets a personal token set a root password on its own server', function () {
         ->assertJsonPath('data.is_applied', false);
 });
 
-it('still asks a browser session to confirm identity', function () {
+it('still asks a browser session to confirm identity', function (): void {
     [$user, , $server] = createServerModel();
 
     $this->actingAs($user)

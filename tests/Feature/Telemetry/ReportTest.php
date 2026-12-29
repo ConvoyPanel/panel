@@ -23,7 +23,7 @@ $event = fn (AuditEvent $event, CarbonImmutable $at) => AuditLog::query()->creat
     'created_at' => $at,
 ]);
 
-beforeEach(function () {
+beforeEach(function (): void {
     config(['app.version' => '5.0.2']);
 
     $settings = app(TelemetrySettings::class);
@@ -31,7 +31,7 @@ beforeEach(function () {
     $settings->save();
 });
 
-it('builds a report the console accepts from a populated panel', function () use ($build, $event) {
+it('builds a report the console accepts from a populated panel', function () use ($build, $event): void {
     $node = Node::factory()->withAgent()->create([
         'fqdn' => 'pve1.secret-host.example.com',
         'display_name' => 'Frankfurt rack 4',
@@ -56,7 +56,7 @@ it('builds a report the console accepts from a populated panel', function () use
         ->and($report['views'])->toBe(['admin.nodes.show' => 1]);
 });
 
-it('carries no names, addresses, hostnames or secrets', function () use ($build, $event) {
+it('carries no names, addresses, hostnames or secrets', function () use ($build, $event): void {
     config([
         'app.url' => 'https://panel.secret-host.example.com',
         'app.name' => 'Acme Hosting Panel',
@@ -82,14 +82,14 @@ it('carries no names, addresses, hostnames or secrets', function () use ($build,
 
     // Every string in the report is a version, a slug, a UUID or a database name.
     $report = $build();
-    array_walk_recursive($report, function (mixed $value) {
+    array_walk_recursive($report, function (mixed $value): void {
         if (is_string($value)) {
             expect($value)->toMatch('/^(?:[0-9a-f-]{36}|v?\d+(?:\.\d+){1,3}(?:-[a-z]+(?:\.\d+)?)?|canary|other|[a-z0-9]+)$/');
         }
     });
 });
 
-it('sends only digits for versions, and other for a version a fork made up', function () use ($build) {
+it('sends only digits for versions, and other for a version a fork made up', function () use ($build): void {
     config(['app.version' => '5.0.2-acme-hosting']);
     Node::factory()->withAgent()->create([
         'agent_version' => 'v1.2.0-dirty',
@@ -104,13 +104,13 @@ it('sends only digits for versions, and other for a version a fork made up', fun
         ->and($report['nodes'][0]['proxmox'])->toBeNull();
 });
 
-it('keeps release and source build versions as they are', function (string $version) use ($build) {
+it('keeps release and source build versions as they are', function (string $version) use ($build): void {
     config(['app.version' => $version]);
 
     expect($build()['panel']['version'])->toBe($version);
 })->with(['5.0.2', 'v5.0.2', '5.1.0-rc.2', 'canary']);
 
-it('counts accounts and the distinct accounts active in each window', function () use ($build) {
+it('counts accounts and the distinct accounts active in each window', function () use ($build): void {
     User::factory()->create(['last_active_at' => now()->subHours(2)]);
     User::factory()->create(['last_active_at' => now()->subDays(3)]);
     User::factory()->create(['last_active_at' => now()->subDays(20)]);
@@ -131,7 +131,7 @@ it('counts accounts and the distinct accounts active in each window', function (
     ]);
 });
 
-it('counts audit events since the last accepted report, and only events the catalog knows', function () use ($build, $event) {
+it('counts audit events since the last accepted report, and only events the catalog knows', function () use ($build, $event): void {
     $settings = app(TelemetrySettings::class);
     $settings->reported_at = CarbonImmutable::now()->subHours(6);
     $settings->save();
@@ -148,7 +148,7 @@ it('counts audit events since the last accepted report, and only events the cata
     ]);
 });
 
-it('counts audit events from when counting started in the first report', function () use ($build, $event) {
+it('counts audit events from when counting started in the first report', function () use ($build, $event): void {
     $settings = app(TelemetrySettings::class);
     $settings->counting_since = CarbonImmutable::now()->subDays(2);
     $settings->save();
@@ -159,7 +159,7 @@ it('counts audit events from when counting started in the first report', functio
     expect($build()['activity'])->toBe(['auth.logout' => 1]);
 });
 
-it('reports which of the bundled OAuth providers are configured, never one an operator added', function () use ($build) {
+it('reports which of the bundled OAuth providers are configured, never one an operator added', function () use ($build): void {
     oauthSettings(['github_enabled' => true, 'github_client_id' => 'abc', 'github_client_secret' => 'def']);
     config([
         'oauth.providers.acme-internal-sso' => ['enabled' => true, 'label' => 'Acme SSO'],
@@ -173,7 +173,7 @@ it('reports which of the bundled OAuth providers are configured, never one an op
         ->and(json_encode($features))->not->toContain('acme');
 });
 
-it('documents every resource and feature key it sends', function () use ($build) {
+it('documents every resource and feature key it sends', function () use ($build): void {
     $docs = file_get_contents(base_path('docs/telemetry.md'));
     $report = $build();
 
@@ -184,7 +184,7 @@ it('documents every resource and feature key it sends', function () use ($build)
 
 // The console refuses a whole report with one value past its limits, so the
 // builder caps instead of sending them (docs/telemetry.md, "General rules").
-it('sends at most the 500 nodes the console accepts', function () use ($build) {
+it('sends at most the 500 nodes the console accepts', function () use ($build): void {
     Node::factory()->count(TelemetryReportBuilder::MAX_NODES + 1)->create();
 
     $report = $build();
@@ -193,7 +193,7 @@ it('sends at most the 500 nodes the console accepts', function () use ($build) {
         ->and(TelemetryContract::errors($report))->toBe([]);
 });
 
-it('caps counts and node figures at the console\'s limits', function () {
+it('caps counts and node figures at the console\'s limits', function (): void {
     Node::factory()->create(['cpu_count' => 50_000, 'memory' => 2_000_000 * 1024 ** 3]);
     app(ViewCounter::class)->record('admin.nodes.show', TelemetryReportBuilder::MAX_COUNT + 5);
 

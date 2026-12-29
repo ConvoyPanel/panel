@@ -13,7 +13,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->string('pve_version')->nullable();
             $table->string('pve_update_version')->nullable();
             $table->string('pve_kernel_update_version')->nullable();
@@ -21,14 +21,14 @@ return new class extends Migration
             $table->unsignedInteger('pve_updates_count')->nullable();
         });
 
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->jsonb('dismissed_update_notices')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn([
                 'pve_version',
                 'pve_update_version',
@@ -38,7 +38,7 @@ return new class extends Migration
             ]);
         });
 
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropColumn('dismissed_update_notices');
         });
     }

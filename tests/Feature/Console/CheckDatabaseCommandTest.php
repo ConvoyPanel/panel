@@ -19,14 +19,14 @@ function changeAppKey(): void
     Crypt::clearResolvedInstance('encrypter');
 }
 
-it('passes on a new panel and remembers its key', function () {
+it('passes on a new panel and remembers its key', function (): void {
     $this->artisan('maintenance:check-database')->assertSuccessful();
     $this->artisan('maintenance:check-database')->assertSuccessful();
 
     expect(DB::table('settings')->where('group', 'install')->count())->toBe(1);
 });
 
-it('refuses another APP_KEY once the panel has one', function () {
+it('refuses another APP_KEY once the panel has one', function (): void {
     $this->artisan('maintenance:check-database')->assertSuccessful();
 
     changeAppKey();
@@ -36,7 +36,7 @@ it('refuses another APP_KEY once the panel has one', function () {
         ->assertExitCode(CheckDatabaseCommand::OTHER_KEY);
 });
 
-it('goes by the secrets in a database from before the check', function () {
+it('goes by the secrets in a database from before the check', function (): void {
     $secret = fn (Encrypter $encrypter) => $encrypter->encrypt('secret', serialize: false);
     $user = User::factory()->create();
 
@@ -48,7 +48,7 @@ it('goes by the secrets in a database from before the check', function () {
     $this->artisan('maintenance:check-database')->assertSuccessful();
 });
 
-it('refuses a database a newer release has migrated, but not one with an old release\'s migrations', function () {
+it('refuses a database a newer release has migrated, but not one with an old release\'s migrations', function (): void {
     DB::table('migrations')->insert(['migration' => '2024_01_01_000000_dropped_since', 'batch' => 1]);
     $this->artisan('maintenance:check-database')->assertSuccessful();
 

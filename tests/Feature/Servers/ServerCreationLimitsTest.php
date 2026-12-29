@@ -7,7 +7,7 @@ use App\Models\Storage;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Http::fake([
         '*/api2/json/cluster/nextid*' => Http::response(['data' => 12345]),
         '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),
@@ -42,7 +42,7 @@ beforeEach(function () {
     ]);
 });
 
-it('counts the memory the node\'s servers already have', function () {
+it('counts the memory the node\'s servers already have', function (): void {
     Server::factory()->create(['node_id' => $this->node->id, 'memory' => 6 * 1024 ** 3]);
 
     ($this->create)()->assertJsonValidationErrors([
@@ -54,7 +54,7 @@ it('counts the memory the node\'s servers already have', function () {
     ($this->create)()->assertCreated();
 });
 
-it('will not build on a storage of another node', function () {
+it('will not build on a storage of another node', function (): void {
     $elsewhere = Storage::factory()->create();
 
     ($this->create)(['storage_id' => $elsewhere->id])->assertJsonValidationErrors('storage_id');

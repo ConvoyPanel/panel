@@ -27,7 +27,7 @@ const REFUSED = 'cURL error 7: Failed to connect to 192.0.2.1 port 2115 after 3 
 const TOO_SLOW = 'cURL error 28: Operation timed out after 15001 milliseconds with 0 bytes received';
 const NOT_UP = 'cURL error 28: Failed to connect to 192.0.2.1 port 2115 after 5001 ms: Timeout was reached';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
 
     $this->node = Node::factory()->create();
@@ -55,7 +55,7 @@ beforeEach(function () {
     };
 });
 
-it('fails at once after two failed connections in a row', function () {
+it('fails at once after two failed connections in a row', function (): void {
     $this->reachability->failFast();
 
     expect(($this->call)())->toBeInstanceOf(ConnectionException::class)
@@ -72,7 +72,7 @@ it('fails at once after two failed connections in a row', function () {
     Http::assertSentCount(2);
 });
 
-it('counts a connection that never came up, and not a call that took too long', function () {
+it('counts a connection that never came up, and not a call that took too long', function (): void {
     $this->outcome = TOO_SLOW;
     foreach (range(1, 5) as $_) {
         ($this->call)();
@@ -85,7 +85,7 @@ it('counts a connection that never came up, and not a call that took too long', 
     expect($this->reachability->isDown($this->node))->toBeTrue();
 });
 
-it('goes by when the transfer started, if cURL says', function (float $started, bool $failed) {
+it('goes by when the transfer started, if cURL says', function (float $started, bool $failed): void {
     $request = new GuzzleHttp\Psr7\Request('GET', 'https://node.example.com');
 
     // A probe whose timeout is as short as its connect timeout gets the same words either way.
@@ -94,7 +94,7 @@ it('goes by when the transfer started, if cURL says', function (float $started, 
     expect(NodeReachability::isFailedConnection(new ConnectionException(TOO_SLOW, 0, $exception)))->toBe($failed);
 })->with([[0.0, true], [0.04, false]]);
 
-it('starts counting again after any answer', function () {
+it('starts counting again after any answer', function (): void {
     ($this->call)();
     $this->outcome = ['mode' => 'agent'];
     ($this->call)();
@@ -104,7 +104,7 @@ it('starts counting again after any answer', function () {
     expect($this->reachability->isDown($this->node))->toBeFalse();
 });
 
-it('lets one call through now and then, and an answer ends it', function () {
+it('lets one call through now and then, and an answer ends it', function (): void {
     $this->reachability->failFast();
     ($this->call)();
     ($this->call)();
@@ -121,7 +121,7 @@ it('lets one call through now and then, and an answer ends it', function () {
     Queue::assertPushed(PollNodeStatusJob::class, 1);
 });
 
-it('leaves queued jobs to their own retries', function () {
+it('leaves queued jobs to their own retries', function (): void {
     ($this->call)();
     ($this->call)();
 
@@ -129,7 +129,7 @@ it('leaves queued jobs to their own retries', function () {
     Http::assertSentCount(3);
 });
 
-it('still checks a node that is down when asked to', function () {
+it('still checks a node that is down when asked to', function (): void {
     $this->reachability->failFast();
     ($this->call)();
     ($this->call)();
@@ -140,7 +140,7 @@ it('still checks a node that is down when asked to', function () {
     Http::assertSentCount(3);
 });
 
-it('keeps one node apart from another, and from an address it no longer has', function () {
+it('keeps one node apart from another, and from an address it no longer has', function (): void {
     ($this->call)();
     ($this->call)();
 
@@ -150,7 +150,7 @@ it('keeps one node apart from another, and from an address it no longer has', fu
     expect($this->reachability->isDown($this->node))->toBeFalse();
 });
 
-it('remembers nothing about a node that was never saved', function () {
+it('remembers nothing about a node that was never saved', function (): void {
     $draft = $this->node->replicate();
     ($this->call)($draft);
     ($this->call)($draft);
@@ -158,7 +158,7 @@ it('remembers nothing about a node that was never saved', function () {
     expect($this->reachability->isDown($draft))->toBeFalse();
 });
 
-it('takes no node for down when the cache is out', function () {
+it('takes no node for down when the cache is out', function (): void {
     $this->reachability->failFast();
     ($this->call)();
     ($this->call)();
@@ -172,7 +172,7 @@ it('takes no node for down when the cache is out', function () {
     expect(($this->call)())->toBeNull();
 });
 
-it('answers a web request about a node that is down without calling it', function () {
+it('answers a web request about a node that is down without calling it', function (): void {
     [, $node, $server] = createServerModel();
     ($this->call)($node);
     ($this->call)($node);
@@ -186,7 +186,7 @@ it('answers a web request about a node that is down without calling it', functio
     Http::assertSentCount(2);
 });
 
-it('logs a node going down once and coming back once', function () {
+it('logs a node going down once and coming back once', function (): void {
     Event::fake([NodeCameBack::class]);
     Log::spy();
     $service = app(NodeStatusPollService::class);
@@ -209,7 +209,7 @@ it('logs a node going down once and coming back once', function () {
     Event::assertDispatched(NodeCameBack::class, fn (NodeCameBack $event) => $event->node->is($this->node));
 });
 
-it('holds a node whose Proxmox never answers until a poll gets through', function () {
+it('holds a node whose Proxmox never answers until a poll gets through', function (): void {
     $service = app(NodeStatusPollService::class);
     $this->outcome = TOO_SLOW;
 
@@ -228,10 +228,10 @@ it('holds a node whose Proxmox never answers until a poll gets through', functio
     expect($this->reachability->isDown($this->node))->toBeFalse();
 });
 
-it('drops scheduled work for a node that is down, and ends it quietly when it goes down midway', function () {
+it('drops scheduled work for a node that is down, and ends it quietly when it goes down midway', function (): void {
     $middleware = new SkipIfNodeIsDown($this->node);
     $ran = 0;
-    $job = function () use (&$ran) {
+    $job = function () use (&$ran): void {
         $ran++;
         app(ProxmoxStatusClient::class)->setNode($this->node)->getStatus();
     };
@@ -252,7 +252,7 @@ it('drops scheduled work for a node that is down, and ends it quietly when it go
     expect($ran)->toBe(3);
 });
 
-it('asks a node that is down when an admin says so, and notices that it is back', function () {
+it('asks a node that is down when an admin says so, and notices that it is back', function (): void {
     $this->node->update(['status' => NodeStatus::UNREACHABLE, 'status_checked_at' => now(), 'status_message' => REFUSED]);
     $this->reachability->markDown($this->node, ConnectionErrorCode::CONNECTION_REFUSED, REFUSED);
     $status = fn (string $query = '') => $this->actingAs(User::factory()->create(['is_root_admin' => true]))
@@ -282,7 +282,7 @@ it('asks a node that is down when an admin says so, and notices that it is back'
     Queue::assertPushed(PollNodeStatusJob::class);
 });
 
-it('describes the connections of a node that is down without waiting for it', function () {
+it('describes the connections of a node that is down without waiting for it', function (): void {
     ($this->call)();
     ($this->call)();
     $this->reachability->failFast();
@@ -294,7 +294,7 @@ it('describes the connections of a node that is down without waiting for it', fu
     Http::assertSentCount(2);
 });
 
-it('takes the first call that gets through for the end of an outage the poll saw', function () {
+it('takes the first call that gets through for the end of an outage the poll saw', function (): void {
     $service = app(NodeStatusPollService::class);
     $service->handle($this->node->refresh());
     $service->handle($this->node->refresh());
@@ -311,7 +311,7 @@ it('takes the first call that gets through for the end of an outage the poll saw
     Queue::assertPushed(PollNodeStatusJob::class, 1);
 });
 
-it('polls at once when Proxmox’s answer says that something changed', function () {
+it('polls at once when Proxmox’s answer says that something changed', function (): void {
     Queue::fake([PollNodeStatusJob::class]);
     $ask = fn () => rescue(fn () => app(ProxmoxStatusClient::class)->setNode($this->node)->getStatus(), report: false);
     $this->node->forceFill(['status' => NodeStatus::ONLINE, 'status_checked_at' => now()])->save();
@@ -335,7 +335,7 @@ it('polls at once when Proxmox’s answer says that something changed', function
     Queue::assertPushed(PollNodeStatusJob::class, 2);
 });
 
-it('says that the node can’t be reached when Proxmox refuses the token', function () {
+it('says that the node can’t be reached when Proxmox refuses the token', function (): void {
     [, $node, $server] = createServerModel();
     $this->answer = fn () => Http::response(['data' => null], 401, ['Proxmox-Reason' => 'Authentication failed!']);
 
@@ -345,7 +345,7 @@ it('says that the node can’t be reached when Proxmox refuses the token', funct
         ->assertJson(['code' => 'node_unreachable']);
 });
 
-it('reports no error for a node that can’t be connected to, and one for anything else', function () {
+it('reports no error for a node that can’t be connected to, and one for anything else', function (): void {
     Exceptions::fake();
     Log::spy();
 

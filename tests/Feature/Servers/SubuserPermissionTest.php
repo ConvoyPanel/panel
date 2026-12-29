@@ -15,7 +15,7 @@ use App\Models\User;
  * The allow side asserts "not refused" rather than a 2xx, through the shared `assertReached()`
  * helper; see its docblock in tests/Pest.php.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     fakeProxmox();
 
     [$this->owner, , $this->server] = createServerModel();
@@ -51,7 +51,7 @@ it('allows a sub-user holding the permission', function (
     string $method,
     string $path,
     array $body,
-) {
+): void {
     $user = subuser($this->server, [$permission]);
 
     assertReached($this->actingAs($user)->{$method}(
@@ -65,7 +65,7 @@ it('denies a sub-user holding a different permission', function (
     string $method,
     string $path,
     array $body,
-) {
+): void {
     // A permission they do have, so the refusal is about this one rather than about being a
     // stranger. ACTIVITY_READ opens nothing else, which makes it the safe stand-in -- except on
     // the activity feed itself, where STATISTICS_READ takes its place.
@@ -85,14 +85,14 @@ it('lets the owner do everything without a stored grant', function (
     string $method,
     string $path,
     array $body,
-) {
+): void {
     assertReached($this->actingAs($this->owner)->{$method}(
         "/api/client/v1/servers/{$this->server->uuid}{$path}",
         $body,
     ));
 })->with('gated endpoints');
 
-it('hides the server from somebody it was never shared with', function () {
+it('hides the server from somebody it was never shared with', function (): void {
     $stranger = User::factory()->create();
 
     // 404 rather than 403: whether a server exists is itself something only the people who can
@@ -102,7 +102,7 @@ it('hides the server from somebody it was never shared with', function () {
         ->assertNotFound();
 });
 
-it('splits the power endpoint four ways', function () {
+it('splits the power endpoint four ways', function (): void {
     $user = subuser($this->server, [ServerPermission::POWER_START]);
 
     $send = fn (string $command) => $this->actingAs($user)->postJson(
@@ -120,7 +120,7 @@ it('splits the power endpoint four ways', function () {
     $send('reset')->assertForbidden();
 });
 
-it('gates each backup action separately', function () {
+it('gates each backup action separately', function (): void {
     $backup = Backup::factory()->create(['server_id' => $this->server->id]);
     $reader = subuser($this->server, [ServerPermission::BACKUP_READ]);
 
@@ -146,7 +146,7 @@ it('gates each backup action separately', function () {
         ->assertForbidden();
 });
 
-it('lets a sub-user with no permissions see the server and nothing else', function () {
+it('lets a sub-user with no permissions see the server and nothing else', function (): void {
     // An empty grant is a real state, not a mistake: it is what "I have shared this with you and
     // not decided what you may do yet" looks like.
     $user = subuser($this->server, []);
@@ -162,7 +162,7 @@ it('lets a sub-user with no permissions see the server and nothing else', functi
         ->assertForbidden();
 });
 
-it('reports the caller\'s own permissions on the server payload', function () {
+it('reports the caller\'s own permissions on the server payload', function (): void {
     $user = subuser($this->server, [ServerPermission::POWER_START, ServerPermission::BACKUP_READ]);
 
     $this->actingAs($user)
@@ -179,7 +179,7 @@ it('reports the caller\'s own permissions on the server payload', function () {
         ->assertJsonCount(count(ServerPermission::cases()), 'data.permissions');
 });
 
-it('lists a shared server alongside the ones they own', function () {
+it('lists a shared server alongside the ones they own', function (): void {
     $user = subuser($this->server, []);
 
     $this->actingAs($user)
@@ -199,7 +199,7 @@ it('lists a shared server alongside the ones they own', function () {
     expect($other->uuid)->not->toBe($this->server->uuid);
 });
 
-it('stops a revoked sub-user at the door', function () {
+it('stops a revoked sub-user at the door', function (): void {
     $user = subuser($this->server, [ServerPermission::POWER_START]);
 
     $this->server->subusers()->where('user_id', '=', $user->id)->delete();

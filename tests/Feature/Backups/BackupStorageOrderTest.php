@@ -11,7 +11,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Queue::fake();
     fakeProxmox();
     [, $this->node, $server] = createServerModel();
@@ -38,14 +38,14 @@ beforeEach(function () {
         ])->assertOk();
 });
 
-it('puts a backup on the first storage in the order', function () {
+it('puts a backup on the first storage in the order', function (): void {
     $backup = app(BackupCreationService::class)->create($this->server, 'First', BackupMode::SNAPSHOT, BackupCompressionType::NONE);
 
     expect($backup->storage->name)->toBe('pbs');
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/vzdump') && $request['storage'] === 'pbs');
 });
 
-it('keeps the order of each node to itself', function () {
+it('keeps the order of each node to itself', function (): void {
     [, $other, $server] = createServerModel();
     $other->storages()->update(['pve_content' => 'images']);
     $other->storages()->attach($this->storages['share']);
@@ -55,7 +55,7 @@ it('keeps the order of each node to itself', function () {
         ->and($this->server->backupStorage()->name)->toBe('pbs');
 });
 
-it('skips a storage that can\'t take the backup', function (array $link) {
+it('skips a storage that can\'t take the backup', function (array $link): void {
     ($this->link)('pbs', $link);
 
     expect($this->server->backupStorage()->name)->toBe('local');
@@ -65,13 +65,13 @@ it('skips a storage that can\'t take the backup', function (array $link) {
     'full' => fn () => ['discovered_used' => 100 * 1024 ** 3],
 ]);
 
-it('counts what is kept free on a storage', function () {
+it('counts what is kept free on a storage', function (): void {
     $this->storages['pbs']->update(['reserved_bytes' => 90 * 1024 ** 3]);
 
     expect($this->server->backupStorage()->name)->toBe('local');
 });
 
-it('skips a storage without room for a backup like the last one there', function () {
+it('skips a storage without room for a backup like the last one there', function (): void {
     $last = fn (string $storage, array $sizes) => Backup::factory()->create([
         'server_id' => $this->server->id, 'storage_id' => $this->storages[$storage]->id, 'completed_at' => now(), ...$sizes,
     ]);
@@ -87,14 +87,14 @@ it('skips a storage without room for a backup like the last one there', function
     expect($this->server->backupStorage()->name)->toBe('share');
 });
 
-it('trusts the order while nothing is known about the storages', function () {
+it('trusts the order while nothing is known about the storages', function (): void {
     $this->node->update(['last_seen_at' => now()->subHour()]);
     ($this->link)('pbs', ['discovered_at' => now()->subHour(), 'discovered_used' => 100 * 1024 ** 3]);
 
     expect($this->server->fresh()->backupStorage()->name)->toBe('pbs');
 });
 
-it('tries the first storage when no storage works, so that the backup says why it failed', function () {
+it('tries the first storage when no storage works, so that the backup says why it failed', function (): void {
     foreach (['pbs', 'local', 'share'] as $name) {
         ($this->link)($name, ['offline_since' => now()]);
     }
@@ -102,7 +102,7 @@ it('tries the first storage when no storage works, so that the backup says why i
     expect($this->server->backupStorage()->name)->toBe('pbs');
 });
 
-it('has no storage on a node without one for backups', function () {
+it('has no storage on a node without one for backups', function (): void {
     $this->node->storages()->update(['pve_content' => 'images']);
 
     expect($this->server->backupStorage())->toBeNull();

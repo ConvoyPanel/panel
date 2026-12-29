@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(fn () => Cache::flush());
 
-it('returns cached guest power state in the admin server list', function () {
+it('returns cached guest power state in the admin server list', function (): void {
     [$_owner, $node, $server] = createServerModel();
     $admin = User::factory()->create(['is_root_admin' => true]);
 
@@ -30,7 +30,7 @@ it('returns cached guest power state in the admin server list', function () {
         ->assertJsonPath('data.0.power_state', PowerState::RUNNING->value);
 });
 
-it('names each server\'s owner in the admin server list only', function () {
+it('names each server\'s owner in the admin server list only', function (): void {
     [$owner, $_, $server] = createServerModel();
     $admin = User::factory()->create(['is_root_admin' => true]);
 
@@ -47,7 +47,7 @@ it('names each server\'s owner in the admin server list only', function () {
         ->assertJsonMissingPath('data.0.owner');
 });
 
-it('names each server\'s image in the server lists', function () {
+it('names each server\'s image in the server lists', function (): void {
     [$owner, $_, $server] = createServerModel();
     $image = installableImage();
     $server->update(['image_definition_id' => $image->id]);
@@ -65,7 +65,7 @@ it('names each server\'s image in the server lists', function () {
         ->assertJsonPath('data.0.image.uuid', $image->uuid);
 });
 
-it('sends the server\'s image and its logo on the server\'s own page', function () {
+it('sends the server\'s image and its logo on the server\'s own page', function (): void {
     [$owner, $_, $server] = createServerModel();
     $image = installableImage();
     $image->group->update(['icon' => ImageIcon::DEBIAN]);
@@ -85,7 +85,7 @@ it('sends the server\'s image and its logo on the server\'s own page', function 
         ->assertJsonPath('data.image.icon', ImageIcon::DEBIAN->value);
 });
 
-it('lets a root admin send a power command to any server', function () {
+it('lets a root admin send a power command to any server', function (): void {
     fakeProxmox();
 
     // The admin is deliberately NOT the server's owner — the admin surface is
@@ -103,7 +103,7 @@ it('lets a root admin send a power command to any server', function () {
     );
 });
 
-it('lets a root admin read any server state', function () {
+it('lets a root admin read any server state', function (): void {
     fakeProxmox([
         '*/status/current' => Http::response(['data' => [
             'status' => 'running',
@@ -123,7 +123,7 @@ it('lets a root admin read any server state', function () {
         ->assertJsonPath('data.power_state', PowerState::RUNNING->value);
 });
 
-it('rejects a non-admin from the admin power endpoint', function () {
+it('rejects a non-admin from the admin power endpoint', function (): void {
     fakeProxmox();
 
     // Even the server's own owner must not reach the ADMIN surface; the admin
@@ -137,7 +137,7 @@ it('rejects a non-admin from the admin power endpoint', function () {
     Http::assertNothingSent();
 });
 
-it('validates the power command', function () {
+it('validates the power command', function (): void {
     fakeProxmox();
 
     [$_owner, $_, $server] = createServerModel();
@@ -150,7 +150,7 @@ it('validates the power command', function () {
     Http::assertNothingSent();
 });
 
-it('updates build limits and server bandwidth overrides without touching addresses', function () {
+it('updates build limits and server bandwidth overrides without touching addresses', function (): void {
     fakeProxmox([
         '*/firewall/ipset' => Http::response(['data' => []], 200),
     ]);
@@ -208,7 +208,7 @@ function fakeStorageFree(string $name, int $avail): array
     ]]], 200)];
 }
 
-it('grows the primary disk when its storage has room', function () {
+it('grows the primary disk when its storage has room', function (): void {
     [$_owner, $_node, $server] = createServerModel();
     $server->storage->update(['reserved_bytes' => 0]);
     $server->disks()->create(['storage_id' => $server->storage_id, 'size' => $server->disk, 'is_primary' => true, 'disk_index' => 0]);
@@ -227,7 +227,7 @@ it('grows the primary disk when its storage has room', function () {
         ->and($server->primaryDisk()->first()->size)->toBe($grown);
 });
 
-it('refuses to grow the primary disk past its storage free space', function () {
+it('refuses to grow the primary disk past its storage free space', function (): void {
     [$_owner, $_node, $server] = createServerModel();
     $server->storage->update(['reserved_bytes' => 0]);
     fakeProxmox(fakeStorageFree($server->storage->name, 1024 ** 3));
@@ -238,7 +238,7 @@ it('refuses to grow the primary disk past its storage free space', function () {
         ->assertJsonValidationErrors('limits.disk');
 });
 
-it('refuses to shrink the primary disk', function () {
+it('refuses to shrink the primary disk', function (): void {
     [$_owner, $_node, $server] = createServerModel();
     fakeProxmox();
     $admin = User::factory()->create(['is_root_admin' => true]);
@@ -248,7 +248,7 @@ it('refuses to shrink the primary disk', function () {
         ->assertJsonValidationErrors('limits.disk');
 });
 
-it('ignores a vmid or lifecycle sent with the general settings', function () {
+it('ignores a vmid or lifecycle sent with the general settings', function (): void {
     [$_owner, $_node, $server] = createServerModel();
     $admin = User::factory()->create(['is_root_admin' => true]);
     $vmid = $server->vmid;
@@ -265,7 +265,7 @@ it('ignores a vmid or lifecycle sent with the general settings', function () {
         ->and($server->lifecycle)->toBe(ServerLifecycle::READY);
 });
 
-it('clears a server speed cap and overage override back to inherited defaults', function () {
+it('clears a server speed cap and overage override back to inherited defaults', function (): void {
     fakeProxmox([
         '*/firewall/ipset' => Http::response(['data' => []], 200),
     ]);
@@ -296,7 +296,7 @@ it('clears a server speed cap and overage override back to inherited defaults', 
 // The Build & limits page sends usage only when it was edited. The usage sync
 // adds to it between loading the page and saving it, so a save without it must
 // leave the stored count alone.
-it('keeps a server\'s bandwidth usage when a build update leaves it out', function () {
+it('keeps a server\'s bandwidth usage when a build update leaves it out', function (): void {
     fakeProxmox([
         '*/firewall/ipset' => Http::response(['data' => []], 200),
     ]);
@@ -317,7 +317,7 @@ it('keeps a server\'s bandwidth usage when a build update leaves it out', functi
     expect($server->refresh()->bandwidth_usage)->toBe(387_254_820);
 });
 
-it('hides the flag reason from the owning client', function () {
+it('hides the flag reason from the owning client', function (): void {
     [$owner, $_, $server] = createServerModel();
     $server->forceFill([
         'flagged_at' => now(),
@@ -342,7 +342,7 @@ it('hides the flag reason from the owning client', function () {
         ->assertJsonPath('data.flag_properties.node', 'pve9');
 });
 
-it('records only the fields a server update changed', function () {
+it('records only the fields a server update changed', function (): void {
     [$_owner, $_, $server] = createServerModel();
 
     $this->travel(5)->seconds();
@@ -355,7 +355,7 @@ it('records only the fields a server update changed', function () {
         ->toBe(['name']);
 });
 
-it('records only the limits a build update changed', function () {
+it('records only the limits a build update changed', function (): void {
     fakeProxmox([
         '*/firewall/ipset' => Http::response(['data' => []], 200),
     ]);
@@ -379,7 +379,7 @@ it('records only the limits a build update changed', function () {
         ->toBe(['backup_count_limit']);
 });
 
-it('filters the admin server list by status', function () {
+it('filters the admin server list by status', function (): void {
     [$owner, $node, $failed] = createServerModel();
     $failed->forceFill(['lifecycle' => ServerLifecycle::INSTALL_FAILED])->save();
 
@@ -413,8 +413,8 @@ it('filters the admin server list by status', function () {
         ->and($ids('filter[status]=installing'))->toBe([]);
 });
 
-describe('deleting a server', function () {
-    it('runs a failed deletion again', function () {
+describe('deleting a server', function (): void {
+    it('runs a failed deletion again', function (): void {
         Bus::fake();
         [, , $server] = createServerModel();
         $server->update(['lifecycle' => ServerLifecycle::DELETION_FAILED]);
@@ -428,7 +428,7 @@ describe('deleting a server', function () {
             ->and($server->deployments()->where('type', DeploymentType::DELETE)->count())->toBe(1);
     });
 
-    it('removes a server whose deletion failed from Convoy without touching Proxmox', function () {
+    it('removes a server whose deletion failed from Convoy without touching Proxmox', function (): void {
         Bus::fake();
         [, , $server] = createServerModel();
         $server->update(['lifecycle' => ServerLifecycle::DELETION_FAILED]);
@@ -442,7 +442,7 @@ describe('deleting a server', function () {
         Bus::assertNothingDispatched();
     });
 
-    it('removes a server from Convoy without a purge while a backup is unfinished', function () {
+    it('removes a server from Convoy without a purge while a backup is unfinished', function (): void {
         Bus::fake();
         [, , $server] = createServerModel();
         Backup::factory()->for($server)->create(['storage_id' => $server->storage_id, 'completed_at' => null]);
@@ -457,7 +457,7 @@ describe('deleting a server', function () {
         Bus::assertNothingDispatched();
     });
 
-    it('stops an unfinished backup when it deletes the server with its backups', function () {
+    it('stops an unfinished backup when it deletes the server with its backups', function (): void {
         Bus::fake();
         [, , $server] = createServerModel();
         Backup::factory()->for($server)->create(['storage_id' => $server->storage_id, 'completed_at' => null]);
@@ -472,7 +472,7 @@ describe('deleting a server', function () {
             ->and($server->deployments()->sole()->steps()->where('name', 'delete-backups')->sole()->progress_total)->toBe(2);
     });
 
-    it('refuses while a deletion is still running', function () {
+    it('refuses while a deletion is still running', function (): void {
         Bus::fake();
         [, , $server] = createServerModel();
         $server->update(['lifecycle' => ServerLifecycle::DELETING]);
@@ -486,7 +486,7 @@ describe('deleting a server', function () {
         Bus::assertNothingDispatched();
     });
 
-    it('still blocks other actions on a server whose deletion failed', function () {
+    it('still blocks other actions on a server whose deletion failed', function (): void {
         [, , $server] = createServerModel();
         $server->update(['lifecycle' => ServerLifecycle::DELETION_FAILED]);
         $admin = User::factory()->create(['is_root_admin' => true]);
@@ -497,7 +497,7 @@ describe('deleting a server', function () {
     });
 });
 
-it('moves the day a server\'s bandwidth quota resets', function () {
+it('moves the day a server\'s bandwidth quota resets', function (): void {
     fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []], 200)]);
     [, , $server] = createServerModel();
 
@@ -513,7 +513,7 @@ it('moves the day a server\'s bandwidth quota resets', function () {
 
 // Two people on the settings page: each save carries only its own edit, so it doesn't put back
 // what the other page had loaded.
-it('leaves the limits a build update does not send as they are', function () {
+it('leaves the limits a build update does not send as they are', function (): void {
     fakeProxmox(['*/firewall/ipset' => Http::response(['data' => []], 200)]);
     [, , $server] = createServerModel();
     $server->update([

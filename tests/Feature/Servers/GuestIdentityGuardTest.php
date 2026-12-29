@@ -45,7 +45,7 @@ use Symfony\Component\Finder\Finder;
 
 const SOMEBODY_ELSES = 'ffffffff-0000-4000-8000-000000000009';
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->user, $this->node, $this->server] = createServerModel();
     $this->node->forceFill(['status' => NodeStatus::ONLINE, 'status_checked_at' => now()])->save();
     $this->server->refresh();
@@ -149,7 +149,7 @@ function runJob(object $job): void
         ->then(fn (object $job) => app()->call([$job, 'handle']));
 }
 
-it('checks every request that changes a VM, whichever client method sends it', function () {
+it('checks every request that changes a VM, whichever client method sends it', function (): void {
     // Made for a VM that isn't there yet, or for a migration's copy, which the caller has to say.
     $unchecked = ['ProxmoxServerClient::create'];
     $changing = [];
@@ -211,7 +211,7 @@ it('checks every request that changes a VM, whichever client method sends it', f
         );
 });
 
-it('knows every place that sends something to a VM that may not be the server\'s', function () {
+it('knows every place that sends something to a VM that may not be the server\'s', function (): void {
     $uses = [];
 
     foreach (Finder::create()->files()->in(app_path())->name('*.php') as $file) {
@@ -240,7 +240,7 @@ it('knows every place that sends something to a VM that may not be the server\'s
     ]);
 });
 
-it('knows what Anchor is asked to do, and which of it reaches a VM', function () {
+it('knows what Anchor is asked to do, and which of it reaches a VM', function (): void {
     $methods = [];
 
     foreach (Finder::create()->files()->in(app_path('Services/Anchor'))->name('*Client.php')->sortByName() as $file) {
@@ -276,7 +276,7 @@ it('knows what Anchor is asked to do, and which of it reaches a VM', function ()
     Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
 });
 
-it('refuses a change that is not for the VM of a server, unless it says why', function () {
+it('refuses a change that is not for the VM of a server, unless it says why', function (): void {
     guestWith(FIXTURE_GUEST_UUID);
     $client = app(ProxmoxMigrationClient::class);
 
@@ -291,7 +291,7 @@ it('refuses a change that is not for the VM of a server, unless it says why', fu
     expect(fn () => $client->destroyGuest($this->node, 4242))->toThrow(LogicException::class);
 });
 
-it('asks once for everything one action does', function () {
+it('asks once for everything one action does', function (): void {
     guestWith(FIXTURE_GUEST_UUID);
     $firewall = app(ProxmoxFirewallClient::class)->setServer($this->server);
 
@@ -311,7 +311,7 @@ it('asks once for everything one action does', function () {
     Http::assertSentCount(8);
 });
 
-it('needs no request of its own when the config was just read', function () {
+it('needs no request of its own when the config was just read', function (): void {
     guestWith(FIXTURE_GUEST_UUID);
 
     app(ProxmoxConfigClient::class)->setServer($this->server)->modify(fn () => ['name' => 'web']);
@@ -319,9 +319,9 @@ it('needs no request of its own when the config was just read', function () {
     expect(Http::recorded()->map(fn (array $pair) => $pair[0]->method())->all())->toBe(['GET', 'PUT']);
 });
 
-it('compares a VM once a minute for pages that are read again and again', function () {
+it('compares a VM once a minute for pages that are read again and again', function (): void {
     guestWith(FIXTURE_GUEST_UUID, ['*/rrddata*' => Http::response(['data' => []])]);
-    $read = function () {
+    $read = function (): void {
         app()->forgetScopedInstances();
         app(ProxmoxFirewallClient::class)->setServer($this->server)->getRawRules();
     };
@@ -340,7 +340,7 @@ it('compares a VM once a minute for pages that are read again and again', functi
     Http::assertSentCount(7);
 });
 
-it('fails the way the request itself would when the node doesn\'t answer', function () {
+it('fails the way the request itself would when the node doesn\'t answer', function (): void {
     Http::swap(new Factory);
     Http::fake(fn () => throw new ConnectionException('cURL error 28: Connection timed out'));
 
@@ -358,7 +358,7 @@ it('fails the way the request itself would when the node doesn\'t answer', funct
     expect($this->server->fresh()->flagged_at)->toBeNull();
 });
 
-it('leaves it to Proxmox to say that there is no VM', function () {
+it('leaves it to Proxmox to say that there is no VM', function (): void {
     Http::swap(new Factory);
     Http::fake(['*' => Http::response(['data' => null, 'message' => "Configuration file 'nodes/pve/qemu-server/100.conf' does not exist\n"], 500)]);
 
@@ -366,7 +366,7 @@ it('leaves it to Proxmox to say that there is no VM', function () {
     expect(requestsToGuest())->toHaveCount(1);
 });
 
-it('refuses a customer\'s and an administrator\'s change to another VM', function (Closure $act) {
+it('refuses a customer\'s and an administrator\'s change to another VM', function (Closure $act): void {
     guestWith(SOMEBODY_ELSES);
 
     $act->call($this)->assertConflict()->assertJsonPath('code', 'guest_not_recognized');
@@ -413,7 +413,7 @@ it('refuses a customer\'s and an administrator\'s change to another VM', functio
         ->patchJson("/api/admin/servers/{$this->server->uuid}/settings/hardware", ['cpu_type' => 'host'])];
 });
 
-it('keeps the flag when the request that found it out is rolled back', function () {
+it('keeps the flag when the request that found it out is rolled back', function (): void {
     guestWith(SOMEBODY_ELSES);
 
     expect(fn () => DB::transaction(fn () => app(ProxmoxFirewallClient::class)->setServer($this->server)->deleteRule(0)))
@@ -422,7 +422,7 @@ it('keeps the flag when the request that found it out is rolled back', function 
     expect($this->server->fresh()->flag_reason)->toBe(ServerFlagReason::IDENTITY_MISMATCH);
 });
 
-it('does not save what the caller was still changing on the server', function () {
+it('does not save what the caller was still changing on the server', function (): void {
     $this->server->forceFill(['smbios_uuid' => null])->save();
     Address::factory()->create(['address_block_id' => AddressBlock::factory()->create()->id, 'ip' => '192.0.2.10', 'server_id' => $this->server->id]);
     guestWith(SOMEBODY_ELSES, ['*/qemu/*/config' => Http::response(serverConfigFixture(['ipconfig0' => 'ip=192.0.2.10/24', 'smbios1' => 'uuid='.SOMEBODY_ELSES]))]);
@@ -434,7 +434,7 @@ it('does not save what the caller was still changing on the server', function ()
         ->and($this->server->isDirty('name'))->toBeTrue();
 });
 
-it('ends a background job quietly, with the server flagged once', function (Closure $job) {
+it('ends a background job quietly, with the server flagged once', function (Closure $job): void {
     guestWith(SOMEBODY_ELSES);
     $this->server->forceFill(['tags' => ['web'], 'proxmox_tags_pending' => true])->save();
     FirewallPolicy::factory()->create();
@@ -456,7 +456,7 @@ it('ends a background job quietly, with the server flagged once', function (Clos
     'Windows setup' => [fn () => new PrepareWindowsGuestJob($this->server, 'Correct-Horse-9!')],
 ]);
 
-it('counts no traffic of another VM once the server is flagged, and never asks twice', function () {
+it('counts no traffic of another VM once the server is flagged, and never asks twice', function (): void {
     guestWith(FIXTURE_GUEST_UUID, ['*rrddata*' => Http::response(['data' => []])]);
     app(ServerUsagesSyncService::class)->handle($this->node->fresh());
     Http::assertSentCount(1);

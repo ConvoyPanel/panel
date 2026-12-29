@@ -54,7 +54,7 @@ class ServerDisk extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (self $disk) {
+        static::creating(function (self $disk): void {
             $disk->created_at ??= CarbonImmutable::now();
         });
     }

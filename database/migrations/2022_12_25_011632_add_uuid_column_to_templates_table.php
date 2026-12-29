@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('templates', function (Blueprint $table) {
+        Schema::table('templates', function (Blueprint $table): void {
             $table->char('uuid', 36)->after('template_group_id')->unique();
         });
     }
@@ -21,7 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('templates', function (Blueprint $table) {
+        Schema::table('templates', function (Blueprint $table): void {
             $table->dropColumn(['uuid']);
         });
     }

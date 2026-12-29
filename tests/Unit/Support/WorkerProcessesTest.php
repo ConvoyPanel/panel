@@ -3,7 +3,7 @@
 use App\Support\Jobs\JobQueue;
 use App\Support\Jobs\WorkerProcesses;
 
-it('keeps the workers to a third of the memory', function (int $gigabytes, int $processes) {
+it('keeps the workers to a third of the memory', function (int $gigabytes, int $processes): void {
     expect(WorkerProcesses::forMemory($gigabytes * 1024 ** 3))->toBe($processes);
 })->with([
     [1, WorkerProcesses::FEWEST],
@@ -12,13 +12,13 @@ it('keeps the workers to a third of the memory', function (int $gigabytes, int $
     [64, WorkerProcesses::MOST],
 ]);
 
-it('reads how much memory the machine has', function () {
+it('reads how much memory the machine has', function (): void {
     expect(WorkerProcesses::fromMeminfo("MemTotal:        4013176 kB\nMemFree:          201340 kB\n"))->toBe(4013176 * 1024)
         ->and(WorkerProcesses::fromMeminfo(''))->toBe(0)
         ->and(WorkerProcesses::limit())->toBeGreaterThanOrEqual(WorkerProcesses::FEWEST);
 });
 
-it('has workers for every queue in each environment', function () {
+it('has workers for every queue in each environment', function (): void {
     $supervisors = config('horizon.defaults');
 
     expect(collect($supervisors)->flatMap(fn (array $supervisor) => $supervisor['queue'])->all())

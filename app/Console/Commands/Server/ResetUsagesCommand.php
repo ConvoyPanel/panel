@@ -30,7 +30,7 @@ class ResetUsagesCommand extends Command
             ->select(['id', 'created_at', 'bandwidth_reset_day', 'bandwidth_period_started_at'])
             ->lazyById()
             ->filter(fn (Server $server) => $server->bandwidthPeriodEnd()->isPast())
-            ->each(function (Server $server) use ($periods, &$count) {
+            ->each(function (Server $server) use ($periods, &$count): void {
                 $periods->close($server->id);
                 $count++;
             });

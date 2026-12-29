@@ -13,20 +13,20 @@ use Illuminate\Http\Client\Response;
  * alpha.4 QA saw on real nodes.
  */
 
-it('says that a node did not answer, and not how', function (Throwable $exception) {
+it('says that a node did not answer, and not how', function (Throwable $exception): void {
     expect(FailureReason::ofCall($exception))->toBe("Convoy couldn't reach the node.");
 })->with([
     'no connection' => fn () => new ConnectionException('cURL error 7: Failed to connect to pve.example.com port 2115'),
     'Proxmox does not answer Anchor' => fn () => new RequestException(new Response(new Psr7Response(595))),
 ]);
 
-it('keeps what a node answered', function () {
+it('keeps what a node answered', function (): void {
     expect(FailureReason::ofCall(new AnchorRequestException('Anchor on pve2 refused the request: no space left')))
         ->toBe('Anchor on pve2 refused the request: no space left');
 });
 
-describe('cleaning', function () {
-    it('unwraps a Proxmox error to its message', function () {
+describe('cleaning', function (): void {
+    it('unwraps a Proxmox error to its message', function (): void {
         // RequestException: the reason phrase, then the body Proxmox repeats it in.
         $raw = "Configuration file 'nodes/us-west/qemu-server/109.conf' does not exist:\n"
             ."{\"data\":null,\"message\":\"Configuration file 'nodes/us-west/qemu-server/109.conf' does not exist\\n\"}\n";
@@ -35,7 +35,7 @@ describe('cleaning', function () {
             ->toBe("Configuration file 'nodes/us-west/qemu-server/109.conf' does not exist");
     });
 
-    it('keeps cURL’s sentence and drops what is around it', function (string $raw, string $clean) {
+    it('keeps cURL’s sentence and drops what is around it', function (string $raw, string $clean): void {
         expect(FailureReason::clean($raw))->toBe($clean);
     })->with([
         [
@@ -46,28 +46,28 @@ describe('cleaning', function () {
         ["The copy stopped. cURL error 6: Could not resolve host: pve.example.com\nMore.", 'The copy stopped. Could not resolve host: pve.example.com More.'],
     ]);
 
-    it('reads parameter errors out of the body', function () {
+    it('reads parameter errors out of the body', function (): void {
         $raw = "Parameter verification failed.:\n{\"errors\":{\"net0\":\"invalid format - missing bridge\\n\"},\"data\":null}\n";
 
         expect(FailureReason::clean($raw))
             ->toBe('Parameter verification failed: net0: invalid format - missing bridge');
     });
 
-    it('puts the parameters behind the message', function () {
+    it('puts the parameters behind the message', function (): void {
         $raw = "Parameter verification failed.:\n{\"message\":\"Parameter verification failed.\\n\",\"errors\":{\"name\":\"invalid format - value does not look like a valid DNS name\\n\"},\"data\":null}\n";
 
         expect(FailureReason::clean($raw))
             ->toBe('Parameter verification failed: name: invalid format - value does not look like a valid DNS name');
     });
 
-    it('reads the message out of a body Guzzle cut short', function () {
+    it('reads the message out of a body Guzzle cut short', function (): void {
         $raw = "Proxmox could not do it: {\"data\":null,\"message\":\"unable to create VM 120 - no space left on device on storage 'lo (truncated...)";
 
         expect(FailureReason::clean($raw))
             ->toBe("Proxmox could not do it: unable to create VM 120 - no space left on device on storage 'lo");
     });
 
-    it('keeps the token of a migration artifact URL out of it', function () {
+    it('keeps the token of a migration artifact URL out of it', function (): void {
         $token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0ZW1wbGF0ZSI6eyJhY3Rpb24iOiJmZXRjaCJ9fQ.c2lnbmF0dXJl';
         $raw = "Anchor could not install this guest on pve2: error sending request for url (https://pve1.example.com:2115/api/v1/migrations/artifacts/0f0f?token={$token})";
 
@@ -79,17 +79,17 @@ describe('cleaning', function () {
             ->not->toContain('eyJ');
     });
 
-    it('keeps the punctuation after a URL it shortens', function () {
+    it('keeps the punctuation after a URL it shortens', function (): void {
         expect(FailureReason::clean('fetching https://pve1.example.com/a?token=abc: connection refused.'))
             ->toBe('fetching https://pve1.example.com/a: connection refused.');
     });
 
-    it('redacts a secret that is a key of a JSON body', function () {
+    it('redacts a secret that is a key of a JSON body', function (): void {
         expect(FailureReason::redact('{"message":"refused","artifact_token":"abc\\"def","size":1}'))
             ->toBe('{"message":"refused","artifact_token":"[redacted]","size":1}');
     });
 
-    it('removes other secrets', function (string $raw, string $expected) {
+    it('removes other secrets', function (string $raw, string $expected): void {
         expect(FailureReason::clean($raw))->toBe($expected);
     })->with([
         'a bare JWT' => ['rejected eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln for pve1', 'rejected [redacted] for pve1'],
@@ -100,7 +100,7 @@ describe('cleaning', function () {
         'credentials in a URL' => ['fetching https://user:pass@example.com/disk.qcow2', 'fetching https://example.com/disk.qcow2'],
     ]);
 
-    it('puts it on one line and caps it', function () {
+    it('puts it on one line and caps it', function (): void {
         expect(FailureReason::clean("first line\n\n   second\tline  "))->toBe('first line second line');
 
         $long = FailureReason::clean(str_repeat('x', 1000));
@@ -108,17 +108,17 @@ describe('cleaning', function () {
             ->and($long)->toEndWith('…');
     });
 
-    it('has nothing to say for nothing', function (?string $raw) {
+    it('has nothing to say for nothing', function (?string $raw): void {
         expect(FailureReason::clean($raw))->toBeNull();
     })->with([null, '', "  \n "]);
 
-    it('leaves braces that are not JSON alone', function () {
+    it('leaves braces that are not JSON alone', function (): void {
         expect(FailureReason::clean('Error { kind: TimedOut }'))->toBe('Error { kind: TimedOut }');
     });
 });
 
-describe('causes', function () {
-    it('names the causes seen on real nodes', function (string $message, FailureCause $cause) {
+describe('causes', function (): void {
+    it('names the causes seen on real nodes', function (string $message, FailureCause $cause): void {
         expect(FailureCause::classify($message))->toBe($cause);
     })->with([
         'missing config file' => ["Configuration file 'nodes/us-west/qemu-server/109.conf' does not exist", FailureCause::GuestMissing],
@@ -137,13 +137,13 @@ describe('causes', function () {
         'anything else' => ['qmrestore exited 2', FailureCause::Other],
     ]);
 
-    it('says each one in a sentence that names nothing on the node', function (FailureCause $cause) {
+    it('says each one in a sentence that names nothing on the node', function (FailureCause $cause): void {
         expect($cause->summary())->toEndWith('.')
             ->not->toContain('{')
             ->not->toContain('http');
     })->with(FailureCause::cases());
 
-    it('reads the stored cause, and classifies a message stored without one', function () {
+    it('reads the stored cause, and classifies a message stored without one', function (): void {
         expect(FailureReason::cause('storage_full', 'anything'))->toBe(FailureCause::StorageFull)
             ->and(FailureReason::cause(null, 'VM is locked (backup)'))->toBe(FailureCause::GuestLocked)
             ->and(FailureReason::cause('no-longer-a-cause', null))->toBe(FailureCause::Other);

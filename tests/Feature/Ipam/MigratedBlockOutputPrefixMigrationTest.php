@@ -9,7 +9,7 @@ function repairMigratedBlocks(): void
     (require database_path('migrations/2026_12_19_000001_hand_out_single_addresses_from_migrated_blocks.php'))->up();
 }
 
-it('makes a migrated block hand out single addresses', function () {
+it('makes a migrated block hand out single addresses', function (): void {
     $v4 = AddressBlock::factory()->create([
         'base_ip' => '192.0.2.80',
         'gateway' => '192.0.2.81',
@@ -49,7 +49,7 @@ it('makes a migrated block hand out single addresses', function () {
         ->and($empty->refresh()->prefix_length_to)->toBe(28);
 });
 
-it('gives addresses from another subnet a block of their own', function () {
+it('gives addresses from another subnet a block of their own', function (): void {
     /** @var AddressBlockGroup $group */
     $group = AddressBlockGroup::factory()->create();
     // A 5.x pool with two /24s under one gateway, built as one block for the first.
@@ -105,7 +105,7 @@ it('gives addresses from another subnet a block of their own', function () {
         ->each(fn (Address $address) => expect($address->addressBlock->containsAddress($address->ip))->toBeTrue());
 });
 
-it('groups a 5.x pool into one block per subnet on upgrade', function () {
+it('groups a 5.x pool into one block per subnet on upgrade', function (): void {
     $migration = require database_path('migrations/2025_05_07_194624_ipam_revision.php');
     $row = fn (string $ip, string $prefix, string $gateway) => (object) [
         'address_pool_id' => 1, 'gateway' => $gateway, 'prefix_length' => $prefix,

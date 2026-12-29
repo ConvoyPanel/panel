@@ -161,7 +161,7 @@ class StorageController extends Controller
      */
     public function update(StorageRequest $request, Node $node, Storage $storage)
     {
-        $this->connection->transaction(function () use ($request, $node, $storage) {
+        $this->connection->transaction(function () use ($request, $node, $storage): void {
             // The page is one node's. On a local storage that other nodes have
             // too, its limits are for this node's disk.
             $isPerNode = $storage->isLocal() && ($storage->nodes()->count() > 1 || $storage->nodes()->wherePivot('has_own_settings', true)->exists());
@@ -203,7 +203,7 @@ class StorageController extends Controller
          * order rewritten on all of them by a drag performed on one. Backup
          * order is a property of "this node's preference", not of the storage.
          */
-        $this->connection->transaction(function () use ($request, $node) {
+        $this->connection->transaction(function () use ($request, $node): void {
             foreach ($request->array('ids') as $position => $storageId) {
                 StorageToNode::query()
                     ->where('storage_id', $storageId)

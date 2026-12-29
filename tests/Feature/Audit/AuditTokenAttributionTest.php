@@ -27,7 +27,7 @@ function createWebhookWithToken(string $token): void
     app('auth')->forgetGuards();
 }
 
-it('records which application token made a change', function () {
+it('records which application token made a change', function (): void {
     $billing = app(CreateApplicationTokenService::class)->handle(admin(), 'Billing');
 
     createWebhookWithToken($billing->plainTextToken);
@@ -44,7 +44,7 @@ it('records which application token made a change', function () {
         ->assertJsonPath('data.0.token.name', 'Billing');
 });
 
-it('tells two integrations apart and filters by token', function () {
+it('tells two integrations apart and filters by token', function (): void {
     $service = app(CreateApplicationTokenService::class);
     $billing = $service->handle(admin(), 'Billing');
     $monitoring = $service->handle(admin(), 'Monitoring');
@@ -59,7 +59,7 @@ it('tells two integrations apart and filters by token', function () {
         ->assertJsonPath('data.0.token.name', 'Monitoring');
 });
 
-it('keeps the token name after the token is revoked', function () {
+it('keeps the token name after the token is revoked', function (): void {
     $billing = app(CreateApplicationTokenService::class)->handle(admin(), 'Billing');
 
     createWebhookWithToken($billing->plainTextToken);
@@ -73,7 +73,7 @@ it('keeps the token name after the token is revoked', function () {
         ->assertJsonPath('data.0.token.name', 'Billing');
 });
 
-it('puts the token in webhook payloads', function () {
+it('puts the token in webhook payloads', function (): void {
     $billing = app(CreateApplicationTokenService::class)->handle(admin(), 'Billing');
 
     // The new webhook subscribes to admin.webhook.*, so it hears about its own creation.
@@ -83,7 +83,7 @@ it('puts the token in webhook payloads', function () {
     expect($delivery->payload['data']['token']['name'])->toBe('Billing');
 });
 
-it('shows a customer the token on their own changes only', function () {
+it('shows a customer the token on their own changes only', function (): void {
     [$user, , $server] = createServerModel();
 
     $own = Audit::record(AuditEvent::SERVER_RENAMED, subject: $server, actor: $user);
@@ -113,7 +113,7 @@ it('shows a customer the token on their own changes only', function () {
     expect($names)->toBe(['Billing', 'Laptop script']);
 });
 
-it('records a personal token the same way', function () {
+it('records a personal token the same way', function (): void {
     [$user, , $server] = createServerModel();
     $key = app(CreateAccountTokenService::class)->handle($user, 'Laptop script');
 
@@ -127,7 +127,7 @@ it('records a personal token the same way', function () {
         ->and($log->api_token_name)->toBe('Laptop script');
 });
 
-it('leaves the token empty for a browser session', function () {
+it('leaves the token empty for a browser session', function (): void {
     [$user, , $server] = createServerModel();
 
     $this->actingAs($user);
@@ -142,7 +142,7 @@ it('leaves the token empty for a browser session', function () {
         ->assertJsonPath('data.0.token', null);
 });
 
-it('names an actor that is not a person in the reader\'s language', function () {
+it('names an actor that is not a person in the reader\'s language', function (): void {
     app('translator')->addLines(['*.System' => 'Das System'], 'de');
     $billing = app(CreateApplicationTokenService::class)->handle(admin(), 'Billing');
     createWebhookWithToken($billing->plainTextToken);

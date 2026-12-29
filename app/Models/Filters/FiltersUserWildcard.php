@@ -18,7 +18,7 @@ class FiltersUserWildcard implements Filter
 
         // Grouped, so these alternatives widen only this filter rather than
         // escaping alongside every other constraint on the query.
-        $query->where(function (Builder $query) use ($value) {
+        $query->where(function (Builder $query) use ($value): void {
             // `id` is a bigint: on Postgres, comparing it against a term that
             // is not a number, or one past its range, is an error rather than
             // a miss, so a search for a name used to 500 instead of matching it.

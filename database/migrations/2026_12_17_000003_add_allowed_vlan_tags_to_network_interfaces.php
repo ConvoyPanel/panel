@@ -12,14 +12,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('network_interfaces', function (Blueprint $table) {
+        Schema::table('network_interfaces', function (Blueprint $table): void {
             $table->text('allowed_vlan_tags')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('network_interfaces', function (Blueprint $table) {
+        Schema::table('network_interfaces', function (Blueprint $table): void {
             $table->dropColumn('allowed_vlan_tags');
         });
     }

@@ -4,7 +4,7 @@ use App\Enums\Audit\AuditEvent;
 use App\Models\AuditLog;
 use App\Models\User;
 
-it('updates the display name', function () {
+it('updates the display name', function (): void {
     $user = User::factory()->create(['name' => 'Old Name']);
 
     $this->actingAs($user)
@@ -15,7 +15,7 @@ it('updates the display name', function () {
     expect($user->refresh()->name)->toBe('New Name');
 });
 
-it('rejects an empty display name', function () {
+it('rejects an empty display name', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -23,7 +23,7 @@ it('rejects an empty display name', function () {
         ->assertJsonValidationErrors('name');
 });
 
-it('records what a profile update changed', function () {
+it('records what a profile update changed', function (): void {
     $user = User::factory()->create(['name' => 'Before']);
 
     // A later second than the row's updated_at, as every real edit is, so the
@@ -37,7 +37,7 @@ it('records what a profile update changed', function () {
     expect($entry->properties['changed'])->toBe(['name']);
 });
 
-it('records what an email change changed', function () {
+it('records what an email change changed', function (): void {
     $user = User::factory()->create(['email' => 'old@example.com']);
 
     $this->travel(5)->seconds();
@@ -52,7 +52,7 @@ it('records what an email change changed', function () {
     expect($entry->properties['changed'])->toBe(['email']);
 });
 
-it('does not record an update that changed nothing', function () {
+it('does not record an update that changed nothing', function (): void {
     $user = User::factory()->create(['name' => 'Same']);
 
     $this->actingAs($user)->patchJson('/api/client/v1/account/profile', ['name' => 'Same']);
@@ -60,7 +60,7 @@ it('does not record an update that changed nothing', function () {
     expect(AuditLog::query()->where('event', '=', AuditEvent::ACCOUNT_PROFILE_UPDATED)->count())->toBe(0);
 });
 
-it('changes the email once identity is confirmed', function () {
+it('changes the email once identity is confirmed', function (): void {
     $user = User::factory()->create(['email' => 'old@example.com']);
 
     $this->actingAs($user)
@@ -72,7 +72,7 @@ it('changes the email once identity is confirmed', function () {
     expect($user->refresh()->email)->toBe('new@example.com');
 });
 
-it('refuses an email change on an unconfirmed session', function () {
+it('refuses an email change on an unconfirmed session', function (): void {
     $user = User::factory()->create(['email' => 'old@example.com']);
 
     $this->actingAs($user)
@@ -82,7 +82,7 @@ it('refuses an email change on an unconfirmed session', function () {
     expect($user->refresh()->email)->toBe('old@example.com');
 });
 
-it('refuses an email another account already uses', function () {
+it('refuses an email another account already uses', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create(['email' => 'taken@example.com']);
 
@@ -92,7 +92,7 @@ it('refuses an email another account already uses', function () {
         ->assertJsonValidationErrors('email');
 });
 
-it('lets an account keep its own email', function () {
+it('lets an account keep its own email', function (): void {
     $user = User::factory()->create(['email' => 'mine@example.com']);
 
     $this->actingAs($user)

@@ -13,7 +13,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->string('pve_kernel_version')->nullable();
             $table->string('pve_kernel_pending_version')->nullable();
             $table->string('pve_qemu_version')->nullable();
@@ -24,7 +24,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn([
                 'pve_kernel_version',
                 'pve_kernel_pending_version',

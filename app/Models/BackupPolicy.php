@@ -102,7 +102,7 @@ class BackupPolicy extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (self $policy) {
+        static::creating(function (self $policy): void {
             $policy->uuid ??= (string) Str::uuid();
         });
     }

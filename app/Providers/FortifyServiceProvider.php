@@ -72,7 +72,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         // The authenticator challenge is Fortify's controller, so its event is the seam. It fires
         // once a code or recovery code is accepted, right before the challenged user is signed in.
-        Event::listen(ValidTwoFactorAuthenticationCodeProvided::class, function (ValidTwoFactorAuthenticationCodeProvided $event) {
+        Event::listen(ValidTwoFactorAuthenticationCodeProvided::class, function (ValidTwoFactorAuthenticationCodeProvided $event): void {
             $request = request();
 
             if ($request->hasSession()) {

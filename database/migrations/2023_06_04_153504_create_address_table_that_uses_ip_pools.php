@@ -13,14 +13,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('ip_addresses', function (Blueprint $table) {
+        Schema::table('ip_addresses', function (Blueprint $table): void {
             $table->dropForeign(['server_id']);
             $table->dropForeign(['node_id']);
         });
 
         Schema::rename('ip_addresses', 'temp_ip_addresses');
 
-        Schema::create('ip_addresses', function (Blueprint $table) {
+        Schema::create('ip_addresses', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('address_pool_id')->constrained()->cascadeOnDelete();
             $table->foreignId('server_id')->nullable()->constrained()->nullOnDelete();
@@ -39,7 +39,7 @@ return new class extends Migration
          */
         $pools = [];
 
-        DB::table('temp_ip_addresses')->join('nodes', 'temp_ip_addresses.node_id', '=', 'nodes.id')->select('temp_ip_addresses.*', 'nodes.fqdn')->orderBy('id')->chunk(100, function (Collection $addresses) use ($pools) {
+        DB::table('temp_ip_addresses')->join('nodes', 'temp_ip_addresses.node_id', '=', 'nodes.id')->select('temp_ip_addresses.*', 'nodes.fqdn')->orderBy('id')->chunk(100, function (Collection $addresses) use ($pools): void {
             /** @var array{
              *     address_pool_id: int,
              *     server_id: ?int,
@@ -95,14 +95,14 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('ip_addresses', function (Blueprint $table) {
+        Schema::table('ip_addresses', function (Blueprint $table): void {
             $table->dropForeign(['address_pool_id']);
             $table->dropForeign(['server_id']);
         });
 
         Schema::rename('ip_addresses', 'temp_ip_addresses');
 
-        Schema::create('ip_addresses', function (Blueprint $table) {
+        Schema::create('ip_addresses', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('node_id')->constrained()->cascadeOnDelete();
             $table->foreignId('server_id')->nullable()->constrained()->nullOnDelete();
@@ -115,7 +115,7 @@ return new class extends Migration
         });
 
         // chunk by 10 is intentional because an address pool can have MANY addresses
-        DB::table('address_pools')->orderBy('id')->chunk(10, function (Collection $pools) {
+        DB::table('address_pools')->orderBy('id')->chunk(10, function (Collection $pools): void {
             /** @var array{
              *     node_id: int,
              *     server_id: ?int,

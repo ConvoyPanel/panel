@@ -20,7 +20,7 @@ function setAccountPolicy(array $overrides): void
     $settings->save();
 }
 
-it('tells the account what it may change about itself', function () {
+it('tells the account what it may change about itself', function (): void {
     setAccountPolicy(['allow_email_change' => false]);
 
     $this->actingAs(User::factory()->create(['is_root_admin' => false]))
@@ -32,7 +32,7 @@ it('tells the account what it may change about itself', function () {
         ->assertJsonPath('data.account_capabilities.can_change_avatar', true);
 });
 
-it('refuses a name change once the operator turns it off', function () {
+it('refuses a name change once the operator turns it off', function (): void {
     setAccountPolicy(['allow_name_change' => false]);
 
     $user = User::factory()->create(['is_root_admin' => false, 'name' => 'Unchanged']);
@@ -44,7 +44,7 @@ it('refuses a name change once the operator turns it off', function () {
     expect($user->refresh()->name)->toBe('Unchanged');
 });
 
-it('refuses an email change once the operator turns it off', function () {
+it('refuses an email change once the operator turns it off', function (): void {
     setAccountPolicy(['allow_email_change' => false]);
 
     $user = User::factory()->create(['is_root_admin' => false, 'email' => 'old@example.com']);
@@ -58,7 +58,7 @@ it('refuses an email change once the operator turns it off', function () {
     expect($user->refresh()->email)->toBe('old@example.com');
 });
 
-it('refuses a password change once the operator turns it off', function () {
+it('refuses a password change once the operator turns it off', function (): void {
     setAccountPolicy(['allow_password_change' => false]);
 
     $user = User::factory()->create([
@@ -77,7 +77,7 @@ it('refuses a password change once the operator turns it off', function () {
     expect(Hash::check('Password123!', $user->refresh()->password))->toBeTrue();
 });
 
-it('refuses a picture upload once the operator turns it off', function () {
+it('refuses a picture upload once the operator turns it off', function (): void {
     setAccountPolicy(['allow_avatar_change' => false]);
 
     $user = User::factory()->create(['is_root_admin' => false]);
@@ -91,7 +91,7 @@ it('refuses a picture upload once the operator turns it off', function () {
     expect($user->refresh()->avatar_path)->toBeNull();
 });
 
-it('refuses removing a picture once the operator turns it off', function () {
+it('refuses removing a picture once the operator turns it off', function (): void {
     // Removal is the same capability as upload: with the switch off, what the account shows is
     // the operator's to decide, and clearing it is as much a change as replacing it.
     setAccountPolicy(['allow_avatar_change' => false]);
@@ -108,7 +108,7 @@ it('refuses removing a picture once the operator turns it off', function () {
     expect($user->refresh()->avatar_path)->toBe('avatars/whatever.webp');
 });
 
-it('never binds an admin to the policy', function () {
+it('never binds an admin to the policy', function (): void {
     // The switches govern the self-service screen. An admin who hit a wall there would edit the
     // same row from /admin/users, so enforcing it against them restricts nothing and would read
     // as a boundary that isn't one.
@@ -134,7 +134,7 @@ it('never binds an admin to the policy', function () {
     expect($admin->refresh()->name)->toBe('After');
 });
 
-it('leaves an unrestricted install exactly as it was', function () {
+it('leaves an unrestricted install exactly as it was', function (): void {
     $user = User::factory()->create(['is_root_admin' => false, 'name' => 'Before']);
 
     $this->actingAs($user)
@@ -144,7 +144,7 @@ it('leaves an unrestricted install exactly as it was', function () {
     expect($user->refresh()->name)->toBe('After');
 });
 
-it('lets an admin change a password the policy has taken away from everyone else', function () {
+it('lets an admin change a password the policy has taken away from everyone else', function (): void {
     Http::fake(['https://api.pwnedpasswords.com/*' => Http::response('', 200)]);
 
     setAccountPolicy(['allow_password_change' => false]);

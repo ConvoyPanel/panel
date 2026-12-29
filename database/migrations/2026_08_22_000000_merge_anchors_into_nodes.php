@@ -48,7 +48,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('relays', function (Blueprint $table) {
+        Schema::create('relays', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->string('name');
@@ -69,7 +69,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('anchor_enrollments', function (Blueprint $table) {
+        Schema::create('anchor_enrollments', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->string('name');
@@ -88,7 +88,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->uuid('agent_uuid')->nullable()->unique()->after('anchor_id');
             $table->text('agent_secret')->nullable()->after('agent_uuid');
             $table->string('agent_public_url', 2048)->nullable()->after('agent_secret');
@@ -112,7 +112,7 @@ return new class extends Migration
             $this->migrateAnchors();
         }
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('anchor_id');
         });
 
@@ -235,7 +235,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::create('anchors', function (Blueprint $table) {
+        Schema::create('anchors', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->string('name');
@@ -259,7 +259,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->foreignId('anchor_id')->nullable()->constrained('anchors')->nullOnDelete();
         });
 
@@ -337,7 +337,7 @@ return new class extends Migration
             ]);
         }
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('relay_id');
             $table->dropConstrainedForeignId('agent_enrollment_key_id');
             $table->dropColumn([

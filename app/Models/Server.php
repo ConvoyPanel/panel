@@ -323,7 +323,7 @@ class Server extends Model
      */
     public function scopeOwnedBy(Builder $query, User $user): void
     {
-        $query->where(function (Builder $query) use ($user) {
+        $query->where(function (Builder $query) use ($user): void {
             $query->where('user_id', $user->id)
                 ->orWhereHas('subusers', fn (Builder $subusers) => $subusers->where('user_id', $user->id));
         });
@@ -366,7 +366,7 @@ class Server extends Model
      */
     protected static function booted(): void
     {
-        static::updating(function (self $server) {
+        static::updating(function (self $server): void {
             $former = $server->getOriginal('smbios_uuid');
 
             if ($server->isDirty('smbios_uuid') && $former !== null) {
@@ -374,7 +374,7 @@ class Server extends Model
             }
         });
 
-        static::deleting(function (self $server) {
+        static::deleting(function (self $server): void {
             $server->addresses()->update([
                 'server_id' => null,
                 'state' => AddressState::Available,
@@ -392,7 +392,7 @@ class Server extends Model
 
         // A forward points at the server's node and address, so moving either
         // changes what the node's agent should apply.
-        static::updated(function (self $server) {
+        static::updated(function (self $server): void {
             if (! $server->wasChanged(['node_id', 'network_interface_id', 'primary_ipv4_address_id'])) {
                 return;
             }

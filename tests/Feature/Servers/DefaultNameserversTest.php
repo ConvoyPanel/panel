@@ -8,7 +8,7 @@ $sentNameserver = fn () => Http::recorded(fn (Request $request) => $request->met
     && str_ends_with($request->url(), '/config')
     && isset($request['nameserver']))->isNotEmpty();
 
-it('gives a guest built from an image its node\'s nameservers', function () {
+it('gives a guest built from an image its node\'s nameservers', function (): void {
     fakeProxmox(['*/firewall/ipset*' => Http::response(['data' => []])]);
     [, $node, $server] = createServerModel();
     $node->update(['nameservers' => ['9.9.9.9', '149.112.112.112']]);
@@ -20,7 +20,7 @@ it('gives a guest built from an image its node\'s nameservers', function () {
         && ($request->data()['nameserver'] ?? null) === '9.9.9.9 149.112.112.112');
 });
 
-it('leaves a built server\'s nameservers alone when its build changes', function () use ($sentNameserver) {
+it('leaves a built server\'s nameservers alone when its build changes', function () use ($sentNameserver): void {
     fakeProxmox(['*/firewall/ipset*' => Http::response(['data' => []])]);
     [, $node, $server] = createServerModel();
     $node->update(['nameservers' => ['9.9.9.9']]);

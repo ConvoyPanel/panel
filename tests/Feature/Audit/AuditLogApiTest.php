@@ -18,7 +18,7 @@ function revealStaffIdentity(bool $reveal): void
     $settings->save();
 }
 
-it('leaves nodes and storages out of what a customer sees', function () {
+it('leaves nodes and storages out of what a customer sees', function (): void {
     [$user, , $server] = createServerModel();
     $record = fn (AuditEvent $event, array $properties) => Audit::record($event, subject: $server, properties: $properties);
     $record(AuditEvent::ADMIN_SERVER_CREATED, ['name' => 'web', 'node' => 'fra-1']);
@@ -39,7 +39,7 @@ it('leaves nodes and storages out of what a customer sees', function () {
     ])->and($properties(admin())['admin.server.disk-moved'])->toEqual(['disk' => 'scsi1', 'from' => 'local-lvm', 'to' => 'ceph']);
 });
 
-it('returns the audit feed for a server the caller owns', function () {
+it('returns the audit feed for a server the caller owns', function (): void {
     [$user, , $server] = createServerModel();
     recordFor($server, AuditEvent::SERVER_POWER_SENT, $user);
 
@@ -51,7 +51,7 @@ it('returns the audit feed for a server the caller owns', function () {
         ->assertJsonPath('data.0.actor.type', 'user');
 });
 
-it('hides admin-only events from the owner', function () {
+it('hides admin-only events from the owner', function (): void {
     [$user, , $server] = createServerModel();
     recordFor($server, AuditEvent::SERVER_POWER_SENT, $user);
     recordFor($server, AuditEvent::ADMIN_USER_SSO_TOKEN_GENERATED, admin());
@@ -63,7 +63,7 @@ it('hides admin-only events from the owner', function () {
         ->assertJsonPath('data.0.event', 'server.power.sent');
 });
 
-it('masks the admin who acted on a customer server by default', function () {
+it('masks the admin who acted on a customer server by default', function (): void {
     [$user, , $server] = createServerModel();
     $staff = admin();
     $staff->forceFill(['name' => 'Alex Staffer'])->save();
@@ -80,7 +80,7 @@ it('masks the admin who acted on a customer server by default', function () {
         ->assertJsonPath('data.0.actor.id', null);
 });
 
-it('keeps the admin masked after they lose their role or their account', function () {
+it('keeps the admin masked after they lose their role or their account', function (): void {
     [$user, , $server] = createServerModel();
     $staff = admin();
     $staff->forceFill(['name' => 'Alex Staffer'])->save();
@@ -97,7 +97,7 @@ it('keeps the admin masked after they lose their role or their account', functio
     $feed();
 });
 
-it('names the admin once the operator turns identity reveal on', function () {
+it('names the admin once the operator turns identity reveal on', function (): void {
     [$user, , $server] = createServerModel();
     $staff = admin();
     $staff->forceFill(['name' => 'Alex Staffer'])->save();
@@ -112,7 +112,7 @@ it('names the admin once the operator turns identity reveal on', function () {
         ->assertJsonPath('data.0.actor.label', 'Alex Staffer');
 });
 
-it('never masks anything from an admin viewer', function () {
+it('never masks anything from an admin viewer', function (): void {
     [, , $server] = createServerModel();
     $staff = admin();
     $staff->forceFill(['name' => 'Alex Staffer'])->save();
@@ -126,7 +126,7 @@ it('never masks anything from an admin viewer', function () {
         ->assertJsonPath('data.0.actor.label', 'Alex Staffer');
 });
 
-it('shows a viewer their own address but not anyone else\'s', function () {
+it('shows a viewer their own address but not anyone else\'s', function (): void {
     [$user, , $server] = createServerModel();
     $other = User::factory()->create();
 
@@ -146,7 +146,7 @@ it('shows a viewer their own address but not anyone else\'s', function () {
         ->and($items['server.renamed']['ip'])->toBeNull();
 });
 
-it('keeps one server\'s feed out of another\'s', function () {
+it('keeps one server\'s feed out of another\'s', function (): void {
     [$user, , $server] = createServerModel();
     [, , $otherServer] = createServerModel();
 
@@ -159,7 +159,7 @@ it('keeps one server\'s feed out of another\'s', function () {
         ->assertJsonCount(1, 'data');
 });
 
-it('serves the panel-wide feed to admins, filterable by area', function () {
+it('serves the panel-wide feed to admins, filterable by area', function (): void {
     [, $node, $server] = createServerModel();
     $staff = admin();
 
@@ -179,7 +179,7 @@ it('serves the panel-wide feed to admins, filterable by area', function () {
         ->assertJsonPath('data.0.subject.type', 'node');
 });
 
-it('refuses the panel-wide feed to a non-admin', function () {
+it('refuses the panel-wide feed to a non-admin', function (): void {
     $this->actingAs(User::factory()->create())
         ->getJson('/api/admin/audit-logs')
         ->assertForbidden();

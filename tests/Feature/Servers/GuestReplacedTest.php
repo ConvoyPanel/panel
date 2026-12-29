@@ -38,7 +38,7 @@ function writesToProxmox(): array
         ->all();
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->user, $this->node, $this->server] = createServerModel();
     $this->server->refresh();
     $this->admin = User::factory()->create(['is_root_admin' => true]);
@@ -52,7 +52,7 @@ function replaceGuest(array $overrides = []): void
     ]);
 }
 
-it('refuses to act on another guest and flags the server', function (Closure $act) {
+it('refuses to act on another guest and flags the server', function (Closure $act): void {
     replaceGuest([
         '*/status/current' => Http::response(['data' => ['status' => 'stopped', 'uptime' => 0, 'cpu' => 0, 'maxmem' => 1024, 'mem' => 0]]),
         // A backup that could be restored, since that is looked at first.
@@ -85,7 +85,7 @@ it('refuses to act on another guest and flags the server', function (Closure $ac
     }],
 ]);
 
-it('says nothing about what the other guest does', function (ServerFlagReason $flag, string $code, string $field) {
+it('says nothing about what the other guest does', function (ServerFlagReason $flag, string $code, string $field): void {
     replaceGuest([
         '*/status/current' => Http::response(['data' => ['status' => 'running', 'uptime' => 9000, 'cpu' => 0.7, 'maxmem' => 1024, 'mem' => 512]]),
     ]);
@@ -128,7 +128,7 @@ it('says nothing about what the other guest does', function (ServerFlagReason $f
     'missing until just now' => [ServerFlagReason::GUEST_MISSING, 'guest_missing', 'is_guest_missing'],
 ]);
 
-it('leaves the flag of a missing VM to the poll, whatever has its VMID since', function (string $uuid) {
+it('leaves the flag of a missing VM to the poll, whatever has its VMID since', function (string $uuid): void {
     fakeProxmox(['*/config' => Http::response(serverConfigFixture(['name' => 'db', 'smbios1' => "uuid={$uuid}"]))]);
     $this->server->forceFill(['smbios_uuid' => RECORDED_UUID])->save();
     $this->server->raiseFlag(ServerFlagReason::GUEST_MISSING, ['vmid' => $this->server->vmid, 'node' => 'pve']);
@@ -144,7 +144,7 @@ it('leaves the flag of a missing VM to the poll, whatever has its VMID since', f
         ->and(writesToProxmox())->toBe([]);
 })->with(['another one' => REPLACED_BY, 'its own' => RECORDED_UUID]);
 
-it('suspends the server without stopping the other guest, and leaves it off after', function () {
+it('suspends the server without stopping the other guest, and leaves it off after', function (): void {
     replaceGuest();
 
     app(ServerSuspensionService::class)->toggle($this->server);
@@ -153,14 +153,14 @@ it('suspends the server without stopping the other guest, and leaves it off afte
         ->and(writesToProxmox())->toBe([]);
 });
 
-it('writes no settings to another guest', function () {
+it('writes no settings to another guest', function (): void {
     replaceGuest();
 
     expect(fn () => app(VmSyncService::class)->handle($this->server))->toThrow('VMID');
     expect(writesToProxmox())->toBe([]);
 });
 
-it('records the UUID of a guest from before it was kept, instead of giving the guest a new one', function () {
+it('records the UUID of a guest from before it was kept, instead of giving the guest a new one', function (): void {
     $this->server->forceFill(['smbios_uuid' => null])->save();
     Address::factory()->create(['address_block_id' => AddressBlock::factory()->create()->id, 'ip' => '192.0.2.10', 'server_id' => $this->server->id]);
     fakeProxmox([
@@ -174,7 +174,7 @@ it('records the UUID of a guest from before it was kept, instead of giving the g
     Http::assertNotSent(fn (Request $request) => isset($request['smbios1']));
 });
 
-it('records the UUIDs of servers that have none every hour', function () {
+it('records the UUIDs of servers that have none every hour', function (): void {
     $this->node->update(['status' => 'online']);
     $this->server->forceFill(['smbios_uuid' => null])->save();
     $installing = Server::factory()->create(['node_id' => $this->node->id, 'lifecycle' => ServerLifecycle::INSTALLING]);
@@ -187,14 +187,14 @@ it('records the UUIDs of servers that have none every hour', function () {
         ->and($installing->fresh()->smbios_uuid)->toBeNull();
 });
 
-describe('confirming the VM', function () {
-    beforeEach(function () {
+describe('confirming the VM', function (): void {
+    beforeEach(function (): void {
         $this->server->raiseFlag(ServerFlagReason::IDENTITY_MISMATCH, ['vmid' => $this->server->vmid, 'node' => $this->node->name]);
         $this->confirm = fn () => $this->actingAs($this->admin)
             ->postJson("/api/admin/servers/{$this->server->uuid}/confirm-guest");
     });
 
-    it('takes it as the server\'s from then on, also after a failed deletion', function () {
+    it('takes it as the server\'s from then on, also after a failed deletion', function (): void {
         $this->server->update(['lifecycle' => ServerLifecycle::DELETION_FAILED]);
         replaceGuest();
 
@@ -208,7 +208,7 @@ describe('confirming the VM', function () {
         ($this->confirm)()->assertConflict();
     });
 
-    it('takes the one Proxmox moved to another node of the cluster', function () {
+    it('takes the one Proxmox moved to another node of the cluster', function (): void {
         $cluster = Cluster::factory()->create();
         $this->node->update(['cluster_id' => $cluster->id]);
         $other = Node::factory()->create(['cluster_id' => $cluster->id, 'name' => 'elsewhere']);
@@ -222,7 +222,7 @@ describe('confirming the VM', function () {
         expect($this->server->fresh()->smbios_uuid)->toBe(REPLACED_BY);
     });
 
-    it('gives a guest that has no UUID the server\'s', function () {
+    it('gives a guest that has no UUID the server\'s', function (): void {
         replaceGuest(['*/config' => fn (Request $request) => Http::response($request->method() === 'GET'
             ? ['data' => ['name' => 'db']]
             : ['data' => null])]);
@@ -234,7 +234,7 @@ describe('confirming the VM', function () {
     });
 });
 
-it('refuses a start, a restart and a rebuild without quorum, before it stops anything', function () {
+it('refuses a start, a restart and a rebuild without quorum, before it stops anything', function (): void {
     $this->node->cluster()->associate(Cluster::factory()->create())->save();
     fakeProxmox(['*/cluster/status' => Http::response(['data' => [['type' => 'cluster', 'name' => 'prod', 'quorate' => 0]]])]);
     Bus::fake([DeleteVmJob::class]);

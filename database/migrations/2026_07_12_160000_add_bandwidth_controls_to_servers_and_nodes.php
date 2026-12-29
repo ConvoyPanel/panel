@@ -21,13 +21,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->unsignedBigInteger('speed_limit')->nullable()->after('bandwidth_limit');
             $table->json('overage_penalty')->nullable()->after('speed_limit');
             $table->unsignedTinyInteger('bandwidth_reset_day')->nullable()->after('overage_penalty');
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->json('overage_penalty')->nullable()->after('memory_overallocate');
         });
 
@@ -37,11 +37,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn(['speed_limit', 'overage_penalty', 'bandwidth_reset_day']);
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn('overage_penalty');
         });
     }

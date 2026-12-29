@@ -56,11 +56,11 @@ function rebuiltDebian(array $raw): array
     return $raw;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     fakeRegistry();
 });
 
-it('reads the catalog into the panel’s own terms', function () {
+it('reads the catalog into the panel’s own terms', function (): void {
     $catalog = app(RegistryImportService::class)->catalog();
 
     expect($catalog->groups)->toHaveCount(2);
@@ -81,7 +81,7 @@ it('reads the catalog into the panel’s own terms', function () {
         ->and($debian->size)->toBe(901424128);
 });
 
-it('keeps the captured profile but drops what Proxmox would refuse', function () {
+it('keeps the captured profile but drops what Proxmox would refuse', function (): void {
     $catalog = app(RegistryImportService::class)->catalog();
     $debian = collect($catalog->groups)->first()->templates->toCollection()->first();
 
@@ -107,7 +107,7 @@ it('keeps the captured profile but drops what Proxmox would refuse', function ()
         ->and(OsProfiles::proxmoxKeys($windows->hardware))->not->toHaveKey('tpm');
 });
 
-it('carries the disk settings the image was built with', function () {
+it('carries the disk settings the image was built with', function (): void {
     $catalog = app(RegistryImportService::class)->catalog();
     $windows = collect($catalog->groups)->last()->templates->toCollection()->first();
     $disks = $windows->disks->toCollection();
@@ -123,7 +123,7 @@ it('carries the disk settings the image was built with', function () {
         ->and($disks->last()->virtualSize)->toBe(540672);
 });
 
-it('refuses a catalog it does not know how to read', function () {
+it('refuses a catalog it does not know how to read', function (): void {
     fakeRegistry(function (array $raw) {
         $raw['schema_version'] = '1';
 
@@ -135,7 +135,7 @@ it('refuses a catalog it does not know how to read', function () {
         ->assertStatus(422);
 });
 
-it('imports a template as a group, a definition and a version', function () {
+it('imports a template as a group, a definition and a version', function (): void {
     $response = $this->actingAs(admin())->postJson('/api/admin/images/registry/imports', [
         'templates' => ['windows-server-2025-amd64'],
     ]);
@@ -167,7 +167,7 @@ it('imports a template as a group, a definition and a version', function () {
         ->and($version->minimumDiskSize())->toBe(32 * 1024 ** 3);
 });
 
-it('adds nothing when the same build is imported twice', function () {
+it('adds nothing when the same build is imported twice', function (): void {
     $admin = admin();
 
     $this->actingAs($admin)->postJson('/api/admin/images/registry/imports', [
@@ -184,7 +184,7 @@ it('adds nothing when the same build is imported twice', function () {
         ->and(ImageDefinition::firstWhere('registry_slug', 'debian-13-amd64')->versions()->count())->toBe(1);
 });
 
-it('adds a rebuilt template as a newer version of the same image', function () {
+it('adds a rebuilt template as a newer version of the same image', function (): void {
     $admin = admin();
 
     $this->actingAs($admin)->postJson('/api/admin/images/registry/imports', [
@@ -207,7 +207,7 @@ it('adds a rebuilt template as a newer version of the same image', function () {
         ->and($definition->latestVersion()->built_at->toIso8601String())->toBe('2026-10-01T05:28:06+00:00');
 });
 
-it('says which catalog entries are held and which have been rebuilt', function () {
+it('says which catalog entries are held and which have been rebuilt', function (): void {
     $admin = admin();
 
     $this->actingAs($admin)->postJson('/api/admin/images/registry/imports', [
@@ -232,7 +232,7 @@ it('says which catalog entries are held and which have been rebuilt', function (
         );
 });
 
-it('claims an image group the operator already made rather than making a second', function () {
+it('claims an image group the operator already made rather than making a second', function (): void {
     $existing = ImageGroup::create(['name' => 'Debian']);
 
     $this->actingAs(admin())->postJson('/api/admin/images/registry/imports', [
@@ -243,7 +243,7 @@ it('claims an image group the operator already made rather than making a second'
         ->and($existing->refresh()->registry_slug)->toBe('debian');
 });
 
-it('leaves the operator’s own edits alone when a rebuild is imported', function () {
+it('leaves the operator’s own edits alone when a rebuild is imported', function (): void {
     $admin = admin();
 
     $this->actingAs($admin)->postJson('/api/admin/images/registry/imports', [
@@ -263,13 +263,13 @@ it('leaves the operator’s own edits alone when a rebuild is imported', functio
         ->and($definition->is_admin_only)->toBeTrue();
 });
 
-it('404s a template the catalog does not list', function () {
+it('404s a template the catalog does not list', function (): void {
     $this->actingAs(admin())
         ->postJson('/api/admin/images/registry/imports', ['templates' => ['not-a-template']])
         ->assertNotFound();
 });
 
-it('is closed to anyone who is not an admin', function () {
+it('is closed to anyone who is not an admin', function (): void {
     $this->actingAs(User::factory()->create())
         ->getJson('/api/admin/images/registry')
         ->assertForbidden();
@@ -281,7 +281,7 @@ it('is closed to anyone who is not an admin', function () {
  * collision was resolved by bumping the patch. That produced `2026.9.5` for a
  * build made on the 4th, and took the number a real build on the 5th would want.
  */
-it('numbers a same-day rebuild without claiming it was built the next day', function () {
+it('numbers a same-day rebuild without claiming it was built the next day', function (): void {
     $admin = admin();
 
     $this->actingAs($admin)->postJson('/api/admin/images/registry/imports', [
@@ -311,7 +311,7 @@ it('numbers a same-day rebuild without claiming it was built the next day', func
         ]);
 });
 
-it('keeps two live builds on distinct numbers', function () {
+it('keeps two live builds on distinct numbers', function (): void {
     $admin = admin();
 
     $this->actingAs($admin)->postJson('/api/admin/images/registry/imports', [
@@ -350,7 +350,7 @@ it('keeps two live builds on distinct numbers', function () {
         ->and(count($live))->toBe(count(array_unique($live)));
 });
 
-it('fills in the build time of a row imported before it was recorded', function () {
+it('fills in the build time of a row imported before it was recorded', function (): void {
     $admin = admin();
 
     $this->actingAs($admin)->postJson('/api/admin/images/registry/imports', [

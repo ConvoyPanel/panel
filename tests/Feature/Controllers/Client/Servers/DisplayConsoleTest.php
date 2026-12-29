@@ -13,7 +13,7 @@ function fakeSerialDisplay(): void
     ]);
 }
 
-it('reports the display the graphical console would attach to', function () {
+it('reports the display the graphical console would attach to', function (): void {
     // `vga: serial0` is the standard cloud-image recipe, and it leaves the VM
     // with no VNC display -- the display console cannot work until this
     // changes, which is what the picker and the failed console both ask about.
@@ -28,7 +28,7 @@ it('reports the display the graphical console would attach to', function () {
         ->assertJsonPath('data.display', 'serial0');
 });
 
-it('can give a server a display', function () {
+it('can give a server a display', function (): void {
     fakeSerialDisplay();
 
     [$user, $_, $server] = createServerModel();

@@ -116,7 +116,7 @@ class ISOController
     public function queryLink(QueryRemoteFileRequest $request, RedirectFollower $redirects): JsonResponse
     {
         $nodes = Node::query()
-            ->whereHas('storages', function (Builder $storages) {
+            ->whereHas('storages', function (Builder $storages): void {
                 // whereHas hands the callback a Builder without carrying the relation's model
                 // through, so the scope has to be told which model it is querying.
                 /** @var Builder<Storage> $storages */

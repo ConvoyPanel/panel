@@ -14,14 +14,14 @@ use Illuminate\Support\Facades\Http;
 
 const UNTRUSTED = 'cURL error 60: SSL certificate problem: unable to get local issuer certificate';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     $GLOBALS['tlsServers'] = [];
     $this->files = storage_path('framework/testing/tls-'.getmypid());
     File::ensureDirectoryExists($this->files);
 });
 
-afterEach(function () {
+afterEach(function (): void {
     foreach ($GLOBALS['tlsServers'] as $server) {
         proc_terminate($server);
         proc_close($server);
@@ -65,27 +65,27 @@ function agentAt(string $address, array $attributes = []): Node
     return Node::factory()->create(['fqdn' => $address, 'agent_public_url' => null, ...$attributes]);
 }
 
-describe('over a real connection', function () {
-    beforeEach(function () {
+describe('over a real connection', function (): void {
+    beforeEach(function (): void {
         Http::allowStrayRequests();
         $this->ca = tlsCertificate('Proxmox Virtual Environment');
         $this->node = agentAt('127.0.0.1', ['tls_ca' => $this->ca['pem']]);
     });
 
-    it('takes a certificate the cluster signed, whatever name is in it', function () {
+    it('takes a certificate the cluster signed, whatever name is in it', function (): void {
         serveAgent(tlsCertificate('pve-01', $this->ca));
 
         expect($this->node->anchorHttp()->get('https://127.0.0.1:2115/')->successful())->toBeTrue();
     });
 
-    it('refuses one that something else signed', function () {
+    it('refuses one that something else signed', function (): void {
         serveAgent(tlsCertificate('pve-01', tlsCertificate('Someone else')));
 
         expect(fn () => $this->node->anchorHttp()->get('https://127.0.0.1:2115/'))
             ->toThrow(ConnectionException::class, 'cURL error 60');
     });
 
-    it('says when the certificate expired', function () {
+    it('says when the certificate expired', function (): void {
         // Valid until the second it was made in.
         serveAgent(tlsCertificate('pve-01', $this->ca, days: 0));
         sleep(1);
@@ -98,7 +98,7 @@ describe('over a real connection', function () {
     });
 });
 
-it('trusts no public certificate together with the cluster CA', function () {
+it('trusts no public certificate together with the cluster CA', function (): void {
     $node = agentAt('pve-01.example.com', ['tls_ca' => 'CA']);
 
     $options = $node->anchorHttpOptions();
@@ -109,7 +109,7 @@ it('trusts no public certificate together with the cluster CA', function () {
         ->and(File::isEmptyDirectory($options['curl'][CURLOPT_CAPATH]))->toBeTrue();
 });
 
-it('falls back to a public certificate for the exact name, and remembers it', function () {
+it('falls back to a public certificate for the exact name, and remembers it', function (): void {
     $node = agentAt('pve-01.example.com', ['tls_ca' => 'CA']);
     $tried = [];
     Http::fake(function (Request $request, array $options) use (&$tried) {
@@ -131,7 +131,7 @@ it('falls back to a public certificate for the exact name, and remembers it', fu
         ->and($node->agentTrustedCa())->toBeNull();
 });
 
-it('checks an address set by hand against the cluster CA when no public one covers it', function () {
+it('checks an address set by hand against the cluster CA when no public one covers it', function (): void {
     $node = agentAt('pve-01.example.com', ['tls_ca' => 'CA', 'agent_public_url' => 'https://pve-01.example.com:2443']);
     Http::fake(fn (Request $request, array $options) => is_string($options['verify'] ?? true)
         ? Http::response(['ok' => true])
@@ -144,7 +144,7 @@ it('checks an address set by hand against the cluster CA when no public one cove
     expect($node->agentTrustedCa())->toBe('CA');
 });
 
-it('tries nothing else when the connection failed for another reason', function () {
+it('tries nothing else when the connection failed for another reason', function (): void {
     $node = agentAt('pve-01.example.com', ['tls_ca' => 'CA']);
     Http::fake(['*' => Http::failedConnection('cURL error 7: Failed to connect')]);
 
@@ -152,7 +152,7 @@ it('tries nothing else when the connection failed for another reason', function 
     Http::assertSentCount(1);
 });
 
-it('names a clock that is off instead of telling the admin to update Anchor', function (int $minutes, string $message) {
+it('names a clock that is off instead of telling the admin to update Anchor', function (int $minutes, string $message): void {
     $this->freezeSecond();
     [, $node, $server] = createServerModel();
     Http::fake(['*' => Http::response(['error' => 'invalid or expired session token'], 401, [
@@ -177,7 +177,7 @@ it('names a clock that is off instead of telling the admin to update Anchor', fu
     [-1, "The node's clock is 1 minute behind."],
 ]);
 
-it('takes a refused token for what it is when the clocks agree', function () {
+it('takes a refused token for what it is when the clocks agree', function (): void {
     $node = Node::factory()->create();
     Http::fake(['*' => Http::response(['error' => 'invalid or expired session token'], 401, ['Date' => now()->toRfc7231String()])]);
 
@@ -189,13 +189,13 @@ it('takes a refused token for what it is when the clocks agree', function () {
     expect(ConnectionErrorCode::fromException($exception))->toBe(ConnectionErrorCode::AGENT_UNAVAILABLE);
 });
 
-it('recognizes a refused connection by how cURL 8 says it', function () {
+it('recognizes a refused connection by how cURL 8 says it', function (): void {
     expect(ConnectionErrorCode::fromException(new Exception(
         'cURL error 7: Failed to connect to 192.0.2.1 port 2115 after 57 ms: Could not connect to server',
     )))->toBe(ConnectionErrorCode::CONNECTION_REFUSED);
 });
 
-it('says when it is the panel that has no IPv6', function () {
+it('says when it is the panel that has no IPv6', function (): void {
     $expected = PanelNetwork::hasIpv6() ? ConnectionErrorCode::CONNECTION_REFUSED : ConnectionErrorCode::NO_IPV6;
 
     expect(ConnectionErrorCode::fromException(new Exception(

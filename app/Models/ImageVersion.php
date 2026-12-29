@@ -121,12 +121,12 @@ class ImageVersion extends Model
     {
         parent::boot();
 
-        static::creating(function (ImageVersion $model) {
+        static::creating(function (ImageVersion $model): void {
             $model->uuid = Uuid::uuid4()->toString();
             self::syncDerivedColumns($model);
         });
 
-        static::updating(function (ImageVersion $model) {
+        static::updating(function (ImageVersion $model): void {
             self::syncDerivedColumns($model);
         });
     }

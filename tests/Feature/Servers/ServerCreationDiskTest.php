@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Services\Servers\ServerCreationService;
 use Illuminate\Support\Carbon;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::factory()->create();
     $this->node = Node::factory()->create();
     $this->storage = Storage::factory()->create();
@@ -44,7 +44,7 @@ function creationData(int $userId, int $nodeId, int $storageId): array
     ];
 }
 
-it('creates a server with its uuid populated (guarded-field regression)', function () {
+it('creates a server with its uuid populated (guarded-field regression)', function (): void {
     $server = app(ServerCreationService::class)->handle(
         creationData($this->user->id, $this->node->id, $this->storage->id),
     );
@@ -54,7 +54,7 @@ it('creates a server with its uuid populated (guarded-field regression)', functi
     expect($server->lifecycle)->toBe(ServerLifecycle::DEFERRED_OS_SELECTION);
 });
 
-it('persists the speed cap and anchors the bandwidth reset day', function () {
+it('persists the speed cap and anchors the bandwidth reset day', function (): void {
     Carbon::setTestNow('2026-04-09 12:00:00');
 
     $data = creationData($this->user->id, $this->node->id, $this->storage->id);
@@ -68,7 +68,7 @@ it('persists the speed cap and anchors the bandwidth reset day', function () {
     Carbon::setTestNow();
 });
 
-it('creates secondary disk rows from limits.disks', function () {
+it('creates secondary disk rows from limits.disks', function (): void {
     $secondaryStorage = Storage::factory()->create();
     $this->node->storages()->attach($secondaryStorage);
 
@@ -88,7 +88,7 @@ it('creates secondary disk rows from limits.disks', function () {
     expect($secondary->disk_index)->toBe(1);
 });
 
-it('mirrors the primary disk into server_disks on creation', function () {
+it('mirrors the primary disk into server_disks on creation', function (): void {
     $server = app(ServerCreationService::class)->handle(
         creationData($this->user->id, $this->node->id, $this->storage->id),
     );
@@ -105,7 +105,7 @@ it('mirrors the primary disk into server_disks on creation', function () {
     expect($loaded->server_usage)->toBe(20 * 1024 * 1024 * 1024);
 });
 
-it('persists the selected network interface and VLAN override on creation', function () {
+it('persists the selected network interface and VLAN override on creation', function (): void {
     $interface = NetworkInterface::create([
         'node_id' => $this->node->id,
         'name' => 'vmbr0',
@@ -123,7 +123,7 @@ it('persists the selected network interface and VLAN override on creation', func
     expect($server->vlan_tag)->toBe(123);
 });
 
-it('leaves the speed limit null when none is given', function () {
+it('leaves the speed limit null when none is given', function (): void {
     // Null = uncapped. The admin create form omits the key when the field is
     // blank rather than sending a 0, which would cap every NIC at zero.
     $server = app(ServerCreationService::class)->handle(
@@ -133,7 +133,7 @@ it('leaves the speed limit null when none is given', function () {
     expect($server->speed_limit)->toBeNull();
 });
 
-it('creates an addressless deferred server through the API', function () {
+it('creates an addressless deferred server through the API', function (): void {
     Http::fake([
         '*/api2/json/cluster/nextid*' => Http::response(['data' => 12345]),
         '*/api2/json/nodes/*/storage' => Http::response(['data' => []]),

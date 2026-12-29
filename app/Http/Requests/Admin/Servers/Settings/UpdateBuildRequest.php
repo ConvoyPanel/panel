@@ -112,7 +112,7 @@ class UpdateBuildRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 // These look records up by the ids sent, so they wait for those to be valid.
                 if ($validator->errors()->isNotEmpty()) {
                     return;

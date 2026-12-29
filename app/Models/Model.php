@@ -54,7 +54,7 @@ abstract class Model extends IlluminateModel
         // subclass added afterwards, which is not a failure anything reports:
         // the code simply never runs. Validation still stops a bad save by
         // throwing, which is the only signal that was ever load-bearing.
-        static::saving(function (Model $model) {
+        static::saving(function (Model $model): void {
             try {
                 $model->validate();
             } catch (ValidationException $exception) {

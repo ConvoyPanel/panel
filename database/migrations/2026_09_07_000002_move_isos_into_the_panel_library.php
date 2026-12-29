@@ -29,7 +29,7 @@ return new class extends Migration
     {
         DB::table('iso_library')->delete();
 
-        Schema::table('iso_library', function (Blueprint $table) {
+        Schema::table('iso_library', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('storage_id');
             $table->dropColumn(['is_successful', 'completed_at']);
 
@@ -49,7 +49,7 @@ return new class extends Migration
     {
         DB::table('iso_library')->delete();
 
-        Schema::table('iso_library', function (Blueprint $table) {
+        Schema::table('iso_library', function (Blueprint $table): void {
             $table->dropColumn(['url', 'path', 'sha256']);
             $table->foreignId('storage_id')->constrained('storages')->cascadeOnDelete();
             $table->boolean('is_successful')->default(false);

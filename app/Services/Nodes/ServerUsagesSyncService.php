@@ -24,7 +24,7 @@ class ServerUsagesSyncService
     {
         $servers = $node->servers;
 
-        $servers->each(function (Server $server) {
+        $servers->each(function (Server $server): void {
             // The traffic is another VM's.
             if ($server->flag_reason === ServerFlagReason::IDENTITY_MISMATCH) {
                 return;

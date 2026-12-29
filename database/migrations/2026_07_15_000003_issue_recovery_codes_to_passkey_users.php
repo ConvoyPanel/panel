@@ -17,7 +17,7 @@ return new class extends Migration
                 ->from('passkeys')
                 ->whereColumn('passkeys.user_id', 'users.id'))
             ->orderBy('id')
-            ->eachById(function ($user) {
+            ->eachById(function ($user): void {
                 DB::table('users')
                     ->where('id', $user->id)
                     ->update([

@@ -51,7 +51,7 @@ function billingServer(): string
     return "http://{$address}";
 }
 
-afterAll(function () {
+afterAll(function (): void {
     if (isset($GLOBALS['billingServer'])) {
         proc_terminate($GLOBALS['billingServer']['process']);
         unset($GLOBALS['billingServer']);
@@ -96,7 +96,7 @@ function billingModule(string $token, array $before = []): ConvoyBilling
     };
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Http::fake([
         '*/api2/json/cluster/nextid*' => Http::response(['data' => 12345]),
         '*/api2/json/cluster/resources*' => Http::response(['data' => []]),
@@ -134,7 +134,7 @@ beforeEach(function () {
     ];
 });
 
-it('takes a service from order to cancellation', function () {
+it('takes a service from order to cancellation', function (): void {
     $convoy = billingModule($this->token);
 
     $user = $convoy->customer('customer-7', 'Ada Lovelace', 'ada@customer.test', $invite);
@@ -180,7 +180,7 @@ it('takes a service from order to cancellation', function () {
         ->not->toBe($server['uuid']);
 });
 
-it('never takes the server of another service for its own', function () {
+it('never takes the server of another service for its own', function (): void {
     [, , $theirs] = createServerModel();
     $theirs->update(['external_id' => 'b']);
     $convoy = billingModule($this->token);
@@ -195,7 +195,7 @@ it('never takes the server of another service for its own', function () {
         ->and($theirs->fresh()->lifecycle)->not->toBe(ServerLifecycle::DELETING);
 });
 
-it('links an account the panel already has, unless it is another customer\'s', function () {
+it('links an account the panel already has, unless it is another customer\'s', function (): void {
     $existing = User::factory()->create(['email' => 'ada@customer.test']);
     $convoy = billingModule($this->token);
 
@@ -204,7 +204,7 @@ it('links an account the panel already has, unless it is another customer\'s', f
         ->and(fn () => $convoy->customer('customer-8', 'Ada', 'ada@customer.test'))->toThrow(ConvoyError::class);
 });
 
-it('tries again when the panel says to, and says why it gave up', function () {
+it('tries again when the panel says to, and says why it gave up', function (): void {
     $user = User::factory()->create(['external_id' => 'customer-7']);
     $busy = [409, [], ['message' => 'Busy.', 'code' => 'server_locked']];
 
@@ -219,7 +219,7 @@ it('tries again when the panel says to, and says why it gave up', function () {
         ->toThrow(fn (ConvoyError $error) => expect($error->fields)->toHaveKey('account_password'));
 });
 
-it('reads the status, headers and body of an answer', function () {
+it('reads the status, headers and body of an answer', function (): void {
     $convoy = fn (string $url) => new class($url, 'secret') extends ConvoyBilling
     {
         public array $waited = [];

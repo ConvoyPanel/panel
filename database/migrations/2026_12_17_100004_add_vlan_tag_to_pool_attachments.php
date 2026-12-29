@@ -13,14 +13,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('address_block_group_to_network_interface', function (Blueprint $table) {
+        Schema::table('address_block_group_to_network_interface', function (Blueprint $table): void {
             $table->unsignedSmallInteger('vlan_tag')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('address_block_group_to_network_interface', function (Blueprint $table) {
+        Schema::table('address_block_group_to_network_interface', function (Blueprint $table): void {
             $table->dropColumn('vlan_tag');
         });
     }

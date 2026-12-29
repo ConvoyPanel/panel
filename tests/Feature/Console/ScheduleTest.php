@@ -3,7 +3,7 @@
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 
-it('lets a scheduled command\'s overlap lock expire within minutes', function () {
+it('lets a scheduled command\'s overlap lock expire within minutes', function (): void {
     $locked = collect(app(Schedule::class)->events())
         ->filter(fn (Event $event) => $event->withoutOverlapping);
 

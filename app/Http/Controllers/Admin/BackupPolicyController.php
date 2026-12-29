@@ -56,7 +56,7 @@ class BackupPolicyController
     {
         $allowedChanges = ! $backupPolicy->clients_can_change && $request->boolean('clients_can_change');
 
-        DB::transaction(function () use ($request, $backupPolicy, $allowedChanges) {
+        DB::transaction(function () use ($request, $backupPolicy, $allowedChanges): void {
             $backupPolicy->update($request->attributesForPolicy());
 
             // Client times kept from before the permission was taken away have

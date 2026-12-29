@@ -152,7 +152,7 @@ class ServerFirewallService
      */
     public function createRule(Server $server, FirewallRuleData $rule, ?int $position = null): void
     {
-        $this->change($server, function (array $rules) use ($rule, $position) {
+        $this->change($server, function (array $rules) use ($rule, $position): void {
             // Never above the firewall policies: a rule there would be matched
             // before them and could undo them.
             $position = min(
@@ -199,7 +199,7 @@ class ServerFirewallService
      */
     private function change(Server $server, Closure $change, bool $namesPosition = false): void
     {
-        $this->lock->run($server, function () use ($server, $change, $namesPosition) {
+        $this->lock->run($server, function () use ($server, $change, $namesPosition): void {
             $rules = $this->firewallClient->setServer($server)->getRawRules();
             $broken = FirewallPolicyService::needsRepair($rules);
 
@@ -271,7 +271,7 @@ class ServerFirewallService
         FirewallRuleData $rule,
         ?string $digest = null,
     ): void {
-        $this->change($server, function (array $rules) use ($position, $rule, $digest) {
+        $this->change($server, function (array $rules) use ($position, $rule, $digest): void {
             $existing = $this->findRule($rules, $position);
             $payload = $rule->toPayload();
             $cleared = $rule->clearedKeysAgainst($existing);
@@ -324,7 +324,7 @@ class ServerFirewallService
         int $newPosition,
         ?string $digest = null,
     ): void {
-        $this->change($server, function (array $rules) use ($position, $newPosition, $digest) {
+        $this->change($server, function (array $rules) use ($position, $newPosition, $digest): void {
             // Proves the rule exists before asking Proxmox to move it, so a stale
             // index fails as a 404 rather than silently reordering something else.
             $this->findRule($rules, $position);
@@ -348,7 +348,7 @@ class ServerFirewallService
      */
     public function deleteRule(Server $server, int $position, ?string $digest = null): void
     {
-        $this->change($server, function (array $rules) use ($position, $digest) {
+        $this->change($server, function (array $rules) use ($position, $digest): void {
             $this->findRule($rules, $position);
 
             $this->guardAgainstStaleWrite(
@@ -516,7 +516,7 @@ class ServerFirewallService
         $this
             ->firewallClient
             ->getLockedIps($ipset)
-            ->each(function (LockedIpData $lockedIp) use ($ipset) {
+            ->each(function (LockedIpData $lockedIp) use ($ipset): void {
                 $this->firewallClient->unlockIp($ipset, $lockedIp);
             });
 
@@ -535,7 +535,7 @@ class ServerFirewallService
         $this
             ->firewallClient
             ->getIpsets()
-            ->each(function (IpsetData $ipset) use ($server) {
+            ->each(function (IpsetData $ipset) use ($server): void {
                 $this->deleteIpset($server, $ipset);
             });
     }

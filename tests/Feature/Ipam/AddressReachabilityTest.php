@@ -8,7 +8,7 @@ use App\Models\Node;
 use App\Models\Server;
 use App\Services\Addresses\AddressReachabilityService;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->node = Node::factory()->create();
     $this->pool = AddressBlockGroup::factory()->create(['name' => 'Public /24']);
     $this->block = AddressBlock::factory()->for($this->pool, 'addressBlockGroup')->create();
@@ -17,14 +17,14 @@ beforeEach(function () {
     $this->service = app(AddressReachabilityService::class);
 });
 
-it('reaches an address through any interface on the node carrying its pool', function () {
+it('reaches an address through any interface on the node carrying its pool', function (): void {
     NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr9'])
         ->addressBlockGroups()->attach($this->pool->id);
 
     expect($this->service->isReachable($this->address, $this->node))->toBeTrue();
 });
 
-it('does not reach an address whose pool is on no interface of the node', function () {
+it('does not reach an address whose pool is on no interface of the node', function (): void {
     NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr0']);
 
     $elsewhere = Node::factory()->create();
@@ -34,7 +34,7 @@ it('does not reach an address whose pool is on no interface of the node', functi
     expect($this->service->isReachable($this->address, $this->node))->toBeFalse();
 });
 
-it('asks about one specific bridge, not the whole node', function () {
+it('asks about one specific bridge, not the whole node', function (): void {
     $carrying = NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr1']);
     $carrying->addressBlockGroups()->attach($this->pool->id);
     $bare = NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr0']);
@@ -44,7 +44,7 @@ it('asks about one specific bridge, not the whole node', function () {
         ->and($this->service->isReachableVia($this->address, $bare->id))->toBeFalse();
 });
 
-it('lists the blocks a node can route and leaves the rest out', function () {
+it('lists the blocks a node can route and leaves the rest out', function (): void {
     NetworkInterface::factory()->create(['node_id' => $this->node->id])
         ->addressBlockGroups()->attach($this->pool->id);
 
@@ -56,7 +56,7 @@ it('lists the blocks a node can route and leaves the rest out', function () {
         ->and($blocks->pluck('id'))->not->toContain($unreachable->id);
 });
 
-it('reports the pools a destination bridge would strand', function () {
+it('reports the pools a destination bridge would strand', function (): void {
     $bridge = NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr0']);
     $server = Server::factory()->create(['node_id' => $this->node->id]);
     $this->address->forceFill(['server_id' => $server->id])->save();
@@ -69,7 +69,7 @@ it('reports the pools a destination bridge would strand', function () {
     expect($this->service->unreachableGroupsFor($server->fresh(), $bridge))->toBeEmpty();
 });
 
-it('strands nothing for a server that holds no addresses', function () {
+it('strands nothing for a server that holds no addresses', function (): void {
     $bridge = NetworkInterface::factory()->create(['node_id' => $this->node->id, 'name' => 'vmbr0']);
     $server = Server::factory()->create(['node_id' => $this->node->id]);
 
@@ -77,7 +77,7 @@ it('strands nothing for a server that holds no addresses', function () {
         ->and($this->service->unreachableGroupsFor($server, null))->toBeEmpty();
 });
 
-it('narrows candidate bridges to those carrying every pool the server holds', function () {
+it('narrows candidate bridges to those carrying every pool the server holds', function (): void {
     $second = AddressBlockGroup::factory()->create(['name' => 'Private /16']);
     $secondBlock = AddressBlock::factory()->for($second, 'addressBlockGroup')->create();
 

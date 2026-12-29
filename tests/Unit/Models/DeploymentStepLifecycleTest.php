@@ -29,7 +29,7 @@ function makeStep(DeploymentStatus $status = DeploymentStatus::PENDING): Deploym
     ]);
 }
 
-it('opens a pending step and stamps started_at', function () {
+it('opens a pending step and stamps started_at', function (): void {
     $step = makeStep();
 
     $step->markRunning();
@@ -38,7 +38,7 @@ it('opens a pending step and stamps started_at', function () {
         ->and($step->started_at)->not->toBeNull();
 });
 
-it('does not reset started_at when a running step is re-opened on retry', function () {
+it('does not reset started_at when a running step is re-opened on retry', function (): void {
     $step = makeStep();
     $step->markRunning();
     $firstStartedAt = $step->started_at;
@@ -49,7 +49,7 @@ it('does not reset started_at when a running step is re-opened on retry', functi
     expect($step->started_at->timestamp)->toBe($firstStartedAt->timestamp);
 });
 
-it('refuses to complete a step that already failed', function () {
+it('refuses to complete a step that already failed', function (): void {
     $step = makeStep(DeploymentStatus::FAILED);
 
     $step->markCompleted();
@@ -57,7 +57,7 @@ it('refuses to complete a step that already failed', function () {
     expect($step->fresh()->status)->toBe(DeploymentStatus::FAILED);
 });
 
-it('refuses to fail a step that already completed', function () {
+it('refuses to fail a step that already completed', function (): void {
     $step = makeStep(DeploymentStatus::COMPLETED);
 
     $step->markFailed(new RuntimeException('too late'));
@@ -65,7 +65,7 @@ it('refuses to fail a step that already completed', function () {
     expect($step->fresh()->status)->toBe(DeploymentStatus::COMPLETED);
 });
 
-it('truncates an over-long provider error', function () {
+it('truncates an over-long provider error', function (): void {
     $step = makeStep(DeploymentStatus::RUNNING);
 
     $step->markFailed(new RuntimeException(str_repeat('x', 500)));
@@ -74,7 +74,7 @@ it('truncates an over-long provider error', function () {
         ->and(mb_strlen($step->error_message))->toBeLessThanOrEqual(FailureReason::MAX_LENGTH);
 });
 
-it('completes a step only when the work returns', function () {
+it('completes a step only when the work returns', function (): void {
     $step = makeStep();
 
     $step->run(fn () => null);
@@ -83,10 +83,10 @@ it('completes a step only when the work returns', function () {
         ->and($step->completed_at)->not->toBeNull();
 });
 
-it('leaves a step running (not completed) when the work throws', function () {
+it('leaves a step running (not completed) when the work throws', function (): void {
     $step = makeStep();
 
-    expect(fn () => $step->run(function () {
+    expect(fn () => $step->run(function (): void {
         throw new RuntimeException('boom');
     }))->toThrow(RuntimeException::class);
 

@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('iso_library', function (Blueprint $table) {
+        Schema::table('iso_library', function (Blueprint $table): void {
             $table->string('file_name')->nullable(false)->change();
         });
     }
@@ -21,7 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('iso_library', function (Blueprint $table) {
+        Schema::table('iso_library', function (Blueprint $table): void {
             $table->string('file_name')->nullable(true)->change();
         });
     }

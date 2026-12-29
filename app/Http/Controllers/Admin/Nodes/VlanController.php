@@ -21,7 +21,7 @@ class VlanController
         $vlans = $networkInterface->vlans()
             ->orderBy('tag')
             ->get()
-            ->each(function (Vlan $vlan) use ($networkInterface, $usage) {
+            ->each(function (Vlan $vlan) use ($networkInterface, $usage): void {
                 $vlan->servers_count = (int) $usage->get($vlan->tag, 0);
                 $vlan->setRelation('networkInterface', $networkInterface);
             });

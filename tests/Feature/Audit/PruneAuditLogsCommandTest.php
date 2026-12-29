@@ -12,7 +12,7 @@ function auditEntry(AuditEvent $event, string $age): AuditLog
     ]);
 }
 
-it('deletes operational entries older than the window', function () {
+it('deletes operational entries older than the window', function (): void {
     auditEntry(AuditEvent::SERVER_POWER_SENT, '100 days');
 
     $this->artisan('maintenance:prune-audit-logs', ['--prune-days' => 90])->assertSuccessful();
@@ -20,7 +20,7 @@ it('deletes operational entries older than the window', function () {
     expect(AuditLog::query()->count())->toBe(0);
 });
 
-it('keeps operational entries inside the window', function () {
+it('keeps operational entries inside the window', function (): void {
     auditEntry(AuditEvent::SERVER_POWER_SENT, '10 days');
 
     $this->artisan('maintenance:prune-audit-logs', ['--prune-days' => 90])->assertSuccessful();
@@ -28,7 +28,7 @@ it('keeps operational entries inside the window', function () {
     expect(AuditLog::query()->count())->toBe(1);
 });
 
-it('never deletes security events however old they are', function () {
+it('never deletes security events however old they are', function (): void {
     auditEntry(AuditEvent::AUTH_LOGIN_FAILED, '10 years');
     auditEntry(AuditEvent::ACCOUNT_PASSWORD_UPDATED, '10 years');
     auditEntry(AuditEvent::ADMIN_TOKEN_CREATED, '10 years');
@@ -44,7 +44,7 @@ it('never deletes security events however old they are', function () {
         ]);
 });
 
-it('deletes across more rows than one chunk', function () {
+it('deletes across more rows than one chunk', function (): void {
     // Guards the do/while: an off-by-one in the loop condition would silently leave the tail behind
     // and nothing else in the suite would notice.
     config()->set('audit.prune_chunk', 2);
@@ -58,7 +58,7 @@ it('deletes across more rows than one chunk', function () {
     expect(AuditLog::query()->count())->toBe(0);
 });
 
-it('falls back to the configured window', function () {
+it('falls back to the configured window', function (): void {
     config()->set('audit.prune_days', 30);
     auditEntry(AuditEvent::SERVER_POWER_SENT, '45 days');
 
@@ -67,7 +67,7 @@ it('falls back to the configured window', function () {
     expect(AuditLog::query()->count())->toBe(0);
 });
 
-it('refuses to run without a usable window', function () {
+it('refuses to run without a usable window', function (): void {
     config()->set('audit.prune_days', null);
 
     $this->artisan('maintenance:prune-audit-logs')->assertFailed();

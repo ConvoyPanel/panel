@@ -18,17 +18,17 @@ use Illuminate\Support\Facades\Schema;
 // migration's anonymous class in the same process, which segfaults PHP.
 $migration = require __DIR__.'/../../../database/migrations/2026_07_25_000000_create_vlans_table.php';
 
-$rerunMigration = function () use ($migration) {
+$rerunMigration = function () use ($migration): void {
     Schema::drop('vlans');
 
     $migration->up();
 };
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->node = Node::factory()->create();
 });
 
-it('declares the bridge default and every tag in use', function () use ($rerunMigration) {
+it('declares the bridge default and every tag in use', function () use ($rerunMigration): void {
     $trunk = NetworkInterface::factory()->for($this->node)->trunk(100)->create();
 
     Server::factory()->for($this->node)->create([
@@ -55,7 +55,7 @@ it('declares the bridge default and every tag in use', function () use ($rerunMi
         ->toBe([$trunk->id]);
 });
 
-it('does not promote a stray tag on a non-aware bridge', function () use ($rerunMigration) {
+it('does not promote a stray tag on a non-aware bridge', function () use ($rerunMigration): void {
     $plain = NetworkInterface::factory()->for($this->node)->create();
 
     // Nothing at the schema level stops this, and the controller only clears
@@ -71,7 +71,7 @@ it('does not promote a stray tag on a non-aware bridge', function () use ($rerun
     expect(Vlan::query()->count())->toBe(0);
 });
 
-it('leaves a pure trunk with only the tags its servers carry', function () use ($rerunMigration) {
+it('leaves a pure trunk with only the tags its servers carry', function () use ($rerunMigration): void {
     $trunk = NetworkInterface::factory()->for($this->node)->trunk()->create();
 
     Server::factory()->for($this->node)->create([

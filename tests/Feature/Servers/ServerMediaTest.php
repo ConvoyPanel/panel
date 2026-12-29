@@ -85,7 +85,7 @@ function fakeDrives(array $rows = [], array $files = ['debian-13.iso'], int $siz
     return $node;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     Queue::fake();
     [$this->owner, $this->node, $this->server] = createServerModel();
@@ -101,7 +101,7 @@ beforeEach(function () {
     ]);
 });
 
-it('says when an ISO waits for a restart, because the running server has no drive for it', function () {
+it('says when an ISO waits for a restart, because the running server has no drive for it', function (): void {
     $node = fakeDrives(['scsi0' => ['value' => 'local-lvm:vm-1-disk-0,size=8G'], 'ide0' => ['value' => 'local-lvm:vm-1-cloudinit,media=cdrom']]);
 
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertOk()->assertJsonPath('data.state', 'at_restart');
@@ -114,7 +114,7 @@ it('says when an ISO waits for a restart, because the running server has no driv
         ->assertJsonPath('data.0.state', 'at_restart');
 });
 
-it('empties the drive when it ejects, and mounts the next ISO in there', function () {
+it('empties the drive when it ejects, and mounts the next ISO in there', function (): void {
     $node = fakeDrives(['ide2' => ['value' => DEBIAN.',media=cdrom,size=700M']]);
 
     $this->deleteJson("{$this->base}/media/ide2")->assertNoContent();
@@ -129,14 +129,14 @@ it('empties the drive when it ejects, and mounts the next ISO in there', functio
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/unmount")->assertConflict()->assertJsonPath('code', 'iso_already_unmounted');
 });
 
-describe('mount and restart', function () {
-    beforeEach(function () {
+describe('mount and restart', function (): void {
+    beforeEach(function (): void {
         Sleep::fake();
         $this->mount = fn (array $payload = ['restart' => true]) => $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount", $payload);
         $this->disk = ['scsi0' => ['value' => 'local-lvm:vm-1-disk-0,size=8G']];
     });
 
-    it('starts the server from the ISO until that is ejected', function (string $power, string $command) {
+    it('starts the server from the ISO until that is ejected', function (string $power, string $command): void {
         $node = fakeDrives([...$this->disk, 'ide2' => ['value' => 'none,media=cdrom'], 'boot' => ['value' => 'order=scsi0;net0;ide2']]);
         $node->power = $power;
 
@@ -156,7 +156,7 @@ describe('mount and restart', function () {
         'one that is off' => ['stopped', 'start'],
     ]);
 
-    it('starts from the ISO when the server has no boot order', function () {
+    it('starts from the ISO when the server has no boot order', function (): void {
         $node = fakeDrives([...$this->disk, 'boot' => ['value' => 'legacy=c']]);
 
         ($this->mount)()->assertOk();
@@ -164,7 +164,7 @@ describe('mount and restart', function () {
         expect($node->writes[1])->toBe(['boot' => 'order=ide0;sata0;scsi0']);
     });
 
-    it('only mounts the ISO without it', function () {
+    it('only mounts the ISO without it', function (): void {
         $node = fakeDrives([...$this->disk, 'boot' => ['value' => 'order=scsi0']]);
 
         ($this->mount)([])->assertOk();
@@ -172,7 +172,7 @@ describe('mount and restart', function () {
         expect($node->writes)->toHaveCount(1)->and($node->commands)->toBe([]);
     });
 
-    it('restarts from an ISO that is already mounted', function () {
+    it('restarts from an ISO that is already mounted', function (): void {
         $node = fakeDrives([...$this->disk, 'ide2' => ['value' => DEBIAN.',media=cdrom'], 'boot' => ['value' => 'order=scsi0;ide2']]);
 
         ($this->mount)()->assertOk();
@@ -180,7 +180,7 @@ describe('mount and restart', function () {
         expect($node->writes)->toBe([['boot' => 'order=ide2;scsi0']])->and($node->commands)->toBe(['reboot']);
     });
 
-    it('takes a drive the server never got out of the boot order', function () {
+    it('takes a drive the server never got out of the boot order', function (): void {
         $node = fakeDrives([...$this->disk, 'ide0' => ['pending' => DEBIAN.',media=cdrom'], 'boot' => ['value' => 'order=ide0;scsi0']]);
 
         $this->deleteJson("{$this->base}/media/ide0")->assertNoContent();
@@ -188,7 +188,7 @@ describe('mount and restart', function () {
         expect($node->writes)->toBe([['boot' => 'order=scsi0'], ['delete' => 'ide0']]);
     });
 
-    it('waits for the node to copy the ISO, and for another power action to end', function () {
+    it('waits for the node to copy the ISO, and for another power action to end', function (): void {
         $node = fakeDrives([...$this->disk, 'boot' => ['value' => 'order=scsi0']], files: [], task: null);
 
         ($this->mount)()->assertAccepted()->assertJsonPath('data.state', 'copying');
@@ -208,7 +208,7 @@ describe('mount and restart', function () {
         $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.is_restart_pending', false)->assertJsonPath('data.0.mounted', true);
     });
 
-    it('mounts nothing while another power action runs', function () {
+    it('mounts nothing while another power action runs', function (): void {
         $node = fakeDrives($this->disk);
         app(ServerPowerLockService::class)->acquire($this->server, PowerCommand::SHUTDOWN);
 
@@ -217,7 +217,7 @@ describe('mount and restart', function () {
         expect($node->writes)->toBe([]);
     });
 
-    it('changes nothing for a paused server, and says so', function () {
+    it('changes nothing for a paused server, and says so', function (): void {
         $node = fakeDrives([...$this->disk, 'boot' => ['value' => 'order=scsi0']], files: [], task: null);
         $node->qemu = 'io-error';
         ($this->mount)()->assertAccepted();
@@ -238,7 +238,7 @@ describe('mount and restart', function () {
         expect($node->writes)->toBe([])->and($node->commands)->toBe([]);
     });
 
-    it('takes the permission to restart and to start', function (array $permissions, int $status) {
+    it('takes the permission to restart and to start', function (array $permissions, int $status): void {
         fakeDrives($this->disk);
         $this->actingAs(subuser($this->server, [ServerPermission::SETTINGS_MEDIA, ...$permissions]));
 
@@ -250,7 +250,7 @@ describe('mount and restart', function () {
     ]);
 });
 
-it('names a mounted ISO on the Storage page as the library does', function () {
+it('names a mounted ISO on the Storage page as the library does', function (): void {
     fakeDrives(['ide0' => ['value' => 'local:iso/gone.iso,media=cdrom,size=68M'], 'ide2' => ['value' => DEBIAN.',media=cdrom']]);
 
     $devices = collect($this->getJson("{$this->base}/storage")->assertOk()->json('data.devices'))->keyBy('interface');
@@ -259,7 +259,7 @@ it('names a mounted ISO on the Storage page as the library does', function () {
         ->and($devices['ide2']['media_name'])->toBe('Debian 13');
 });
 
-it('takes back a drive the server never got', function () {
+it('takes back a drive the server never got', function (): void {
     $node = fakeDrives(['ide2' => ['pending' => DEBIAN.',media=cdrom']]);
 
     $this->deleteJson("{$this->base}/media/ide2")->assertNoContent();
@@ -267,7 +267,7 @@ it('takes back a drive the server never got', function () {
     expect($node->writes)->toBe([['delete' => 'ide2']]);
 });
 
-it('names the node without a storage for ISOs only to staff', function () {
+it('names the node without a storage for ISOs only to staff', function (): void {
     fakeDrives();
     $this->node->storages()->update(['pve_content' => 'images']);
     $mount = fn (User $user) => $this->actingAs($user)->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")
@@ -279,7 +279,7 @@ it('names the node without a storage for ISOs only to staff', function () {
         ->and($mount(admin()))->toBe("No storage on {$this->node->name} accepts ISOs.");
 });
 
-it('has no node fetch a link that leads somewhere private', function () {
+it('has no node fetch a link that leads somewhere private', function (): void {
     fakeDrives(files: []);
     fakeDns(['mirror.internal' => ['10.0.0.5']]);
     app()->forgetInstance(RedirectFollower::class);
@@ -295,7 +295,7 @@ it('has no node fetch a link that leads somewhere private', function () {
     $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.state', null);
 });
 
-it('lists every mounted ISO, also one that left the library', function () {
+it('lists every mounted ISO, also one that left the library', function (): void {
     fakeDrives([
         'ide0' => ['value' => 'local:iso/gone.iso,media=cdrom,size=68M'],
         'ide1' => ['value' => 'none,media=cdrom'],
@@ -310,7 +310,7 @@ it('lists every mounted ISO, also one that left the library', function () {
     $this->deleteJson("{$this->base}/media/ide1")->assertConflict()->assertJsonPath('code', 'iso_already_unmounted');
 });
 
-it('copies an ISO to the node first, and mounts it when that is done', function () {
+it('copies an ISO to the node first, and mounts it when that is done', function (): void {
     $node = fakeDrives(files: [], task: null);
 
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted()->assertJsonPath('data.state', 'copying');
@@ -330,7 +330,7 @@ it('copies an ISO to the node first, and mounts it when that is done', function 
     $this->getJson("{$this->base}/isos")->assertJsonPath('data.0.state', 'at_restart');
 });
 
-it('waits with the ISO while something else is done to the server', function (ServerLifecycle $busy) {
+it('waits with the ISO while something else is done to the server', function (ServerLifecycle $busy): void {
     $node = fakeDrives(files: [], task: null);
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount", ['restart' => true])->assertAccepted();
     $node->files = ['debian-13.iso'];
@@ -350,7 +350,7 @@ it('waits with the ISO while something else is done to the server', function (Se
         ->and(app(PendingMounts::class)->isWaiting($this->server, $this->iso))->toBeFalse();
 })->with([ServerLifecycle::MIGRATING, ServerLifecycle::RESTORING_BACKUP, ServerLifecycle::INSTALLING]);
 
-it('has the node copy an ISO once for two servers', function () {
+it('has the node copy an ISO once for two servers', function (): void {
     fakeDrives(files: [], task: null);
     [, , $other] = createServerModel();
     $other->update(['node_id' => $this->node->id, 'user_id' => $this->owner->id]);
@@ -363,7 +363,7 @@ it('has the node copy an ISO once for two servers', function () {
     expect(Http::recorded(fn ($request) => str_contains($request->url(), 'download-url')))->toHaveCount(1);
 });
 
-it('says why the copy failed, the details only to an administrator', function (array $files, string $task, array $log, string $reason, ?string $path = null) {
+it('says why the copy failed, the details only to an administrator', function (array $files, string $task, array $log, string $reason, ?string $path = null): void {
     $node = fakeDrives(files: [], task: null);
     $this->iso->update(['path' => $path, ...($path === null ? [] : ['url' => null])]);
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted();
@@ -397,7 +397,7 @@ it('says why the copy failed, the details only to an administrator', function (a
         'checksum mismatch: got \'a\' != expect \'b\'', 'iso/a.iso'],
 ]);
 
-it('gives up on a copy that is canceled', function () {
+it('gives up on a copy that is canceled', function (): void {
     $node = fakeDrives(files: [], task: null);
     $this->postJson("{$this->base}/isos/{$this->iso->uuid}/mount")->assertAccepted();
 
@@ -410,7 +410,7 @@ it('gives up on a copy that is canceled', function () {
         ->and(app(PendingMounts::class)->find($this->server, $this->iso))->toBeNull();
 });
 
-it('says so when the config changed while it mounted', function () {
+it('says so when the config changed while it mounted', function (): void {
     Http::fake(['*/config' => Http::sequence()
         ->push(serverConfigFixture())
         ->push(['data' => null, 'errors' => ['detected modified configuration - file changed by other user? Try again.']], 500)]);

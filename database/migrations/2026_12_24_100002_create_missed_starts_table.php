@@ -14,7 +14,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('missed_starts', function (Blueprint $table) {
+        Schema::create('missed_starts', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('server_id')->unique()->constrained()->cascadeOnDelete();
             $table->foreignId('node_id')->constrained()->cascadeOnDelete();
@@ -27,7 +27,7 @@ return new class extends Migration
 
         EnumCheck::sync('missed_starts', 'cause', ['storage_offline', 'start_failed', 'start_on_boot_off', 'unknown']);
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->timestamp('booted_at')->nullable();
             $table->jsonb('running_servers')->nullable();
         });
@@ -35,7 +35,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn(['booted_at', 'running_servers']);
         });
 

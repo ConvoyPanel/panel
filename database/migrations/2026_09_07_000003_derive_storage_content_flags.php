@@ -49,14 +49,14 @@ return new class extends Migration
             }
         }
 
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->dropColumn(array_keys(self::FLAGS));
         });
     }
 
     public function down(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             foreach (array_keys(self::FLAGS) as $column) {
                 $table->boolean($column)->default(false);
             }

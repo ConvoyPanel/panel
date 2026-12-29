@@ -40,7 +40,7 @@ function imageBindingChain(string $name): array
     return [$group, $definition, $version];
 }
 
-it('shows a definition through its group', function () {
+it('shows a definition through its group', function (): void {
     [$group, $definition] = imageBindingChain('Debian');
 
     $this->actingAs(admin())
@@ -49,7 +49,7 @@ it('shows a definition through its group', function () {
         ->assertJsonPath('data.uuid', $definition->uuid);
 });
 
-it('lists and shows a definition’s versions', function () {
+it('lists and shows a definition’s versions', function (): void {
     [$group, $definition, $version] = imageBindingChain('Debian');
     $base = "/api/admin/image-groups/{$group->uuid}/images/{$definition->uuid}/versions";
 
@@ -65,7 +65,7 @@ it('lists and shows a definition’s versions', function () {
         ->assertJsonPath('data.uuid', $version->uuid);
 });
 
-it('does not find a definition under another group', function () {
+it('does not find a definition under another group', function (): void {
     [$group] = imageBindingChain('Debian');
     [, $elsewhere] = imageBindingChain('Ubuntu');
 
@@ -74,7 +74,7 @@ it('does not find a definition under another group', function () {
         ->assertNotFound();
 });
 
-it('does not find a version under another definition', function () {
+it('does not find a version under another definition', function (): void {
     [$group, $definition] = imageBindingChain('Debian');
     [, , $elsewhere] = imageBindingChain('Ubuntu');
 

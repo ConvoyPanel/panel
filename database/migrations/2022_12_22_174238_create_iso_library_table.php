@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('iso_library', function (Blueprint $table) {
+        Schema::create('iso_library', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('node_id')->constrained()->onDelete('cascade');
             $table->boolean('is_successful')->default(false);

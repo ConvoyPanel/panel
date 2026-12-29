@@ -26,7 +26,7 @@ function mintApplicationToken(User $admin, string $name = 'ci'): PersonalAccessT
     return PersonalAccessToken::query()->latest('id')->firstOrFail();
 }
 
-it('mints an application token owned by the system actor, not the admin', function () {
+it('mints an application token owned by the system actor, not the admin', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $response = $this->actingAs($admin)
@@ -43,7 +43,7 @@ it('mints an application token owned by the system actor, not the admin', functi
     $response->assertJsonPath('data.created_by.id', $admin->id);
 });
 
-it('keeps the token working after the creating admin is deleted', function () {
+it('keeps the token working after the creating admin is deleted', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $plain = app(CreateApplicationTokenService::class)
         ->handle($admin, 'survivor')->plainTextToken;
@@ -59,7 +59,7 @@ it('keeps the token working after the creating admin is deleted', function () {
         ->assertOk();
 });
 
-it('forbids an application token from managing tokens', function () {
+it('forbids an application token from managing tokens', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $plain = app(CreateApplicationTokenService::class)
         ->handle($admin, 'no-self-manage')->plainTextToken;
@@ -69,7 +69,7 @@ it('forbids an application token from managing tokens', function () {
         ->assertForbidden();
 });
 
-it('reuses the single system actor across tokens', function () {
+it('reuses the single system actor across tokens', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     mintApplicationToken($admin, 'a');
@@ -86,7 +86,7 @@ function applicationBearer(): string
     return app(CreateApplicationTokenService::class)->handle($admin, 'writes')->plainTextToken;
 }
 
-it('creates a network interface with an application token', function () {
+it('creates a network interface with an application token', function (): void {
     $node = Node::factory()->create();
 
     $this->withToken(applicationBearer())
@@ -97,7 +97,7 @@ it('creates a network interface with an application token', function () {
         ->assertCreated();
 });
 
-it('deletes a network interface with an application token', function () {
+it('deletes a network interface with an application token', function (): void {
     $node = Node::factory()->create();
     $interface = NetworkInterface::factory()->for($node)->create();
 
@@ -106,7 +106,7 @@ it('deletes a network interface with an application token', function () {
         ->assertNoContent();
 });
 
-it('attaches and detaches a node with an application token', function () {
+it('attaches and detaches a node with an application token', function (): void {
     $node = Node::factory()->create();
     $interface = NetworkInterface::factory()->for($node)->create();
     $group = AddressBlockGroup::factory()->create();
@@ -125,7 +125,7 @@ it('attaches and detaches a node with an application token', function () {
     expect($group->networkInterfaces()->exists())->toBeFalse();
 });
 
-it('detaches a node whose servers use the pool, and they keep their addresses', function () {
+it('detaches a node whose servers use the pool, and they keep their addresses', function (): void {
     [, $node, $server] = createServerModel();
     $interface = NetworkInterface::factory()->for($node)->create();
     $group = AddressBlockGroup::factory()->create();
@@ -146,7 +146,7 @@ it('detaches a node whose servers use the pool, and they keep their addresses', 
         ->and($address->fresh()->server_id)->toBe($server->id);
 });
 
-it('deletes an address block and its group with an application token', function () {
+it('deletes an address block and its group with an application token', function (): void {
     $group = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->create(['address_block_group_id' => $group->id]);
     $token = applicationBearer();
@@ -160,7 +160,7 @@ it('deletes an address block and its group with an application token', function 
         ->assertNoContent();
 });
 
-it('creates an admin role with an application token', function () {
+it('creates an admin role with an application token', function (): void {
     $this->withToken(applicationBearer())
         ->postJson('/api/application/v1/admin-roles', [
             'name' => 'Provisioning',
@@ -170,7 +170,7 @@ it('creates an admin role with an application token', function () {
         ->assertSuccessful();
 });
 
-it('sends a power command with an application token', function () {
+it('sends a power command with an application token', function (): void {
     fakeProxmox();
     [, , $server] = createServerModel();
 
@@ -179,7 +179,7 @@ it('sends a power command with an application token', function () {
         ->assertNoContent();
 });
 
-it('keeps an application token out of the client server API', function () {
+it('keeps an application token out of the client server API', function (): void {
     fakeProxmox();
     $token = applicationBearer();
     [, , $server] = createServerModel();
@@ -196,7 +196,7 @@ it('keeps an application token out of the client server API', function () {
     Http::assertNothingSent();
 });
 
-it('needs a confirmed identity to create, change or revoke a token', function () {
+it('needs a confirmed identity to create, change or revoke a token', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $token = app(CreateApplicationTokenService::class)->handle($admin, 'ci', allowedNetworks: ['198.51.100.10'])->accessToken;
 
@@ -209,7 +209,7 @@ it('needs a confirmed identity to create, change or revoke a token', function ()
     expect(PersonalAccessToken::query()->sole()->allowed_networks)->toBe(['198.51.100.10']);
 });
 
-it('refuses an empty list of abilities instead of giving full access', function () {
+it('refuses an empty list of abilities instead of giving full access', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)->withSession(confirmedSession());
@@ -218,7 +218,7 @@ it('refuses an empty list of abilities instead of giving full access', function 
         ->assertJsonValidationErrorFor('abilities');
 });
 
-it('refuses a token while its creator is suspended or can\'t manage tokens', function () {
+it('refuses a token while its creator is suspended or can\'t manage tokens', function (): void {
     $creator = operator([AdminPermission::TOKENS_MANAGE]);
     $roleId = $creator->admin_role_id;
     $token = app(CreateApplicationTokenService::class)->handle($creator, 'ci')->plainTextToken;
@@ -240,7 +240,7 @@ it('refuses a token while its creator is suspended or can\'t manage tokens', fun
     $call()->assertOk();
 });
 
-it('keeps a deleted admin\'s tokens only if they still worked', function () {
+it('keeps a deleted admin\'s tokens only if they still worked', function (): void {
     $service = app(CreateApplicationTokenService::class);
     $current = operator([AdminPermission::TOKENS_MANAGE]);
     $former = User::factory()->create();
@@ -253,7 +253,7 @@ it('keeps a deleted admin\'s tokens only if they still worked', function () {
     expect(PersonalAccessToken::query()->pluck('name')->all())->toBe(['kept']);
 });
 
-it('turns an application token away from the client API', function () {
+it('turns an application token away from the client API', function (): void {
     $token = app(CreateApplicationTokenService::class)->handle(null, 'ci')->plainTextToken;
 
     $this->withToken($token)->getJson('/api/client/v1/user')->assertForbidden();

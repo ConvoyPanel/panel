@@ -28,7 +28,7 @@ class NodeDeletionService
 
     public function handle(Node $node, bool $force = false): void
     {
-        $this->connection->transaction(function () use ($node, $force) {
+        $this->connection->transaction(function () use ($node, $force): void {
             $node = Node::query()->lockForUpdate()->findOrFail($node->id);
             $count = $node->servers()->count();
 
@@ -55,7 +55,7 @@ class NodeDeletionService
                 );
             }
 
-            $node->servers()->lazyById()->each(function (Server $server) {
+            $node->servers()->lazyById()->each(function (Server $server): void {
                 $server->delete();
 
                 Audit::record(

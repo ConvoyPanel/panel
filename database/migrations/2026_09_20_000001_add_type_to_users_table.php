@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             // Every account that exists today was provisioned by the operator, so `standard` is
             // both the default and the correct backfill.
             $table->string('type', 16)->default(UserType::STANDARD->value)->after('email');
@@ -33,7 +33,7 @@ return new class extends Migration
     {
         DB::statement('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_guest_holds_no_admin_role');
 
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropIndex(['type']);
             $table->dropColumn('type');
         });

@@ -37,7 +37,7 @@ function pveClaim(Node $node, Request $request): array
     return $parsed->claims()->get('pve');
 }
 
-it('sends Proxmox calls to the node agent, signed for exactly that request', function () {
+it('sends Proxmox calls to the node agent, signed for exactly that request', function (): void {
     Http::fake(['*' => Http::response(['data' => null])]);
     $node = proxiedNode();
 
@@ -62,7 +62,7 @@ it('sends Proxmox calls to the node agent, signed for exactly that request', fun
  * Laravel encodes no data as `[]`, which Proxmox can't read as parameters
  * ("Not a HASH reference"). Applying SDN changes sends nothing else.
  */
-it('sends a call with no parameters as an empty JSON object', function () {
+it('sends a call with no parameters as an empty JSON object', function (): void {
     Http::fake(['*' => Http::response(['data' => 'UPID:pve-01:1'])]);
     $node = proxiedNode();
 
@@ -76,7 +76,7 @@ it('sends a call with no parameters as an empty JSON object', function () {
     });
 });
 
-it('signs the query along with the path', function () {
+it('signs the query along with the path', function (): void {
     Http::fake(['*' => Http::response(['data' => []])]);
     $node = proxiedNode();
 
@@ -90,14 +90,14 @@ it('signs the query along with the path', function () {
     ]);
 });
 
-it('keeps Proxmox error messages that the agent passes on', function () {
+it('keeps Proxmox error messages that the agent passes on', function (): void {
     Http::fake(['*' => Http::response(['data' => null], 500, [AnchorProtocol::PVE_REASON_HEADER => 'VM 101 not running'])]);
 
     expect(fn () => proxmoxClientFor(proxiedNode())->getStatus())
         ->toThrow(RequestException::class, 'VM 101 not running');
 });
 
-it('says when the agent refused the call itself', function () {
+it('says when the agent refused the call itself', function (): void {
     Http::fake(['*' => Http::response([
         'error' => 'this Anchor has no Proxmox API token. Run the enrollment command from the panel again',
     ], 409)]);
@@ -112,7 +112,7 @@ it('says when the agent refused the call itself', function () {
     }
 });
 
-it('names the agent when it cannot reach Proxmox on the node', function () {
+it('names the agent when it cannot reach Proxmox on the node', function (): void {
     Http::fake(['*' => Http::response([
         'error' => 'Anchor could not reach the Proxmox API on this node: connection refused',
     ], 502)]);
@@ -125,7 +125,7 @@ it('names the agent when it cannot reach Proxmox on the node', function () {
     }
 });
 
-it('does not call a node without an agent that carries Proxmox calls', function (Closure $node, string $message) {
+it('does not call a node without an agent that carries Proxmox calls', function (Closure $node, string $message): void {
     Http::fake();
 
     expect(fn () => proxmoxClientFor($node())->getStatus())
@@ -143,7 +143,7 @@ it('does not call a node without an agent that carries Proxmox calls', function 
     ],
 ]);
 
-it('files a node it cannot reach through Anchor under the agent', function (Closure $node) {
+it('files a node it cannot reach through Anchor under the agent', function (Closure $node): void {
     expect(ConnectionErrorCode::classify(AgentUnavailableException::for($node())->getMessage()))
         ->toBe(ConnectionErrorCode::AGENT_UNAVAILABLE);
 })->with([

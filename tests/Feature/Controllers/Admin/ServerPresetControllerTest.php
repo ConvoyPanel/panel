@@ -10,11 +10,11 @@ use App\Models\ServerPreset;
 use App\Models\Storage;
 use App\Models\User;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
 });
 
-it('can fetch presets', function () {
+it('can fetch presets', function (): void {
     ServerPreset::factory()->count(2)->create();
 
     $response = $this->actingAs($this->admin)->getJson('/api/admin/server-presets');
@@ -22,7 +22,7 @@ it('can fetch presets', function () {
     $response->assertOk()->assertJsonCount(2, 'data');
 });
 
-it('can create a preset', function () {
+it('can create a preset', function (): void {
     $response = $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Small NVMe',
         'description' => 'The usual small build.',
@@ -40,7 +40,7 @@ it('can create a preset', function () {
     expect(ServerPreset::query()->where('name', 'Small NVMe')->exists())->toBeTrue();
 });
 
-it('drops settings left blank rather than storing them as null', function () {
+it('drops settings left blank rather than storing them as null', function (): void {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Just the CPU',
         'settings' => [
@@ -53,7 +53,7 @@ it('drops settings left blank rather than storing them as null', function () {
         ->toBe(['limits' => ['cpu' => 4]]);
 });
 
-it('ignores the retired create-the-VM-now setting', function () {
+it('ignores the retired create-the-VM-now setting', function (): void {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Old client',
         'settings' => ['limits' => ['cpu' => 2], 'should_create_vm' => false],
@@ -65,7 +65,7 @@ it('ignores the retired create-the-VM-now setting', function () {
         ->toBe(['limits' => ['cpu' => 2]]);
 });
 
-it('saves that nothing is limited, which leaving a limit out does not say', function () {
+it('saves that nothing is limited, which leaving a limit out does not say', function (): void {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'No ceilings',
         'settings' => ['limits' => ['bandwidth' => -1, 'speed_limit' => null]],
@@ -81,14 +81,14 @@ it('saves that nothing is limited, which leaving a limit out does not say', func
         ->{1}->not->toHaveKey('speed_limit');
 });
 
-it('refuses a speed limit under 1 MB/s', function () {
+it('refuses a speed limit under 1 MB/s', function (): void {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'A stopped NIC',
         'settings' => ['limits' => ['speed_limit' => 999_999]],
     ])->assertStatus(422)->assertJsonValidationErrors('settings.limits.speed_limit');
 });
 
-it('refuses a node-scoped setting saved without its node', function () {
+it('refuses a node-scoped setting saved without its node', function (): void {
     $storage = Storage::factory()->create();
 
     $response = $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
@@ -101,7 +101,7 @@ it('refuses a node-scoped setting saved without its node', function () {
     $response->assertStatus(422)->assertJsonValidationErrors('settings.node_id');
 });
 
-it('refuses an interface that belongs to another node', function () {
+it('refuses an interface that belongs to another node', function (): void {
     $node = Node::factory()->create();
     $otherNode = Node::factory()->create();
     $interface = NetworkInterface::factory()->create(['node_id' => $otherNode->id]);
@@ -118,7 +118,7 @@ it('refuses an interface that belongs to another node', function () {
         ->assertJsonValidationErrors('settings.limits.network_interface_id');
 });
 
-it('can update a preset', function () {
+it('can update a preset', function (): void {
     $preset = ServerPreset::factory()->create();
 
     $response = $this->actingAs($this->admin)->putJson("/api/admin/server-presets/{$preset->uuid}", [
@@ -132,7 +132,7 @@ it('can update a preset', function () {
     expect($preset->refresh()->settings)->toBe(['limits' => ['cpu' => 8]]);
 });
 
-it('lets a preset keep its own name on update', function () {
+it('lets a preset keep its own name on update', function (): void {
     $preset = ServerPreset::factory()->create(['name' => 'Unchanged']);
 
     $this->actingAs($this->admin)->putJson("/api/admin/server-presets/{$preset->uuid}", [
@@ -141,7 +141,7 @@ it('lets a preset keep its own name on update', function () {
     ])->assertOk();
 });
 
-it('refuses a duplicate name', function () {
+it('refuses a duplicate name', function (): void {
     ServerPreset::factory()->create(['name' => 'Taken']);
 
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
@@ -150,7 +150,7 @@ it('refuses a duplicate name', function () {
     ])->assertStatus(422)->assertJsonValidationErrors('name');
 });
 
-it('can delete a preset', function () {
+it('can delete a preset', function (): void {
     $preset = ServerPreset::factory()->create();
 
     $this->actingAs($this->admin)
@@ -160,13 +160,13 @@ it('can delete a preset', function () {
     expect(ServerPreset::query()->count())->toBe(0);
 });
 
-it('denies a non-admin', function () {
+it('denies a non-admin', function (): void {
     $user = User::factory()->create(['is_root_admin' => false]);
 
     $this->actingAs($user)->getJson('/api/admin/server-presets')->assertForbidden();
 });
 
-it('round-trips a preset that carries extra disks', function () {
+it('round-trips a preset that carries extra disks', function (): void {
     $node = Node::factory()->create();
     $storage = Storage::factory()->create();
 
@@ -187,7 +187,7 @@ it('round-trips a preset that carries extra disks', function () {
         ->assertJsonPath('data.0.settings.limits.disks.1.storage_id', $storage->id);
 });
 
-it('records only the fields a preset update changed', function () {
+it('records only the fields a preset update changed', function (): void {
     $preset = ServerPreset::factory()->create(['name' => 'Before']);
 
     $this->travel(5)->seconds();
@@ -202,7 +202,7 @@ it('records only the fields a preset update changed', function () {
         ->toBe(['name']);
 });
 
-it('saves node tags, lowercased, as the placement', function () {
+it('saves node tags, lowercased, as the placement', function (): void {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Frankfurt',
         'settings' => ['node_tags' => ['FRA ', 'nvme'], 'limits' => ['cpu' => 2]],
@@ -210,7 +210,7 @@ it('saves node tags, lowercased, as the placement', function () {
         ->assertJsonPath('data.settings.node_tags', ['fra', 'nvme']);
 });
 
-it('saves tags for the server, lowercased', function () {
+it('saves tags for the server, lowercased', function (): void {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'No mail',
         'settings' => ['tags' => ['NoMail '], 'limits' => ['cpu' => 2]],
@@ -224,7 +224,7 @@ it('saves tags for the server, lowercased', function () {
     ])->assertJsonValidationErrorFor('settings.tags.0');
 });
 
-it('keeps an empty tag list, which means any node', function () {
+it('keeps an empty tag list, which means any node', function (): void {
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
         'name' => 'Anywhere',
         'settings' => ['node_tags' => [], 'limits' => ['cpu' => 2]],
@@ -234,7 +234,7 @@ it('keeps an empty tag list, which means any node', function () {
         ->toBe(['node_tags' => [], 'limits' => ['cpu' => 2]]);
 });
 
-it('refuses a preset that names both a node and node tags', function () {
+it('refuses a preset that names both a node and node tags', function (): void {
     $node = Node::factory()->create();
 
     $this->actingAs($this->admin)->postJson('/api/admin/server-presets', [
@@ -243,7 +243,7 @@ it('refuses a preset that names both a node and node tags', function () {
     ])->assertStatus(422)->assertJsonValidationErrors('settings.node_tags');
 });
 
-it('says that the network of one node does not go with node tags', function () {
+it('says that the network of one node does not go with node tags', function (): void {
     $interface = NetworkInterface::factory()->create();
 
     $errors = $this->actingAs($this->admin)
@@ -259,7 +259,7 @@ it('says that the network of one node does not go with node tags', function () {
     ]);
 });
 
-it('returns the image a preset saved', function () {
+it('returns the image a preset saved', function (): void {
     $preset = ServerPreset::factory()->create([
         'settings' => ['image_uuid' => 'image-uuid', 'image_group_uuid' => 'group-uuid'],
     ]);
@@ -270,7 +270,7 @@ it('returns the image a preset saved', function () {
         ->assertJsonPath('data.settings.image_group_uuid', 'group-uuid');
 });
 
-it('changes the settings of a preset and keeps its uuid', function () {
+it('changes the settings of a preset and keeps its uuid', function (): void {
     $preset = ServerPreset::factory()->create(['settings' => ['limits' => ['cpu' => 2]]]);
 
     $this->actingAs($this->admin)->putJson("/api/admin/server-presets/{$preset->uuid}", [

@@ -19,11 +19,11 @@ function storedAvatar(User $user): string
     return Filesystem::disk(config('convoy.avatars.disk'))->get($user->refresh()->avatar_path);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Filesystem::fake(config('convoy.avatars.disk'));
 });
 
-it('stores an uploaded picture and points the account at it', function () {
+it('stores an uploaded picture and points the account at it', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -39,7 +39,7 @@ it('stores an uploaded picture and points the account at it', function () {
     Filesystem::disk(config('convoy.avatars.disk'))->assertExists($user->avatar_path);
 });
 
-it('downscales a large picture to a square within the size cap', function () {
+it('downscales a large picture to a square within the size cap', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -52,7 +52,7 @@ it('downscales a large picture to a square within the size cap', function () {
         ->and($height)->toBe(512);
 });
 
-it('re-encodes to webp whatever format it was given', function () {
+it('re-encodes to webp whatever format it was given', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -62,7 +62,7 @@ it('re-encodes to webp whatever format it was given', function () {
     expect(getimagesizefromstring(storedAvatar($user))[2])->toBe(IMAGETYPE_WEBP);
 });
 
-it('leaves a picture smaller than the cap at its own size', function () {
+it('leaves a picture smaller than the cap at its own size', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -72,7 +72,7 @@ it('leaves a picture smaller than the cap at its own size', function () {
     expect(getimagesizefromstring(storedAvatar($user))[0])->toBe(200);
 });
 
-it('deletes the previous file when the picture is replaced', function () {
+it('deletes the previous file when the picture is replaced', function (): void {
     $user = User::factory()->create();
     $disk = Filesystem::disk(config('convoy.avatars.disk'));
 
@@ -87,7 +87,7 @@ it('deletes the previous file when the picture is replaced', function () {
     $disk->assertExists($second);
 });
 
-it('removes the picture and its file', function () {
+it('removes the picture and its file', function (): void {
     $user = User::factory()->create();
     $disk = Filesystem::disk(config('convoy.avatars.disk'));
 
@@ -103,7 +103,7 @@ it('removes the picture and its file', function () {
     $disk->assertMissing($path);
 });
 
-it('refuses a file that is not an image', function () {
+it('refuses a file that is not an image', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -113,7 +113,7 @@ it('refuses a file that is not an image', function () {
         ->assertJsonValidationErrors('avatar');
 });
 
-it('serves a stored picture to a signed-in browser and nobody else', function () {
+it('serves a stored picture to a signed-in browser and nobody else', function (): void {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user)
@@ -164,7 +164,7 @@ function pixelAt(User $user, float $across = 0.5): array
     return [($rgb >> 16) & 0xFF, ($rgb >> 8) & 0xFF, $rgb & 0xFF];
 }
 
-it('cuts the square the user framed rather than the middle', function () {
+it('cuts the square the user framed rather than the middle', function (): void {
     $user = User::factory()->create();
 
     // The blue half: 400px square starting at x=400 on an 800x400 source.
@@ -182,7 +182,7 @@ it('cuts the square the user framed rather than the middle', function () {
     expect($b)->toBeGreaterThan($r);
 });
 
-it('still centers the crop when none is given', function () {
+it('still centers the crop when none is given', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -200,7 +200,7 @@ it('still centers the crop when none is given', function () {
         ->and($rightBlue)->toBeGreaterThan($rightRed);
 });
 
-it('pulls an out-of-bounds crop back inside the picture', function () {
+it('pulls an out-of-bounds crop back inside the picture', function (): void {
     $user = User::factory()->create();
 
     // Far past the right edge, and taller than the source: clamped rather than
@@ -220,7 +220,7 @@ it('pulls an out-of-bounds crop back inside the picture', function () {
     expect($width)->toBe(400)->and($height)->toBe(400);
 });
 
-it('refuses a half-specified crop', function () {
+it('refuses a half-specified crop', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)

@@ -37,8 +37,8 @@ function selfSignedCertificate(string $san = 'IP:203.0.113.5', int $days = 30): 
     return [$pem, strtolower(openssl_x509_fingerprint($certificate, 'sha256')), $privateKey];
 }
 
-describe('the key', function () {
-    it('is created on first use as a base64 seed, readable by its owner alone', function () {
+describe('the key', function (): void {
+    it('is created on first use as a base64 seed, readable by its owner alone', function (): void {
         $directory = panelKeys();
 
         $key = app(PanelIdentity::class)->current();
@@ -53,14 +53,14 @@ describe('the key', function () {
         expect(app(PanelIdentity::class)->current()->fingerprint())->toBe($key->fingerprint());
     });
 
-    it('keeps a key another process wrote first', function () {
+    it('keeps a key another process wrote first', function (): void {
         $vectors = identityVectors();
         panelKeys($vectors['keys']['old']['seed_hex']);
 
         expect(app(PanelIdentity::class)->fingerprint())->toBe($vectors['keys']['old']['fingerprint']);
     });
 
-    it('matches the shared vectors', function (string $which) {
+    it('matches the shared vectors', function (string $which): void {
         $vector = identityVectors()['keys'][$which];
         $key = new PanelKey(hex2bin($vector['seed_hex']));
 
@@ -70,7 +70,7 @@ describe('the key', function () {
             ->and(PanelKey::fromFile($key->toFile())->fingerprint())->toBe($vector['fingerprint']);
     })->with(['old', 'new']);
 
-    it('signs responses the way the vectors do', function () {
+    it('signs responses the way the vectors do', function (): void {
         $vectors = identityVectors();
         $key = new PanelKey(hex2bin($vectors['keys']['old']['seed_hex']));
 
@@ -83,7 +83,7 @@ describe('the key', function () {
         }
     });
 
-    it('does not verify the refused vectors', function () {
+    it('does not verify the refused vectors', function (): void {
         $vectors = identityVectors();
         $key = new PanelKey(hex2bin($vectors['keys']['old']['seed_hex']));
 
@@ -97,8 +97,8 @@ describe('the key', function () {
     });
 });
 
-describe('signed responses', function () {
-    it('signs the identity document for the nonce Anchor sent', function () {
+describe('signed responses', function (): void {
+    it('signs the identity document for the nonce Anchor sent', function (): void {
         $nonce = bin2hex(random_bytes(16));
         $key = app(PanelIdentity::class)->current();
 
@@ -117,7 +117,7 @@ describe('signed responses', function () {
         ]);
     });
 
-    it('signs for no nonce when the request sent a malformed one', function (string $nonce) {
+    it('signs for no nonce when the request sent a malformed one', function (string $nonce): void {
         assertSignedBy(getIdentity([AnchorProtocol::NONCE_HEADER => $nonce]), app(PanelIdentity::class)->current());
     })->with([
         'uppercase' => ['00112233445566778899AABBCCDDEEFF'],
@@ -125,13 +125,13 @@ describe('signed responses', function () {
         'not hex' => [str_repeat('z', 32)],
     ]);
 
-    it('signs with the primary key when the request names a key the panel does not hold', function () {
+    it('signs with the primary key when the request names a key the panel does not hold', function (): void {
         $response = getIdentity([AnchorProtocol::PANEL_KEY_HEADER => '0123456789abcdef']);
 
         assertSignedBy($response, app(PanelIdentity::class)->primary());
     });
 
-    it('signs a refused heartbeat', function () {
+    it('signs a refused heartbeat', function (): void {
         $nonce = bin2hex(random_bytes(16));
 
         $response = $this->postJson('/api/anchor/heartbeat', [], [
@@ -142,13 +142,13 @@ describe('signed responses', function () {
         assertSignedBy($response, app(PanelIdentity::class)->current(), $nonce);
     });
 
-    it('signs a validation error', function () {
+    it('signs a validation error', function (): void {
         $response = $this->postJson('/api/anchor/enroll', [])->assertUnprocessable();
 
         assertSignedBy($response, app(PanelIdentity::class)->current());
     });
 
-    it('signs a throttled request for the identity document', function () {
+    it('signs a throttled request for the identity document', function (): void {
         foreach (range(1, 120) as $ignored) {
             getIdentity()->assertOk();
         }
@@ -158,7 +158,7 @@ describe('signed responses', function () {
         assertSignedBy($response, app(PanelIdentity::class)->current());
     });
 
-    it('signs a throttled enrollment', function () {
+    it('signs a throttled enrollment', function (): void {
         foreach (range(1, 10) as $ignored) {
             $this->postJson('/api/anchor/enroll', ['token' => 'anc_key_nothing'])->assertUnprocessable();
         }
@@ -172,8 +172,8 @@ describe('signed responses', function () {
     });
 });
 
-describe('vouched certificates', function () {
-    it('lists the certificate the panel serves itself', function () {
+describe('vouched certificates', function (): void {
+    it('lists the certificate the panel serves itself', function (): void {
         [$pem, $fingerprint] = selfSignedCertificate('IP:203.0.113.5, DNS:panel.example.com, IP:2001:db8::1', days: 30);
         $path = tempnam(sys_get_temp_dir(), 'panel-crt');
         file_put_contents($path, $pem);
@@ -188,7 +188,7 @@ describe('vouched certificates', function () {
             ->and($certificates[0]['not_after'])->toMatch('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/');
     });
 
-    it('leaves it out when the panel does not serve it', function () {
+    it('leaves it out when the panel does not serve it', function (): void {
         [$pem] = selfSignedCertificate();
         $path = tempnam(sys_get_temp_dir(), 'panel-crt');
         file_put_contents($path, $pem);
@@ -198,7 +198,7 @@ describe('vouched certificates', function () {
         unlink($path);
     });
 
-    it('lists the fingerprints in ANCHOR_VOUCHED_CERTIFICATES once each', function () {
+    it('lists the fingerprints in ANCHOR_VOUCHED_CERTIFICATES once each', function (): void {
         $hex = str_repeat('ab', 32);
         $colons = strtoupper(implode(':', str_split(str_repeat('cd', 32), 2)));
         config(['convoy.panel_identity.vouched' => "{$hex}, {$colons},not-a-fingerprint,{$hex}"]);
@@ -209,7 +209,7 @@ describe('vouched certificates', function () {
         ]);
     });
 
-    it('lists the certificate its own web server presents for APP_DOMAIN', function () {
+    it('lists the certificate its own web server presents for APP_DOMAIN', function (): void {
         [$pem, $fingerprint, $privateKey] = selfSignedCertificate('DNS:panel.example.com');
         $files = [tempnam(sys_get_temp_dir(), 'crt'), tempnam(sys_get_temp_dir(), 'key')];
         file_put_contents($files[0], $pem);
@@ -243,7 +243,7 @@ describe('vouched certificates', function () {
         expect(app(VouchedCertificates::class)->all()[0]['sha256'] ?? null)->toBe($fingerprint);
     });
 
-    it('skips its own web server when nothing answers', function () {
+    it('skips its own web server when nothing answers', function (): void {
         $server = stream_socket_server('tcp://127.0.0.1:0');
         $address = stream_socket_get_name($server, false);
         fclose($server);

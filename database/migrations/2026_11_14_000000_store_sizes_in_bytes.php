@@ -29,7 +29,7 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->bigInteger('memory')->change();
             $table->bigInteger('disk')->change();
             $table->bigInteger('bandwidth_usage')->default(0)->change();
@@ -37,15 +37,15 @@ return new class extends Migration
             $table->bigInteger('backup_size_limit')->change();
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->bigInteger('memory')->change();
         });
 
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->bigInteger('size')->change();
         });
 
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->bigInteger('size')->change();
         });
 
@@ -64,7 +64,7 @@ return new class extends Migration
             }
         }
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->integer('memory')->change();
             $table->integer('disk')->change();
             $table->integer('bandwidth_usage')->default(0)->change();
@@ -72,15 +72,15 @@ return new class extends Migration
             $table->integer('backup_size_limit')->change();
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->integer('memory')->change();
         });
 
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->integer('size')->change();
         });
 
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->integer('size')->change();
         });
     }

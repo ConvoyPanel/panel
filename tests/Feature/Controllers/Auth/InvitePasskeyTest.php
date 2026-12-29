@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Http;
  * tests are about what the invite flow does around it — whose options they are, that they are
  * single use, and what the account looks like afterwards.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::factory()->create(['name' => 'Ada', 'email' => 'ada@example.com']);
     $this->token = app(UserInviteService::class)->issue($this->user);
     $this->placeholder = $this->user->fresh()->password;
@@ -30,7 +30,7 @@ function expectPasskeyStored(User $user): void
         ->andReturnUsing(fn () => secondFactorPasskey($user));
 }
 
-it('hands out registration options for the invited account', function () {
+it('hands out registration options for the invited account', function (): void {
     $response = $this->getJson("/api/auth/invite/{$this->token}/passkey-options")->assertOk();
 
     expect($response->json('user.name'))->toBe('ada@example.com');
@@ -38,11 +38,11 @@ it('hands out registration options for the invited account', function () {
     expect(session('invites.passkey-registration.user_id'))->toBe($this->user->id);
 });
 
-it('hands out no options for a dead invite', function () {
+it('hands out no options for a dead invite', function (): void {
     $this->getJson('/api/auth/invite/not-a-token/passkey-options')->assertNotFound();
 });
 
-it('accepts the invite with a passkey and signs them in', function () {
+it('accepts the invite with a passkey and signs them in', function (): void {
     expectPasskeyStored($this->user);
 
     $response = $this->withSession([
@@ -68,7 +68,7 @@ it('accepts the invite with a passkey and signs them in', function () {
         ->and(AuditLog::query()->where('event', AuditEvent::ACCOUNT_PASSKEY_CREATED)->count())->toBe(1);
 });
 
-it('spends the registration options', function () {
+it('spends the registration options', function (): void {
     expectPasskeyStored($this->user);
 
     $this->withSession([
@@ -78,7 +78,7 @@ it('spends the registration options', function () {
     expect(session()->has('invites.passkey-registration'))->toBeFalse();
 });
 
-it('refuses options issued for a different invite', function () {
+it('refuses options issued for a different invite', function (): void {
     // Two invites opened in one browser must not be able to spend each other's challenge.
     $other = User::factory()->create();
 
@@ -94,7 +94,7 @@ it('refuses options issued for a different invite', function () {
     expect(UserInvite::query()->count())->toBe(1);
 });
 
-it('refuses a passkey that was never issued options', function () {
+it('refuses a passkey that was never issued options', function (): void {
     $this->mock(StorePasskeyAction::class)->shouldNotReceive('execute');
 
     $this->postJson("/api/auth/invite/{$this->token}/passkey", ['id' => 'credential'])
@@ -102,7 +102,7 @@ it('refuses a passkey that was never issued options', function () {
         ->assertJsonPath('code', 'invalid_passkey');
 });
 
-it('refuses a passkey for a dead invite', function () {
+it('refuses a passkey for a dead invite', function (): void {
     app(UserInviteService::class)->revoke($this->user);
 
     $this->withSession([
@@ -112,7 +112,7 @@ it('refuses a passkey for a dead invite', function () {
     $this->assertGuest();
 });
 
-it('records which way a password invite was accepted', function () {
+it('records which way a password invite was accepted', function (): void {
     Http::fake(['https://api.pwnedpasswords.com/*' => Http::response('', 200)]);
 
     $this->postJson("/api/auth/invite/{$this->token}", [
@@ -124,7 +124,7 @@ it('records which way a password invite was accepted', function () {
         ->toBe('password');
 });
 
-it('refuses a passkey for an account that already has a second factor', function () {
+it('refuses a passkey for an account that already has a second factor', function (): void {
     // A passkey signs in on its own, so adding one here would be a way past the factor it has.
     $this->user->forceFill([
         'two_factor_secret' => encrypt('secret'),
@@ -147,7 +147,7 @@ it('refuses a passkey for an account that already has a second factor', function
         ->and($this->user->passkeys()->count())->toBe(0);
 });
 
-it('refuses a passkey for a suspended account before spending the invite', function () {
+it('refuses a passkey for a suspended account before spending the invite', function (): void {
     $this->user->forceFill(['suspended_at' => now()])->save();
 
     $this->mock(StorePasskeyAction::class)->shouldNotReceive('execute');

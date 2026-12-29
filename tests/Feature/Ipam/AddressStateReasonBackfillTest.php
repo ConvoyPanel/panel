@@ -6,7 +6,7 @@ use App\Models\Address;
 use App\Models\AddressBlock;
 use Illuminate\Support\Facades\Schema;
 
-it('backfills system vs admin reasons from existing reserved rows', function () {
+it('backfills system vs admin reasons from existing reserved rows', function (): void {
     $v4 = AddressBlock::factory()->create([
         'base_ip' => '192.0.2.0',
         'gateway' => '192.0.2.1',

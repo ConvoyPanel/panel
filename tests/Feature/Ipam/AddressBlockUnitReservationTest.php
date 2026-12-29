@@ -27,8 +27,8 @@ function generateAndMap(AddressBlock $block): array
         ->all();
 }
 
-describe('host allocation (units are single addresses)', function () {
-    it('reserves network, broadcast and gateway on an ipv4 block', function () {
+describe('host allocation (units are single addresses)', function (): void {
+    it('reserves network, broadcast and gateway on an ipv4 block', function (): void {
         $block = makeBlock([
             'base_ip' => '192.0.2.0',
             'gateway' => '192.0.2.1',
@@ -40,7 +40,7 @@ describe('host allocation (units are single addresses)', function () {
             ->toEqualCanonicalizing(['192.0.2.0', '192.0.2.255', '192.0.2.1']);
     });
 
-    it('reserves neither network nor broadcast on a point-to-point /31', function () {
+    it('reserves neither network nor broadcast on a point-to-point /31', function (): void {
         $block = makeBlock([
             'base_ip' => '192.0.2.0',
             'gateway' => null,
@@ -55,7 +55,7 @@ describe('host allocation (units are single addresses)', function () {
         ]);
     });
 
-    it('reserves the subnet-router anycast on an ipv6 block', function () {
+    it('reserves the subnet-router anycast on an ipv6 block', function (): void {
         $block = makeBlock([
             'base_ip' => '2001:db8::',
             'gateway' => '2001:db8::1',
@@ -67,7 +67,7 @@ describe('host allocation (units are single addresses)', function () {
             ->toEqualCanonicalizing(['2001:db8::', '2001:db8::1']);
     });
 
-    it('masks an unaligned base ip down to the real network address', function () {
+    it('masks an unaligned base ip down to the real network address', function (): void {
         // The block's network address is what generation materializes, so reserving the raw
         // base_ip would miss it entirely.
         $block = makeBlock([
@@ -81,8 +81,8 @@ describe('host allocation (units are single addresses)', function () {
     });
 });
 
-describe('subnet delegation (units are routed sub-blocks)', function () {
-    it('reserves only the sub-block holding the gateway', function () {
+describe('subnet delegation (units are routed sub-blocks)', function (): void {
+    it('reserves only the sub-block holding the gateway', function (): void {
         $block = makeBlock([
             'base_ip' => '192.0.2.0',
             'gateway' => '192.0.2.1',
@@ -102,7 +102,7 @@ describe('subnet delegation (units are routed sub-blocks)', function () {
             ->and($map['192.0.2.240'])->toBe('available:-');
     });
 
-    it('withholds nothing when the block has no gateway', function () {
+    it('withholds nothing when the block has no gateway', function (): void {
         $block = makeBlock([
             'base_ip' => '192.0.2.0',
             'gateway' => null,
@@ -114,7 +114,7 @@ describe('subnet delegation (units are routed sub-blocks)', function () {
         expect(array_unique(array_values(generateAndMap($block))))->toBe(['available:-']);
     });
 
-    it('leaves a single-unit block allocatable', function () {
+    it('leaves a single-unit block allocatable', function (): void {
         // A /24 → /24 delegates the whole /24 as one routed unit. Treating its base address as an
         // unusable network address locked the block entirely.
         $block = makeBlock([
@@ -128,7 +128,7 @@ describe('subnet delegation (units are routed sub-blocks)', function () {
         expect(generateAndMap($block))->toBe(['192.0.2.0' => 'available:-']);
     });
 
-    it('locks a single-unit block whose gateway sits inside that unit', function () {
+    it('locks a single-unit block whose gateway sits inside that unit', function (): void {
         $block = makeBlock([
             'base_ip' => '192.0.2.0',
             'gateway' => '192.0.2.1',
@@ -139,7 +139,7 @@ describe('subnet delegation (units are routed sub-blocks)', function () {
         expect(generateAndMap($block))->toBe(['192.0.2.0' => 'reserved:system']);
     });
 
-    it('reserves nothing for a gateway outside the block', function () {
+    it('reserves nothing for a gateway outside the block', function (): void {
         $block = makeBlock([
             'base_ip' => '192.0.2.0',
             'gateway' => '198.51.100.1',
@@ -150,7 +150,7 @@ describe('subnet delegation (units are routed sub-blocks)', function () {
         expect($block->systemReservedAddresses())->toBe([]);
     });
 
-    it('reserves the delegated prefix holding an ipv6 gateway', function () {
+    it('reserves the delegated prefix holding an ipv6 gateway', function (): void {
         $block = makeBlock([
             'base_ip' => '2001:db8::',
             'gateway' => '2001:db8::1',
@@ -162,7 +162,7 @@ describe('subnet delegation (units are routed sub-blocks)', function () {
     });
 });
 
-it('marks system reservations with the system reason so they cannot be unreserved', function () {
+it('marks system reservations with the system reason so they cannot be unreserved', function (): void {
     $block = makeBlock([
         'base_ip' => '192.0.2.0',
         'gateway' => '192.0.2.1',

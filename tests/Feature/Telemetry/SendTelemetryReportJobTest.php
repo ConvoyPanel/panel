@@ -19,7 +19,7 @@ use Tests\Support\TelemetryContract;
 
 const TELEMETRY_URL = 'https://console.test/api/v1/telemetry';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'app.version' => '5.0.2',
         'convoy.telemetry.enabled' => true,
@@ -42,7 +42,7 @@ $logins = fn (int $count, CarbonImmutable $at) => collect(range(1, $count))->eac
     fn () => AuditLog::query()->create(['event' => AuditEvent::AUTH_LOGIN_SUCCEEDED, 'properties' => [], 'created_at' => $at]),
 );
 
-it('holds a lock that drops a second copy and expires just after the job times out', function () {
+it('holds a lock that drops a second copy and expires just after the job times out', function (): void {
     $job = new SendTelemetryReportJob;
     [$lock] = $job->middleware();
 
@@ -51,7 +51,7 @@ it('holds a lock that drops a second copy and expires just after the job times o
         ->and($lock->expiresAfter)->toBe($job->timeout + ExpiringWithoutOverlapping::EXPIRY_MARGIN);
 });
 
-it('sends the report and moves the window on once the console accepts it', function () use ($settings, $send) {
+it('sends the report and moves the window on once the console accepts it', function () use ($settings, $send): void {
     Http::fake([TELEMETRY_URL => Http::response(null, 204)]);
     app(ViewCounter::class)->record('admin.nodes.index', 4);
 
@@ -71,7 +71,7 @@ it('sends the report and moves the window on once the console accepts it', funct
         ->and(app(ViewCounter::class)->peek())->toBe([]);
 });
 
-it('sends at most one report a UTC day', function () use ($send) {
+it('sends at most one report a UTC day', function () use ($send): void {
     Http::fake([TELEMETRY_URL => Http::response(null, 204)]);
 
     $send();
@@ -86,7 +86,7 @@ it('sends at most one report a UTC day', function () use ($send) {
     Http::assertSentCount(2);
 });
 
-it('counts every audit event in exactly one report', function () use ($logins, $send) {
+it('counts every audit event in exactly one report', function () use ($logins, $send): void {
     Http::fake([TELEMETRY_URL => Http::response(null, 204)]);
 
     $logins(2, CarbonImmutable::now()->subHours(3));
@@ -104,7 +104,7 @@ it('counts every audit event in exactly one report', function () use ($logins, $
     ]);
 });
 
-it('keeps the counts and waits a day when the console refuses the report', function () use ($settings, $logins, $send) {
+it('keeps the counts and waits a day when the console refuses the report', function () use ($settings, $logins, $send): void {
     Http::fake([TELEMETRY_URL => Http::sequence()
         ->push(['errors' => ['nodes' => ['The nodes field must be a list.']]], 422)
         ->push(null, 204)]);
@@ -131,7 +131,7 @@ it('keeps the counts and waits a day when the console refuses the report', funct
         ->and($settings()->reported_at)->not->toBeNull();
 });
 
-it('logs a warning when the console cannot be reached', function () use ($settings, $send) {
+it('logs a warning when the console cannot be reached', function () use ($settings, $send): void {
     Http::fake([TELEMETRY_URL => fn () => throw new ConnectionException('cURL error 28: timed out')]);
     Log::shouldReceive('warning')->once()->withArgs(fn (string $message, array $context) => str_contains($context['error'], 'timed out'));
 
@@ -140,7 +140,7 @@ it('logs a warning when the console cannot be reached', function () use ($settin
     expect($settings()->reported_at)->toBeNull();
 });
 
-it('keeps views recorded while the report was in flight', function () use ($send) {
+it('keeps views recorded while the report was in flight', function () use ($send): void {
     Http::fake([TELEMETRY_URL => function () {
         app(ViewCounter::class)->record('index', 2);
 
@@ -153,7 +153,7 @@ it('keeps views recorded while the report was in flight', function () use ($send
     expect(app(ViewCounter::class)->peek())->toBe(['index' => 2]);
 });
 
-it('erases the report again if telemetry was turned off while it was in flight', function () use ($settings, $send) {
+it('erases the report again if telemetry was turned off while it was in flight', function () use ($settings, $send): void {
     $installation = $settings()->installation_id;
     Http::fake([TELEMETRY_URL => function () {
         app(TelemetryService::class)->disable();
@@ -173,7 +173,7 @@ it('erases the report again if telemetry was turned off while it was in flight',
         ->and(app(ViewCounter::class)->peek())->toBe(['index' => 1]);
 });
 
-it('sends nothing while telemetry is off', function (array $config, bool $setting) use ($send) {
+it('sends nothing while telemetry is off', function (array $config, bool $setting) use ($send): void {
     Http::fake();
     config($config);
     $settings = app(TelemetrySettings::class);
@@ -189,7 +189,7 @@ it('sends nothing while telemetry is off', function (array $config, bool $settin
     'no URL' => [['convoy.telemetry.url' => ''], true],
 ]);
 
-it('picks a minute of the UTC day from the installation id', function () use ($settings) {
+it('picks a minute of the UTC day from the installation id', function () use ($settings): void {
     $stored = $settings();
     $stored->installation_id = '00000a00-0000-4000-8000-000000000000';
     $stored->save();
@@ -203,7 +203,7 @@ it('picks a minute of the UTC day from the installation id', function () use ($s
         ->and($telemetry->isDue(CarbonImmutable::parse('2026-10-23 18:41:00', 'UTC')))->toBeFalse();
 });
 
-it('schedules the report every minute, gated on the install\'s own minute', function () {
+it('schedules the report every minute, gated on the install\'s own minute', function (): void {
     $event = collect(app(Schedule::class)->events())
         ->first(fn ($event) => $event->description === 'telemetry:report');
 

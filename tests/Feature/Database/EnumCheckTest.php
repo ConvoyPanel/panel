@@ -64,7 +64,7 @@ function allowedByConstraint(string $table, string $column): ?array
     return $values;
 }
 
-it('checks every enum column against its enum\'s values', function () {
+it('checks every enum column against its enum\'s values', function (): void {
     $mismatches = [];
 
     foreach (enumCastColumns() as $key => [$table, $column, $enum]) {
@@ -82,14 +82,14 @@ it('checks every enum column against its enum\'s values', function () {
     expect($mismatches)->toBe([], 'Add a migration calling EnumCheck::sync() with the values written out for these columns');
 });
 
-it('refuses a value the enum doesn\'t have', function () {
+it('refuses a value the enum doesn\'t have', function (): void {
     $user = User::factory()->create();
 
     expect(fn () => DB::table('users')->where('id', $user->id)->update(['type' => 'superuser']))
         ->toThrow(QueryException::class, 'users_type_check');
 });
 
-it('stops the migration, naming them, when rows hold values the enum doesn\'t have', function () {
+it('stops the migration, naming them, when rows hold values the enum doesn\'t have', function (): void {
     $migration = require database_path('migrations/2026_12_11_000003_check_enum_columns.php');
     $user = User::factory()->create();
 

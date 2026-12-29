@@ -2,7 +2,7 @@
 
 use App\Support\NodeAddress;
 
-it('keeps the bare address', function (mixed $address, mixed $stored) {
+it('keeps the bare address', function (mixed $address, mixed $stored): void {
     expect(NodeAddress::normalize($address))->toBe($stored);
 })->with([
     ['pve-01.example.com', 'pve-01.example.com'],

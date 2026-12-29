@@ -35,20 +35,20 @@ class DeleteServerAction
 
         $jobs = Arr::flatten([
             Bus::batch(new BatchPurgeServerBackupsJob($deployment->server))
-                ->before(function () use ($step) {
+                ->before(function () use ($step): void {
                     $step->markRunning();
                 })
-                ->progress(function (Batch $batch) use ($step) {
+                ->progress(function (Batch $batch) use ($step): void {
                     $step->update(['progress_current' => max($batch->processedJobs() - 1, 0)]);
                 })
-                ->then(function () use ($step) {
+                ->then(function () use ($step): void {
                     $step->markCompleted();
                 })
-                ->catch(function (Batch $_, Throwable $e) use ($step) {
+                ->catch(function (Batch $_, Throwable $e) use ($step): void {
                     $step->markFailed($e);
                 }),
             $hasGuest ? $this->getJobs($deployment) : [],
-            function () use ($deployment) {
+            function () use ($deployment): void {
                 $deployment->server->delete();
             },
         ]);

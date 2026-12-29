@@ -22,7 +22,7 @@ function enrollmentCommandOutput(string $arguments): array
     return [$status, Artisan::output()];
 }
 
-it('prints a node\'s enrollment command, as the panel issues it', function () {
+it('prints a node\'s enrollment command, as the panel issues it', function (): void {
     $node = Node::factory()->withAgent()->create(['display_name' => 'pve-07']);
 
     [$status, $output] = enrollmentCommandOutput('pve-07');
@@ -37,14 +37,14 @@ it('prints a node\'s enrollment command, as the panel issues it', function () {
         ->toBe($node->id);
 });
 
-it('finds a node by id or by its Proxmox name', function () {
+it('finds a node by id or by its Proxmox name', function (): void {
     $node = Node::factory()->withAgent()->create(['display_name' => 'Frankfurt 1', 'name' => 'pve-fra-1']);
 
     expect(enrollmentCommandOutput((string) $node->id)[0])->toBe(0)
         ->and(enrollmentCommandOutput('pve-fra-1')[0])->toBe(0);
 });
 
-it('refuses a name that matches no node or more than one', function () {
+it('refuses a name that matches no node or more than one', function (): void {
     Node::factory()->withAgent()->count(2)->create(['display_name' => 'pve']);
 
     [$status, $output] = enrollmentCommandOutput('pve');
@@ -54,7 +54,7 @@ it('refuses a name that matches no node or more than one', function () {
     expect($status)->toBe(1)->and($output)->toContain("There's no node named nowhere");
 });
 
-it('prints a relay\'s with --relay', function () {
+it('prints a relay\'s with --relay', function (): void {
     $relay = Relay::factory()->enrolled()->create(['name' => 'Edge relay']);
 
     [$status, $output] = enrollmentCommandOutput('--relay="Edge relay"');
@@ -64,13 +64,13 @@ it('prints a relay\'s with --relay', function () {
         ->and($relay->refresh()->enrollment_token_hash)->not->toBeNull();
 });
 
-it('leaves the bundled relay to enroll itself', function () {
+it('leaves the bundled relay to enroll itself', function (): void {
     Relay::factory()->enrolled()->create(['name' => 'Bundled relay', 'bundled' => true]);
 
     expect(enrollmentCommandOutput('--relay="Bundled relay"')[0])->toBe(1);
 });
 
-it('prints a single-use command for a new node with --new', function () {
+it('prints a single-use command for a new node with --new', function (): void {
     [$status, $output] = enrollmentCommandOutput('--new="Rack 4"');
 
     $key = AnchorEnrollmentKey::sole();
@@ -84,7 +84,7 @@ it('prints a single-use command for a new node with --new', function () {
         ->and(AuditLog::query()->where('event', AuditEvent::ADMIN_ANCHOR_ENROLLMENT_KEY_CREATED)->exists())->toBeTrue();
 });
 
-it('needs exactly one of a node, --relay and --new', function (string $arguments) {
+it('needs exactly one of a node, --relay and --new', function (string $arguments): void {
     expect(enrollmentCommandOutput($arguments)[0])->toBe(1);
 })->with([
     'none' => [''],

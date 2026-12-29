@@ -55,7 +55,7 @@ class SyncFirewallPolicyJob implements ShouldQueue
             return;
         }
 
-        $service->nodesInEveryCluster()->each(function (Node $node) use ($service, $policy) {
+        $service->nodesInEveryCluster()->each(function (Node $node) use ($service, $policy): void {
             try {
                 $service->syncGroup($policy, $node, create: $service->reachesClusterOf($policy, $node));
             } catch (Throwable $e) {
@@ -86,7 +86,7 @@ class SyncFirewallPolicyJob implements ShouldQueue
             }
         }
 
-        $service->nodesInEveryCluster()->each(function (Node $node) use ($service, $group) {
+        $service->nodesInEveryCluster()->each(function (Node $node) use ($service, $group): void {
             try {
                 $service->deleteGroup($group, $node);
             } catch (Throwable $e) {

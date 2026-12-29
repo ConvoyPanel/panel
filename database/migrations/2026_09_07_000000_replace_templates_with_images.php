@@ -29,7 +29,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('deployments', function (Blueprint $table) {
+        Schema::table('deployments', function (Blueprint $table): void {
             $table->dropForeign(['template_id']);
             $table->dropColumn('template_id');
         });
@@ -43,7 +43,7 @@ return new class extends Migration
         Schema::dropIfExists('templates');
         Schema::dropIfExists('template_groups');
 
-        Schema::create('image_groups', function (Blueprint $table) {
+        Schema::create('image_groups', function (Blueprint $table): void {
             $table->id();
             $table->uuid();
             $table->string('name');
@@ -52,7 +52,7 @@ return new class extends Migration
             $table->boolean('is_admin_only')->default(false);
         });
 
-        Schema::create('image_definitions', function (Blueprint $table) {
+        Schema::create('image_definitions', function (Blueprint $table): void {
             $table->id();
             $table->uuid();
             $table->foreignId('image_group_id')->constrained()->cascadeOnDelete();
@@ -80,7 +80,7 @@ return new class extends Migration
             $table->unique(['image_group_id', 'name']);
         });
 
-        Schema::create('image_versions', function (Blueprint $table) {
+        Schema::create('image_versions', function (Blueprint $table): void {
             $table->id();
             $table->uuid();
             $table->foreignId('image_definition_id')->constrained()->cascadeOnDelete();
@@ -107,7 +107,7 @@ return new class extends Migration
             $table->unique(['image_definition_id', 'version']);
         });
 
-        Schema::table('deployments', function (Blueprint $table) {
+        Schema::table('deployments', function (Blueprint $table): void {
             // Both: the definition is what an operator chose, the version is what
             // they actually got. Nulled rather than cascaded on delete so a
             // deployment's history survives an image being removed.
@@ -118,7 +118,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('deployments', function (Blueprint $table) {
+        Schema::table('deployments', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('image_version_id');
             $table->dropConstrainedForeignId('image_definition_id');
         });
@@ -127,7 +127,7 @@ return new class extends Migration
         Schema::dropIfExists('image_definitions');
         Schema::dropIfExists('image_groups');
 
-        Schema::create('template_groups', function (Blueprint $table) {
+        Schema::create('template_groups', function (Blueprint $table): void {
             $table->id();
             $table->uuid();
             $table->string('name');
@@ -136,7 +136,7 @@ return new class extends Migration
             $table->boolean('is_admin_only')->default(false);
         });
 
-        Schema::create('templates', function (Blueprint $table) {
+        Schema::create('templates', function (Blueprint $table): void {
             $table->id();
             $table->uuid();
             $table->foreignId('template_group_id')->constrained()->cascadeOnDelete();
@@ -146,7 +146,7 @@ return new class extends Migration
             $table->boolean('is_admin_only')->default(false);
         });
 
-        Schema::table('deployments', function (Blueprint $table) {
+        Schema::table('deployments', function (Blueprint $table): void {
             $table->foreignId('template_id')->nullable()->after('server_id')->constrained()->cascadeOnDelete();
         });
     }

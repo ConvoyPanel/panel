@@ -27,7 +27,7 @@ function nodeWithAddresses(): array
     return [$node, $first];
 }
 
-it('searches a node\'s addresses by part of the IP', function () {
+it('searches a node\'s addresses by part of the IP', function (): void {
     [$node] = nodeWithAddresses();
 
     $this->actingAs(admin())
@@ -37,7 +37,7 @@ it('searches a node\'s addresses by part of the IP', function () {
         ->assertJsonPath('data.0.ip', '192.0.2.10');
 });
 
-it('searches a node\'s addresses by their block\'s MAC in any form', function () {
+it('searches a node\'s addresses by their block\'s MAC in any form', function (): void {
     [$node] = nodeWithAddresses();
 
     $this->actingAs(admin())
@@ -46,7 +46,7 @@ it('searches a node\'s addresses by their block\'s MAC in any form', function ()
         ->assertJsonCount(2, 'data');
 });
 
-it('searches a node\'s addresses by ID', function () {
+it('searches a node\'s addresses by ID', function (): void {
     [$node, $first] = nodeWithAddresses();
 
     // Its digits can also be part of the other address's MAC.
@@ -58,7 +58,7 @@ it('searches a node\'s addresses by ID', function () {
     expect($ids)->toContain($first->id);
 });
 
-it('finds nothing, rather than failing, for text that is none of those', function () {
+it('finds nothing, rather than failing, for text that is none of those', function (): void {
     [$node] = nodeWithAddresses();
 
     $this->actingAs(admin())
@@ -67,7 +67,7 @@ it('finds nothing, rather than failing, for text that is none of those', functio
         ->assertJsonCount(0, 'data');
 });
 
-it('filters a node\'s addresses by server, or to the unassigned ones', function () {
+it('filters a node\'s addresses by server, or to the unassigned ones', function (): void {
     [$node, $first] = nodeWithAddresses();
     [, , $server] = createServerModel();
     $first->update(['server_id' => $server->id]);

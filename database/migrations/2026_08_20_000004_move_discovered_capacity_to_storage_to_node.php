@@ -29,7 +29,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('storage_to_node', function (Blueprint $table) {
+        Schema::table('storage_to_node', function (Blueprint $table): void {
             $table->unsignedBigInteger('discovered_total')->nullable();
             $table->unsignedBigInteger('discovered_used')->nullable();
             $table->timestamp('discovered_at')->nullable();
@@ -70,18 +70,18 @@ return new class extends Migration
             DB::table('storage_to_node')->insert((array) $keeper);
         }
 
-        Schema::table('storage_to_node', function (Blueprint $table) {
+        Schema::table('storage_to_node', function (Blueprint $table): void {
             $table->unique(['storage_id', 'node_id']);
         });
 
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->dropColumn(['discovered_total', 'discovered_used', 'discovered_at']);
         });
     }
 
     public function down(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->unsignedBigInteger('discovered_total')->nullable()->after('pve_content');
             $table->unsignedBigInteger('discovered_used')->nullable()->after('discovered_total');
             $table->timestamp('discovered_at')->nullable()->after('discovered_used');
@@ -102,7 +102,7 @@ return new class extends Migration
             ]);
         }
 
-        Schema::table('storage_to_node', function (Blueprint $table) {
+        Schema::table('storage_to_node', function (Blueprint $table): void {
             $table->dropUnique(['storage_id', 'node_id']);
             $table->dropColumn(['discovered_total', 'discovered_used', 'discovered_at']);
         });

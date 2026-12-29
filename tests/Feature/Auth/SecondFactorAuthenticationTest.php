@@ -8,7 +8,7 @@ use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
 use Spatie\LaravelPasskeys\Actions\FindPasskeyToAuthenticateAction;
 
-it('challenges a password login when the account has a passkey', function () {
+it('challenges a password login when the account has a passkey', function (): void {
     $user = User::factory()->create();
     secondFactorPasskey($user);
 
@@ -23,7 +23,7 @@ it('challenges a password login when the account has a passkey', function () {
     $this->assertGuest();
 });
 
-it('logs a password-only account in without a challenge', function () {
+it('logs a password-only account in without a challenge', function (): void {
     $user = User::factory()->create();
 
     $this->postJson('/api/auth/login', [
@@ -34,7 +34,7 @@ it('logs a password-only account in without a challenge', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-it('reports the methods belonging to the pending login', function () {
+it('reports the methods belonging to the pending login', function (): void {
     $user = User::factory()->create();
     secondFactorPasskey($user);
     $user->forceFill([
@@ -51,7 +51,7 @@ it('reports the methods belonging to the pending login', function () {
         ]);
 });
 
-it('names the old address of passkeys the panel has moved away from', function () {
+it('names the old address of passkeys the panel has moved away from', function (): void {
     $user = User::factory()->create();
     config(['passkeys.relying_party.id' => 'cloud.example.org']);
     $passkey = secondFactorPasskey($user);
@@ -76,7 +76,7 @@ it('names the old address of passkeys the panel has moved away from', function (
     expect(PasskeyData::from($new)->formerAddress)->toBeNull();
 });
 
-it('takes the address of a passkey that just worked', function () {
+it('takes the address of a passkey that just worked', function (): void {
     config(['passkeys.relying_party.id' => 'cloud.example.org']);
     $passkey = secondFactorPasskey(User::factory()->create());
     config(['passkeys.relying_party.id' => 'panel.example.com']);
@@ -88,7 +88,7 @@ it('takes the address of a passkey that just worked', function () {
     expect($passkey->formerAddress())->toBeNull();
 });
 
-it('logs in only when the asserted passkey belongs to the pending user', function () {
+it('logs in only when the asserted passkey belongs to the pending user', function (): void {
     $user = User::factory()->create();
     $passkey = secondFactorPasskey($user);
 
@@ -108,7 +108,7 @@ it('logs in only when the asserted passkey belongs to the pending user', functio
     $this->assertAuthenticatedAs($user);
 });
 
-it('rejects a valid passkey belonging to another account', function () {
+it('rejects a valid passkey belonging to another account', function (): void {
     $pendingUser = User::factory()->create();
     $otherPasskey = secondFactorPasskey(User::factory()->create());
 
@@ -133,7 +133,7 @@ it('rejects a valid passkey belonging to another account', function () {
  * request decrypts that column whenever a `code` is present, so this posted
  * straight through a DecryptException and 500'd before the guard existed.
  */
-it('rejects a code on the authenticator challenge for a passkey-only account', function () {
+it('rejects a code on the authenticator challenge for a passkey-only account', function (): void {
     $user = User::factory()->create();
     secondFactorPasskey($user);
     $user->forceFill([
@@ -147,7 +147,7 @@ it('rejects a code on the authenticator challenge for a passkey-only account', f
     $this->assertGuest();
 });
 
-it('still accepts a recovery code on the challenge for a passkey-only account', function () {
+it('still accepts a recovery code on the challenge for a passkey-only account', function (): void {
     $user = User::factory()->create();
     secondFactorPasskey($user);
     $user->forceFill([
@@ -161,7 +161,7 @@ it('still accepts a recovery code on the challenge for a passkey-only account', 
     $this->assertAuthenticatedAs($user);
 });
 
-it('issues recovery codes with the first passkey', function () {
+it('issues recovery codes with the first passkey', function (): void {
     $user = User::factory()->create();
     $passkey = secondFactorPasskey($user);
 
@@ -190,7 +190,7 @@ function authenticatorCode(string $secret, int $steps = 0): string
     return $engine->oathTotp($secret, $engine->getTimestamp() + $steps);
 }
 
-it('accepts authenticator codes one step either side and no further', function (int $steps, bool $accepted) {
+it('accepts authenticator codes one step either side and no further', function (int $steps, bool $accepted): void {
     $codes = app(TwoFactorAuthenticationProvider::class);
     $secret = $codes->generateSecretKey();
 
@@ -213,7 +213,7 @@ it('accepts authenticator codes one step either side and no further', function (
     'ten minutes old' => [-20, false],
 ]);
 
-it('accepts an authenticator code once for as long as it could be valid', function () {
+it('accepts an authenticator code once for as long as it could be valid', function (): void {
     $codes = app(TwoFactorAuthenticationProvider::class);
     $secret = $codes->generateSecretKey();
     $code = authenticatorCode($secret, 1);
@@ -227,6 +227,6 @@ it('accepts an authenticator code once for as long as it could be valid', functi
     expect($codes->verify($secret, $code))->toBeFalse();
 });
 
-it('answers a malformed sign-in with a validation error', function () {
+it('answers a malformed sign-in with a validation error', function (): void {
     $this->postJson('/api/auth/login', ['email' => ['a' => 1], 'password' => 'x'])->assertUnprocessable();
 });

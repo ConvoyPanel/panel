@@ -31,7 +31,7 @@ function staleNode(string $host, array $attributes = []): Node
     return $node->refresh();
 }
 
-it('probes a node whose agent heartbeat has gone stale', function () {
+it('probes a node whose agent heartbeat has gone stale', function (): void {
     $node = staleNode('agent.example.com', ['agent_version' => '0.0.1-stale']);
 
     Http::fake(['agent.example.com/api/v1/info' => Http::response([
@@ -52,7 +52,7 @@ it('probes a node whose agent heartbeat has gone stale', function () {
         ->and($node->last_seen_at)->not->toBe($node->agent_last_seen_at);
 });
 
-it('probes a relay too', function () {
+it('probes a relay too', function (): void {
     $relay = Relay::factory()->enrolled()->create([
         'public_url' => 'https://relay.example.com',
         'last_seen_at' => now()->subHour(),
@@ -70,7 +70,7 @@ it('probes a relay too', function () {
     expect($relay->refresh()->last_seen_at->isAfter(now()->subMinute()))->toBeTrue();
 });
 
-it('leaves installations alone while their heartbeat is still fresh', function () {
+it('leaves installations alone while their heartbeat is still fresh', function (): void {
     // A recent heartbeat already carries everything a probe would return, so
     // spending a request on it every minute would be pure waste.
     staleNode('agent.example.com', ['agent_last_seen_at' => now()]);
@@ -82,7 +82,7 @@ it('leaves installations alone while their heartbeat is still fresh', function (
     Http::assertNothingSent();
 });
 
-it('never probes a node with no agent installed on it', function () {
+it('never probes a node with no agent installed on it', function (): void {
     // The v4 shape. There is no secret to trust and nothing listening.
     createServerModel();
 
@@ -93,7 +93,7 @@ it('never probes a node with no agent installed on it', function () {
     Http::assertNothingSent();
 });
 
-it('asks each installation in a job of its own, away from what people wait for', function () {
+it('asks each installation in a job of its own, away from what people wait for', function (): void {
     Relay::factory()->enrolled()->count(3)->create(['last_seen_at' => now()->subHour()]);
 
     $this->artisan('anchors:poll')->assertSuccessful();
@@ -103,7 +103,7 @@ it('asks each installation in a job of its own, away from what people wait for',
     Http::assertNothingSent();
 });
 
-it('keeps going when one installation cannot be reached', function () {
+it('keeps going when one installation cannot be reached', function (): void {
     $unreachable = Relay::factory()->enrolled()->create([
         'public_url' => 'https://down.example.com',
         'last_seen_at' => now()->subHour(),

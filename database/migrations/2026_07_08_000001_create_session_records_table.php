@@ -14,7 +14,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('session_records', function (Blueprint $table) {
+        Schema::create('session_records', function (Blueprint $table): void {
             $table->id();
             $table->string('session_id')->unique();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();

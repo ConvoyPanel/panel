@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
 */
 Route::get('/overview', Admin\OverviewController::class);
 // Session-only: a notice is dismissed for the admin reading it, and a token is nobody's dashboard.
-Route::middleware(DenyApiTokenAccess::class)->group(function () {
+Route::middleware(DenyApiTokenAccess::class)->group(function (): void {
     Route::get('/overview/update-notices', [Admin\UpdateNoticeController::class, 'index']);
     Route::post('/overview/update-notices/dismiss', [Admin\UpdateNoticeController::class, 'dismiss']);
 });
@@ -63,7 +63,7 @@ Route::post('/version/check', [Admin\VersionController::class, 'check'])
 | person, so no token gets here.
 |
 */
-Route::prefix('/node-changes')->middleware(DenyApiTokenAccess::class)->group(function () {
+Route::prefix('/node-changes')->middleware(DenyApiTokenAccess::class)->group(function (): void {
     Route::get('/', [Admin\NodeChangeController::class, 'show']);
     Route::get('/comparison', [Admin\NodeChangeController::class, 'comparison']);
     Route::post('/resume', [Admin\NodeChangeController::class, 'resume']);
@@ -88,12 +88,12 @@ Route::delete('/backups/{backup}', [Admin\StorageBackupController::class, 'destr
 Route::post('/clusters/{cluster}/unflag', [Admin\ClusterController::class, 'unflag']);
 Route::post('/clusters/{cluster}/firewall/enable', [Admin\ClusterController::class, 'enableFirewall']);
 
-Route::prefix('/nodes')->group(function () {
+Route::prefix('/nodes')->group(function (): void {
     Route::get('/', [Admin\Nodes\NodeController::class, 'index']);
     Route::get('/tags', [Admin\Nodes\NodeController::class, 'tags']);
     Route::get('/updates', [Admin\Nodes\NodeController::class, 'updates']);
 
-    Route::prefix('/{node}')->group(function () {
+    Route::prefix('/{node}')->group(function (): void {
         Route::get('/', [Admin\Nodes\NodeController::class, 'show']);
         Route::get('/status', Admin\Nodes\NodeStatusController::class);
         Route::get('/guests', Admin\Nodes\NodeGuestController::class);
@@ -112,7 +112,7 @@ Route::prefix('/nodes')->group(function () {
         Route::post('/agent/enrollment', [Admin\Nodes\NodeController::class, 'agentEnrollment']);
         Route::post('/cluster-ca/approve', [Admin\Nodes\NodeController::class, 'approveClusterCa']);
 
-        Route::prefix('/storages')->group(function () {
+        Route::prefix('/storages')->group(function (): void {
             Route::get('/', [Admin\Nodes\StorageController::class, 'index']);
             Route::get('/proxmox', [Admin\Nodes\StorageController::class, 'fetchFromProxmox']);
             Route::post('/', [Admin\Nodes\StorageController::class, 'store']);
@@ -122,7 +122,7 @@ Route::prefix('/nodes')->group(function () {
             Route::delete('/{storage}', [Admin\Nodes\StorageController::class, 'destroy']);
         });
 
-        Route::prefix('/network-interfaces')->group(function () {
+        Route::prefix('/network-interfaces')->group(function (): void {
             Route::get('/', [Admin\Nodes\NetworkInterfaceController::class, 'index']);
             Route::get('/proxmox', [Admin\Nodes\NetworkInterfaceController::class, 'fetchFromProxmox']);
             Route::post('/', [Admin\Nodes\NetworkInterfaceController::class, 'store']);
@@ -140,7 +140,7 @@ Route::prefix('/nodes')->group(function () {
              * rather than addressed globally — `scopeBindings()` on the group
              * then keeps a VLAN from being reached through another interface.
              */
-            Route::prefix('/{network_interface}/vlans')->group(function () {
+            Route::prefix('/{network_interface}/vlans')->group(function (): void {
                 Route::get('/', [Admin\Nodes\VlanController::class, 'index']);
                 Route::post('/', [Admin\Nodes\VlanController::class, 'store']);
                 Route::put('/{vlan}', [Admin\Nodes\VlanController::class, 'update']);
@@ -185,11 +185,11 @@ Route::prefix('/nodes')->group(function () {
 | with.
 |
 */
-Route::prefix('/server-presets')->group(function () {
+Route::prefix('/server-presets')->group(function (): void {
     Route::get('/', [Admin\ServerPresetController::class, 'index']);
     Route::post('/', [Admin\ServerPresetController::class, 'store']);
 
-    Route::prefix('/{server_preset}')->group(function () {
+    Route::prefix('/{server_preset}')->group(function (): void {
         Route::get('/', [Admin\ServerPresetController::class, 'show']);
         Route::put('/', [Admin\ServerPresetController::class, 'update']);
         Route::delete('/', [Admin\ServerPresetController::class, 'destroy']);
@@ -208,11 +208,11 @@ Route::prefix('/server-presets')->group(function () {
 | nested route, because a policy may cover many nodes and belongs to none.
 |
 */
-Route::prefix('/backup-policies')->group(function () {
+Route::prefix('/backup-policies')->group(function (): void {
     Route::get('/', [Admin\BackupPolicyController::class, 'index']);
     Route::post('/', [Admin\BackupPolicyController::class, 'store']);
 
-    Route::prefix('/{backup_policy}')->group(function () {
+    Route::prefix('/{backup_policy}')->group(function (): void {
         Route::get('/', [Admin\BackupPolicyController::class, 'show']);
         Route::put('/', [Admin\BackupPolicyController::class, 'update']);
         Route::delete('/', [Admin\BackupPolicyController::class, 'destroy']);
@@ -230,11 +230,11 @@ Route::prefix('/backup-policies')->group(function () {
 | node's page lists the ones covering it with `filter[node]`.
 |
 */
-Route::prefix('/firewall-policies')->group(function () {
+Route::prefix('/firewall-policies')->group(function (): void {
     Route::get('/', [Admin\FirewallPolicyController::class, 'index']);
     Route::post('/', [Admin\FirewallPolicyController::class, 'store']);
 
-    Route::prefix('/{firewall_policy}')->group(function () {
+    Route::prefix('/{firewall_policy}')->group(function (): void {
         Route::get('/', [Admin\FirewallPolicyController::class, 'show']);
         Route::put('/', [Admin\FirewallPolicyController::class, 'update']);
         Route::delete('/', [Admin\FirewallPolicyController::class, 'destroy']);
@@ -249,7 +249,7 @@ Route::prefix('/firewall-policies')->group(function () {
 | Endpoint: /api/admin/servers
 |
 */
-Route::prefix('/servers')->group(function () {
+Route::prefix('/servers')->group(function (): void {
     Route::get('/', [Admin\ServerController::class, 'index']);
     Route::post('/', [Admin\ServerController::class, 'store']);
     // Before /{server}, like the import wizard below.
@@ -266,12 +266,12 @@ Route::prefix('/servers')->group(function () {
     // The import wizard. Guests on registered nodes that Convoy doesn't own,
     // read from the /cluster/resources the poll already uses and never stored.
     // Registered before /{server} so "import" is never read as a server.
-    Route::prefix('/import/guests')->group(function () {
+    Route::prefix('/import/guests')->group(function (): void {
         Route::get('/', [Admin\GuestImportController::class, 'index']);
 
         Route::prefix('/{node}/{vmid}')
             ->whereNumber('vmid')
-            ->group(function () {
+            ->group(function (): void {
                 Route::get('/', [Admin\GuestImportController::class, 'show']);
                 Route::post('/', [Admin\GuestImportController::class, 'store']);
             });
@@ -279,7 +279,7 @@ Route::prefix('/servers')->group(function () {
 
     Route::prefix('/{server}')
         ->middleware(ValidateServerLifecycleMiddleware::class)
-        ->group(function () {
+        ->group(function (): void {
             Route::get('/', [Admin\ServerController::class, 'show'])
                 ->withoutMiddleware(
                     ValidateServerLifecycleMiddleware::class,
@@ -308,7 +308,7 @@ Route::prefix('/servers')->group(function () {
             Route::get('/state', [Admin\ServerController::class, 'getState']);
             Route::post('/power', [Admin\ServerController::class, 'sendPowerCommand']);
 
-            Route::prefix('/disks')->scopeBindings()->group(function () {
+            Route::prefix('/disks')->scopeBindings()->group(function (): void {
                 Route::get('/', [Admin\ServerDiskController::class, 'index']);
                 Route::post('/', [Admin\ServerDiskController::class, 'store']);
                 Route::patch('/{disk}', [Admin\ServerDiskController::class, 'update']);
@@ -316,7 +316,7 @@ Route::prefix('/servers')->group(function () {
                 Route::delete('/{disk}', [Admin\ServerDiskController::class, 'destroy']);
             });
 
-            Route::prefix('/addresses')->scopeBindings()->group(function () {
+            Route::prefix('/addresses')->scopeBindings()->group(function (): void {
                 Route::get('/', [Admin\ServerAddressController::class, 'index']);
                 Route::post('/', [Admin\ServerAddressController::class, 'store']);
                 Route::post('/{address}/primary', [Admin\ServerAddressController::class, 'primary']);
@@ -328,7 +328,7 @@ Route::prefix('/servers')->group(function () {
              * draw and resolve the choice; the POST commits it. See
              * App\Http\Controllers\Admin\ServerMigrationController.
              */
-            Route::prefix('/migration')->group(function () {
+            Route::prefix('/migration')->group(function (): void {
                 Route::get('/', [Admin\ServerMigrationController::class, 'index']);
                 // `{destination}` is an id rather than a bound Node on purpose.
                 // The whole admin API is registered with scopeBindings(), and a
@@ -343,7 +343,7 @@ Route::prefix('/servers')->group(function () {
                 Route::delete('/failure', [Admin\ServerMigrationController::class, 'dismissFailure']);
             });
 
-            Route::prefix('/settings')->group(function () {
+            Route::prefix('/settings')->group(function (): void {
                 Route::patch(
                     '/build',
                     [Admin\ServerController::class, 'updateBuild'],
@@ -374,13 +374,13 @@ Route::prefix('/servers')->group(function () {
             Route::post('/settings/reinstall', [Admin\Servers\SettingsController::class, 'reinstall']);
             Route::delete('/settings/reinstall', [Admin\Servers\SettingsController::class, 'cancelReinstall']);
 
-            Route::middleware(RequireReadyServer::class)->group(function () {
+            Route::middleware(RequireReadyServer::class)->group(function (): void {
                 Route::post('/create-console-session', [Admin\Servers\ConsoleController::class, 'createConsoleSession']);
 
                 Route::get('/statistics', Admin\Servers\StatisticController::class);
                 Route::get('/resources', Admin\Servers\ResourceController::class);
 
-                Route::prefix('/backups')->group(function () {
+                Route::prefix('/backups')->group(function (): void {
                     Route::get('/', [Admin\Servers\BackupController::class, 'index']);
                     Route::post('/', [Admin\Servers\BackupController::class, 'store']);
                     Route::post('/{backup}/restore', [Admin\Servers\BackupController::class, 'restore']);
@@ -391,7 +391,7 @@ Route::prefix('/servers')->group(function () {
 
                 // A rule's position is an index into the remote ruleset, not a model, so
                 // there is nothing to scope through the server.
-                Route::prefix('/firewall')->withoutScopedBindings()->group(function () {
+                Route::prefix('/firewall')->withoutScopedBindings()->group(function (): void {
                     Route::get('/options', [Admin\Servers\FirewallController::class, 'options']);
                     Route::put('/options', [Admin\Servers\FirewallController::class, 'updateOptions']);
                     Route::get('/rules', [Admin\Servers\FirewallController::class, 'index']);
@@ -408,21 +408,21 @@ Route::prefix('/servers')->group(function () {
                 });
 
                 // `{port_forward}` is scope-bound through `{server}`.
-                Route::prefix('/port-forwards')->group(function () {
+                Route::prefix('/port-forwards')->group(function (): void {
                     Route::get('/', [Admin\Servers\PortForwardController::class, 'index']);
                     Route::post('/', [Admin\Servers\PortForwardController::class, 'store']);
                     Route::put('/{port_forward}', [Admin\Servers\PortForwardController::class, 'update']);
                     Route::delete('/{port_forward}', [Admin\Servers\PortForwardController::class, 'destroy']);
                 });
 
-                Route::prefix('/subusers')->group(function () {
+                Route::prefix('/subusers')->group(function (): void {
                     Route::get('/', [Admin\Servers\SubuserController::class, 'index']);
                     Route::post('/', [Admin\Servers\SubuserController::class, 'store']);
                     Route::patch('/{subuser}', [Admin\Servers\SubuserController::class, 'update']);
                     Route::delete('/{subuser}', [Admin\Servers\SubuserController::class, 'destroy']);
                 });
 
-                Route::prefix('/settings')->group(function () {
+                Route::prefix('/settings')->group(function (): void {
                     // Admin only, unlike the client-area routes around it.
                     Route::get('/hardware', [Admin\Servers\HardwareController::class, 'show']);
                     Route::patch('/hardware', [Admin\Servers\HardwareController::class, 'update']);
@@ -451,13 +451,13 @@ Route::prefix('/servers')->group(function () {
         );
 });
 
-Route::prefix('/address-block-groups')->group(function () {
+Route::prefix('/address-block-groups')->group(function (): void {
     Route::get('/', [Admin\AddressBlockGroupController::class, 'index']);
     Route::get('/summary', [Admin\AddressBlockGroupController::class, 'summary']);
     Route::get('/addresses', [Admin\AddressController::class, 'search']);
     Route::post('/', [Admin\AddressBlockGroupController::class, 'store']);
 
-    Route::prefix('/{address_block_group}')->group(function () {
+    Route::prefix('/{address_block_group}')->group(function (): void {
         Route::get('/', [Admin\AddressBlockGroupController::class, 'show']);
         Route::put('/', [Admin\AddressBlockGroupController::class, 'update']);
         Route::delete('/', [Admin\AddressBlockGroupController::class, 'destroy']);
@@ -468,7 +468,7 @@ Route::prefix('/address-block-groups')->group(function () {
 
         Route::get('/address-blocks', [Admin\AddressBlockController::class, 'index']);
         Route::post('/address-blocks', [Admin\AddressBlockController::class, 'store']);
-        Route::prefix('/address-blocks/{address_block}')->group(function () {
+        Route::prefix('/address-blocks/{address_block}')->group(function (): void {
             Route::get('/', [Admin\AddressBlockController::class, 'show']);
             Route::put('/', [Admin\AddressBlockController::class, 'update']);
             Route::delete('/', [Admin\AddressBlockController::class, 'destroy']);
@@ -501,7 +501,7 @@ Route::prefix('/address-block-groups')->group(function () {
 // A POST, so it takes `isos.manage`: it has a node fetch the link.
 Route::post('/isos/query-remote-file', [Admin\ISOs\ISOController::class, 'queryLink']);
 Route::post('/isos/uploads', [Admin\ISOs\ISOUploadController::class, 'store']);
-Route::prefix('/isos/uploads/{image_upload}')->group(function () {
+Route::prefix('/isos/uploads/{image_upload}')->group(function (): void {
     Route::get('/', [Admin\ISOs\ISOUploadController::class, 'show']);
     Route::put('/', [Admin\ISOs\ISOUploadController::class, 'append']);
     Route::post('/finalize', [Admin\ISOs\ISOUploadController::class, 'finalize']);
@@ -522,7 +522,7 @@ Route::resource('/isos', Admin\ISOs\ISOController::class)
 | and never changes when an image is rebuilt, and a version is one build's disks.
 |
 */
-Route::prefix('/images')->group(function () {
+Route::prefix('/images')->group(function (): void {
     // What Proxmox itself accepts, for the hardware form to build itself from.
     Route::get('/schema', Admin\Images\ImageSchemaController::class);
 
@@ -539,7 +539,7 @@ Route::prefix('/images')->group(function () {
     */
     Route::post('/uploads', [Admin\Images\ImageUploadController::class, 'store']);
 
-    Route::prefix('/uploads/{image_upload}')->group(function () {
+    Route::prefix('/uploads/{image_upload}')->group(function (): void {
         Route::get('/', [Admin\Images\ImageUploadController::class, 'show']);
         Route::put('/', [Admin\Images\ImageUploadController::class, 'append']);
         Route::post('/finalize', [Admin\Images\ImageUploadController::class, 'finalize']);
@@ -547,11 +547,11 @@ Route::prefix('/images')->group(function () {
     });
 });
 
-Route::prefix('/image-groups')->group(function () {
+Route::prefix('/image-groups')->group(function (): void {
     Route::get('/', [Admin\Images\ImageGroupController::class, 'index']);
     Route::post('/', [Admin\Images\ImageGroupController::class, 'store']);
 
-    Route::prefix('/{image_group}')->group(function () {
+    Route::prefix('/{image_group}')->group(function (): void {
         Route::get('/', [Admin\Images\ImageGroupController::class, 'show']);
         Route::put('/', [Admin\Images\ImageGroupController::class, 'update']);
         Route::delete('/', [Admin\Images\ImageGroupController::class, 'destroy']);
@@ -620,7 +620,7 @@ Route::resource('users', Admin\UserController::class)
     ->only(['index', 'show', 'store', 'update', 'destroy'])
     ->middlewareFor(['update', 'destroy'], 'can:administer,user');
 
-Route::prefix('/users/{user}')->middleware('can:administer,user')->group(function () {
+Route::prefix('/users/{user}')->middleware('can:administer,user')->group(function (): void {
     Route::post('/generate-sso-token', [Admin\UserController::class, 'getSSOToken']);
 
     // Re-issuing invalidates whatever link was outstanding, so "resend" and "revoke, then send a
@@ -641,14 +641,14 @@ Route::prefix('/users/{user}')->middleware('can:administer,user')->group(functio
  * relation, which excludes application tokens — see App\Models\User::apiKeys(). `passkey` has an
  * explicit binder, which scoped binding skips, so its controller checks the owner itself.
  */
-Route::prefix('/users/{user}')->group(function () {
+Route::prefix('/users/{user}')->group(function (): void {
     Route::get('/api-keys', [Admin\UserCredentialController::class, 'apiKeys']);
     Route::get('/ssh-keys', [Admin\UserCredentialController::class, 'sshKeys']);
     Route::get('/passkeys', [Admin\UserCredentialController::class, 'passkeys']);
     Route::get('/sessions', [Admin\UserCredentialController::class, 'sessions']);
     Route::get('/oauth-connections', [Admin\UserCredentialController::class, 'oauthConnections']);
 
-    Route::middleware('can:administer,user')->group(function () {
+    Route::middleware('can:administer,user')->group(function (): void {
         Route::delete('/api-keys/{apiKey}', [Admin\UserCredentialController::class, 'destroyApiKey']);
         Route::delete('/ssh-keys/{sshKey}', [Admin\UserCredentialController::class, 'destroySshKey']);
         Route::delete('/passkeys/{passkey}', [Admin\UserCredentialController::class, 'destroyPasskey']);
@@ -671,12 +671,12 @@ Route::prefix('/users/{user}')->group(function () {
 |
 */
 
-Route::prefix('/anchors')->group(function () {
+Route::prefix('/anchors')->group(function (): void {
     /*
      * Declared before any /{id} group: registered after one, "enrollment-keys"
      * would be matched as a route key and 404 on binding.
      */
-    Route::prefix('/enrollment-keys')->group(function () {
+    Route::prefix('/enrollment-keys')->group(function (): void {
         Route::get('/', [Admin\AnchorEnrollmentKeyController::class, 'index']);
         Route::post('/', [Admin\AnchorEnrollmentKeyController::class, 'store']);
         Route::patch('/{enrollment_key}', [Admin\AnchorEnrollmentKeyController::class, 'update']);
@@ -699,11 +699,11 @@ Route::prefix('/anchors')->group(function () {
 | the node it runs on.
 |
 */
-Route::prefix('/relays')->group(function () {
+Route::prefix('/relays')->group(function (): void {
     Route::get('/', [Admin\RelayController::class, 'index']);
     Route::post('/', [Admin\RelayController::class, 'store']);
 
-    Route::prefix('/{relay}')->group(function () {
+    Route::prefix('/{relay}')->group(function (): void {
         Route::get('/', [Admin\RelayController::class, 'show']);
         Route::put('/', [Admin\RelayController::class, 'update']);
         Route::delete('/', [Admin\RelayController::class, 'destroy']);
@@ -722,7 +722,7 @@ Route::prefix('/relays')->group(function () {
 | Settings screen's sidebar sub-nav uses.
 |
 */
-Route::prefix('/settings')->group(function () {
+Route::prefix('/settings')->group(function (): void {
     Route::get(
         '/bandwidth',
         [Admin\Settings\BandwidthSettingsController::class, 'show'],
@@ -824,13 +824,13 @@ Route::prefix('/settings')->group(function () {
 | surface of its own.
 |
 */
-Route::prefix('/webhooks')->group(function () {
+Route::prefix('/webhooks')->group(function (): void {
     // Before /{webhook}, or "events" would be taken for a webhook's uuid.
     Route::get('/events', [Admin\WebhookController::class, 'events']);
     Route::get('/', [Admin\WebhookController::class, 'index']);
     Route::post('/', [Admin\WebhookController::class, 'store']);
 
-    Route::prefix('/{webhook}')->group(function () {
+    Route::prefix('/{webhook}')->group(function (): void {
         Route::get('/', [Admin\WebhookController::class, 'show']);
         Route::put('/', [Admin\WebhookController::class, 'update']);
         Route::delete('/', [Admin\WebhookController::class, 'destroy']);
@@ -857,7 +857,7 @@ Route::prefix('/webhooks')->group(function () {
 | one opens it up.
 |
 */
-Route::middleware(DenyApiTokenAccess::class)->group(function () {
+Route::middleware(DenyApiTokenAccess::class)->group(function (): void {
     Route::resource('tokens', Admin\TokenController::class)->only(['index']);
     Route::resource('tokens', Admin\TokenController::class)
         ->only(['store', 'update', 'destroy'])

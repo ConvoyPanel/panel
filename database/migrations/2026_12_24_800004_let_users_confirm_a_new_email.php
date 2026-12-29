@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->string('pending_email', 191)->nullable();
             $table->string('pending_email_token', 64)->nullable()->unique();
             $table->timestamp('pending_email_expires_at')->nullable();
@@ -18,7 +18,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropColumn(['pending_email', 'pending_email_token', 'pending_email_expires_at']);
         });
     }

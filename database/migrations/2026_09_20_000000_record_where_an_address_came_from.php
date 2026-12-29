@@ -22,12 +22,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('addresses', function (Blueprint $table) {
+        Schema::table('addresses', function (Blueprint $table): void {
             $table->string('origin')->default('generated');
             $table->timestamp('observed_at')->nullable();
         });
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             // Whether Convoy owns this guest's cloud-init IP configuration. An
             // adopted guest whose ipconfig0 is `dhcp`, `ip6=auto` or simply
             // absent has an address the panel did not hand out and must not
@@ -38,11 +38,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('addresses', function (Blueprint $table) {
+        Schema::table('addresses', function (Blueprint $table): void {
             $table->dropColumn(['origin', 'observed_at']);
         });
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn('ipconfig_managed');
         });
     }

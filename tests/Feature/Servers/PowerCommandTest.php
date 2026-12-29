@@ -19,7 +19,7 @@ function powerParameters(string $path): array
     return array_column($endpoints["POST /nodes/{node}/qemu/{vmid}/status/{$path}"]['requestParameters'], 'name');
 }
 
-it('sends a power command with the parameters Proxmox takes for it', function (Closure $send, string $path, array $body) {
+it('sends a power command with the parameters Proxmox takes for it', function (Closure $send, string $path, array $body): void {
     fakeProxmox();
     [, , $server] = createServerModel();
 
@@ -78,7 +78,7 @@ function powerSenders(object $test): array
     ];
 }
 
-it('takes only the commands that are safe at a server\'s stage', function (ServerLifecycle $lifecycle, array $allowed, ?string $code, ?array $forCustomers = null) {
+it('takes only the commands that are safe at a server\'s stage', function (ServerLifecycle $lifecycle, array $allowed, ?string $code, ?array $forCustomers = null): void {
     fakeProxmox();
     [, , $this->server] = createServerModel();
     $senders = powerSenders($this);
@@ -119,7 +119,7 @@ it('takes only the commands that are safe at a server\'s stage', function (Serve
     'deletion failed' => [ServerLifecycle::DELETION_FAILED, [], 'server_busy'],
 ]);
 
-it('only stops a server that has the network of the node it was moved from', function (ServerLifecycle $lifecycle) {
+it('only stops a server that has the network of the node it was moved from', function (ServerLifecycle $lifecycle): void {
     fakeProxmox();
     [, , $this->server] = createServerModel();
     $senders = powerSenders($this);
@@ -149,7 +149,7 @@ it('only stops a server that has the network of the node it was moved from', fun
     }
 })->with([ServerLifecycle::READY, ServerLifecycle::MIGRATION_FAILED]);
 
-it('says that a server without a VM waits for its image', function () {
+it('says that a server without a VM waits for its image', function (): void {
     fakeProxmox(['*/status/current' => Http::response(['data' => null, 'message' => "Configuration file 'nodes/pve/qemu-server/100.conf' does not exist"], 500)]);
     [, , $server] = createServerModel();
     $server->update(['lifecycle' => ServerLifecycle::DEFERRED_OS_SELECTION]);
@@ -161,7 +161,7 @@ it('says that a server without a VM waits for its image', function () {
         ->assertConflict()->assertJsonPath('code', 'guest_missing')->assertJsonPath('message', $message);
 });
 
-it('refuses to pause or resume a server during its backup, which Proxmox would do', function (bool $hasBackup, ?string $lock) {
+it('refuses to pause or resume a server during its backup, which Proxmox would do', function (bool $hasBackup, ?string $lock): void {
     fakeProxmox(['*/status/current' => Http::response(['data' => serverStateFixture(array_filter(['lock' => $lock]))])]);
     [, , $this->server] = createServerModel();
     if ($hasBackup) {
@@ -202,7 +202,7 @@ function fakePausedGuest(string $qemuStatus, string $afterResume = 'running'): v
     ]);
 }
 
-it('resumes a paused server once its backup is over', function () {
+it('resumes a paused server once its backup is over', function (): void {
     fakePausedGuest('paused');
     [, , $server] = createServerModel();
     Backup::factory()->for($server)->create(['storage_id' => $server->storage_id]);
@@ -214,7 +214,7 @@ it('resumes a paused server once its backup is over', function () {
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/status/resume'));
 });
 
-it('starts a server that is off during its backup', function () {
+it('starts a server that is off during its backup', function (): void {
     fakeProxmox(['*/status/current' => Http::response(['data' => serverStateFixture(['qmpstatus' => 'prelaunch', 'lock' => 'backup'])])]);
     [, , $server] = createServerModel();
     Backup::factory()->for($server)->create(['storage_id' => $server->storage_id, 'completed_at' => null]);
@@ -224,7 +224,7 @@ it('starts a server that is off during its backup', function () {
         ->assertNoContent();
 });
 
-it('says that a paused server cannot shut down', function (string $command, string $path) {
+it('says that a paused server cannot shut down', function (string $command, string $path): void {
     fakeProxmox(["*/status/{$path}" => Http::response(['data' => null, 'message' => "VM is paused - cannot shutdown\n"], 500)]);
     [, , $server] = createServerModel();
 
@@ -237,7 +237,7 @@ it('says that a paused server cannot shut down', function (string $command, stri
     expect(app(ServerPowerLockService::class)->pending($server))->toBeNull();
 })->with([['shutdown', 'shutdown'], ['restart', 'reboot']]);
 
-it('sends no shutdown to a paused server, which would get it once it is resumed', function (string $qemuStatus, PowerCommand $command) {
+it('sends no shutdown to a paused server, which would get it once it is resumed', function (string $qemuStatus, PowerCommand $command): void {
     fakePausedGuest($qemuStatus);
     [, , $this->server] = createServerModel();
 
@@ -252,7 +252,7 @@ it('sends no shutdown to a paused server, which would get it once it is resumed'
     Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
 })->with(['paused', 'io-error', 'suspended'])->with([PowerCommand::SHUTDOWN, PowerCommand::RESTART]);
 
-it('says when a server pauses again right after it was resumed', function () {
+it('says when a server pauses again right after it was resumed', function (): void {
     fakePausedGuest('io-error', afterResume: 'io-error');
     [, , $this->server] = createServerModel();
 
@@ -269,7 +269,7 @@ it('says when a server pauses again right after it was resumed', function () {
     }
 });
 
-it('takes a resume whose result the node cannot say', function () {
+it('takes a resume whose result the node cannot say', function (): void {
     $isResumed = false;
     fakeProxmox([
         '*/status/resume' => function () use (&$isResumed) {
@@ -288,7 +288,7 @@ it('takes a resume whose result the node cannot say', function () {
         ->assertNoContent();
 });
 
-it('says why there is no VM to stop after a failed install', function (string $command) {
+it('says why there is no VM to stop after a failed install', function (string $command): void {
     fakeProxmox([
         '*/status/current' => Http::response(['data' => null, 'message' => "Configuration file 'nodes/pve/qemu-server/100.conf' does not exist\n"], 500),
         '*/tasks/*/status' => Http::response(taskStatusFixture([

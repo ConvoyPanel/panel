@@ -12,14 +12,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('image_definitions', function (Blueprint $table) {
+        Schema::table('image_definitions', function (Blueprint $table): void {
             $table->dropColumn(['minimum_cores', 'minimum_memory']);
         });
     }
 
     public function down(): void
     {
-        Schema::table('image_definitions', function (Blueprint $table) {
+        Schema::table('image_definitions', function (Blueprint $table): void {
             $table->unsignedInteger('minimum_cores')->nullable();
             $table->unsignedBigInteger('minimum_memory')->nullable();
         });

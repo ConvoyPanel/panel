@@ -30,7 +30,7 @@ dataset('mail views', [
  * looking at it, but "the link the recipient needs is present" is a fact a test
  * can hold onto across a redesign.
  */
-it('renders the connection test with the settings it was given', function () {
+it('renders the connection test with the settings it was given', function (): void {
     $html = (new TestMailMessage(
         fromAddress: 'convoy@example.com',
         fromName: 'Convoy',
@@ -48,7 +48,7 @@ it('renders the connection test with the settings it was given', function () {
         ->toContain('convoy@example.com');
 });
 
-it('renders the invitation with a working link', function () {
+it('renders the invitation with a working link', function (): void {
     $user = User::factory()->create(['name' => 'Ada']);
     $link = 'https://convoy.test/auth/invite/deadbeef';
 
@@ -60,7 +60,7 @@ it('renders the invitation with a working link', function () {
         ->toContain('3 days');
 });
 
-it('pluralises the invitation expiry', function () {
+it('pluralises the invitation expiry', function (): void {
     $html = (new UserInvited('https://convoy.test/auth/invite/deadbeef', 1))
         ->toMail(User::factory()->create())
         ->render();
@@ -68,7 +68,7 @@ it('pluralises the invitation expiry', function () {
     expect($html)->toContain('1 day')->not->toContain('1 days');
 });
 
-it('renders the password notice with the address it was given', function () {
+it('renders the password notice with the address it was given', function (): void {
     $html = (new PasswordChanged('203.0.113.42'))
         ->toMail(User::factory()->create())
         ->render();
@@ -78,7 +78,7 @@ it('renders the password notice with the address it was given', function () {
         ->toContain('203.0.113.42');
 });
 
-it('omits the address row when none was recorded', function () {
+it('omits the address row when none was recorded', function (): void {
     // The @if blocks have to survive the Maizzle build as Blade.
     $html = (new PasswordChanged)
         ->toMail(User::factory()->create())
@@ -92,7 +92,7 @@ it('omits the address row when none was recorded', function () {
         ->toContain('The password on your account was just changed');
 });
 
-it('links to the password reset only when the account can use it', function (bool $resets, bool $passwordChanges) {
+it('links to the password reset only when the account can use it', function (bool $resets, bool $passwordChanges): void {
     $mail = app(MailSettings::class);
     $mail->host = 'smtp.example.com';
     $mail->save();
@@ -114,7 +114,7 @@ it('links to the password reset only when the account can use it', function (boo
     'password changes off' => [true, false],
 ]);
 
-it('attaches the logo inline rather than linking to it', function () {
+it('attaches the logo inline rather than linking to it', function (): void {
     $user = User::factory()->create();
     $message = (new UserInvited('https://convoy.test/auth/invite/deadbeef', 3))->toMail($user);
 
@@ -131,7 +131,7 @@ it('attaches the logo inline rather than linking to it', function () {
         ->and(quoted_printable_decode($raw))->toMatch('/<img src="cid:[^"]+"/');
 });
 
-it('leaves no unrendered Blade in any mail view', function (string $view) {
+it('leaves no unrendered Blade in any mail view', function (string $view): void {
     $source = file_get_contents(resource_path("views/mail/{$view}.blade.php"));
 
     // A build that mangled `{{ }}` into entities would still render, silently
@@ -145,7 +145,7 @@ it('leaves no unrendered Blade in any mail view', function (string $view) {
         ->not->toContain('var(--');
 })->with('mail views');
 
-it('renders the reset link with the address it belongs to', function () {
+it('renders the reset link with the address it belongs to', function (): void {
     $user = User::factory()->create(['name' => 'Ada', 'email' => 'ada@example.com']);
 
     $html = (new PasswordResetRequested('deadbeef'))->toMail($user)->render();
@@ -157,7 +157,7 @@ it('renders the reset link with the address it belongs to', function () {
         ->toContain('60 minutes');
 });
 
-it('renders the server notice with where to reach it', function () {
+it('renders the server notice with where to reach it', function (): void {
     [$owner, , $server] = createServerModel();
     $address = Address::factory()->create(['server_id' => $server->id, 'ip' => '203.0.113.10']);
     $server->update([
@@ -177,7 +177,7 @@ it('renders the server notice with where to reach it', function () {
         ->toContain(config('app.url').'/servers/'.$server->uuid_short);
 });
 
-it('says who to sign in as and where to set a password', function (string $ostype, array $hardware, ?string $user) {
+it('says who to sign in as and where to set a password', function (string $ostype, array $hardware, ?string $user): void {
     [$owner, , $server] = createServerModel();
     $image = installableImage();
     $image->update(['ostype' => $ostype, 'hardware' => $hardware]);
@@ -194,7 +194,7 @@ it('says who to sign in as and where to set a password', function (string $ostyp
     'up to the distribution' => ['l26', [], null],
 ]);
 
-it('leaves out the address rows a server does not have', function () {
+it('leaves out the address rows a server does not have', function (): void {
     [$owner, , $server] = createServerModel();
 
     $html = (new ServerReady($server->fresh()))->toMail($owner)->render();
@@ -205,7 +205,7 @@ it('leaves out the address rows a server does not have', function () {
         ->toContain('Hostname');
 });
 
-it('sends a plain text part with every sentence of the HTML one', function (string $view) {
+it('sends a plain text part with every sentence of the HTML one', function (string $view): void {
     $sentences = function (string $directory) use ($view) {
         $source = file_get_contents(resource_path("views/{$directory}/{$view}.blade.php"));
         // The preheader is a preview of what follows, and only HTML mail needs one.
@@ -225,7 +225,7 @@ it('sends a plain text part with every sentence of the HTML one', function (stri
     expect($sentences('mail')->diff($htmlOnly)->values()->all())->toBe($sentences('mail-text')->all());
 })->with('mail views');
 
-it('sends the link in the plain text part as it is', function () {
+it('sends the link in the plain text part as it is', function (): void {
     $user = User::factory()->create(['name' => 'Ada & "Bob"', 'email' => 'ada@example.com']);
     $message = (new PasswordResetRequested('deadbeef'))->toMail($user);
 
@@ -241,7 +241,7 @@ it('sends the link in the plain text part as it is', function () {
         ->and($sent->toString())->toContain('multipart/alternative');
 });
 
-it('isolates the names it prints, so an override in one stays inside it', function () {
+it('isolates the names it prints, so an override in one stays inside it', function (): void {
     [$owner, , $server] = createServerModel();
     $owner->update(['name' => "Ada \u{2067}Lovelace"]);
     $server->update(['name' => "web-\u{202E}01"]);

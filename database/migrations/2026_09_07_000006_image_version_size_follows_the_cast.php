@@ -27,7 +27,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('image_versions', function (Blueprint $table) {
+        Schema::table('image_versions', function (Blueprint $table): void {
             $table->renameColumn('size_bytes', 'size');
         });
 
@@ -44,7 +44,7 @@ return new class extends Migration
             'size' => DB::raw('size * 1048576'),
         ]);
 
-        Schema::table('image_versions', function (Blueprint $table) {
+        Schema::table('image_versions', function (Blueprint $table): void {
             $table->renameColumn('size', 'size_bytes');
         });
     }

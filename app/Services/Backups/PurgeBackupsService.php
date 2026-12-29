@@ -15,7 +15,7 @@ class PurgeBackupsService
     {
         $backups = $server->backups()->nonFailed()->get();
 
-        $backups->each(function (Backup $backup) {
+        $backups->each(function (Backup $backup): void {
             $this->backupDeletionService->handle($backup);
         });
     }

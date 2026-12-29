@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-it('turns each node\'s location into a tag', function () {
+it('turns each node\'s location into a tag', function (): void {
     $migration = require database_path('migrations/2026_12_06_000000_replace_locations_with_node_tags.php');
 
     $tagged = Node::factory()->create();

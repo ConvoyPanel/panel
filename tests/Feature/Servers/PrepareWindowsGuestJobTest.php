@@ -73,7 +73,7 @@ function runApplyJob(PrepareWindowsGuestJob $job, string $digest, Closure $agent
     $job->handle($config, $client, $network);
 }
 
-it('sets up a Windows build through the agent right after the VM starts', function () {
+it('sets up a Windows build through the agent right after the VM starts', function (): void {
     [, , $server] = createServerModel();
 
     $jobs = buildJobsFor($server, 'win11', 'Corr3ct-Horse');
@@ -83,7 +83,7 @@ it('sets up a Windows build through the agent right after the VM starts', functi
         ->and(end($jobs)->password)->toBe('Corr3ct-Horse');
 });
 
-it('leaves the agent out when there is nothing for it to do', function (string $ostype, ?string $password, bool $start) {
+it('leaves the agent out when there is nothing for it to do', function (string $ostype, ?string $password, bool $start): void {
     [, , $server] = createServerModel();
 
     $classes = array_map(fn ($job) => $job::class, buildJobsFor($server, $ostype, $password, $start));
@@ -94,44 +94,44 @@ it('leaves the agent out when there is nothing for it to do', function (string $
     'not started' => ['win11', 'Corr3ct-Horse', false],
 ]);
 
-it('sets the password once the agent answers', function () {
+it('sets the password once the agent answers', function (): void {
     Bus::fake();
     [, , $server] = createServerModel();
 
-    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent) {
+    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent): void {
         $agent->shouldReceive('setUserPassword')->once()->with('Administrator', 'Corr3ct-Horse');
     });
 
     Bus::assertNotDispatched(PrepareWindowsGuestJob::class);
 });
 
-it('waits for Windows setup to finish, which resets the password again', function () {
+it('waits for Windows setup to finish, which resets the password again', function (): void {
     Bus::fake();
     [, , $server] = createServerModel();
 
-    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent) {
+    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent): void {
         $agent->shouldNotReceive('setUserPassword');
     }, setupInProgress: '0x1');
 
     Bus::assertDispatched(PrepareWindowsGuestJob::class);
 });
 
-it('sets the password on a guest that will not say whether setup is running', function () {
+it('sets the password on a guest that will not say whether setup is running', function (): void {
     Bus::fake();
     [, , $server] = createServerModel();
 
-    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent) {
+    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent): void {
         $agent->shouldReceive('setUserPassword')->once()->with('Administrator', 'Corr3ct-Horse');
     }, setupInProgress: null);
 
     Bus::assertNotDispatched(PrepareWindowsGuestJob::class);
 });
 
-it('tries again while the agent is not up yet', function () {
+it('tries again while the agent is not up yet', function (): void {
     Bus::fake();
     [, , $server] = createServerModel();
 
-    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent) {
+    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent): void {
         $agent->shouldReceive('setUserPassword')->andThrow(new GuestAgentUnavailableException('not running'));
     });
 
@@ -140,41 +140,41 @@ it('tries again while the agent is not up yet', function () {
         && $job->delay !== null);
 });
 
-it('stops trying once the window has passed', function () {
+it('stops trying once the window has passed', function (): void {
     Bus::fake();
     [, , $server] = createServerModel();
 
-    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse', now()->subSecond()->getTimestamp(), 'abc123'), 'abc123', function ($agent) {
+    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse', now()->subSecond()->getTimestamp(), 'abc123'), 'abc123', function ($agent): void {
         $agent->shouldReceive('setUserPassword')->andThrow(new GuestAgentUnavailableException('not running'));
     });
 
     Bus::assertNotDispatched(PrepareWindowsGuestJob::class);
 });
 
-it('keeps trying while Proxmox is still starting the VM', function () {
+it('keeps trying while Proxmox is still starting the VM', function (): void {
     Bus::fake();
     [, , $server] = createServerModel();
 
-    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent) {
+    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse'), 'abc123', function ($agent): void {
         $agent->shouldReceive('setUserPassword')->andThrow(new GuestAgentUnavailableException('stopped', isServerStopped: true));
     });
 
     Bus::assertDispatched(PrepareWindowsGuestJob::class);
 });
 
-it('does not set a password that has been changed since', function () {
+it('does not set a password that has been changed since', function (): void {
     Bus::fake();
     [, , $server] = createServerModel();
 
     // The digest the first attempt saw is not the VM's any more.
-    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse', now()->addMinute()->getTimestamp(), 'abc123'), 'def456', function ($agent) {
+    runApplyJob(new PrepareWindowsGuestJob($server, 'Corr3ct-Horse', now()->addMinute()->getTimestamp(), 'abc123'), 'def456', function ($agent): void {
         $agent->shouldNotReceive('setUserPassword');
     });
 
     Bus::assertNotDispatched(PrepareWindowsGuestJob::class);
 });
 
-it('prepares a Windows build without a password too, for its network', function () {
+it('prepares a Windows build without a password too, for its network', function (): void {
     [, , $server] = createServerModel();
 
     $jobs = buildJobsFor($server, 'win11', null);
@@ -183,11 +183,11 @@ it('prepares a Windows build without a password too, for its network', function 
         ->and(end($jobs)->password)->toBeNull();
 });
 
-it('gives the guest its static address once setup is done', function () {
+it('gives the guest its static address once setup is done', function (): void {
     Bus::fake();
     [, , $server] = createServerModel();
 
-    runApplyJob(new PrepareWindowsGuestJob($server, null), 'abc123', function ($agent) {
+    runApplyJob(new PrepareWindowsGuestJob($server, null), 'abc123', function ($agent): void {
         $agent->shouldNotReceive('setUserPassword');
         $agent->shouldReceive('exec')
             ->with(Mockery::on(fn (array $command) => $command[0] === 'powershell.exe'

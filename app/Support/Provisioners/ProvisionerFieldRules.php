@@ -32,7 +32,7 @@ final class ProvisionerFieldRules
                 'sometimes',
                 'nullable',
                 'array',
-                function (string $attribute, mixed $value, Closure $fail) use ($keys) {
+                function (string $attribute, mixed $value, Closure $fail) use ($keys): void {
                     if (! is_array($value)) {
                         return;
                     }

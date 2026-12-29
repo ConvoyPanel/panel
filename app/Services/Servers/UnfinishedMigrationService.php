@@ -144,7 +144,7 @@ class UnfinishedMigrationService
      */
     public function dismiss(Server $server): void
     {
-        $this->connection->transaction(function () use ($server) {
+        $this->connection->transaction(function () use ($server): void {
             // Somebody else may be trying its last steps again.
             $locked = Server::query()->lockForUpdate()->findOrFail($server->id);
 

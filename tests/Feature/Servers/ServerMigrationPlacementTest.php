@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\Http;
  * Anchor transport's side of it is in ServerMigrationAnchorTest.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     runQueueInline();
     $this->cluster = Cluster::factory()->create();
     [$this->source, $this->target] = collect(['pve1', 'pve2'])->map(fn (string $name) => Node::factory()->create([
@@ -73,7 +73,7 @@ beforeEach(function () {
     $this->server->forceFill(['primary_ipv4_address_id' => $this->held->id])->save();
 
     /** Proxmox on both nodes, with the guest's power state kept. */
-    $this->answer = function (array $preconditions = []) {
+    $this->answer = function (array $preconditions = []): void {
         $power = ($preconditions['running'] ?? false) ? 'running' : 'stopped';
         $switchTo = function (string $state) use (&$power) {
             $power = $state;
@@ -102,7 +102,7 @@ beforeEach(function () {
         ->first(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/qemu/150/migrate'));
 });
 
-it('moves the disks to the one storage the destination has, and records where they are', function () {
+it('moves the disks to the one storage the destination has, and records where they are', function (): void {
     ($this->answer)();
     ($this->bridge)($this->target, 'vmbr0', $this->pool);
 
@@ -115,7 +115,7 @@ it('moves the disks to the one storage the destination has, and records where th
         ->and($this->disk->fresh()->storage_id)->toBe($this->other->id);
 });
 
-it('leaves the storages to Proxmox when they keep their name', function () {
+it('leaves the storages to Proxmox when they keep their name', function (): void {
     ($this->answer)();
     ($this->bridge)($this->target, 'vmbr0', $this->pool);
     $this->target->storages()->attach($this->own);
@@ -126,7 +126,7 @@ it('leaves the storages to Proxmox when they keep their name', function () {
         ->and($this->server->fresh()->storage_id)->toBe($this->own->id);
 });
 
-it('moves a disk of its own only when the destination lacks its storage', function () {
+it('moves a disk of its own only when the destination lacks its storage', function (): void {
     ($this->answer)();
     ($this->bridge)($this->target, 'vmbr0', $this->pool);
     $both = ($this->storage)('bulk');
@@ -143,7 +143,7 @@ it('moves a disk of its own only when the destination lacks its storage', functi
         ->and($moves->fresh()->storage_id)->toBe($this->other->id);
 });
 
-it('leaves disks on shared storage where they are', function () {
+it('leaves disks on shared storage where they are', function (): void {
     ($this->answer)();
     ($this->bridge)($this->target, 'vmbr0', $this->pool);
     $this->own->update(['is_pve_shared' => true]);
@@ -155,7 +155,7 @@ it('leaves disks on shared storage where they are', function () {
         ->and($preview->candidate->disposition)->toBe(MigrationDisposition::Preserve);
 });
 
-it('takes a node Proxmox only refused for a storage that is replaced', function () {
+it('takes a node Proxmox only refused for a storage that is replaced', function (): void {
     ($this->bridge)($this->target, 'vmbr0', $this->pool);
     ($this->answer)(['allowed_nodes' => [], 'not_allowed_nodes' => ['pve2' => ['unavailable_storages' => ['vmstore']]]]);
 
@@ -164,7 +164,7 @@ it('takes a node Proxmox only refused for a storage that is replaced', function 
         ->storageId->toBe($this->other->id);
 });
 
-it('does not take a storage without room for the disks', function () {
+it('does not take a storage without room for the disks', function (): void {
     ($this->answer)();
     ($this->bridge)($this->target, 'vmbr0', $this->pool);
     $this->target->storages()->updateExistingPivot($this->other->id, ['discovered_at' => now(), 'discovered_total' => 50 * 1024 ** 3, 'discovered_used' => 20 * 1024 ** 3]);
@@ -182,7 +182,7 @@ it('does not take a storage without room for the disks', function () {
     expect(fn () => ($this->migrate)(storage: $this->other->id))->toThrow(MigrationRefusedException::class, 'local-lvm');
 });
 
-it('keeps the addresses on a bridge of another name and connects the server to it', function () {
+it('keeps the addresses on a bridge of another name and connects the server to it', function (): void {
     ($this->answer)(['running' => true]);
     $uplink = ($this->bridge)($this->target, 'vmbr7', $this->pool);
 
@@ -210,7 +210,7 @@ it('keeps the addresses on a bridge of another name and connects the server to i
         ->and(app(GuestStateCache::class)->stateFor($this->server->fresh()))->toBe(PowerState::RUNNING);
 });
 
-it('gives new addresses from the network that was picked, once that is confirmed', function () {
+it('gives new addresses from the network that was picked, once that is confirmed', function (): void {
     ($this->answer)();
     ($this->bridge)($this->target, 'vmbr0', $this->pool);
     $rack = AddressBlockGroup::factory()->create(['name' => 'Rack B']);
@@ -237,7 +237,7 @@ it('gives new addresses from the network that was picked, once that is confirmed
         ->and($this->held->fresh()->server_id)->toBeNull();
 });
 
-it('refuses a storage or network of another node', function () {
+it('refuses a storage or network of another node', function (): void {
     ($this->answer)();
     ($this->bridge)($this->target, 'vmbr0', $this->pool);
 
@@ -245,7 +245,7 @@ it('refuses a storage or network of another node', function () {
         ->and(fn () => ($this->migrate)(network: $this->server->network_interface_id))->toThrow(MigrationRefusedException::class, "That network isn't on pve2.");
 });
 
-it('says which port forwards and backups change', function () {
+it('says which port forwards and backups change', function (): void {
     ($this->answer)();
     $nat = ['port_forward_start' => 20000, 'port_forward_end' => 20010];
     $this->server->networkInterface->update([...$nat, 'public_address' => '203.0.113.5']);
@@ -280,7 +280,7 @@ it('says which port forwards and backups change', function () {
         ->and($changes->storages[0])->from->toBe('vmstore')->to->toBe('local-lvm');
 });
 
-it('takes the picks over the API', function () {
+it('takes the picks over the API', function (): void {
     ($this->answer)();
     $uplink = ($this->bridge)($this->target, 'vmbr7', $this->pool);
     $nvme = ($this->storage)('nvme');

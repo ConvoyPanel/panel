@@ -7,11 +7,11 @@ use App\Services\Api\CreateApplicationTokenService;
 /**
  * One request budget per token, on both token APIs. The panel's browser session is not limited.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     config(['convoy.api.rate_limit' => 3]);
 });
 
-it('limits an application token per minute', function () {
+it('limits an application token per minute', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $token = app(CreateApplicationTokenService::class)->handle($admin, 'ci')->plainTextToken;
 
@@ -26,7 +26,7 @@ it('limits an application token per minute', function () {
         ->assertHeader('Retry-After');
 });
 
-it('limits a personal token on the client api', function () {
+it('limits a personal token on the client api', function (): void {
     $user = User::factory()->create();
     $token = $user->createToken('cli', ApiKeyType::ACCOUNT, ['servers:read'])->plainTextToken;
 
@@ -37,7 +37,7 @@ it('limits a personal token on the client api', function () {
     $this->withToken($token)->getJson('/api/client/v1/servers')->assertTooManyRequests();
 });
 
-it('counts each token separately', function () {
+it('counts each token separately', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $service = app(CreateApplicationTokenService::class);
     $first = $service->handle($admin, 'one')->plainTextToken;
@@ -52,7 +52,7 @@ it('counts each token separately', function () {
     $this->withToken($second)->getJson('/api/application/v1/isos')->assertOk();
 });
 
-it('does not limit the panel session', function () {
+it('does not limit the panel session', function (): void {
     $user = User::factory()->create();
 
     foreach (range(1, 5) as $_) {
@@ -60,7 +60,7 @@ it('does not limit the panel session', function () {
     }
 });
 
-it('does not limit an application token restricted to an allowlist', function () {
+it('does not limit an application token restricted to an allowlist', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $token = app(CreateApplicationTokenService::class)
         ->handle($admin, 'billing', allowedNetworks: ['127.0.0.1/32'])
@@ -73,7 +73,7 @@ it('does not limit an application token restricted to an allowlist', function ()
     }
 });
 
-it('refuses an allowlisted token from elsewhere before the limit is skipped', function () {
+it('refuses an allowlisted token from elsewhere before the limit is skipped', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $token = app(CreateApplicationTokenService::class)
         ->handle($admin, 'billing', allowedNetworks: ['203.0.113.0/24'])
@@ -84,7 +84,7 @@ it('refuses an allowlisted token from elsewhere before the limit is skipped', fu
         ->assertJsonPath('code', 'token_ip_not_allowed');
 });
 
-it('can be turned off', function () {
+it('can be turned off', function (): void {
     config(['convoy.api.rate_limit' => 0]);
     $admin = User::factory()->create(['is_root_admin' => true]);
     $token = app(CreateApplicationTokenService::class)->handle($admin, 'ci')->plainTextToken;

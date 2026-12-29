@@ -6,7 +6,7 @@ use App\Models\Node;
 use App\Models\Relay;
 use App\Settings\AnchorSettings;
 
-it('records only the fields a relay update changed', function () {
+it('records only the fields a relay update changed', function (): void {
     $relay = Relay::factory()->create(['name' => 'Before']);
 
     $this->travel(5)->seconds();
@@ -23,7 +23,7 @@ it('records only the fields a relay update changed', function () {
         ->toBe(['name']);
 });
 
-it('counts the nodes without a relay of their own for the default one, and keeps it while they use it', function () {
+it('counts the nodes without a relay of their own for the default one, and keeps it while they use it', function (): void {
     [$default, $other] = Relay::factory()->count(2)->create();
     app(AnchorSettings::class)->fill(['default_relay_id' => $default->id])->save();
     Node::factory()->create(['relay_id' => $default->id]);

@@ -15,7 +15,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('clusters', function (Blueprint $table) {
+        Schema::table('clusters', function (Blueprint $table): void {
             $table->boolean('firewall_enforced')->nullable();
             $table->timestamp('firewall_checked_at')->nullable();
             $table->timestamp('firewall_enabling_at')->nullable();
@@ -25,7 +25,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('clusters', function (Blueprint $table) {
+        Schema::table('clusters', function (Blueprint $table): void {
             $table->dropColumn(['firewall_enforced', 'firewall_checked_at', 'firewall_enabling_at', 'firewall_error']);
         });
     }

@@ -20,7 +20,7 @@ function columnType(string $table, string $column): string
     )->data_type;
 }
 
-it('converts mebibytes to bytes in bigint columns', function () {
+it('converts mebibytes to bytes in bigint columns', function (): void {
     $server = Server::factory()->create([
         'memory' => 2048 * 1048576,
         'disk' => 40960 * 1048576,
@@ -63,7 +63,7 @@ it('converts mebibytes to bytes in bigint columns', function () {
     }
 });
 
-it('keeps exact byte counts that used to round down to whole mebibytes', function () {
+it('keeps exact byte counts that used to round down to whole mebibytes', function (): void {
     $backup = Backup::factory()->create(['size' => 4_233_187]);
 
     expect($backup->fresh()->size)->toBe(4_233_187)

@@ -21,7 +21,7 @@ class UpdateAddressRequest extends BaseApiRequest
                 'nullable',
                 'string',
                 'max:191',
-                function (string $attribute, mixed $value, \Closure $fail) {
+                function (string $attribute, mixed $value, \Closure $fail): void {
                     if (filled($value) && $this->parameter('address', Address::class)->state !== AddressState::Reserved) {
                         $fail(__('Only a reserved address can carry a note.'));
                     }
@@ -29,7 +29,7 @@ class UpdateAddressRequest extends BaseApiRequest
             ],
             'server_id' => [
                 ...Address::getRules()['server_id'],
-                function (string $attribute, mixed $value, \Closure $fail) use ($reachability) {
+                function (string $attribute, mixed $value, \Closure $fail) use ($reachability): void {
                     // check that the address can be assigned to the server
                     if (! $value) {
                         return; // No server selected, so no validation needed

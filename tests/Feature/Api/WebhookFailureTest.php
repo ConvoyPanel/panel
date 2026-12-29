@@ -38,7 +38,7 @@ use Illuminate\Support\Sleep;
  * sent for a deployment that already has its failed step, proves nothing.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     [, $this->node, $this->server] = createServerModel();
 
     Webhook::create([
@@ -105,7 +105,7 @@ function runningRestore(): Deployment
     return $deployment;
 }
 
-it('says which step of an install failed, and why', function () {
+it('says which step of an install failed, and why', function (): void {
     fakeProxmox([
         '*/tasks/*/status' => endedTask('download failed: 404 Not Found'),
         '*/content*' => Http::response(['data' => []]),
@@ -123,7 +123,7 @@ it('says which step of an install failed, and why', function () {
         ->and(delivered('server.installation.failed')['deployment'])->toBe(delivered('server.install_failed')['deployment']);
 });
 
-it('says which step of a deletion failed, and why', function (Closure $fakes, string $step, string $code, string $message) {
+it('says which step of a deletion failed, and why', function (Closure $fakes, string $step, string $code, string $message): void {
     fakeProxmox($fakes());
 
     app(DeleteServerAction::class)->execute(pendingDeployment(DeploymentType::DELETE));
@@ -155,7 +155,7 @@ it('says which step of a deletion failed, and why', function (Closure $fakes, st
     ],
 ]);
 
-it('says which step of a move failed, and why', function () {
+it('says which step of a move failed, and why', function (): void {
     $cluster = Cluster::factory()->create();
     $target = Node::factory()->create(['name' => 'pve2', 'cluster_id' => $cluster->id]);
     $target->storages()->attach($this->server->storage);
@@ -182,7 +182,7 @@ it('says which step of a move failed, and why', function () {
         ->node->id->toBe($this->node->id);
 });
 
-it('says why a restore failed', function () {
+it('says why a restore failed', function (): void {
     fakeProxmox(['*/tasks/*/status' => endedTask('VM is locked (backup)')]);
     $deployment = runningRestore();
 
@@ -197,7 +197,7 @@ it('says why a restore failed', function () {
         ->server->lifecycle->toBe('ready');
 });
 
-it('says so when a restore never reported back', function () {
+it('says so when a restore never reported back', function (): void {
     runningRestore()->update(['started_at' => now()->subDays(2)]);
 
     $this->artisan('maintenance:prune-deployments', ['--stuck-age' => 1440])->assertSuccessful();
@@ -207,7 +207,7 @@ it('says so when a restore never reported back', function () {
         ->server->lifecycle->toBe('ready');
 });
 
-it('says so when a move never reported back', function () {
+it('says so when a move never reported back', function (): void {
     $this->server->update(['lifecycle' => ServerLifecycle::MIGRATING]);
     $deployment = pendingDeployment(DeploymentType::MIGRATE);
     $deployment->addSteps([['name' => 'migrate-vm', 'status' => DeploymentStatus::RUNNING]]);
@@ -220,7 +220,7 @@ it('says so when a move never reported back', function () {
         ->server->lifecycle->toBe('migration_failed');
 });
 
-it('says why a backup failed', function () {
+it('says why a backup failed', function (): void {
     Sleep::fake();
     fakeProxmox(['*/tasks/*/status' => endedTask('no space left on device'), '*/tasks/*/log*' => Http::response(['data' => []])]);
     $backup = Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id, 'completed_at' => null]);
@@ -234,7 +234,7 @@ it('says why a backup failed', function () {
         ->and(delivered('server.backup.failed')['backup'])->toBe(delivered('backup.failed')['backup']);
 });
 
-it('says so when a backup never reported back', function () {
+it('says so when a backup never reported back', function (): void {
     fakeProxmox();
     Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id, 'completed_at' => null])
         ->forceFill(['created_at' => now()->subDay()])->save();
@@ -244,7 +244,7 @@ it('says so when a backup never reported back', function () {
     expect(delivered('backup.failed')['backup'])->toMatchArray(['error_code' => 'timeout'])->error_message->not->toBeEmpty();
 });
 
-it('says why a scheduled backup never started', function () {
+it('says why a scheduled backup never started', function (): void {
     fakeProxmox();
     $this->server->update(['backup_count_limit' => 1]);
     Backup::factory()->for($this->server)->create(['storage_id' => $this->server->storage_id, 'is_locked' => true, 'completed_at' => now()]);
@@ -256,28 +256,28 @@ it('says why a scheduled backup never started', function () {
     expect(delivered('backup.failed')['backup'])->toMatchArray(['error_code' => 'limit_reached'])->error_message->not->toBeEmpty();
 });
 
-it("doesn't report a backup that was found on a storage", function () {
+it("doesn't report a backup that was found on a storage", function (): void {
     Backup::factory()->for($this->server)->create(['completed_at' => now()]);
 
     expect(WebhookDelivery::query()->exists())->toBeFalse();
 });
 
-it('sends right away when no job is failing, also after one did', function () {
+it('sends right away when no job is failing, also after one did', function (): void {
     $jobs = app(FailingJobs::class);
     $sent = [];
     $job = new SyncJob(app(), '{}', 'sync', 'default');
 
     event(new JobProcessing('sync', $job));
-    $jobs->whenExplained(function () use (&$sent) {
+    $jobs->whenExplained(function () use (&$sent): void {
         $sent[] = 'running';
     });
     $job->markAsFailed();
-    $jobs->whenExplained(function () use (&$sent) {
+    $jobs->whenExplained(function () use (&$sent): void {
         $sent[] = 'failing';
     });
     $before = $sent;
     event(new JobFailed('sync', $job, new RuntimeException));
-    $jobs->whenExplained(function () use (&$sent) {
+    $jobs->whenExplained(function () use (&$sent): void {
         $sent[] = 'failed';
     });
 

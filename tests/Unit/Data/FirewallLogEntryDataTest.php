@@ -4,7 +4,7 @@ use App\Data\Server\Proxmox\Firewall\FirewallLogEntryData;
 use App\Enums\Server\Firewall\RuleAction;
 use App\Enums\Server\Firewall\RuleDirection;
 
-it('pulls readable fields out of a dropped inbound packet', function () {
+it('pulls readable fields out of a dropped inbound packet', function (): void {
     $entry = FirewallLogEntryData::fromRaw([
         'n' => 42,
         't' => '103 6 tap103i0-IN 16/Aug/2026:09:14:22 -0400 policy DROP: IN=fwbr103i0 OUT=fwbr103i0 PHYSIN=fwln103i0 PHYSOUT=tap103i0 SRC=45.83.64.12 DST=10.0.10.24 LEN=60 TOS=0x00 TTL=51 ID=54321 DF PROTO=TCP SPT=51422 DPT=22 WINDOW=64240 SYN URGP=0',
@@ -21,7 +21,7 @@ it('pulls readable fields out of a dropped inbound packet', function () {
         ->and($entry->loggedAt?->format('Y-m-d H:i:s'))->toBe('2026-08-16 09:14:22');
 });
 
-it('reads direction from the outbound chain', function () {
+it('reads direction from the outbound chain', function (): void {
     $entry = FirewallLogEntryData::fromRaw([
         'n' => 1,
         't' => '103 6 tap103i0-OUT 16/Aug/2026:09:08:03 -0400 7 REJECT: SRC=10.0.10.24 DST=209.85.233.27 PROTO=TCP SPT=44120 DPT=25',
@@ -32,7 +32,7 @@ it('reads direction from the outbound chain', function () {
         ->and($entry->destinationPort)->toBe(25);
 });
 
-it('keeps an unparseable line rather than dropping or throwing on it', function () {
+it('keeps an unparseable line rather than dropping or throwing on it', function (): void {
     // The format is not a documented contract, so one odd line must never take
     // out the whole log view.
     $entry = FirewallLogEntryData::fromRaw([
@@ -48,14 +48,14 @@ it('keeps an unparseable line rather than dropping or throwing on it', function 
         ->and($entry->loggedAt)->toBeNull();
 });
 
-it('survives an empty line', function () {
+it('survives an empty line', function (): void {
     $entry = FirewallLogEntryData::fromRaw(['n' => 0, 't' => '']);
 
     expect($entry->raw)->toBe('')
         ->and($entry->action)->toBeNull();
 });
 
-it('always preserves the raw line for the expanded view', function () {
+it('always preserves the raw line for the expanded view', function (): void {
     $raw = '103 6 tap103i0-IN 16/Aug/2026:09:14:22 -0400 policy DROP: SRC=1.2.3.4 DST=5.6.7.8 PROTO=UDP SPT=1 DPT=53';
 
     expect(FirewallLogEntryData::fromRaw(['n' => 1, 't' => $raw])->raw)->toBe($raw);

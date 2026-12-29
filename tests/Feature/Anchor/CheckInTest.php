@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Queue;
  * node's page says about one that doesn't.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     app(AnchorSettings::class)->fill(['panel_url' => 'https://new.example.com'])->save();
 
@@ -70,7 +70,7 @@ function checkInRequests(): array
         ->all();
 }
 
-it('records when an agent calls, and at which address', function () {
+it('records when an agent calls, and at which address', function (): void {
     $this->withToken($this->node->anchorUuid().'.'.$this->node->anchorSecret())
         ->postJson('https://panel-ops.example.com/api/anchor/heartbeat', [
             'version' => '0.3.0',
@@ -86,7 +86,7 @@ it('records when an agent calls, and at which address', function () {
         ->agent_config_error->toMatchArray(['message' => 'no route', 'retrying' => true]);
 });
 
-it('does not take an answer to the panel for a call from the agent', function () {
+it('does not take an answer to the panel for a call from the agent', function (): void {
     Http::fake(['*/api/v1/info' => Http::response([
         'version' => '0.3.0',
         'mode' => 'agent',
@@ -103,7 +103,7 @@ it('does not take an answer to the panel for a call from the agent', function ()
         ->agent_last_heartbeat_at->isBefore(now()->subMinutes(8))->toBeTrue();
 });
 
-it('tells an agent and a relay that went silent the new address', function () {
+it('tells an agent and a relay that went silent the new address', function (): void {
     fakeCheckIn(['config' => ['revision' => 'x', 'error' => null], 'restarting' => false]);
     $relay = Relay::factory()->enrolled()->create([
         'public_url' => 'https://relay.example.com',
@@ -138,7 +138,7 @@ it('tells an agent and a relay that went silent the new address', function () {
         ->and($claims->get('aud'))->toBe([$this->node->anchorUuid()]);
 });
 
-it('says which address a silent agent calls, why, and what to run', function () {
+it('says which address a silent agent calls, why, and what to run', function (): void {
     fakeCheckIn(['error' => 'could not resolve new.example.com'], 502);
 
     $this->artisan('anchors:check-in')->assertSuccessful();
@@ -156,7 +156,7 @@ it('says which address a silent agent calls, why, and what to run', function () 
     ]);
 });
 
-it('has nothing to run for an agent that has the address and does not get there', function () {
+it('has nothing to run for an agent that has the address and does not get there', function (): void {
     fakeCheckIn([]);
     $this->node->update([
         'agent_config_revision' => $this->node->anchorSettingsRevision(),
@@ -171,7 +171,7 @@ it('has nothing to run for an agent that has the address and does not get there'
     ]);
 });
 
-it('tries refused settings again on request', function (bool $canCheckIn, ?bool $isRetrying, bool $isResent) {
+it('tries refused settings again on request', function (bool $canCheckIn, ?bool $isRetrying, bool $isResent): void {
     fakeCheckIn(['config' => ['revision' => 'x', 'error' => null], 'restarting' => false]);
     $this->node->update([
         'agent_last_heartbeat_at' => now(),
@@ -199,7 +199,7 @@ it('tries refused settings again on request', function (bool $canCheckIn, ?bool 
     'one that tries again by itself' => [true, true, false],
 ]);
 
-it('says so when the agent cannot be asked', function () {
+it('says so when the agent cannot be asked', function (): void {
     Http::fake(['*' => Http::failedConnection()]);
 
     $this->actingAs(admin())

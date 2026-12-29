@@ -66,7 +66,7 @@ final class TelemetryContract
 
     private static function slugMap(bool $booleans = false): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($booleans) {
+        return function (string $attribute, mixed $value, Closure $fail) use ($booleans): void {
             if (! is_array($value) || ($value !== [] && array_is_list($value))) {
                 $fail("{$attribute} must be an object.");
 

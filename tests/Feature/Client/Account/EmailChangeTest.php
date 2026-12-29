@@ -10,7 +10,7 @@ use App\Settings\MailSettings;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Notification::fake();
     $this->user = User::factory()->create(['email' => 'old@example.com', 'locale' => 'de']);
     $this->withMail = function (string $host = 'smtp.example.com'): void {
@@ -40,7 +40,7 @@ beforeEach(function () {
     };
 });
 
-it('keeps the old address until the link sent to the new one is opened', function () {
+it('keeps the old address until the link sent to the new one is opened', function (): void {
     ($this->change)(['email' => 'New@Example.com'])
         ->assertOk()
         ->assertJsonPath('data.email', 'old@example.com')
@@ -76,7 +76,7 @@ it('keeps the old address until the link sent to the new one is opened', functio
     ($this->open)($token)->assertNotFound()->assertJsonPath('code', 'email_confirmation_invalid');
 });
 
-it('refuses a link that shouldn\'t work any more', function (Closure $since) {
+it('refuses a link that shouldn\'t work any more', function (Closure $since): void {
     ($this->change)(['email' => 'new@example.com'])->assertOk();
     $token = ($this->token)();
 
@@ -90,14 +90,14 @@ it('refuses a link that shouldn\'t work any more', function (Closure $since) {
     'after an admin corrected the email' => fn (User $user) => $user->update(['email' => 'right@example.com']),
     'after the account was suspended' => fn (User $user) => $user->forceFill(['suspended_at' => now()])->save(),
     'after somebody else got the address' => fn () => User::factory()->create(['email' => 'new@example.com']),
-    'after customers may not change it' => function () {
+    'after customers may not change it' => function (): void {
         $settings = app(AccountSettings::class);
         $settings->allow_email_change = false;
         $settings->save();
     },
 ]);
 
-it('replaces a change that waits, and drops it when the account keeps its address', function () {
+it('replaces a change that waits, and drops it when the account keeps its address', function (): void {
     ($this->change)(['email' => 'typo@example.com'])->assertOk();
     $first = ($this->token)();
     ($this->change)(['email' => 'new@example.com'])->assertJsonPath('data.pending_email', 'new@example.com');
@@ -108,7 +108,7 @@ it('replaces a change that waits, and drops it when the account keeps its addres
     expect($this->user->fresh()->pending_email_token)->toBeNull();
 });
 
-it('takes the address twice and at once when the panel can\'t send mail', function () {
+it('takes the address twice and at once when the panel can\'t send mail', function (): void {
     ($this->withMail)('');
 
     ($this->change)(['email' => 'new@example.com'])->assertJsonValidationErrors('email');
@@ -121,7 +121,7 @@ it('takes the address twice and at once when the panel can\'t send mail', functi
         ->assertJsonPath('data.needs_email_confirmation', false);
 });
 
-it('says nothing about the account to an address that may be a stranger\'s', function () {
+it('says nothing about the account to an address that may be a stranger\'s', function (): void {
     $html = (new EmailConfirmation('new@example.com', 'abc', now()->addDay()))->toMail(new AnonymousNotifiable)->render();
 
     expect($html)

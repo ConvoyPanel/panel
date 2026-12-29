@@ -2,14 +2,14 @@
 
 use App\Settings\BandwidthSettings;
 
-it('exposes the seeded overage defaults', function () {
+it('exposes the seeded overage defaults', function (): void {
     $settings = app(BandwidthSettings::class);
 
     expect($settings->overage_action)->toBe('throttle')
         ->and($settings->overage_rate)->toBe(1_000_000);
 });
 
-it('persists and reloads changes', function () {
+it('persists and reloads changes', function (): void {
     $settings = app(BandwidthSettings::class);
     $settings->overage_action = 'disconnect';
     $settings->overage_rate = 5_000_000;

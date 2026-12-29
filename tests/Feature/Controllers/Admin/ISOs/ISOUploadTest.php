@@ -20,7 +20,7 @@ function sendIsoChunk(string $uuid, string $chunk, int $offset)
     ], $chunk);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Storage::fake('local');
     $this->artifacts = Storage::fake('artifacts');
     $this->actingAs(operator([AdminPermission::ISOS_MANAGE]));
@@ -29,7 +29,7 @@ beforeEach(function () {
     ]);
 });
 
-it('takes an ISO in chunks and adds it to the library', function () {
+it('takes an ISO in chunks and adds it to the library', function (): void {
     $body = fakeDisc();
     $uuid = ($this->open)('alpine.iso', $body)->assertCreated()->json('data.uuid');
 
@@ -51,7 +51,7 @@ it('takes an ISO in chunks and adds it to the library', function () {
     ])->assertCreated();
 });
 
-it('refuses a file that is not an ISO with its first chunk', function () {
+it('refuses a file that is not an ISO with its first chunk', function (): void {
     $body = str_repeat('a', 40_000);
 
     ($this->open)('notes.txt', $body)->assertUnprocessable();
@@ -63,14 +63,14 @@ it('refuses a file that is not an ISO with its first chunk', function () {
     $this->getJson("/api/admin/isos/uploads/{$uuid}")->assertNotFound();
 });
 
-it('refuses one that is too short to be an ISO when it is finished', function () {
+it('refuses one that is too short to be an ISO when it is finished', function (): void {
     $uuid = ($this->open)('short.iso', 'abc')->json('data.uuid');
     sendIsoChunk($uuid, 'abc', 0)->assertOk();
 
     $this->postJson("/api/admin/isos/uploads/{$uuid}/finalize")->assertUnprocessable();
 });
 
-it('keeps ISO and disk image uploads apart', function () {
+it('keeps ISO and disk image uploads apart', function (): void {
     $this->actingAs(User::factory()->create(['is_root_admin' => true]));
     $iso = ($this->open)('alpine.iso', fakeDisc())->json('data.uuid');
     $image = $this->postJson('/api/admin/images/uploads', ['file_name' => 'disk.qcow2', 'size' => 10])->json('data.uuid');

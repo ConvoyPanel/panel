@@ -15,12 +15,12 @@ use Illuminate\Support\Facades\Route;
  * What an API request gets when it fails: JSON, the right status, and a code or the field at fault.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->token = app(CreateApplicationTokenService::class)->handle(null, 'errors')->plainTextToken;
     $this->withToken($this->token);
 });
 
-it('answers in JSON without an Accept header', function (string $method, string $uri, int $status) {
+it('answers in JSON without an Accept header', function (string $method, string $uri, int $status): void {
     $response = $this->call($method, $uri, server: ['HTTP_ACCEPT' => '', 'HTTP_AUTHORIZATION' => "Bearer {$this->token}"]);
 
     $response->assertStatus($status)->assertHeader('Content-Type', 'application/json');
@@ -33,12 +33,12 @@ it('answers in JSON without an Accept header', function (string $method, string 
     'an unknown sort' => ['GET', '/api/application/v1/users?sort=shoe_size', 422],
 ]);
 
-it('gives a browser a page for a link people open', function () {
+it('gives a browser a page for a link people open', function (): void {
     $this->flushHeaders()->get('/api/auth/sso/nobody', ['Accept' => 'text/html'])
         ->assertHeader('Content-Type', 'text/html; charset=utf-8');
 });
 
-it('reports a value taken by a concurrent request on its field', function () {
+it('reports a value taken by a concurrent request on its field', function (): void {
     $existing = User::factory()->create(['email' => 'taken@example.com']);
 
     // The form request passes both requests of a race. The second is refused by the model's rule...
@@ -59,7 +59,7 @@ it('reports a value taken by a concurrent request on its field', function () {
     expect($existing->fresh())->not->toBeNull();
 });
 
-it('refuses an image name its group already has', function () {
+it('refuses an image name its group already has', function (): void {
     $image = installableImage();
 
     $this->postJson("/api/application/v1/image-groups/{$image->group->uuid}/images", [
@@ -67,28 +67,28 @@ it('refuses an image name its group already has', function () {
     ])->assertUnprocessable()->assertJsonValidationErrors('name');
 });
 
-it('refuses a preset without a single setting it knows', function () {
+it('refuses a preset without a single setting it knows', function (): void {
     $this->flushHeaders()->actingAs(admin())
         ->postJson('/api/admin/server-presets', ['name' => 'Small', 'settings' => ['memori' => 5]])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('settings');
 });
 
-it('does not name the model in a validation error', function () {
+it('does not name the model in a validation error', function (): void {
     $exception = rescue(fn () => User::create(['email' => 'nope']), fn (Throwable $e) => $e, false);
 
     expect($exception)->toBeInstanceOf(DataValidationException::class)
         ->and($exception->getStatusCode())->toBe(422);
 });
 
-describe('a node that refuses', function () {
-    beforeEach(function () {
+describe('a node that refuses', function (): void {
+    beforeEach(function (): void {
         [$this->owner, , $this->server] = createServerModel();
         $this->server->update(['lifecycle' => ServerLifecycle::READY]);
         $this->state = "/api/application/v1/servers/{$this->server->uuid}/state";
     });
 
-    it('says what kind of failure it was', function (Closure $answer, int $status, string $code) {
+    it('says what kind of failure it was', function (Closure $answer, int $status, string $code): void {
         Http::fake(['*' => $answer]);
 
         $this->getJson($this->state)->assertStatus($status)->assertJsonPath('code', $code);
@@ -103,7 +103,7 @@ describe('a node that refuses', function () {
         'no answer' => [fn () => throw new ConnectionException('cURL error 7: 10.1.2.3'), 503, 'node_unreachable'],
     ]);
 
-    it('gives the reason to staff only', function () {
+    it('gives the reason to staff only', function (): void {
         Http::fake(['*' => Http::response(['data' => null, 'errors' => ['vmid' => 'secret path /etc/pve']], 400)]);
 
         expect($this->getJson($this->state)->assertStatus(502)->json('message'))->toContain('secret path');
@@ -116,7 +116,7 @@ describe('a node that refuses', function () {
     });
 });
 
-it('does not tell a role which records exist outside its access', function () {
+it('does not tell a role which records exist outside its access', function (): void {
     $operator = operator([AdminPermission::NODES_READ]);
     $server = createServerModel()[2];
 
@@ -134,7 +134,7 @@ it('does not tell a role which records exist outside its access', function () {
     }
 });
 
-it('answers 404 for a key or passkey ID that is not a number', function (string $uri) {
+it('answers 404 for a key or passkey ID that is not a number', function (string $uri): void {
     $user = User::factory()->create();
     $this->flushHeaders()->withSession(confirmedSession())->actingAs(admin());
 

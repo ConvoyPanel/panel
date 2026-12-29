@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Http;
 
 // The answers below are the ones PVE 9 gave for an Ubuntu 24.04 guest.
 
-it('returns the pid Proxmox started the command under', function () {
+it('returns the pid Proxmox started the command under', function (): void {
     fakeProxmox(['*/agent/exec' => Http::response(['data' => ['pid' => 931]])]);
     [, , $server] = createServerModel();
 
@@ -17,7 +17,7 @@ it('returns the pid Proxmox started the command under', function () {
         && $request['command'] === ['/usr/bin/ssh-keygen', '-lf', '/etc/ssh/ssh_host_ed25519_key.pub']);
 });
 
-it('reads the output of a command that has exited', function () {
+it('reads the output of a command that has exited', function (): void {
     $output = "256 SHA256:1ahXHZRRfpgdwuZ+ZM/SCIhhklirHthpkTSKe/yyjzQ root@web-01 (ED25519)\n";
     fakeProxmox(['*/agent/exec-status*' => Http::response(['data' => ['exited' => 1, 'exitcode' => 0, 'out-data' => $output]])]);
     [, , $server] = createServerModel();

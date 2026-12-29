@@ -37,7 +37,7 @@ class ServerOwnershipService
             return false;
         }
 
-        $this->connection->transaction(function () use ($server, $owner) {
+        $this->connection->transaction(function () use ($server, $owner): void {
             $previous = $server->user;
 
             // Set before the save, because the webhook about it names the owner.

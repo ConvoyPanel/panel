@@ -150,7 +150,7 @@ class PortForwardService
     ): PortForward {
         $server = $forward->server;
 
-        $this->connection->transaction(function () use ($server, $forward, $protocol, $publicPort, $privatePort, $description) {
+        $this->connection->transaction(function () use ($server, $forward, $protocol, $publicPort, $privatePort, $description): void {
             $this->lockNode($server);
             $this->assertAvailable($server);
             $this->assertPortFree($server, $protocol, $publicPort, ignore: $forward);
@@ -193,7 +193,7 @@ class PortForwardService
         }
 
         if ($server->networkInterface?->forwardsPorts()) {
-            $this->connection->transaction(function () use ($server) {
+            $this->connection->transaction(function () use ($server): void {
                 $this->lockNode($server);
 
                 $forwards = $server->portForwards()->orderBy('public_port')->get();

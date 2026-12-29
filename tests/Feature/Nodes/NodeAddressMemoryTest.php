@@ -10,7 +10,7 @@ use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\TransferStats;
 use Illuminate\Support\Facades\Cache;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
 
     $this->node = Node::factory()->create(['fqdn' => 'pve-01.tailnet.ts.net', 'should_verify_tls' => true]);
@@ -40,7 +40,7 @@ beforeEach(function () {
     };
 });
 
-it('uses the last address that worked while the name does not resolve', function () {
+it('uses the last address that worked while the name does not resolve', function (): void {
     ($this->call)();
     $this->resolves = false;
 
@@ -56,13 +56,13 @@ it('uses the last address that worked while the name does not resolve', function
     expect(app(NodeAddressMemory::class)->inUse($this->node))->toBeNull();
 });
 
-it('fails on the name when it never knew an address', function () {
+it('fails on the name when it never knew an address', function (): void {
     $this->resolves = false;
 
     expect($this->call)->toThrow(ConnectException::class, 'Could not resolve host');
 });
 
-it('does not send a node\'s calls to an old address when nothing checks who answers', function () {
+it('does not send a node\'s calls to an old address when nothing checks who answers', function (): void {
     ($this->call)(['verify' => false]);
     $this->resolves = false;
 

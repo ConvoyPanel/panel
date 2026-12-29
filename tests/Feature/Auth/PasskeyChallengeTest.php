@@ -13,7 +13,7 @@ use Spatie\LaravelPasskeys\Actions\FindPasskeyToAuthenticateAction;
  * The mocks assert `->once()`: if the guard did not fire before reaching the
  * action, the replay would call it a second time and the expectation would fail.
  */
-it('consumes the passkey login challenge so an assertion cannot be replayed', function () {
+it('consumes the passkey login challenge so an assertion cannot be replayed', function (): void {
     $user = User::factory()->create();
     $passkey = secondFactorPasskey($user);
 
@@ -37,7 +37,7 @@ it('consumes the passkey login challenge so an assertion cannot be replayed', fu
     $this->assertGuest();
 });
 
-it('rejects a passkey login verify that was never issued a challenge', function () {
+it('rejects a passkey login verify that was never issued a challenge', function (): void {
     // execute() types its options non-nullable, so a missing challenge used to
     // be a TypeError and a 500 rather than a rejected attempt.
     $this->postJson('/api/auth/passkeys/verify-authentication', ['id' => 'credential'])
@@ -47,7 +47,7 @@ it('rejects a passkey login verify that was never issued a challenge', function 
     $this->assertGuest();
 });
 
-it('consumes the identity confirmation challenge so presence cannot be replayed', function () {
+it('consumes the identity confirmation challenge so presence cannot be replayed', function (): void {
     $user = User::factory()->create();
     $passkey = secondFactorPasskey($user);
 
@@ -71,7 +71,7 @@ it('consumes the identity confirmation challenge so presence cannot be replayed'
         ->assertJsonPath('code', 'invalid_passkey');
 });
 
-it('rejects an identity confirmation that was never issued a challenge', function () {
+it('rejects an identity confirmation that was never issued a challenge', function (): void {
     $user = User::factory()->create();
     secondFactorPasskey($user);
 
@@ -86,7 +86,7 @@ it('rejects an identity confirmation that was never issued a challenge', functio
  * separate meanings — one logs you in, one proves you are still at the keyboard —
  * so a challenge minted for one must not satisfy the other.
  */
-it('does not let a login challenge satisfy an identity confirmation', function () {
+it('does not let a login challenge satisfy an identity confirmation', function (): void {
     $user = User::factory()->create();
     secondFactorPasskey($user);
 
@@ -102,13 +102,13 @@ it('does not let a login challenge satisfy an identity confirmation', function (
  * gate for itself. It asks now, so the answer has to come from the same place
  * RequireIdentityConfirmation reads — one fact, one owner.
  */
-it('reports identity as unconfirmed with no confirmation on the session', function () {
+it('reports identity as unconfirmed with no confirmation on the session', function (): void {
     $this->actingAs(User::factory()->create())
         ->getJson('/api/auth/identity')
         ->assertExactJson(['confirmed' => false, 'expires_in' => null, 'has_passkey' => false]);
 });
 
-it('says whether the account has a passkey to confirm with', function () {
+it('says whether the account has a passkey to confirm with', function (): void {
     $user = User::factory()->create();
     secondFactorPasskey($user);
 
@@ -117,7 +117,7 @@ it('says whether the account has a passkey to confirm with', function () {
         ->assertJson(['has_passkey' => true]);
 });
 
-it('reports identity as confirmed with the time remaining', function () {
+it('reports identity as confirmed with the time remaining', function (): void {
     // The remaining seconds are counted from the clock the request runs under, so a tick
     // between staging the session and reading it back takes a second off the answer. CI hit
     // exactly that: 240 asserted, 239 returned.
@@ -130,7 +130,7 @@ it('reports identity as confirmed with the time remaining', function () {
         ->assertJson(['confirmed' => true, 'expires_in' => 240]);
 });
 
-it('agrees with the middleware at the edge of the window', function () {
+it('agrees with the middleware at the edge of the window', function (): void {
     // Same clock race as above, and worse here: these cases sit one second either side of the
     // boundary, so a tick does not just shift the number, it moves a case across the edge.
     $this->freezeTime();

@@ -26,11 +26,11 @@ class FailingJobs
 
     public function listen(): void
     {
-        Event::listen(function (JobProcessing $event) {
+        Event::listen(function (JobProcessing $event): void {
             $this->running[spl_object_id($event->job)] = $event->job;
         });
 
-        Event::listen([JobFailed::class, JobAttempted::class], function (JobFailed|JobAttempted $event) {
+        Event::listen([JobFailed::class, JobAttempted::class], function (JobFailed|JobAttempted $event): void {
             $id = spl_object_id($event->job);
             $waiting = $this->waiting[$id] ?? [];
 

@@ -11,8 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
-            $table->after('id', function ($table) {
+        Schema::table('servers', function (Blueprint $table): void {
+            $table->after('id', function ($table): void {
                 $table->char('uuid', 36)->unique();
                 $table->char('uuidShort', 8)->unique();
             });
@@ -24,7 +24,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn(['uuid', 'uuidShort']);
         });
     }

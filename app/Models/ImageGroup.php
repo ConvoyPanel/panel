@@ -79,7 +79,7 @@ class ImageGroup extends Model
     {
         parent::boot();
 
-        static::creating(function (ImageGroup $model) {
+        static::creating(function (ImageGroup $model): void {
             $model->uuid = Uuid::uuid4()->toString();
         });
     }

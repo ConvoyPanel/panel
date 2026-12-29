@@ -11,10 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->string('status')->after('description')->nullable();
 
-            $table->after('installing', function ($table) {
+            $table->after('installing', function ($table): void {
                 $table->integer('cpu')->unsigned();
                 $table->integer('memory')->unsigned();
                 $table->integer('disk')->unsigned();
@@ -31,7 +31,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropColumn(['status', 'cpu', 'memory', 'disk', 'snapshot_limit', 'backup_limit', 'bandwidth_limit']);
         });
     }

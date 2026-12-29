@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('address_pools', function (Blueprint $table) {
+        Schema::table('address_pools', function (Blueprint $table): void {
             $table->dropColumn('created_at', 'updated_at');
         });
     }
@@ -21,7 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('address_pools', function (Blueprint $table) {
+        Schema::table('address_pools', function (Blueprint $table): void {
             $table->after('name', fn (Blueprint $table) => $table->timestamps());
         });
 

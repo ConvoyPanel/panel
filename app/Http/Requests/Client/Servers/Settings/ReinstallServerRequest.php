@@ -145,7 +145,7 @@ class ReinstallServerRequest extends BaseApiRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 $image = ImageDefinition::where('uuid', '=', $this->image_uuid)->first();
 
                 // The group carries the same flag, and hiding a group has to

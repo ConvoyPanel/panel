@@ -60,7 +60,7 @@ function resizeCallsSent(): int
         ->count();
 }
 
-it('waits for the resize task instead of returning as soon as PVE accepts it', function () {
+it('waits for the resize task instead of returning as soon as PVE accepts it', function (): void {
     fakeResizeRun([resizeRunning(), []]);
     [, , $server] = createServerModel();
 
@@ -78,7 +78,7 @@ it('waits for the resize task instead of returning as soon as PVE accepts it', f
     Http::assertSentCount(4);
 });
 
-it('retries once when the node times out on qemu-img, and succeeds', function () {
+it('retries once when the node times out on qemu-img, and succeeds', function (): void {
     fakeResizeRun([resizeFailed(RESIZE_TIMEOUT), []]);
     [, , $server] = createServerModel();
 
@@ -92,7 +92,7 @@ it('retries once when the node times out on qemu-img, and succeeds', function ()
     Sleep::assertSlept(fn ($duration) => (int) $duration->totalSeconds === 10);
 });
 
-it('retries a config lock it could not take, which is the same race seen from the other side', function () {
+it('retries a config lock it could not take, which is the same race seen from the other side', function (): void {
     fakeResizeRun([
         resizeFailed("can't lock file '/var/lock/qemu-server/lock-100.conf' - got timeout"),
         [],
@@ -104,7 +104,7 @@ it('retries a config lock it could not take, which is the same race seen from th
     expect(resizeCallsSent())->toBe(2);
 });
 
-it('gives up and reports the node error when the retry times out too', function () {
+it('gives up and reports the node error when the retry times out too', function (): void {
     fakeResizeRun([resizeFailed(RESIZE_TIMEOUT), resizeFailed(RESIZE_TIMEOUT)]);
     [, , $server] = createServerModel();
 
@@ -114,7 +114,7 @@ it('gives up and reports the node error when the retry times out too', function 
     expect(resizeCallsSent())->toBe(2);
 });
 
-it('does not retry a failure that is not the timeout race', function () {
+it('does not retry a failure that is not the timeout race', function (): void {
     fakeResizeRun([resizeFailed('unable to allocate space on storage')]);
     [, , $server] = createServerModel();
 
@@ -126,7 +126,7 @@ it('does not retry a failure that is not the timeout race', function () {
     Sleep::assertNeverSlept();
 });
 
-it('leaves a task that is still running when the window closes, rather than stacking a second one', function () {
+it('leaves a task that is still running when the window closes, rather than stacking a second one', function (): void {
     Http::fake([
         '*/config' => Http::response(serverConfigFixture()),
         '*/tasks/*/status' => Http::response(taskStatusFixture(resizeRunning()), 200),
@@ -142,7 +142,7 @@ it('leaves a task that is still running when the window closes, rather than stac
     Http::assertSentCount(63);
 });
 
-it('treats a node that resized inline, returning no task, as done', function () {
+it('treats a node that resized inline, returning no task, as done', function (): void {
     Http::fake(['*/config' => Http::response(serverConfigFixture()), '*/resize' => Http::response(['data' => null], 200)]);
     [, , $server] = createServerModel();
 

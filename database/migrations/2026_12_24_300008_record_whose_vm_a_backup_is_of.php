@@ -12,11 +12,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->jsonb('former_smbios_uuids')->nullable()->after('smbios_uuid');
         });
 
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->uuid('guest_uuid')->nullable()->after('node_id');
         });
     }

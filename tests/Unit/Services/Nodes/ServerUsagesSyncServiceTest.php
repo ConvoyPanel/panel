@@ -5,7 +5,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
-it('can sync server usages', function () {
+it('can sync server usages', function (): void {
     Http::fake([
         '*/rrddata*' => Http::response(
             file_get_contents(
@@ -35,7 +35,7 @@ it('can sync server usages', function () {
  * The sync read the usage, fetched the statistics, then wrote back what it read plus what it
  * counted. An admin's edit or the monthly reset in between was overwritten.
  */
-it('adds to the usage as it stands when the sync writes, not as it was read', function () {
+it('adds to the usage as it stands when the sync writes, not as it was read', function (): void {
     [$_, $node, $server] = createServerModel();
     $server->update([
         'bandwidth_usage' => 50_000_000,
@@ -67,7 +67,7 @@ function usageRow(int $time): array
  * Proxmox writes a minute's row a little after the minute ends. A sync that recorded its own time
  * as counted stepped over the row before it existed, so one minute of every sync was lost.
  */
-it('counts a minute that shows up after the sync that ran in it', function () {
+it('counts a minute that shows up after the sync that ran in it', function (): void {
     [$_, $node, $server] = createServerModel();
     $server->update(['bandwidth_usage' => 0, 'hydrated_at' => Carbon::createFromTimestamp(1_700_000_000)]);
 
@@ -88,7 +88,7 @@ it('counts a minute that shows up after the sync that ran in it', function () {
     expect($server->refresh()->bandwidth_usage)->toBe(12000);
 });
 
-it('does not count the traffic of a guest that had the VMID before', function () {
+it('does not count the traffic of a guest that had the VMID before', function (): void {
     [$_, $node, $server] = createServerModel();
     $created = Carbon::create(2030, 1, 10, 12);
     $this->travelTo($created->copy()->addMinutes(5));

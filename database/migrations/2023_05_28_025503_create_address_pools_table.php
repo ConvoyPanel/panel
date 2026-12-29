@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('address_pools', function (Blueprint $table) {
+        Schema::create('address_pools', function (Blueprint $table): void {
             $table->id();
             $table->string('name');
             $table->timestamps();

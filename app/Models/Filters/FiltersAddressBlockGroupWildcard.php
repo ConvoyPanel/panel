@@ -16,7 +16,7 @@ class FiltersAddressBlockGroupWildcard implements Filter
             return;
         }
 
-        $query->where(function (Builder $query) use ($value) {
+        $query->where(function (Builder $query) use ($value): void {
             $query->whereLike('name', "%{$value}%")
                 ->orWhereLike('description', "%{$value}%");
 

@@ -16,12 +16,12 @@ function fakeQuorum(bool $isQuorate, string $nodeName): void
     ]])]);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->cluster = Cluster::factory()->create(['name' => 'prod']);
     $this->node = Node::factory()->create(['cluster_id' => $this->cluster->id, 'name' => 'pve1']);
 });
 
-it('records whether the node has quorum with every poll', function (bool $isQuorate) {
+it('records whether the node has quorum with every poll', function (bool $isQuorate): void {
     fakeQuorum($isQuorate, 'pve1');
 
     app(ClusterIdentityService::class)->resolve($this->node);
@@ -29,7 +29,7 @@ it('records whether the node has quorum with every poll', function (bool $isQuor
     expect($this->node->fresh()->has_quorum)->toBe($isQuorate);
 })->with([true, false]);
 
-it('asks the node before it relies on it', function () {
+it('asks the node before it relies on it', function (): void {
     $this->node->update(['has_quorum' => true]);
     fakeQuorum(false, 'pve1');
 
@@ -37,7 +37,7 @@ it('asks the node before it relies on it', function () {
     expect($this->node->fresh()->has_quorum)->toBeFalse();
 });
 
-it('goes by the last poll when the node does not answer', function (?bool $recorded, bool $isMissing) {
+it('goes by the last poll when the node does not answer', function (?bool $recorded, bool $isMissing): void {
     $this->node->update(['has_quorum' => $recorded]);
     Http::fake(['*' => fn () => throw new ConnectionException('timed out')]);
 
@@ -48,7 +48,7 @@ it('goes by the last poll when the node does not answer', function (?bool $recor
     'never read' => [null, false],
 ]);
 
-it('does not ask a node outside a cluster', function () {
+it('does not ask a node outside a cluster', function (): void {
     Http::fake();
     $this->node->cluster()->associate(Cluster::factory()->standalone()->create())->save();
 
@@ -56,7 +56,7 @@ it('does not ask a node outside a cluster', function () {
     Http::assertNothingSent();
 });
 
-it('shows on the node and on the dashboard', function () {
+it('shows on the node and on the dashboard', function (): void {
     Http::fake();
     $this->node->update(['has_quorum' => false]);
     $this->actingAs(admin());

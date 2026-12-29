@@ -34,7 +34,7 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->foreignId('cluster_id')
                 ->nullable()
                 ->after('id')
@@ -93,14 +93,14 @@ return new class extends Migration
             DB::table('storages')->whereIn('id', $loserIds)->delete();
         }
 
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->unique(['cluster_id', 'name']);
         });
     }
 
     public function down(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->dropUnique(['cluster_id', 'name']);
             $table->dropConstrainedForeignId('cluster_id');
         });

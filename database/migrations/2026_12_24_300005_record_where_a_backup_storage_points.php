@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             // The backup server, datastore and namespace. Two clusters with the same one see each
             // other's backups.
             $table->string('pbs_target', 512)->nullable()->index();
@@ -19,7 +19,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('storages', function (Blueprint $table) {
+        Schema::table('storages', function (Blueprint $table): void {
             $table->dropColumn(['pbs_target', 'pve_retention']);
         });
     }

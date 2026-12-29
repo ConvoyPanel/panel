@@ -5,7 +5,7 @@ use App\Services\Anchor\AnchorReleaseService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     config()->set('app.version', '4.6.1');
 });
@@ -16,7 +16,7 @@ $release = fn () => Http::fake(['api.github.com/*' => Http::response([[
     'published_at' => '2026-08-01T12:00:00Z',
 ]])]);
 
-it('serves the last completed check without touching GitHub', function () use ($release) {
+it('serves the last completed check without touching GitHub', function () use ($release): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $release();
@@ -35,7 +35,7 @@ it('serves the last completed check without touching GitHub', function () use ($
     Http::assertNothingSent();
 });
 
-it('reports an unknown status rather than failing before the first check', function () {
+it('reports an unknown status rather than failing before the first check', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     $this->actingAs($admin)->getJson('/api/admin/version')
@@ -44,7 +44,7 @@ it('reports an unknown status rather than failing before the first check', funct
         ->assertJsonPath('data.latest_version', null);
 });
 
-it('checks on demand', function () use ($release) {
+it('checks on demand', function () use ($release): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $release();
 
@@ -55,7 +55,7 @@ it('checks on demand', function () use ($release) {
         ->assertJsonPath('data.latest_version', '4.7.0');
 });
 
-it('checks for a newer Anchor as well', function () {
+it('checks for a newer Anchor as well', function (): void {
     Http::fake([
         'api.github.com/repos/ConvoyPanel/panel/*' => Http::response([['tag_name' => 'v4.7.0']]),
         'api.github.com/repos/ConvoyPanel/anchor/*' => Http::response([['tag_name' => 'v0.2.0']]),
@@ -66,7 +66,7 @@ it('checks for a newer Anchor as well', function () {
     expect(app(AnchorReleaseService::class)->updateFor('0.1.0')?->version)->toBe('0.2.0');
 });
 
-it('surfaces a failed on-demand check as unavailable', function () {
+it('surfaces a failed on-demand check as unavailable', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     Http::fake(['api.github.com/*' => Http::response(status: 403)]);
 
@@ -74,7 +74,7 @@ it('surfaces a failed on-demand check as unavailable', function () {
         ->assertStatus(503);
 });
 
-it('is not reachable by a non-admin', function () {
+it('is not reachable by a non-admin', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)->getJson('/api/admin/version')

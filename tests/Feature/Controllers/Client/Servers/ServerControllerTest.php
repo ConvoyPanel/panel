@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
 
 beforeEach(fn () => Cache::flush());
 
-it('only lists servers the authenticated user owns', function () {
+it('only lists servers the authenticated user owns', function (): void {
     [$owner, $_, $server] = createServerModel();
 
     $otherUser = User::factory()->create();
@@ -38,7 +38,7 @@ it('only lists servers the authenticated user owns', function () {
         ->assertJsonPath('data.0.uuid', $server->uuid);
 });
 
-it('does not list other users servers for root admins', function () {
+it('does not list other users servers for root admins', function (): void {
     // The client area is owner-scoped even for admins; they must not see
     // servers they do not own here (the admin area is for that).
     [$_owner, $_, $_server] = createServerModel();
@@ -51,7 +51,7 @@ it('does not list other users servers for root admins', function () {
         ->assertJsonCount(0, 'data');
 });
 
-it('lets a server owner send a power command', function () {
+it('lets a server owner send a power command', function (): void {
     fakeProxmox();
 
     [$owner, $_, $server] = createServerModel();
@@ -63,7 +63,7 @@ it('lets a server owner send a power command', function () {
     Http::assertSent(fn ($request) => str_contains($request->url(), '/status/shutdown'));
 });
 
-it('writes a live state read back into the guest state cache', function () {
+it('writes a live state read back into the guest state cache', function (): void {
     // The server list reads the cache and never PVE, so without this the badge
     // there stays stale for up to a poll interval after a power action. The
     // detail page has just paid for a live read; recording it is free.
@@ -93,7 +93,7 @@ it('writes a live state read back into the guest state cache', function () {
         ->assertJsonPath('data.0.power_state', PowerState::RUNNING->value);
 });
 
-it('says a server is off while a backup holds it paused', function () {
+it('says a server is off while a backup holds it paused', function (): void {
     [$owner, $_, $server] = createServerModel();
 
     Http::fake(['*/status/current' => Http::response(['data' => [
@@ -108,7 +108,7 @@ it('says a server is off while a backup holds it paused', function () {
         ->assertJsonMissingPath('data.is_held_paused');
 });
 
-it('says that a server is paused', function (string $qemuStatus) {
+it('says that a server is paused', function (string $qemuStatus): void {
     [$owner, $_, $server] = createServerModel();
     Http::fake(['*/status/current' => Http::response(['data' => serverStateFixture(['qmpstatus' => $qemuStatus])])]);
 
@@ -124,7 +124,7 @@ it('says that a server is paused', function (string $qemuStatus) {
     'by its operating system' => 'suspended',
 ]);
 
-it('returns the guest disk and network counters with the live state', function () {
+it('returns the guest disk and network counters with the live state', function (): void {
     [$owner, $_, $server] = createServerModel();
 
     Http::fake(['*/status/current' => Http::response(['data' => [
@@ -148,7 +148,7 @@ it('returns the guest disk and network counters with the live state', function (
         ->assertJsonPath('data.net_out', 600);
 });
 
-it('does not let a non-owner send a power command', function () {
+it('does not let a non-owner send a power command', function (): void {
     fakeProxmox();
 
     [$_owner, $_, $server] = createServerModel();
@@ -161,7 +161,7 @@ it('does not let a non-owner send a power command', function () {
     Http::assertNothingSent();
 });
 
-it('can generate noVNC authorization token', function () {
+it('can generate noVNC authorization token', function (): void {
     fakeProxmox();
     [$user, $node, $server] = createServerModel();
     $node->update([
@@ -196,7 +196,7 @@ it('can generate noVNC authorization token', function () {
         ]);
 });
 
-it('nests the agent session inside a relay session', function () {
+it('nests the agent session inside a relay session', function (): void {
     fakeProxmox();
     [$user, $node, $server] = createServerModel();
     $relay = Relay::factory()->enrolled()->create([
@@ -227,7 +227,7 @@ it('nests the agent session inside a relay session', function () {
         ->and($inner->claims()->get('console')['type'])->toBe('qemu_terminal');
 });
 
-it('fails clearly when the node has no Anchor agent installed', function () {
+it('fails clearly when the node has no Anchor agent installed', function (): void {
     // The v4 shape, before its agent is enrolled.
     [$user, $node, $server] = createServerModel();
     $node->update(Node::factory()->withoutAgent()->raw());
@@ -239,7 +239,7 @@ it('fails clearly when the node has no Anchor agent installed', function () {
         ->assertJsonPath('message', "This server's node does not have an Anchor agent installed.");
 });
 
-it('probes a stale Anchor before refusing the session', function () {
+it('probes a stale Anchor before refusing the session', function (): void {
     // The Anchor is enrolled but its heartbeat has not landed in a while --
     // which can mean it cannot reach us, not that it is down. It must still be
     // reachable the other way round.
@@ -272,7 +272,7 @@ it('probes a stale Anchor before refusing the session', function () {
         ->and($node->agent_last_seen_at->isAfter(now()->subMinute()))->toBeTrue();
 });
 
-it('still refuses the session when a stale Anchor cannot be reached either', function () {
+it('still refuses the session when a stale Anchor cannot be reached either', function (): void {
     [$user, $node, $server] = createServerModel();
     $node->update([
         ...Node::factory()->withAgent()->raw(),
@@ -298,7 +298,7 @@ it('still refuses the session when a stale Anchor cannot be reached either', fun
         ->assertJsonPath('message', "Anchor {$node->display_name} is not online with a compatible protocol version.");
 });
 
-it('does not probe an agent that was never enrolled', function () {
+it('does not probe an agent that was never enrolled', function (): void {
     // An unenrolled agent has no shared secret we could trust, so reaching
     // something at its URL proves nothing. Only a stale heartbeat is probed.
     [$user, $node, $server] = createServerModel();
@@ -319,7 +319,7 @@ it('does not probe an agent that was never enrolled', function () {
     Http::assertNothingSent();
 });
 
-it('serves the latest deployment with its image and steps', function () {
+it('serves the latest deployment with its image and steps', function (): void {
     // Regression: this endpoint eager-loaded a `template` relation that stopped existing when
     // templates became images, so every call threw RelationNotFoundException. The progress
     // screen is its only caller and nothing covered it, which is how it stayed broken.
@@ -352,7 +352,7 @@ it('serves the latest deployment with its image and steps', function () {
         ->assertJsonPath('data.steps.0.name', 'configure');
 });
 
-it('answers no content when the server has never been deployed', function () {
+it('answers no content when the server has never been deployed', function (): void {
     [$owner, , $server] = createServerModel();
 
     $this->actingAs($owner)
@@ -360,7 +360,7 @@ it('answers no content when the server has never been deployed', function () {
         ->assertNoContent();
 });
 
-it('says when the server\'s node can\'t be reached', function () {
+it('says when the server\'s node can\'t be reached', function (): void {
     [$owner, $node, $server] = createServerModel();
     app(GuestStateCache::class)->put($node, [$server->vmid => PowerState::RUNNING->value]);
 
@@ -384,7 +384,7 @@ it('says when the server\'s node can\'t be reached', function () {
         ->assertJsonPath('data.0.power_state', null);
 });
 
-it('lists the size of every disk of a single server', function () {
+it('lists the size of every disk of a single server', function (): void {
     [$owner, , $server] = createServerModel();
     $disk = ['storage_id' => $server->storage_id];
     $server->disks()->delete();
@@ -407,7 +407,7 @@ it('lists the size of every disk of a single server', function () {
         ->assertJsonPath('data.disk_sizes', [10, 20, 30]);
 });
 
-it("says when the server's VM is gone, and refuses what needs it", function () {
+it("says when the server's VM is gone, and refuses what needs it", function (): void {
     [$owner, , $server] = createServerModel();
     Http::fake(['*' => Http::response(['message' => "Configuration file 'nodes/pve/qemu-server/{$server->vmid}.conf' does not exist"], 500)]);
 
@@ -430,7 +430,7 @@ it("says when the server's VM is gone, and refuses what needs it", function () {
         ->assertJsonPath('code', 'guest_missing');
 });
 
-it('answers 503 without the node\'s address when the node does not respond', function () {
+it('answers 503 without the node\'s address when the node does not respond', function (): void {
     [$owner, $node, $server] = createServerModel();
     Http::fake(fn () => throw new ConnectionException("cURL error 7: Failed to connect to {$node->fqdn}"));
 

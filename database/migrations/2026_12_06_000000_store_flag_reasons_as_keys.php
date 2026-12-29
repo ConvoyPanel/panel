@@ -25,7 +25,7 @@ return new class extends Migration
                 ->orWhereNotNull('flag_reason')
                 ->update(['flagged_at' => null, 'flag_reason' => null]);
 
-            Schema::table($table, function (Blueprint $table) {
+            Schema::table($table, function (Blueprint $table): void {
                 $table->json('flag_properties')->nullable()->after('flag_reason');
             });
         }
@@ -38,7 +38,7 @@ return new class extends Migration
                 ->whereNotNull('flagged_at')
                 ->update(['flagged_at' => null, 'flag_reason' => null]);
 
-            Schema::table($table, function (Blueprint $table) {
+            Schema::table($table, function (Blueprint $table): void {
                 $table->dropColumn('flag_properties');
             });
         }

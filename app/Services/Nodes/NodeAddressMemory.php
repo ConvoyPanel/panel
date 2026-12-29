@@ -50,7 +50,7 @@ class NodeAddressMemory
 
             $address = null;
             $onStats = $options['on_stats'] ?? null;
-            $options['on_stats'] = function (TransferStats $stats) use (&$address, $onStats) {
+            $options['on_stats'] = function (TransferStats $stats) use (&$address, $onStats): void {
                 $address = $stats->getHandlerStat('primary_ip');
                 $onStats === null || $onStats($stats);
             };
@@ -97,7 +97,7 @@ class NodeAddressMemory
 
     private function remember(Node $node, string $address): void
     {
-        rescue(function () use ($node, $address) {
+        rescue(function () use ($node, $address): void {
             if (Cache::get($this->key($node, 'last')) !== $address) {
                 Cache::put($this->key($node, 'last'), $address, self::TTL_SECONDS);
             }

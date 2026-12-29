@@ -12,14 +12,14 @@ return new class extends Migration
         // Set all NULL statuses to 'ready' before making the column non-nullable
         DB::table('servers')->whereNull('status')->update(['status' => 'ready']);
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->string('status')->default('ready')->change();
         });
     }
 
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->string('status')->nullable()->change();
         });
     }

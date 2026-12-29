@@ -269,12 +269,12 @@ class AddressBlockGroupController
             ->allowedFilters([
                 // Grouped, or the orWhereHas would escape the group's own constraint and
                 // list interfaces attached to other groups.
-                AllowedFilter::callback('*', function (Builder $query, $value) {
+                AllowedFilter::callback('*', function (Builder $query, $value): void {
                     $value = SearchTerm::from($value);
 
-                    $query->where(function (Builder $query) use ($value) {
+                    $query->where(function (Builder $query) use ($value): void {
                         $query->whereLike('name', "%{$value}%")
-                            ->orWhereHas('node', function (Builder $query) use ($value) {
+                            ->orWhereHas('node', function (Builder $query) use ($value): void {
                                 $query->whereLike('fqdn', "%{$value}%")
                                     ->orWhereLike('display_name', "%{$value}%");
                             });

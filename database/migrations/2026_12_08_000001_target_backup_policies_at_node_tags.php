@@ -18,7 +18,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('backup_policies', function (Blueprint $table) {
+        Schema::table('backup_policies', function (Blueprint $table): void {
             // Ignored when the policy applies to all nodes.
             $table->jsonb('node_tags')->default('[]')->after('applies_to_all_nodes');
         });
@@ -26,7 +26,7 @@ return new class extends Migration
         DB::table('backup_policies')
             ->where('applies_to_all_nodes', false)
             ->orderBy('id')
-            ->each(function (object $policy) {
+            ->each(function (object $policy): void {
                 $nodeIds = DB::table('backup_policy_node')
                     ->where('backup_policy_id', $policy->id)
                     ->pluck('node_id')
@@ -38,7 +38,7 @@ return new class extends Migration
 
                 $tag = $this->tagFor($policy, $nodeIds);
 
-                DB::table('nodes')->whereIn('id', $nodeIds)->orderBy('id')->each(function (object $node) use ($tag) {
+                DB::table('nodes')->whereIn('id', $nodeIds)->orderBy('id')->each(function (object $node) use ($tag): void {
                     $tags = json_decode($node->tags, true) ?? [];
 
                     if (! in_array($tag, $tags, true)) {
@@ -57,7 +57,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::create('backup_policy_node', function (Blueprint $table) {
+        Schema::create('backup_policy_node', function (Blueprint $table): void {
             $table->foreignId('backup_policy_id')->constrained()->cascadeOnDelete();
             $table->foreignId('node_id')->constrained()->cascadeOnDelete();
 
@@ -68,7 +68,7 @@ return new class extends Migration
             ->where('applies_to_all_nodes', false)
             ->whereRaw('jsonb_array_length(node_tags) > 0')
             ->orderBy('id')
-            ->each(function (object $policy) {
+            ->each(function (object $policy): void {
                 DB::table('backup_policy_node')->insert(
                     DB::table('nodes')
                         ->whereRaw('tags @> ?::jsonb', [$policy->node_tags])
@@ -78,7 +78,7 @@ return new class extends Migration
                 );
             });
 
-        Schema::table('backup_policies', function (Blueprint $table) {
+        Schema::table('backup_policies', function (Blueprint $table): void {
             $table->dropColumn('node_tags');
         });
     }

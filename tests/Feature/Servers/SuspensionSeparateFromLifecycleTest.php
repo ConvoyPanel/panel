@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(fn () => Cache::flush());
 
-it('suspends without disturbing the lifecycle', function () {
+it('suspends without disturbing the lifecycle', function (): void {
     fakeProxmox();
     [$_owner, $_node, $server] = createServerModel();
     $server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
@@ -23,7 +23,7 @@ it('suspends without disturbing the lifecycle', function () {
         ->and($server->fresh()->isSuspended())->toBeTrue();
 });
 
-it('unsuspends without disturbing the lifecycle', function () {
+it('unsuspends without disturbing the lifecycle', function (): void {
     fakeProxmox();
     [$_owner, $_node, $server] = createServerModel();
     $server->update([
@@ -37,7 +37,7 @@ it('unsuspends without disturbing the lifecycle', function () {
         ->and($server->fresh()->isSuspended())->toBeFalse();
 });
 
-it('restores the original suspension time when unsuspending fails', function () {
+it('restores the original suspension time when unsuspending fails', function (): void {
     Http::fake(['*' => Http::response(['errors' => ['boom']], 500)]);
     [$_owner, $_node, $server] = createServerModel();
     $suspendedAt = now()->subDays(3)->startOfSecond();
@@ -50,7 +50,7 @@ it('restores the original suspension time when unsuspending fails', function () 
     expect($server->fresh()->suspended_at->equalTo($suspendedAt))->toBeTrue();
 });
 
-it('blocks client API access to a suspended server that is otherwise ready', function () {
+it('blocks client API access to a suspended server that is otherwise ready', function (): void {
     [$owner, $_node, $server] = createServerModel();
     $server->update([
         'lifecycle' => ServerLifecycle::READY,
@@ -64,7 +64,7 @@ it('blocks client API access to a suspended server that is otherwise ready', fun
         ->assertConflict();
 });
 
-it('blocks reinstalling a suspended server', function () {
+it('blocks reinstalling a suspended server', function (): void {
     [$owner, $_node, $server] = createServerModel();
     $server->update([
         'lifecycle' => ServerLifecycle::READY,
@@ -78,7 +78,7 @@ it('blocks reinstalling a suspended server', function () {
         ->assertJsonPath('code', 'server_suspended');
 });
 
-it('blocks retrying installation on a suspended server', function () {
+it('blocks retrying installation on a suspended server', function (): void {
     [$owner, $_node, $server] = createServerModel();
     $server->update([
         'lifecycle' => ServerLifecycle::INSTALL_FAILED,
@@ -93,7 +93,7 @@ it('blocks retrying installation on a suspended server', function () {
     expect($server->fresh()->lifecycle)->toBe(ServerLifecycle::INSTALL_FAILED);
 });
 
-it('exposes lifecycle and suspension as separate fields', function () {
+it('exposes lifecycle and suspension as separate fields', function (): void {
     [$_owner, $_node, $server] = createServerModel();
     $admin = User::factory()->create(['is_root_admin' => true]);
     $server->update([
@@ -108,7 +108,7 @@ it('exposes lifecycle and suspension as separate fields', function () {
         ->assertJsonPath('data.suspended_at', fn ($value) => $value !== null);
 });
 
-it('counts a suspended ready server as suspended rather than ready', function () {
+it('counts a suspended ready server as suspended rather than ready', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     [$_owner, $node, $server] = createServerModel();
     $server->update([

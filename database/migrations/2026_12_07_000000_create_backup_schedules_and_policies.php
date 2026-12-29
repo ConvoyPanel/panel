@@ -21,7 +21,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('backup_schedules', function (Blueprint $table) {
+        Schema::create('backup_schedules', function (Blueprint $table): void {
             $table->id();
             $table->uuid()->unique();
             $table->foreignId('server_id')->constrained()->cascadeOnDelete();
@@ -38,7 +38,7 @@ return new class extends Migration
             $table->index(['is_enabled', 'next_run_at']);
         });
 
-        Schema::create('backup_policies', function (Blueprint $table) {
+        Schema::create('backup_policies', function (Blueprint $table): void {
             $table->id();
             $table->uuid()->unique();
             $table->string('name', 40);
@@ -60,14 +60,14 @@ return new class extends Migration
             $table->index(['is_enabled', 'next_run_at']);
         });
 
-        Schema::create('backup_policy_node', function (Blueprint $table) {
+        Schema::create('backup_policy_node', function (Blueprint $table): void {
             $table->foreignId('backup_policy_id')->constrained()->cascadeOnDelete();
             $table->foreignId('node_id')->constrained()->cascadeOnDelete();
 
             $table->primary(['backup_policy_id', 'node_id']);
         });
 
-        Schema::create('backup_policy_overrides', function (Blueprint $table) {
+        Schema::create('backup_policy_overrides', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('backup_policy_id')->constrained()->cascadeOnDelete();
             $table->foreignId('server_id')->constrained()->cascadeOnDelete();
@@ -87,7 +87,7 @@ return new class extends Migration
             $table->index('next_run_at');
         });
 
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->string('trigger', 16)->default('manual')->after('name');
             $table->foreignId('backup_schedule_id')->nullable()->after('trigger')
                 ->constrained()->nullOnDelete();
@@ -101,7 +101,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->dropIndex(['backup_policy_id', 'scheduled_for']);
             $table->dropConstrainedForeignId('backup_policy_id');
             $table->dropConstrainedForeignId('backup_schedule_id');

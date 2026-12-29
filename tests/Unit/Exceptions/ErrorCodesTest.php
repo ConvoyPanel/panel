@@ -34,7 +34,7 @@ function sourceFiles(): array
         ->all();
 }
 
-it('gives every refusal with a message a code', function () {
+it('gives every refusal with a message a code', function (): void {
     $bare = collect(sourceFiles())
         ->flatMap(function (string $path) {
             preg_match_all(
@@ -50,7 +50,7 @@ it('gives every refusal with a message a code', function () {
     expect($bare)->toBe([]);
 });
 
-it('gives every exception that answers a request a code', function () {
+it('gives every exception that answers a request a code', function (): void {
     $without = collect(sourceFiles())
         ->filter(fn (string $path) => str_starts_with($path, 'app/Exceptions/'))
         ->map(fn (string $path) => str_replace(['app/', '/', '.php'], ['App\\', '\\', ''], $path))
@@ -62,7 +62,7 @@ it('gives every exception that answers a request a code', function () {
     expect($without)->toBe([]);
 });
 
-it('lists every code in the API reference', function () {
+it('lists every code in the API reference', function (): void {
     // These pick one of several codes.
     $choosing = [
         'app/Exceptions/Http/Api/MalformedRequestException.php',
@@ -100,7 +100,7 @@ it('lists every code in the API reference', function () {
         ->and($listed->duplicates()->all())->toBe([]);
 });
 
-it('documents the common codes as the API reference has them', function () {
+it('documents the common codes as the API reference has them', function (): void {
     preg_match_all('/^\| (\d{3}) \| `(\w+)` \|/m', File::get(base_path('docs/api.md')), $rows);
     $documented = array_combine($rows[2], array_map(intval(...), $rows[1]));
     $listed = array_map(fn (array $entry) => $entry[0], [...ErrorCatalog::COMMON, ...ErrorCatalog::APPLICATION, ...ErrorCatalog::CLIENT]);
@@ -110,7 +110,7 @@ it('documents the common codes as the API reference has them', function () {
         ->and($documented)->toHaveKeys(['server_locked', 'server_build_not_saved', 'node_unreachable']);
 });
 
-it('gives an error without a code of its own the one of its status', function () {
+it('gives an error without a code of its own the one of its status', function (): void {
     Route::get('/api/client/v1/__gone', fn () => abort(404));
     Route::get('/api/client/v1/__broken', fn () => throw new LogicException('secret'));
     config(['app.debug' => false]);
@@ -120,7 +120,7 @@ it('gives an error without a code of its own the one of its status', function ()
     getJson('/api/client/v1/servers')->assertUnauthorized()->assertExactJson(['message' => 'Unauthenticated.', 'code' => 'unauthenticated']);
 });
 
-it('answers with the status, the message and the code', function () {
+it('answers with the status, the message and the code', function (): void {
     Route::get('/api/refused', fn () => throw RefusedException::conflict('relay_in_use', 'Move these nodes first.'));
     Route::get('/api/limited', fn () => throw RefusedException::tooManyRequests('backup_rate_limited', 'Later.', 30));
 

@@ -13,7 +13,7 @@ use App\Services\Api\CreateApplicationTokenService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 
-it('revokes API tokens when an admin is demoted', function () {
+it('revokes API tokens when an admin is demoted', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create(['is_root_admin' => true]);
     $target->createToken('test', ApiKeyType::ACCOUNT);
@@ -30,7 +30,7 @@ it('revokes API tokens when an admin is demoted', function () {
     expect($target->fresh()->tokens()->count())->toBe(0);
 });
 
-it('keeps API tokens when an update does not demote the user', function () {
+it('keeps API tokens when an update does not demote the user', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create(['is_root_admin' => true]);
     $target->createToken('test', ApiKeyType::ACCOUNT);
@@ -44,7 +44,7 @@ it('keeps API tokens when an update does not demote the user', function () {
     expect($target->fresh()->tokens()->count())->toBe(1);
 });
 
-it('deletes users through the deletion service cleanup path', function () {
+it('deletes users through the deletion service cleanup path', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
     $target->createToken('test', ApiKeyType::ACCOUNT);
@@ -70,7 +70,7 @@ it('deletes users through the deletion service cleanup path', function () {
         ->and($handler->read('target-device'))->toBe('');
 });
 
-it('mints a single-use signed SSO link for a user', function () {
+it('mints a single-use signed SSO link for a user', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
@@ -105,7 +105,7 @@ function allowBreachCheck(): void
     Http::fake(['https://api.pwnedpasswords.com/*' => Http::response('', 200)]);
 }
 
-it('creates a user under the panel password policy', function () {
+it('creates a user under the panel password policy', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     allowBreachCheck();
 
@@ -124,7 +124,7 @@ it('creates a user under the panel password policy', function () {
     expect(Hash::check(ADMIN_SET_PASSPHRASE, $created->password))->toBeTrue();
 });
 
-it('holds an admin-set password to the same policy as a self-chosen one', function () {
+it('holds an admin-set password to the same policy as a self-chosen one', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     allowBreachCheck();
 
@@ -149,7 +149,7 @@ it('holds an admin-set password to the same policy as a self-chosen one', functi
     expect(User::query()->where('email', 'wren@example.com')->exists())->toBeFalse();
 });
 
-it('leaves the password alone when the field is left blank', function () {
+it('leaves the password alone when the field is left blank', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create(['password' => Hash::make('Password123!')]);
     $before = $target->password;
@@ -165,7 +165,7 @@ it('leaves the password alone when the field is left blank', function () {
     expect($target->fresh()->password)->toBe($before);
 });
 
-it('resets another account password when one is supplied', function () {
+it('resets another account password when one is supplied', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create(['password' => Hash::make('Password123!')]);
     allowBreachCheck();
@@ -180,7 +180,7 @@ it('resets another account password when one is supplied', function () {
     expect(Hash::check(ADMIN_SET_PASSPHRASE, $target->fresh()->password))->toBeTrue();
 });
 
-it('signs the account out everywhere when an admin resets its password', function () {
+it('signs the account out everywhere when an admin resets its password', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create(['remember_token' => 'old-token']);
     $target->createToken('cli', ApiKeyType::ACCOUNT);
@@ -209,7 +209,7 @@ it('signs the account out everywhere when an admin resets its password', functio
         ->and($target->apiKeys()->count())->toBe(0);
 });
 
-it('keeps the API keys of an admin changing their own password', function () {
+it('keeps the API keys of an admin changing their own password', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $admin->createToken('cli', ApiKeyType::ACCOUNT);
     allowBreachCheck();
@@ -223,7 +223,7 @@ it('keeps the API keys of an admin changing their own password', function () {
     expect($admin->apiKeys()->count())->toBe(1);
 });
 
-it('leaves sessions alone when an update does not touch the password', function () {
+it('leaves sessions alone when an update does not touch the password', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
@@ -244,7 +244,7 @@ it('leaves sessions alone when an update does not touch the password', function 
     expect(SessionRecord::query()->where('user_id', $target->id)->exists())->toBeTrue();
 });
 
-it('refuses to let an admin demote or delete their own account', function () {
+it('refuses to let an admin demote or delete their own account', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     // Both are one-way doors: the screen you would undo them from is the one you just lost.
@@ -261,7 +261,7 @@ it('refuses to let an admin demote or delete their own account', function () {
         ->and(User::query()->whereKey($admin->id)->exists())->toBeTrue();
 });
 
-it('searches users by name, email fragment and id', function () {
+it('searches users by name, email fragment and id', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true, 'name' => 'Operator', 'email' => 'ops@example.com']);
     $target = User::factory()->create(['name' => 'Wren Alcott', 'email' => 'wren@contoso.test']);
 
@@ -279,7 +279,7 @@ it('searches users by name, email fragment and id', function () {
         ->and($emails('nobody'))->toBe([]);
 });
 
-it('sorts the list by the columns the admin table offers', function () {
+it('sorts the list by the columns the admin table offers', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true, 'name' => 'Beatrix']);
     $other = User::factory()->create(['name' => 'Aurelio']);
 
@@ -297,7 +297,7 @@ it('sorts the list by the columns the admin table offers', function () {
     expect($other->fresh())->not->toBeNull();
 });
 
-it('reports what the account owns as one aggregate, in bytes', function () {
+it('reports what the account owns as one aggregate, in bytes', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
     $node = Node::factory()->create();
@@ -338,7 +338,7 @@ it('reports what the account owns as one aggregate, in bytes', function () {
     ]);
 });
 
-it('reports no bandwidth ceiling once a server is unmetered', function () {
+it('reports no bandwidth ceiling once a server is unmetered', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
@@ -356,7 +356,7 @@ it('reports no bandwidth ceiling once a server is unmetered', function () {
         ->and($resources['servers_count'])->toBe(2);
 });
 
-it('counts only servers that were never built as not built', function () {
+it('counts only servers that were never built as not built', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
@@ -373,7 +373,7 @@ it('counts only servers that were never built as not built', function () {
         ->assertJsonPath('data.resources.unbuilt_count', 3);
 });
 
-it('counts the credentials on the account and finds its last sign-in', function () {
+it('counts the credentials on the account and finds its last sign-in', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
@@ -396,7 +396,7 @@ it('counts the credentials on the account and finds its last sign-in', function 
         ->and($payload['last_login_at'])->not->toBeNull();
 });
 
-it('does not count an admin\'s "Sign in as" as the customer\'s last sign-in', function () {
+it('does not count an admin\'s "Sign in as" as the customer\'s last sign-in', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
     $token = app(CreateApplicationTokenService::class)->handle($admin, 'billing')->plainTextToken;
@@ -426,7 +426,7 @@ it('does not count an admin\'s "Sign in as" as the customer\'s last sign-in', fu
     expect($lastLogin())->not->toBeNull();
 });
 
-it('says when the account\'s invite lapses, and null once there is none', function () {
+it('says when the account\'s invite lapses, and null once there is none', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
     $target = User::factory()->create();
 
@@ -446,7 +446,7 @@ it('says when the account\'s invite lapses, and null once there is none', functi
     expect($show())->toBeNull();
 });
 
-it('keeps the detail fields off the list and the session payload', function () {
+it('keeps the detail fields off the list and the session payload', function (): void {
     $admin = User::factory()->create(['is_root_admin' => true]);
 
     // The same UserData object is the client's own session payload and `createdBy` on an API key.

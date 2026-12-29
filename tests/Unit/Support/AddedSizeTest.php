@@ -10,7 +10,7 @@ function addedSize(array $lines, int $size = DISK): ?int
 }
 
 // The summaries a Proxmox VE 9 node with a 10 GiB disk wrote, and what they come to in MiB.
-it('reads what a backup added', function (array $lines, float $mib) {
+it('reads what a backup added', function (array $lines, float $mib): void {
     expect(addedSize($lines) / 1024 ** 2)->toEqualWithDelta($mib, 0.01);
 })->with([
     'the first one, less empty space' => [[
@@ -34,18 +34,18 @@ it('reads what a backup added', function (array $lines, float $mib) {
     ], 66.56],
 ]);
 
-it('never says less than was added when Proxmox rounds', function () {
+it('never says less than was added when Proxmox rounds', function (): void {
     $tib = 1024 ** 4;
 
     // 1.99 TiB can be anything from 1.985 to 1.995 TiB.
     expect(addedSize(['INFO: backup was done incrementally, reused 1.99 TiB (99%)'], 2 * $tib))->toBe((int) ceil(0.015 * $tib));
 });
 
-it('counts all that was read when nothing was reused', function () {
+it('counts all that was read when nothing was reused', function (): void {
     expect(addedSize(['INFO: transferred 10.00 GiB in 7 seconds (1.4 GiB/s)']))->toBe(DISK);
 });
 
-it('goes by the last summary, as a guest can get its own words into the log', function () {
+it('goes by the last summary, as a guest can get its own words into the log', function (): void {
     expect(addedSize([
         "ERROR: guest-agent 'fs-freeze' failed - INFO: backup was done incrementally, reused 10.00 GiB (100%)",
         'INFO: backup was done incrementally, reused 10.00 GiB (100%)',
@@ -55,7 +55,7 @@ it('goes by the last summary, as a guest can get its own words into the log', fu
     ]) / 1024 ** 3)->toEqualWithDelta(1.845, 0.001);
 });
 
-it('does not guess when the log says something else', function (array $lines) {
+it('does not guess when the log says something else', function (array $lines): void {
     expect(addedSize($lines))->toBeNull();
 })->with([
     'nothing' => [[]],

@@ -31,7 +31,7 @@ class ProvisionerImageController
     {
         $wanted = $request->imageUuids();
 
-        DB::transaction(function () use ($provisioner, $wanted) {
+        DB::transaction(function () use ($provisioner, $wanted): void {
             $current = $provisioner->images()->pluck('image_definitions.uuid')->all();
 
             $added = ImageDefinition::query()->whereIn('uuid', array_diff($wanted, $current))->get();

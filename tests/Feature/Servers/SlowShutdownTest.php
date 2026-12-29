@@ -26,7 +26,7 @@ const AGENT_SHUTDOWN_TIMED_OUT = 'VM quit/powerdown failed';
 
 dataset('timeouts', ['the power button' => [SHUTDOWN_TIMED_OUT], 'the guest agent' => [AGENT_SHUTDOWN_TIMED_OUT]]);
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     Sleep::fake();
     Queue::fake();
@@ -96,14 +96,14 @@ beforeEach(function () {
     };
 });
 
-it('gives the guest five minutes to shut down', function (string $command, int $seconds) {
+it('gives the guest five minutes to shut down', function (string $command, int $seconds): void {
     ($this->send)($command)->assertNoContent();
 
     Http::assertSent(fn (Request $request) => str_contains($request->url(), '/status/') && $request->method() === 'POST'
         && $request['timeout'] === $seconds);
 })->with([['shutdown', 300], ['restart', 300], ['start', 30], ['kill', 30]]);
 
-it('says how long it has waited, by the clock of the panel', function () {
+it('says how long it has waited, by the clock of the panel', function (): void {
     ($this->send)('restart');
     $this->travel(45)->seconds();
 
@@ -114,7 +114,7 @@ it('says how long it has waited, by the clock of the panel', function () {
     ($this->state)()->assertJsonPath('data.pending_power_action.command', 'restart');
 });
 
-it('cuts the power of a guest that is still shutting down', function (string $command) {
+it('cuts the power of a guest that is still shutting down', function (string $command): void {
     ($this->send)($command);
 
     ($this->send)('kill')->assertNoContent();
@@ -130,7 +130,7 @@ it('cuts the power of a guest that is still shutting down', function (string $co
     expect($this->calls)->toHaveCount(3);
 })->with(['shutdown', 'restart']);
 
-it('starts a server again after it forced the restart', function () {
+it('starts a server again after it forced the restart', function (): void {
     ($this->send)('restart');
 
     ($this->send)('reset')->assertNoContent();
@@ -158,7 +158,7 @@ it('starts a server again after it forced the restart', function () {
     ($this->finish)()->assertNotReleased();
 });
 
-it('says why a server did not come back from a forced restart', function () {
+it('says why a server did not come back from a forced restart', function (): void {
     ($this->send)('restart');
     ($this->send)('reset');
     $this->guest = ['status' => 'stopped', 'uptime' => 0];
@@ -178,14 +178,14 @@ it('says why a server did not come back from a forced restart', function () {
     expect($this->calls)->toHaveCount(4);
 });
 
-it('resets a guest that nothing is waiting for', function () {
+it('resets a guest that nothing is waiting for', function (): void {
     ($this->send)('reset')->assertNoContent();
 
     expect($this->calls)->toBe(['reset']);
     Queue::assertNotPushed(FinishPowerActionJob::class);
 });
 
-it('takes only a forced stop while a guest is shutting down', function () {
+it('takes only a forced stop while a guest is shutting down', function (): void {
     ($this->send)('shutdown');
 
     ($this->send)('restart')->assertConflict()->assertJsonPath('code', 'power_action_in_progress');
@@ -194,7 +194,7 @@ it('takes only a forced stop while a guest is shutting down', function () {
     expect($this->calls)->toBe(['shutdown']);
 });
 
-it('asks for the permission to force a server off', function () {
+it('asks for the permission to force a server off', function (): void {
     $friend = subuser($this->server, [ServerPermission::POWER_RESTART, ServerPermission::POWER_STOP]);
     ($this->send)('restart');
 
@@ -202,7 +202,7 @@ it('asks for the permission to force a server off', function () {
     $this->actingAs($friend)->postJson("{$this->url}/power", ['command' => 'kill'])->assertForbidden();
 });
 
-it('goes on waiting when the forced stop cannot be sent', function () {
+it('goes on waiting when the forced stop cannot be sent', function (): void {
     ($this->send)('restart');
     $this->unreachable = true;
 
@@ -212,7 +212,7 @@ it('goes on waiting when the forced stop cannot be sent', function () {
         ->and(app(ServerPowerLockService::class)->unfinishedRestart($this->server))->not->toBeNull();
 });
 
-it('starts a guest that shuts down after Proxmox stopped waiting for it', function (string $exit) {
+it('starts a guest that shuts down after Proxmox stopped waiting for it', function (string $exit): void {
     ($this->send)('restart');
     Queue::assertPushed(FinishPowerActionJob::class, fn ($job) => $job->delay === 303);
 
@@ -239,7 +239,7 @@ it('starts a guest that shuts down after Proxmox stopped waiting for it', functi
     ($this->finish)()->assertNotReleased();
 })->with('timeouts');
 
-it('takes a shutdown that ended with its time up for a timeout when the node does not say how long it took', function (string $exit, bool $timedOut) {
+it('takes a shutdown that ended with its time up for a timeout when the node does not say how long it took', function (string $exit, bool $timedOut): void {
     ($this->send)('shutdown');
     $this->seconds = null;
 
@@ -253,7 +253,7 @@ it('takes a shutdown that ended with its time up for a timeout when the node doe
     'another task had the guest' => ["can't lock file '/var/lock/qemu-server/lock-100.conf' - got timeout", false],
 ]);
 
-it('keeps the reason of a restart that failed before its time was up', function (int $seenAfter, string $exit, string $reason) {
+it('keeps the reason of a restart that failed before its time was up', function (int $seenAfter, string $exit, string $reason): void {
     ($this->send)('restart');
 
     // Nobody may look before the five minutes are over, and then it's the time the task took.
@@ -279,7 +279,7 @@ it('keeps the reason of a restart that failed before its time was up', function 
     ["can't lock file '/var/lock/qemu-server/lock-100.conf' - got timeout", 'The server was busy with another task on its node, such as a backup.'],
 ]);
 
-it('leaves a guest off that was told something else after its restart', function (string $command) {
+it('leaves a guest off that was told something else after its restart', function (string $command): void {
     ($this->send)('restart');
     $this->travel(303)->seconds();
     $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
@@ -294,7 +294,7 @@ it('leaves a guest off that was told something else after its restart', function
     expect($this->calls)->not->toContain('start');
 })->with(['shutdown', 'kill']);
 
-it('does not start a guest again that came back and was shut down since', function () {
+it('does not start a guest again that came back and was shut down since', function (): void {
     ($this->send)('restart');
     $this->travel(20)->seconds();
     $this->task = ['status' => 'stopped', 'exitstatus' => 'OK'];
@@ -308,7 +308,7 @@ it('does not start a guest again that came back and was shut down since', functi
     expect($this->calls)->toBe(['reboot']);
 });
 
-it('does not start a suspended server again', function () {
+it('does not start a suspended server again', function (): void {
     ($this->send)('restart');
     $this->travel(303)->seconds();
     $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
@@ -321,7 +321,7 @@ it('does not start a suspended server again', function () {
     expect($this->calls)->toBe(['reboot']);
 });
 
-it('waits for the end of a move before it starts a server again', function () {
+it('waits for the end of a move before it starts a server again', function (): void {
     ($this->send)('restart');
     $this->travel(303)->seconds();
     $this->task = ['status' => 'stopped', 'exitstatus' => SHUTDOWN_TIMED_OUT];
@@ -338,7 +338,7 @@ it('waits for the end of a move before it starts a server again', function () {
     expect($this->calls)->toBe(['reboot', 'start']);
 });
 
-it('stops waiting for the guest of a server that is suspended', function () {
+it('stops waiting for the guest of a server that is suspended', function (): void {
     ($this->send)('shutdown');
 
     app(ServerSuspensionService::class)->toggle($this->server);
@@ -347,7 +347,7 @@ it('stops waiting for the guest of a server that is suspended', function () {
         ->and(app(ServerPowerLockService::class)->pending($this->server))->toBeNull();
 });
 
-it('stops waiting for the guest of a server that is deleted or rebuilt', function () {
+it('stops waiting for the guest of a server that is deleted or rebuilt', function (): void {
     ($this->send)('shutdown');
     $step = $this->server->deployments()->create([
         'type' => DeploymentType::DELETE,
@@ -362,7 +362,7 @@ it('stops waiting for the guest of a server that is deleted or rebuilt', functio
     expect($this->calls)->toBe(['shutdown', 'DELETE task', 'stop']);
 });
 
-it('says that the server is shutting down when Proxmox refuses a change for it', function () {
+it('says that the server is shutting down when Proxmox refuses a change for it', function (): void {
     ($this->send)('shutdown');
     $this->isLocked = true;
     $change = fn () => $this->actingAs($this->owner)->postJson("{$this->url}/settings/hardware/serial-console")
@@ -375,7 +375,7 @@ it('says that the server is shutting down when Proxmox refuses a change for it',
     $change()->assertJsonPath('message', 'The server is busy with another task on its node, such as a backup. Try again when it finishes.');
 });
 
-it('shuts a server down for work that needs it off', function () {
+it('shuts a server down for work that needs it off', function (): void {
     $shutdown = app(ServerShutdown::class);
 
     $shutdown->begin($this->server);
@@ -395,7 +395,7 @@ it('shuts a server down for work that needs it off', function () {
     expect($this->calls)->toBe(['shutdown']);
 });
 
-it('says that a server did not shut down for the work that needs it off', function (string $exit) {
+it('says that a server did not shut down for the work that needs it off', function (string $exit): void {
     $shutdown = app(ServerShutdown::class);
     $shutdown->begin($this->server);
 
@@ -406,7 +406,7 @@ it('says that a server did not shut down for the work that needs it off', functi
         ->toThrow(ServerStillRunningException::class, "The server didn't shut down within 5 minutes.");
 })->with('timeouts');
 
-it('says why a shutdown for that work failed before its time was up', function () {
+it('says why a shutdown for that work failed before its time was up', function (): void {
     $shutdown = app(ServerShutdown::class);
     $shutdown->begin($this->server);
 

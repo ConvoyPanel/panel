@@ -56,7 +56,7 @@ function sendHeartbeat(string $bearer, string $body): TestResponse
     ], $body);
 }
 
-it('accepts a heartbeat signed with the installation secret', function () {
+it('accepts a heartbeat signed with the installation secret', function (): void {
     $node = Node::factory()->withAgent()->create();
     $body = heartbeatBody($node);
 
@@ -69,7 +69,7 @@ it('accepts a heartbeat signed with the installation secret', function () {
  * Byte for byte what Anchor's `heartbeat_token` produces: jsonwebtoken's
  * default header, integer timestamps, claims in this order.
  */
-it('accepts a token shaped the way Anchor signs it', function () {
+it('accepts a token shaped the way Anchor signs it', function (): void {
     $node = Node::factory()->withAgent()->create();
     $body = heartbeatBody($node);
     $now = time();
@@ -90,7 +90,7 @@ it('accepts a token shaped the way Anchor signs it', function () {
     sendHeartbeat("{$header}.{$claims}.{$signature}", $body)->assertOk();
 });
 
-it('accepts each token once', function () {
+it('accepts each token once', function (): void {
     $node = Node::factory()->withAgent()->create();
     $body = heartbeatBody($node);
     $token = heartbeatToken($node, $body);
@@ -102,7 +102,7 @@ it('accepts each token once', function () {
         ->assertJsonPath('message', 'This heartbeat token was already used.');
 });
 
-it('refuses a token with no id', function () {
+it('refuses a token with no id', function (): void {
     $node = Node::factory()->withAgent()->create();
     $body = heartbeatBody($node);
     $config = Configuration::forSymmetricSigner(new Sha256, InMemory::plainText((string) $node->anchorSecret()));
@@ -120,14 +120,14 @@ it('refuses a token with no id', function () {
     sendHeartbeat($token, $body)->assertUnauthorized();
 });
 
-it('still accepts the uuid and secret from an older Anchor', function () {
+it('still accepts the uuid and secret from an older Anchor', function (): void {
     $node = Node::factory()->withAgent()->create();
     $body = heartbeatBody($node);
 
     sendHeartbeat($node->anchorUuid().'.'.$node->anchorSecret(), $body)->assertOk();
 });
 
-it('refuses a token that does not verify', function (Closure $overrides) {
+it('refuses a token that does not verify', function (Closure $overrides): void {
     $node = Node::factory()->withAgent()->create();
     $body = heartbeatBody($node);
 
@@ -143,13 +143,13 @@ it('refuses a token that does not verify', function (Closure $overrides) {
     'naming no installation' => [fn () => ['sub' => 'no-such-installation']],
 ]);
 
-it('refuses a bearer whose id is not a uuid', function () {
+it('refuses a bearer whose id is not a uuid', function (): void {
     $node = Node::factory()->withAgent()->create();
 
     sendHeartbeat('not-a-uuid.'.$node->anchorSecret(), heartbeatBody($node))->assertUnauthorized();
 });
 
-it('refuses another installation\'s token', function () {
+it('refuses another installation\'s token', function (): void {
     $node = Node::factory()->withAgent()->create();
     $other = Node::factory()->withAgent()->create();
     $body = heartbeatBody($node);
@@ -161,7 +161,7 @@ it('refuses another installation\'s token', function () {
     )->assertUnauthorized();
 });
 
-it('refuses a console token minted for the agent', function () {
+it('refuses a console token minted for the agent', function (): void {
     $node = Node::factory()->withAgent()->create();
     $body = heartbeatBody($node);
     $token = app(JWTService::class)->issue(
@@ -176,7 +176,7 @@ it('refuses a console token minted for the agent', function () {
     sendHeartbeat($token, $body)->assertUnauthorized();
 });
 
-it('checks a node that was unreachable, or never checked, as soon as its Anchor reports in', function (array $state, bool $polls) {
+it('checks a node that was unreachable, or never checked, as soon as its Anchor reports in', function (array $state, bool $polls): void {
     $node = Node::factory()->withAgent()->create();
     $node->forceFill($state)->save();
     $body = heartbeatBody($node);

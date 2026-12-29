@@ -17,7 +17,7 @@ return new class extends Migration
     public function up(): void
     {
         foreach (self::COLUMNS as $table => $columns) {
-            Schema::table($table, function (Blueprint $blueprint) use ($columns) {
+            Schema::table($table, function (Blueprint $blueprint) use ($columns): void {
                 foreach ($columns as $column) {
                     $blueprint->index($column);
                 }
@@ -28,7 +28,7 @@ return new class extends Migration
     public function down(): void
     {
         foreach (self::COLUMNS as $table => $columns) {
-            Schema::table($table, function (Blueprint $blueprint) use ($columns) {
+            Schema::table($table, function (Blueprint $blueprint) use ($columns): void {
                 foreach ($columns as $column) {
                     $blueprint->dropIndex([$column]);
                 }

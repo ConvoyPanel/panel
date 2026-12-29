@@ -23,7 +23,7 @@ class FiltersAddressWildcard implements Filter
             return;
         }
 
-        $query->where(function (Builder $query) use ($values) {
+        $query->where(function (Builder $query) use ($values): void {
             foreach ($values as $value) {
                 $value = (string) $value;
 

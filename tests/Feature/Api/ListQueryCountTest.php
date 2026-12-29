@@ -28,7 +28,7 @@ function queriesFor(string $url, User $user): array
     ));
 }
 
-it('lists servers without a query per server', function (string $url, Closure $viewer) {
+it('lists servers without a query per server', function (string $url, Closure $viewer): void {
     $owner = User::factory()->create();
     $node = Node::factory()->create();
     $node->storages()->attach(Storage::factory()->create());
@@ -65,7 +65,7 @@ it('lists servers without a query per server', function (string $url, Closure $v
     'client' => ['/api/client/v1/servers', fn (User $owner) => $owner],
 ]);
 
-it('says for each server whether its node has a storage for backups', function () {
+it('says for each server whether its node has a storage for backups', function (): void {
     $owner = User::factory()->create();
     foreach (['images,backup', 'images'] as $i => $contents) {
         $node = Node::factory()->create();

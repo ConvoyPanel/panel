@@ -15,7 +15,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('system_actors', function (Blueprint $table) {
+        Schema::create('system_actors', function (Blueprint $table): void {
             $table->id();
             $table->string('name')->default('System');
             $table->timestamps();
@@ -28,7 +28,7 @@ return new class extends Migration
             'updated_at' => now(),
         ]);
 
-        Schema::table('personal_access_tokens', function (Blueprint $table) {
+        Schema::table('personal_access_tokens', function (Blueprint $table): void {
             $table->foreignId('created_by')->nullable()->after('type')
                 ->constrained('users')->nullOnDelete();
         });
@@ -36,7 +36,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('personal_access_tokens', function (Blueprint $table) {
+        Schema::table('personal_access_tokens', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('created_by');
         });
 

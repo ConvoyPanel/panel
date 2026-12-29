@@ -12,7 +12,7 @@ use Illuminate\Testing\TestResponse;
  * belongs to, and the column is generated from it. These cover the two halves of that — the value
  * always tracks base_ip, and a caller cannot set it to something base_ip contradicts.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     $this->group = AddressBlockGroup::factory()->create();
 });
@@ -34,7 +34,7 @@ function storeVersionedBlock(array $overrides = []): TestResponse
     );
 }
 
-it('reads the version off base_ip', function () {
+it('reads the version off base_ip', function (): void {
     $v4 = AddressBlock::factory()->create(['base_ip' => '192.0.2.0']);
     $v6 = AddressBlock::factory()->ipv6()->create(['base_ip' => '2001:db8::']);
 
@@ -45,14 +45,14 @@ it('reads the version off base_ip', function () {
     expect(AddressBlock::where('version', 'ipv6')->pluck('id')->all())->toBe([$v6->id]);
 });
 
-it('answers for an unsaved block, which the geometry validator builds', function () {
+it('answers for an unsaved block, which the geometry validator builds', function (): void {
     $block = new AddressBlock(['base_ip' => '2001:db8::', 'prefix_length_from' => 48, 'prefix_length_to' => 128]);
 
     expect($block->version)->toBe(AddressVersion::IPv6)
         ->and($block->maxPrefixLength())->toBe(128);
 });
 
-it('drops a mass-assigned version rather than writing to the generated column', function () {
+it('drops a mass-assigned version rather than writing to the generated column', function (): void {
     // The store endpoint validates `version` and hands the whole validated payload to create(),
     // so the guard is what keeps that from reaching Postgres as an insert into a generated column.
     $block = $this->group->addressBlocks()->create([
@@ -68,7 +68,7 @@ it('drops a mass-assigned version rather than writing to the generated column', 
         ->and($block->fresh()->version)->toBe(AddressVersion::IPv4);
 });
 
-it('tracks base_ip when it changes underneath the row', function () {
+it('tracks base_ip when it changes underneath the row', function (): void {
     $block = AddressBlock::factory()->create(['base_ip' => '192.0.2.0']);
 
     DB::table('address_blocks')->where('id', $block->id)->update(['base_ip' => '2001:db8::']);
@@ -76,13 +76,13 @@ it('tracks base_ip when it changes underneath the row', function () {
     expect($block->fresh()->version)->toBe(AddressVersion::IPv6);
 });
 
-it('rejects a base ip of a different family than the declared version', function () {
+it('rejects a base ip of a different family than the declared version', function (): void {
     storeVersionedBlock(['version' => 'ipv6'])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['base_ip']);
 });
 
-it('stores the version derived from the submitted base ip', function () {
+it('stores the version derived from the submitted base ip', function (): void {
     $response = storeVersionedBlock([
         'version' => 'ipv6',
         'base_ip' => '2001:db8::',

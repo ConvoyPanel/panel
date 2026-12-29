@@ -8,7 +8,7 @@ use App\Services\Api\CreateApplicationTokenService;
  * The generated API reference at /api/docs. One generation per test is a few seconds, so this
  * checks the things that would make the reference useless rather than every endpoint.
  */
-it('describes the application api', function () {
+it('describes the application api', function (): void {
     $spec = $this->actingAs(User::factory()->create())
         ->getJson('/api/docs/application.json')
         ->assertOk()
@@ -37,7 +37,7 @@ it('describes the application api', function () {
         ->and($spec['paths']['/servers/{server}/settings/build']['patch'])->toHaveKey('requestBody');
 });
 
-it('describes the client api separately', function () {
+it('describes the client api separately', function (): void {
     $spec = $this->actingAs(User::factory()->create())
         ->getJson('/api/docs/client.json')
         ->assertOk()
@@ -47,10 +47,10 @@ it('describes the client api separately', function () {
         ->not->toContain('/webhooks');
 });
 
-describe('who can read it', function () {
+describe('who can read it', function (): void {
     beforeEach(fn () => $this->documents = ['/api/docs/application.json', '/api/docs/client.json']);
 
-    it('sends a signed-out browser to sign in, and says 401 to a program', function () {
+    it('sends a signed-out browser to sign in, and says 401 to a program', function (): void {
         $this->get('/api/docs')->assertRedirect(url('/auth/login?redirect=%2Fapi%2Fdocs'));
         $this->get('/api/docs/client')->assertRedirect(url('/auth/login?redirect=%2Fapi%2Fdocs%2Fclient'));
 
@@ -59,7 +59,7 @@ describe('who can read it', function () {
         }
     });
 
-    it('is open to an account, a token of either kind, and anyone once public', function (Closure $as) {
+    it('is open to an account, a token of either kind, and anyone once public', function (Closure $as): void {
         $as();
 
         $this->get('/api/docs/client.json')->assertOk()->assertJsonStructure(['openapi', 'paths']);
@@ -74,7 +74,7 @@ describe('who can read it', function () {
         'anyone' => [fn () => config(['convoy.api.docs_public' => true])],
     ]);
 
-    it('is closed to a token that no longer works', function (Closure $spoil, int $status) {
+    it('is closed to a token that no longer works', function (Closure $spoil, int $status): void {
         $token = app(CreateApplicationTokenService::class)->handle(null, 'docs');
         $spoil($token->accessToken);
 

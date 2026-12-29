@@ -19,7 +19,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->string('status')->default(NodeStatus::UNKNOWN->value)->after('verify_tls');
             // The classified ConnectionErrorCode: why it is unreachable, not just that it is.
             $table->string('status_code')->nullable()->after('status');
@@ -36,7 +36,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn([
                 'status',
                 'status_code',

@@ -32,7 +32,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('anchor_enrollment_keys', function (Blueprint $table) {
+        Schema::create('anchor_enrollment_keys', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->string('name');

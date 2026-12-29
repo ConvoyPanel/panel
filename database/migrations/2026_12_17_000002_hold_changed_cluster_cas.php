@@ -12,7 +12,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->text('pending_tls_ca')->nullable()->after('tls_ca');
             $table->timestamp('pending_tls_ca_at')->nullable()->after('pending_tls_ca');
         });
@@ -20,7 +20,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn(['pending_tls_ca', 'pending_tls_ca_at']);
         });
     }

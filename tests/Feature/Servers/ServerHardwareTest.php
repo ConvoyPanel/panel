@@ -18,14 +18,14 @@ function fakeHardware(array $config, array $pending = []): void
     ]);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->admin = User::factory()->create(['is_root_admin' => true]);
     [, , $this->server] = createServerModel();
     $this->server->update(['lifecycle' => ServerLifecycle::READY]);
     $this->url = "/api/admin/servers/{$this->server->uuid}/settings/hardware";
 });
 
-it('reads the CPU type, start on boot and agent from the guest', function () {
+it('reads the CPU type, start on boot and agent from the guest', function (): void {
     fakeHardware(['cpu' => 'cputype=host,flags=+aes', 'onboot' => 1, 'agent' => 'enabled=1,fstrim_cloned_disks=1'], [
         ['key' => 'cpu', 'value' => 'host', 'pending' => 'x86-64-v3'],
     ]);
@@ -38,7 +38,7 @@ it('reads the CPU type, start on boot and agent from the guest', function () {
         ->assertJsonPath('data.has_pending_changes', true);
 });
 
-it('changes only what was asked, keeps the other options, and remembers it for a rebuild', function () {
+it('changes only what was asked, keeps the other options, and remembers it for a rebuild', function (): void {
     fakeHardware(['cpu' => 'host,flags=+aes', 'agent' => 'enabled=1,fstrim_cloned_disks=1']);
 
     $this->actingAs($this->admin)->patchJson($this->url, [
@@ -59,7 +59,7 @@ it('changes only what was asked, keeps the other options, and remembers it for a
         ->toBe(['cpu_type', 'start_on_boot']);
 });
 
-it('turns the agent off without losing its other options', function () {
+it('turns the agent off without losing its other options', function (): void {
     fakeHardware(['cpu' => 'kvm64', 'agent' => 'enabled=1,type=virtio']);
 
     $this->actingAs($this->admin)->patchJson($this->url, ['qemu_agent' => false])->assertOk();
@@ -68,14 +68,14 @@ it('turns the agent off without losing its other options', function () {
         && $request['agent'] === 'enabled=0,type=virtio');
 });
 
-it('refuses a CPU type that isn\'t a model name', function () {
+it('refuses a CPU type that isn\'t a model name', function (): void {
     fakeHardware(['cpu' => 'host']);
 
     $this->actingAs($this->admin)->patchJson($this->url, ['cpu_type' => 'host,flags=+pcid'])
         ->assertJsonValidationErrors(['cpu_type' => 'Use a CPU model name, such as host or x86-64-v2-AES.']);
 });
 
-it("passes on Proxmox's reason for refusing a CPU model", function () {
+it("passes on Proxmox's reason for refusing a CPU model", function (): void {
     Http::fake([
         '*/config' => fn (Request $request) => $request->method() === 'GET'
             ? Http::response(['data' => ['cpu' => 'host', 'digest' => 'abc']])

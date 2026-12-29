@@ -35,8 +35,8 @@ function sorted(string $url, string $sort, string $field, ?User $as = null): arr
         ->json("data.*.{$field}");
 }
 
-describe('servers', function () {
-    beforeEach(function () {
+describe('servers', function (): void {
+    beforeEach(function (): void {
         $this->zoe = User::factory()->create(['name' => 'Zoe']);
         $this->adam = User::factory()->create(['name' => 'adam']);
         $east = Node::factory()->create(['display_name' => 'East']);
@@ -51,7 +51,7 @@ describe('servers', function () {
         }
     });
 
-    it('sorts the admin list', function (string $sort, array $expected) {
+    it('sorts the admin list', function (string $sort, array $expected): void {
         expect(sorted('/api/admin/servers', $sort, 'name'))->toBe($expected);
     })->with([
         'name' => ['name', ['Alpha', 'bravo', 'charlie']],
@@ -62,7 +62,7 @@ describe('servers', function () {
         'node' => ['node', ['charlie', 'bravo', 'Alpha']],
     ]);
 
-    it('sorts the owner\'s own list', function (string $sort, array $expected) {
+    it('sorts the owner\'s own list', function (string $sort, array $expected): void {
         expect(sorted('/api/client/v1/servers', $sort, 'name', $this->zoe))->toBe($expected);
     })->with([
         'name' => ['name', ['bravo', 'charlie']],
@@ -70,13 +70,13 @@ describe('servers', function () {
         'hostname, descending' => ['-hostname', ['charlie', 'bravo']],
     ]);
 
-    it('refuses a sort the list does not have', function () {
+    it('refuses a sort the list does not have', function (): void {
         $this->actingAs(admin())->getJson('/api/admin/servers?sort=user_id')->assertUnprocessable();
     });
 });
 
-describe('names', function () {
-    it('sorts numbers by value and accents with their letter', function (string $sort, array $expected) {
+describe('names', function (): void {
+    it('sorts numbers by value and accents with their letter', function (string $sort, array $expected): void {
         foreach (['app 38', 'Zürich', 'app 4', 'Ángel', 'anna', 'zebra'] as $name) {
             Server::factory()->create(['name' => $name]);
         }
@@ -87,15 +87,15 @@ describe('names', function () {
         'descending' => ['-name', ['Zürich', 'zebra', 'app 38', 'app 4', 'anna', 'Ángel']],
     ]);
 
-    it('takes names that differ only in case for the same, and goes by id', function () {
+    it('takes names that differ only in case for the same, and goes by id', function (): void {
         $ids = collect(['anna', 'ANNA', 'Anna'])->map(fn (string $name) => Server::factory()->create(['name' => $name])->id);
 
         expect(sorted('/api/admin/servers', 'name', 'id'))->toBe($ids->all());
     });
 });
 
-describe('users', function () {
-    it('come by name unless asked otherwise, each once', function () {
+describe('users', function (): void {
+    it('come by name unless asked otherwise, each once', function (): void {
         $users = User::factory()->count(6)->sequence(['name' => 'anna adams'], ['name' => 'Anna Evans'], ['name' => 'Bo'])->create();
         $viewer = admin();
         $viewer->forceFill(['name' => 'Zoe'])->save();
@@ -112,7 +112,7 @@ describe('users', function () {
             ->and(array_unique($ids))->toHaveCount($users->count() + 1);
     });
 
-    it('sorts by the name of the role, Superadmin first', function (string $sort) {
+    it('sorts by the name of the role, Superadmin first', function (string $sort): void {
         foreach (['Support', 'Billing', 'NOC 10', 'NOC 2'] as $name) {
             User::factory()->create(['name' => $name])
                 ->forceFill(['admin_role_id' => (AdminRole::firstWhere('name', $name) ?? AdminRole::forceCreate(['name' => $name, 'permissions' => []]))->id])->save();
@@ -126,7 +126,7 @@ describe('users', function () {
     })->with(['is_root_admin', 'admin_role_id']);
 });
 
-it('sorts nodes', function (string $sort, array $expected) {
+it('sorts nodes', function (string $sort, array $expected): void {
     $node = fn (string $name, string $fqdn, int $memory, NodeStatus $status, int $checkedMinutesAgo) => Node::factory()
         ->create(['display_name' => $name, 'fqdn' => $fqdn, 'memory' => $memory * 1024 ** 2])
         ->forceFill(['status' => $status, 'status_checked_at' => now()->subMinutes($checkedMinutesAgo)])
@@ -151,8 +151,8 @@ it('sorts nodes', function (string $sort, array $expected) {
     'memory, descending' => ['-memory', ['Alpha', 'bravo', 'charlie']],
 ]);
 
-describe('IPAM', function () {
-    it('sorts block groups', function (string $sort, array $expected) {
+describe('IPAM', function (): void {
+    it('sorts block groups', function (string $sort, array $expected): void {
         [$half, $full, $sparse, $empty] = collect(['Half', 'full', 'sparse', 'empty'])
             ->map(fn (string $name) => AddressBlockGroup::factory()->create(['name' => $name]))
             ->all();
@@ -190,7 +190,7 @@ describe('IPAM', function () {
         'in use, descending' => ['-in_use', ['full', 'Half', 'empty', 'sparse']],
     ]);
 
-    it('sorts a group\'s nodes', function (string $sort, array $expected) {
+    it('sorts a group\'s nodes', function (string $sort, array $expected): void {
         $group = AddressBlockGroup::factory()->create();
         foreach ([['bravo', 'a.test', 'vmbr2'], ['Alpha', 'b.test', 'vmbr1']] as [$name, $fqdn, $bridge]) {
             $node = Node::factory()->create(['display_name' => $name, 'fqdn' => $fqdn]);
@@ -205,7 +205,7 @@ describe('IPAM', function () {
         'interface' => ['name', ['Alpha', 'bravo']],
     ]);
 
-    it('sorts a block\'s addresses', function (string $sort, array $expected) {
+    it('sorts a block\'s addresses', function (string $sort, array $expected): void {
         [, , $server] = createServerModel();
         $block = AddressBlock::factory()->create(['base_ip' => '10.0.0.0', 'prefix_length_from' => 28]);
         $address = Address::factory()->for($block, 'addressBlock');
@@ -225,7 +225,7 @@ describe('IPAM', function () {
     ]);
 });
 
-it('sorts API tokens', function (string $sort, array $expected) {
+it('sorts API tokens', function (string $sort, array $expected): void {
     $zoe = User::factory()->create(['name' => 'Zoe']);
     $adam = User::factory()->create(['name' => 'Adam']);
 
@@ -251,8 +251,8 @@ it('sorts API tokens', function (string $sort, array $expected) {
     'expiry, soonest first' => ['expires_at', ['charlie', 'Alpha', 'bravo']],
 ]);
 
-describe('webhooks', function () {
-    beforeEach(function () {
+describe('webhooks', function (): void {
+    beforeEach(function (): void {
         $webhook = fn (string $url, ?string $description, bool $enabled) => Webhook::create([
             'url' => $url, 'description' => $description, 'is_enabled' => $enabled,
             'events' => ['*'], 'secret' => Webhook::generateSecret(),
@@ -272,7 +272,7 @@ describe('webhooks', function () {
         $delivery($alpha, 5, 1, 200);
     });
 
-    it('sorts webhooks', function (string $sort, array $expected) {
+    it('sorts webhooks', function (string $sort, array $expected): void {
         expect(array_map(
             fn (string $url) => Str::between($url, '//', '.'),
             sorted('/api/admin/webhooks', $sort, 'url'),
@@ -285,7 +285,7 @@ describe('webhooks', function () {
         'latest delivery, newest first' => ['-latest_delivery', ['bravo', 'alpha', 'charlie']],
     ]);
 
-    it('sorts a webhook\'s deliveries', function (string $sort, array $expected) {
+    it('sorts a webhook\'s deliveries', function (string $sort, array $expected): void {
         expect(sorted("/api/admin/webhooks/{$this->bravo->uuid}/deliveries", $sort, 'attempts'))->toBe($expected);
     })->with([
         'time' => ['created_at', [1, 2, 3]],
@@ -295,7 +295,7 @@ describe('webhooks', function () {
 });
 
 // An ISO whose size nobody gave is stored as 0 and shown as unknown.
-it('sorts ISOs', function (string $sort, array $expected) {
+it('sorts ISOs', function (string $sort, array $expected): void {
     ISO::factory()->create(['name' => 'bravo', 'file_name' => 'a.iso', 'size' => 300]);
     ISO::factory()->create(['name' => 'Alpha', 'file_name' => 'c.iso', 'size' => 0]);
     ISO::factory()->create(['name' => 'charlie', 'file_name' => 'b.iso', 'size' => 100]);
@@ -308,7 +308,7 @@ it('sorts ISOs', function (string $sort, array $expected) {
     'size, descending' => ['-size', ['bravo', 'charlie', 'Alpha']],
 ]);
 
-it('sorts a server\'s backups', function (string $sort, array $expected) {
+it('sorts a server\'s backups', function (string $sort, array $expected): void {
     [$owner, , $server] = createServerModel();
     foreach ([['bravo', 300, now(), 1], ['Alpha', 100, now(), 3], ['charlie', 200, null, 2]] as [$name, $size, $completedAt, $daysAgo]) {
         Backup::factory()->for($server)->create(['name' => $name, 'size' => $size, 'completed_at' => $completedAt])

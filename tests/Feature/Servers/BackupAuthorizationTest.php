@@ -14,23 +14,23 @@ use Illuminate\Support\Facades\Gate;
  * `ServerPolicy` and the other class was never consulted. This suite is the evidence for deleting
  * it, and the guard against the two drifting back apart.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     fakeProxmox();
 
     [$this->owner, , $this->server] = createServerModel();
     $this->backup = Backup::factory()->create(['server_id' => $this->server->id]);
 });
 
-it('resolves a Server argument to the server policy', function () {
+it('resolves a Server argument to the server policy', function (): void {
     expect(Gate::getPolicyFor(Server::class))->toBeInstanceOf(ServerPolicy::class);
 });
 
-it('has no policy registered for the backup model', function () {
+it('has no policy registered for the backup model', function (): void {
     // A Backup is never the subject of an authorization check; it is reached through its server.
     expect(Gate::getPolicyFor(Backup::class))->toBeNull();
 });
 
-it('answers each backup ability from the server policy alone', function () {
+it('answers each backup ability from the server policy alone', function (): void {
     // The proof: a sub-user is not the owner and is not an admin, so nothing in the old
     // BackupPolicy could ever have returned true for them -- its `before` only admitted those two
     // and its `__call` returned nothing. An *allow* here can only have come from ServerPolicy.
@@ -46,7 +46,7 @@ it('answers each backup ability from the server policy alone', function () {
         ->and(Gate::forUser($deleter)->allows('createBackup', $this->server))->toBeFalse();
 });
 
-it('reaches the same answer through the HTTP endpoints', function () {
+it('reaches the same answer through the HTTP endpoints', function (): void {
     $deleter = subuser($this->server, [ServerPermission::BACKUP_DELETE]);
 
     assertReached($this->actingAs($deleter)->deleteJson(
@@ -65,7 +65,7 @@ it('reaches the same answer through the HTTP endpoints', function () {
         ->assertSuccessful();
 });
 
-it('denies an unmapped ability rather than falling through', function () {
+it('denies an unmapped ability rather than falling through', function (): void {
     // `__call` is the catch-all for the twenty mapped abilities. Anything else has to be a denial,
     // or an endpoint added without being classified would be open to every sub-user.
     $anyone = subuser($this->server, ServerPermission::cases());

@@ -11,10 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->renameColumn('storage', 'backup_storage');
             $table->dropColumn(['last_pinged', 'latency']);
-            $table->after('port', function (Blueprint $table) {
+            $table->after('port', function (Blueprint $table): void {
                 $table->integer('memory')->unsigned();
                 $table->integer('memory_overallocate')->default(0);
                 $table->integer('disk')->unsigned();
@@ -29,9 +29,9 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->renameColumn('backup_storage', 'storage');
-            $table->after('port', function (Blueprint $table) {
+            $table->after('port', function (Blueprint $table): void {
                 $table->integer('latency')->nullable();
                 $table->timestamp('last_pinged')->nullable();
             });

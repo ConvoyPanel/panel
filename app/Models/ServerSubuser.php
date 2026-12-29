@@ -102,7 +102,7 @@ class ServerSubuser extends Model
     {
         parent::boot();
 
-        static::creating(function (self $subuser) {
+        static::creating(function (self $subuser): void {
             $subuser->uuid ??= Str::uuid()->toString();
         });
     }

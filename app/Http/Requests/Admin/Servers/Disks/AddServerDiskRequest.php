@@ -35,7 +35,7 @@ class AddServerDiskRequest extends BaseApiRequest
                 'integer',
                 // Reject a disk that won't fit the target storage: its free space less the
                 // reserve, and its overallocation if it has one. See StorageCapacityService.
-                function (string $attribute, mixed $value, Closure $fail) use ($server) {
+                function (string $attribute, mixed $value, Closure $fail) use ($server): void {
                     $storage = Storage::find($this->input('storage_id'));
                     if (! $storage instanceof Storage) {
                         return;

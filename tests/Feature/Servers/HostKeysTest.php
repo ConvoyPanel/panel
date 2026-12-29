@@ -54,7 +54,7 @@ function getHostKeys(Server $server, $user = null)
     return test()->actingAs($user ?? $server->user)->getJson("/api/client/v1/servers/{$server->uuid}/host-keys");
 }
 
-it('reads the host keys through the guest agent and keeps them', function () {
+it('reads the host keys through the guest agent and keeps them', function (): void {
     fakeGuestFiles([
         'ssh_host_ed25519_key.pub' => HOST_KEY_ED25519." root@web-01\n",
         'ssh_host_ecdsa_key.pub' => HOST_KEY_ECDSA." root@web-01\n",
@@ -82,7 +82,7 @@ it('reads the host keys through the guest agent and keeps them', function () {
         ->and($server->host_keys_fetched_at)->not->toBeNull();
 });
 
-it('leaves out a key type the guest has no file for', function () {
+it('leaves out a key type the guest has no file for', function (): void {
     fakeGuestFiles(['ssh_host_ed25519_key.pub' => HOST_KEY_ED25519."\n"]);
     [, , $server] = createServerModel();
 
@@ -92,7 +92,7 @@ it('leaves out a key type the guest has no file for', function () {
         ->assertJsonPath('data.keys.0.type', 'ed25519');
 });
 
-it('leaves out a file that is not a key of its type', function () {
+it('leaves out a file that is not a key of its type', function (): void {
     fakeGuestFiles([
         'ssh_host_ed25519_key.pub' => HOST_KEY_ED25519."\n",
         // An RSA key in the ECDSA file, and nonsense in the RSA one.
@@ -106,7 +106,7 @@ it('leaves out a file that is not a key of its type', function () {
         ->assertJsonCount(1, 'data.keys');
 });
 
-it('says when a guest that answers has no host keys', function () {
+it('says when a guest that answers has no host keys', function (): void {
     fakeGuestFiles([]);
     [, , $server] = createServerModel();
 
@@ -116,7 +116,7 @@ it('says when a guest that answers has no host keys', function () {
         ->assertJsonPath('data.failure', null);
 });
 
-it('reads a Windows guest from ProgramData', function () {
+it('reads a Windows guest from ProgramData', function (): void {
     fakeGuestFiles(['ssh_host_ed25519_key.pub' => HOST_KEY_ED25519."\r\n"]);
     [, , $server] = createServerModel();
     $image = installableImage();
@@ -130,7 +130,7 @@ it('reads a Windows guest from ProgramData', function () {
     Http::assertSent(fn (Request $request) => hostKeyFileRequested($request) === 'C:\\ProgramData\\ssh\\ssh_host_ed25519_key.pub');
 });
 
-it('shows the keys from the last read while the server is off', function () {
+it('shows the keys from the last read while the server is off', function (): void {
     fakeFileReadError("VM 100 is not running\n");
     [, , $server] = createServerModel();
     $server->update(['host_keys' => [HOST_KEY_ED25519], 'host_keys_fetched_at' => '2026-12-12 09:30:00']);
@@ -144,7 +144,7 @@ it('shows the keys from the last read while the server is off', function () {
     expect($server->refresh()->host_keys)->toBe([HOST_KEY_ED25519]);
 });
 
-it('says why nothing could be read', function (string $message, string $failure) {
+it('says why nothing could be read', function (string $message, string $failure): void {
     fakeFileReadError($message);
     [, , $server] = createServerModel();
 
@@ -161,7 +161,7 @@ it('says why nothing could be read', function (string $message, string $failure)
     'file reads disabled' => ["Agent error: The command guest-file-open has been disabled for this instance\n", 'file_reads_blocked'],
 ]);
 
-it('lets a sub-user with no permissions read them', function () {
+it('lets a sub-user with no permissions read them', function (): void {
     fakeGuestFiles(['ssh_host_ed25519_key.pub' => HOST_KEY_ED25519."\n"]);
     [, , $server] = createServerModel();
 
@@ -170,7 +170,7 @@ it('lets a sub-user with no permissions read them', function () {
         ->assertJsonPath('data.keys.0.fingerprint', HOST_KEY_ED25519_FINGERPRINT);
 });
 
-it('forgets the keys when the server is rebuilt', function () {
+it('forgets the keys when the server is rebuilt', function (): void {
     fakeProxmox();
     Queue::fake();
     [$user, , $server] = createServerModel();
@@ -192,7 +192,7 @@ it('forgets the keys when the server is rebuilt', function () {
         ->and($server->host_keys_fetched_at)->toBeNull();
 });
 
-it('forgets the keys when a backup is restored', function () {
+it('forgets the keys when a backup is restored', function (): void {
     Http::fake([
         '*/status/current' => Http::response(
             file_get_contents(base_path('tests/Fixtures/Repositories/Server/GetStoppedServerStatusData.json')),

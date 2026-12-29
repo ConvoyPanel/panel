@@ -59,7 +59,7 @@ class MigrationQueueService
         bool $acknowledged,
         ?User $requester,
     ): void {
-        DB::transaction(function () use ($servers, $target, $storageId, $interfaceId, $acknowledged, $requester) {
+        DB::transaction(function () use ($servers, $target, $storageId, $interfaceId, $acknowledged, $requester): void {
             QueuedMigration::query()->waiting()->whereIn('server_id', $servers->pluck('id'))->delete();
 
             $batch = (string) Str::uuid();
@@ -99,7 +99,7 @@ class MigrationQueueService
             ->whereHas('server', fn ($query) => $query->whereIn('uuid', $uuids))
             ->with(['server', 'node'])
             ->get()
-            ->each(function (QueuedMigration $queued) {
+            ->each(function (QueuedMigration $queued): void {
                 $queued->delete();
 
                 Audit::record(AuditEvent::ADMIN_SERVER_MIGRATION_CANCELED, $queued->server, ['node' => $queued->node->name]);
@@ -195,7 +195,7 @@ class MigrationQueueService
 
     private function refuse(QueuedMigration $queued, Throwable $exception): void
     {
-        DB::transaction(function () use ($queued, $exception) {
+        DB::transaction(function () use ($queued, $exception): void {
             // The move may have got as far as a deployment of its own.
             $deployment = $queued->server->deployments()
                 ->where('type', DeploymentType::MIGRATE)

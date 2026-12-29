@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  * server deletes them without the panel hearing of it.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->user, $this->node, $this->server] = createServerModel();
     $this->server->update(['vmid' => 100, 'smbios_uuid' => '11fe2c20-4b5e-48b5-bc59-83a7ce139fbd']);
     $this->storage = Storage::factory()->create(['name' => 'pbs', 'pve_type' => 'pbs', 'is_pve_shared' => true, 'pve_content' => 'backup']);
@@ -60,7 +60,7 @@ function checkArchives(array $nodes): void
     app()->call([new CheckBackupArchivesJob(test()->storage->id), 'handle']);
 }
 
-it('marks a backup whose archive is gone, and stops counting it', function () {
+it('marks a backup whose archive is gone, and stops counting it', function (): void {
     $kept = finishedBackup();
     $gone = finishedBackup(['file_name' => 'vm/100/2026-12-16T03:00:05Z', 'created_at' => '2026-12-17 03:00:03']);
     $running = finishedBackup(['file_name' => null, 'completed_at' => null, 'created_at' => '2026-12-17 03:00:04']);
@@ -78,7 +78,7 @@ it('marks a backup whose archive is gone, and stops counting it', function () {
         ->assertJsonPath('data.1.is_missing', true);
 });
 
-it('takes the mark off when the archive is back', function () {
+it('takes the mark off when the archive is back', function (): void {
     $backup = finishedBackup(['missing_since' => now()->subDay()]);
 
     checkArchives([$this->node->name => [['name' => 'vm/100/2026-12-17T03:00:05Z']]]);
@@ -86,7 +86,7 @@ it('takes the mark off when the archive is back', function () {
     expect($backup->fresh()->missing_since)->toBeNull();
 });
 
-it('marks nothing while a node that may have the archive does not answer', function () {
+it('marks nothing while a node that may have the archive does not answer', function (): void {
     $this->storage->update(['is_pve_shared' => false]);
     $other = Node::factory()->create(['name' => 'other']);
     $other->storages()->attach($this->storage);
@@ -97,7 +97,7 @@ it('marks nothing while a node that may have the archive does not answer', funct
     expect($backup->fresh()->missing_since)->toBeNull();
 });
 
-it('marks nothing when a backup server lists nothing', function () {
+it('marks nothing when a backup server lists nothing', function (): void {
     // As it does for another user than the one that made the backups.
     $backup = finishedBackup();
 
@@ -106,7 +106,7 @@ it('marks nothing when a backup server lists nothing', function () {
     expect($backup->fresh()->missing_since)->toBeNull();
 });
 
-it('marks the backups of a backup server that is no longer in Proxmox', function () {
+it('marks the backups of a backup server that is no longer in Proxmox', function (): void {
     $backup = finishedBackup();
 
     checkArchives([$this->node->name => "storage 'pbs' does not exist"]);
@@ -114,7 +114,7 @@ it('marks the backups of a backup server that is no longer in Proxmox', function
     expect($backup->fresh()->missing_since)->not->toBeNull();
 });
 
-it('asks one node about a shared storage', function () {
+it('asks one node about a shared storage', function (): void {
     Node::factory()->create(['name' => 'other'])->storages()->attach($this->storage);
     finishedBackup();
 
@@ -123,7 +123,7 @@ it('asks one node about a shared storage', function () {
     expect(Http::recorded(fn (Request $request) => str_contains($request->url(), 'content=backup')))->toHaveCount(1);
 });
 
-it('names a backup from before archive names were read', function () {
+it('names a backup from before archive names were read', function (): void {
     $backup = finishedBackup(['file_name' => null, 'size' => 0]);
 
     checkArchives([$this->node->name => [
@@ -137,7 +137,7 @@ it('names a backup from before archive names were read', function () {
         ->missing_since->toBeNull();
 });
 
-it('leaves one alone that two archives could belong to', function () {
+it('leaves one alone that two archives could belong to', function (): void {
     $backup = finishedBackup(['file_name' => null, 'size' => 0]);
 
     checkArchives([$this->node->name => [
@@ -148,7 +148,7 @@ it('leaves one alone that two archives could belong to', function () {
     expect($backup->fresh())->file_name->toBeNull()->missing_since->toBeNull();
 });
 
-it('protects the archive of a backup locked before Proxmox was told', function () {
+it('protects the archive of a backup locked before Proxmox was told', function (): void {
     finishedBackup(['is_locked' => true]);
 
     checkArchives([$this->node->name => [['name' => 'vm/100/2026-12-17T03:00:05Z']]]);
@@ -156,7 +156,7 @@ it('protects the archive of a backup locked before Proxmox was told', function (
     Http::assertSent(fn (Request $request) => $request->method() === 'PUT' && $request['protected'] === 1);
 });
 
-it('checks every storage with backups, each in its own job', function () {
+it('checks every storage with backups, each in its own job', function (): void {
     finishedBackup();
     Storage::factory()->create();
 
@@ -165,7 +165,7 @@ it('checks every storage with backups, each in its own job', function () {
     Queue::assertPushed(CheckBackupArchivesJob::class, 1);
 });
 
-it('records which backup server a storage points to, and that Proxmox deletes backups on it', function () {
+it('records which backup server a storage points to, and that Proxmox deletes backups on it', function (): void {
     $definition = ['storage' => 'pbs', 'type' => 'pbs', 'server' => 'PBS.example.com', 'datastore' => 'main', 'prune-backups' => 'keep-last=3'];
     Http::fake([
         '*/api2/json/storage/pbs' => function () use (&$definition) {
@@ -197,7 +197,7 @@ it('records which backup server a storage points to, and that Proxmox deletes ba
         ->and($row($theirs)['retention'])->toBeNull();
 });
 
-it('gives two storages of one network share the same target', function (array $config, ?string $target) {
+it('gives two storages of one network share the same target', function (array $config, ?string $target): void {
     Http::fake([
         '*/api2/json/storage/pbs' => Http::response(['data' => ['storage' => 'pbs', ...$config]]),
         '*/content?content=backup*' => Http::response(['data' => []]),
@@ -213,7 +213,7 @@ it('gives two storages of one network share the same target', function (array $c
     'a local disk' => [['type' => 'dir', 'path' => '/var/lib/vz'], null],
 ]);
 
-it('corrects which node a backup is on, on a storage that each node has for itself', function () {
+it('corrects which node a backup is on, on a storage that each node has for itself', function (): void {
     $other = Node::factory()->create();
     $this->storage->update(['name' => 'local', 'pve_type' => 'dir', 'is_pve_shared' => false]);
     $other->storages()->attach($this->storage);

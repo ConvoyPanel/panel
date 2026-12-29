@@ -12,7 +12,7 @@ use App\Models\NetworkInterface;
 use App\Models\Node;
 use Illuminate\Support\Facades\Bus;
 
-it('records only the fields an address block update changed', function () {
+it('records only the fields an address block update changed', function (): void {
     $group = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->for($group)->create([
         'name' => 'Before',
@@ -54,7 +54,7 @@ function addressBlockPayload(AddressBlock $block, array $overrides = []): array
     ], $overrides);
 }
 
-it('hands a block\'s MAC out uppercase and colon-separated, however it was typed', function () {
+it('hands a block\'s MAC out uppercase and colon-separated, however it was typed', function (): void {
     $group = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->for($group)->create([
         'base_ip' => '192.0.2.0',
@@ -77,7 +77,7 @@ it('hands a block\'s MAC out uppercase and colon-separated, however it was typed
         ->toBe('bc:24:11:87:bf:59');
 });
 
-it('finds a block by its MAC in any case', function () {
+it('finds a block by its MAC in any case', function (): void {
     $group = AddressBlockGroup::factory()->create();
     AddressBlock::factory()->for($group)->create(['mac_address' => 'BC:24:11:87:BF:59']);
 
@@ -92,7 +92,7 @@ it('finds a block by its MAC in any case', function () {
         ->assertJsonCount(1, 'data');
 });
 
-it('syncs the block\'s servers when its MAC changes', function () {
+it('syncs the block\'s servers when its MAC changes', function (): void {
     Bus::fake([BatchSyncNetworkSettingsJob::class]);
     $group = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->for($group)->create([
@@ -113,7 +113,7 @@ it('syncs the block\'s servers when its MAC changes', function () {
     Bus::assertDispatched(BatchSyncNetworkSettingsJob::class);
 });
 
-it('does not sync the block\'s servers when its MAC is only retyped in another case', function () {
+it('does not sync the block\'s servers when its MAC is only retyped in another case', function (): void {
     Bus::fake([BatchSyncNetworkSettingsJob::class]);
     $group = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->for($group)->create([
@@ -134,7 +134,7 @@ it('does not sync the block\'s servers when its MAC is only retyped in another c
     Bus::assertNotDispatched(BatchSyncNetworkSettingsJob::class);
 });
 
-it('searches blocks by name, MAC or address', function (string $search) {
+it('searches blocks by name, MAC or address', function (string $search): void {
     $group = AddressBlockGroup::factory()->create();
     AddressBlock::factory()->for($group)->create([
         'name' => 'Public',
@@ -151,7 +151,7 @@ it('searches blocks by name, MAC or address', function (string $search) {
         ->assertJsonCount(1, 'data');
 })->with(['publ', 'bc:24:11:87:bf:59', '192.0.2.1']);
 
-it('filters blocks by base IP or gateway', function (string $filter, string $value) {
+it('filters blocks by base IP or gateway', function (string $filter, string $value): void {
     $group = AddressBlockGroup::factory()->create();
     AddressBlock::factory()->for($group)->create([
         'base_ip' => '192.0.2.0',
@@ -195,7 +195,7 @@ function ipv6Block(bool $assigned = false): array
 
 // It was compared as text: the edit was refused as a move when an address was
 // assigned, and otherwise deleted the free addresses as if the block had moved.
-it('treats an IPv6 base IP typed another way as unchanged', function (bool $assigned) {
+it('treats an IPv6 base IP typed another way as unchanged', function (bool $assigned): void {
     [$group, $block, $address] = ipv6Block($assigned);
 
     $this->actingAs(admin())
@@ -214,7 +214,7 @@ it('treats an IPv6 base IP typed another way as unchanged', function (bool $assi
     'with an address assigned' => true,
 ]);
 
-it('still refuses to move a block with assigned addresses to another network', function () {
+it('still refuses to move a block with assigned addresses to another network', function (): void {
     [$group, $block] = ipv6Block(assigned: true);
 
     $this->actingAs(admin())
@@ -226,7 +226,7 @@ it('still refuses to move a block with assigned addresses to another network', f
         ->assertJsonValidationErrors(['base_ip']);
 });
 
-it('still clears a block\'s free addresses when it moves to another network', function () {
+it('still clears a block\'s free addresses when it moves to another network', function (): void {
     [$group, $block, $address] = ipv6Block();
 
     $this->actingAs(admin())
@@ -239,7 +239,7 @@ it('still clears a block\'s free addresses when it moves to another network', fu
     expect(Address::query()->whereKey($address->id)->exists())->toBeFalse();
 });
 
-it('refuses a base IP that isn\'t an address, rather than failing', function (string $method, array $body) {
+it('refuses a base IP that isn\'t an address, rather than failing', function (string $method, array $body): void {
     $group = AddressBlockGroup::factory()->create();
     $block = AddressBlock::factory()->for($group)->create([
         'base_ip' => '192.0.2.0',
@@ -260,7 +260,7 @@ it('refuses a base IP that isn\'t an address, rather than failing', function (st
     'edited with none' => ['put', ['base_ip' => null]],
 ]);
 
-it('sorts blocks by each sortable column', function (string $sort, array $expected) {
+it('sorts blocks by each sortable column', function (string $sort, array $expected): void {
     $group = AddressBlockGroup::factory()->create();
     $blocks = [
         // 8 units, 3 of the 6 usable in use: 50%.
@@ -314,8 +314,8 @@ it('sorts blocks by each sortable column', function (string $sort, array $expect
     'in use, descending' => ['-in_use', ['full', 'half', 'sparse', 'empty']],
 ]);
 
-describe('a new block', function () {
-    beforeEach(function () {
+describe('a new block', function (): void {
+    beforeEach(function (): void {
         $this->pool = AddressBlockGroup::factory()->create(['name' => 'public']);
         $this->add = fn (array $overrides = [], ?AddressBlockGroup $pool = null) => $this->actingAs(admin())->postJson(
             '/api/admin/address-block-groups/'.($pool ?? $this->pool)->id.'/address-blocks',
@@ -336,7 +336,7 @@ describe('a new block', function () {
             ->networkInterfaces()->attach($bridge->id, ['vlan_tag' => $vlan]);
     });
 
-    it('has all its addresses, with the network, gateway and broadcast held back', function () {
+    it('has all its addresses, with the network, gateway and broadcast held back', function (): void {
         ($this->add)()
             ->assertSuccessful()
             ->assertJsonPath('data.capacity.generated_count', 256)
@@ -344,21 +344,21 @@ describe('a new block', function () {
             ->assertJsonPath('data.capacity.available_count', 253);
     });
 
-    it('has them all in one go however many there are', function () {
+    it('has them all in one go however many there are', function (): void {
         ($this->add)(['base_ip' => '10.200.0.0', 'gateway' => '10.200.0.1', 'prefix_length_from' => 16])
             ->assertSuccessful()
             ->assertJsonPath('data.capacity.generated_count', 65536);
     });
 
-    it('is stored by its network address', function () {
+    it('is stored by its network address', function (): void {
         ($this->add)(['base_ip' => '203.0.113.7'])->assertJsonPath('data.base_ip', '203.0.113.0');
     });
 
-    it('can have its gateway outside of it', function () {
+    it('can have its gateway outside of it', function (): void {
         ($this->add)(['gateway' => '198.51.100.1'])->assertSuccessful();
     });
 
-    it('is refused where another block in the pool has its addresses', function (string $base, int $prefix) {
+    it('is refused where another block in the pool has its addresses', function (string $base, int $prefix): void {
         ($this->add)()->assertSuccessful();
 
         ($this->add)(['base_ip' => $base, 'gateway' => null, 'prefix_length_from' => $prefix])
@@ -369,7 +369,7 @@ describe('a new block', function () {
         'around it' => ['203.0.112.0', 23],
     ]);
 
-    it('is refused where a pool on the same node has its addresses', function () {
+    it('is refused where a pool on the same node has its addresses', function (): void {
         $node = Node::factory()->create();
         $other = AddressBlockGroup::factory()->create(['name' => 'other']);
         ($this->attach)($this->pool, NetworkInterface::factory()->for($node)->create(['name' => 'vmbr0']));
@@ -385,7 +385,7 @@ describe('a new block', function () {
         ($this->add)(pool: $elsewhere)->assertSuccessful();
     });
 
-    it('can use a private range again on another VLAN of the node', function () {
+    it('can use a private range again on another VLAN of the node', function (): void {
         $bridge = NetworkInterface::factory()->for(Node::factory())->create(['is_vlan_aware' => true]);
         $vlan20 = AddressBlockGroup::factory()->create();
         $untagged = AddressBlockGroup::factory()->create();
@@ -400,7 +400,7 @@ describe('a new block', function () {
         ($this->add)($private, $untagged)->assertJsonValidationErrorFor('base_ip');
     });
 
-    it('can\'t come to a node or a pool that has its addresses', function () {
+    it('can\'t come to a node or a pool that has its addresses', function (): void {
         $node = Node::factory()->create();
         $other = AddressBlockGroup::factory()->create(['name' => 'other']);
         $free = NetworkInterface::factory()->for($node)->create(['name' => 'vmbr1']);
@@ -418,7 +418,7 @@ describe('a new block', function () {
     });
 });
 
-it('creates the addresses again when a block\'s range changes', function () {
+it('creates the addresses again when a block\'s range changes', function (): void {
     $block = AddressBlock::factory()->for(AddressBlockGroup::factory())->create([
         'base_ip' => '192.0.2.0', 'gateway' => null, 'prefix_length_from' => 24, 'prefix_length_to' => 32,
     ]);
@@ -429,7 +429,7 @@ it('creates the addresses again when a block\'s range changes', function () {
     expect($block->addresses()->count())->toBe(16);
 });
 
-it('holds the new gateway back when it moves, and frees the old one', function () {
+it('holds the new gateway back when it moves, and frees the old one', function (): void {
     $block = AddressBlock::factory()->for(AddressBlockGroup::factory())->create([
         'base_ip' => '192.0.2.0', 'gateway' => '192.0.2.1', 'prefix_length_from' => 29, 'prefix_length_to' => 32,
     ]);

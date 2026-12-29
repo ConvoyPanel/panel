@@ -16,7 +16,7 @@ return new class extends Migration
     public function up(): void
     {
         foreach (self::PREFIXES as $table => $prefix) {
-            Schema::table($table, function (Blueprint $table) use ($prefix) {
+            Schema::table($table, function (Blueprint $table) use ($prefix): void {
                 $table->timestamp("{$prefix}last_heartbeat_at")->nullable();
                 $table->string("{$prefix}heartbeat_url")->nullable();
             });
@@ -26,7 +26,7 @@ return new class extends Migration
     public function down(): void
     {
         foreach (self::PREFIXES as $table => $prefix) {
-            Schema::table($table, function (Blueprint $table) use ($prefix) {
+            Schema::table($table, function (Blueprint $table) use ($prefix): void {
                 $table->dropColumn(["{$prefix}last_heartbeat_at", "{$prefix}heartbeat_url"]);
             });
         }

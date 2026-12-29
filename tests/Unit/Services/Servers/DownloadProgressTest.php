@@ -27,7 +27,7 @@ const WGET_HEAD = [
     "Saving to: '/var/lib/vz/import/image.qcow2.tmp_dwnl.2629619'",
 ];
 
-it('reads the total from Length and the progress from the latest dot line', function () {
+it('reads the total from Length and the progress from the latest dot line', function (): void {
     expect(downloadProgressFrom([
         ...WGET_HEAD,
         '     0K ........ ........ ........ ........  0% 33.1M 5m0s',
@@ -36,18 +36,18 @@ it('reads the total from Length and the progress from the latest dot line', func
     ]))->toBe([2293760 * 1024, 10447618048]);
 });
 
-it('takes the percentage when it is further along than the line offset', function () {
+it('takes the percentage when it is further along than the line offset', function (): void {
     expect(downloadProgressFrom([
         ...WGET_HEAD,
         '10190848K ........ ........ ........ .......                100% 40.5M=4m50s',
     ]))->toBe([10447618048, 10447618048]);
 });
 
-it('reports nothing before the first dot line arrives', function () {
+it('reports nothing before the first dot line arrives', function (): void {
     expect(downloadProgressFrom(WGET_HEAD))->toBe([0, 10447618048]);
 });
 
-it('keeps the offset when the server sent no length', function () {
+it('keeps the offset when the server sent no length', function (): void {
     expect(downloadProgressFrom([
         'Length: unspecified [application/octet-stream]',
         ' 32768K ........ ........ ........ ........ 31.3M',

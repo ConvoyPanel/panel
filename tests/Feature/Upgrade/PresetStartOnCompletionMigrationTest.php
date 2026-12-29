@@ -3,7 +3,7 @@
 use App\Models\ServerPreset;
 use Illuminate\Support\Facades\DB;
 
-it('renames start_on_completion in saved preset settings', function () {
+it('renames start_on_completion in saved preset settings', function (): void {
     $migration = require database_path('migrations/2026_12_06_100005_rename_start_on_completion_in_server_preset_settings.php');
 
     $saved = ServerPreset::factory()->create(['settings' => ['cpu' => 2]]);

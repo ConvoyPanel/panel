@@ -220,7 +220,7 @@ class FirewallPolicyService
      */
     public function deleteGroup(string $group, Node $through): void
     {
-        $this->lock->runForGroups($through, function () use ($group, $through) {
+        $this->lock->runForGroups($through, function () use ($group, $through): void {
             $this->clusterClient->setNode($through);
 
             if (! in_array($group, $this->clusterClient->getGroups(), true)) {

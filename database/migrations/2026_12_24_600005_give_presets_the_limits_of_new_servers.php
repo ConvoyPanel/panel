@@ -104,7 +104,7 @@ return new class extends Migration
 
     private function convert(Closure $change): void
     {
-        DB::table('server_presets')->orderBy('id')->each(function (object $preset) use ($change) {
+        DB::table('server_presets')->orderBy('id')->each(function (object $preset) use ($change): void {
             $settings = json_decode($preset->settings, true);
 
             if (is_array($settings)) {

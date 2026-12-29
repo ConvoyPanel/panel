@@ -67,7 +67,7 @@ class LostMigrationService
         }
 
         // The server first: what listens for the deployment, such as a webhook, reports it too.
-        DB::transaction(function () use ($server, $deployment) {
+        DB::transaction(function () use ($server, $deployment): void {
             $server->update([
                 'lifecycle' => $deployment?->isCancelRequested() ? ServerLifecycle::READY : ServerLifecycle::MIGRATION_FAILED,
             ]);

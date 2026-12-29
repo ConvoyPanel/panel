@@ -17,7 +17,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->foreignId('image_definition_id')->nullable()->after('network_interface_id')->constrained()->nullOnDelete();
             $table->foreignId('image_version_id')->nullable()->after('image_definition_id')->constrained()->nullOnDelete();
         });
@@ -39,7 +39,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('image_version_id');
             $table->dropConstrainedForeignId('image_definition_id');
         });

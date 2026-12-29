@@ -37,7 +37,7 @@ const OF_SERVER = ['external ID' => 'srv-ext-4711', 'hostname' => 'host-4711.exa
 const OF_OWNER = ['name' => 'Ownerina Quux', 'email' => 'ownerina@quux.example', 'external ID' => 'usr-ext-4711'];
 const OF_ADMIN = ['email' => 'adminson@quux.example', 'external ID' => 'usr-ext-4712'];
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->admin = User::factory()->create(['is_root_admin' => true, 'name' => 'Adminson', 'email' => OF_ADMIN['email'], 'external_id' => OF_ADMIN['external ID']]);
     $this->owner->update(['name' => OF_OWNER['name'], 'email' => OF_OWNER['email'], 'external_id' => OF_OWNER['external ID']]);
@@ -108,7 +108,7 @@ function answersFor(User $user): array
         ->all();
 }
 
-it('asks for every page it can', function () {
+it('asks for every page it can', function (): void {
     $answers = answersFor($this->admin);
     $failed = array_filter($answers, fn (array $answer) => $answer[0] >= 300);
 
@@ -127,7 +127,7 @@ it('asks for every page it can', function () {
     }
 });
 
-it('shows a role nothing of a server or an account that it may not read', function () {
+it('shows a role nothing of a server or an account that it may not read', function (): void {
     $roles = [
         ...AdminRole::query()->where('is_superadmin', false)->get()->mapWithKeys(fn (AdminRole $role) => [
             $role->name => User::factory()->create(['admin_role_id' => $role->id]),
@@ -158,7 +158,7 @@ it('shows a role nothing of a server or an account that it may not read', functi
     expect($shown)->toBe([])->and($roles)->toHaveKeys(['Support', 'Billing', 'Network']);
 });
 
-it('refuses a role no page that its permission is for', function () {
+it('refuses a role no page that its permission is for', function (): void {
     $reads = array_filter(AdminPermission::cases(), fn (AdminPermission $permission) => str_ends_with($permission->value, '.read'));
     $refused = array_filter(
         answersFor(operator(array_values($reads))),
@@ -170,7 +170,7 @@ it('refuses a role no page that its permission is for', function () {
     expect(array_keys($refused))->toBe([])->and(count($reads))->toBeGreaterThan(5);
 });
 
-it('says which server an address is of, and who made a key', function () {
+it('says which server an address is of, and who made a key', function (): void {
     $network = operator([AdminPermission::NODES_READ, AdminPermission::ANCHORS_READ]);
 
     $this->actingAs($network)->getJson("/api/admin/nodes/{$this->node->id}/addresses")
@@ -180,7 +180,7 @@ it('says which server an address is of, and who made a key', function () {
         ->toHaveKeys(['id', 'name', 'avatar_url'])->toHaveCount(3);
 });
 
-it('cuts the same for a token without the ability', function (array $abilities, bool $isWhole) {
+it('cuts the same for a token without the ability', function (array $abilities, bool $isWhole): void {
     $server = $this->withToken(app(CreateApplicationTokenService::class)->handle(null, 'narrow', $abilities)->plainTextToken)
         ->getJson("/api/application/v1/nodes/{$this->node->id}/addresses")
         ->assertOk()
@@ -193,7 +193,7 @@ it('cuts the same for a token without the ability', function (array $abilities, 
     [['nodes:read', 'servers:read'], true],
 ]);
 
-it('finds no server by its owner\'s email for a role without accounts', function () {
+it('finds no server by its owner\'s email for a role without accounts', function (): void {
     $search = fn (User $user, string $term) => $this->actingAs($user)->getJson('/api/admin/servers?filter[*]='.urlencode($term))->assertOk();
     $support = operator([AdminPermission::SERVERS_READ]);
 

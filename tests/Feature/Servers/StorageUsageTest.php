@@ -2,7 +2,7 @@
 
 use Illuminate\Support\Facades\Http;
 
-it('reports storage usage from the guest agent', function () {
+it('reports storage usage from the guest agent', function (): void {
     fakeProxmox(['*/agent/get-fsinfo' => Http::response(['data' => ['result' => [
         ['name' => 'sda1', 'mountpoint' => '/', 'type' => 'ext4', 'used-bytes' => 1024, 'total-bytes' => 4096, 'disk' => []],
     ]]])]);
@@ -14,7 +14,7 @@ it('reports storage usage from the guest agent', function () {
         ->assertJsonPath('data.total_bytes', 4096);
 });
 
-it('says the guest agent is unavailable when it is off in the config', function () {
+it('says the guest agent is unavailable when it is off in the config', function (): void {
     // An imported guest may not have `agent: 1`. Proxmox answers 500 for that, which used to
     // reach the browser as a 500 instead of the 409 the overview falls back on.
     fakeProxmox(['*/agent/get-fsinfo' => Http::response(['data' => null, 'message' => "No QEMU guest agent configured\n"], 500)]);

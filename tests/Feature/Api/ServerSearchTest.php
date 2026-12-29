@@ -10,7 +10,7 @@ use App\Models\Server;
  * "VM 109". Each of them finds the server in the one search box, and the row says why it's there.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     [$this->owner, $this->node, $this->server] = createServerModel();
     $this->owner->update(['name' => 'Wanda Maximoff', 'email' => 'wanda@customer.test']);
     $this->server->update(['name' => 'web-1', 'hostname' => 'shop.example.com', 'vmid' => 4109]);
@@ -32,7 +32,7 @@ function searchServers(string $area, string $term): array
         ->json('data');
 }
 
-it('finds a server for staff by what a report names it by', function (string $term, ?array $match) {
+it('finds a server for staff by what a report names it by', function (string $term, ?array $match): void {
     $this->actingAs(admin());
 
     $found = searchServers('admin', $term);
@@ -51,7 +51,7 @@ it('finds a server for staff by what a report names it by', function (string $te
     'email' => ['wanda@customer', ['field' => 'owner', 'value' => 'wanda@customer.test']],
 ]);
 
-it('explains a search, not the other filters', function () {
+it('explains a search, not the other filters', function (): void {
     $this->actingAs(admin());
 
     $filter = ['node_id' => $this->node->id, 'user_id' => $this->owner->id];
@@ -63,19 +63,19 @@ it('explains a search, not the other filters', function () {
         ->and($list($filter + ['*' => 'wanda'])['match']['value'])->toBe('Wanda Maximoff');
 });
 
-it('finds a whole address, not the ones that start with it', function () {
+it('finds a whole address, not the ones that start with it', function (): void {
     $this->actingAs(admin());
 
     expect(array_column(searchServers('admin', '203.0.113.5'), 'id'))->toBe([$this->other->id]);
 });
 
-it('takes anything for a search', function (string $term) {
+it('takes anything for a search', function (string $term): void {
     $this->actingAs(admin());
 
     expect(searchServers('admin', $term))->toBe([]);
 })->with(['999.1.1.1', '203.0.113.0/99', '::/129', '99999999999999999999', "o'neil%", ':', 'a.b:c']);
 
-it('finds a customer\'s servers by name, hostname and address, and nothing about anybody else', function () {
+it('finds a customer\'s servers by name, hostname and address, and nothing about anybody else', function (): void {
     $this->actingAs($this->owner);
 
     foreach (['web', 'shop.example', '203.0.113.50'] as $term) {
@@ -87,7 +87,7 @@ it('finds a customer\'s servers by name, hostname and address, and nothing about
     }
 });
 
-it('finds an address in any pool, with its block and its server', function () {
+it('finds an address in any pool, with its block and its server', function (): void {
     $this->actingAs(operator([AdminPermission::ADDRESS_BLOCK_GROUPS_READ]));
 
     $find = fn (string $term) => $this->getJson('/api/admin/address-block-groups/addresses?filter[ip]='.urlencode($term))->assertOk();

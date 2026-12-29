@@ -12,22 +12,22 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->foreignId('storage_id')->after('server_id')->nullable()->constrained()->cascadeOnDelete();
         });
 
-        Schema::table('iso_library', function (Blueprint $table) {
+        Schema::table('iso_library', function (Blueprint $table): void {
             $table->foreignId('storage_id')->after('uuid')->nullable()->constrained()->onDelete('cascade');
             $table->dropColumn('updated_at');
         });
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->foreignId('storage_id')->after('node_id')->nullable()->constrained()->onDelete('cascade');
             $table->dropColumn('updated_at');
         });
 
         // First, create storage entries using the existing node information
-        DB::transaction(function () {
+        DB::transaction(function (): void {
             $nodes = DB::table('nodes')->get();
             $storageIdsByNode = [];
             $vmStorageIdsByNode = [];
@@ -208,7 +208,7 @@ return new class extends Migration
         });
 
         // Now drop the columns that are no longer needed
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn([
                 'disk',
                 'disk_overallocate',
@@ -218,17 +218,17 @@ return new class extends Migration
             ]);
         });
 
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->unsignedBigInteger('storage_id')->nullable(false)->change();
         });
 
-        Schema::table('iso_library', function (Blueprint $table) {
+        Schema::table('iso_library', function (Blueprint $table): void {
             $table->unsignedBigInteger('storage_id')->nullable(false)->change();
             $table->dropForeign(['node_id']);
             $table->dropColumn('node_id');
         });
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->unsignedBigInteger('storage_id')->nullable(false)->change();
         });
     }
@@ -238,27 +238,27 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('storage_id');
         });
 
         // DANGER: This will delete all ISO library entries, which may not be desired.
         DB::table('iso_library')->truncate();
-        Schema::table('iso_library', function (Blueprint $table) {
+        Schema::table('iso_library', function (Blueprint $table): void {
             $table->dropForeign(['storage_id']);
             $table->dropColumn('storage_id');
             $table->foreignId('node_id')->after('uuid')->constrained()->onDelete('cascade');
             $table->timestamp('updated_at')->nullable()->after('created_at');
         });
 
-        Schema::table('servers', function (Blueprint $table) {
+        Schema::table('servers', function (Blueprint $table): void {
             $table->dropForeign(['storage_id']);
             $table->dropColumn('storage_id');
             $table->timestamp('updated_at')->nullable()->after('created_at');
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
-            $table->after('memory_overallocate', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
+            $table->after('memory_overallocate', function (Blueprint $table): void {
                 $table->integer('disk')->nullable()->unsigned();
                 $table->integer('disk_overallocate')->default(0);
                 $table->string('vm_storage')->nullable();
@@ -268,7 +268,7 @@ return new class extends Migration
         });
 
         // Restore the original storage path values from the storages table
-        DB::transaction(function () {
+        DB::transaction(function (): void {
             $nodes = DB::table('nodes')->get();
 
             foreach ($nodes as $node) {
@@ -300,7 +300,7 @@ return new class extends Migration
             }
         });
 
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->integer('disk')->unsigned()->nullable(false)->change();
             $table->string('vm_storage')->nullable(false)->change();
             $table->string('backup_storage')->nullable(false)->change();

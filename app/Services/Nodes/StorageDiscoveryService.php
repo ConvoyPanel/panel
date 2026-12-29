@@ -45,7 +45,7 @@ class StorageDiscoveryService
         // is not an error and not ours to create -- deciding which stores Convoy
         // may use is the operator's call, and importing silently would make it
         // Convoy's.
-        $node->storages()->get()->each(function (Storage $storage) use ($node, $reported) {
+        $node->storages()->get()->each(function (Storage $storage) use ($node, $reported): void {
             $live = $reported->get($storage->name);
 
             // Registered here but absent from PVE's report: leave the last known

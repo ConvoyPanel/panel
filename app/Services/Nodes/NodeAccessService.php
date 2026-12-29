@@ -249,7 +249,7 @@ class NodeAccessService
         $this->waitFor($interface, $clients, $readAt);
         $clients = $clients->reject(fn (NodeDnsClientData $client) => $client->isRestartPending);
 
-        Server::query()->findMany($clients->pluck('id'))->each(function (Server $server) use ($interface) {
+        Server::query()->findMany($clients->pluck('id'))->each(function (Server $server) use ($interface): void {
             try {
                 $this->cloudinitService->setNameservers(
                     $server->setRelation('node', $interface->node)->setRelation('networkInterface', $interface),

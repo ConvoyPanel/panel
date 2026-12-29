@@ -15,7 +15,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     [, $this->node, $this->server] = createServerModel();
     $this->server->refresh();
@@ -39,7 +39,7 @@ function guestIs(string $status): array
     ]])];
 }
 
-it('starts the server again after a suspension only if it was running before', function (string $before, array $commands) {
+it('starts the server again after a suspension only if it was running before', function (string $before, array $commands): void {
     fakeProxmox(guestIs($before));
 
     ($this->suspend)();
@@ -52,7 +52,7 @@ it('starts the server again after a suspension only if it was running before', f
     'stopped' => ['stopped', ['stop']],
 ]);
 
-it('starts a server that was suspended before this was recorded', function () {
+it('starts a server that was suspended before this was recorded', function (): void {
     fakeProxmox();
     $this->server->update(['suspended_at' => now()]);
 
@@ -61,7 +61,7 @@ it('starts a server that was suspended before this was recorded', function () {
     expect(sentPowerCommands())->toBe(['start']);
 });
 
-it('keeps a server suspended that would have to start in the middle of a move', function () {
+it('keeps a server suspended that would have to start in the middle of a move', function (): void {
     fakeProxmox();
     $this->server->update([
         'lifecycle' => ServerLifecycle::MIGRATING, 'suspended_at' => now(), 'is_started_on_unsuspend' => true,
@@ -75,7 +75,7 @@ it('keeps a server suspended that would have to start in the middle of a move', 
         ->is_started_on_unsuspend->toBeTrue();
 });
 
-it('lifts the suspension of a server in the middle of a move that stays off', function () {
+it('lifts the suspension of a server in the middle of a move that stays off', function (): void {
     fakeProxmox();
     $this->server->update([
         'lifecycle' => ServerLifecycle::MIGRATING, 'suspended_at' => now(), 'is_started_on_unsuspend' => false,
@@ -86,7 +86,7 @@ it('lifts the suspension of a server in the middle of a move that stays off', fu
     expect(sentPowerCommands())->toBe([])->and($this->server->fresh()->isSuspended())->toBeFalse();
 });
 
-it('starts nothing where an install or a deletion failed, or something else is done to the server', function (ServerLifecycle $lifecycle) {
+it('starts nothing where an install or a deletion failed, or something else is done to the server', function (ServerLifecycle $lifecycle): void {
     fakeProxmox();
     $this->server->update(['lifecycle' => $lifecycle, 'suspended_at' => now(), 'is_started_on_unsuspend' => true]);
 
@@ -98,7 +98,7 @@ it('starts nothing where an install or a deletion failed, or something else is d
     ServerLifecycle::RESTORING_BACKUP, ServerLifecycle::DELETING, ServerLifecycle::DELETION_FAILED,
 ]);
 
-it('leaves the guest off when its install finishes during a suspension, and starts it after', function () {
+it('leaves the guest off when its install finishes during a suspension, and starts it after', function (): void {
     fakeProxmox(guestIs('stopped'));
     $this->server->update(['lifecycle' => ServerLifecycle::INSTALLING]);
     ($this->suspend)();
@@ -130,7 +130,7 @@ it('leaves the guest off when its install finishes during a suspension, and star
  * Proxmox accepts a stop for a guest a backup has locked and then refuses it, and a backup of a
  * stopped guest or an install that was under way can start it after the stop.
  */
-it('stops a suspended server that a node poll finds running', function (array $guest, bool $isSuspended, array $commands) {
+it('stops a suspended server that a node poll finds running', function (array $guest, bool $isSuspended, array $commands): void {
     $this->server->update(['suspended_at' => $isSuspended ? now() : null]);
     fakeProxmox([
         '*/cluster/status' => Http::response(['data' => [['type' => 'node', 'name' => $this->node->name, 'local' => 1, 'online' => 1]]]),

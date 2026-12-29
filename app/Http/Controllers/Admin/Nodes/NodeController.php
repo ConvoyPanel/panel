@@ -45,7 +45,7 @@ class NodeController
                 'display_name',
                 'fqdn',
                 // Nodes carrying every tag given: `filter[tags]=fra,nvme`.
-                AllowedFilter::callback('tags', function ($query, $value) {
+                AllowedFilter::callback('tags', function ($query, $value): void {
                     foreach ((array) $value as $tag) {
                         $query->whereJsonContains('tags', Str::lower(SearchTerm::from($tag)));
                     }

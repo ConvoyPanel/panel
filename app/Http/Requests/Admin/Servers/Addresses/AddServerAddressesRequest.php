@@ -21,7 +21,7 @@ class AddServerAddressesRequest extends BaseApiRequest
             'address_ids.*' => [
                 'integer',
                 'distinct',
-                function (string $attribute, mixed $value, Closure $fail) use ($server, $reachability, $unmanagedGuests) {
+                function (string $attribute, mixed $value, Closure $fail) use ($server, $reachability, $unmanagedGuests): void {
                     $address = Address::with('addressBlock')->find($value);
 
                     if ($address === null) {

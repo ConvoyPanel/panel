@@ -9,7 +9,7 @@ function lowercaseEmailsMigration(): object
     return require database_path('migrations/2026_12_11_000002_store_emails_lowercase.php');
 }
 
-it('lowercases the emails of accounts, reset links and sign-in providers', function () {
+it('lowercases the emails of accounts, reset links and sign-in providers', function (): void {
     $user = User::factory()->create();
     DB::table('users')->where('id', $user->id)->update(['email' => 'Ada@Example.com']);
     DB::table('password_reset_tokens')->insert(['email' => 'Ada@Example.com', 'token' => 'x', 'created_at' => now()]);
@@ -25,7 +25,7 @@ it('lowercases the emails of accounts, reset links and sign-in providers', funct
         ->and(DB::table('oauth_connections')->value('email'))->toBe('ada@example.com');
 });
 
-it('keeps one reset link where an address had one in each case', function () {
+it('keeps one reset link where an address had one in each case', function (): void {
     DB::table('password_reset_tokens')->insert([
         ['email' => 'Ada@Example.com', 'token' => 'mixed', 'created_at' => now()],
         ['email' => 'ada@example.com', 'token' => 'lower', 'created_at' => now()],
@@ -36,7 +36,7 @@ it('keeps one reset link where an address had one in each case', function () {
     expect(DB::table('password_reset_tokens')->pluck('token')->all())->toBe(['lower']);
 });
 
-it('stops, naming them, when two accounts share an address in different case', function () {
+it('stops, naming them, when two accounts share an address in different case', function (): void {
     // Data from before the migration, which the index it adds now refuses.
     DB::statement('DROP INDEX users_email_lower_unique');
     $first = User::factory()->create();
@@ -50,7 +50,7 @@ it('stops, naming them, when two accounts share an address in different case', f
     expect(DB::table('users')->where('id', $second->id)->value('email'))->toBe('Ada@Example.com');
 });
 
-it('refuses a second account in another case, even written around the app', function () {
+it('refuses a second account in another case, even written around the app', function (): void {
     User::factory()->create(['email' => 'ada@example.com']);
     $other = User::factory()->create();
 

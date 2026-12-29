@@ -9,8 +9,8 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 
-describe('expiry', function () {
-    it('mints an application token that expires', function () {
+describe('expiry', function (): void {
+    it('mints an application token that expires', function (): void {
         $admin = User::factory()->create(['is_root_admin' => true]);
         $expires = now()->addDays(30)->startOfSecond();
 
@@ -24,7 +24,7 @@ describe('expiry', function () {
         expect(PersonalAccessToken::query()->latest('id')->first()->expires_at->equalTo($expires))->toBeTrue();
     });
 
-    it('refuses an expiry in the past', function () {
+    it('refuses an expiry in the past', function (): void {
         $user = User::factory()->create();
 
         $this->actingAs($user)->withSession(confirmedSession())
@@ -32,7 +32,7 @@ describe('expiry', function () {
             ->assertJsonValidationErrorFor('expires_at');
     });
 
-    it('stops authenticating an expired token', function () {
+    it('stops authenticating an expired token', function (): void {
         $user = User::factory()->create();
         $plain = $this->actingAs($user)->withSession(confirmedSession())
             ->postJson('/api/client/v1/account/api-keys', ['name' => 'cli', 'expires_at' => now()->addHour()->toIso8601String()])
@@ -47,8 +47,8 @@ describe('expiry', function () {
     });
 });
 
-describe('the tokens:create command', function () {
-    it('mints a scoped, restricted, expiring token and prints only the token', function () {
+describe('the tokens:create command', function (): void {
+    it('mints a scoped, restricted, expiring token and prints only the token', function (): void {
         $exit = Artisan::call('tokens:create', [
             '--name' => 'terraform',
             '--ability' => ['servers:write', 'nodes:read'],
@@ -74,7 +74,7 @@ describe('the tokens:create command', function () {
             ->and($log->properties['via'])->toBe('cli');
     });
 
-    it('mints a token that reaches the application api', function () {
+    it('mints a token that reaches the application api', function (): void {
         Artisan::call('tokens:create', ['--name' => 'bootstrap', '--plain' => true]);
 
         $this->withToken(trim(Artisan::output()))
@@ -82,18 +82,18 @@ describe('the tokens:create command', function () {
             ->assertOk();
     });
 
-    it('refuses an unknown ability', function () {
+    it('refuses an unknown ability', function (): void {
         expect(Artisan::call('tokens:create', ['--name' => 'x', '--ability' => ['everything']]))->toBe(1)
             ->and(PersonalAccessToken::query()->count())->toBe(0);
     });
 
-    it('needs a name', function () {
+    it('needs a name', function (): void {
         expect(Artisan::call('tokens:create'))->toBe(1);
     });
 });
 
-describe('the tokens:revoke command', function () {
-    beforeEach(function () {
+describe('the tokens:revoke command', function (): void {
+    beforeEach(function (): void {
         $this->mint = function (string $name) {
             Artisan::call('tokens:create', ['--name' => $name, '--plain' => true]);
 
@@ -101,7 +101,7 @@ describe('the tokens:revoke command', function () {
         };
     });
 
-    it('revokes a token by its name', function () {
+    it('revokes a token by its name', function (): void {
         $revoked = ($this->mint)('terraform');
         $kept = ($this->mint)('whmcs');
 
@@ -116,7 +116,7 @@ describe('the tokens:revoke command', function () {
             ->and($log->properties->toArray())->toBe(['name' => 'terraform', 'via' => 'cli']);
     });
 
-    it('asks which one when several have the name', function () {
+    it('asks which one when several have the name', function (): void {
         [$old, $new] = [($this->mint)('ci'), ($this->mint)('ci')];
         $ids = PersonalAccessToken::query()->orderBy('id')->pluck('id');
 
@@ -128,7 +128,7 @@ describe('the tokens:revoke command', function () {
             ->and(PersonalAccessToken::findToken($new))->not->toBeNull();
     });
 
-    it('leaves the personal tokens of customers alone', function () {
+    it('leaves the personal tokens of customers alone', function (): void {
         $token = User::factory()->create()->createToken('cli', ApiKeyType::ACCOUNT)->accessToken;
 
         expect(Artisan::call('tokens:revoke', ['name' => 'cli']))->toBe(1)
@@ -136,7 +136,7 @@ describe('the tokens:revoke command', function () {
             ->and($token->fresh())->not->toBeNull();
     });
 
-    it('needs a name or an ID', function (array $arguments) {
+    it('needs a name or an ID', function (array $arguments): void {
         ($this->mint)('ci');
 
         expect(Artisan::call('tokens:revoke', $arguments))->toBe(1)
@@ -148,8 +148,8 @@ describe('the tokens:revoke command', function () {
     ]);
 });
 
-describe('personal tokens on the client api', function () {
-    it('lets a token scoped to servers ask who it belongs to', function () {
+describe('personal tokens on the client api', function (): void {
+    it('lets a token scoped to servers ask who it belongs to', function (): void {
         $user = User::factory()->create();
         $token = $user->createToken('cli', ApiKeyType::ACCOUNT, ['servers:read'])->plainTextToken;
 
@@ -159,7 +159,7 @@ describe('personal tokens on the client api', function () {
             ->assertJsonPath('data.id', $user->id);
     });
 
-    it('does not set session cookies on a token request', function () {
+    it('does not set session cookies on a token request', function (): void {
         $user = User::factory()->create();
         $token = $user->createToken('cli', ApiKeyType::ACCOUNT, ['servers:read'])->plainTextToken;
 
@@ -170,7 +170,7 @@ describe('personal tokens on the client api', function () {
             ->and($names)->not->toContain('XSRF-TOKEN');
     });
 
-    it('still sets them for the panel session', function () {
+    it('still sets them for the panel session', function (): void {
         $user = User::factory()->create();
 
         $response = $this->actingAs($user)->getJson('/api/client/v1/servers')->assertOk();

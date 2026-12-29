@@ -11,8 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
-            $table->after('last_pinged', function ($table) {
+        Schema::table('nodes', function (Blueprint $table): void {
+            $table->after('last_pinged', function ($table): void {
                 $table->string('network');
                 $table->string('storage');
             });
@@ -24,7 +24,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('nodes', function (Blueprint $table) {
+        Schema::table('nodes', function (Blueprint $table): void {
             $table->dropColumn(['network', 'storage']);
         });
     }

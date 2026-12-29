@@ -21,7 +21,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('firewall_policies', function (Blueprint $table) {
+        Schema::create('firewall_policies', function (Blueprint $table): void {
             $table->id();
             $table->uuid()->unique();
             $table->string('name', 40);
@@ -36,7 +36,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('firewall_policy_server', function (Blueprint $table) {
+        Schema::create('firewall_policy_server', function (Blueprint $table): void {
             $table->foreignId('firewall_policy_id')->constrained()->cascadeOnDelete();
             $table->foreignId('server_id')->constrained()->cascadeOnDelete();
             $table->boolean('is_exempt')->default(false);

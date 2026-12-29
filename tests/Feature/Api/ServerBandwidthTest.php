@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
  * What servers used, this month and before, for billing.
  */
 
-beforeEach(function () {
+beforeEach(function (): void {
     Carbon::setTestNow('2026-06-20 12:00:00');
 
     [$this->user, $this->node, $this->server] = createServerModel();
@@ -36,7 +36,7 @@ beforeEach(function () {
 
 afterEach(fn () => Carbon::setTestNow());
 
-it('lists every server with this month and the last one', function () {
+it('lists every server with this month and the last one', function (): void {
     [, , $new] = createServerModel();
     $token = app(CreateApplicationTokenService::class)->handle(admin(), 'Billing');
 
@@ -62,7 +62,7 @@ it('lists every server with this month and the last one', function () {
         ->assertJsonPath('pagination.total', 1);
 });
 
-it('has the months before, for the admin and for the customer', function () {
+it('has the months before, for the admin and for the customer', function (): void {
     $expected = [
         'current' => $this->current,
         'past' => [$this->previous, ['usage' => 100, 'limit' => 1000, 'from' => '2026-04-15T00:00:00+00:00', 'to' => '2026-05-15T00:00:00+00:00']],
@@ -73,7 +73,7 @@ it('has the months before, for the admin and for the customer', function () {
     $this->actingAs(User::factory()->create())->getJson("/api/client/v1/servers/{$this->server->uuid}/bandwidth")->assertNotFound();
 });
 
-it('keeps a month for two years', function () {
+it('keeps a month for two years', function (): void {
     $old = $this->server->bandwidthPeriods()->create(['started_at' => '2024-05-15', 'ended_at' => '2024-06-15', 'usage' => 1, 'limit' => 1000]);
 
     $this->artisan('model:prune', ['--model' => [BandwidthPeriod::class]])->assertSuccessful();

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
  * for a server means that it's gone.
  */
 
-it('says where an address without a version is now', function (string $method, string $old, string $new) {
+it('says where an address without a version is now', function (string $method, string $old, string $new): void {
     $this->json($method, $old)
         ->assertNotFound()
         ->assertExactJson([
@@ -23,18 +23,18 @@ it('says where an address without a version is now', function (string $method, s
     ['GET', '/api/client', '/api/client/v1'],
 ]);
 
-it('says so with a token too, and without an Accept header', function () {
+it('says so with a token too, and without an Accept header', function (): void {
     $token = app(CreateApplicationTokenService::class)->handle(admin(), 'billing')->plainTextToken;
 
     $this->withToken($token)->get('/api/application/users')
         ->assertNotFound()->assertJsonPath('code', 'api_version_missing');
 });
 
-it('says nothing about a version that is there', function (string $path) {
+it('says nothing about a version that is there', function (string $path): void {
     $this->getJson($path)->assertNotFound()->assertJsonPath('code', 'not_found');
 })->with(['/api/application/v1/nothing', '/api/application/v2/servers', '/api/client/v1', '/api/admin/nothing', '/api/nothing']);
 
-it('has no address without a version', function () {
+it('has no address without a version', function (): void {
     $without = collect(Route::getRoutes()->getRoutes())
         ->map(fn ($route) => $route->uri())
         ->filter(fn (string $uri) => preg_match('#^api/(application|client)(?!/v\d+/)#', $uri) === 1);

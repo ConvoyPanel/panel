@@ -6,7 +6,7 @@ use App\Models\Server;
 use App\Models\User;
 use App\Models\Vlan;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::factory()->create(['is_root_admin' => true]);
     $this->node = Node::factory()->create();
     $this->trunk = NetworkInterface::factory()->for($this->node)->trunk(100)->create();
@@ -14,7 +14,7 @@ beforeEach(function () {
     $this->url = "/api/admin/nodes/{$this->node->id}/network-interfaces/{$this->trunk->id}/vlans";
 });
 
-it('declares a vlan that no server uses yet', function () {
+it('declares a vlan that no server uses yet', function (): void {
     $response = $this->actingAs($this->user)->postJson($this->url, [
         'tag' => 205,
         'name' => 'Customer A',
@@ -26,7 +26,7 @@ it('declares a vlan that no server uses yet', function () {
         ->assertJsonPath('data.servers_count', 0);
 });
 
-it('adopts the servers already carrying a tag when it is declared', function () {
+it('adopts the servers already carrying a tag when it is declared', function (): void {
     Server::factory()->count(2)->for($this->node)->create([
         'network_interface_id' => $this->trunk->id,
         'vlan_tag' => 205,
@@ -40,7 +40,7 @@ it('adopts the servers already carrying a tag when it is declared', function () 
     $response->assertCreated()->assertJsonPath('data.servers_count', 2);
 });
 
-it('rejects a duplicate tag on the same interface', function () {
+it('rejects a duplicate tag on the same interface', function (): void {
     Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
 
     $this->actingAs($this->user)
@@ -48,7 +48,7 @@ it('rejects a duplicate tag on the same interface', function () {
         ->assertJsonValidationErrorFor('tag');
 });
 
-it('allows the same tag on a different interface', function () {
+it('allows the same tag on a different interface', function (): void {
     Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
 
     $other = NetworkInterface::factory()->for($this->node)->trunk()->create();
@@ -61,7 +61,7 @@ it('allows the same tag on a different interface', function () {
         ->assertCreated();
 });
 
-it('refuses to declare a vlan on a bridge that does not trunk', function () {
+it('refuses to declare a vlan on a bridge that does not trunk', function (): void {
     $plain = NetworkInterface::factory()->for($this->node)->create();
 
     $this->actingAs($this->user)
@@ -72,7 +72,7 @@ it('refuses to declare a vlan on a bridge that does not trunk', function () {
         ->assertJsonValidationErrorFor('tag');
 });
 
-it('cannot reach a vlan through another interface', function () {
+it('cannot reach a vlan through another interface', function (): void {
     $vlan = Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
     $other = NetworkInterface::factory()->for($this->node)->trunk()->create();
 
@@ -85,7 +85,7 @@ it('cannot reach a vlan through another interface', function () {
     expect(Vlan::query()->whereKey($vlan->id)->exists())->toBeTrue();
 });
 
-it('leaves server tags alone when a declaration is deleted', function () {
+it('leaves server tags alone when a declaration is deleted', function (): void {
     $vlan = Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
     $server = Server::factory()->for($this->node)->create([
         'network_interface_id' => $this->trunk->id,
@@ -101,7 +101,7 @@ it('leaves server tags alone when a declaration is deleted', function () {
     expect($server->refresh()->vlan_tag)->toBe(205);
 });
 
-it('refuses a tag the bridge does not allow in Proxmox', function () {
+it('refuses a tag the bridge does not allow in Proxmox', function (): void {
     fakeNodeBridges([
         ['iface' => $this->trunk->name, 'bridge_vlan_aware' => 1, 'bridge_vids' => '100-200'],
     ]);
@@ -118,7 +118,7 @@ it('refuses a tag the bridge does not allow in Proxmox', function () {
         ->assertJsonPath('data.is_allowed', true);
 });
 
-it('reads the bridge from Proxmox before declaring a vlan on it', function () {
+it('reads the bridge from Proxmox before declaring a vlan on it', function (): void {
     fakeNodeBridges([['iface' => $this->trunk->name]]);
 
     $this->actingAs($this->user)
@@ -130,7 +130,7 @@ it('reads the bridge from Proxmox before declaring a vlan on it', function () {
     expect($this->trunk->refresh()->is_vlan_aware)->toBeFalse();
 });
 
-it('still renames a vlan that Proxmox stopped allowing', function () {
+it('still renames a vlan that Proxmox stopped allowing', function (): void {
     $vlan = Vlan::factory()->for($this->trunk, 'networkInterface')->create(['tag' => 205]);
     fakeNodeBridges([
         ['iface' => $this->trunk->name, 'bridge_vlan_aware' => 1, 'bridge_vids' => '100-200'],

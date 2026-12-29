@@ -14,7 +14,7 @@ function upgradeMigration(string $path): object
     return require database_path($path);
 }
 
-it('points a 5.x token at its owner under App\\Models', function () {
+it('points a 5.x token at its owner under App\\Models', function (): void {
     $user = User::factory()->create(['is_root_admin' => true]);
     $token = $user->createToken('billing', ApiKeyType::APPLICATION);
 
@@ -32,7 +32,7 @@ it('points a 5.x token at its owner under App\\Models', function () {
         ->assertOk();
 });
 
-it('refuses a v4 database that skipped 5.x', function () {
+it('refuses a v4 database that skipped 5.x', function (): void {
     // A v4 database has run migrations dated after the guard but never 5.x's settings table.
     DB::table('migrations')->where('migration', '2022_12_14_083707_create_settings_table')->delete();
 
@@ -40,7 +40,7 @@ it('refuses a v4 database that skipped 5.x', function () {
         ->toThrow(RuntimeException::class, "Import it into 5.x with 'convoy import-v4'");
 });
 
-it('lets a 5.x database and a fresh install through', function () {
+it('lets a 5.x database and a fresh install through', function (): void {
     $guard = upgradeMigration('migrations/2022_12_14_083706_require_convoy_5.php');
 
     // This database has every migration, 5.x's settings table included.
@@ -52,11 +52,11 @@ it('lets a 5.x database and a fresh install through', function () {
     expect(fn () => $guard->up())->not->toThrow(Throwable::class);
 });
 
-it("moves 5.x's announcement dismissals onto each user and drops the table", function () {
+it("moves 5.x's announcement dismissals onto each user and drops the table", function (): void {
     [$alice, $bob, $carol] = User::factory()->count(3)->create();
 
     Schema::table('users', fn (Blueprint $table) => $table->dropColumn('dismissed_announcements'));
-    Schema::create('announcement_dismissals', function (Blueprint $table) {
+    Schema::create('announcement_dismissals', function (Blueprint $table): void {
         $table->id();
         $table->foreignId('user_id')->constrained()->cascadeOnDelete();
         $table->string('announcement_id', 120);
@@ -79,11 +79,11 @@ it("moves 5.x's announcement dismissals onto each user and drops the table", fun
         ->and(Schema::hasTable('announcement_dismissals'))->toBeFalse();
 });
 
-it("moves 5.x's emailed announcements into settings and drops the table", function () {
+it("moves 5.x's emailed announcements into settings and drops the table", function (): void {
     $migrator = app(SettingsMigrator::class);
     $migrator->delete('announcements.notified');
 
-    Schema::create('announcement_notifications', function (Blueprint $table) {
+    Schema::create('announcement_notifications', function (Blueprint $table): void {
         $table->id();
         $table->string('announcement_id', 120)->unique();
         $table->unsignedInteger('recipients')->default(0);
@@ -102,7 +102,7 @@ it("moves 5.x's emailed announcements into settings and drops the table", functi
         ->and(Schema::hasTable('announcement_notifications'))->toBeFalse();
 });
 
-it('starts a fresh install with nothing emailed', function () {
+it('starts a fresh install with nothing emailed', function (): void {
     $payload = DB::table('settings')->where('group', 'announcements')->where('name', 'notified')->value('payload');
 
     expect(json_decode($payload))->toBe([]);

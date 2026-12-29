@@ -34,7 +34,7 @@ function oidcProvider(array $responses, ?Request $request = null): array
     return [$provider, $mock];
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Cache::flush();
     config([
         'services.oidc.base_url' => 'https://idp.example.com',
@@ -44,7 +44,7 @@ beforeEach(function () {
     ]);
 });
 
-it('builds the authorize URL from the discovery document', function () {
+it('builds the authorize URL from the discovery document', function (): void {
     [$provider] = oidcProvider([
         new Response(200, [], json_encode([
             'authorization_endpoint' => 'https://idp.example.com/authorize',
@@ -60,7 +60,7 @@ it('builds the authorize URL from the discovery document', function () {
         ->and($url)->toContain('scope=openid'); // driver default includes openid
 });
 
-it('prefers an explicit endpoint override over discovery', function () {
+it('prefers an explicit endpoint override over discovery', function (): void {
     config(['services.oidc.auth_url' => 'https://idp.example.com/custom/authorize']);
 
     // No discovery response queued: an override must mean discovery is never fetched.
@@ -70,7 +70,7 @@ it('prefers an explicit endpoint override over discovery', function () {
         ->toStartWith('https://idp.example.com/custom/authorize?');
 });
 
-it('caches the discovery document across calls', function () {
+it('caches the discovery document across calls', function (): void {
     [$provider, $mock] = oidcProvider([
         new Response(200, [], json_encode([
             'authorization_endpoint' => 'https://idp.example.com/authorize',
@@ -83,7 +83,7 @@ it('caches the discovery document across calls', function () {
     expect($mock->count())->toBe(0); // exactly one queued response was consumed
 });
 
-it('maps standard OIDC claims and keeps email_verified in the raw payload', function () {
+it('maps standard OIDC claims and keeps email_verified in the raw payload', function (): void {
     $request = Request::create('/api/auth/oauth/oidc/callback', 'GET', [
         'code' => 'auth-code',
         'state' => 'the-state',

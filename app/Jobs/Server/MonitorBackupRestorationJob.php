@@ -158,7 +158,7 @@ class MonitorBackupRestorationJob implements ShouldBeUnique, ShouldQueue
             $this->skipRest($step);
         }
 
-        DB::transaction(function () use ($step, $failure, $lifecycle) {
+        DB::transaction(function () use ($step, $failure, $lifecycle): void {
             $this->server->update(['lifecycle' => $lifecycle]);
 
             if ($step !== null) {

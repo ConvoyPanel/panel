@@ -35,7 +35,7 @@ function makeStoredPasskey(User $user, string $name = 'Test Key'): Passkey
     return $passkey;
 }
 
-it('resolves the {passkey} route binding and renames the passkey', function () {
+it('resolves the {passkey} route binding and renames the passkey', function (): void {
     $user = User::factory()->create();
     $passkey = makeStoredPasskey($user);
 
@@ -48,7 +48,7 @@ it('resolves the {passkey} route binding and renames the passkey', function () {
     expect($passkey->refresh()->name)->toBe('Renamed');
 });
 
-it('resolves the {passkey} route binding and deletes the passkey', function () {
+it('resolves the {passkey} route binding and deletes the passkey', function (): void {
     $user = User::factory()->create();
     $passkey = makeStoredPasskey($user);
 
@@ -60,7 +60,7 @@ it('resolves the {passkey} route binding and deletes the passkey', function () {
     expect(Passkey::query()->whereKey($passkey->id)->exists())->toBeFalse();
 });
 
-it('forbids managing another user\'s passkey', function () {
+it('forbids managing another user\'s passkey', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
     $passkey = makeStoredPasskey($other);

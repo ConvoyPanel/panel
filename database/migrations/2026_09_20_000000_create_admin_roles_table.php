@@ -19,7 +19,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('admin_roles', function (Blueprint $table) {
+        Schema::create('admin_roles', function (Blueprint $table): void {
             $table->id();
             $table->uuid()->unique();
             $table->string('name')->unique();
@@ -43,7 +43,7 @@ return new class extends Migration
 
         $this->seedSystemRoles();
 
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             // Null means "not an admin at all", which is what the overwhelming majority of rows
             // are. Nulled rather than cascaded on role delete: a deleted role must not take the
             // accounts that held it with it.
@@ -58,14 +58,14 @@ return new class extends Migration
             ->where('root_admin', '=', true)
             ->update(['admin_role_id' => $this->superadminId()]);
 
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropColumn('root_admin');
         });
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->boolean('root_admin')->default(false)->after('email');
         });
 
@@ -73,7 +73,7 @@ return new class extends Migration
             ->whereIn('admin_role_id', DB::table('admin_roles')->where('is_superadmin', '=', true)->pluck('id'))
             ->update(['root_admin' => true]);
 
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('admin_role_id');
         });
 

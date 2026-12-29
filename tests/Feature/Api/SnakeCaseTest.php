@@ -39,7 +39,7 @@ function isKeyedByData(ReflectionProperty $property): bool
         || preg_match('/@param\s+\??array<string,.*>(?:\|null)?\s+\$'.$property->getName().'\b/', $constructor) === 1;
 }
 
-it('has the same name for a property after both conversions', function () {
+it('has the same name for a property after both conversions', function (): void {
     $changed = collect(dataProperties())
         ->map(fn (ReflectionProperty $property) => $property->getName())
         ->unique()
@@ -49,7 +49,7 @@ it('has the same name for a property after both conversions', function () {
     expect($changed->all())->toBe([]);
 });
 
-it('converts every name except the ones that are data', function () {
+it('converts every name except the ones that are data', function (): void {
     // Between the panel and Proxmox only, never in an answer.
     $internal = ['extra_properties', 'not_allowed_nodes'];
 
@@ -69,11 +69,11 @@ it('converts every name except the ones that are data', function () {
     expect($taken->all())->toBe([]);
 });
 
-it('documents nothing in camelCase', function (string $api) {
+it('documents nothing in camelCase', function (string $api): void {
     $spec = OpenApiDocument::for($api)->spec;
     $names = [];
 
-    array_walk_recursive($spec, function (mixed $value, string|int $key) use (&$names) {
+    array_walk_recursive($spec, function (mixed $value, string|int $key) use (&$names): void {
         if ($key === 'name') {
             $names[] = $value;
         }
@@ -86,7 +86,7 @@ it('documents nothing in camelCase', function (string $api) {
     expect(array_values(array_filter(array_unique($names), fn (string $name) => preg_match('/[a-z][A-Z]/', $name) === 1)))->toBe([]);
 })->with(['default', 'client']);
 
-it('refuses the old name of a sort or a filter', function () {
+it('refuses the old name of a sort or a filter', function (): void {
     $token = app(CreateApplicationTokenService::class)->handle(User::factory()->create(['is_root_admin' => true]), 'test')->plainTextToken;
 
     $this->withToken($token)->getJson('/api/application/v1/users?sort=-created_at')->assertOk();
@@ -96,7 +96,7 @@ it('refuses the old name of a sort or a filter', function () {
         ->assertUnprocessable()->assertJsonPath('code', 'unknown_parameter');
 });
 
-it('stores what it keeps for itself with the names it has in PHP', function () {
+it('stores what it keeps for itself with the names it has in PHP', function (): void {
     [$user, $node, $server] = createServerModel();
 
     // As every version so far wrote them.

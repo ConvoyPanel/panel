@@ -32,7 +32,7 @@ class PruneUsersCommand extends Command
 
         $nodes = Node::all();
 
-        $nodes->each(function (Node $node) {
+        $nodes->each(function (Node $node): void {
             (new Task($this->output))->render("Node {$node->fqdn}", function () use ($node) {
                 PruneUsersJob::dispatch($node->id);
 

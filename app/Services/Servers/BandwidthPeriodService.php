@@ -22,7 +22,7 @@ class BandwidthPeriodService
 
     public function close(int $serverId): void
     {
-        $this->connection->transaction(function () use ($serverId) {
+        $this->connection->transaction(function () use ($serverId): void {
             // Locked, or traffic the sync counts between the read and the write is in neither.
             $server = Server::query()->lockForUpdate()->find($serverId);
 

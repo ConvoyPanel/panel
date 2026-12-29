@@ -52,7 +52,7 @@ class ServerTagService
             return false;
         }
 
-        $this->connection->transaction(function () use ($server, $tags, $added, $removed) {
+        $this->connection->transaction(function () use ($server, $tags, $added, $removed): void {
             $server->forceFill(['tags' => $tags, 'proxmox_tags_pending' => true])->save();
 
             Audit::record(
@@ -79,7 +79,7 @@ class ServerTagService
      */
     public function change(array $uuids, array $add, array $remove): void
     {
-        $this->connection->transaction(function () use ($uuids, $add, $remove) {
+        $this->connection->transaction(function () use ($uuids, $add, $remove): void {
             $servers = Server::query()->whereIn('uuid', $uuids)->orderBy('id')->lockForUpdate()->get();
 
             if ($servers->count() !== count($uuids)) {

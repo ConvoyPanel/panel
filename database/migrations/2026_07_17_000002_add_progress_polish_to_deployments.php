@@ -21,23 +21,23 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('deployment_steps', function (Blueprint $table) {
+        Schema::table('deployment_steps', function (Blueprint $table): void {
             $table->string('progress_mode')->default('indeterminate')->after('status');
             $table->unsignedInteger('sequence')->default(0)->after('progress_mode');
         });
 
-        Schema::table('deployments', function (Blueprint $table) {
+        Schema::table('deployments', function (Blueprint $table): void {
             $table->timestamp('started_at')->nullable()->after('requested_at');
         });
     }
 
     public function down(): void
     {
-        Schema::table('deployment_steps', function (Blueprint $table) {
+        Schema::table('deployment_steps', function (Blueprint $table): void {
             $table->dropColumn(['progress_mode', 'sequence']);
         });
 
-        Schema::table('deployments', function (Blueprint $table) {
+        Schema::table('deployments', function (Blueprint $table): void {
             $table->dropColumn('started_at');
         });
     }

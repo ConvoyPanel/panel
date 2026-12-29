@@ -3,7 +3,7 @@
 use App\Models\Backup;
 use App\Models\Storage;
 
-beforeEach(function () {
+beforeEach(function (): void {
     [, , $server] = createServerModel();
     $this->server = $server;
     $this->storage = Storage::factory()->create(['pve_type' => 'pbs', 'remote_target' => 'pbs.example.com/backups/west']);
@@ -27,7 +27,7 @@ function countedGib(): float
     return test()->server->nonFailedBackupSize() / 1024 ** 3;
 }
 
-it('counts what a backup added, and the full size where that is not known', function () {
+it('counts what a backup added, and the full size where that is not known', function (): void {
     backupAt(1, 40, 12);
     backupAt(2, 40, 1);
     backupAt(3, 40, null);
@@ -37,7 +37,7 @@ it('counts what a backup added, and the full size where that is not known', func
         ->and(Storage::withUsageSums()->find($this->storage->id)->backup_usage)->toBe(53 * 1024 ** 3);
 });
 
-it('keeps counting a deleted backup for the next one, which still uses its data', function () {
+it('keeps counting a deleted backup for the next one, which still uses its data', function (): void {
     $first = backupAt(1, 40, 12);
     $second = backupAt(2, 40, 1);
     backupAt(3, 40, 2);
@@ -48,7 +48,7 @@ it('keeps counting a deleted backup for the next one, which still uses its data'
     expect(countedGib())->toBe(15.0)->and($second->fresh()->added_size)->toBe(13 * 1024 ** 3);
 });
 
-it('never counts more than the full size for one backup', function () {
+it('never counts more than the full size for one backup', function (): void {
     $first = backupAt(1, 40, 30);
     $second = backupAt(2, 40, 25);
 
@@ -58,7 +58,7 @@ it('never counts more than the full size for one backup', function () {
     expect(countedGib())->toBe(40.0)->and($second->fresh()->added_size)->toBe(40 * 1024 ** 3);
 });
 
-it('frees all of the newest backup, and everything with the last one', function () {
+it('frees all of the newest backup, and everything with the last one', function (): void {
     $first = backupAt(1, 40, 12);
     backupAt(2, 40, 1)->delete();
 
@@ -69,7 +69,7 @@ it('frees all of the newest backup, and everything with the last one', function 
     expect(countedGib())->toBe(0.0);
 });
 
-it('hands on only to a backup of the same guest in the same place', function (array $other) {
+it('hands on only to a backup of the same guest in the same place', function (array $other): void {
     $first = backupAt(1, 40, 12);
     $second = backupAt(2, 40, 1, $other);
 
@@ -82,7 +82,7 @@ it('hands on only to a backup of the same guest in the same place', function (ar
     'one that failed' => [fn () => ['error_code' => 'other']],
 ]);
 
-it('finds the next one through another node with the same namespace', function () {
+it('finds the next one through another node with the same namespace', function (): void {
     $first = backupAt(1, 40, 12);
     $elsewhere = Storage::factory()->create(['pve_type' => 'pbs', 'remote_target' => $this->storage->remote_target]);
     $second = backupAt(2, 40, 1, ['storage_id' => $elsewhere->id]);
@@ -92,7 +92,7 @@ it('finds the next one through another node with the same namespace', function (
     expect($second->fresh()->added_size)->toBe(13 * 1024 ** 3);
 });
 
-it('leaves the files of an ordinary storage alone', function () {
+it('leaves the files of an ordinary storage alone', function (): void {
     $first = backupAt(1, 12, null, ['file_name' => 'vzdump-qemu-100-2026_12_24-01_00_00.vma.zst']);
     backupAt(2, 13, null, ['file_name' => 'vzdump-qemu-100-2026_12_24-02_00_00.vma.zst']);
 
@@ -102,7 +102,7 @@ it('leaves the files of an ordinary storage alone', function () {
     expect(countedGib())->toBe(13.0);
 });
 
-it('counts a missing backup for the next one too, once', function () {
+it('counts a missing backup for the next one too, once', function (): void {
     $first = backupAt(1, 40, 12);
     $second = backupAt(2, 40, 1);
 
@@ -118,7 +118,7 @@ it('counts a missing backup for the next one too, once', function () {
     expect(countedGib())->toBe(13.0)->and($second->fresh()->added_size)->toBe(13 * 1024 ** 3);
 });
 
-it('is what the list of backups shows and sorts by', function () {
+it('is what the list of backups shows and sorts by', function (): void {
     backupAt(1, 40, 12, ['name' => 'first']);
     backupAt(2, 40, 1, ['name' => 'second']);
     backupAt(3, 40, null, ['name' => 'unknown']);

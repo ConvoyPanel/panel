@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->actingAs(User::factory()->create(['is_root_admin' => true]));
     [$this->down, $this->up] = collect(['down', 'up'])->map(function (string $name) {
         $node = Node::factory()->create(['status' => NodeStatus::ONLINE]);
@@ -21,7 +21,7 @@ beforeEach(function () {
     })->all();
 });
 
-it('takes the settings for an image from any node that answers', function () {
+it('takes the settings for an image from any node that answers', function (): void {
     Http::fake([
         'down.example.com/*' => Http::response(null, 502),
         'up.example.com/*' => Http::response(['parameters' => ['bios' => ['type' => 'string']]]),
@@ -33,7 +33,7 @@ it('takes the settings for an image from any node that answers', function () {
         ->assertJsonPath('data.parameters', ['bios' => ['type' => 'string']]);
 });
 
-it('says it uses its own copy when no node answers, and asks again soon', function () {
+it('says it uses its own copy when no node answers, and asks again soon', function (): void {
     $status = 502;
     Http::fake(function () use (&$status) {
         return Http::response(['parameters' => ['bios' => ['type' => 'string']]], $status);
